@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 16, 2026.** Gold A.4 is complete. Gold A.5 is in progress. Verification is local. The guide links remain launch blockers for Gold B. No deployment has been authorized.
+**Current decision · December 16, 2026.** Gold A is complete. The [verified candidate](gold-a.md#verified-gold-a-candidate) passed engineering checks. Release remains blocked by 49 known guide references. Gold B awaits discussion and separate approval. No deployment has been authorized.
 
 The goal is a first hosted release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -26,7 +26,7 @@ This table is the current status record. The linked plans contain the detailed a
 | [A.2 — Architecture and state integrity](gold-a.md#a2-architecture-and-state-integrity)           | Complete            | [Session semantics and regression evidence](gold-a.md#a2-regression-evidence).                                        |
 | [A.3 — Resource loading and failure recovery](gold-a.md#a3-resource-loading-and-failure-recovery) | Complete            | [Recovery evidence and cold startup measurements](gold-a.md#a3-resource-loading-and-failure-recovery).                |
 | [A.4 — Computational and runtime reliability](gold-a.md#a4-computational-and-runtime-reliability) | Complete            | [Calculation integrity, stress measurements and replay evidence](gold-a.md#a4-computational-and-runtime-reliability). |
-| [A.5 — Testing and release verification](gold-a.md#a5-testing-and-release-verification)           | In progress         | Verify one committed revision and preserve all evidence from the attempt.                                             |
+| [A.5 — Testing and release verification](gold-a.md#a5-testing-and-release-verification)           | Complete            | [Verified candidate and evidence](gold-a.md#verified-gold-a-candidate).                                               |
 | [Gold B](gold-b.md)                                                                               | Awaiting discussion | Review first use, navigation, science explanations and Help.                                                          |
 | [Gold C](gold-c.md)                                                                               | Awaiting discussion | Agree on devices, accessibility criteria and performance targets.                                                     |
 | [Gold D](gold-d.md)                                                                               | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
@@ -73,6 +73,7 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-16 | A.5.3 comparisons    | Fixed A.4 downstream readings and a matched-image comparator now run from source. The standalone science command passed.                                                                                            | Repeat against the committed revision.                                                              |
 | 2026-12-16 | A.5.4 rehearsal      | Five real old-tab scenarios exercised A.3 and A.4, including deferred workers. An identical-target control was correctly marked incomplete.                                                                         | Qualify a new revision with the [full local procedure](verification.md).                            |
 | 2026-12-16 | A.5 candidate 1      | Stopped verification of `801d3e1` after an observer switch closed Chart readings. Reproduced with a 137-track trial and kept the original evidence.                                                                 | Preserve the mounted timeline during recalculation, then qualify the corrected commit from scratch. |
+| 2026-12-16 | A.5 complete         | Tagged verified `266386e` as `gold-a-complete`. One full run passed 1,040 Vitest, 23 Python, 260 development, 28 production and five update cases. All 77 images matched.                                           | Exit 2 for known guide links. Discuss Gold B.                                                       |
 
 ## Release scope
 

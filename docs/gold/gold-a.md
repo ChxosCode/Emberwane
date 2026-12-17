@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md) · [Review findings and reproduction steps](review.md) · [Next phase · Gold B](gold-b.md)
 
-**Gold A.1–A.4 complete · December 16, 2026.** A.5 verification is in progress.
+**Gold A complete · December 16, 2026.** Candidate `266386e` passed engineering verification. Public release remains blocked. [Verification procedure](verification.md) · [Candidate record](#verified-gold-a-candidate)
 
 The observer should always be able to tell which meteor is selected, which settings produced a result, what instant the sky represents and what will happen to edited work on exit. Gold A protects those guarantees when resources fail, work overlaps or the user changes direction.
 
@@ -333,13 +333,35 @@ Use [the verification guide](verification.md) to run individual checks or qualif
 
 The downstream numerical reference was recorded from `65a5f24` for the two original Chicago observations over Open Prairie. It checks received magnitudes and reference probabilities within 1e-8 absolute, with exact seeded decisions. Exposure light, peak flash, train flux after 60 seconds, and Recovery dose and deficit after five seconds use relative tolerance 1e-7. This extends the original six model peak checks. The pre-Gold manifest and measurement CSV remain unchanged.
 
+### Verified Gold A candidate
+
+The annotated tag `gold-a-complete` identifies the exact implementation verified in one clean run of `npm run check:release`. To reproduce it from a checkout with the verification tools, run `npm run check:release -- --ref gold-a-complete`. The later progress record changes documentation only.
+
+| Identifier                            | Value                                                                                                                              |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Candidate                             | [266386eb0b8e06aeda8a764c1f8ffeee8d04f373](https://github.com/ChxosCode/Emberwane/commit/266386eb0b8e06aeda8a764c1f8ffeee8d04f373) |
+| Source tree                           | `81a521d0eb1fafcccf21b7f6f9ecf9bd50e81eaf`                                                                                         |
+| Distribution SHA-256                  | `0e6eb5722c5f90bb46d429617534c1a0a2ec2080b7c58685afaa10bbf37352cf`                                                                 |
+| Distribution                          | 41 regular files, 8,458,051 bytes. All served bytes, media types and final hashes checked.                                         |
+| Run directory on the verification Mac | `release-evidence/2026-12-17T04-58-50.741Z-release-755cb6be/`                                                                      |
+| Toolchain                             | macOS arm64, Node 26.13.1, npm 11.20.0, Python 3.9.6, Playwright 1.66.0 and Chromium 160.0.8195.19                                 |
+| Outcome                               | Engineering passed. Release blocked, exit 2. No deployment.                                                                        |
+
+The first candidate, `801d3e1`, exposed a Recovery issue when switching observers took multiple frames. Verification stopped and the first attempt remains under `release-evidence/2026-12-17T04-51-40.146Z-release-4385399d/`. The [137-track regression](../../e2e/recovery-updates.spec.ts) reproduced the disappearing chart popover. The fix keeps the timeline mounted and withholds unavailable readings. The original and slow cases passed twice in diagnostics. The corrected candidate then passed the entire engineering sequence without filtered reruns.
+
+- 1,040 Vitest cases in 149 files, 23 Python tests, all 260 development browser cases, 28 production tests and five actual two-version scenarios passed. The old A.3 client encountered recorded 404 responses for Flight, Train, Recovery and both deferred workers. Explicit reload fetched the replacement files.
+- Both guided meteor identities, six model peaks and fixed downstream readings passed. All 42 stills, 35 sky controls and measurements matched the pre-Gold reference on Apple M5 Metal. The recorded clips for V02, V04 and V08 decoded successfully. Human motion review remains with Gold C.
+- Cold controls appeared at 291 ms locally, 2,213 ms on the 10 Mbps desktop profile and 2,815 ms on the 4 Mbps phone profile. These are individual local samples. Combined worker and playback trajectory data peaked at 137.35 MiB during the repeated workloads. The development server logged 17 ResizeObserver notifications for the Gold C layout review.
+- All four contextual downloads matched the distributed bytes. The one failed check identified 49 known standalone relative links across 40 destinations, with no new failures. Gold B owns 21 occurrences in Numerical sky, 16 in Inspection, eight in Recovery and four in Trains.
+- [Gold B](gold-b.md) retains first-time usability and guide repairs. [Gold C](gold-c.md) retains device, accessibility, motion and performance qualification. [Gold D](gold-d.md) retains security, attribution, actual hosting, rollback and release authorization.
+
 ### A.5 completion
 
-- [ ] All four levels have a documented procedure that another developer can repeat. The clean build and public workflows have been exercised.
-- [ ] Every confirmed Gold A defect has a regression test. Development and production coverage are clearly separated.
-- [ ] Scientific and visual comparisons expose unreviewed changes. Manual and hardware checks have explicit outcomes or outstanding owners.
-- [ ] Asset and guide validation reports broken targets. Outstanding content work is linked to Gold B and remains visible in the launch decision.
-- [ ] Verification evidence is retained with the candidate. The owner can review what passed, what remains and what changed.
+- [x] All four levels have a documented procedure that another developer can repeat. The clean build and public workflows have been exercised.
+- [x] Every confirmed Gold A defect has a regression test. Development and production coverage are clearly separated.
+- [x] Scientific and visual comparisons expose unreviewed changes. Manual and hardware checks have explicit outcomes or outstanding owners.
+- [x] Asset and guide validation reports broken targets. Outstanding content work is linked to Gold B and remains visible in the launch decision.
+- [x] Verification evidence is retained with the candidate. The owner can review what passed, what remains and what changed.
 
 ## Scope limits and handoff
 
@@ -347,4 +369,4 @@ Gold A can change technical failure messages and recovery controls. Leave naviga
 
 Avoid wholesale component rewrites, a new global state or event framework, a new test framework, arbitrary coverage quotas, permanent experiment storage, analytics, backend work and renderer migration. Defer cosmetic renames and repetitive benchmark-script cleanup unless they obstruct verification.
 
-Before proposing completion, review all five checklists against the [original findings](review.md), record any remaining risks and update the [release tracker](README.md#progress-tracker). Gold B remains a separate discussion.
+All five checklists were reviewed against the [original findings](review.md). The [release tracker](README.md#progress-tracker) records the handoff. Gold B remains a separate discussion.
