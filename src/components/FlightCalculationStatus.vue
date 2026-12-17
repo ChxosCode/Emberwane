@@ -12,7 +12,7 @@ const models: Numerical[] = ['thermal', 'classical', 'experiment']
 const outcomes = computed(() =>
   models.filter((model) => {
     if (
-      (model === ui.calculationModel || (model === 'thermal' && ui.thermalUnapplied)) &&
+      (model === ui.calculationModel || (model === 'thermal' && ui.canRevertThermal)) &&
       ['working', 'slow', 'stalled'].includes(ui.calculationPhase)
     )
       return true
@@ -22,7 +22,12 @@ const outcomes = computed(() =>
     )
   }),
 )
-const detail = computed(() => ui.thermalPreview + '. Unapplied change · ' + thermalLabel(ui))
+const detail = computed(() => {
+  const last = ui.successfulInputs().thermal
+  if (!last) return ''
+  const previous = ui.thermalPreview || 'Previous Thermal settings · ' + thermalLabel(last)
+  return previous + '. Unapplied change · ' + thermalLabel(ui)
+})
 function feedback(model: Numerical) {
   const error = ui.errors[model]
   if (error)
@@ -62,13 +67,13 @@ async function act(event: MouseEvent, action: () => void) {
     <div class="outcome" v-for="model in outcomes" :key="model">
       <div role="status">
         <span :class="{ failure: ui.errors[model] }">{{ feedback(model) }}</span>
-        <span v-if="model === 'thermal' && ui.thermalUnapplied">{{ detail }}</span>
+        <span v-if="model === 'thermal' && ui.canRevertThermal">{{ detail }}</span>
       </div>
       <div
         class="actions"
         v-if="
           ui.errors[model] ||
-          (model === 'thermal' && ui.thermalUnapplied) ||
+          (model === 'thermal' && ui.canRevertThermal) ||
           ui.calculationPhase === 'stalled'
         "
       >
@@ -83,14 +88,14 @@ async function act(event: MouseEvent, action: () => void) {
         <template v-if="ui.calculationPhase === 'stalled' && model === ui.calculationModel">
           <button @click="act($event, ui.restartCalculation)">Retry calculation</button>
           <button
-            v-if="model !== 'thermal' || !ui.thermalUnapplied"
+            v-if="model !== 'thermal' || !ui.canRevertThermal"
             @click="act($event, ui.cancelCalculation)"
           >
             Cancel calculation
           </button>
         </template>
         <button
-          v-if="model === 'thermal' && ui.thermalUnapplied"
+          v-if="model === 'thermal' && ui.canRevertThermal"
           @click="act($event, ui.revertThermal)"
         >
           Revert settings

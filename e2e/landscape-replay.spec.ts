@@ -203,6 +203,43 @@ test('a failed guided launch keeps the old observation and the download can be r
   await expect(clock).toContainText('08:03:10')
   await expect(button(p, 'Observing conditions')).toContainText('Mountain Valley')
 })
+test('a failed guided change holds the 10× sky until cancel or retry and return', async ({
+  page: p,
+}) => {
+  const epoch = new Date('2026-01-01T00:00:00Z')
+  await p.clock.install({ time: epoch })
+  await p.clock.pauseAt(new Date(epoch.getTime() + 1000))
+  await openValley(p)
+  const utc = p.getByLabel('Simulation UTC')
+  const speed = p.getByLabel('Playback speed')
+  const dialog = p.getByRole('dialog', { name: 'Landscape change' })
+  await p.route(prairieImage, (route) => route.fulfill({ status: 503 }), { times: 2 })
+  await speed.selectOption('10')
+  await click(p, 'Play')
+  async function failAt(instant: string) {
+    await p.clock.fastForward(1000)
+    await expect(utc).toHaveAttribute('datetime', instant)
+    await click(p, 'Explore', 'Watch Perseids')
+    await expect(dialog).toContainText('Could not load Open Prairie')
+    await p.clock.fastForward(2000)
+    await expect(utc).toHaveAttribute('datetime', instant)
+  }
+  await failAt('2026-12-14T08:03:10.000Z')
+  await click(p, 'Cancel landscape change')
+  await expect(speed).toHaveValue('10')
+  await failAt('2026-12-14T08:03:20.000Z')
+  await click(p, 'Retry landscape')
+  await expect(dialog).toBeHidden()
+  await p.clock.fastForward(16)
+  await expect(button(p, 'Explore')).toContainText('Perseids')
+  await expect(utc).toHaveAttribute('datetime', '2026-08-13T08:18:15.000Z')
+  await click(p, 'Leave example')
+  await expect(button(p, 'Observing conditions')).toContainText('Mountain Valley')
+  await expect(speed).toHaveValue('10')
+  await expect(utc).toHaveAttribute('datetime', '2026-12-14T08:03:20.000Z')
+  await p.clock.fastForward(1000)
+  await expect(utc).toHaveAttribute('datetime', '2026-12-14T08:03:30.000Z')
+})
 test('graphics recovery uses the currently installed prairie and releases the previous texture', async ({
   page: p,
 }) => {

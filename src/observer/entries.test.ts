@@ -10,6 +10,21 @@ const start = Date.UTC(2026, 11, 14, 8)
 const sun = observeAt({ epochUtcMs: start, site }, 0).solarLongitudeJ2000Deg
 
 describe('scientific entry map', () => {
+  it('bounds a partial local minute without moving its grid or keeping stale candidates', () => {
+    const epoch = start + 26000
+    const view = createEntryView(site, epoch, ENTRY_SEED)
+    const full = view(epoch - 1, sun, 0.2, epoch - 60000)
+    expect(full.timeline.length).toBeGreaterThan(2)
+    const marker = full.timeline.at(-2)!
+    const partial = view(epoch - 1, sun, 0.2, marker.utcMs)
+    expect(partial.timeline).toEqual(full.timeline.slice(-2))
+    expect(partial.startMs).toBe(epoch - 60000)
+    expect(partial.recent.every((e) => e.utcMs >= marker.utcMs)).toBe(true)
+    expect(partial.brightest?.utcMs).toBeGreaterThanOrEqual(marker.utcMs)
+    expect(view(epoch, sun, 0.2).startMs).toBe(epoch)
+    expect(view(epoch + 60000, sun, 0.2).startMs).toBe(epoch + 60000)
+  })
+
   it('separates the calendar, primary stream and individual population radiant', () => {
     const observation = { site: testSite, epochUtcMs: testEpoch }
     const sky = observeAt(observation, 0, testShower)

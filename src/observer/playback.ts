@@ -17,6 +17,12 @@ export class Playback {
     return this.playing && !this.holds.size
   }
 
+  // Navigation bookmarks follow what the user saw, or an explicit seek that
+  // is still waiting on coverage. Don't extrapolate another accelerated frame.
+  get presentedSeconds() {
+    return this.presented
+  }
+
   seconds(nowMs: number) {
     return this.offset + (this.running ? ((nowMs - this.epochMs) * this.rate) / 1000 : 0)
   }
@@ -40,6 +46,7 @@ export class Playback {
         (reason === 'graphics' ||
           reason === 'hidden' ||
           reason === 'landscape' ||
+          reason === 'confirmation' ||
           reason === 'settings')
       this.seek(freeze ? this.presented : this.seconds(nowMs), nowMs)
     }

@@ -122,6 +122,64 @@ it('identifies the designated crossing by stream ID and UTC even with preceding 
   expect(exampleEntry([{ ...selected, utcMs: selected.utcMs + 1 }])).toBeUndefined()
 })
 
+it.each(['flight', 'guide'] as const)(
+  'returns from a %s to the last presented frame at 3600×',
+  async (kind) => {
+    const app = await start()
+    const startMs = app.observationSetup().observation.epochUtcMs
+    app.rate.value = 3600
+    await nextTick()
+    vi.advanceTimersByTime(20)
+    draw()
+    const presented = app.snapshot.value!.utcMs
+    expect(presented).toBe(startMs + 72000)
+    // The next frame is still 57.6 simulated seconds away.
+    vi.advanceTimersByTime(16)
+    if (kind === 'flight') {
+      app.inspectEntry(app.entryWindow.value!.timeline[0]!, true)
+      await settle()
+      app.exitFlight('return')
+    } else {
+      app.launchExample('watchPerseids')
+      await settle()
+      app.leaveExample()
+    }
+    expect(app.snapshot.value!.utcMs).toBe(presented)
+    expect(app.playing.value).toBe(true)
+    expect(app.rate.value).toBe(3600)
+  },
+)
+
+it('keeps a Recovery pre-roll exact through Continue and a guided visit, then closes the earlier interval', async () => {
+  const app = await start()
+  app.playing.value = false
+  const observation = exampleObservation('inspect')
+  app.openMap({ ...app.observationSetup(), observation })
+  app.inspectEntry(exampleEntry(app.entryWindow.value!.timeline, 'inspect')!)
+  await settle()
+  const flight = app.inspection
+  flight.activate('thermal')
+  app.beginRecovery()
+  const before = flight.start + 100.25
+  expect(before).toBeLessThan(observation.epochUtcMs)
+  app.seekFlight(before)
+  app.exitFlight('continue')
+  expect(app.playing.value).toBe(false)
+  expect(app.entryWindow.value!.utcMs).toBe(Math.floor(before))
+  expect(app.observationSetup().observation).toEqual(observation)
+  app.launchExample('watchPerseids')
+  await settle()
+  app.leaveExample()
+  expect(app.entryWindow.value!.earliestUtcMs).toBe(before)
+  expect(app.observationSetup().observation).toEqual(observation)
+  app.skip(-10)
+  expect(app.entryWindow.value!.utcMs).toBe(Math.floor(before))
+  app.skip(1)
+  app.skip(-10)
+  expect(app.entryWindow.value!.utcMs).toBe(observation.epochUtcMs)
+  expect(app.entryWindow.value!.startMs).toBe(observation.epochUtcMs)
+})
+
 it('applies one complete configuration without carrying the previous timeline or pointing into an inactive sky', async () => {
   const ui = await start()
   ui.playing.value = false
@@ -173,9 +231,9 @@ it('discards stale Perseid solutions and restores a parked Perseid experiment ac
   const entry = exampleEntry(ui.entryWindow.value!.timeline, 'inspectPerseid')!
   ui.inspectEntry(entry)
   await settle()
-  ui.inspection.editBreakup(null)
+  ui.inspection.experiment({ ...ui.inspection.originalTrial!, massMg: 316 })
   await settle()
-  ui.exitFlight(true)
+  ui.exitFlight('return')
   expect(ui.canRestore.value).toBe(true)
   const original = ui.observationSetup()
   const view = { ...ui.view }
@@ -207,9 +265,9 @@ it('uses the visible example on setup, dropping the parked visit only after acce
   ui.playing.value = false
   ui.inspectEntry(ui.entryWindow.value!.timeline[0]!)
   await settle()
-  ui.inspection.editBreakup(null)
+  ui.inspection.experiment({ ...ui.inspection.originalTrial!, massMg: 316 })
   await settle()
-  ui.exitFlight(true)
+  ui.exitFlight('return')
   ui.launchExample('watchPerseids')
   await settle()
   ui.holdSettings(true)
@@ -458,15 +516,15 @@ it('isolates an edited example from the previous observation and its last experi
   const at = ui.snapshot.value?.utcMs
   ui.inspectEntry(ui.entryWindow.value!.timeline[0]!)
   await settle()
-  ui.inspection.editBreakup(null)
+  ui.inspection.experiment({ ...ui.inspection.originalTrial!, massMg: 316 })
   await settle()
   const mass = ui.inspection.trial!.massMg
-  ui.exitFlight(true)
+  ui.exitFlight('return')
   expect(ui.canRestore.value).toBe(true)
   ui.launchExample('fireball')
   await settle()
   expect(ui.canRestore.value).toBe(false)
-  ui.exitFlight(true)
+  ui.exitFlight('return')
   // A generated example without user changes has no new work to save.
   expect(ui.canRestore.value).toBe(false)
   ui.leaveExample()
@@ -742,9 +800,9 @@ it('manual motion and seeking supersede delayed inspection and restoration', asy
   await settle()
   expect(app.view.azimuth).toBe(321)
   expect(ui.utcMs).toBeCloseTo(entry.utcMs, 2)
-  ui.editBreakup(null)
+  ui.experiment({ ...ui.originalTrial!, massMg: 316 })
   await settle()
-  app.exitFlight(true)
+  app.exitFlight('return')
   app.restoreExperiment()
   app.seekFlight(ui.start + 100)
   app.view.azimuth = 21
@@ -775,18 +833,18 @@ it('only substantive edits can replace saved work, and cancellation does not mut
   ui.trainTab = 'measure'
   app.view.azimuth = 28
   app.seekFlight(ui.start)
-  app.exitFlight(true)
+  app.exitFlight('return')
   expect(app.confirmation.value).toBeNull()
   app.inspectEntry(second!, true)
   await settle()
   ui.editSurface({ tiltDeg: 55 })
-  app.exitFlight(true)
+  app.exitFlight('return')
   expect(app.confirmation.value?.action).toBe('Replace saved experiment')
   app.resolveConfirmation(false)
   expect(ui.inspecting).toBe(true)
   expect(ui.selected?.id).toBe(second!.id)
   expect(ui.appearance.surface.tiltDeg).toBe(55)
-  app.exitFlight(true)
+  app.exitFlight('return')
   app.resolveConfirmation(true)
   expect(ui.inspecting).toBe(false)
   app.restoreExperiment()

@@ -161,7 +161,7 @@ function lookAway() {
 }
 function graphFlash(key: FlashMetric | null) {
   if (key) ui.elementMetric = null
-  if (key === 'scattered' && !ui.flashProbe) ui.flashProbe = viewDirection(props.view)
+  if (key === 'scattered' && !ui.flashProbe) ui.graphProbe = viewDirection(props.view)
   ui.flashMetric = key
 }
 const peakEnvironment = computed(
@@ -925,7 +925,7 @@ const rise = computed(() =>
       <fieldset
         class="experiment-fields"
         v-else-if="ui.panel === 'breakup' && !ui.experimentReason"
-        :disabled="ui.thermalUnapplied && !ui.trial"
+        :disabled="ui.canRevertThermal && !ui.trial"
       >
         <BreakupPanel
           ref="breakupPanel"
@@ -970,7 +970,7 @@ const rise = computed(() =>
         <button v-if="canRestore" class="restore" @click="emit('restore')">
           Restore last experiment
         </button>
-        <fieldset class="experiment-fields" :disabled="ui.thermalUnapplied && !ui.trial">
+        <fieldset class="experiment-fields" :disabled="ui.canRevertThermal && !ui.trial">
           <ExperimentPanel :inspection="ui" :entry="entry" @replay="loopTrial" />
         </fieldset>
       </template>

@@ -46,14 +46,15 @@ export function createSkyTasks({
       )
         throw new Error('Report and sky configurations differ')
       const { startMs, minimumMg, conditions } = job.request
-      const key = JSON.stringify([startMs, minimumMg, conditions])
+      const fromMs = Math.max(startMs, job.request.earliestUtcMs ?? startMs)
+      const key = JSON.stringify([startMs, fromMs, minimumMg, conditions])
       const cached = reports.get(key)
       if (cached) return { kind: 'report', report: cached }
       const endMs = startMs + MINUTE_MS
       const events: ReportSighting[] = []
       if (numerical) {
         const environments = new Map<number, ReturnType<typeof environmentAtPeak>>()
-        yield* numerical.peaks({ startMs, endMs, minimumMg }, (motion) => {
+        yield* numerical.peaks({ startMs: fromMs, endMs, minimumMg }, (motion) => {
           const { entry, peakMs } = motion
           const second = Math.floor(peakMs / 1000)
           let env = environments.get(second)
@@ -71,7 +72,7 @@ export function createSkyTasks({
             a.flight.peakMs - b.flight.peakMs || (a.flight.entry.id < b.flight.entry.id ? -1 : 1),
         )
       } else if (empirical) {
-        for (const event of empirical(startMs, endMs, conditions, minimumMg)) events.push(event)
+        for (const event of empirical(fromMs, endMs, conditions, minimumMg)) events.push(event)
       }
       const report = summarize(startMs, events)
       reports.set(key, report)

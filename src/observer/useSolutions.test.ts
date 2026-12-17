@@ -82,6 +82,228 @@ afterEach(() => {
 })
 
 describe('Restoring the last edited meteor', () => {
+  it('recognizes undo to the selected particle and to a prepared example after restore', () => {
+    const ui = useFlightInspection()
+    const history = useExperimentHistory(ui)
+    ui.structure = 'erosion'
+    ui.select(first, true)
+    history.begin()
+    const physical = initialExperiment(first)
+    ui.experiment({ ...physical, massMg: 316 }, null)
+    expect(history.changed()).toBe(true)
+    ui.experiment(physical)
+    expect(history.changed()).toBe(true)
+    ui.resetBreakup()
+    expect(history.changed()).toBe(false)
+    ui.select(second, true)
+    history.begin()
+    expect(ui.trial).toBeNull()
+    ui.experiment(initialExperiment(second))
+    expect(history.changed()).toBe(false)
+
+    // A generated trial is the starting point of its guided example.
+    const guided = { ...initialExperiment(second), massMg: 1e6 }
+    ui.experiment(guided)
+    history.begin()
+    ui.experiment({ ...guided, massMg: 800 })
+    history.remember(second.utcMs, initialView, null, 0)
+    ui.dismiss()
+    history.apply(history.last.value!)
+    expect(history.changed()).toBe(true)
+    ui.experiment(guided)
+    expect(history.changed()).toBe(false)
+  })
+
+  it('swaps two edited meteors, preserving each original comparison independently', () => {
+    const ui = useFlightInspection()
+    const history = useExperimentHistory(ui)
+    ui.select(first, true)
+    history.begin()
+    ui.editExposure({ shutterMs: 16 })
+    history.remember(first.utcMs, initialView, null, 0)
+    const saved = history.last.value!
+    ui.select(second, true)
+    history.begin()
+    ui.editExposure({ shutterMs: 35 })
+    history.remember(second.utcMs, initialView, null, 0)
+    history.apply(saved)
+    expect(history.last.value?.entry.id).toBe(second.id)
+    expect(history.changed()).toBe(true)
+    const other = history.last.value!
+    history.remember(first.utcMs, initialView, null, 0)
+    history.apply(other)
+    expect(history.last.value?.entry.id).toBe(first.id)
+    expect(ui.appearance.exposure.shutterMs).toBe(35)
+    expect(history.changed()).toBe(true)
+    ui.editExposure({ shutterMs: 16 })
+    expect(history.changed()).toBe(false)
+  })
+
+  it.each([false, true])(
+    'keeps the original exposure baseline even after another entry (dismissed %s)',
+    (dismissed) => {
+      const ui = useFlightInspection()
+      const history = useExperimentHistory(ui)
+      ui.select(first, true)
+      history.begin()
+      ui.editExposure({ shutterMs: 16 })
+      history.remember(first.utcMs, initialView, null, 0)
+      const saved = history.last.value!
+      ui.select(second, true)
+      history.begin()
+      expect(ui.appearance.exposure.shutterMs).toBe(16)
+      expect(history.changed()).toBe(false)
+      if (dismissed) ui.dismiss()
+      history.apply(saved)
+      expect(ui.selected?.id).toBe(first.id)
+      expect(ui.appearance.exposure.shutterMs).toBe(16)
+      expect(history.changed()).toBe(true)
+      history.remember(first.utcMs, initialView, null, 0)
+      expect(history.last.value?.entry.id).toBe(first.id)
+      history.apply(history.last.value!)
+      ui.resetAppearance()
+      expect(history.changed()).toBe(false)
+      history.remember(first.utcMs, initialView, null, 0)
+      expect(history.last.value).toBeNull()
+    },
+  )
+
+  it.each([false, true])(
+    'restores a requested Thermal option once (failed %s) and keeps the previous configuration',
+    (failed) => {
+      const ui = useFlightInspection()
+      const history = useExperimentHistory(ui)
+      ui.skyModel = 'thermal'
+      ui.select(first, true)
+      history.begin()
+      const worker = workers[0]!
+      worker.reply()
+      worker.reply()
+      const skyPeak = ui.selectedFlight!.peakMs
+      ui.camo = true
+      ui.request('thermal')
+      worker.reply()
+      ui.shell = true
+      ui.request('thermal')
+      if (failed) worker.fail()
+      history.remember(first.utcMs, initialView, null, 0)
+      const saved = history.last.value!
+      expect(saved.settings).toMatchObject({ camo: true, shell: true })
+      ui.dismiss()
+      // A fresh inspector simulates a cold or evicted trajectory cache.
+      const fresh = useFlightInspection()
+      fresh.skyModel = 'thermal'
+      const cold = useExperimentHistory(fresh)
+      cold.apply(saved)
+      const owner = workers.at(-1)!
+      expect(owner.jobs).toHaveLength(1)
+      expect(owner.jobs[0]).toMatchObject({ model: 'thermal', camo: true, shell: true })
+      expect(fresh.selectedFlight?.peakMs).toBe(skyPeak)
+      expect(fresh.appliedThermal).toBeNull()
+      expect(cold.restorationPending(saved)).toBe(true)
+      owner.fail()
+      expect(cold.restorationPending(saved)).toBe(false)
+      expect(cold.restorationFailure(saved)).toBe('thermal')
+      expect(fresh.canRevertThermal).toBe(true)
+      expect(fresh.canStudy).toBe(false)
+      owner.reply()
+      fresh.revertThermal()
+      expect(owner.jobs.at(-1)).toMatchObject({ model: 'thermal', camo: true, shell: false })
+      owner.reply()
+      expect(fresh.appliedThermal).toEqual({ camo: true, shell: false })
+      expect(fresh.selectedFlight?.peakMs).toBe(skyPeak)
+      expect(fresh.canStudy).toBe(true)
+      // A warm restore can use the matching last result while the request runs.
+      history.apply(saved)
+      expect(ui.appliedThermal).toEqual({ camo: true, shell: false })
+      expect(ui.thermalUnapplied).toBe(true)
+      expect(ui.canStudy).toBe(false)
+      const warm = worker.terminated ? workers.at(-1)! : worker
+      warm.reply()
+      expect(history.restorationFailure(saved)).toBeNull()
+      expect(ui.appliedThermal).toEqual({ camo: true, shell: true })
+      expect(ui.selectedFlight?.peakMs).toBe(skyPeak)
+    },
+  )
+
+  it('retains independent physical and breakup inputs across repeated failures, without taking a manual selection', () => {
+    const ui = useFlightInspection()
+    const history = useExperimentHistory(ui)
+    ui.select(first, true)
+    history.begin()
+    const worker = workers[0]!
+    worker.reply()
+    worker.reply()
+    const good = { ...initialExperiment(first), massMg: 316 }
+    const requested = { ...good, massMg: 322 }
+    const breakup = breakupDefaults('erosion')
+    ui.experiment(good, breakup)
+    vi.runAllTimers()
+    worker.reply()
+    ui.experiment(requested, null)
+    vi.runAllTimers()
+    worker.fail()
+    for (let i = 0; i < 2; i++) {
+      history.remember(first.utcMs, initialView, null, 0)
+      const saved = history.last.value!
+      ui.dismiss()
+      const count = worker.jobs.length
+      history.apply(saved)
+      vi.runAllTimers()
+      expect(worker.jobs).toHaveLength(count + 1)
+      expect(worker.jobs.at(-1)?.experiment).toEqual(requested)
+      expect(worker.jobs.at(-1)?.breakup).toBeUndefined()
+      expect(ui.trialStatus).toBe('calculating')
+      expect(ui.active).toBeNull()
+      worker.fail()
+      expect(history.restorationFailure(saved)).toBe('experiment')
+      expect(ui.lastSuccessfulTrial).toEqual(good)
+      expect(ui.lastSuccessfulBreakup).toEqual(breakup)
+    }
+    ui.retryTrial()
+    expect(worker.jobs.at(-1)?.experiment).toEqual(requested)
+    worker.fail()
+    ui.restorePreviousTrial()
+    vi.runAllTimers()
+    expect(worker.jobs.at(-1)).toMatchObject({ experiment: good, breakup })
+    worker.reply()
+    expect(ui.active?.experiment).toEqual(good)
+    ui.activate('empirical')
+    history.remember(first.utcMs, initialView, null, 0)
+    history.apply(history.last.value!)
+    expect(ui.current).toBe('empirical')
+    ui.activate('classical')
+    vi.runAllTimers()
+    worker.reply()
+    expect(ui.current).toBe('classical')
+    expect(ui.trialStatus).toBe('ready')
+  })
+
+  it('requires an edited Thermal comparison while Empirical is selected, but ignores unrelated model failures', () => {
+    const ui = useFlightInspection()
+    const history = useExperimentHistory(ui)
+    ui.select(first, true)
+    history.begin()
+    const worker = workers[0]!
+    worker.reply()
+    worker.fail()
+    ui.camo = true
+    ui.request('thermal')
+    worker.fail()
+    history.remember(first.utcMs, initialView, null, 0)
+    const saved = history.last.value!
+    history.apply(saved)
+    expect(ui.current).toBe('empirical')
+    expect(history.restorationPending(saved)).toBe(true)
+    worker.fail()
+    expect(history.restorationFailure(saved)).toBe('thermal')
+    worker.fail()
+    ui.request('thermal')
+    worker.reply()
+    expect(ui.errors.classical).toBeDefined()
+    expect(history.restorationFailure(saved)).toBeNull()
+  })
+
   it('preserves both lenses, breakup and wind as inputs across an unedited visit', () => {
     const ui = useFlightInspection()
     const history = useExperimentHistory(ui)
@@ -108,7 +330,6 @@ describe('Restoring the last edited meteor', () => {
     history.begin()
     history.remember(second.utcMs, initialView, null, 0)
     expect(history.last.value).toBe(saved)
-    ui.select(first, true)
     history.apply(saved)
     expect(history.last.value).toBeNull()
     expect(ui.trialStatus).toBe('calculating')

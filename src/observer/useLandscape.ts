@@ -52,29 +52,35 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
   const timing = useCalculationTiming()
   let loading: AbortController | undefined
   let repeat: Commit | undefined
-  function held() {
-    return !!loading && state.pending !== state.id
+  let holding = false
+  // The blocking navigation dialog owns the hold across failed attempts.
+  // A live selector stays usable on failure, and setup has its own clock hold.
+  function syncHold() {
+    const required =
+      (state.pending !== null && state.pending !== state.id) ||
+      (state.intent === 'navigation' && state.failure !== null)
+    if (holding === required) return
+    holding = required
+    hooks.hold(required)
   }
   function cancel() {
-    const release = held()
     loading?.abort()
     loading = undefined
     repeat = undefined
     timing.end()
     state.requestedQuality = null
     state.pending = state.failure = null
-    if (release) hooks.hold(false)
+    syncHold()
   }
   function failed() {
     if (!loading) return
-    const release = held()
     loading.abort()
     loading = undefined
     timing.end()
     state.requestedQuality = null
     state.failure = state.pending
     state.pending = null
-    if (release) hooks.hold(false)
+    syncHold()
   }
   // Initial graphics creation and device recovery can also choose Compact
   // on allocation failure, without changing the user's preference.
@@ -89,7 +95,6 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
       commit?.()
       return
     }
-    if (!displayOnly && !held()) hooks.hold(true)
     loading?.abort()
     const request = (loading = new AbortController())
     state.failure = null
@@ -99,6 +104,7 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
     const quality = preference ?? state.quality
     state.requestedQuality = quality
     repeat = () => begin(id, intent, commit, preference)
+    syncHold()
     async function prepare() {
       let assets: LandscapeAssets | undefined
       let terrain: Terrain | undefined
@@ -146,7 +152,7 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
       try {
         commit?.()
       } finally {
-        if (!displayOnly) hooks.hold(false)
+        syncHold()
       }
     }
     void prepare()
@@ -180,7 +186,7 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
       return state.pending === state.id || state.failure === state.id
     },
     setQuality(quality: LandscapeQuality) {
-      if (!held()) begin(state.id, 'live', undefined, quality)
+      if (!holding) begin(state.id, 'live', undefined, quality)
     },
     get pending() {
       return state.pending

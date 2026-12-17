@@ -176,7 +176,7 @@ function leaveWorkspace() {
   if (exampleStatus.value === 'loading') leave()
   else if (inspection.recoveryMode) leaveRecovery()
   else if (inspection.trainMode) leaveTrain()
-  else exitFlight(true)
+  else exitFlight('return')
 }
 
 const terrainRetry = ref<(() => void) | null>(null)
@@ -446,7 +446,7 @@ const gestures = skyGestures(
 
 function instant() {
   if (inspection.inspecting) {
-    exitFlight(true)
+    exitFlight('return')
     return
   }
   if (!inspectRecent()) {
@@ -693,7 +693,7 @@ function handleShortcut(event: KeyboardEvent) {
       else if (inspection.panel) inspection.panel = null
       else if (inspection.recoveryMode) leaveRecovery()
       else if (inspection.trainMode) leaveTrain()
-      else if (inspection.inspecting) exitFlight(true)
+      else if (inspection.inspecting) exitFlight('return')
       else if (example.value) leave()
       break
     case '?':
@@ -795,7 +795,7 @@ function startPan() {
                 aria-label="Return to observation"
                 aria-describedby="return-hint"
                 :title="shortcut('Restore original observation', 'I')"
-                @click="exitFlight(true)"
+                @click="exitFlight('return')"
               >
                 <ArrowLeft :size="17" /><span>{{
                   compact && inStudy ? 'Return to observation' : 'Return'
@@ -808,7 +808,7 @@ function startPan() {
                 aria-label="Continue from here"
                 aria-describedby="continue-hint"
                 title="Keep this time and direction, paused"
-                @click="exitFlight(false)"
+                @click="exitFlight('continue')"
               >
                 <ArrowRightFromLine :size="17" /><span>Continue from here</span>
               </button>

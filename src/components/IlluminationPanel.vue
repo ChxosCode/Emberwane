@@ -135,9 +135,12 @@ function frameLandscape() {
 }
 function pin() {
   if (ui.flashProbe) {
-    ui.flashProbe = null
+    ui.pinnedProbe = ui.graphProbe = null
     if (ui.flashMetric === 'scattered') emit('flash', null)
-  } else emit('flash', 'scattered')
+  } else {
+    ui.pinnedProbe = viewDirection(props.view)
+    emit('flash', 'scattered')
+  }
 }
 const tryFireball = inject(fireballCommand)!
 </script>

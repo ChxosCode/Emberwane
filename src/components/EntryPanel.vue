@@ -84,6 +84,7 @@ const allSky = defineModel<boolean>('allSky', { required: true })
 // The quick action uses the same reference-observer reports as All sky, but
 // doesn't start the expensive worker job until the observer asks to search.
 const searchStart = ref(0)
+const searchFloor = computed(() => props.windowData.earliestUtcMs)
 const site = computed(() => props.optics.sky.site)
 const searchInput = computed(() =>
   expanded.value &&
@@ -93,6 +94,7 @@ const searchInput = computed(() =>
   !props.inspection.inspecting
     ? {
         startMs: searchStart.value,
+        earliestUtcMs: searchFloor.value,
         showerKey: showerKey(shower.value),
         site: site.value,
         seed: seed.value,
@@ -566,7 +568,7 @@ function inspectNearest(event: MouseEvent) {
             <button
               class="icon ui-icon"
               aria-label="Previous minute"
-              :disabled="windowData.startMs === windowData.epochUtcMs"
+              :disabled="windowData.startMs <= windowData.epochUtcMs"
               @click="emit('skip', -60)"
             >
               <ChevronLeft :size="16" />

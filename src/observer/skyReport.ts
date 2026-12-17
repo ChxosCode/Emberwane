@@ -9,6 +9,8 @@ export type SkyPeak = Pick<Sighting['flight'], 'entry' | 'peakMs'>
 export type ReportSighting = Omit<Sighting, 'flight'> & { flight: SkyPeak }
 
 export interface SkyRequest {
+  /** Ignore peaks before an explicitly selected pre-start instant. */
+  earliestUtcMs?: number
   showerKey?: string
   model: SkyModel
   profile: ProfileChoice

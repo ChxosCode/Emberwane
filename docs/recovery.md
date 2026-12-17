@@ -26,6 +26,8 @@ Choose **Explore → Explore a fireball**, then **After flight → Study recover
 
 ## Resume a study
 
+The pre-flight second can reach before the configured observation start. **Continue from here** keeps that exact earlier instant, paused. For example, continuing at 07:59:59.700 in an 08:00:00 sky keeps Sky Map set to 08:00:00. Once playback reaches the configured start, ordinary rewind and search stop there again. **Return** always restores the parked observation.
+
 Return to Flight, then press **O** again. Recovery reopens paused with the same observers, selected slot, fixed gaze, target, markers, camera, graph, panel, time window and playback settings. If you change mass or breakup in Flight, the study recalculates for the new solution. The cursor keeps its offset from flight end, limited to the available interval. For example, **+5s** still means five seconds after the last branch ends.
 
 **Reset** in the observer panel resets only the selected observer. **Reset study** initializes both observers and the target, restores the default view and 60 s window, and pauses at the physical peak at 1×. A different meteor starts a fresh study. To reopen a saved one after navigation, choose [Restore last experiment](inspection.md#restore-last-experiment) and press **O**.

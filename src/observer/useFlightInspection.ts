@@ -21,7 +21,7 @@ import {
 import { componentSolution, type Model } from '../simulation/solutions'
 import type { PathGuide, SkyPoint } from './flights'
 import { useTimelineSteps } from './timelineSteps'
-import { useSolutions, thermalLabel } from './useSolutions'
+import { useSolutions, thermalLabel, type SolutionRestore } from './useSolutions'
 import { useAppearance } from './useAppearance'
 import { preparationMs } from './useRecovery'
 import { useTrain, trainDurationS } from './useTrain'
@@ -264,9 +264,11 @@ export function useFlightInspection(
   watch(
     tracks.solutions,
     (options) => {
+      if (skyPeak.value) return
+      const applied = tracks.appliedThermal.value
+      if (skyModel.value === 'thermal' && (applied?.camo || applied?.shell)) return
       const original = options.find((s) => s.model === skyModel.value)
-      if (!skyPeak.value && original)
-        skyPeak.value = { entry: original.entry, peakMs: original.peakMs }
+      if (original) skyPeak.value = { entry: original.entry, peakMs: original.peakMs }
     },
     { flush: 'sync' },
   )
@@ -318,7 +320,11 @@ export function useFlightInspection(
     },
     { flush: 'sync' },
   )
-  function select(entry: Entry, asFlight: boolean) {
+  function select(
+    entry: Entry,
+    asFlight: boolean,
+    restore?: SolutionRestore & { readonly skyPeakMs: number | null },
+  ) {
     assertEntryShower(shower.value, entry)
     const reason = asFlight && modelReason(shower.value, skyModel.value)
     if (reason) throw new RangeError(reason)
@@ -335,7 +341,9 @@ export function useFlightInspection(
     flightsEnabled.value = true
     if (!inspecting.value) looks.beginAppearance()
     inspecting.value = true
-    skyPeak.value = null
+    // A replacement Thermal request may be the first model loaded. Keep
+    // navigation anchored to the original event, even on a cold restore.
+    skyPeak.value = restore?.skyPeakMs != null ? { entry, peakMs: restore.skyPeakMs } : null
     tracks.load(
       entry,
       skyModel.value,
@@ -343,6 +351,7 @@ export function useFlightInspection(
       !thermalReason.value
         ? structuralSettings(entry, resolvedStructure.value, resolvedProfile.value)
         : undefined,
+      restore,
     )
     if (panel.value === 'entry' || panel.value === 'experiment') panel.value = null
   }

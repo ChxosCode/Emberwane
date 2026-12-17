@@ -3,37 +3,52 @@ import { sameSettings } from './workProtection'
 import type { Entry } from '../simulation/arrivals'
 import { modelReason, showerKey } from '../simulation/showers'
 import type { FlightInspection } from './useFlightInspection'
+import type { Numerical, SolutionRestore } from './useSolutions'
 import type { RecoverySession } from './useRecovery'
 import type { View } from './view'
 
 // All of these settings are immutable values replaced on edit. Keep a single
 // record of inputs, never a worker, trace, compiled inventory or light history.
-function settings(ui: FlightInspection) {
+function edits(ui: FlightInspection) {
   return {
-    camo: ui.appliedThermal?.camo ?? ui.camo,
-    shell: ui.appliedThermal?.shell ?? ui.shell,
+    camo: ui.camo,
+    shell: ui.shell,
     spectral: ui.spectral,
     useMaterial: ui.useMaterial,
     compositionSettings: ui.compositionSettings,
     emissionSettings: ui.emissionSettings,
     appearanceA: ui.appearanceA,
     appearanceB: ui.appearanceB,
-    appearanceSlot: ui.appearanceSlot,
-    flashProbe: ui.flashProbe,
+    pinnedProbe: ui.pinnedProbe,
     trainSettings: ui.trainSettings,
+  }
+}
+// Navigation preferences travel with a saved edit but never trigger a save.
+function settings(ui: FlightInspection) {
+  return {
+    ...edits(ui),
+    graphProbe: ui.graphProbe,
+    appearanceSlot: ui.appearanceSlot,
     trainEnabled: ui.trainEnabled,
     trainTarget: ui.trainTarget,
     trainTab: ui.trainTab,
     trainZoom: ui.trainZoom,
   }
 }
-export interface SavedExperiment {
+function inputs(ui: FlightInspection) {
+  // Undoing all physical changes can leave an explicit but equivalent trial.
+  return {
+    ...edits(ui),
+    trial: ui.trial ?? ui.originalTrial,
+    breakup: ui.trial ? ui.trialBreakup : ui.skyBreakup,
+  }
+}
+export interface SavedExperiment extends SolutionRestore {
   readonly showerKey: string
   readonly entry: Entry
+  readonly skyPeakMs: number | null
   readonly settings: ReturnType<typeof settings>
-  readonly trial: FlightInspection['trial']
-  readonly breakup: FlightInspection['trialBreakup']
-  readonly model: FlightInspection['current']
+  readonly baseline: ReturnType<typeof inputs>
   readonly utcMs: number
   readonly view: View
   readonly recovery: RecoverySession | null
@@ -44,29 +59,12 @@ export function useExperimentHistory(ui: FlightInspection) {
   const last = shallowRef<SavedExperiment | null>(null)
   // Keep navigation and automatically prepared examples out of loss prompts.
   // An input snapshot also recognizes edits the user subsequently undid.
-  function inputs() {
-    const s = settings(ui)
-    return {
-      trial: ui.trial,
-      breakup: ui.trialBreakup,
-      camo: ui.camo,
-      shell: ui.shell,
-      spectral: s.spectral,
-      useMaterial: s.useMaterial,
-      composition: s.compositionSettings,
-      emission: s.emissionSettings,
-      a: s.appearanceA,
-      b: s.appearanceB,
-      probe: s.flashProbe,
-      train: s.trainSettings,
-    }
-  }
-  let baseline = inputs()
+  let baseline = inputs(ui)
   function begin() {
-    baseline = inputs()
+    baseline = inputs(ui)
   }
   function changed() {
-    return ui.inspecting && !sameSettings(inputs(), baseline)
+    return ui.inspecting && !sameSettings(inputs(ui), baseline)
   }
   function forgetCurrent() {
     if (last.value?.entry.id === ui.selected?.id) last.value = null
@@ -86,7 +84,10 @@ export function useExperimentHistory(ui: FlightInspection) {
       last.value = {
         showerKey: showerKey(ui.shower),
         entry: ui.selected,
+        skyPeakMs: ui.selectedFlight?.peakMs ?? null,
+        baseline,
         settings: settings(ui),
+        previous: ui.successfulInputs(),
         trial: ui.trial,
         breakup: ui.trialBreakup,
         model: ui.current,
@@ -124,11 +125,51 @@ export function useExperimentHistory(ui: FlightInspection) {
     return !needsThermal || !modelReason(shower, 'thermal', entry.populationId)
   }
   function apply(saved: SavedExperiment) {
-    if (ui.selected?.id !== saved.entry.id || !compatible(saved)) return
+    if (!compatible(saved)) return
+    ui.panel = null
+    ui.select(saved.entry, true, saved)
+    // During a swap remember() already placed the other edited entry here.
     if (last.value === saved) last.value = null
+    // Inherited optics on a later visit are not this meteor's original settings.
+    baseline = saved.baseline
     Object.assign(ui, saved.settings)
-    if (ui.camo || ui.shell) ui.request('thermal')
-    if (saved.trial) ui.experiment(saved.trial, saved.breakup)
   }
-  return { last, begin, clear, remember, compatible, apply, changed, forgetCurrent }
+
+  // Only the selected model and the user's saved scientific work determine
+  // success. An unrelated background comparison can fail independently.
+  function required(saved: SavedExperiment, model: Numerical) {
+    if (saved.model === model) return true
+    if (model === 'experiment') return !!saved.trial
+    if (model !== 'thermal') return false
+    return !!(
+      saved.settings.camo ||
+      saved.settings.shell ||
+      saved.previous.thermal?.camo ||
+      saved.previous.thermal?.shell ||
+      (!saved.trial && (saved.recovery || saved.settings.trainEnabled))
+    )
+  }
+  function restorationPending(saved: SavedExperiment) {
+    return ui.pending.some((model) => required(saved, model))
+  }
+  function restorationFailure(saved: SavedExperiment) {
+    for (const model of ['experiment', 'thermal', 'classical'] as const) {
+      if (!required(saved, model)) continue
+      if (ui.errors[model] || !ui.solutions.some((s) => s.model === model)) return model
+      if (model === 'thermal' && ui.thermalUnapplied) return model
+    }
+    return null
+  }
+  return {
+    last,
+    begin,
+    clear,
+    remember,
+    compatible,
+    apply,
+    changed,
+    forgetCurrent,
+    restorationPending,
+    restorationFailure,
+  }
 }

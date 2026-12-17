@@ -56,29 +56,38 @@ export function createEntryView(
   const region = entryRegion(site, REGION_KM)
   let cachedStart = NaN
   let cachedMinimumMg = NaN
+  let cachedEarliest = NaN
   let entries: Entry[] = []
   let timeline: Entry[] = []
   let brightest: Entry | undefined
-  return (utcMs: number, longitude: number, minimumMg: number) => {
+  return (utcMs: number, longitude: number, minimumMg: number, earliestUtcMs = epochUtcMs) => {
     const startMs = epochUtcMs + Math.floor((utcMs - epochUtcMs) / MINUTE_MS) * MINUTE_MS
+    // A pre-start selection can reveal part of the preceding minute. Keep
+    // the clock grid fixed and bound the choices within that minute.
+    const lower = Math.max(startMs, earliestUtcMs)
     if (startMs !== cachedStart) {
       entries = model.between(startMs - MARKER_MS, startMs + MINUTE_MS, region)
     }
-    if (startMs !== cachedStart || cachedMinimumMg !== minimumMg) {
-      timeline = entries.filter((entry) => entry.utcMs >= startMs && entry.massMg >= minimumMg)
+    if (startMs !== cachedStart || cachedMinimumMg !== minimumMg || cachedEarliest !== lower) {
+      timeline = entries.filter((entry) => entry.utcMs >= lower && entry.massMg >= minimumMg)
       brightest = rank ? brightestEntry(timeline, site, shower) : undefined
       cachedMinimumMg = minimumMg
+      cachedEarliest = lower
       cachedStart = startMs
     }
     return {
       startMs,
       epochUtcMs,
+      earliestUtcMs,
       utcMs,
       timeline,
       brightest,
       recent: entries.filter(
         (entry) =>
-          entry.massMg >= minimumMg && entry.utcMs <= utcMs && entry.utcMs > utcMs - MARKER_MS,
+          entry.massMg >= minimumMg &&
+          entry.utcMs <= utcMs &&
+          entry.utcMs > utcMs - MARKER_MS &&
+          (utcMs >= epochUtcMs || entry.utcMs >= earliestUtcMs),
       ),
       ...streamMetrics(shower, longitude, minimumMg),
     }

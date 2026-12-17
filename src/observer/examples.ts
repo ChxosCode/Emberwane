@@ -3,6 +3,7 @@ import { flightObserver } from '../simulation/flights/observer'
 import { assessFlight, environmentAtPeak } from '../simulation/visibility/sightings'
 import { defaultLandscape, type LandscapeId } from '../landscapes/registry'
 import type { Observation } from '../astronomy/observation'
+import { skyStart, type ObservationPosition } from './observationTime'
 import type { Entry } from '../simulation/arrivals'
 import { breakupDefaults, type Structure } from '../simulation/fragmentation/settings'
 import {
@@ -218,8 +219,6 @@ export function exampleEntry(entries: readonly Entry[], example: ExampleId = 'wa
   return entries.find((e) => e.id === id && e.utcMs === utcMs)
 }
 
-/** One suspended observation for the entire visit, including switches
- * between examples. The observer rebuilds worker state when resuming. */
 export interface ShowerConfiguration {
   shower: ShowerDefinition
   model: SkyModel
@@ -229,25 +228,31 @@ export interface ShowerConfiguration {
   minimumMg: number
 }
 
-export interface ObservationBookmark extends ShowerConfiguration {
+/** The fields that are parked for both a Flight visit and a guided sky. */
+export interface ObservationControls {
   landscapeId: LandscapeId
-  observation: Observation | null
-  time: number
   playing: boolean
   rate: number
   view: View
   conditions: Conditions
   entries: boolean
   flights: boolean
-  allSky: boolean
   selected: Entry | null
-  recent: ViewedFlight | null
   paths: boolean
   enhanced: boolean
-  spectral: boolean
-  optics: AppearanceSettings['optics']
-  experiment: SavedExperiment | null
 }
+
+/** One suspended observation for the entire visit, including switches
+ * between examples. The observer rebuilds worker state when resuming. */
+export type ObservationBookmark = ShowerConfiguration &
+  ObservationPosition &
+  ObservationControls & {
+    allSky: boolean
+    recent: ViewedFlight | null
+    spectral: boolean
+    optics: AppearanceSettings['optics']
+    experiment: SavedExperiment | null
+  }
 
 export interface ObservationStart {
   readonly shower: ShowerDefinition
@@ -258,13 +263,16 @@ export interface ObservationStart {
 }
 
 export function newObservation(start: ObservationStart): ObservationBookmark {
+  return initialize(start, skyStart(start.observation))
+}
+
+function initialize(start: ObservationStart, position: ObservationPosition): ObservationBookmark {
   const shower = prepareShower(start.shower)
   if (!Number.isSafeInteger(start.seed)) throw new RangeError('Invalid observation seed')
   return {
     shower,
     landscapeId: defaultLandscape,
-    observation: start.observation,
-    time: 0,
+    ...position,
     rate: 1,
     playing: start.playing ?? true,
     view: start.view ?? initialView,
@@ -289,12 +297,16 @@ export function newObservation(start: ObservationStart): ObservationBookmark {
 // Guides pin their scientific definition irrespective of the parked sky.
 export function initialObservation(id: ExampleId): ObservationBookmark {
   const guide = examples[id]
-  const base = newObservation(guide)
+  const base = initialize(
+    guide,
+    guide.action === 'demo'
+      ? { observation: null, elapsedSeconds: 0 }
+      : skyStart(guide.observation),
+  )
   const flights = guide.action !== 'demo' && guide.action !== 'sky'
   return {
     ...base,
     landscapeId: guide.landscapeId,
-    observation: guide.action === 'demo' ? null : base.observation,
     playing: !flights || guide.action === 'watch',
     flights,
     model: guide.model,

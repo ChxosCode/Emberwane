@@ -104,7 +104,11 @@ During recalculation the previous trial disappears from the comparison. Only a s
 
 ### Restore last experiment
 
-Leave an edited meteor by switching entries or exiting inspection. Choose **Restore last experiment** from **Geminids** or **Experiment → Physical** to reopen its flight paused at the saved time, limited to the available flight interval. The inspector restores physical and breakup inputs, composition and emission, both appearance slots including illumination and surface settings, and the saved train and recovery configurations. Reopen Train or Recovery to resume those studies.
+Leave an edited meteor by switching entries or exiting inspection. Choose **Restore last experiment** from the active shower panel or **Experiment → Physical** to reopen its flight paused at the saved time, limited to the available flight interval. The inspector restores physical and breakup inputs, composition and emission, both appearance slots including illumination and surface settings, and the saved train and recovery configurations. Reopen Train or Recovery to resume those studies.
+
+Restoring a pending or failed change tries the latest valid settings once. If it fails again, **Retry** repeats the requested trial and **Restore previous settings** recalculates the last successful trial and its breakup. For example, after a successful 316 mg trial and a failed 322 mg replacement, Retry uses 322 mg and Restore previous settings uses 316 mg. For a Thermal change, **Retry Thermal** and **Revert settings** act on the requested and previous Thermal options. Reset entire experiment returns to the original meteor.
+
+Switching graphs or appearance slots, moving the camera and scrubbing the timeline do not replace saved work. A shutter edit remains recoverable through either restore route. Returning every substantive setting to its original value clears the edited state. Invalid text stays local to the current editor.
 
 Only one edited meteor is retained in memory. Leaving another edited meteor asks before replacing it. Restoring from a different edited meteor swaps the two, so the work you just left remains recoverable. Reloading, starting a new observation, returning to the demo or changing the simulation seed, minimum mass, sky model, material profile or sky breakup rule clears this slot.
 

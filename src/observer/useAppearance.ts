@@ -41,7 +41,11 @@ export function useAppearance() {
   const showComponents = ref(false)
   const viewportHeight = ref(0)
   const resolutionScale = ref(1)
-  const flashProbe = shallowRef<Horizontal | null>(null)
+  // A graph needs a stable direction even without an explicit user pin.
+  // Only the latter is a substantive edit for work protection.
+  const pinnedProbe = shallowRef<Horizontal | null>(null)
+  const graphProbe = shallowRef<Horizontal | null>(null)
+  const flashProbe = computed(() => pinnedProbe.value ?? graphProbe.value)
   const flashMetric = ref<FlashMetric | null>(null)
   const flashField = shallowRef<FlashField | null>(null)
   // A direct beam can light the terrain with no scattering field.
@@ -64,7 +68,12 @@ export function useAppearance() {
     }
     illuminationTab.value = 'sky'
     landscapeBookmark.value = null
-    flashProbe.value = flashMetric.value = flashField.value = flashPoint.value = null
+    pinnedProbe.value =
+      graphProbe.value =
+      flashMetric.value =
+      flashField.value =
+      flashPoint.value =
+        null
     flashActive.value = false
   }
   function setSlot(id: AppearanceSlot, settings: AppearanceSettings) {
@@ -126,6 +135,8 @@ export function useAppearance() {
     viewportHeight,
     resolutionScale,
     flashProbe,
+    pinnedProbe,
+    graphProbe,
     flashMetric,
     flashField,
     flashActive,

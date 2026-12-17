@@ -24,6 +24,38 @@ const start = Date.UTC(2026, 11, 14, 8)
 const entries = createArrivals(837294).between(start, start + 60000, entryRegion(site, 150))
 const samples = entries.slice(0, 3).map((entry) => solveMotion(entry, 'thermal'))
 
+it.each(['empirical', 'thermal'] as const)(
+  'bounds %s reports without reusing another pre-start range',
+  (model) => {
+    const run = createSkyTasks({ ...config, model })
+    function report(earliestUtcMs: number) {
+      const task = run({
+        kind: 'report',
+        request: {
+          ...config,
+          model,
+          startMs: start,
+          earliestUtcMs,
+          minimumMg: 10,
+          conditions: defaultConditions,
+        },
+      })
+      let step = task.next()
+      while (!step.done) step = task.next()
+      if (step.value.kind !== 'report') throw new Error('Expected a report')
+      return step.value.report
+    }
+    const full = report(start)
+    expect(full.candidates.length).toBeGreaterThan(1)
+    const from = full.candidates.at(-1)!.flight.peakMs
+    const partial = report(from)
+    expect(partial.startMs).toBe(start)
+    expect(partial.candidates).toEqual(full.candidates.slice(-1))
+    expect(partial.brightest?.flight.peakMs).toBeGreaterThanOrEqual(from)
+    expect(report(start)).toEqual(full)
+  },
+)
+
 function setup() {
   const calls: {
     start: number

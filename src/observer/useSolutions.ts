@@ -35,6 +35,17 @@ interface TrialInputs {
   readonly experiment: Experiment
   readonly breakup: FragmentSettings | null
 }
+/** Inputs only. The worker/cache owns every result, even on restoration. */
+export interface SolutionRestore {
+  readonly model: Model
+  readonly settings: ThermalOptions
+  readonly trial: Experiment | null
+  readonly breakup: FragmentSettings | null
+  readonly previous: {
+    readonly thermal: ThermalOptions | null
+    readonly trial: TrialInputs | null
+  }
+}
 export interface Calculation {
   serial: number
   showerKey: string
@@ -77,6 +88,7 @@ export function useSolutions(
   const errors = shallowRef<Partial<Record<Numerical, string | undefined>>>({})
   const skyBreakup = shallowRef<FragmentSettings | null>(null)
   const trialBreakup = shallowRef<FragmentSettings | null>(null)
+  const originalTrial = shallowRef<Experiment | null>(null)
   const trial = shallowRef<Experiment | null>(null)
   const trialStatus = computed<TrialStatus>(() => {
     if (!trial.value) return 'idle'
@@ -90,13 +102,20 @@ export function useSolutions(
   const lastSuccessfulBreakup = computed(() => lastSuccessful.value?.breakup ?? null)
   const camo = ref(false)
   const shell = ref(false)
+  // Revert can outlive the corresponding trace after navigating to a
+  // different meteor. A cold restore must never claim to display that result.
+  const lastThermal = shallowRef<ThermalOptions | null>(null)
+  function successfulInputs(): SolutionRestore['previous'] {
+    return { thermal: lastThermal.value, trial: lastSuccessful.value }
+  }
+  function differsFromRequest(options: ThermalOptions | null) {
+    return !!options && (options.camo !== camo.value || options.shell !== shell.value)
+  }
+  const canRevertThermal = computed(() => differsFromRequest(lastThermal.value))
   // These settings belong to the visible trace, including while its replacement
   // is queued, calculating or failed. A new entry starts without an applied trace.
   const appliedThermal = shallowRef<ThermalOptions | null>(null)
-  const thermalUnapplied = computed(() => {
-    const applied = appliedThermal.value
-    return !!applied && (applied.camo !== camo.value || applied.shell !== shell.value)
-  })
+  const thermalUnapplied = computed(() => differsFromRequest(appliedThermal.value))
   const activeBlocked = computed(
     () => !active.value || (current.value === 'thermal' && thermalUnapplied.value),
   )
@@ -141,7 +160,9 @@ export function useSolutions(
       JSON.stringify(job.breakup),
     ].join('|')
   function install(solution: FlightSolution, job?: Calculation) {
-    if (job?.model === 'thermal') appliedThermal.value = { camo: job.camo, shell: job.shell }
+    if (job?.model === 'thermal') {
+      appliedThermal.value = lastThermal.value = { camo: job.camo, shell: job.shell }
+    }
     const order: Model[] = ['empirical', 'classical', 'thermal', 'experiment']
     solutions.value = [...solutions.value.filter((s) => s.model !== solution.model), solution].sort(
       (a, b) => order.indexOf(a.model) - order.indexOf(b.model),
@@ -242,10 +263,12 @@ export function useSolutions(
     pump()
   }
   function revertThermal() {
-    if (!appliedThermal.value) return
+    const last = lastThermal.value
+    if (!last || !canRevertThermal.value) return
     abandon('thermal')
-    camo.value = appliedThermal.value.camo
-    shell.value = appliedThermal.value.shell
+    camo.value = last.camo
+    shell.value = last.shell
+    if (!appliedThermal.value) return request('thermal')
     errors.value = { ...errors.value, thermal: undefined }
     pump()
   }
@@ -279,7 +302,7 @@ export function useSolutions(
       failWorker('Could not run the physics worker.')
     }
   }
-  function request(model: Numerical) {
+  function request(model: Numerical, intent: 'edit' | 'restore' = 'edit') {
     if (!entry || !supported(model)) return
     // The worker solves a single trajectory. Only resolved physical inputs
     // and their revision cross the boundary, never the full shower catalog.
@@ -296,7 +319,7 @@ export function useSolutions(
       if (!trial.value) return
       job.experiment = trial.value
       if (trialBreakup.value) job.breakup = trialBreakup.value
-      selectTrial = true
+      selectTrial = intent === 'edit'
       if (solutions.value.some((s) => s.model === 'experiment'))
         solutions.value = solutions.value.filter((s) => s.model !== 'experiment')
     }
@@ -306,12 +329,20 @@ export function useSolutions(
     if (cached) {
       abandon(model)
       install(cached.solution, job)
-    } else queue.set(model, job)
+    } else {
+      if (model === 'thermal' && !appliedThermal.value && canRevertThermal.value) {
+        const previous = { ...job, ...lastThermal.value }
+        const fallback = cache.get(key(previous))
+        if (fallback) install(fallback.solution, previous)
+      }
+      queue.set(model, job)
+    }
     pump()
   }
   function clear() {
     entry = null
     lastSuccessful.value = null
+    originalTrial.value = null
     selectTrial = false
     clearTimeout(debounce)
     debounce = undefined
@@ -328,6 +359,7 @@ export function useSolutions(
     errors.value = {}
     camo.value = shell.value = false
     appliedThermal.value = null
+    lastThermal.value = null
     solutions.value = []
     empiricalDark.value = false
     outsideTrialRange.value = false
@@ -339,6 +371,7 @@ export function useSolutions(
     skyModel: SkyModel = shower.value.defaults.model,
     materialProfile?: MaterialProfileId,
     breakup?: FragmentSettings,
+    restore?: SolutionRestore,
   ) {
     assertEntryShower(shower.value, selected)
     const reason = modelReason(shower.value, skyModel, selected.populationId)
@@ -347,9 +380,10 @@ export function useSolutions(
     profile = materialProfile ?? resolveDefaults(shower.value, selected.populationId).profile
     skyBreakup.value = breakup ? Object.freeze({ ...breakup }) : null
     entry = toRaw(selected)
-    outsideTrialRange.value = supported('thermal')
-      ? !supportsExperiment(initialExperiment(entry, profile))
-      : false
+    if (supported('thermal')) {
+      originalTrial.value = Object.freeze(initialExperiment(entry, profile))
+      outsideTrialRange.value = !supportsExperiment(originalTrial.value)
+    }
     if (supported('empirical')) {
       const base = empiricalSolution(entry, shower.value)
       if (base) install(base)
@@ -357,10 +391,21 @@ export function useSolutions(
     }
     // A grazing entry can miss the luminous shell of a supported empirical
     // calibration. Keep the existing comparison behavior for such entries.
-    current.value = skyModel
-    if (skyModel === 'empirical' && empiricalDark.value) {
+    current.value = restore?.model ?? skyModel
+    if (current.value === 'empirical' && empiricalDark.value) {
       if (supported('thermal')) current.value = 'thermal'
       else if (supported('classical')) current.value = 'classical'
+    }
+    // Seed history before dispatch, including synchronous cache hits. Request
+    // the saved options directly so a default solve can't overwrite Revert.
+    if (restore) {
+      lastThermal.value = restore.previous.thermal
+      lastSuccessful.value = restore.previous.trial
+      camo.value = restore.settings.camo
+      shell.value = restore.settings.shell
+      trial.value = restore.trial
+      trialBreakup.value = restore.breakup
+      if (trial.value) request('experiment', 'restore')
     }
     if (current.value === 'classical') request('classical')
     request('thermal')
@@ -382,8 +427,7 @@ export function useSolutions(
     request('experiment')
   }
   function editBreakup(settings: FragmentSettings | null) {
-    if (!entry || !supported('experiment')) return
-    experiment(trial.value ?? initialExperiment(entry, profile), settings)
+    if (originalTrial.value) experiment(trial.value ?? originalTrial.value, settings)
   }
   function resetBreakup() {
     if (trial.value) experiment(trial.value, skyBreakup.value)
@@ -432,6 +476,8 @@ export function useSolutions(
     pending,
     errors,
     appliedThermal,
+    successfulInputs,
+    canRevertThermal,
     thermalUnapplied,
     activeBlocked,
     calculationPhase: timing.phase,
@@ -439,6 +485,7 @@ export function useSolutions(
     cancelCalculation,
     restartCalculation,
     revertThermal,
+    originalTrial,
     trial,
     trialStatus,
     lastSuccessfulTrial,

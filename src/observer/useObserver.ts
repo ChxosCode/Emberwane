@@ -1,4 +1,4 @@
-import { defaultLandscape, landscapes, type LandscapeId } from '../landscapes/registry'
+import { defaultLandscape, landscapes } from '../landscapes/registry'
 import { provideLandscape } from './useLandscape'
 import { provideLunarSurface } from './useLunarSurface'
 import { provideCelestial, type SavedNavigation } from './useCelestial'
@@ -9,14 +9,14 @@ import { useReducedMotion } from './useReducedMotion'
 import { provideProtection, sameSettings, useFeedback } from './workProtection'
 import { defaultTrain } from '../simulation/trains'
 import { computed, provide, onBeforeUnmount, reactive, ref, shallowRef, watch, type Ref } from 'vue'
-import { observeAt, type Observation, type SkySnapshot } from '../astronomy/observation'
+import { observeAt, type SkySnapshot } from '../astronomy/observation'
 import { enuToHorizontal, type Horizontal } from '../astronomy/frames'
 import type { createRenderer } from '../renderer/renderer'
 import { GraphicsError } from '../renderer/skyAssets'
 import { useSkyLifecycle } from './useSkyLifecycle'
 import { sampleMeteors } from '../simulation'
 import type { Entry } from '../simulation/arrivals'
-import { createEntryView, directionOf, MINUTE_MS, streamSky, type EntryWindow } from './entries'
+import { createEntryView, directionOf, streamSky, type EntryWindow } from './entries'
 import { createFlightView, projectGuide, type SkyPoint } from './flights'
 import {
   fitTrajectory,
@@ -48,6 +48,7 @@ import {
   type ExampleId,
   type ExampleStatus,
   type ObservationBookmark,
+  type ObservationControls,
 } from './examples'
 import { sampleFlash } from '../simulation/illumination'
 import { sampleTrain } from '../simulation/trains'
@@ -59,6 +60,7 @@ import { exposurePresets } from '../simulation/appearance'
 import { fitTrain } from './useTrain'
 import { branchName, systemTarget } from './breakup'
 import { Playback } from './playback'
+import { ObservationTime, skyStart, type SkyPosition } from './observationTime'
 import { initialView, minInspectionFov, wrap, type View } from './view'
 import {
   defaultConditions,
@@ -66,6 +68,9 @@ import {
   type Conditions,
 } from '../simulation/visibility/environment'
 import { obstructionFor, terrainMask, terrainBlocks, type Terrain } from './terrain'
+
+type InspectionBookmark = SkyPosition & ObservationControls
+type InspectionExit = 'return' | 'continue'
 
 export function useObserver(
   canvas: Ref<HTMLCanvasElement | null>,
@@ -157,20 +162,7 @@ export function useObserver(
   let focusOnLoad: { entry: Entry; targetMs: number | undefined; from: View | null } | null = null
   const lastViewed = shallowRef<ViewedFlight | null>(null)
   let hits: ViewedFlight[] = []
-  let parked: {
-    landscapeId: LandscapeId
-    observation: Observation
-    time: number
-    view: View
-    rate: number
-    playing: boolean
-    conditions: Conditions
-    enhanced: boolean
-    paths: boolean
-    flights: boolean
-    entries: boolean
-    selected: Entry | null
-  } | null = null
+  let parked: InspectionBookmark | null = null
   const active = computed(() => entriesEnabled.value || inspection.flightsEnabled)
   let sampleEntries: ReturnType<typeof createEntryView> | null = null
   let flightView: ReturnType<typeof createFlightView> | null = null
@@ -226,7 +218,7 @@ export function useObserver(
         )
       : null
   })
-  let observation: Observation | null = null
+  let skyTime: ObservationTime | null = null
   let demo: ObservationBookmark | undefined
 
   const clock = new Playback(performance.now())
@@ -487,12 +479,12 @@ export function useObserver(
   // Keep the physical flight clock at full precision. The static sky is
   // reoriented in whole-second steps and the entry readout refreshes at 10 Hz.
   function sampleMap(time: number, force = false) {
-    if (!observation) return
-    const utcMs = observation.epochUtcMs + time * 1000
-    const tick = Math.floor(time)
+    if (!skyTime) return
+    const utcMs = skyTime.utc(time)
+    const tick = Math.floor((utcMs - skyTime.observation.epochUtcMs) / 1000)
     if (force || tick !== seconds.value || !snapshot.value) {
       seconds.value = tick
-      const sky = observeAt(observation, tick, shower.value)
+      const sky = observeAt(skyTime.observation, tick, shower.value)
       snapshot.value = active.value ? streamSky(sky, shower.value) : sky
       dirty = true
     }
@@ -510,6 +502,7 @@ export function useObserver(
         Math.floor(utcMs),
         snapshot.value.solarLongitudeJ2000Deg,
         minimumMg.value,
+        skyTime.earliest(utcMs),
       )
     }
     if (inspection.inspecting && flightView) {
@@ -536,9 +529,9 @@ export function useObserver(
 
   function configureSky() {
     service.configure(
-      observation && terrain.value && inspection.flightsEnabled
+      skyTime && terrain.value && inspection.flightsEnabled
         ? {
-            site: observation.site,
+            site: skyTime.observation.site,
             ...configuration.value,
             terrain: terrain.value,
           }
@@ -551,20 +544,20 @@ export function useObserver(
     entryWindow.value = null
     points.value = []
     sampleEntries =
-      observation && active.value
+      skyTime && active.value
         ? createEntryView(
-            observation.site,
-            observation.epochUtcMs,
+            skyTime.observation.site,
+            skyTime.observation.epochUtcMs,
             seed.value,
             !numerical.value,
             shower.value,
           )
         : null
     flightView =
-      observation && inspection.flightsEnabled
-        ? createFlightView(observation.site, seed.value, shower.value)
+      skyTime && inspection.flightsEnabled
+        ? createFlightView(skyTime.observation.site, seed.value, shower.value)
         : null
-    if (observation) sampleMap(clock.seconds(performance.now()), true)
+    if (skyTime) sampleMap(clock.seconds(performance.now()), true)
     invalidateView()
   }
 
@@ -584,12 +577,11 @@ export function useObserver(
     currentRenderer = renderer
     const now = performance.now()
     let time = clock.seconds(now)
-    if (observation && inspection.inspecting && playing.value) {
-      const utcMs = observation.epochUtcMs + time * 1000
+    if (skyTime && inspection.inspecting && playing.value) {
+      const utcMs = skyTime.utc(time)
       const cursor = inspection.cursor(utcMs)
       if (cursor.utcMs !== utcMs || cursor.finished) {
-        time = (cursor.utcMs - observation.epochUtcMs) / 1000
-        clock.seek(time, now)
+        time = skyTime.seek(cursor.utcMs, now)
         if (cursor.finished) {
           clock.setTransport(false, rate.value, now)
           playing.value = false
@@ -599,13 +591,13 @@ export function useObserver(
 
     let motions: readonly MotionSolution[] | null = null
     if (
-      observation &&
+      skyTime &&
       numerical.value &&
       !navigating.value &&
       !fastTrain.value &&
       !inspection.recoveryMode
     ) {
-      motions = buffer.read(observation.epochUtcMs + time * 1000, minimumMg.value, playing.value)
+      motions = buffer.read(skyTime.utc(time), minimumMg.value, playing.value)
       if (!motions) {
         clock.hold('numerical', now)
         preparation.value = buffer.failed() ? 'failed' : 'waiting'
@@ -613,7 +605,7 @@ export function useObserver(
     } else resumeClock(now)
 
     const previous = entryWindow.value
-    if (observation) sampleMap(time)
+    if (skyTime) sampleMap(time)
     else seconds.value = Math.floor(time)
     if (dirty) {
       renderer.setView(
@@ -629,13 +621,8 @@ export function useObserver(
         inspection.resolutionScale = surface.width / Math.max(1, surface.clientWidth)
       }
     }
-    if (observation) {
-      renderer.setSceneTime(
-        observation.epochUtcMs + time * 1000,
-        rate.value,
-        stars,
-        scenery.grassMotion,
-      )
+    if (skyTime) {
+      renderer.setSceneTime(skyTime.utc(time), rate.value, stars, scenery.grassMotion)
       const radiant = snapshot.value?.radiant
       if (radiant && !blocked(radiant)) {
         const point = renderer.project(radiant, true)
@@ -644,11 +631,11 @@ export function useObserver(
     } else {
       marker.value = null
     }
-    if (observation && entryWindow.value && (dirty || previous !== entryWindow.value)) {
+    if (skyTime && entryWindow.value && (dirty || previous !== entryWindow.value)) {
       const projected = []
       if (entriesEnabled.value && !inspection.inspecting) {
         for (const entry of entryWindow.value.recent) {
-          const direction = directionOf(entry, observation.site)
+          const direction = directionOf(entry, skyTime.observation.site)
           const point = blocked(direction) ? null : renderer.project(direction)
           if (point) projected.push({ ...point, entry })
         }
@@ -656,8 +643,8 @@ export function useObserver(
       points.value = projected
     }
 
-    if (observation && flightView) {
-      const utcMs = observation.epochUtcMs + time * 1000
+    if (skyTime && flightView) {
+      const utcMs = skyTime.utc(time)
       const light =
         numerical.value || fastTrain.value || inspection.recoveryMode || !inspection.flightsEnabled
           ? {
@@ -782,9 +769,9 @@ export function useObserver(
         landscape.value,
         recovery.preview,
       )
-    } else if (!observation || dirty || clock.running) {
+    } else if (!skyTime || dirty || clock.running) {
       nav.render(renderer, [], null)
-      renderer.render(observation ? [] : sampleMeteors(time))
+      renderer.render(skyTime ? [] : sampleMeteors(time))
     }
     if (exampleStatus.value === 'loading' && !pendingAction) {
       if (preparation.value === 'failed') failExample('The example sky could not be calculated.')
@@ -808,8 +795,10 @@ export function useObserver(
     lastViewed.value = null
     hits = []
     const now = performance.now()
-    clock.seek(clock.seconds(now) + delta, now)
-    if (observation) sampleMap(clock.seconds(now), true)
+    if (skyTime) {
+      skyTime.skip(delta, now)
+      sampleMap(clock.seconds(now), true)
+    } else clock.seek(clock.seconds(now) + delta, now)
     schedule()
   }
 
@@ -817,12 +806,12 @@ export function useObserver(
     if (play && inspection.activeBlocked) return
     cancelDeferredNavigation()
     inspection.navigationRevision++
-    if (!observation) return
+    if (!skyTime) return
     if (inspection.inspecting) utcMs = Math.min(inspection.stop, Math.max(inspection.start, utcMs))
     const now = performance.now()
     playing.value = play
     clock.setTransport(play, rate.value, now)
-    clock.seek((utcMs - observation.epochUtcMs) / 1000, now)
+    skyTime.seek(utcMs, now)
     sampleMap(clock.seconds(now), true)
     invalidateView()
   }
@@ -841,7 +830,7 @@ export function useObserver(
 
   function restoreExperiment() {
     const saved = history.last.value
-    if (saved && observation && history.compatible(saved))
+    if (saved && skyTime && history.compatible(saved))
       inspectEntry(saved.entry, true, saved.utcMs, saved)
   }
 
@@ -872,48 +861,26 @@ export function useObserver(
     targetMs?: number,
     saved?: SavedExperiment,
   ) {
-    if (!observation) return
+    if (!skyTime) return
     cancelAction()
     cancelFocus()
     const from = asFlight && !parked && playing.value ? { ...view } : null
     if (asFlight && !parked) {
-      parked = {
-        landscapeId: scenery.id,
-        observation,
-        time: clock.seconds(performance.now()),
-        view: { ...view },
-        rate: rate.value,
-        playing: playing.value,
-        conditions: conditions.value,
-        enhanced: inspection.enhanced,
-        paths: inspection.paths,
-        flights: inspection.flightsEnabled,
-        entries: entriesEnabled.value,
-        selected: inspection.selected,
-      }
+      parked = { ...observationControls(), ...skyTime.bookmark() }
       rate.value = 0.1
       view.fov = 30
       inspection.paths = true
-    }
-    // A fading entry may precede the starting instant of the first minute.
-    if (entry.utcMs < observation.epochUtcMs) {
-      const minutes = Math.ceil((observation.epochUtcMs - entry.utcMs) / MINUTE_MS)
-      observation = { ...observation, epochUtcMs: observation.epochUtcMs - minutes * MINUTE_MS }
-      sampleEntries = createEntryView(
-        observation.site,
-        observation.epochUtcMs,
-        seed.value,
-        !numerical.value,
-        shower.value,
-      )
     }
     focusOnLoad = null
     rememberExperiment()
     recoverySession = null
     restoring = null
     trainOffset = 60_000
-    inspection.select(entry, asFlight)
-    history.begin()
+    if (saved) history.apply(saved)
+    else {
+      inspection.select(entry, asFlight)
+      history.begin()
+    }
     // A crossing just before a minute boundary can peak in the next minute.
     // Keep its original neighbors while the live clock and markers advance.
     if (inspection.inspecting && sampleEntries && snapshot.value) {
@@ -921,22 +888,21 @@ export function useObserver(
         entry.utcMs,
         snapshot.value.solarLongitudeJ2000Deg,
         minimumMg.value,
+        Math.min(entry.utcMs, skyTime.bookmark().earliestUtcMs),
       ).timeline
     }
     if (inspection.inspecting && !flightView)
-      flightView = createFlightView(observation.site, seed.value, shower.value)
+      flightView = createFlightView(skyTime.observation.site, seed.value, shower.value)
     if (saved) {
-      inspection.panel = null
       inspection.follow = inspection.loop = false
       recoverySession = saved.recovery
       trainOffset = saved.trainOffsetMs
-      history.apply(saved)
       restoring = saved
       // Do not clamp to a shorter reference trajectory while the trial solves.
       playing.value = false
       const now = performance.now()
       clock.setTransport(false, rate.value, now)
-      clock.seek((saved.utcMs - observation.epochUtcMs) / 1000, now)
+      skyTime.seek(saved.utcMs, now)
       sampleMap(clock.seconds(now), true)
       invalidateView()
       finishRestoration()
@@ -949,7 +915,7 @@ export function useObserver(
       const now = performance.now()
       playing.value = false
       clock.setTransport(false, rate.value, now)
-      clock.seek(((targetMs ?? entry.utcMs) - observation.epochUtcMs) / 1000, now)
+      skyTime.seek(targetMs ?? entry.utcMs, now)
       sampleMap(clock.seconds(now), true)
       invalidateView()
       return
@@ -961,14 +927,14 @@ export function useObserver(
     if (
       !saved ||
       !history.compatible(saved) ||
-      inspection.pending.length ||
+      history.restorationPending(saved) ||
+      (saved.utcMs > inspection.stop && inspection.pending.length > 0) ||
       inspection.selected?.id !== saved.entry.id
     )
       return
     restoring = null
-    if (inspection.trialStatus === 'failed') inspection.panel = 'experiment'
-    else if (saved.model !== 'empirical' && inspection.errors[saved.model])
-      inspection.panel = 'info'
+    const failure = history.restorationFailure(saved)
+    if (failure) inspection.panel = failure === 'experiment' ? 'experiment' : 'info'
     else {
       inspection.activate(saved.model)
       restored('Experiment restored')
@@ -979,7 +945,13 @@ export function useObserver(
   watch(() => inspection.pending, finishRestoration)
   watch(() => inspection.activationRevision, cancelDeferredNavigation, { flush: 'sync' })
   watch(
-    [() => inspection.panel, () => inspection.trial, conditions],
+    [
+      () => inspection.panel,
+      () => inspection.trial,
+      () => inspection.camo,
+      () => inspection.shell,
+      conditions,
+    ],
     () => {
       if (inspection.inspecting && (focusOnLoad || restoring)) cancelDeferredNavigation()
     },
@@ -987,7 +959,7 @@ export function useObserver(
   )
 
   function focusFlight(entry: Entry, targetMs: number | undefined, from: View | null) {
-    if (!observation) return
+    if (!skyTime) return
     seekFlight(targetMs ?? inspection.active?.peakMs ?? entry.utcMs)
     const mask = terrain.value
     const visible =
@@ -999,7 +971,7 @@ export function useObserver(
             mask ? (d) => terrainBlocks(mask, d) : undefined,
           )
         : null
-    const direction = visible ?? inspection.reading ?? directionOf(entry, observation.site)
+    const direction = visible ?? inspection.reading ?? directionOf(entry, skyTime.observation.site)
     view.azimuth = direction.azimuthDeg
     view.altitude = Math.max(0, direction.altitudeDeg)
     if (from) focusFrom(from)
@@ -1022,7 +994,7 @@ export function useObserver(
   }
 
   function pick(x: number, y: number, touch = false) {
-    if (!canvas.value || inspection.inspecting || !observation || !currentRenderer) return
+    if (!canvas.value || inspection.inspecting || !skyTime || !currentRenderer) return
     // A return from inspection or a new bearing can precede its scheduled
     // draw. Resolve that frame before testing the projected sky positions.
     if (dirty) flushFrame()
@@ -1035,36 +1007,42 @@ export function useObserver(
     nav.pick(currentRenderer, x, y, touch)
   }
 
-  function exitFlight(restore: boolean) {
+  function exitFlight(destination: InspectionExit) {
     beforeLeavingEntry(() => {
       const original = parked
-      if (restore && original) scenery.navigate(original.landscapeId, () => finishExit(true))
+      if (!original) return
+      const commit = () => {
+        if (parked === original) finishExit(destination, original)
+      }
+      if (destination === 'return') scenery.navigate(original.landscapeId, commit)
       else {
         scenery.cancel()
-        finishExit(restore)
+        commit()
       }
     })
   }
-  function finishExit(restore: boolean) {
-    const saved = parked
-    if (!saved) return
+
+  function finishExit(destination: InspectionExit, saved: InspectionBookmark) {
+    const restore = destination === 'return'
+    const cursor = inspection.utcMs
     cancelAction()
     focusOnLoad = null
     cancelFocus()
     parked = null
     rememberExperiment()
-    restoring = recoverySession = flightBookmark = recoveryEpoch = null
+    restoring = recoverySession = flightBookmark = null
     inspection.dismiss()
     const now = performance.now()
     if (restore) {
-      observation = saved.observation
+      skyTime = new ObservationTime(clock, saved, now)
       Object.assign(view, saved.view)
       conditions.value = saved.conditions
       entriesEnabled.value = saved.entries
       inspection.flightsEnabled = saved.flights
       inspection.selected = saved.selected
-      clock.seek(saved.time, now)
     } else {
+      // Discard any extra study pre-roll beyond the chosen instant.
+      skyTime?.seek(cursor, now, saved.earliestUtcMs)
       view.fov = saved.view.fov
       lastViewed.value = null
     }
@@ -1137,7 +1115,7 @@ export function useObserver(
 
   // All three inspectors use a single UTC clock.
   // Preserve the sub-second cursor when inspecting a much later atmosphere.
-  let flightBookmark: {
+  interface FlightBookmark {
     utcMs: number
     view: View
     rate: number
@@ -1145,9 +1123,11 @@ export function useObserver(
     components: boolean
     follow: boolean
     loop: boolean
-  } | null = null
+    panel: typeof inspection.panel
+  }
+  let flightBookmark: FlightBookmark | null = null
   let trainOffset = 60_000
-  function bookmarkFlight() {
+  function bookmarkFlight(panel: typeof inspection.panel) {
     cancelFocus()
     flightBookmark = {
       utcMs: inspection.utcMs,
@@ -1157,12 +1137,29 @@ export function useObserver(
       components: inspection.showComponents,
       follow: inspection.follow,
       loop: inspection.loop,
+      panel,
     }
   }
+
+  // A study can extend either side of the short Flight timeline. Keep its
+  // cursor only inside the flight's interval, otherwise resume the parked one.
+  function resumeFlight(saved: FlightBookmark) {
+    flightBookmark = null
+    inspection.panel = saved.panel
+    inspection.follow = saved.follow
+    inspection.paths = saved.paths
+    inspection.showComponents = saved.components
+    inspection.loop = saved.loop
+    rate.value = saved.rate
+    Object.assign(view, saved.view)
+    const at = inspection.utcMs
+    seekFlight(at >= inspection.start && at <= inspection.flightStop ? at : saved.utcMs)
+  }
+
   function beginTrain() {
     if (!inspection.canStudy) return
     if (!inspection.thermal || inspection.trainMode || inspection.recoveryMode) return
-    bookmarkFlight()
+    bookmarkFlight(null)
     if (!inspection.trainEnabled) {
       trainOffset = 60_000
       inspection.trainZoom = false
@@ -1191,33 +1188,16 @@ export function useObserver(
   function finishTrain(remove: boolean) {
     const saved = flightBookmark
     if (!saved || !inspection.trainMode) return
-    flightBookmark = null
     trainOffset = inspection.utcMs - inspection.thermal!.endMs
     inspection.trainMode = false
-    inspection.panel = null
     if (remove) inspection.clearTrain()
-    inspection.follow = saved.follow
-    inspection.paths = saved.paths
-    inspection.showComponents = saved.components
-    inspection.loop = saved.loop
-    rate.value = saved.rate
-    Object.assign(view, saved.view)
-    seekFlight(inspection.utcMs <= inspection.flightStop ? inspection.utcMs : saved.utcMs)
+    resumeFlight(saved)
   }
-  let recoveryEpoch: Observation | null = null
-  let previousPanel: typeof inspection.panel = null
   function beginRecovery() {
     if (!inspection.canStudy) return
-    if (!observation || inspection.recoveryMode || inspection.trainMode || !inspection.thermal)
-      return
-    bookmarkFlight()
-    previousPanel = inspection.panel === 'after' ? null : inspection.panel
-    recoveryEpoch = observation
+    if (!skyTime || inspection.recoveryMode || inspection.trainMode || !inspection.thermal) return
+    bookmarkFlight(inspection.panel === 'after' ? null : inspection.panel)
     inspection.recoveryMode = true
-    // Playback clamps negative seconds. Move the time origin back a whole
-    // minute when necessary, preserving stellar animation and absolute UTC.
-    if (inspection.start < observation.epochUtcMs)
-      observation = { ...observation, epochUtcMs: observation.epochUtcMs - MINUTE_MS }
     buffer.cancel()
     inspection.panel = null
     inspection.paths = inspection.showComponents = inspection.loop = inspection.follow = false
@@ -1240,23 +1220,9 @@ export function useObserver(
     const saved = flightBookmark
     if (!saved || !inspection.recoveryMode) return
     recoverySession = recovery.save(rate.value)
-    flightBookmark = null
-    if (recoveryEpoch) observation = recoveryEpoch
-    recoveryEpoch = null
     inspection.recoveryMode = false
     recovery.beams = noBeams
-    inspection.panel = previousPanel
-    inspection.follow = saved.follow
-    inspection.paths = saved.paths
-    inspection.showComponents = saved.components
-    inspection.loop = saved.loop
-    rate.value = saved.rate
-    Object.assign(view, saved.view)
-    seekFlight(
-      inspection.utcMs >= inspection.start && inspection.utcMs <= inspection.flightStop
-        ? inspection.utcMs
-        : saved.utcMs,
-    )
+    resumeFlight(saved)
   }
   function switchObserver(slot: RecoverySlot) {
     seekFlight(inspection.utcMs)
@@ -1277,23 +1243,28 @@ export function useObserver(
     view.altitude = radiant.altitudeDeg
   }
 
-  function bookmarkObservation(): ObservationBookmark {
+  function observationControls(): ObservationControls {
     return {
       landscapeId: scenery.id,
-      observation,
-      time: clock.seconds(performance.now()),
       playing: playing.value,
       rate: rate.value,
       view: { ...view },
       conditions: conditions.value,
       entries: entriesEnabled.value,
       flights: inspection.flightsEnabled,
-      ...configuration.value,
-      allSky: allSky.value,
       selected: inspection.selected,
-      recent: lastViewed.value,
       paths: inspection.paths,
       enhanced: inspection.enhanced,
+    }
+  }
+
+  function bookmarkObservation(): ObservationBookmark {
+    return {
+      ...observationControls(),
+      ...(skyTime?.bookmark() ?? { observation: null, elapsedSeconds: clock.presentedSeconds }),
+      ...configuration.value,
+      allSky: allSky.value,
+      recent: lastViewed.value,
       spectral: inspection.skySpectral,
       optics: inspection.skyOptics,
       experiment: history.last.value,
@@ -1308,7 +1279,7 @@ export function useObserver(
     cancelFocus()
     nav.restore()
     pendingAction = null
-    parked = focusOnLoad = flightBookmark = recoveryEpoch = null
+    parked = focusOnLoad = flightBookmark = null
     clearRestoration()
     inspection.navigationRevision++
     inspection.dismiss()
@@ -1317,7 +1288,6 @@ export function useObserver(
     installing = true
     try {
       shower.value = saved.shower
-      observation = saved.observation
       conditions.value = saved.conditions
       seed.value = saved.seed
       minimumMg.value = saved.minimumMg
@@ -1340,8 +1310,12 @@ export function useObserver(
       rate.value = saved.rate
       const now = performance.now()
       clock.setTransport(saved.playing, saved.rate, now)
-      clock.seek(saved.time, now)
-      seconds.value = Math.floor(saved.time)
+      if (saved.observation) skyTime = new ObservationTime(clock, saved, now)
+      else {
+        skyTime = null
+        clock.seek(saved.elapsedSeconds, now)
+        seconds.value = Math.floor(saved.elapsedSeconds)
+      }
       snapshot.value = null
       refreshLayers()
       observationRevision.value++
@@ -1354,14 +1328,14 @@ export function useObserver(
     const fallback = exampleObservation('watch')
     return {
       ...configuration.value,
-      observation: observation ?? {
+      observation: skyTime?.observation ?? {
         ...fallback,
         epochUtcMs: shower.value.guide.chicagoUtcMs ?? fallback.epochUtcMs,
       },
       landscapeId: scenery.id,
       conditions: conditions.value,
       entries: entriesEnabled.value,
-      flights: !observation || inspection.flightsEnabled,
+      flights: !skyTime || inspection.flightsEnabled,
       paths: inspection.paths,
       enhanced: inspection.enhanced,
       spectral: inspection.skySpectral,
@@ -1414,7 +1388,7 @@ export function useObserver(
           endVisit()
           installObservation({
             ...settings,
-            time: 0,
+            ...skyStart(settings.observation),
             rate: 1,
             playing: previous.playing,
             view: previous.view,
@@ -1825,11 +1799,11 @@ export function useObserver(
     if (
       playing.value &&
       !wasPlaying &&
-      observation &&
+      skyTime &&
       inspection.inspecting &&
-      observation.epochUtcMs + clock.seconds(now) * 1000 >= inspection.stop
+      skyTime.utc(clock.seconds(now)) >= inspection.stop
     )
-      clock.seek((inspection.start - observation.epochUtcMs) / 1000, now)
+      skyTime.seek(inspection.start, now)
     clock.setTransport(playing.value, rate.value, now)
     schedule()
   })

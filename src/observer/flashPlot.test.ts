@@ -20,7 +20,7 @@ const probe = { azimuthDeg: 170, altitudeDeg: 40 }
 describe('Illumination inspector', () => {
   it('shares one sky direction across A/B while keeping atmospheric controls local to the entry', () => {
     const ui = reactive(useAppearance())
-    ui.flashProbe = probe
+    ui.pinnedProbe = probe
     ui.editFlash({ mode: 'physical', scaleHeightKm: 1.5 })
     ui.copyAppearance()
     ui.appearanceSlot = 'B'

@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md) · [Review findings and reproduction steps](review.md) · [Next phase · Gold B](gold-b.md)
 
-**Gold A.1 complete · December 16, 2026.** A.2–A.5 remain proposals pending separate discussion and approval.
+**Gold A.1 and A.2 complete · December 16, 2026.** A.3–A.5 remain proposals pending separate discussion and approval.
 
 The observer should always be able to tell which meteor is selected, which settings produced a result, what instant the sky represents and what will happen to edited work on exit. Gold A protects those guarantees when resources fail, work overlaps or the user changes direction.
 
@@ -23,7 +23,7 @@ For each confirmed defect, first capture the smallest failing behavior in a test
 ### Decisions to review
 
 - **Baseline verified.** The local and private GitHub copies share the annotated `pre-gold` tag. See [setup and recovery](reproducibility.md).
-- **Restoration.** Preserve valid requested experiment settings even when calculation is pending or failed. Recalculate on restore. Keep the last successful result clearly identified while recovering.
+- **Restoration implemented.** The single edited-meteor slot retains the original comparison baseline, requested settings and independent successful Thermal and physical trial inputs. [Restore behavior](../inspection.md#restore-last-experiment).
 - **First frame.** Let the existing fallback sky appear while optional detail loads. Check that installing the survey does not distract from the opening meteor or change scientific readings.
 - **Verification.** Separate public production checks from development fixtures. Keep research re-derivation and hardware-dependent comparisons reproducible without requiring all of them for every edit.
 
@@ -114,10 +114,31 @@ Make the dirty check, confirmation, saved record and restore action agree. Prese
 
 ### A.2 completion
 
-- [ ] The direct and indirect Recovery exits keep the same configured start and intended current UTC.
-- [ ] Saved work survives cancellation. Confirmed replacement and restoration preserve the exact valid settings promised to the user.
-- [ ] Automated tests cover the transition table, including overlapping holds, interrupted work and both showers.
-- [ ] Significant state has a documented owner. Targeted refactors preserve event identities, results and playback.
+- [x] Direct and indirect Recovery exits keep the configured start and intended current UTC. Marker and midnight tests preserve the navigation boundary.
+- [x] Saved work survives cancellation. Confirmed replacement and restoration preserve the exact valid settings promised to the user.
+- [x] Automated tests cover the transition table, including overlapping holds, interrupted work and both showers.
+- [x] [Session ownership](../architecture.md#gold-a2--session-ownership) is documented. Reference event identities, times and the visual baseline match A.1.
+
+### A.2 regression evidence
+
+The [original review](review.md#session-integrity) recorded the first two defects. The deeper investigation found four more. Against the A.1 production build, seven regression cases failed across those six defects. The three control paths passed. All ten passed against the corrected build. The Thermal replacement has separate pending and failed cases.
+
+| Reproduction                                                                                | Verified outcome                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Thermal replacement](../../e2e/experiment-restoration.spec.ts) while Empirical is selected | Cancel keeps the edit. Accept and restore request the same CAMO setting once. A required calculation failure offers retry and suppresses success feedback.                                                                                   |
+| [Shutter-only edit](../../e2e/experiment-restoration.spec.ts) inherited by a second meteor  | A 16 ms edit survives restoration through Flight or Observation and a later exit. Undoing it clears the edit.                                                                                                                                |
+| [Failed physical trial](../../src/observer/useSolutions.test.ts) after a valid one          | After repeated failures, Retry uses 322 mg. Revert recovers 316 mg with its own breakup. Warm and cold Thermal cases keep the intended previous options.                                                                                     |
+| [Recovery exit](../../e2e/perception.spec.ts) at the guided Geminid peak                    | Both Continue paths reopen settings at 08:01:26 UTC. At the peak, observation displays 08:01:27 UTC.                                                                                                                                         |
+| [Earlier marker](../../e2e/observer.spec.ts) at 07:59:49 in an 08:00 sky                    | The earlier cursor is available while needed. Crossing the configured start restores the 08:00 floor. [Local](../../src/observer/entries.test.ts) and [all-sky](../../src/observer/skyBuffer.test.ts) results use the same bounded interval. |
+| [Failed guided landscape change](../../e2e/landscape-replay.spec.ts) at 10×                 | The original instant survives a blocking failure, Cancel, or Retry followed by Leave example. Live quality changes stay nonblocking.                                                                                                         |
+
+Additional checks cover [midnight and overlapping holds](../../src/observer/observationTime.test.ts), [3600× navigation and pre-flight visits](../../src/observer/examples.test.ts), [graphics interruption](../../src/observer/useLandscape.test.ts), swapping edited entries with an invalid draft and browsing the scattered-light graph without replacing saved work.
+
+### A.2 verification
+
+The development checks passed lint, formatting, strict type checking, production build and 942 Vitest tests. The focused Perseid checks verified seven offline artifacts, the calibration fit, 23 Python tests and 237 overlapping Vitest cases. The independent Playwright checkout passed all 239 tests in one run. The 10 local production checks covered both showers, replay, landscapes, workers, Train and Recovery.
+
+Both [reference events](reproducibility.md#scientific-references) matched their stored IDs, crossing times, masses, air-relative speeds and six model peak times. On the matched A.1 desktop renderer all 42 scene images, 35 sky controls and the measurement CSV were byte-identical. The checks used Chromium with desktop, portrait and short landscape layouts. The development server still logged ResizeObserver notifications. Production smoke checks saw only WebGL readback warnings during captures. Physical devices, assistive technology and the hosted environment remain for later phases.
 
 ## A.3 Resource loading and failure recovery
 

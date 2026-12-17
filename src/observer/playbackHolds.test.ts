@@ -60,3 +60,15 @@ it('honors pause and speed changes while an operation holds playback', () => {
   clock.release('workspace', 8000)
   expect(clock.seconds(8500)).toBe(5.15)
 })
+
+it('uses the displayed frame for a standalone confirmation during fast playback', () => {
+  const clock = new Playback(0)
+  clock.setTransport(true, 3600, 0)
+  clock.present(clock.seconds(20))
+  clock.hold('confirmation', 36)
+  clock.hold('workspace', 40)
+  clock.release('confirmation', 80)
+  expect(clock.seconds(200)).toBe(72)
+  clock.release('workspace', 200)
+  expect(clock.seconds(210)).toBe(108)
+})

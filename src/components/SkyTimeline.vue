@@ -45,11 +45,14 @@ const startMs = computed(() => {
   if (!props.selected) return startMs
   return epochUtcMs + Math.floor((props.selected.peakMs - epochUtcMs) / MINUTE_MS) * MINUTE_MS
 })
+// Replacing the window on each tick must not restart a minute's report.
+const earliest = computed(() => props.windowData.earliestUtcMs)
 const request = computed(() =>
   props.fast
     ? null
     : {
         startMs: startMs.value,
+        earliestUtcMs: earliest.value,
         showerKey: showerKey(shower.value),
         model: props.model,
         profile: props.profile,

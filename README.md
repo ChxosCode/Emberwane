@@ -228,6 +228,8 @@ The remaining examples assume **3D reference** for numerical comparisons.
 
 Choose **Restore last experiment** in the active shower panel or the flight inspector’s **Experiment** panel. The flight reopens paused after recalculation. Emberwane keeps one edited meteor in memory. If leaving another edited meteor would replace that record, a confirmation explains the choice.
 
+Restoration tries the latest valid settings once, including any pending or failed change. If that attempt fails, you can retry or go back to the last successful settings. Returning to the sky preserves the configured start even when a fading entry or a Recovery study took you to an earlier instant.
+
 **Reset entire experiment** clears only the selected meteor’s work. A different saved meteor remains available. A new observation, returning to the demo or changing the simulation seed, minimum mass, sky model, material profile or sky breakup policy can clear saved work. You’ll be asked first if anything would be lost. **Reloading the page clears all in-memory work.**
 
 See the [inspection guide](docs/inspection.md), [trajectory sampling and performance](docs/solutions.md) and [selected-flight exposure](docs/observer-solutions.md). The timeline and expected counts use the active sky model, independent of inspector comparisons.

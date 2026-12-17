@@ -59,6 +59,32 @@ async function brightest(page: Page, png: Buffer) {
   }, Array.from(png))
 }
 
+for (const path of ['directly', 'through Flight'] as const) {
+  test(
+    'continuing from the Recovery peak ' + path + ' preserves the configured start',
+    async ({ page: p }) => {
+      await p.goto('/')
+      const click = (name: string) => button(p, name).click()
+      await click('Pause')
+      await click('Explore')
+      await click('Inspect a Geminid')
+      await expect(label(p, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+      await click('After flight')
+      await click('Study recovery')
+      await expect(button(p, 'Play recovery')).toBeVisible()
+      if (path === 'through Flight') await click('Back to flight')
+      await click('Continue from here')
+      await expect(button(p, 'Play')).toBeVisible()
+      await expect(label(p, 'Simulation UTC')).toHaveAttribute('datetime', /T08:01:27.000Z/)
+      await click('Sky map settings')
+      await expect(label(p, 'Start time (UTC)')).toHaveValue('08:01:26')
+      await click('Close sky settings')
+      await click('Rewind 10 seconds')
+      await expect(label(p, 'Simulation UTC')).toHaveAttribute('datetime', /T08:01:26.000Z/)
+    },
+  )
+}
+
 test.describe('Fixed-gaze observer', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
   for (const fallback of [false, true]) {
