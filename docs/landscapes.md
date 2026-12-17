@@ -26,15 +26,15 @@ The example opens at the best unobstructed contrast, about five milliseconds bef
 
 Both landscapes are illustrative. The site supplies the astronomical coordinates and time. No terrain is inferred from the latitude or longitude. The default astronomical observation and fictional demo both start on **Open Prairie**.
 
-| Action                                | Result                                                                                                           |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Live change                           | Hold the displayed time while loading, then resume if previously playing. Preserve the camera and field of view. |
-| Return                                | Restore the landscape, time and camera parked before inspection.                                                 |
-| Continue from here                    | Keep the current terrain and inspected time. Resume observation paused.                                          |
-| Back to flight                        | Keep the landscape selected during Train or Recovery.                                                            |
-| Switch A/B, reset or restore a meteor | Both slots use the active landscape. Experiment records are independent of the terrain.                          |
-| Leave example                         | Restore the prior landscape, settings and saved experiment.                                                      |
-| Failed or interrupted load            | Keep the last working sky. Retry the requested change or cancel it.                                              |
+| Action                                 | Result                                                                                                           |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Live change                            | Hold the displayed time while loading, then resume if previously playing. Preserve the camera and field of view. |
+| Back to observation / View example sky | Restore the landscape, time and camera parked before inspection.                                                 |
+| Continue from here                     | Keep the current terrain and inspected time. Resume observation paused.                                          |
+| Back to flight                         | Keep the landscape selected during Train or Recovery.                                                            |
+| Switch A/B, reset or restore a meteor  | Both slots use the active landscape. Experiment records are independent of the terrain.                          |
+| Leave example                          | Restore the prior landscape, settings and saved experiment.                                                      |
+| Failed or interrupted load             | Keep the last working sky. Retry the requested change or cancel it.                                              |
 
 A switch asks what **the same event** would have looked like through the new terrain throughout its history. Direct light, sighting probabilities, visible train samples, stars and earlier Recovery exposure can change. A blocked target stays selected. Sky scattering can survive an obstruction, and terrain near the observer does not establish shadows on distant slopes.
 

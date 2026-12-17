@@ -7,6 +7,7 @@ import { useShortcutTitle } from '../observer/shortcuts'
 import '../styles/mapPanels.css'
 import { decimal } from '../observer/measurements'
 import { usePanelFocus } from '../observer/usePanelFocus'
+import { useNavigationSurface } from '../observer/navigationSurfaces'
 import { compactQuery } from '../observer/compactLayout'
 import {
   ChevronDown,
@@ -51,12 +52,22 @@ const adjusting = ref(false)
 const panel = useTemplateRef('panel')
 const handle = useTemplateRef('handle')
 const body = useTemplateRef('body')
-usePanelFocus(panel, () => (adjusting.value ? 'conditions' : null), 'Observing conditions')
+const guides = useTemplateRef('guides')
+usePanelFocus(panel, () => (adjusting.value ? 'conditions' : null), 'Sky conditions')
 watch(adjusting, () => {
   panel.value?.scrollTo(0, 0)
   body.value?.scrollTo(0, 0)
 })
 const expanded = defineModel<boolean>('expanded', { required: true })
+useNavigationSurface(() => (expanded.value ? panel.value : null), {
+  dismiss() {
+    if (adjusting.value) adjusting.value = false
+    else if (!guides.value?.dismiss()) {
+      expanded.value = false
+      handle.value?.focus({ preventScroll: true })
+    }
+  },
+})
 const entries = defineModel<boolean>('entries', { required: true })
 const flights = defineModel<boolean>('flights', { required: true })
 const enhanced = defineModel<boolean>('enhanced', { required: true })
@@ -135,6 +146,8 @@ const rangeKm = computed(() => {
     <button
       ref="handle"
       class="summary map-head"
+      :aria-label="'Sky map ' + dateFormat.format(sky.utcMs)"
+      aria-description="Find objects and adjust guides, sky conditions and display."
       :aria-expanded="expanded"
       aria-controls="sky-details"
       @click="expanded = !expanded"
@@ -151,7 +164,7 @@ const rangeKm = computed(() => {
         @look="look"
       />
       <template v-else>
-        <SkyGuideControls :season="!!sky.radiant" @identify="revealObject" />
+        <SkyGuideControls ref="guides" :season="!!sky.radiant" @identify="revealObject" />
         <div class="site">
           <MapPin :size="16" />{{ location }}
           <span class="ui-number">{{ sky.site.elevationM }} m</span>
@@ -220,7 +233,7 @@ const rangeKm = computed(() => {
         </details>
         <button
           class="settings-link"
-          aria-label="Observing conditions"
+          aria-label="Sky conditions"
           :aria-description="
             landscapes[landscape.id].name +
             ' · Landscape, sky appearance, sky brightness and observer settings'
@@ -295,7 +308,7 @@ const rangeKm = computed(() => {
         <button
           class="entries"
           :aria-pressed="entries"
-          :aria-label="sky.shower.singular + ' entries'"
+          :aria-description="sky.shower.singular + ' crossings at 120 km'"
           :title="shortcut('Mark crossings at 120 km', 'G')"
           @click="entries = !entries"
         >

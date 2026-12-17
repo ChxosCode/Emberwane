@@ -13,7 +13,7 @@ test('the opening sky shows Mars and Jupiter at the predicted directions on an i
   for (let i = 0; i < 9; i++) await page.keyboard.press('Shift+ArrowRight')
   await expect(page.getByTestId('azimuth')).toHaveText('124°')
   await page.getByRole('button', { name: /14 Dec 2026/ }).click()
-  await button('Observing conditions').click()
+  await button('Sky conditions').click()
   const planets = page.getByRole('checkbox', { name: 'Planets', exact: true })
   await expect(planets).toBeChecked()
   async function sky() {

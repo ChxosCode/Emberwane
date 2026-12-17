@@ -7,6 +7,7 @@ import { RefreshCw } from '@lucide/vue'
 import PanelClose from './PanelClose.vue'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import type { ExampleId } from '../observer/examples'
+import type { Destinations } from '../observer/navigation'
 import { flightToolFor } from '../observer/flightTools'
 import inspectionGuide from '../../docs/inspection.md?url'
 import trainGuide from '../../docs/trains.md?url'
@@ -19,6 +20,8 @@ const { inspection, map, example, currentView } = defineProps<{
   map: boolean
   example: ExampleId | null
   featured: boolean
+  actions: Destinations
+  resetDescription: string
 }>()
 const shower = useShower()
 const shortcuts = useShortcuts()
@@ -149,10 +152,10 @@ defineExpose({ show })
             </p>
             <p v-if="inspection.panel === 'appearance'">
               In <strong>Measure</strong>, compare the instant and exposure spans before optical
-              blur. Switch A and B to compare settings at the same time. In the two
-              <strong>Compare exposures</strong> examples, A holds the shutter fixed for 16 ms. B
-              tracks the leader for the same interval. Any remaining spread comes from the emitting
-              groups. Follow moves the camera separately.
+              blur. Switch A and B to compare settings at the same time. In
+              <strong>Inspect a split</strong> and <strong>Inspect grain lag</strong>, A holds the
+              shutter fixed for 16 ms. B tracks the leader for the same interval. Any remaining
+              spread comes from the emitting groups. Follow moves the camera separately.
             </p>
             <template v-if="inspection.panel === 'illumination'">
               <h3>Light the terrain</h3>
@@ -190,8 +193,8 @@ defineExpose({ show })
                 >Look just below the Moon for a Geminid.</template
               >
               <template v-else>Watch near the center of the opening view for a Geminid.</template>
-              In <strong>{{ shower.name }}</strong>, choose <strong>Watch again</strong> to restore
-              the framing and play at 1× from three seconds before the meteor.
+              In <strong>{{ shower.name }} activity</strong>, choose <strong>Watch again</strong> to
+              restore the framing and play at 1× from three seconds before the meteor.
               <strong>Inspect</strong> pauses that featured meteor at its Empirical peak.
               <strong>Rewind 10 seconds</strong> moves back from the current time and keeps your
               camera direction.
@@ -200,7 +203,8 @@ defineExpose({ show })
               </template>
             </p>
             <p>
-              Choose <strong>Find a meteor</strong> for the next reference sighting, or select a
+              Choose <strong>Local entries → Find a meteor</strong> or
+              <strong>All sky → Sighting</strong> for the next reference sighting, or select a
               flight on the timeline. Click a passing meteor to inspect it.
               <strong>Last meteor</strong> selects the most recent qualifying meteor in your view,
               which can be a faint one just after a bright streak.
@@ -222,14 +226,11 @@ defineExpose({ show })
             </p>
           </template>
           <p v-if="inspection.inspecting">
-            <strong>Return</strong> restores the {{ example ? 'example sky' : 'observation' }} with
-            its original time, camera, landscape, conditions and playback.
-            <strong>Continue from here</strong> keeps this time, direction, landscape and conditions
-            in the sky, paused at the previous zoom.
+            <strong>{{ actions.return.label }}</strong> · {{ actions.return.detail }}
+            <br /><strong>{{ actions.continue.label }}</strong> · {{ actions.continue.detail }}
           </p>
           <p v-if="example">
-            <strong>Leave example</strong> restores the observation and saved experiment from before
-            your visit.
+            <strong>{{ actions.leave.label }}</strong> restores {{ actions.leave.detail }}.
           </p>
           <template v-if="!inspection.inspecting">
             <h3>Choose a shower</h3>
@@ -239,11 +240,13 @@ defineExpose({ show })
             </p>
             <p>
               In Explore, choose <strong>Watch Geminids</strong> for December or
-              <strong>Watch Perseids</strong> for August. Under <strong>Investigate</strong>, open
-              the matching meteor to compare its flight models.
+              <strong>Watch Perseids</strong> for August. Under
+              <strong>Investigate meteors</strong>, open the matching meteor to compare its flight
+              models.
             </p>
             <p>
-              <strong>Explore → Custom observation</strong> opens Sky map settings. Changing
+              <strong>Explore → Custom observation</strong> opens
+              <strong>Observation settings</strong>, just like the telescope button. Changing
               <strong>Meteor shower</strong> keeps your location, date and time.
               <strong>Use peak date</strong> changes only the UTC date in your selected year.
               <strong>Chicago example</strong> sets the location and time for that shower.
@@ -259,13 +262,14 @@ defineExpose({ show })
             <strong>Fictional demo</strong> for the original synthetic sky.
           </p>
           <p v-if="!inspection.inspecting">
-            Under <strong>Explore → Compare exposures</strong>, try
-            <strong>Inspect a split</strong> and <strong>Inspect grain lag</strong>. Switch from A
-            to B in each view to see which streak remains when the shutter tracks the meteor.
+            Under <strong>Explore → Compare</strong>, try <strong>Inspect a split</strong> and
+            <strong>Inspect grain lag</strong>. Switch from A to B in each view to see which streak
+            remains when the shutter tracks the meteor.
           </p>
           <p v-if="inspection.inspecting">
-            On small screens, use <strong>More</strong> for additional playback and navigation
-            actions. Drag the editor handle or use the sizing buttons to see more of the sky. Open
+            Look for <strong>Other exits</strong> when there are several ways back. On small
+            screens, find them at the top of <strong>More</strong>. Fold the editor to see more sky.
+            Choose the same item in <strong>Tools</strong> to reopen its current section. Open
             <strong>Chart readings</strong> for values at the timeline cursor.
           </p>
           <template v-if="map">
@@ -334,13 +338,13 @@ defineExpose({ show })
             </p>
             <p v-if="!inspection.inspecting">
               Pause, then pinch, scroll or use the FOV slider to narrow the field to 2°. Use
-              <strong>Reset view</strong> to return to the opening direction and zoom.
+              <strong>Reset view</strong> for the default framing. {{ resetDescription }}
             </p>
-            <p>
+            <p v-if="!inspection.inspecting">
               Try <strong>Moonlit Geminids</strong> in Explore. After about eight seconds, turn
-              <strong>Moonlight</strong> off and rewind 10 seconds. Compare the same meteor against
-              the darker sky. Moonlight affects detection estimates, while the meteor’s brightness
-              stays the same.
+              <strong>Moonlight</strong> off and choose <strong>Watch again</strong>. Compare the
+              same meteor against the darker sky. Moonlight affects detection estimates, while the
+              meteor’s brightness stays the same.
             </p>
             <h3>Change the landscape</h3>
             <p>
@@ -386,9 +390,15 @@ defineExpose({ show })
           <p v-if="map">
             <strong>Restore last experiment</strong> recalls one edited meteor.
             <strong>Reset entire experiment</strong> clears that meteor’s physics, color, both
-            appearance slots, Train and Recovery. Other saved meteors are unaffected.
+            appearance slots, Train and Recovery. A saved experiment on a different meteor stays
+            available.
           </p>
           <p>Tap the sky or press Escape to restore hidden controls.</p>
+          <p>
+            Escape dismisses one layer at a time. In a phone editor, Escape folds the panel, then
+            closes it on a second press. Use the labeled back button to leave the workspace
+            directly.
+          </p>
           <p>
             Pinch the sky or Flight graph to zoom it. To magnify the page, pinch elsewhere or hold
             Ctrl or Command while scrolling.
@@ -405,7 +415,7 @@ defineExpose({ show })
           <dl>
             <template v-if="shortcuts">
               <template v-if="inspection.recoveryMode">
-                <dt>Back to flight / observation</dt>
+                <dt>{{ actions.flight.label }} / {{ actions.return.label }}</dt>
                 <dd>O / I</dd>
                 <dt>Compare observer slots</dt>
                 <dd>B</dd>
@@ -426,7 +436,7 @@ defineExpose({ show })
               <template v-else-if="inspection.trainMode">
                 <dt>Back to flight</dt>
                 <dd>D</dd>
-                <dt>Return to observation</dt>
+                <dt>{{ actions.return.label }}</dt>
                 <dd>I</dd>
                 <dt>Step {{ inspection.trainStepMs / 1000 }} s</dt>
                 <dd>J / L</dd>
@@ -446,7 +456,7 @@ defineExpose({ show })
                 <dd>J / L</dd>
                 <dt>Step 1 or 100 ms</dt>
                 <dd>Alt or Shift + J / L</dd>
-                <dt>Return to observation</dt>
+                <dt>{{ actions.return.label }}</dt>
                 <dd>I</dd>
                 <dt>Frame flight</dt>
                 <dd>R</dd>
@@ -460,12 +470,12 @@ defineExpose({ show })
                 <dd>D</dd>
               </template>
               <template v-else>
-                <dt>Sky map settings</dt>
+                <dt>Observation settings</dt>
                 <dd>M</dd>
                 <template v-if="map">
                   <dt>Find in sky</dt>
                   <dd>N</dd>
-                  <dt>{{ shower.singular }} entries</dt>
+                  <dt>Entry markers</dt>
                   <dd>G</dd>
                   <dt>{{ shower.singular }} flights</dt>
                   <dd>V</dd>
@@ -488,7 +498,7 @@ defineExpose({ show })
                 <dd>F</dd></template
               >
             </template>
-            <dt>Close the current view</dt>
+            <dt>Dismiss the current layer or go back</dt>
             <dd>Escape</dd>
             <dt>Look around</dt>
             <dd>Drag or arrow keys</dd>

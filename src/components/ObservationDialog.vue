@@ -125,8 +125,8 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
   >
     <form @invalid.capture="revealInvalid" @submit.prevent="apply">
       <div class="title-row">
-        <PanelClose class="close" label="Close sky settings" @click="dismiss" />
-        <h2 id="map-title"><Telescope :size="23" />Sky map</h2>
+        <PanelClose class="close" label="Close observation settings" @click="dismiss" />
+        <h2 id="map-title"><Telescope :size="23" />Observation settings</h2>
       </div>
       <div v-if="draft" ref="fields" class="settings-body" :inert="activating">
         <label class="picker">

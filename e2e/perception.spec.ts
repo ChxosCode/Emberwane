@@ -13,12 +13,12 @@ async function open(p: Page, touch = false, trial = true) {
   }
   await p.goto('/')
   await expect(p).toHaveTitle(/Emberwane/)
-  await run('Pause', 'Sky map settings')
+  await run('Pause', 'Observation settings')
   await label(p, 'Start time (UTC)').fill('08:01:26')
   await label(p, 'Show Geminid flights').check()
   await label(p, 'Sky model').selectOption('thermal')
   await run('Open sky map')
-  if (touch) await run('Geminids')
+  if (touch) await run('Geminids activity')
   await run('Inspect flight', 'Jump to thermal peak')
   if (trial) {
     await openTool(p, 'Illumination')
@@ -73,12 +73,13 @@ for (const path of ['directly', 'through Flight'] as const) {
       await click('Study recovery')
       await expect(button(p, 'Play recovery')).toBeVisible()
       if (path === 'through Flight') await click('Back to flight')
+      await click('Other exits')
       await click('Continue from here')
       await expect(button(p, 'Play')).toBeVisible()
       await expect(label(p, 'Simulation UTC')).toHaveAttribute('datetime', /T08:01:27.000Z/)
-      await click('Sky map settings')
+      await click('Observation settings')
       await expect(label(p, 'Start time (UTC)')).toHaveValue('08:01:26')
-      await click('Close sky settings')
+      await click('Close observation settings')
       await click('Rewind 10 seconds')
       await expect(label(p, 'Simulation UTC')).toHaveAttribute('datetime', /T08:01:26.000Z/)
     },
@@ -143,7 +144,7 @@ test.describe('Fixed-gaze observer', () => {
           '08:01:28.297 UTC',
         )
         await expect(label(page, 'Playback speed')).toHaveValue('0.1')
-        await run('Return to observation')
+        await run('Back to observation')
         await expect(label(page, 'Simulation UTC')).toHaveAttribute(
           'datetime',
           '2026-12-14T08:01:26.000Z',
@@ -317,7 +318,7 @@ test.describe('Recovery on a phone', () => {
       .locator('button:visible,select:visible')
       .all())
       await expect(c).toBeInViewport()
-    await run('Back to flight', 'Return to observation')
+    await run('Back to flight', 'Back to observation')
     await expect(button(page, 'Inspect flight')).toBeVisible()
   })
 })

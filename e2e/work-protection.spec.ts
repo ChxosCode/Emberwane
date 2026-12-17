@@ -27,12 +27,12 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
   page: p,
 }) => {
   await p.goto('/')
-  await click(p, 'Pause', 'Sky map settings')
-  const setup = dialog(p, 'Sky map')
+  await click(p, 'Pause', 'Observation settings')
+  const setup = dialog(p, 'Observation settings')
   await setup.getByLabel('Start time (UTC)').fill('08:01:26')
   await click(p, 'Open sky map', 'Inspect flight')
   await edit(p, '412')
-  await click(p, 'Return to observation')
+  await click(p, 'Back to observation')
   await expect(button(p, 'Restore last experiment')).toBeVisible()
   await p.getByLabel('Minimum entry mass', { exact: true }).selectOption('10')
   const prompt = dialog(p, 'Change the observation?')
@@ -42,13 +42,13 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
   await p.getByLabel('Sky model', { exact: true }).selectOption('thermal')
   await click(p, 'Cancel')
   await expect(p.getByLabel('Sky model', { exact: true })).toHaveValue('empirical')
-  await click(p, 'Sky map settings')
+  await click(p, 'Observation settings')
   await setup.getByLabel('Start time (UTC)').fill('12:34:56')
   await click(p, 'Open sky map')
   await expect(prompt).toBeVisible()
   await p.keyboard.press('Escape')
   await expect(setup.getByLabel('Start time (UTC)')).toHaveValue('12:34:56')
-  await click(p, 'Close sky settings', 'Restore last experiment')
+  await click(p, 'Close observation settings', 'Restore last experiment')
   await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
   await expect(p.getByText('Experiment restored', { exact: true })).toBeVisible()
   await openTool(p, 'Edit experiment')
@@ -87,7 +87,7 @@ test('one-step restoration protects the earlier meteor and a reset clears only i
   await edit(p, '316')
   await click(p, 'Close panel', 'Next entry')
   await edit(p, '710')
-  await click(p, 'Return to observation')
+  await click(p, 'View example sky')
   await expect(dialog(p, 'Replace the saved experiment?')).toBeVisible()
   await click(p, 'Cancel')
   await expect(number(p, 'Mass')).toHaveValue('710')
@@ -95,19 +95,27 @@ test('one-step restoration protects the earlier meteor and a reset clears only i
   await expect(button(p, 'Experiment')).toHaveCount(0)
   await click(p, 'Restore last experiment', 'Edit experiment')
   await expect(number(p, 'Mass')).toHaveValue('316')
-  await click(p, 'Leave example')
+  await click(p, 'Other exits', 'Leave example')
   await expect(dialog(p, 'Leave this example?')).toBeVisible()
-  await click(p, 'Discard example edits')
+  await click(p, 'Discard edits and leave')
   await expect(button(p, 'Explore')).toContainText('Geminids')
-  await expect(button(p, 'Sky map settings')).toBeVisible()
+  await expect(button(p, 'Observation settings')).toBeVisible()
 })
 test('browsing a generated trial does not ask for confirmation', async ({ page: p }) => {
   await p.goto('/')
   await click(p, 'Pause', 'Explore', 'Explore a fireball')
   await expect(p.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
-  await click(p, 'Appearance', 'Appearance B', 'Close panel', 'Entry', 'Leave example')
+  await click(
+    p,
+    'Appearance',
+    'Appearance B',
+    'Close panel',
+    'Entry',
+    'Other exits',
+    'Leave example',
+  )
   await expect(button(p, 'Explore')).toContainText('Geminids')
-  await expect(button(p, 'Sky map settings')).toBeVisible()
+  await expect(button(p, 'Observation settings')).toBeVisible()
 })
 test.describe('phone experiment protection', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })

@@ -35,11 +35,15 @@ function cancel() {
   emit('draft', false)
 }
 
-function revert() {
+function revert(event: KeyboardEvent) {
+  // Once the draft has been reverted, the next Escape belongs to the
+  // surrounding editor. Leave composition cancellation to the browser.
+  if (event.isComposing || draft.value === null) return
+  event.preventDefault()
+  event.stopPropagation()
   // A failed replacement can leave a submitted value in the editor that
   // differs from the last successful result described beside the draft.
-  if (draft.value !== null && props.applied !== undefined && props.value !== props.applied)
-    emit('commit', props.applied)
+  if (props.applied !== undefined && props.value !== props.applied) emit('commit', props.applied)
   cancel()
 }
 
@@ -102,7 +106,7 @@ watch(
         @input="edit"
         @blur="blur"
         @keydown.enter.stop.prevent="commit"
-        @keydown.esc.stop.prevent="revert"
+        @keydown.esc="revert"
       />
       <small v-if="embedded && unit" aria-hidden="true">{{ unit }}</small>
     </div>

@@ -19,7 +19,10 @@ async function leave(page: Page, touch = false) {
   if (touch) {
     await button(page, 'More').tap()
     await button(page, 'Leave example').tap()
-  } else await button(page, 'Leave example').click()
+  } else {
+    await button(page, 'Other exits').click()
+    await button(page, 'Leave example').click()
+  }
   // Comparing the prepared slots and framing the landscape are reversible.
   await expect(button(page, 'Explore')).toContainText('Demo shower')
   await expect(page.getByRole('dialog')).toHaveCount(0)

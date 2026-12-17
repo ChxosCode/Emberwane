@@ -10,7 +10,7 @@ async function expectFocusCue(control: Locator) {
 async function enter(p: Page) {
   await p.goto('/')
   await button(p, 'Pause').click()
-  await button(p, 'Sky map settings').click()
+  await button(p, 'Observation settings').click()
   await label(p, 'Start time (UTC)').fill('08:01:26')
   await label(p, 'Show Geminid flights').check()
   await label(p, 'Sky model').selectOption('thermal')

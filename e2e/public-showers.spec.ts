@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
-const setup = (p: Page) => p.getByRole('dialog', { name: 'Sky map', exact: true })
+const setup = (p: Page) => p.getByRole('dialog', { name: 'Observation settings', exact: true })
 const field = (p: Page, name: string) => setup(p).getByLabel(name, { exact: true })
 const shower = (p: Page) => field(p, 'Meteor shower')
 const clock = (p: Page) => p.getByLabel('Simulation UTC', { exact: true })
@@ -65,7 +65,7 @@ test('shower choices stay local until commit and each shower remembers its mass 
   await p.keyboard.press('Escape')
   await expect(clock(p)).toHaveAttribute('datetime', at!)
   await expect(button(p, 'Explore')).toContainText('Geminids')
-  await click(p, 'Sky map settings')
+  await click(p, 'Observation settings')
   await expect(field(p, 'Sky model')).toHaveValue('empirical')
   await expect(field(p, 'Minimum entry mass')).toHaveValue('0.2')
 })
@@ -78,7 +78,7 @@ test('a custom Perseid map preserves zoom, respects the calendar and permits ina
   await fov.press('ArrowLeft')
   const zoom = await fov.inputValue()
   const aim = await p.getByTestId('azimuth').textContent()
-  await click(p, 'Sky map settings')
+  await click(p, 'Observation settings')
   await shower(p).selectOption('PER')
   await click(p, 'Open sky map')
   await expect(button(p, 'Explore')).toContainText('Perseids')
@@ -87,7 +87,7 @@ test('a custom Perseid map preserves zoom, respects the calendar and permits ina
   await expect(p.getByRole('complementary', { name: 'Sky map details' })).toContainText(
     /out of season/i,
   )
-  await click(p, 'Sky map settings', 'Chicago example')
+  await click(p, 'Observation settings', 'Chicago example')
   await field(p, 'Show Perseid flights').uncheck()
   await expect(preview(p)).toContainText('IMO radiant')
   await field(p, 'Show Perseid entries').check()
@@ -97,12 +97,21 @@ test('a custom Perseid map preserves zoom, respects the calendar and permits ina
   await expect(fov).toHaveValue(zoom)
   await expect(p.getByTestId('azimuth')).toHaveText('045°')
   await expect(p.getByTestId('altitude')).toHaveText('52°')
+  const initial = await clock(p).getAttribute('datetime')
+  await expect(button(p, 'Reset view')).toHaveAccessibleDescription(
+    /0° azimuth, 24° altitude and 72° field of view/,
+  )
+  await click(p, 'Reset view')
+  await expect(p.getByTestId('azimuth')).toHaveText('000°')
+  await expect(p.getByTestId('altitude')).toHaveText('24°')
+  await expect(fov).toHaveValue('72')
+  await expect(clock(p)).toHaveAttribute('datetime', initial!)
   await expect(p.getByLabel('Local entry by UTC').locator('option:enabled')).toHaveCount(21)
   await expect(button(p, 'Local entries')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(p, 'Play')).toBeVisible()
   await click(p, 'All sky')
   await expect(p.getByTestId('sightings')).toContainText('expected')
-  await click(p, 'Sky map settings')
+  await click(p, 'Observation settings')
   await shower(p).selectOption('GEM')
   await click(p, 'Chicago example', 'Open sky map')
   await expect(button(p, 'Local entries')).toHaveAttribute('aria-pressed', 'true')
@@ -147,7 +156,7 @@ test('guided Perseids use the same Pegasus meteor, park the original sky and kee
   await shower(p).selectOption('GEM')
   await p.waitForTimeout(1150)
   await expect(clock(p)).toHaveAttribute('datetime', held!)
-  await click(p, 'Close sky settings')
+  await click(p, 'Close observation settings')
   await expect(button(p, 'Leave example')).toBeVisible()
   await expect(clock(p)).not.toHaveAttribute('datetime', held!)
   await click(p, 'Explore', 'Inspect a Perseid')
@@ -159,9 +168,12 @@ test('guided Perseids use the same Pegasus meteor, park the original sky and kee
   await expect(flight).toHaveAttribute('aria-valuetext', '08:18:22.357 UTC')
   await click(p, 'Jump to thermal peak')
   await expect(flight).toHaveAttribute('aria-valuetext', '08:18:22.207 UTC')
-  await click(p, 'Return to observation', 'Explore', 'Watch Geminids')
+  await click(p, 'View example sky', 'Explore', 'Watch Geminids')
   await expect(p.getByTestId('azimuth')).toHaveText('349°')
-  await p.getByTitle('Restore the previous observation and experiment').click()
+  await expect(button(p, 'Leave example')).toHaveAccessibleDescription(
+    /Geminids.*14 Dec 2026.*Paused/,
+  )
+  await button(p, 'Leave example').click()
   await expect(clock(p)).toHaveAttribute('datetime', saved!)
   await expect(button(p, 'Play')).toBeVisible()
 })
@@ -213,18 +225,18 @@ test('protects saved work in both skies, keeps the draft on failure and commits 
 }) => {
   test.setTimeout(60000)
   await start(p)
-  await click(p, 'Sky map settings', 'Open sky map', 'Inspect flight', 'Edit experiment')
+  await click(p, 'Observation settings', 'Open sky map', 'Inspect flight', 'Edit experiment')
   const mass = p.getByLabel('Mass', { exact: true })
-  async function edit(value: string) {
+  async function edit(value: string, destination: 'Back to observation' | 'View example sky') {
     await mass.fill(value)
     await mass.press('Enter')
     await expect(button(p, 'Loop experiment')).toBeEnabled()
-    await click(p, 'Return to observation')
+    await click(p, destination)
   }
-  await edit('122')
+  await edit('122', 'Back to observation')
   await click(p, 'Explore', 'Inspect a Perseid', 'Edit experiment')
-  await edit('315')
-  await click(p, 'Sky map settings')
+  await edit('315', 'View example sky')
+  await click(p, 'Observation settings')
   await expect(shower(p)).toHaveValue('PER')
   await field(p, 'Landscape').selectOption('mountain-valley')
   await click(p, 'Open sky map')
@@ -233,9 +245,15 @@ test('protects saved work in both skies, keeps the draft on failure and commits 
   await expect(confirm).toContainText('Perseid experiment')
   await click(p, 'Cancel')
   await expect(field(p, 'Landscape')).toHaveValue('mountain-valley')
-  await click(p, 'Close sky settings', 'Perseids', 'Restore last experiment', 'Edit experiment')
+  await click(
+    p,
+    'Close observation settings',
+    'Perseids activity',
+    'Restore last experiment',
+    'Edit experiment',
+  )
   await expect(mass).toHaveValue('315')
-  await click(p, 'Return to observation', 'Sky map settings')
+  await click(p, 'View example sky', 'Observation settings')
   await field(p, 'Landscape').selectOption('mountain-valley')
   await p.route(
     valley,
@@ -249,35 +267,38 @@ test('protects saved work in both skies, keeps the draft on failure and commits 
   await expect(setup(p)).toBeHidden()
   await expect(button(p, 'Leave example')).toHaveCount(0)
   await expect(button(p, 'Restore last experiment')).toHaveCount(0)
-  await expect(button(p, 'Observing conditions')).toContainText('Mountain Valley')
+  await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
   await expect(clock(p)).toHaveAttribute('datetime', '2026-08-13T08:18:15.000Z')
   await click(p, 'Explore', 'Watch Geminids')
   await expect(p.getByTestId('azimuth')).toHaveText('349°')
-  await p.getByTitle('Restore the previous observation and experiment').click()
+  await expect(button(p, 'Leave example')).toHaveAccessibleDescription(
+    /Perseids.*13 Aug 2026.*Paused/,
+  )
+  await button(p, 'Leave example').click()
   await expect(button(p, 'Explore')).toContainText('Perseids')
-  await expect(button(p, 'Observing conditions')).toContainText('Mountain Valley')
+  await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
 })
 
 test('only a committed shower change retires invalid seed drafts in the live panels', async ({
   page: p,
 }) => {
   await start(p)
-  await click(p, 'Sky map settings', 'Open sky map')
+  await click(p, 'Observation settings', 'Open sky map')
   const seed = p.getByLabel('Simulation seed', { exact: true })
   const observer = p.getByLabel('Observer seed', { exact: true })
   await seed.fill('-2')
-  await click(p, 'Observing conditions')
+  await click(p, 'Sky conditions')
   await observer.fill('-3')
-  await click(p, 'Sky map settings')
+  await click(p, 'Observation settings')
   await shower(p).selectOption('PER')
-  await click(p, 'Close sky settings')
+  await click(p, 'Close observation settings')
   await expect(seed).toHaveValue('-2')
   await expect(observer).toHaveValue('-3')
-  await click(p, 'Sky map settings')
+  await click(p, 'Observation settings')
   await shower(p).selectOption('PER')
   await click(p, 'Chicago example', 'Open sky map')
   await expect(seed).toHaveValue('837294')
-  if (!(await observer.isVisible())) await click(p, 'Observing conditions')
+  if (!(await observer.isVisible())) await click(p, 'Sky conditions')
   await expect(observer).toHaveValue('1')
   await expect(p.getByRole('alert')).toHaveCount(0)
 })
@@ -294,7 +315,7 @@ test.describe('Touch', () => {
     await expect(button(p, 'Watch Geminids')).toBeInViewport()
     await expect(button(p, 'Watch Perseids')).toBeInViewport()
     await button(p, 'Watch Perseids').tap()
-    await button(p, 'Sky map settings').tap()
+    await button(p, 'Observation settings').tap()
     await expect(shower(p)).toHaveValue('PER')
     await p.setViewportSize({ width: 844, height: 390 })
     await expect(button(p, 'Open sky map')).toBeInViewport()

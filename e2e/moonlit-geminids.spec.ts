@@ -57,11 +57,15 @@ for (const [width, height, touch] of [
       await expect(moonlight).toBeChecked()
       await moonlight.uncheck()
       await p.keyboard.press('Escape')
+      if (touch) {
+        await expect(button(p, 'Reopen Observing conditions')).toBeVisible()
+        await p.keyboard.press('Escape')
+      }
       await expect(p.getByTestId('received-mag')).toHaveText('+1.72')
       await expect(p.getByTestId('detect')).toHaveText('71.43%')
       await expect(p.getByTestId('reference')).toHaveText('Seen')
       await expect(flightTime).toHaveAttribute('aria-valuetext', '08:06:07.991 UTC')
-      if (touch) await choose('More')
+      await choose(touch ? 'More' : 'Other exits')
       await choose('Leave example')
       await expect(utc(p)).toHaveAttribute('datetime', parked!)
       await expect(button(p, 'Play')).toBeVisible()

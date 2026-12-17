@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, PanelsTopLeft } from '@lucide/vue'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import { flightToolFor, flightTools, toggleTool } from '../observer/flightTools'
 import { useCompactPanel } from '../observer/usePanelFocus'
+import { useNavigationSurfaces } from '../observer/navigationSurfaces'
 import PanelClose from './PanelClose.vue'
 
 const { inspection: ui } = defineProps<{ inspection: FlightInspection }>()
@@ -12,6 +13,7 @@ const dialog = ref<HTMLDialogElement | null>(null)
 const compact = useCompactPanel('(max-width: 1179px), (max-height: 600px)')
 const shortcuts = useShortcuts()
 const shortcut = useShortcutTitle()
+const surfaces = useNavigationSurfaces()
 const nav = ref<HTMLElement | null>(null)
 const active = computed(() => flightToolFor(ui.panel))
 const gain = computed(() =>
@@ -21,6 +23,12 @@ const gain = computed(() =>
 )
 function choose(tool: (typeof flightTools)[number]) {
   dialog.value?.close()
+  // In the chooser a destination always opens. Retain the mounted editor
+  // and its exact subsection, including Material and Breakup.
+  if (compact.value && active.value === tool) {
+    surfaces.reopenTool(true)
+    return
+  }
   ui.panel = toggleTool(ui.panel, tool)
 }
 watch(compact, async (small) => {
@@ -199,6 +207,9 @@ dialog {
     gap: 2px;
     padding: 0 8px;
     font-size: var(--size-note);
+  }
+  .trigger svg {
+    display: none;
   }
 }
 </style>

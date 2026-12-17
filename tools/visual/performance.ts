@@ -46,7 +46,7 @@ export async function measurePerformance(
       // about 41% of the center column below the geometric horizon.
       const sky = page.getByRole('complementary', { name: 'Sky map details' })
       await sky.getByRole('button', { name: /14 Dec 2026/ }).click()
-      await button('Observing conditions').click()
+      await button('Sky conditions').click()
       const landscape = sky.getByRole('combobox', { name: 'Landscape', exact: true })
       await landscape.selectOption('open-prairie')
       await expect(landscape).toHaveAttribute('aria-busy', 'false', { timeout: 15000 })

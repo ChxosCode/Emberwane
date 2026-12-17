@@ -11,6 +11,7 @@ import { skyTurn, separation } from './celestialGeometry'
 import { provideStars } from './useStars'
 import { useReducedMotion } from './useReducedMotion'
 import { provideProtection, sameSettings, useFeedback } from './workProtection'
+import { describeOrigin, exampleConfirmation } from './navigation'
 import { defaultTrain } from '../simulation/trains'
 import { computed, provide, onBeforeUnmount, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { observeAt, type SkySnapshot } from '../astronomy/observation'
@@ -112,6 +113,7 @@ export function useObserver(
   const exampleStatus = ref<ExampleStatus>('idle')
   const exampleError = ref('')
   const priorObservation = shallowRef<ObservationBookmark | null>(null)
+  const visitOrigin = computed(() => describeOrigin(priorObservation.value))
   let installing = false
   const seed = ref(opening.seed)
   const minimumMg = ref(opening.minimumMg)
@@ -282,17 +284,11 @@ export function useObserver(
       edited() || (!!history.last.value && history.last.value.entry.id === inspection.selected?.id),
     () => canRestore.value,
   )
-  function protectExample(commit: () => void) {
-    ask(
-      !!example.value && exampleStatus.value === 'ready' && (edited() || canRestore.value),
-      {
-        title: 'Leave this example?',
-        detail:
-          'Your edits in this example will be discarded. Your previous observation and its saved work will be restored.',
-        action: 'Discard example edits',
-      },
-      commit,
-    )
+  function protectExample(commit: () => void, target: ExampleId | null = null) {
+    const current = example.value
+    const origin = visitOrigin.value
+    if (!current || !origin || exampleStatus.value !== 'ready') return commit()
+    ask(edited() || canRestore.value, exampleConfirmation(current, target, origin), commit)
   }
   function beforeLeavingEntry(commit: () => void) {
     ask(
@@ -1953,6 +1949,7 @@ export function useObserver(
     example,
     exampleStatus,
     exampleError,
+    visitOrigin,
     featured,
     watchAgain,
     inspectFeatured,

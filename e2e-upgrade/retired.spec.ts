@@ -110,7 +110,7 @@ test('a retired visibility worker interrupts the old search and the new build ca
   visit.expectMissing()
   await page.reload()
   await opening(page)
-  await click(page, 'Geminids', 'Find a meteor')
+  await click(page, 'Geminids activity', 'Find a meteor')
   await expect(page.getByLabel('Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
   visit.expectReopened()
 })

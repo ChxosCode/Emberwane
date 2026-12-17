@@ -107,7 +107,16 @@ const step = computed({
 const collapsed = ref(false)
 const drawer = useTemplateRef('drawer')
 const { compact, short, rail, editing, layout, folded, size, resize, deckHeight } =
-  useInspectorLayout(ui, 'flight', root, drawer, () => ui.panel)
+  useInspectorLayout(
+    ui,
+    'flight',
+    root,
+    drawer,
+    () => ui.panel,
+    () => {
+      ui.panel = null
+    },
+  )
 watch(
   deckHeight,
   () => {

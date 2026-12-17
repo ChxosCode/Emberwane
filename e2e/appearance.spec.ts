@@ -11,12 +11,12 @@ async function open(page: Page, phone = false, ref = false) {
   await page.goto('/')
   await expect(page).toHaveTitle(/Emberwane/)
   const run = click(page)
-  await run('Pause', 'Sky map settings')
+  await run('Pause', 'Observation settings')
   await label(page, 'Start time (UTC)').fill('08:01:26')
   await label(page, 'Show Geminid flights').check()
   await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')
   await run('Open sky map')
-  if (phone) await run('Geminids')
+  if (phone) await run('Geminids activity')
   else {
     await expect(label(page, 'Sky optics')).toHaveValue('refined')
     if (ref) await label(page, 'Sky optics').selectOption('reference')
@@ -105,7 +105,7 @@ for (const dpr of [1, 2]) {
       await expect(button(page, 'Experiment')).toContainText('2,915 W')
       await run('Emission')
       await expect(page.getByTestId('emission-power')).toHaveText('2,915 W')
-      await run('Return to observation')
+      await run('Back to observation')
       await expect(label(page, 'Field of view')).toHaveValue('72')
     })
   })
@@ -170,7 +170,7 @@ test('glare steps through 3.5% and preserves an explicit 1% train edit on restor
   await expect(glare).toHaveAccessibleDescription(/Train glare defaults to 3.5%/)
   await run(
     'Appearance A',
-    'Return to observation',
+    'Back to observation',
     'Restore last experiment',
     'Appearance',
     'Optics',
@@ -269,7 +269,7 @@ test.describe('Phone', () => {
     await expect(page.getByTestId('exposureDeg')).toHaveText('0.00″')
     await tap('Close panel')
     await expect(label(page, 'Flight time')).toBeVisible()
-    await tap('Return to observation')
+    await tap('Back to observation')
     await expect(label(page, 'Field of view')).toHaveValue('72')
   })
 })

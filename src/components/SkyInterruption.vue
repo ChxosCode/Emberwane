@@ -5,6 +5,7 @@ import type { GraphicsStatus } from '../observer/useSkyLifecycle'
 import type { GraphicsIssue } from '../renderer/skyAssets'
 import type { CalculationPhase } from '../observer/calculationTiming'
 import type { WorkspaceRequest } from '../observer/useWorkspaceModules'
+import { interruptedDestination, type VisitOrigin } from '../observer/navigation'
 
 const props = defineProps<{
   ready: boolean
@@ -14,6 +15,7 @@ const props = defineProps<{
   terrainFailed: boolean
   terrainPhase: CalculationPhase
   workspace: WorkspaceRequest | null
+  origin: VisitOrigin | null
   workspacePhase: CalculationPhase
   guided: boolean
 }>()
@@ -168,13 +170,15 @@ function reload() {
       <button class="ui-primary" v-if="canRetry" @click="retry">
         <RotateCcw :size="16" />Retry
       </button>
-      <button v-if="!graphicsBusy" @click="back">
+      <button
+        v-if="!graphicsBusy"
+        @click="back"
+        :aria-description="
+          !terrainActive && workspace?.from === 'guided' ? origin?.summary : undefined
+        "
+      >
         {{
-          terrainActive
-            ? 'Stay here'
-            : workspace?.from === 'flight'
-              ? 'Back to flight'
-              : 'Return to observation'
+          terrainActive || !workspace ? 'Stay here' : interruptedDestination(workspace.from, origin)
         }}
       </button>
     </div>

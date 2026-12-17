@@ -29,7 +29,7 @@ async function visit(p: Page) {
   for (const name of ['Pause', 'Explore', 'View the Milky Way', 'Pause', 'Rewind 10 seconds'])
     await button(p, name).click()
   await p.getByRole('button', { name: /14 Jul 2026/ }).click()
-  await button(p, 'Observing conditions').click()
+  await button(p, 'Sky conditions').click()
   await heldSky(p)
 }
 

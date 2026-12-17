@@ -4,7 +4,7 @@
 
 ## Try the two shutters
 
-From **Explore → Compare exposures**, choose **Inspect a split**. Watch the sky while switching between A and B in **Appearance → Measure**. Use **Leave example**, then try **Inspect grain lag**. The keyboard shortcut **B** also switches slots. On a small screen the buttons remain in the appearance drawer and **Leave example** is under **More**.
+From **Explore → Compare**, choose **Inspect a split**. Watch the sky while switching between A and B in **Appearance → Measure**. Use **Other exits → Leave example**, then try **Inspect grain lag**. The keyboard shortcut **B** also switches slots. On a small screen the buttons remain in the appearance drawer and **Leave example** is under **More**.
 
 Each comparison starts paused with a 1° vertical field, no guides, normal gain and the same 16 ms rectangular shutter with no prompt wake. A holds historical rays fixed on the sky. B aligns the leading ray throughout the shutter. The camera stays still and the received exposure flux is identical between A and B within each example. The separate Follow control aims the camera during playback.
 

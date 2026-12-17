@@ -217,6 +217,10 @@ The first ordinary observation shares its epoch, site and framing with Watch Gem
 
 The observer resolves the featured crossing from the first minute by stream ID and entry UTC. A visit retains the entry and the Empirical onset, peak and end through observation bookmarks. The [opening cues](../src/observer/openingHints.ts) follow sampled observation UTC and keep progress per visit. A compatible sky can replay by seeking in place or inspect the exact peak through the normal Flight path after that minute has passed. Custom observations never inherit a featured event. Explore holds the presented instant independently of settings, confirmation, landscape and visibility holds.
 
+[Navigation](../src/observer/navigation.ts) describes the saved origin using the existing observation bookmark. Its exit labels follow the active visit and workspace. A failed import follows the original launch request, which can lead to a different destination. The chooser keeps its playback hold while the example confirmation is open. Acceptance closes the chooser before navigation and cancellation leaves focus on the chosen item.
+
+[Dismissal](../src/observer/navigationSurfaces.ts) lets mounted panels own their local close and fold operations. A visible celestial card takes precedence, followed by the focused or most recently used panel. Native dialogs, field drafts, popovers and the radiant relationship handle their own dismissal first. A compact Tools selection reopens the same editor in place. Only the explicit close or a change of tool removes that editor.
+
 The [catalog layer](../src/renderer/stellar.ts) has one entry per HIP identifier, in the original Recovery order. Natural and Detailed share photometric inputs. Their visibility transfer ignores simulated-observer overrides. The [pixel-integrated shader](../src/renderer/shaders/stars.frag.glsl) uses a normalized projection profile independent of the meteor display curve. Optional atmospheric fluctuations depend on stellar identity and UTC. See [numerical and browser validation](stellar-rendering.md).
 
 ## 6B — The Milky Way

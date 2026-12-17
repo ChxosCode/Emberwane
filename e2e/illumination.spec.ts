@@ -13,12 +13,12 @@ async function open(page: Page, phone = false, thermal = true) {
     }
   }
   await page.goto('/')
-  await run('Pause', 'Sky map settings')
+  await run('Pause', 'Observation settings')
   await label(page, 'Start time (UTC)').fill('08:01:26')
   await label(page, 'Show Geminid flights').check()
   if (thermal) await label(page, 'Sky model').selectOption('thermal')
   await run('Open sky map')
-  if (phone) await run('Geminids')
+  if (phone) await run('Geminids activity')
   await run('Inspect flight')
   if (thermal) await run('Jump to thermal peak')
   await openTool(page, 'Illumination')
@@ -113,7 +113,7 @@ test.describe('Offscreen fireball', () => {
         await run('Next entry')
         await expect(button(page, 'Off')).toHaveAttribute('aria-pressed', 'true')
         await expect(button(page, 'Pin probe')).toHaveAttribute('aria-pressed', 'false')
-        await run('Return to observation')
+        await run('Back to observation')
         await expect(label(page, 'Sky model')).toHaveValue('thermal')
         await expect(label(page, 'Field of view')).toHaveValue('72')
       },
@@ -158,7 +158,7 @@ test.describe('Atmospheric controls on touch', () => {
       await expect(label(page, 'Graph quantity')).toHaveValue(metric)
     }
     await openTool(page, 'Illumination')
-    await run('Pin probe', 'Return to observation')
+    await run('Pin probe', 'Back to observation')
     await expect(label(page, 'Sky model')).toHaveValue('empirical')
   })
 })

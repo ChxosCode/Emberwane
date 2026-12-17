@@ -17,13 +17,13 @@ async function click(p: Page, ...names: string[]) {
 }
 async function stage(p: Page) {
   await p.goto('/')
-  await click(p, 'Pause', 'Sky map settings')
+  await click(p, 'Pause', 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:00:00')
   await p.getByLabel('Show Geminid flights').uncheck()
   await expect(landscape(p)).toHaveValue(prairie)
 }
 async function activate(p: Page) {
-  await click(p, 'Open sky map', 'Observing conditions')
+  await click(p, 'Open sky map', 'Sky conditions')
   await details(p).click()
   await expect(quality(p)).toHaveValue('auto')
 }
@@ -125,7 +125,7 @@ test('the opening prairie uses Compact after a failed High upload on startup and
   }
   await p.addInitScript(failNextPrairieUpload)
   await p.goto('/')
-  await click(p, 'Pause', 'Sky map settings')
+  await click(p, 'Pause', 'Observation settings')
   expect(images.slice().sort()).toEqual(['4096', '8192', 'mask'])
   await activate(p)
   await expect(landscape(p)).toHaveValue(prairie)
@@ -167,10 +167,10 @@ test('quality changes preserve a selected flight and all visibility readings', a
   await click(p, 'Close panel')
   expect(await readings()).toEqual(original)
   await expect(cursor).toHaveAttribute('aria-valuetext', '08:03:48.871 UTC')
-  await click(p, 'Return to observation')
+  await click(p, 'View example sky')
   await p.getByRole('button', { name: /14 Dec 2026/ }).click()
-  await expect(button(p, 'Observing conditions')).toContainText('Open Prairie')
-  await click(p, 'Observing conditions')
+  await expect(button(p, 'Sky conditions')).toContainText('Open Prairie')
+  await click(p, 'Sky conditions')
   await details(p).click()
   await expect(quality(p)).toHaveValue('compact')
 })
@@ -305,7 +305,7 @@ test.describe('compact panorama controls', () => {
     await stage(p)
     await button(p, 'Open sky map').tap()
     await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
-    await button(p, 'Observing conditions').tap()
+    await button(p, 'Sky conditions').tap()
     await details(p).tap()
     await expect(quality(p)).toHaveAccessibleDescription(/Using Compact/)
     for (const viewport of [

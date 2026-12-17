@@ -56,8 +56,13 @@ const ruler = computed(() => {
 })
 const inConditions = computed(() => ui.panel === 'conditions')
 const { compact, short, rail, editing, layout, size, resize, deckHeight, measure } =
-  useInspectorLayout(ui, 'train', root, panel, () =>
-    inConditions.value ? 'conditions' : open.value ? 'train' : null,
+  useInspectorLayout(
+    ui,
+    'train',
+    root,
+    panel,
+    () => (inConditions.value ? 'conditions' : open.value ? 'train' : null),
+    close,
   )
 usePanelFocus(
   panel,

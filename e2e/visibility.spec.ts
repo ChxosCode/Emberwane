@@ -8,7 +8,7 @@ function button(page: Page, name: string) {
 async function sky(page: Page, date = '2026-12-14', time = '08:00:00') {
   await page.goto('/')
   await button(page, 'Pause').click()
-  await button(page, 'Sky map settings').click()
+  await button(page, 'Observation settings').click()
   await page.getByLabel('Start date (UTC)').fill(date)
   await page.getByLabel('Start time (UTC)').fill(time)
   await page.getByLabel('Show Geminid flights').check()
@@ -110,7 +110,7 @@ test('changing sky brightness and transmission preserves the selected flight and
 
 test('moonlight and daylight overrides restore the same astronomical sky', async ({ page }) => {
   await sky(page, '2024-12-14')
-  await button(page, 'Observing conditions').click()
+  await button(page, 'Sky conditions').click()
   await button(page, 'Center Moon').click()
   const skyMag = page.getByTestId('zenith-sky')
   await expect(skyMag).toHaveText('18.52')
@@ -127,7 +127,7 @@ test('moonlight and daylight overrides restore the same astronomical sky', async
     'datetime',
     '2024-12-14T17:00:00.000Z',
   )
-  await button(page, 'Observing conditions').click()
+  await button(page, 'Sky conditions').click()
   await button(page, 'Center Sun').click()
   expect(parseFloat((await skyMag.innerText()).replace('−', '-'))).toBeLessThan(6)
   const day = await centerPixels(page)
@@ -154,7 +154,7 @@ test('a changed seed, mass filter or manual limit refreshes the worker while pau
   await page.getByLabel('Minimum entry mass').selectOption('1000')
   await expect(summary).toContainText('0.03 expected')
   await page.getByLabel('Minimum entry mass').selectOption('0.2')
-  await button(page, 'Observing conditions').click()
+  await button(page, 'Sky conditions').click()
   await page.getByLabel('Manual stellar limit').check()
   await page.getByRole('slider', { name: 'Stellar limit' }).press('Home')
   await expect(page.getByText('No detectable flights this minute.')).toBeVisible()
@@ -174,11 +174,12 @@ test.describe('touch visibility controls', () => {
     page,
   }) => {
     await sky(page)
-    const expand = button(page, 'Geminids')
-    await expand.tap()
+    await button(page, 'Geminids activity').tap()
     await button(page, 'All sky').tap()
     await button(page, 'Brightest received').tap()
     await expect(page.getByTestId('received-mag')).toHaveText('+1.73')
+    // The Flight chart grip is separate from the activity panel in the sky.
+    const expand = button(page, 'Geminids')
     await expand.tap()
     await expect(expand).toHaveAttribute('aria-expanded', 'false')
     await button(page, 'Observing conditions').tap()

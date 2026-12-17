@@ -677,7 +677,7 @@ function key(e: KeyboardEvent) {
         @pointercancel="tracking.delete($event.pointerId)"
         @lostpointercapture="tracking.delete($event.pointerId)"
         @input="emit('seek', entryMs + ($event.target as HTMLInputElement).valueAsNumber)"
-        @keydown.stop="key"
+        @keydown="key"
       />
       <button
         v-for="r in visibleReleases.filter((v, i, a) => !i || x(v.time) - x(a[i - 1]!.time) >= 24)"

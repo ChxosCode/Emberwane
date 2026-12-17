@@ -111,7 +111,7 @@ try {
   await expect(p.getByRole('button', { name: 'Explore' })).toContainText('Sky map')
   await measure('Sky only')
   await p.getByRole('button', { name: /14 Dec 2026/ }).click()
-  await click('Observing conditions')
+  await click('Sky conditions')
   await p.getByRole('combobox', { name: 'Sky appearance' }).selectOption('detailed')
   await click('Done')
   await measure('Detailed')
@@ -143,7 +143,7 @@ try {
   await toggleGuides(false)
   await click('Explore', 'Moonlit Geminids')
   await p.getByRole('button', { name: /14 Dec 2024/ }).click()
-  await click('Observing conditions', 'Center Moon')
+  await click('Sky conditions', 'Center Moon')
   await expect(
     p.getByRole('status').filter({ hasText: /Loading lunar surface|Lunar surface unavailable/ }),
   ).toHaveCount(0)

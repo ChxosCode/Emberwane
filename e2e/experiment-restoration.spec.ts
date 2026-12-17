@@ -12,7 +12,7 @@ async function click(p: Page, ...names: string[]) {
 
 async function open(p: Page) {
   await p.goto('/')
-  await click(p, 'Pause', 'Sky map settings')
+  await click(p, 'Pause', 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
   await click(p, 'Open sky map', 'Inspect flight')
   await expect(time(p)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
@@ -89,9 +89,9 @@ for (const state of ['pending', 'failed'] as const) {
       await expect(calculations(p)).toContainText(
         state === 'pending' ? 'Unapplied change · CAMO' : 'Interrupted CAMO request 1',
       )
-      await click(p, 'Return to observation', 'Cancel')
+      await click(p, 'Back to observation', 'Cancel')
       await expect(camo).toBeChecked()
-      await click(p, 'Return to observation', 'Replace saved experiment', 'Restore last experiment')
+      await click(p, 'Back to observation', 'Replace saved experiment', 'Restore last experiment')
       if (state === 'failed') {
         await expect(calculations(p)).toContainText('Interrupted CAMO request 2')
         await expect(restored(p)).toHaveCount(0)
@@ -116,7 +116,7 @@ test('a failed trial restores the latest request and can still revert to the pri
   await expect(button(p, 'Loop experiment')).toBeEnabled()
   await editMass(p, '322')
   await expect(p.getByText(/Interrupted 322 mg request 1/)).toBeVisible()
-  await click(p, 'Return to observation', 'Restore last experiment')
+  await click(p, 'Back to observation', 'Restore last experiment')
   await expect(p.getByText(/Interrupted 322 mg request 2/)).toBeVisible()
   await expect(mass(p)).toHaveValue('322')
   await expect(button(p, 'Loop experiment')).toBeDisabled()
@@ -136,19 +136,19 @@ for (const route of ['Flight', 'Observation'] as const) {
       await open(p)
       await click(p, 'Appearance', '16 ms', 'Close panel', 'Next entry')
       await expect(time(p)).toHaveAttribute('aria-valuetext', '08:01:29.840 UTC')
-      await click(p, route === 'Flight' ? 'Edit experiment' : 'Return to observation')
+      await click(p, route === 'Flight' ? 'Edit experiment' : 'Back to observation')
       await click(p, 'Restore last experiment')
       await expect(time(p)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
       await click(p, 'Appearance')
       await expect(button(p, '16 ms')).toHaveAttribute('aria-pressed', 'true')
-      await click(p, 'Return to observation')
+      await click(p, 'Back to observation')
       await expect(button(p, 'Restore last experiment')).toBeVisible()
       await click(
         p,
         'Restore last experiment',
         'Appearance',
         'Reset appearance',
-        'Return to observation',
+        'Back to observation',
       )
       await expect(button(p, 'Inspect flight')).toBeVisible()
       await expect(button(p, 'Restore last experiment')).toHaveCount(0)
@@ -168,7 +168,7 @@ test('browsing the scattered-light graph never replaces saved work, while an exp
   await graph.selectOption('scattered')
   await expect(graph).toHaveValue('scattered')
   await graph.selectOption('power')
-  await click(p, 'Return to observation')
+  await click(p, 'Back to observation')
   await expect(button(p, 'Restore last experiment')).toBeVisible()
   await click(p, 'Restore last experiment', 'Edit experiment')
   await expect(mass(p)).toHaveValue('316')
@@ -179,7 +179,7 @@ test('browsing the scattered-light graph never replaces saved work, while an exp
     'Jump to thermal peak',
     'Illumination',
     'Pin probe',
-    'Return to observation',
+    'Back to observation',
   )
   await expect(p.getByRole('dialog', { name: 'Replace the saved experiment?' })).toBeVisible()
   await click(p, 'Cancel')

@@ -8,7 +8,7 @@ const motion = (p: Page) => p.getByRole('checkbox', { name: 'Grass motion' })
 async function openPrairie(p: Page, touch = false) {
   await p.goto('/')
   await button(p, 'Pause').click()
-  await button(p, 'Sky map settings').click()
+  await button(p, 'Observation settings').click()
   await p.getByLabel('Start time (UTC)').fill('08:00:00')
   await p.getByLabel('Show Geminid flights').uncheck()
   await expect(landscape(p)).toHaveValue('open-prairie')
@@ -16,7 +16,7 @@ async function openPrairie(p: Page, touch = false) {
   await button(p, 'Open sky map').click()
   if (touch) await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
   else await button(p, 'Reset view').click()
-  await button(p, 'Observing conditions').click()
+  await button(p, 'Sky conditions').click()
   await p.locator('[data-landscape] summary:visible').click()
   await expect(motion(p)).not.toBeChecked()
 }

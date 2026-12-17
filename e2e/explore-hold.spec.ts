@@ -68,7 +68,7 @@ test('Explore hands off to settings and a guided visit while Help stays live', a
   await p.clock.fastForward(1000)
   await button(p, 'Custom observation').click()
   await p.clock.fastForward(3000)
-  await button(p, 'Close sky settings').click()
+  await button(p, 'Close observation settings').click()
   await at(p, '2026-12-14T08:01:24.000Z')
   await button(p, 'Explore').click()
   await p.clock.fastForward(1000)

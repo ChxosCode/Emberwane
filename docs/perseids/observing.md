@@ -32,7 +32,7 @@ The familiar **Watch Geminids** particle weighs 110.734 mg. At its own Empirical
 
 ## Choose your own sky
 
-Use the telescope button, press **M** or choose **Explore → Custom observation**. Choose **Perseids** in the **Meteor shower** selector. The draft preserves the selected UTC date and time, site, landscape, atmospheric settings, display options, layer switches and seed. Switching from December will initially show **Out of season**.
+Open **Observation settings** with the telescope, **M** or **Explore → Custom observation**. Choose **Perseids** in the **Meteor shower** selector. The draft preserves the selected UTC date and time, site, landscape, atmospheric settings, display options, layer switches and seed. Switching from December will initially show **Out of season**.
 
 - **Use peak date** changes only the UTC date in the selected year. The modeled peak falls on August 12 in 2025 and August 13 in 2026. The printed season and peak ranges describe typical annual dates. The exact shortcut follows the maximum of the [fitted physical activity](README.md), independently of the time of day, mass cut, weather and local visibility.
 - **Chicago example** sets the site and a standard 08:00 UTC start on August 13, 2026. This is the [benchmark minute](numerical-sky.md#inspect-the-same-particle). For the guided Pegasus minute enter **08:18:15**, use the original seed with Empirical and open **Local entries → Brightest geometric peak**.
@@ -52,6 +52,6 @@ With either simulation layer active, the guide uses the physical stream mean. Tu
 
 ## Returning to your observation
 
-Opening settings holds the sky at the last presented instant. Canceling or pressing Escape resumes it with the previous playback state. From a guided sky the settings start from that example's configured UTC, site and current options. Cancel keeps the visit open. **Leave example** restores the observation and saved experiment from before the first example, even after switching between examples.
+**View example sky** keeps you in the guided visit. Find **Leave example** in **Explore**, **Other exits** or, on a phone, **More**. Opening settings holds the sky at the last presented instant. Canceling or pressing Escape resumes it with the previous playback state. From a guided sky the settings start from that example's configured UTC, site and current options. Cancel keeps the visit open. **Leave example** restores the observation and saved experiment from before the first example, even after switching between examples.
 
 Applying a custom sky ends the visit and replaces the previous observation. Emberwane asks for confirmation if that would discard saved experimental work in either sky. Canceling confirmation keeps the draft. A failed landscape change can be retried or canceled before any settings are committed.

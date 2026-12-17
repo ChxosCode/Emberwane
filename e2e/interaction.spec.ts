@@ -10,13 +10,13 @@ async function open(page: Page) {
     for (const name of names) await button(page, name).click()
   }
   await page.goto('/')
-  await run('Pause', 'Sky map settings')
+  await run('Pause', 'Observation settings')
   await field(page, 'Start time (UTC)').fill('08:01:26')
   await field(page, 'Show Geminid flights').check()
   await field(page, 'Sky model').selectOption('thermal')
   await run('Open sky map')
-  const panel = button(page, 'Geminids')
-  if ((await panel.getAttribute('aria-expanded')) === 'false') await run('Geminids')
+  const panel = button(page, 'Geminids activity')
+  if ((await panel.getAttribute('aria-expanded')) === 'false') await run('Geminids activity')
   await run('Inspect flight', 'Jump to thermal peak')
   return run
 }
@@ -46,12 +46,12 @@ test('the previous edited meteor is restorable from Flight and from the map', as
   for (const name of ['Observer B', 'HIP 760', '+5s']) {
     await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
   }
-  await run('Return to observation', 'Restore last experiment')
+  await run('Other exits', 'Back to observation', 'Restore last experiment')
   await expect(button(page, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
   await expect(field(page, 'Flight time')).toHaveValue(cursor)
   await run('Edit experiment')
   await expect(field(page, 'Mass')).toHaveValue('1000000')
-  await run('Reset entire experiment', 'Reset experiment', 'Return to observation')
+  await run('Reset entire experiment', 'Reset experiment', 'Back to observation')
   await expect(button(page, 'Restore last experiment')).toHaveCount(0)
 })
 
@@ -100,7 +100,7 @@ test('a failed replacement cannot be selected or replayed as the new trial', asy
   await expect(button(page, 'Loop experiment')).toBeEnabled()
   await expect(mass).toHaveValue('321')
   await expect(page.locator('g[data-curve]')).toHaveCount(4)
-  await run('Return to observation')
+  await run('Back to observation')
   await expect(button(page, 'Restore last experiment')).toBeVisible()
   await field(page, 'Minimum entry mass').selectOption('100')
   await run('Discard saved experiment')
@@ -162,6 +162,10 @@ for (const viewport of [
       await expect(compare).toBeFocused()
     }
     await page.keyboard.press('Escape')
+    if (compact) {
+      await expect(button(page, 'Reopen Experiment')).toBeVisible()
+      await page.keyboard.press('Escape')
+    }
     await expect(button(page, viewport.width < 1180 ? 'Tools' : 'Edit experiment')).toBeFocused()
     await openTool(page, 'Appearance')
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')

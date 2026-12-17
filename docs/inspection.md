@@ -1,6 +1,6 @@
 # Inspect a meteor
 
-To study the opening meteor, choose **Inspect** just after it crosses the sky. The same action stays beside **Watch again** in the **Geminids** panel, even after the timeline moves on. It opens the 110.734 mg Geminid at its Empirical peak of 08:01:27.462 UTC. **Return** restores the observation you were using. A much fainter flight peaks 375 ms later and can become **Last meteor**.
+To study the opening meteor, choose **Inspect** just after it crosses the sky. The same action stays beside **Watch again** in the **Geminids** panel, even after the timeline moves on. It opens the 110.734 mg Geminid at its Empirical peak of 08:01:27.462 UTC. **Back to observation** restores the observation you were using. A much fainter flight peaks 375 ms later and can become **Last meteor**.
 
 For a Thermal comparison, choose **Explore → Inspect a Geminid**. This example opens the same particle at its Thermal peak of 08:01:27.711 UTC on December 14, 2026. Select **Leave example** to recover the observation and saved experiment from before the visit.
 
@@ -16,9 +16,17 @@ In Flight, open **Overview** and choose **Summary** or **Observation**. Read the
 
 ## Compare landscapes
 
-Choose **Explore → Compare landscapes** to inspect the same southern Geminid over the prairie and behind trees. A hidden meteor stays selected, even when it drops out of the All sky candidate list. **Return** restores the parked landscape. **Continue from here** keeps the current landscape. Restoring a saved meteor uses the active landscape. See [the landscape guide](landscapes.md).
+Choose **Explore → Compare landscapes** to inspect the same southern Geminid over the prairie and behind trees. A hidden meteor stays selected, even when it drops out of the All sky candidate list. **View example sky** restores the landscape from before inspection. **Continue from here** keeps the current landscape. Restoring a saved meteor uses the active landscape. See [the landscape guide](landscapes.md).
+
+## Leaving an inspection
+
+**Back to observation** restores your sky. During a visit, **View example sky** opens the example’s own sky. To get back to the observation or demo you left before the first example, choose **Leave example**. **Continue from here** keeps the inspected time and direction in the current sky, paused at your observation zoom. The original sky model still applies.
+
+Look under **Other exits** when there are three or more destinations. On a phone the extra choices lead **More**. Switching or restarting an edited example asks before discarding work. Canceling returns to your place in Explore.
 
 ## Inspect with touch or a keyboard
+
+On a phone, Escape folds an expanded editor before closing it on a second press. Selecting the same tool in **Tools** reopens the folded editor with its section, scroll position and draft text. The × closes the editor directly. A focused numeric draft uses Escape to restore its applied value first.
 
 Choose **Entry time** or **Best contrast** beneath a minute chart, then **Inspect** for precise selection. On a phone, tap the tool heading to expose the graph and tap it again to return to your edits. Drag the handle vertically in portrait or use the expand control. In landscape the panel can fold against the left edge. **More** contains playback options, jumps and additional navigation.
 
@@ -61,7 +69,7 @@ The observer stays fixed in space. **Compare** starts off. Enable it for seconda
 | Replay and Loop                                   | Restart at entry or repeat the shared time span through the latest endpoint and 180 ms wake. A finished model has no further head positions.                                               |
 | Frame flight, Center meteor, Follow               | Fit the arc, center the active head once or continuously track it. Panning releases Follow.                                                                                                |
 | Sun button                                        | Toggle **Enhanced** for a 40× display boost. Measurements and sighting probabilities stay fixed.                                                                                           |
-| Return                                            | Restore parked UTC, camera and zoom, observing conditions, layer selection, playback speed and play state.                                                                                 |
+| Back to observation / View example sky            | Restore parked UTC, camera and zoom, observing conditions, layer selection, playback speed and play state.                                                                                 |
 | Continue from here                                | Keep the inspected clock position, direction and observing conditions. Resume ordinary observation paused with the previous speed and field of view.                                       |
 
 On phones, tap or drag the **Geminids** handle to fold or expand the inspector. Use **Tools → Overview** for measurements and the sliders button for conditions. The detail sheet scrolls. In an especially short landscape viewport the controls are compact. Use the graph to seek precisely and pinch on the sky to zoom the camera.
@@ -118,16 +126,16 @@ Only one edited meteor is retained in memory. Leaving another edited meteor asks
 
 Opening a drawer moves focus into it. Closing it returns focus to the opening control when available. Tab leaves a select menu after a choice. While a field or menu has focus, the keyboard operates that control. Press **?** outside the field for the current shortcuts.
 
-| Keys                                | During inspection                                                                                |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 1 / 2 / 3 / 4                       | Empirical / Classical / Thermal / Experiment when available                                      |
-| C / P / T                           | Toggle comparison / jump to active peak / toggle guides                                          |
-| J / L                               | Use the displayed 1, 10 or 100 ms step. Alt selects 1 ms and Shift selects 100 ms                |
-| Left / Right with the graph focused | Step 1 ms or 10 ms with Shift. Page Up / Down move 100 ms. Home / End seek to visible edges      |
-| Space                               | Play or pause when the sky has focus                                                             |
-| Arrow keys / − / +                  | Turn / zoom the sky                                                                              |
-| R / H / F                           | Frame flight / hide controls / fullscreen when supported                                         |
-| I / Escape                          | Return to observation. Escape first restores hidden controls or closes the current menu or panel |
-| ?                                   | Show context-sensitive help                                                                      |
+| Keys                                | During inspection                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| 1 / 2 / 3 / 4                       | Empirical / Classical / Thermal / Experiment when available                                 |
+| C / P / T                           | Toggle comparison / jump to active peak / toggle guides                                     |
+| J / L                               | Use the displayed 1, 10 or 100 ms step. Alt selects 1 ms and Shift selects 100 ms           |
+| Left / Right with the graph focused | Step 1 ms or 10 ms with Shift. Page Up / Down move 100 ms. Home / End seek to visible edges |
+| Space                               | Play or pause when the sky has focus                                                        |
+| Arrow keys / − / +                  | Turn / zoom the sky                                                                         |
+| R / H / F                           | Frame flight / hide controls / fullscreen when supported                                    |
+| I / Escape                          | I restores the observation or example sky. Escape dismisses one layer at a time.            |
+| ?                                   | Show context-sensitive help                                                                 |
 
 See [sampling](solutions.md) and [observer integration](observer-solutions.md) for timing, interpolation and limitations. Run `npm run bench:solutions` for solver preparation time, transferred bytes and sampling benchmarks. Run `npm run test:e2e` to exercise model switching, replay, touch, experimental isolation and the original sky.

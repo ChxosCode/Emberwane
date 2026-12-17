@@ -4,7 +4,7 @@ const button = (p: Page, name: string) => p.getByRole('button', { name, exact: t
 async function open(page: Page, thermal = false) {
   await page.goto('/?demo')
   await button(page, 'Pause').click()
-  await button(page, 'Sky map settings').click()
+  await button(page, 'Observation settings').click()
   if (thermal) await page.getByLabel('Sky model').selectOption('thermal')
   await button(page, 'Open sky map').click()
 }

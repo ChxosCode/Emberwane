@@ -171,14 +171,14 @@ async function benchmarkPanoramas() {
     }
   })
   await page.goto(url)
-  await click('Pause', 'Sky map settings')
+  await click('Pause', 'Observation settings')
   await page.getByLabel('Show Geminid flights').uncheck()
   await click('Open sky map', 'Reset view')
   // Keep the actual terrain in frame throughout the unlit turns.
   for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowDown')
   await page.keyboard.press('ArrowUp')
   await expect(page.getByTestId('altitude')).toHaveText('5°')
-  await click('Observing conditions')
+  await click('Sky conditions')
   const device = await page.evaluate(() => {
     const gl = document.querySelector('canvas').getContext('webgl2')
     const info = gl.getExtension('WEBGL_debug_renderer_info')

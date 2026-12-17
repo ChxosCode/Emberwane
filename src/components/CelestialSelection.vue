@@ -3,6 +3,7 @@ import { useShower } from '../observer/shower'
 import { ChevronDown, Crosshair, Info, LocateFixed, Scan, Undo2 } from '@lucide/vue'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useCelestial } from '../observer/useCelestial'
+import { useNavigationSurface } from '../observer/navigationSurfaces'
 import PanelClose from './PanelClose.vue'
 
 defineProps<{ covered: boolean }>()
@@ -109,6 +110,7 @@ function close() {
   else if (nav.identifying || target.value) nav.clear()
   else nav.forgetBack()
 }
+useNavigationSurface(() => card.value, { overlay: true, dismiss: close })
 function center(id: string) {
   expanded.value = false
   nav.center(id)

@@ -21,7 +21,11 @@ function activate(event: MouseEvent) {
     close()
 }
 
-defineExpose({ show: () => dialog.value?.showModal(), close })
+function show() {
+  dialog.value?.showModal()
+  dialog.value?.scrollTo(0, 0)
+}
+defineExpose({ show, close })
 </script>
 <template>
   <dialog ref="dialog" aria-labelledby="more-title" @click.self="close" @click.capture="activate">
@@ -30,9 +34,9 @@ defineExpose({ show: () => dialog.value?.showModal(), close })
       <PanelClose label="Close more actions" @click="close" />
     </div>
     <div class="actions ui-controls">
+      <div id="more-exits"></div>
       <div id="more-playback" class="ui-controls"></div>
       <div id="more-camera" class="ui-controls"></div>
-      <div id="more-exits"></div>
       <div id="more-display"></div>
     </div>
   </dialog>
@@ -83,17 +87,14 @@ h2 {
   display: grid;
   gap: var(--space-1);
 }
-:is(#more-display, #more-exits) :deep(button) {
+#more-display :deep(button) {
   gap: var(--space-3);
   padding-inline: var(--space-3);
   justify-content: flex-start;
 }
-:is(#more-display, #more-exits) :deep(svg) {
+#more-display :deep(svg) {
   width: 18px;
   height: 18px;
   color: var(--mint);
-}
-#more-exits :deep([aria-label='Leave example'] svg) {
-  color: var(--action-hover);
 }
 </style>

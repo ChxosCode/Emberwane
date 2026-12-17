@@ -6,7 +6,7 @@ const milkyWay = (p: Page) => p.getByRole('checkbox', { name: 'Milky Way', exact
 
 async function conditions(p: Page) {
   await p.getByRole('button', { name: /14 Dec 2026/ }).click()
-  await button(p, 'Observing conditions').click()
+  await button(p, 'Sky conditions').click()
 }
 
 // This crop crosses the winter Milky Way to the left of Polaris, clear of the HUD.

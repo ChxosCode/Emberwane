@@ -31,7 +31,7 @@ test('the lunar surface loads on demand, retries and survives a graphics interru
   expect(downloads).toBe(0)
   await click('Explore', 'Moonlit Geminids', 'Pause', 'Rewind 10 seconds')
   await p.getByRole('button', { name: /14 Dec 2024/ }).click()
-  await click('Observing conditions', 'Center Moon')
+  await click('Sky conditions', 'Center Moon')
   await p.getByLabel('Field of view', { exact: true }).press('Home')
   await expect(p.getByText(/Lunar surface unavailable/)).toBeVisible()
   const before = await crop(p)

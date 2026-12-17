@@ -8,6 +8,9 @@ import { useFeedback } from './observer/workProtection'
 import LandscapeTransition from './components/LandscapeTransition.vue'
 import { landscapes } from './landscapes/registry'
 import ConfirmChange from './components/ConfirmChange.vue'
+import WorkspaceExits from './components/WorkspaceExits.vue'
+import { destinations, type Exit } from './observer/navigation'
+import { provideNavigationSurfaces } from './observer/navigationSurfaces'
 import MoreActions from './components/MoreActions.vue'
 import { compactQuery } from './observer/compactLayout'
 import { useCompactPanel } from './observer/usePanelFocus'
@@ -34,11 +37,7 @@ import { computed, nextTick, provide, onBeforeUnmount, onMounted, ref, watch } f
 import SkyTimeline from './components/SkyTimeline.vue'
 import {
   Ellipsis,
-  ArrowLeft,
-  ArrowRightFromLine,
   SlidersHorizontal,
-  LogOut,
-  Orbit,
   Crosshair,
   EyeOff,
   Maximize,
@@ -70,6 +69,7 @@ const help = ref<InstanceType<typeof ObserverHelp> | null>(null)
 const settings = ref<InstanceType<typeof ObservationDialog> | null>(null)
 const hidden = ref(false)
 const shortcuts = provideShortcuts()
+const surfaces = provideNavigationSurfaces()
 const shortcut = (label: string, key: string) => shortcutTitle(label, key, shortcuts.value)
 const compact = useCompactPanel(compactQuery)
 const narrowSky = useCompactPanel('(max-width:1060px)')
@@ -78,11 +78,9 @@ const header = ref<HTMLElement | null>(null)
 const startInDemo = new URLSearchParams(window.location.search).has('demo')
 // Temporary examples leave this camera target intact. A new custom
 // observation uses the original northward reference again.
-let homeView = startInDemo
-  ? initialView
-  : props.start
-    ? (props.start.view ?? initialView)
-    : exampleView
+const homeView = ref(
+  startInDemo ? initialView : props.start ? (props.start.view ?? initialView) : exampleView,
+)
 const skyExpanded = ref(false)
 const entriesExpanded = ref(false)
 let savedPanels: { sky: boolean; entries: boolean } | null = null
@@ -138,6 +136,7 @@ const {
   example,
   exampleStatus,
   exampleError,
+  visitOrigin,
   launchExample,
   leaveExample,
   retryExample,
@@ -206,6 +205,7 @@ const galaxyNotice = computed(() => {
   if (skyExpanded.value || (compact.value && entriesExpanded.value)) return ''
   return 'Illustrative Milky Way · Retry in Sky conditions'
 })
+const actions = computed(() => destinations(visitOrigin.value))
 const inStudy = computed(() => inspection.trainMode || inspection.recoveryMode)
 const workspace = computed(() =>
   inspection.recoveryMode
@@ -347,16 +347,31 @@ watch([workspace, exampleStatus, loadingWorkspace], async ([destination]) => {
     header.value?.focus({ preventScroll: true })
 })
 
-function launch(id: ExampleId) {
+function launch(id: ExampleId, accept: () => void) {
   protectExample(() => {
+    accept()
     launchExample(id, () => {
       savedPanels ??= { sky: skyExpanded.value, entries: entriesExpanded.value }
       skyExpanded.value = entriesExpanded.value = false
     })
+  }, id)
+}
+function leave(accept?: () => void) {
+  protectExample(() => {
+    accept?.()
+    leaveExample(finishLeave)
   })
 }
-function leave() {
-  protectExample(() => leaveExample(finishLeave))
+function chooseExit(action: Exit) {
+  if (action === 'leave') leave()
+  else if (action === 'flight') {
+    if (inspection.recoveryMode) leaveRecovery()
+    else toggleTrain()
+  } else exitFlight(action)
+}
+function toggleConditions() {
+  if (inspection.panel !== 'conditions') inspection.panel = 'conditions'
+  else if (!surfaces.reopenTool()) inspection.panel = null
 }
 function finishLeave() {
   returnLocal = false
@@ -398,7 +413,7 @@ function configure(setup: ObservationSetup) {
   openMap(setup, () => {
     savedPanels = null
     returnLocal = false
-    homeView = initialView
+    homeView.value = initialView
     skyExpanded.value = entriesExpanded.value = !compact.value
     settings.value?.dismiss()
   })
@@ -514,11 +529,25 @@ function look(az: number, alt: number) {
   view.altitude = alt
 }
 
+const defaultView = computed(() =>
+  example.value ? exampleHomeView(example.value) : homeView.value,
+)
+const resetDescription = computed(() => {
+  const { azimuth, altitude, fov } = defaultView.value
+  return (
+    'Restore ' +
+    azimuth +
+    '° azimuth, ' +
+    altitude +
+    '° altitude and ' +
+    fov +
+    '° field of view without changing time.'
+  )
+})
 function resetView() {
   inspection.follow = false
   nav.centeredRadiant = false
-  const id = example.value
-  Object.assign(view, id ? exampleHomeView(id) : homeView)
+  Object.assign(view, defaultView.value)
 }
 
 const {
@@ -553,6 +582,13 @@ async function toggleFullscreen() {
   }
 }
 
+// A held key must not dismiss the next surface after focus moves.
+function suppressRepeatedEscape(event: KeyboardEvent) {
+  if (event.key === 'Escape' && event.repeat && !event.isComposing) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}
 function handleShortcut(event: KeyboardEvent) {
   const key = shortcutKey(event, shortcuts.value, inspection.inspecting)
   if (
@@ -584,16 +620,6 @@ function handleShortcut(event: KeyboardEvent) {
   if (!inspection.inspecting && snapshot.value && key === 'n') {
     hidden.value = false
     nav.findOpen = true
-    event.preventDefault()
-    return
-  }
-  if (
-    !inspection.inspecting &&
-    !hidden.value &&
-    key === 'escape' &&
-    (nav.selected || nav.choices.length || nav.identifying)
-  ) {
-    nav.clear()
     event.preventDefault()
     return
   }
@@ -646,7 +672,8 @@ function handleShortcut(event: KeyboardEvent) {
     const tool = flightTools.find((t) => t.shortcut && t.shortcut.toLowerCase() === key)
     if (tool) {
       hidden.value = false
-      inspection.panel = toggleTool(inspection.panel, tool)
+      const next = toggleTool(inspection.panel, tool)
+      if (next || !surfaces.reopenTool()) inspection.panel = next
       event.preventDefault()
       return
     }
@@ -739,7 +766,7 @@ function handleShortcut(event: KeyboardEvent) {
       break
     case 'escape':
       if (hidden.value) hidden.value = false
-      else if (inspection.panel) inspection.panel = null
+      else if (surfaces.dismiss()) break
       else if (inspection.recoveryMode) leaveRecovery()
       else if (inspection.trainMode) leaveTrain()
       else if (inspection.inspecting) exitFlight('return')
@@ -756,12 +783,14 @@ function handleShortcut(event: KeyboardEvent) {
 
 onMounted(() => {
   document.addEventListener('fullscreenchange', syncFullscreen)
+  window.addEventListener('keydown', suppressRepeatedEscape, true)
   window.addEventListener('keydown', handleShortcut)
 })
 onBeforeUnmount(() => {
   clearTimeout(demoTimer)
   clearTimeout(messageTimer)
   document.removeEventListener('fullscreenchange', syncFullscreen)
+  window.removeEventListener('keydown', suppressRepeatedEscape, true)
   window.removeEventListener('keydown', handleShortcut)
 })
 function startPan() {
@@ -805,7 +834,15 @@ function startPan() {
         :covered="(compact || narrowSky) && (skyExpanded || entriesExpanded)"
       />
       <MoreActions ref="more" />
-      <header ref="header" role="region" tabindex="-1" :aria-label="workspace">
+      <header
+        ref="header"
+        role="region"
+        tabindex="-1"
+        :aria-label="workspace"
+        :aria-description="
+          visitOrigin ? 'Example · Leave example restores ' + visitOrigin.summary : undefined
+        "
+      >
         <CompassStrip
           v-if="!inspection.inspecting && !(compact && snapshot)"
           :azimuth="view.azimuth"
@@ -815,6 +852,7 @@ function startPan() {
           :flights="inspection.flightsEnabled"
           :inspecting="inspection.inspecting"
           :example="example"
+          :origin="visitOrigin?.summary ?? ''"
           :status="exampleStatus"
           :error="exampleError"
           :physics-phase="inspection.calculationPhase"
@@ -827,59 +865,16 @@ function startPan() {
           @leave="leave"
           @retry="retryExample"
         />
-        <div v-if="inspection.inspecting || example" class="exits">
-          <Teleport defer to="#more-exits" :disabled="!compact">
-            <button
-              v-if="example && exampleStatus === 'ready'"
-              :class="{ glass: !compact }"
-              aria-label="Leave example"
-              title="Restore the previous observation and experiment"
-              @click="leave"
-            >
-              <LogOut :size="17" /><span>Leave example</span>
-            </button>
-          </Teleport>
-          <template v-if="inspection.inspecting">
-            <Teleport defer to="#more-exits" :disabled="!compact || !inStudy">
-              <button
-                :class="{ glass: !compact || !inStudy }"
-                aria-label="Return to observation"
-                aria-describedby="return-hint"
-                :title="shortcut('Restore original observation', 'I')"
-                @click="exitFlight('return')"
-              >
-                <ArrowLeft :size="17" /><span>{{
-                  compact && inStudy ? 'Return to observation' : 'Return'
-                }}</span>
-              </button>
-            </Teleport>
-            <Teleport defer to="#more-exits" :disabled="!compact">
-              <button
-                :class="{ glass: !compact }"
-                aria-label="Continue from here"
-                aria-describedby="continue-hint"
-                title="Keep this time and direction, paused"
-                @click="exitFlight('continue')"
-              >
-                <ArrowRightFromLine :size="17" /><span>Continue from here</span>
-              </button>
-            </Teleport>
-            <span hidden id="return-hint"
-              >Restore the observation, camera, time and playback from before inspection.</span
-            >
-            <span hidden id="continue-hint"
-              >Keep this time, direction and conditions, paused at the original zoom.</span
-            >
-            <button
-              v-if="inStudy"
-              class="glass back"
-              aria-label="Back to flight"
-              @click="inspection.recoveryMode ? leaveRecovery() : toggleTrain()"
-            >
-              <Orbit :size="17" /><span>{{ compact ? 'Back to flight' : 'Flight' }}</span>
-            </button>
-          </template>
-        </div>
+        <WorkspaceExits
+          v-if="inspection.inspecting || (example && exampleStatus === 'ready')"
+          :inspecting="inspection.inspecting"
+          :study="inStudy"
+          :visiting="!!example && exampleStatus === 'ready'"
+          :compact="compact"
+          :actions="actions"
+          @open="cancelSearch"
+          @choose="chooseExit"
+        />
         <FlightTools
           v-if="inspection.inspecting && !inspection.trainMode && !inspection.recoveryMode"
           :inspection="inspection"
@@ -892,16 +887,15 @@ function startPan() {
             title="Observing conditions"
             :aria-pressed="inspection.panel === 'conditions'"
             :class="{ active: inspection.panel === 'conditions' }"
-            @click="inspection.panel = inspection.panel === 'conditions' ? null : 'conditions'"
+            @click="toggleConditions"
           >
             <SlidersHorizontal />
           </button>
           <button
             v-else
             class="glass"
-            :class="{ active: snapshot }"
-            :title="shortcut('Sky map', 'M')"
-            aria-label="Sky map settings"
+            :title="shortcut('Observation settings', 'M')"
+            aria-label="Observation settings"
             aria-haspopup="dialog"
             @click="showSettings"
           >
@@ -1041,7 +1035,12 @@ function startPan() {
 
         <footer v-if="!inspection.inspecting">
           <div class="bearing">
-            <button aria-label="Reset view" :title="shortcut('Reset view', 'R')" @click="resetView">
+            <button
+              aria-label="Reset view"
+              :aria-description="resetDescription"
+              :title="shortcut('Reset view · ' + resetDescription, 'R')"
+              @click="resetView"
+            >
               <Crosshair />
             </button>
             <span>AZ</span>
@@ -1193,6 +1192,8 @@ function startPan() {
     <ObserverHelp
       ref="help"
       :featured="!!featured"
+      :actions="actions"
+      :reset-description="resetDescription"
       :current-view="currentView"
       :inspection="inspection"
       :map="!!snapshot"
@@ -1206,6 +1207,7 @@ function startPan() {
       :terrain-phase="terrainPhase"
       :terrain-failed="terrainStatus === 'failed'"
       :workspace="loadingWorkspace"
+      :origin="visitOrigin"
       :workspace-phase="workspacePhase"
       :guided="exampleStatus === 'loading'"
       @retry-graphics="retryGraphics"
@@ -1234,27 +1236,6 @@ header {
 .tools {
   margin-left: auto;
 }
-.exits {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-.exits button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--icon-size);
-  padding: 0 var(--space-3);
-  border-radius: 999px;
-  font-size: var(--size-body);
-  white-space: nowrap;
-}
-.exits button:hover {
-  border-color: var(--action);
-}
-.exits button[aria-label='Leave example'] {
-  color: var(--action-hover);
-}
 .inspecting header {
   left: var(--edge);
   right: var(--edge);
@@ -1271,19 +1252,7 @@ header {
 .inspecting .tools button {
   border-color: var(--line-strong);
 }
-@media (min-width: 761px) and (max-width: 1259px) {
-  .inspecting .exits button {
-    padding-inline: var(--space-2);
-    font-size: var(--size-note);
-  }
-  .inspecting .exits button svg {
-    display: none;
-  }
-}
 @media (max-width: 1119px) and (min-width: 761px) {
-  .exits button {
-    padding-inline: var(--space-2);
-  }
   header:has(.exits) .compass {
     display: none;
   }
@@ -1295,9 +1264,6 @@ header {
     right: max(12px, env(safe-area-inset-right));
     padding-top: calc(6px + env(safe-area-inset-top));
     gap: var(--space-1);
-  }
-  .exits:empty {
-    display: none;
   }
   .inspecting .tools,
   .tools {
@@ -1324,8 +1290,7 @@ header {
     left: max(8px, env(safe-area-inset-left));
     right: max(8px, env(safe-area-inset-right));
   }
-  .tools .more,
-  .exits button {
+  .tools .more {
     padding-inline: var(--space-2);
   }
 }

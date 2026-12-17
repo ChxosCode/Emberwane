@@ -5,11 +5,11 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 async function referenceFlight(page: Page, phone = false) {
   await page.goto('/')
   await button(page, 'Pause').click()
-  await button(page, 'Sky map settings').click()
+  await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   await page.getByLabel('Show Geminid flights').check()
   await button(page, 'Open sky map').click()
-  if (phone) await button(page, 'Geminids').tap()
+  if (phone) await button(page, 'Geminids activity').tap()
   await button(page, 'All sky').click()
   await button(page, 'Next reference sighting').click()
 

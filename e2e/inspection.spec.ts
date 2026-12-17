@@ -142,7 +142,7 @@ test('a recent flash is selectable by keyboard or sight line and return restores
   await expect(page.getByTestId('altitude')).toHaveText('24°')
   await expect(page.getByLabel('Field of view')).toHaveValue('72')
   await expect(button(page, 'Play')).toBeVisible()
-  await expect(button(page, 'Observing conditions')).toContainText('21.7')
+  await expect(button(page, 'Sky conditions')).toContainText('21.7')
   // Projected point for this event at the default 1280×720 Playwright size.
   await page.mouse.click(665, 430)
   await expect(time).toHaveAttribute('aria-valuetext', '08:00:51.968 UTC')
@@ -192,6 +192,6 @@ test('switching thermal calibration and internal heating keeps time, flags extra
   await expect(button(page, 'Summary')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByText('Jump to a milestone')).toBeVisible()
   await click('Close panel')
-  await click('Return to observation')
+  await click('Back to observation')
   await expect(page.getByTestId('sightings')).toContainText('1.28 expected')
 })

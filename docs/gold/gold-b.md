@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**In progress · B.1 complete.** Discuss B.2 before implementation.
+**In progress · B.2 navigation and information architecture.** B.1 is complete.
 
 Help a visitor witness a meteor, replay it, inspect its flight and return to a familiar sky. Start with first use and work protection. The browser review identified risks. Newcomer testing is still outstanding.
 
@@ -43,17 +43,35 @@ These are standalone checks on the B.1 working tree based on `a0e744a`. The asse
 
 ## B.2 Navigation and information architecture
 
-**High priority for exits, medium for menu order.** Explore offers fourteen choices. On a phone, Custom observation falls below the first screen.
+**In verification.** The telescope and **M** open **Observation settings**. Use the date handle for the live **Sky map**, including **Sky conditions**, guides and display. The shower's **Activity** panel holds featured replay, discovery, local entries and all-sky reports.
 
-- Clarify the jobs of Explore, Sky Map and the shower panel. Group Watch and Inspect examples by purpose, describe the expected experience and keep technical demonstrations accessible.
-- Preserve the Explore hold and live Help readings established in B.1. Distinguish switching examples from leaving a visit when explaining discarded edits.
-- Give the most common exit visual priority. Explain each destination before activation, including on touch screens. Check Escape, close and back behavior across Observation, Flight, Experiment, Train, Recovery and Help.
+### Choosing a destination
 
-| Existing action    | Effect to communicate                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Return             | Restore the sky, camera, time and playback from just before inspection. During a visit this is the example sky. |
-| Continue from here | Stay at the inspected instant and direction, paused at the previous zoom.                                       |
-| Leave example      | Restore the original observation and saved experiment from before the visit.                                    |
+The first three actions in **Explore** are **Watch Geminids**, **Watch Perseids** and **Custom observation**. The remaining eleven choices are grouped under **Explore the sky**, **Investigate meteors** and **Compare**. A fixed heading keeps the close and leave controls available. Each experience describes what happens and whether it starts playing or paused.
+
+An **Example** indicator marks a temporary visit, including a visit that looks identical to startup. The chooser names the original observation, time, intended playback state and saved work. Switching examples preserves the same origin. Restarting, switching and leaving have distinct discard prompts when edits would be lost. Canceling a warning inside Explore returns focus to the initiating item at the same scroll position. The observation remains held until Explore closes.
+
+### Returning to the sky
+
+| Action              | Destination                                                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Back to observation | The ordinary sky, time, view and playback saved before Flight.                                                             |
+| View example sky    | The example's equivalent sky, including a prepared sky first encountered through a paused inspection. The visit continues. |
+| Leave example       | The original observation or demo and its saved experiment, even after switching examples.                                  |
+| Continue from here  | The inspected time, direction, landscape and conditions, paused at observation zoom with the original sky model.           |
+| Back to flight      | The paused parent flight, retaining the study and using the study cursor if it falls inside the flight interval.           |
+
+On larger displays, show both exits when there are two. With three or more choices, keep the immediate way back visible and put secondary destinations in **Other exits**. On small displays, navigation comes first in **More**. During a visit, **Leave example** leads the secondary choices. The interrupted-launch exit follows the request's original destination, including a direct return to the demo when a guided launch fails.
+
+### Keyboard and editor continuity
+
+Escape acts once per keypress. A field draft, native dialog, popover, hidden controls and temporary overlays take precedence over workspace navigation. Dismiss the focused or most recently used panel first. In a compact editor the first press folds it, the next closes it. Closing the editor explicitly still works in one action. Reselecting a folded tool in **Tools** reopens its section with draft, size and scroll intact. The wide toolbar remains a toggle.
+
+**Back to view** undoes astronomical pointing. Dismissing its card leaves the camera in place. **Reset view** restores the designated framing at the current time. A custom sky uses north at 24° altitude and 72° vertical field of view, even if it opened centered on the radiant.
+
+- [x] Check every Explore destination and the three primary choices without scrolling across the eight target viewport sizes.
+- [x] Verify the folded editor, keyboard focus, nested dismissals and distinct restart, switch and leave warnings.
+- [ ] Complete development, production, upgrade, science, asset and visual verification.
 
 ## B.3 Observation configuration
 

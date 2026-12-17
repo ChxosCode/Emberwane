@@ -17,11 +17,13 @@ async function inspect(page: Page) {
   await button(page, 'Explore').click()
   await button(page, 'Inspect a Geminid').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  if (await button(page, 'More').isVisible()) {
-    await button(page, 'More').click()
-    await expect(button(page, 'Leave example')).toBeVisible()
-    await page.keyboard.press('Escape')
-  } else await expect(button(page, 'Leave example')).toBeVisible()
+  const exits = button(page, (await button(page, 'More').isVisible()) ? 'More' : 'Other exits')
+  await expect(button(page, 'View example sky')).toBeVisible()
+  await exits.click()
+  await expect(button(page, 'Leave example')).toBeVisible()
+  await expect(button(page, 'Continue from here')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(exits).toBeFocused()
   await expect(button(page, 'Jump to thermal peak')).toBeEnabled()
 }
 test.afterEach(async ({ page }) => {
@@ -57,6 +59,10 @@ for (const [width, height] of [
         await expect(time).toHaveAttribute('max', zoom!)
       }
       await page.keyboard.press('Escape')
+      if (width === 390) {
+        await expect(button(page, 'Reopen After flight')).toBeVisible()
+        await page.keyboard.press('Escape')
+      }
       await expect(button(page, width < 1180 ? 'Tools' : 'After flight')).toBeFocused()
       await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
       await expect(button(page, 'Compare')).toHaveAttribute('aria-pressed', 'false')
@@ -78,6 +84,9 @@ test('a compact picker, Escape and contextual help keep focus and comparison sta
   await page.keyboard.press('Escape')
   await expect(page.getByRole('region', { name: 'Models', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(button(page, 'Reopen Models')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Tools')).toBeFocused()
   await expect(button(page, 'Classical')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(page, 'Compare')).toHaveAttribute('aria-pressed', 'true')
   await button(page, 'More').click()
@@ -96,7 +105,7 @@ test('a compact picker, Escape and contextual help keep focus and comparison sta
   await expect(button(page, 'Explore')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(button(page, 'Explore')).toContainText('Geminids')
-  await expect(button(page, 'Sky map settings')).toBeVisible()
+  await expect(button(page, 'Observation settings')).toBeVisible()
 })
 
 test('the first-use hint dismisses and Explore cancels pending discovery', async ({ page }) => {
@@ -105,7 +114,7 @@ test('the first-use hint dismisses and Explore cancels pending discovery', async
   await button(page, 'Dismiss navigation hint').click()
   await expect(button(page, 'Dismiss navigation hint')).toHaveCount(0)
   await button(page, 'Pause').click()
-  await button(page, 'Sky map settings').click()
+  await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')
   await button(page, 'Open sky map').click()
@@ -124,7 +133,9 @@ test('guided controls fit short displays and both sides of the toolbar breakpoin
   for (const [width, height] of [
     [320, 568],
     [390, 844],
+    [568, 320],
     [844, 390],
+    [768, 1024],
     [1024, 768],
     [1179, 800],
     [1180, 800],
@@ -133,9 +144,12 @@ test('guided controls fit short displays and both sides of the toolbar breakpoin
     [1380, 800],
     [1420, 850],
     [1440, 900],
+    [1920, 1080],
   ] as const) {
     await page.setViewportSize({ width, height })
     await expect(button(page, width >= 1180 ? 'Overview' : 'Tools')).toBeVisible()
+    await expect(button(page, 'View example sky')).toBeVisible()
+    await expect(button(page, width <= 760 || height <= 600 ? 'More' : 'Other exits')).toBeVisible()
     const overlaps = await page.locator('header button:visible').evaluateAll((buttons) => {
       const boxes = buttons.map((button) => button.getBoundingClientRect())
       return boxes.some(

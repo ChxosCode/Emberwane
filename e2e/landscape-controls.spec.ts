@@ -3,7 +3,7 @@ import { landscapes, type LandscapeId } from '../src/landscapes/registry'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const land = (p: Page) => p.getByRole('combobox', { name: 'Landscape', exact: true })
-const dialog = (p: Page) => p.getByRole('dialog', { name: 'Sky map', exact: true })
+const dialog = (p: Page) => p.getByRole('dialog', { name: 'Observation settings', exact: true })
 const sky = (p: Page) => p.getByRole('complementary', { name: 'Sky map details' })
 const clock = (p: Page) => p.getByLabel('Simulation UTC')
 const brightness = (p: Page) => p.getByRole('combobox', { name: 'Sky brightness preset' })
@@ -19,7 +19,7 @@ const description = (id: LandscapeId) =>
 test.beforeEach(async ({ page: p }) => {
   await p.goto('/')
   await button(p, 'Pause').click()
-  await button(p, 'Sky map settings').click()
+  await button(p, 'Observation settings').click()
   await p.getByLabel('Start time (UTC)').fill('08:00:00')
 })
 test.afterEach(async ({ page: p }) => {
@@ -42,17 +42,17 @@ test('setup stages the panorama without changing the active sky until submit', a
   await land(p).selectOption('mountain-valley')
   await expect(preview).toHaveAttribute('src', /valley-preview/)
   await expect(land(p)).toHaveAccessibleDescription(description('mountain-valley'))
-  await button(p, 'Close sky settings').click()
-  await button(p, 'Sky map settings').click()
+  await button(p, 'Close observation settings').click()
+  await button(p, 'Observation settings').click()
   await expect(land(p)).toHaveValue('open-prairie')
   expect(images).toHaveLength(0)
   await land(p).selectOption('mountain-valley')
   await action(p).click()
   await expect(dialog(p)).toBeHidden()
   expect(images).toHaveLength(1)
-  const pane = button(p, 'Observing conditions')
+  const pane = button(p, 'Sky conditions')
   await expect(pane).toContainText('Mountain Valley')
-  await button(p, 'Sky map settings').click()
+  await button(p, 'Observation settings').click()
   await expect(land(p)).toHaveValue('mountain-valley')
   await action(p).click()
   await expect(dialog(p)).toBeHidden()
@@ -65,7 +65,7 @@ test('a cancelled landscape request preserves the current map and the next setup
 }) => {
   await action(p).click()
   await expect(clock(p)).toHaveText(/08:00:00/)
-  await button(p, 'Sky map settings').click()
+  await button(p, 'Observation settings').click()
   let release!: () => void
   const delayed = new Promise<void>((resolve) => (release = resolve))
   await p.route(valley, async (route) => {
@@ -81,18 +81,18 @@ test('a cancelled landscape request preserves the current map and the next setup
   await expect(land(p)).toHaveValue('mountain-valley')
   await expect(dialog(p).getByLabel('Start time (UTC)')).toHaveValue('15:56:10')
   await land(p).selectOption('open-prairie')
-  await button(p, 'Close sky settings').click()
+  await button(p, 'Close observation settings').click()
   release()
   await p.unrouteAll({ behavior: 'wait' })
   await expect(clock(p)).toHaveText(/08:00:00/)
-  await expect(button(p, 'Observing conditions')).toContainText('Open Prairie')
+  await expect(button(p, 'Sky conditions')).toContainText('Open Prairie')
 })
 
 test('live selection updates the skyline independently of observer conditions or camera', async ({
   page: p,
 }) => {
   await action(p).click()
-  await button(p, 'Observing conditions').click()
+  await button(p, 'Sky conditions').click()
   await expect(land(p).locator('option')).toHaveText(landscapeNames)
   await expect(openSky(p)).toContainText(visible('open-prairie'))
   const detail = sky(p).getByText('Landscape details', { exact: true })
@@ -129,7 +129,7 @@ test.describe('compact landscape controls', () => {
     await expect(action(p)).toBeInViewport({ ratio: 1 })
     await action(p).tap()
     await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
-    await button(p, 'Observing conditions').tap()
+    await button(p, 'Sky conditions').tap()
     await expect(land(p)).toBeInViewport({ ratio: 1 })
     await sky(p).getByText('Landscape details', { exact: true }).tap()
     const bearing = p.getByRole('slider', { name: 'Horizon bearing' })
@@ -142,6 +142,6 @@ test.describe('compact landscape controls', () => {
     await expect(bearing).toBeInViewport({ ratio: 1 })
     await expect(land(p)).toHaveValue('open-prairie')
     await button(p, 'Done').tap()
-    await expect(button(p, 'Observing conditions')).toBeVisible()
+    await expect(button(p, 'Sky conditions')).toBeVisible()
   })
 })

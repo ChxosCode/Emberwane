@@ -71,13 +71,13 @@ const track = (value: number, min: number, max: number) => ({
 </script>
 
 <template>
-  <div class="conditions" aria-label="Observing conditions">
+  <div class="conditions" :aria-label="map || staged ? 'Sky conditions' : 'Observing conditions'">
     <LandscapeSelect v-if="!staged && !map" :radiant="optics.sky.radiant" />
     <div class="heading">
       <span v-if="staged">At the selected start time</span>
-      <strong v-else-if="!map">Sky conditions</strong>
-      <button v-else class="back" aria-label="Back to sky map" @click="$emit('back')">
-        <ArrowLeft :size="16" />Observing conditions
+      <strong v-else-if="!map">Observing conditions</strong>
+      <button v-else class="back" @click="$emit('back')">
+        <ArrowLeft :size="16" />Back to sky map
       </button>
       <button
         type="button"

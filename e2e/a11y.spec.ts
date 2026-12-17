@@ -30,7 +30,10 @@ test('Help samples on demand while playback continues and single-key shortcuts a
   for (const key of ['l', 'm', '?', 'h']) await page.keyboard.press(key)
   await expect(elapsed).toHaveText(before)
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(button(page, 'Reset view')).toHaveAttribute('title', 'Reset view')
+  const reset = button(page, 'Reset view')
+  const framing = 'Restore 0° azimuth, 24° altitude and 72° field of view without changing time.'
+  await expect(reset).toHaveAccessibleDescription(framing)
+  await expect(reset).toHaveAttribute('title', 'Reset view · ' + framing)
   await page.keyboard.press('ArrowRight')
   await expect(page.getByTestId('azimuth')).toHaveText('005°')
   await button(page, 'Explore').click()
@@ -46,7 +49,7 @@ test('Help samples on demand while playback continues and single-key shortcuts a
   await page.keyboard.press('Escape')
   await expect(button(page, 'Explore')).toBeVisible()
   await page.reload()
-  await expect(button(page, 'Reset view')).toHaveAttribute('title', 'Reset view (R)')
+  await expect(reset).toHaveAttribute('title', 'Reset view · ' + framing + ' (R)')
 })
 
 test('Space operates native disclosures, and browser magnification leaves the sky unchanged', async ({
@@ -116,7 +119,7 @@ test.describe('compact controls', () => {
   test('the observer transport stays reachable at the narrowest map sizes', async ({ page }) => {
     await page.goto('/')
     await button(page, 'Pause').tap()
-    await button(page, 'Sky map settings').tap()
+    await button(page, 'Observation settings').tap()
     await button(page, 'Open sky map').tap()
     await page.getByLabel('Playback speed').selectOption('3600')
     for (const [width, height] of [

@@ -18,7 +18,8 @@ export function usePanelFocus(
     }
     await nextTick()
     if (current() !== name) return
-    if (name && !(previous === 'conditions' && opener?.isConnected)) {
+    const restoredStudy = previous === 'conditions' && (name === 'observer' || name === 'train')
+    if (name && !restoredStudy) {
       if (!panel.value?.contains(document.activeElement))
         panel.value?.focus({ preventScroll: true })
       return

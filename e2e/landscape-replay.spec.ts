@@ -11,11 +11,11 @@ async function click(p: Page, ...names: string[]) {
 }
 async function openValley(p: Page) {
   await p.goto('/')
-  await click(p, 'Pause', 'Sky map settings')
+  await click(p, 'Pause', 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:03:00')
   await choice(p).selectOption(valley)
   await click(p, 'Open sky map')
-  await expect(button(p, 'Observing conditions')).toContainText('Mountain Valley')
+  await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
 }
 async function enter(p: Page) {
   await p.goto('/')
@@ -66,9 +66,9 @@ test('the same selected southern Geminid is hidden by the trees and returns with
   expect((await picture(p)).equals(first)).toBe(true)
   await click(p, 'Mountain Valley')
   await expect(p.getByTestId('reference')).toHaveText('Obscured')
-  await click(p, 'Return to observation')
+  await click(p, 'View example sky')
   await p.getByRole('button', { name: /14 Dec 2026/ }).click()
-  await expect(button(p, 'Observing conditions')).toContainText('Open Prairie')
+  await expect(button(p, 'Sky conditions')).toContainText('Open Prairie')
   await click(p, 'Leave example')
   await expect(button(p, 'Explore')).toContainText('Geminids')
   await expect(button(p, 'Play')).toBeVisible()
@@ -117,7 +117,7 @@ test('the worker refreshes All sky in place, and saved work reopens under the cu
   page: p,
 }) => {
   await openValley(p)
-  await click(p, 'All sky', 'Observing conditions')
+  await click(p, 'All sky', 'Sky conditions')
   const candidates = p.getByLabel('Candidate by best contrast UTC', { exact: true })
   const meteor = candidates.locator('option').filter({ hasText: '08:03:48.871' })
   await expect(candidates).toBeVisible()
@@ -134,7 +134,7 @@ test('the worker refreshes All sky in place, and saved work reopens under the cu
   await mass.fill('7500')
   await mass.press('Enter')
   await expect(button(p, 'Loop experiment')).toBeEnabled()
-  await click(p, 'Return to observation')
+  await click(p, 'Back to observation')
   await choice(p).selectOption(valley)
   await expect(choice(p)).toHaveAttribute('aria-busy', 'false')
   await click(p, 'Restore last experiment')
@@ -203,9 +203,9 @@ test('a failed guided launch keeps the old observation and the download can be r
   fail = false
   await click(p, 'Retry landscape')
   await expect(p.getByTestId('detect')).toHaveText('96.92%')
-  await click(p, 'Leave example')
+  await click(p, 'Other exits', 'Leave example')
   await expect(clock).toContainText('08:03:10')
-  await expect(button(p, 'Observing conditions')).toContainText('Mountain Valley')
+  await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
 })
 test('a failed guided change holds the 10× sky until cancel or retry and return', async ({
   page: p,
@@ -245,7 +245,7 @@ test('a failed guided change holds the 10× sky until cancel or retry and return
   await expect(button(p, 'Explore')).toContainText('Perseids')
   await expect(utc).toHaveAttribute('datetime', '2026-08-13T08:18:15.000Z')
   await click(p, 'Leave example')
-  await expect(button(p, 'Observing conditions')).toContainText('Mountain Valley')
+  await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
   await expect(speed).toHaveValue('10')
   await expect(utc).toHaveAttribute('datetime', '2026-12-14T08:03:20.000Z')
   await p.clock.fastForward(1000)
@@ -275,7 +275,7 @@ test('a live switch holds running playback until publication and restores the pa
   page: p,
 }) => {
   await p.goto('/?demo')
-  await click(p, 'Pause', 'Sky map settings', 'Open sky map', 'Observing conditions')
+  await click(p, 'Pause', 'Observation settings', 'Open sky map', 'Sky conditions')
   let resolve!: () => void
   const wait = new Promise<void>((done) => {
     resolve = done
@@ -298,8 +298,8 @@ test('a live switch holds running playback until publication and restores the pa
   await expect(cursor(p)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
   await click(p, 'Observing conditions')
   await expect(choice(p)).toHaveValue(prairie)
-  await click(p, 'Leave example')
-  await expect(button(p, 'Observing conditions')).toContainText('Mountain Valley')
+  await click(p, 'Other exits', 'Leave example')
+  await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
   await expect(button(p, 'Play')).toBeVisible()
   await click(p, 'Return to demo')
   await expect(button(p, 'Explore')).toContainText('Demo shower')

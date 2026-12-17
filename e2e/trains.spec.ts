@@ -12,7 +12,7 @@ async function open(page: Page, thermal = true, touch = false) {
     }
   }
   await page.goto('/')
-  await run('Pause', 'Sky map settings')
+  await run('Pause', 'Observation settings')
   await label(page, 'Start time (UTC)').fill('08:01:26')
   await label(page, 'Show Geminid flights').check()
   if (thermal) {
@@ -20,7 +20,7 @@ async function open(page: Page, thermal = true, touch = false) {
     await label(page, 'Sky fragmentation').selectOption('erosion')
   }
   await run('Open sky map')
-  if (touch) await run('Geminids')
+  if (touch) await run('Geminids activity')
   await run('Inspect flight')
   if (thermal) await run('Jump to thermal peak')
   return run
@@ -98,7 +98,7 @@ test.describe('Atmospheric replay', () => {
     await expect(age).toHaveText('+2:00')
     await run('End experiment')
     await expect(button(page, 'After flight')).toHaveAttribute('aria-pressed', 'false')
-    await run('Return to observation')
+    await run('Back to observation')
     await expect(label(page, 'Field of view')).toHaveValue('72')
     await expect(label(page, 'Sky fragmentation')).toHaveValue('erosion')
   })
@@ -135,7 +135,7 @@ test.describe('Atmospheric replay', () => {
     await expect(label(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
     await run('Next entry')
     await expect(button(page, 'After flight')).toHaveAttribute('aria-pressed', 'false')
-    await run('Return to observation')
+    await run('Back to observation')
     await expect(label(page, 'Sky model')).toHaveValue('empirical')
   })
 })
@@ -172,7 +172,7 @@ test.describe('Train on a phone', () => {
     for (const control of await timeline.locator('button:visible,select:visible').all()) {
       await expect(control).toBeInViewport({ ratio: 1 })
     }
-    await run('More', 'Loop train', 'Close more actions', 'Back to flight', 'Return to observation')
+    await run('More', 'Loop train', 'Close more actions', 'Back to flight', 'Back to observation')
     await expect(button(page, 'Inspect flight')).toBeVisible()
   })
 })

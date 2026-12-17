@@ -48,6 +48,12 @@ export function nativeKey(target: EventTarget | null, key: string) {
     (target instanceof HTMLElement && target.isContentEditable)
   )
     return true
-  if (target instanceof HTMLInputElement && target.type !== 'checkbox') return true
+  if (target instanceof HTMLInputElement && target.type !== 'checkbox') {
+    // Validated numbers consume Escape themselves while a draft is active.
+    // A clean field and a slider can dismiss their enclosing surface.
+    if (key === 'escape' && (target.type === 'range' || target.closest('.number-field')))
+      return false
+    return true
+  }
   return key === ' ' && !!target.closest('button, summary, a[href], input, [role="button"]')
 }

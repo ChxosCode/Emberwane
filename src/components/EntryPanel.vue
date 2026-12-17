@@ -32,6 +32,7 @@ import { useProtection } from '../observer/workProtection'
 import ValidatedNumber from './ValidatedNumber.vue'
 import FeaturedActions from './FeaturedActions.vue'
 import type { FeaturedMeteor } from '../observer/examples'
+import { useNavigationSurface } from '../observer/navigationSurfaces'
 
 const shower = useShower()
 const shortcut = useShortcutTitle()
@@ -83,8 +84,16 @@ const handle = useTemplateRef('handle')
 const body = useTemplateRef('body')
 function collapse() {
   expanded.value = false
-  handle.value?.focus()
+  handle.value?.focus({ preventScroll: true })
 }
+useNavigationSurface(() => (expanded.value ? panel.value : null), {
+  dismiss() {
+    if (props.selected) {
+      emit('dismiss')
+      handle.value?.focus({ preventScroll: true })
+    } else collapse()
+  },
+})
 const allSky = defineModel<boolean>('allSky', { required: true })
 
 // The quick action uses the same reference-observer reports as All sky, but
@@ -372,12 +381,14 @@ function inspectNearest(event: MouseEvent) {
       <button
         ref="handle"
         class="expand"
-        :title="shower.name"
+        :title="shower.name + ' activity'"
+        :aria-label="shower.name + ' activity'"
         aria-controls="entry-details"
         :aria-expanded="expanded"
         @click="expanded = !expanded"
       >
-        <Activity :size="17" /><span>{{ shower.name }}</span
+        <Activity :size="17" /><span
+          >{{ shower.name }}<span class="activity-label"> · Activity</span></span
         ><ChevronDown :size="16" />
       </button>
       <PanelClose
@@ -889,6 +900,11 @@ a:hover {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .activity-label {
+    display: none;
+  }
 }
 @media (max-width: 480px) {
   .title-row {

@@ -7,7 +7,7 @@ const field = (p: Page, name: string) =>
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await button(page, 'Pause').click()
-  await button(page, 'Sky map settings').click()
+  await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
 })
 
@@ -31,7 +31,7 @@ test('individual local crossings are keyboard accessible and survive switching m
   await expect(field(p, 'Simulation UTC')).toContainText('08:00:00')
   await p.setViewportSize({ width: 390, height: 844 })
   const date = p.getByRole('button', { name: /14 Dec 2026/ })
-  const gem = button(p, 'Geminids')
+  const gem = button(p, 'Geminids activity')
   await expect(gem).toHaveAttribute('aria-expanded', 'true')
   await expect(date).toHaveAttribute('aria-expanded', 'false')
   await date.click()
@@ -59,7 +59,7 @@ test.describe('touch observation', () => {
   test('setup actions remain visible and invalid fields can be reached across rotation', async ({
     page: p,
   }) => {
-    const settings = p.getByRole('dialog', { name: 'Sky map' })
+    const settings = p.getByRole('dialog', { name: 'Observation settings' })
     const advanced = settings.getByText('Advanced shower settings', { exact: true })
     const submit = button(p, 'Open sky map')
     const seed = field(p, 'Simulation seed')
@@ -72,19 +72,19 @@ test.describe('touch observation', () => {
     await expect(seed).toBeFocused()
     await expect(seed).toHaveAttribute('aria-invalid', 'true')
     await p.setViewportSize({ width: 320, height: 568 })
-    await expect(button(p, 'Close sky settings')).toBeInViewport({ ratio: 1 })
+    await expect(button(p, 'Close observation settings')).toBeInViewport({ ratio: 1 })
     await expect(submit).toBeInViewport({ ratio: 1 })
     await expect(seed).toHaveValue('-1')
     await seed.press('Escape')
     await submit.tap()
-    await button(p, 'Geminids').tap()
+    await button(p, 'Geminids activity').tap()
     await seed.fill('-2')
     await p.setViewportSize({ width: 844, height: 390 })
     await expect(seed).toHaveValue('-2')
     const date = p.getByRole('button', { name: /14 Dec 2026/ })
     await date.tap()
     await expect(field(p, 'Simulation seed')).toHaveCount(0)
-    await button(p, 'Geminids').tap()
+    await button(p, 'Geminids activity').tap()
     await expect(seed).toHaveValue('-2')
     await expect(seed).toHaveAttribute('aria-invalid', 'true')
     await seed.press('Escape')
@@ -94,7 +94,7 @@ test.describe('touch observation', () => {
     page: p,
   }) => {
     await button(p, 'Open sky map').tap()
-    await button(p, 'Sky map settings').tap()
+    await button(p, 'Observation settings').tap()
     const confirm = button(p, 'Open sky map')
     await expect(confirm).toHaveAccessibleDescription(/Opening the map restarts at/)
     await expect(confirm).not.toHaveAccessibleDescription(/clears saved experimental work/)
@@ -116,7 +116,7 @@ test.describe('touch observation', () => {
     page: p,
   }) => {
     await button(p, 'Open sky map').tap()
-    await button(p, 'Geminids').tap()
+    await button(p, 'Geminids activity').tap()
     await button(p, 'All sky').tap()
     const picker = field(p, 'Candidate by best contrast UTC')
     await picker.selectOption({ index: 5 })
@@ -126,7 +126,7 @@ test.describe('touch observation', () => {
     await expect(field(p, 'Simulation UTC')).toContainText('08:00:00')
     await button(p, 'Inspect chosen candidate').tap()
     await expect(field(p, 'Flight time')).toHaveAttribute('aria-valuetext', utc + ' UTC')
-    await button(p, 'Return to observation').tap()
+    await button(p, 'Back to observation').tap()
     await expect(picker).toHaveValue(chosenId)
   })
 })

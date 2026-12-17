@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 17, 2026.** Gold A and [Gold B.1](gold-b.md#b1-first-time-experience-and-meteor-replay) are complete. B.2 awaits discussion. Release remains blocked by 49 known guide references. No deployment has been authorized.
+**Current decision · December 17, 2026.** Gold A and [Gold B.1](gold-b.md#b1-first-time-experience-and-meteor-replay) are complete. B.2 navigation and information architecture is in progress. Release remains blocked by 49 known guide references. No deployment has been authorized.
 
 The goal is a first hosted release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -19,19 +19,20 @@ Discuss and refine each phase before implementing it. Test changes as they land.
 
 This table is the current status record. The linked plans contain the detailed acceptance checklists. An unchecked item describes proposed work. Earlier review results are evidence for planning and do not close a Gold task.
 
-| Work                                                                                                | Status              | Next decision or evidence                                                                                             |
-| --------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| [Initial review](review.md)                                                                         | Complete            | Findings recorded for follow-up.                                                                                      |
-| [A.1 — Source control and reproducibility](gold-a.md#a1-source-control-and-reproducibility)         | Complete            | [Recovery and verification record](reproducibility.md#verification-record).                                           |
-| [A.2 — Architecture and state integrity](gold-a.md#a2-architecture-and-state-integrity)             | Complete            | [Session semantics and regression evidence](gold-a.md#a2-regression-evidence).                                        |
-| [A.3 — Resource loading and failure recovery](gold-a.md#a3-resource-loading-and-failure-recovery)   | Complete            | [Recovery evidence and cold startup measurements](gold-a.md#a3-resource-loading-and-failure-recovery).                |
-| [A.4 — Computational and runtime reliability](gold-a.md#a4-computational-and-runtime-reliability)   | Complete            | [Calculation integrity, stress measurements and replay evidence](gold-a.md#a4-computational-and-runtime-reliability). |
-| [A.5 — Testing and release verification](gold-a.md#a5-testing-and-release-verification)             | Complete            | [Verified candidate and evidence](gold-a.md#verified-gold-a-candidate).                                               |
-| [B.1 — First use and replay](gold-b.md#b1-first-time-experience-and-meteor-replay)                  | Complete            | [Opening, exact replay and Explore verification](gold-b.md#b1-verification). Newcomer study remains open for B.5.     |
-| [B.2–B.5 — Navigation, settings and guidance](gold-b.md#b2-navigation-and-information-architecture) | Awaiting discussion | Discuss B.2 navigation, temporary visits and exits.                                                                   |
-| [Gold C](gold-c.md)                                                                                 | Awaiting discussion | Agree on devices, accessibility criteria and performance targets.                                                     |
-| [Gold D](gold-d.md)                                                                                 | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
-| Initial public release                                                                              | On hold             | Explicit owner approval of the verified candidate.                                                                    |
+| Work                                                                                                  | Status              | Next decision or evidence                                                                                             |
+| ----------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| [Initial review](review.md)                                                                           | Complete            | Findings recorded for follow-up.                                                                                      |
+| [A.1 — Source control and reproducibility](gold-a.md#a1-source-control-and-reproducibility)           | Complete            | [Recovery and verification record](reproducibility.md#verification-record).                                           |
+| [A.2 — Architecture and state integrity](gold-a.md#a2-architecture-and-state-integrity)               | Complete            | [Session semantics and regression evidence](gold-a.md#a2-regression-evidence).                                        |
+| [A.3 — Resource loading and failure recovery](gold-a.md#a3-resource-loading-and-failure-recovery)     | Complete            | [Recovery evidence and cold startup measurements](gold-a.md#a3-resource-loading-and-failure-recovery).                |
+| [A.4 — Computational and runtime reliability](gold-a.md#a4-computational-and-runtime-reliability)     | Complete            | [Calculation integrity, stress measurements and replay evidence](gold-a.md#a4-computational-and-runtime-reliability). |
+| [A.5 — Testing and release verification](gold-a.md#a5-testing-and-release-verification)               | Complete            | [Verified candidate and evidence](gold-a.md#verified-gold-a-candidate).                                               |
+| [B.1 — First use and replay](gold-b.md#b1-first-time-experience-and-meteor-replay)                    | Complete            | [Opening, exact replay and Explore verification](gold-b.md#b1-verification). Newcomer study remains open for B.5.     |
+| [B.2 — Navigation and information architecture](gold-b.md#b2-navigation-and-information-architecture) | In progress         | Verify original and example sky exits, work protection, keyboard behavior and compact layouts.                        |
+| [B.3–B.5 — Settings, science and guidance](gold-b.md#b3-observation-configuration)                    | Awaiting discussion | Discuss B.3 after navigation verification.                                                                            |
+| [Gold C](gold-c.md)                                                                                   | Awaiting discussion | Agree on devices, accessibility criteria and performance targets.                                                     |
+| [Gold D](gold-d.md)                                                                                   | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
+| Initial public release                                                                                | On hold             | Explicit owner approval of the verified candidate.                                                                    |
 
 ### Keeping progress current
 
@@ -79,6 +80,7 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-17 | B.1 interactions     | Verified the exact Empirical event after the 08:01:27.837 neighbor, replay beyond the first minute, saved work, keyboard activation and a 15-second visit to Explore before the crossing.                           | Run all development, production, scientific, asset and visual checks.                               |
 | 2026-12-17 | B.1 corrections      | Stopped the first development run after reproducing a focused cue over the Moonlit meteor. Also reproduced lost guidance after a failed draw. Both regressions passed after correction.                             | Verify the full suite from the beginning.                                                           |
 | 2026-12-17 | B.1 complete         | Passed 1,052 Vitest, 275 development and 29 production browser cases and the offline scientific checks. All 77 images and the CSV matched. [Verification record](gold-b.md#b1-verification).                        | Discuss B.2. Carry 49 guide references to B.5 and development resize notifications to C.            |
+| 2026-12-17 | B.2 started          | Approved a single Explore chooser, a persistent example indicator and origin, grouped exits and one-layer dismissal. Canceling a switch keeps Explore open. Fold compact editors before closing.                    | Verify the actual destination, focus, drafts and timing on all three layouts.                       |
 
 ## Release scope
 

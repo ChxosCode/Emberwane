@@ -10,7 +10,7 @@ const density = (page: Page) => page.getByRole('spinbutton', { name: 'Bulk densi
 async function open(page: Page) {
   await page.goto('/')
   await button(page, 'Pause').click()
-  await button(page, 'Sky map settings').click()
+  await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:01:26')
   await page.getByLabel('Show Geminid flights').check()
   await expect(profile(page)).toHaveCount(0)
@@ -99,7 +99,7 @@ test('changing the material replaces pending sky reports and inspector cache ent
     await openTool(page, 'Edit experiment')
     await click('Material')
     await expect(assigned(page)).toHaveText(bulk + ' kg/m³')
-    await click('Return to observation')
+    await click('Back to observation')
     await expect(profile(page)).toHaveValue(id)
   }
   await model(page).selectOption('empirical')
@@ -121,7 +121,7 @@ test.describe('phone material inspector', () => {
   }) => {
     await open(page)
     const tap = (name: string) => button(page, name).tap()
-    await tap('Geminids')
+    await tap('Geminids activity')
     await profile(page).selectOption('variable')
     await tap('Inspect flight')
     await expect(flightTime(page)).toHaveAttribute('aria-valuetext', '08:01:27.727 UTC')
@@ -138,7 +138,7 @@ test.describe('phone material inspector', () => {
     await tap('Reset experiment')
     await expect(density(page)).toHaveValue(initial)
     await tap('Close panel')
-    await tap('Return to observation')
+    await tap('Back to observation')
     await expect(profile(page)).toHaveValue('variable')
   })
 })

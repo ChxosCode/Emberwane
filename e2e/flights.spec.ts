@@ -160,7 +160,7 @@ test.describe('portrait phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   test('scrubs a flight while keeping the meteor in view', async ({ page }) => {
     await openMap(page)
-    await page.getByRole('button', { name: 'Geminids', exact: true }).tap()
+    await page.getByRole('button', { name: 'Geminids activity', exact: true }).tap()
     await page.getByRole('button', { name: 'Inspect flight' }).tap()
     const inspector = page.getByRole('complementary', { name: 'Geminid entry inspector' })
     await expect(page.getByTestId('phase')).toHaveText('Peak')

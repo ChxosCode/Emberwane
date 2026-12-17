@@ -19,7 +19,7 @@ For a guided comparison use **Explore → Inspect a split** or **Inspect grain l
 
 Press **B** on the keyboard to pause and alternate between the two slots. Selecting a slot in the drawer also pauses at the displayed UTC. The slots store separate optics, shutter, motion compensation and wake settings. **To B** copies A into B, replacing B. The opposite direction works from B. Editing the copy leaves its source intact. **Reset** restores just the active slot. In ordinary inspection A starts with the sky's optics and Observation exposure, B with the same optics and Instant exposure. [Explore a fireball](environmental-contrast.md) prepares a matched 50 ms pair for lighting. The split and erosion examples prepare two 16 ms exposures for the tracking comparison.
 
-Both slots share the field of view, camera direction, gain, color model, physics, annotations and playhead. Settings survive switching entries during an inspection visit. **Return** restores the original observation. **Continue from here** keeps the inspected time and direction and restores the normal field of view. Use [Restore last experiment](inspection.md#restore-last-experiment) to reopen the edited meteor with both appearance slots.
+Both slots share the field of view, camera direction, gain, color model, physics, annotations and playhead. Settings survive switching entries during an inspection visit. **Back to observation** restores the original observation. During a visit, **View example sky** stays in the example. **Continue from here** keeps the inspected time and direction and restores the normal field of view. Use [Restore last experiment](inspection.md#restore-last-experiment) to reopen the edited meteor with both appearance slots.
 
 ## Illuminating the sky
 

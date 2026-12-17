@@ -86,7 +86,7 @@ test('the direct demo defers its horizon and holds 10× playback through failure
   await button(page, 'Pause').waitFor()
   expect(requests()).toBe(0)
   await page.getByLabel('Playback speed').selectOption('10')
-  await click(page, 'Sky map settings')
+  await click(page, 'Observation settings')
   await expect(page.getByRole('alert')).toContainText('Cannot read the horizon')
   const elapsed = page.getByLabel('Elapsed time')
   const before = await elapsed.textContent()
@@ -97,7 +97,7 @@ test('the direct demo defers its horizon and holds 10× playback through failure
   expect(requests()).toBe(2)
   await page.keyboard.press('Escape')
   await expect(elapsed).not.toHaveText(before!)
-  await click(page, 'Sky map settings', 'Open sky map')
+  await click(page, 'Observation settings', 'Open sky map')
   await expect(page.getByLabel('Simulation UTC')).toBeVisible()
   expect(requests()).toBe(2)
 })
@@ -162,7 +162,7 @@ test('Stay here cancels deferred horizon preparation before an example can launc
 test('a bad setup mask preserves the entire settings draft for a fresh retry', async ({ page }) => {
   const requests = await corruptFirstMask(page, 'mountain-valley', false)
   await page.goto('/')
-  await click(page, 'Pause', 'Sky map settings')
+  await click(page, 'Pause', 'Observation settings')
   const start = page.getByLabel('Start time (UTC)')
   await start.fill('09:44:13')
   const landscape = page.getByRole('combobox', { name: 'Landscape', exact: true })
@@ -172,7 +172,7 @@ test('a bad setup mask preserves the entire settings draft for a fresh retry', a
   await expect(start).toHaveValue('09:44:13')
   await expect(landscape).toHaveValue('mountain-valley')
   await click(page, 'Retry landscape')
-  await expect(button(page, 'Observing conditions')).toContainText('Mountain Valley')
+  await expect(button(page, 'Sky conditions')).toContainText('Mountain Valley')
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
     'datetime',
     '2026-12-14T09:44:13.000Z',

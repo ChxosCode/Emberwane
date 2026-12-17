@@ -101,7 +101,7 @@ test('the featured replay opens the original Empirical Geminid after a neighbori
   await open(page)
   // Present both peaks, including the faint arrival that supersedes Last meteor.
   for (const delta of [7462, 375, 1163]) await page.clock.fastForward(delta)
-  await expect(button(page, 'Geminids')).toHaveAttribute('aria-expanded', 'false')
+  await expect(button(page, 'Geminids activity')).toHaveAttribute('aria-expanded', 'false')
   await expect(button(page, 'Watch again')).toBeVisible()
   await capture(page, 'featured-meteor')
   await click(page, 'Watch again')
@@ -111,7 +111,7 @@ test('the featured replay opens the original Empirical Geminid after a neighbori
   // Sample the replay during the luminous phase, then allow the wake to pass.
   await page.clock.fastForward(3200)
   await page.clock.fastForward(1800)
-  await click(page, 'Geminids', 'Inspect featured Geminid')
+  await click(page, 'Geminids activity', 'Inspect featured Geminid')
   await page.clock.resume()
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
   await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
@@ -122,7 +122,10 @@ test('the featured replay opens the original Empirical Geminid after a neighbori
 
 test('guided Geminid, observer comparison and both contextual downloads', async ({ page }) => {
   await open(page)
-  await click(page, 'Pause', 'Explore', 'Watch Geminids')
+  await click(page, 'Pause', 'Rewind 10 seconds', 'Explore')
+  await expect(button(page, 'Custom observation')).toBeInViewport({ ratio: 1 })
+  await capture(page, 'explore-desktop')
+  await click(page, 'Watch Geminids')
   await expect(utc(page)).toHaveAttribute('datetime', /^2026-12-14T08:01:/)
   await expect(button(page, 'Leave example')).toBeVisible()
   await expect(page.getByTestId('azimuth')).toHaveText('349°')
@@ -139,6 +142,14 @@ test('guided Geminid, observer comparison and both contextual downloads', async 
   await expect(button(page, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
   await guide(page, 'recovery', 'Studying recovery after a meteor', '5.000 s after flight end')
   await capture(page, 'recovery')
+  await click(page, 'Other exits')
+  await expect(button(page, 'Leave example')).toHaveAccessibleDescription(/Geminids.*08:01:20/)
+  await expect(button(page, 'View example sky')).toBeVisible()
+  await expect(button(page, 'Continue from here')).toBeVisible()
+  await capture(page, 'recovery-example-exits')
+  await click(page, 'Close other exits')
+  await expect(button(page, 'Other exits')).toBeFocused()
+  await expect(page.getByTestId('recovery-age')).toHaveText('+5.000 s')
   await click(page, 'Back to flight')
   await expect(clock(page)).toHaveAttribute('aria-valuetext', peak)
 })
@@ -193,7 +204,7 @@ test('a custom 08:00 sky produces the pinned report and restores an edited mass'
   const workers: string[] = []
   page.on('worker', (worker) => workers.push(worker.url()))
   await open(page)
-  await click(page, 'Pause', 'Sky map settings')
+  await click(page, 'Pause', 'Observation settings')
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   await click(page, 'Open sky map', 'All sky')
   await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:00:00.000Z')
@@ -214,7 +225,7 @@ test('a custom 08:00 sky produces the pinned report and restores an edited mass'
       expect.stringMatching(/physics\.worker-.*\.js$/),
     ]),
   )
-  await click(page, 'Return to observation', 'Restore last experiment', 'Edit experiment')
+  await click(page, 'Back to observation', 'Restore last experiment', 'Edit experiment')
   await expect(mass).toHaveValue('321')
   await expect(button(page, 'Loop experiment')).toBeEnabled()
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:26.533 UTC')
@@ -248,13 +259,13 @@ test('the survey, lunar surface and daylight render in the public sky', async ({
   await click(page, 'Explore', 'Moonlit Geminids', 'Pause', 'Rewind 10 seconds')
   expect((await lunar).ok()).toBe(true)
   await page.getByRole('button', { name: /14 Dec 2024/ }).click()
-  await click(page, 'Observing conditions', 'Center Moon')
+  await click(page, 'Sky conditions', 'Center Moon')
   await page.getByLabel('Field of view', { exact: true }).press('Home')
   await expect(page.getByText(/Loading lunar surface|Lunar surface unavailable/)).toHaveCount(0)
   await capture(page, 'moon')
-  await click(page, 'Sky map settings')
+  await click(page, 'Observation settings')
   await page.getByLabel('Start time (UTC)').fill('17:00:00')
-  await click(page, 'Open sky map', 'Observing conditions', 'Center Sun')
+  await click(page, 'Open sky map', 'Sky conditions', 'Center Sun')
   await expect(utc(page)).toHaveAttribute('datetime', '2024-12-14T17:00:00.000Z')
   expect(
     parseFloat((await page.getByTestId('zenith-sky').innerText()).replace('−', '-')),
@@ -269,7 +280,10 @@ test.describe('Touch', () => {
   test('Perseid rewind reproduces the head and tap selects the guided event', async ({ page }) => {
     await freeze(page)
     await open(page)
-    await tap(page, 'Pause', 'Explore', 'Watch Perseids')
+    await tap(page, 'Pause', 'Explore')
+    await expect(button(page, 'Custom observation')).toBeInViewport({ ratio: 1 })
+    await capture(page, 'explore-portrait')
+    await tap(page, 'Watch Perseids')
     const x = Math.round(195 + 844 * 0.005),
       y = Math.round(844 * 0.327)
     async function peak() {
@@ -287,11 +301,19 @@ test.describe('Touch', () => {
     await page.clock.resume()
     await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
     await expect(page.getByTestId('received-mag')).toHaveText('−1.24')
-    await tap(page, 'Return to observation', 'Explore', 'Inspect a Perseid')
+    await tap(page, 'View example sky', 'Explore', 'Inspect a Perseid')
     await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
     await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
     await expect(button(page, 'Jump to thermal peak')).toBeEnabled()
     await capture(page, 'inspect-perseid')
+    await page.setViewportSize({ width: 568, height: 320 })
+    await tap(page, 'More')
+    await expect(button(page, 'Leave example')).toBeInViewport({ ratio: 1 })
+    await expect(button(page, 'Continue from here')).toBeInViewport({ ratio: 1 })
+    await capture(page, 'flight-example-exits-landscape')
+    await tap(page, 'Leave example')
+    await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
+    await expect(button(page, 'Play')).toBeVisible()
   })
   test('a direct demo can visit the Milky Way and return in short landscape', async ({ page }) => {
     await open(page, '/?demo')

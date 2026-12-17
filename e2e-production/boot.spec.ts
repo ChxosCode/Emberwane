@@ -29,7 +29,7 @@ test('an empty module cannot silently open a blank Flight', async ({ page }) => 
   )
   await choose(page, 'Inspect a Geminid')
   await expect(interruption(page)).toContainText('Could not open Flight')
-  await interruption(page).getByRole('button', { name: 'Return to observation' }).click()
+  await interruption(page).getByRole('button', { name: 'Back to observation' }).click()
   await expect(button(page, 'Play')).toBeVisible()
 })
 
@@ -147,7 +147,7 @@ for (const [title, file, destination] of [
       await expect(dialog).toContainText('updated')
       await expect(dialog).toContainText('discards all experiments')
       await expect(dialog.getByRole('button', { name: 'Reload and discard work' })).toBeVisible()
-      await dialog.getByRole('button', { name: 'Return to observation' }).click()
+      await dialog.getByRole('button', { name: 'Back to observation' }).click()
       await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
         'datetime',
         '2026-12-14T08:01:20.000Z',
@@ -181,6 +181,7 @@ for (const [study, action] of [
       await expect(flightTime).toHaveAttribute('aria-valuetext', '08:01:26.533 UTC')
       await expect(button(page, 'Simulate persistent train')).toBeVisible()
       await expect(button(page, 'Study recovery')).toBeVisible()
+      await button(page, 'Other exits').click()
       await expect(button(page, 'Leave example')).toBeVisible()
     },
   )
@@ -190,7 +191,7 @@ test('a failed guided train restores a playing observation and its saved trial',
   page,
 }) => {
   await opening(page)
-  await button(page, 'Sky map settings').click()
+  await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:01:26')
   await button(page, 'Open sky map').click()
   await button(page, 'Inspect flight').click()
@@ -199,7 +200,7 @@ test('a failed guided train restores a playing observation and its saved trial',
   await mass.fill('321')
   await mass.press('Enter')
   await expect(button(page, 'Loop experiment')).toBeEnabled()
-  await button(page, 'Return to observation').click()
+  await button(page, 'Back to observation').click()
   await expect(button(page, 'Restore last experiment')).toBeVisible()
   await page.getByLabel('Playback speed').selectOption('10')
   await button(page, 'Play').click()
@@ -207,12 +208,55 @@ test('a failed guided train restores a playing observation and its saved trial',
   await choose(page, 'Follow a persistent train')
   const dialog = interruption(page)
   await expect(dialog).toContainText('Could not open Train', { timeout: 15000 })
-  await dialog.getByRole('button', { name: 'Return to observation' }).click()
+  await dialog.getByRole('button', { name: 'Back to observation' }).click()
   await button(page, 'Pause').click()
   await expect(page.getByLabel('Playback speed')).toHaveValue('10')
   await button(page, 'Restore last experiment').click()
   await button(page, 'Edit experiment').click()
   await expect(mass).toHaveValue('321')
+})
+
+test('a missing Flight entered from Watch retains the example and its separate origin', async ({
+  page,
+}) => {
+  await opening(page)
+  await choose(page, 'Watch Perseids')
+  await expect(button(page, 'Explore')).toContainText('Perseids')
+  await button(page, 'Pause').click()
+  await button(page, 'Rewind 10 seconds').click()
+  const utc = page.getByLabel('Simulation UTC')
+  await expect(utc).toHaveAttribute('datetime', '2026-08-13T08:18:15.000Z')
+  await page.route('**/assets/FlightInspector-*.js', (route) => fault(page, route))
+  await button(page, 'Perseids activity').click()
+  await button(page, 'Inspect featured Perseid').click()
+  const dialog = interruption(page)
+  await expect(dialog).toContainText('Could not open Flight')
+  await dialog.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(dialog).toContainText('updated')
+  await dialog.getByRole('button', { name: 'View example sky', exact: true }).click()
+  await expect(utc).toHaveAttribute('datetime', '2026-08-13T08:18:15.000Z')
+  await expect(button(page, 'Play')).toBeVisible()
+  await button(page, 'Leave example').click()
+  await expect(utc).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
+})
+
+test('a failed guided Flight names the original demo and returns to its elapsed time', async ({
+  page,
+}) => {
+  await page.goto('/?demo')
+  await button(page, 'Pause').click()
+  await button(page, 'Rewind 10 seconds').click()
+  await button(page, 'Forward 10 seconds').click()
+  const elapsed = page.getByLabel('Elapsed time')
+  await expect(elapsed).toHaveText('00:00:10')
+  await page.route('**/assets/FlightInspector-*.js', (route) => fault(page, route))
+  await choose(page, 'Inspect a Perseid')
+  const dialog = interruption(page)
+  await expect(dialog).toContainText('Could not open Flight')
+  await dialog.getByRole('button', { name: 'Back to demo', exact: true }).click()
+  await expect(elapsed).toHaveText('00:00:10')
+  await expect(button(page, 'Play')).toBeVisible()
+  await expect(button(page, 'Leave example')).toHaveCount(0)
 })
 
 test('an interrupted tab reloads only on the separate destructive action', async ({ page }) => {

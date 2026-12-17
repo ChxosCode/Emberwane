@@ -8,6 +8,7 @@ import {
   Crosshair,
   Flame,
   Galaxy,
+  LogOut,
   Orbit,
   Telescope,
   Wind,
@@ -25,6 +26,7 @@ const props = defineProps<{
   inspecting: boolean
   map: boolean
   example: ExampleId | null
+  origin: string
   physicsPhase: CalculationPhase
   skyPhase: CalculationPhase
   status: ExampleStatus
@@ -34,9 +36,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   open: []
   close: []
-  launch: [id: ExampleId]
+  launch: [id: ExampleId, accept: () => void]
   settings: []
-  leave: []
+  leave: [accept: () => void]
   retry: []
   restart: [which: 'physics' | 'sky']
 }>()
@@ -63,50 +65,64 @@ const icons = {
   erosion: ChartScatter,
 }
 const groups = [
-  { title: 'Observe', ids: ['watch', 'watchPerseids', 'moonlit', 'sky', 'galaxy'] },
-  { title: 'Investigate', ids: ['inspect', 'inspectPerseid', 'fireball', 'train', 'landscapes'] },
-  { title: 'Compare exposures', ids: ['split', 'erosion'] },
-  { title: '', ids: ['demo', 'custom'] },
+  { title: '', ids: ['watch', 'watchPerseids', 'custom'] },
+  { title: 'Explore the sky', ids: ['moonlit', 'sky', 'galaxy', 'demo'] },
+  { title: 'Investigate meteors', ids: ['inspect', 'inspectPerseid', 'fireball', 'train'] },
+  { title: 'Compare', ids: ['landscapes', 'split', 'erosion'] },
 ] as const
-const choices = computed(() => ({
-  ...examples,
-  custom: {
-    label: 'Custom observation',
-    description:
-      props.example && props.map
-        ? 'Start with this example’s settings.'
-        : 'Choose a shower, place and time.',
-  },
-}))
+type Choice = ExampleId | 'custom'
+function label(id: Choice) {
+  if (id === 'custom') return 'Custom observation'
+  return (props.example === id ? 'Restart ' : '') + examples[id].label
+}
+function description(id: Choice) {
+  if (id === 'custom')
+    return props.example && props.map
+      ? 'Open observation settings for this example.'
+      : 'Choose a shower, place, time and conditions.'
+  const { action, description } = examples[id]
+  const plays = action === 'watch' || action === 'sky' || action === 'demo'
+  return (plays ? 'Plays · ' : 'Paused · ') + description
+}
 const shower = useShower()
 const mode = computed(() =>
   !props.map ? 'Demo shower' : props.flights ? shower.value.name : 'Sky map',
 )
+const options = ref<HTMLElement | null>(null)
 let holding = false
 function show() {
   if (!chooser.value || chooser.value.open) return
   chooser.value.showModal()
   holding = true
   emit('open')
-  chooser.value.scrollTo(0, 0)
+  options.value?.scrollTo(0, 0)
 }
 function release() {
   if (!holding) return
   holding = false
   emit('close')
 }
-function close(destination?: ExampleId | 'custom' | 'leave') {
+function close() {
   if (!chooser.value?.open) return
   chooser.value.close()
-  // Keep this hold until the destination has taken its own hold or bookmarked
-  // the displayed instant. Native close events can arrive after a reopen.
-  try {
-    if (destination === 'custom') emit('settings')
-    else if (destination === 'leave') emit('leave')
-    else if (destination) emit('launch', destination)
-  } finally {
-    release()
+  // Let the destination take its own hold or bookmark the displayed instant
+  // before resuming playback. A delayed close event may follow a reopen.
+  queueMicrotask(() => {
+    if (!chooser.value?.open) release()
+  })
+}
+function choose(event: MouseEvent, id: Choice | 'leave') {
+  if (id === 'custom') {
+    close()
+    emit('settings')
+    return
   }
+  // Keep Explore open beneath any confirmation. Native dialog cancellation
+  // then restores the initiating choice, even on touch devices.
+  if (event.currentTarget instanceof HTMLButtonElement)
+    event.currentTarget.focus({ preventScroll: true })
+  if (id === 'leave') emit('leave', close)
+  else emit('launch', id, close)
 }
 onBeforeUnmount(release)
 watch(
@@ -128,56 +144,73 @@ watch(
       aria-describedby="sky-mode"
       aria-haspopup="dialog"
       class="launch glass"
+      :class="{ visiting: example }"
       @click="show"
     >
-      <span class="mode" id="sky-mode" :title="mode">{{ mode }}</span>
+      <span class="mode" id="sky-mode">
+        <span :title="mode">{{ mode }}</span>
+        <span v-if="example" class="example">Example</span>
+      </span>
       <span class="action">Explore <ChevronDown :size="14" /></span>
     </button>
     <dialog
       ref="chooser"
       class="chooser"
-      aria-labelledby="explore-title"
+      aria-label="Explore the sky"
+      aria-describedby="visit-note"
       @click.self="close()"
       @cancel.prevent="close()"
       @close="!chooser?.open && release()"
     >
-      <section>
-        <PanelClose class="close" label="Close Explore" @click="close()" />
-        <div class="heading">
-          <h2 id="explore-title">Explore the sky</h2>
-          <button v-if="example" class="ui-button" @click="close('leave')">Leave example</button>
+      <div class="heading">
+        <div>
+          <h2>Explore</h2>
+          <p v-if="example" class="current">{{ examples[example].label }}</p>
         </div>
-        <div class="groups">
-          <div
-            v-for="group in groups"
-            :key="group.title"
-            class="options"
-            :class="{ pair: group.ids.length === 2 }"
+        <button
+          v-if="example"
+          class="leave ui-button"
+          aria-describedby="visit-note"
+          @click="choose($event, 'leave')"
+        >
+          <LogOut :size="16" aria-hidden="true" />Leave example
+        </button>
+        <PanelClose label="Close Explore" autofocus @click="close()" />
+        <p id="visit-note">
+          <template v-if="example">Leave to restore {{ origin }}</template>
+          <template v-else
+            >Examples are temporary. Leave an example to restore your sky and saved work.</template
           >
-            <h3 v-if="group.title" class="section-title">{{ group.title }}</h3>
-            <button
-              v-for="id in group.ids"
-              :key="id"
-              :class="{ highlight: id === 'watch' || id === 'watchPerseids' }"
-              :aria-label="choices[id].label"
-              :aria-describedby="'example-' + id"
-              @click="close(id)"
-            >
-              <component :is="icons[id]" class="symbol" :size="21" />
-              <span
-                ><strong>{{ choices[id].label }}</strong>
-                <small :id="'example-' + id">{{ choices[id].description }}</small></span
-              >
-              <ArrowRight :size="16" />
-            </button>
-          </div>
-        </div>
-        <p class="return-note">
-          Leave an example to restore your previous view and saved experiment.
         </p>
-      </section>
+      </div>
+      <div ref="options" class="groups">
+        <div
+          v-for="group in groups"
+          :key="group.title"
+          class="options"
+          :class="{ trio: group.ids.length === 3 }"
+          role="group"
+          :aria-label="group.title || 'Primary choices'"
+        >
+          <h3 v-if="group.title">{{ group.title }}</h3>
+          <button
+            v-for="id in group.ids"
+            :key="id"
+            :class="{ highlight: id === 'watch' || id === 'watchPerseids', setup: id === 'custom' }"
+            :aria-current="example === id ? 'true' : undefined"
+            :aria-label="label(id)"
+            :aria-describedby="'example-' + id"
+            @click="choose($event, id)"
+          >
+            <component :is="icons[id]" class="symbol" :size="18" aria-hidden="true" />
+            <strong>{{ label(id) }}</strong>
+            <small :id="'example-' + id">{{ description(id) }}</small>
+            <ArrowRight class="arrow" :size="16" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
     </dialog>
-    <dialog ref="progress" aria-labelledby="loading-title" @cancel.prevent="emit('leave')">
+    <dialog ref="progress" aria-labelledby="loading-title" @cancel.prevent="emit('leave', close)">
       <section>
         <h2 id="loading-title">{{ example ? examples[example].label : 'Explore' }}</h2>
         <p v-if="status === 'failed'" role="alert">{{ error }}</p>
@@ -191,7 +224,9 @@ watch(
           {{ example === 'demo' ? 'Preparing the demo…' : 'Preparing the sky…' }}
         </p>
         <div class="progress-actions">
-          <button class="ui-button" @click="emit('leave')">Leave example</button>
+          <button class="ui-button" :aria-description="origin" @click="emit('leave', close)">
+            Leave example
+          </button>
           <button v-if="status === 'failed'" class="ui-primary" @click="emit('retry')">
             Retry
           </button>
@@ -208,6 +243,7 @@ watch(
   pointer-events: auto;
 }
 .launch,
+.mode,
 .action {
   display: flex;
   align-items: center;
@@ -225,10 +261,16 @@ watch(
 .launch:hover {
   border-color: var(--action);
 }
-.mode {
+.mode > span:first-child {
   max-width: clamp(100px, 32vw, 18em);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.example {
+  color: var(--mint);
+}
+.example::before {
+  content: '· ';
 }
 .action {
   color: var(--action-hover);
@@ -240,77 +282,114 @@ dialog {
   max-height: 94dvh;
   text-align: left;
 }
-.chooser {
-  width: min(760px, 94vw);
+/* The choices scroll independently so the heading and both exits stay in reach. */
+.chooser[open] {
+  --inset: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  width: min(824px, 94vw);
+  overflow: hidden;
 }
 .heading {
-  display: flex;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  min-height: var(--control-height);
-  margin-top: calc(var(--space-2) * -1);
-  margin-right: var(--target);
+  column-gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3) var(--inset);
+  border-bottom: 1px solid var(--line);
 }
 .heading h2 {
   margin: 0;
+  padding: 0;
+}
+.heading p {
+  font-size: var(--size-note);
+  line-height: 1.35;
+  grid-column: 1 / -1;
+}
+.heading .current {
+  color: var(--mint);
+}
+.heading .ui-icon {
+  grid-column: 3;
+  width: var(--target);
+  height: var(--target);
+}
+.leave {
+  min-height: var(--target);
+  color: var(--action-hover);
 }
 .groups {
-  margin-top: var(--space-4);
-  display: grid;
-  gap: var(--space-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: var(--space-4) var(--inset) var(--inset);
+  scroll-padding-block: var(--space-2);
 }
 .options {
   display: grid;
   gap: var(--space-2);
 }
-.options h3 {
-  margin: 0;
+.options + .options {
+  margin-top: var(--space-4);
 }
-@media (min-width: 620px) {
-  .groups {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--space-2);
-  }
-  .options {
-    grid-template-rows: subgrid;
-    grid-row: span 6;
-  }
-  .options.pair {
-    grid-column: 1 / -1;
-    grid-row: auto;
-    grid-template-rows: auto;
-    grid-template-columns: subgrid;
-  }
-  .pair h3 {
-    grid-column: 1 / -1;
-    margin-top: var(--space-2);
-  }
+.options h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--size-section);
+  font-weight: 550;
 }
 .options button {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 16px;
-  gap: var(--space-3);
-  text-align: left;
+  grid-template-columns: 18px minmax(0, 1fr) 16px;
+  gap: var(--space-1) var(--space-2);
   align-items: center;
   justify-items: start;
+  text-align: left;
   border-radius: var(--radius-control);
   border: 1px solid var(--line);
   padding: var(--space-2) var(--space-3);
   background: var(--rest);
+}
+.symbol,
+.arrow {
+  grid-row: 1 / span 2;
+}
+.arrow {
+  grid-column: 3;
 }
 .options strong {
   font-size: var(--size-section);
   font-weight: 550;
 }
 .options small {
-  display: block;
+  grid-column: 2;
   line-height: 1.35;
-  margin-top: var(--space-1);
   font-size: var(--size-note);
-  text-wrap: balance;
+  text-wrap: pretty;
   color: var(--secondary);
+}
+@media (min-width: 560px) {
+  .options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .trio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .trio button {
+    grid-template-columns: 18px minmax(0, 1fr);
+    align-content: start;
+  }
+  .trio .symbol {
+    grid-row: 1;
+  }
+  .trio small {
+    grid-column: 1 / -1;
+  }
+  .trio .arrow {
+    display: none;
+  }
 }
 .options .symbol {
   color: var(--mint);
@@ -329,10 +408,12 @@ dialog {
   background: var(--hover);
   border-color: var(--selection-line);
 }
-.return-note {
-  margin-top: var(--space-4);
-  font-size: var(--size-note);
-  color: var(--secondary);
+.options .setup {
+  background: var(--selected);
+  border-color: var(--selection-line);
+}
+.options .setup strong {
+  color: var(--mint);
 }
 .progress-actions {
   display: flex;
@@ -342,10 +423,19 @@ dialog {
 [role='alert'] {
   color: var(--error);
 }
-@media (max-width: 480px) {
-  .heading {
-    margin-top: calc(var(--space-1) * -1);
+/* Stack the context on mid-sized screens to leave room for the compass. */
+@media (min-width: 761px) and (max-width: 1379px) and (min-height: 601px) {
+  .visiting .mode {
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+    font-size: var(--size-note);
   }
+  .example::before {
+    content: none;
+  }
+}
+@media (max-width: 480px) {
   .launch {
     flex-direction: column;
     align-items: start;
@@ -362,13 +452,26 @@ dialog {
     font-size: var(--size-note);
   }
 }
-@media (max-width: 619px), (max-height: 600px) {
+@media (max-width: 760px), (max-height: 600px) {
+  .chooser[open] {
+    --inset: var(--space-3);
+  }
+  .heading {
+    padding: var(--space-1) var(--space-2) var(--space-2) var(--inset);
+  }
+  .groups {
+    padding-block-start: var(--space-2);
+  }
   .options {
     gap: var(--space-1);
   }
   .options button {
-    gap: var(--space-2);
     padding: var(--space-2);
+  }
+}
+@media (max-width: 360px) {
+  .leave svg {
+    display: none;
   }
 }
 </style>

@@ -55,6 +55,7 @@ const { compact, short, rail, editing, layout, size, resize, deckHeight } = useI
   root,
   panel,
   () => (context.value ? 'conditions' : open.value ? 'observer' : null),
+  close,
 )
 usePanelFocus(
   panel,

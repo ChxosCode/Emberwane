@@ -3,6 +3,7 @@ import type { FlightInspection } from './useFlightInspection'
 import { previewRect } from './view'
 import { useCompactPanel } from './usePanelFocus'
 import { compactQuery } from './compactLayout'
+import { useNavigationSurface } from './navigationSurfaces'
 
 type Workspace = 'flight' | 'train' | 'recovery'
 type Panel = Readonly<Ref<HTMLElement | null>>
@@ -24,6 +25,7 @@ export function useInspectorLayout(
   root: Panel,
   panel: Panel,
   active: () => string | null,
+  close: () => void,
 ) {
   const compact = useCompactPanel(compactQuery)
   const short = useCompactPanel(
@@ -48,6 +50,24 @@ export function useInspectorLayout(
     else sizes[workspace] = next
     size.value = next
   }
+  useNavigationSurface(() => panel.value, {
+    dismiss() {
+      if (editing.value) {
+        // Keep focus on the surviving grip. A resize-related blur must
+        // leave any unsubmitted text in the mounted editor.
+        panel.value
+          ?.querySelector<HTMLElement>('[data-resize-editor]')
+          ?.focus({ preventScroll: true })
+        resize('collapsed')
+      } else close()
+    },
+    reopen(includeExpanded) {
+      if (!includeExpanded && !folded.value) return false
+      if (folded.value) resize('reopen')
+      void nextTick(() => panel.value?.focus({ preventScroll: true }))
+      return true
+    },
+  })
   watch(active, (name, prev) => {
     if (!name || !prev || folded.value) size.value = sizes[workspace]
     scroll = 0

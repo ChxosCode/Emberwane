@@ -37,16 +37,17 @@ function frameShower() {
   emit('identify')
 }
 
-function close(event: KeyboardEvent) {
-  if (!open.value) return
-  event.stopPropagation()
+function dismiss() {
+  if (!open.value) return false
   open.value = false
   opener.value?.focus({ preventScroll: true })
+  return true
 }
+defineExpose({ dismiss })
 </script>
 
 <template>
-  <div class="navigation" @keydown.esc="close">
+  <div class="navigation">
     <div class="commands">
       <button
         type="button"
