@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 17, 2026.** Gold A and [Gold B.1](gold-b.md#b1-first-time-experience-and-meteor-replay) are complete. B.2 navigation and information architecture is in progress. Release remains blocked by 49 known guide references. No deployment has been authorized.
+**Current decision · December 17, 2026.** Gold A, B.1 and [B.2](gold-b.md#b2-verification) are complete. Discuss B.3 before implementation. Release remains blocked by 49 known guide references. No deployment has been authorized.
 
 The goal is a first hosted release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -28,8 +28,8 @@ This table is the current status record. The linked plans contain the detailed a
 | [A.4 — Computational and runtime reliability](gold-a.md#a4-computational-and-runtime-reliability)     | Complete            | [Calculation integrity, stress measurements and replay evidence](gold-a.md#a4-computational-and-runtime-reliability). |
 | [A.5 — Testing and release verification](gold-a.md#a5-testing-and-release-verification)               | Complete            | [Verified candidate and evidence](gold-a.md#verified-gold-a-candidate).                                               |
 | [B.1 — First use and replay](gold-b.md#b1-first-time-experience-and-meteor-replay)                    | Complete            | [Opening, exact replay and Explore verification](gold-b.md#b1-verification). Newcomer study remains open for B.5.     |
-| [B.2 — Navigation and information architecture](gold-b.md#b2-navigation-and-information-architecture) | In progress         | Verify original and example sky exits, work protection, keyboard behavior and compact layouts.                        |
-| [B.3–B.5 — Settings, science and guidance](gold-b.md#b3-observation-configuration)                    | Awaiting discussion | Discuss B.3 after navigation verification.                                                                            |
+| [B.2 — Navigation and information architecture](gold-b.md#b2-navigation-and-information-architecture) | Complete            | [Verified candidate and navigation checks](gold-b.md#b2-verification).                                                |
+| [B.3–B.5 — Settings, science and guidance](gold-b.md#b3-observation-configuration)                    | Awaiting discussion | Discuss B.3 observation configuration.                                                                                |
 | [Gold C](gold-c.md)                                                                                   | Awaiting discussion | Agree on devices, accessibility criteria and performance targets.                                                     |
 | [Gold D](gold-d.md)                                                                                   | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
 | Initial public release                                                                                | On hold             | Explicit owner approval of the verified candidate.                                                                    |
@@ -82,6 +82,8 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-17 | B.1 complete         | Passed 1,052 Vitest, 275 development and 29 production browser cases and the offline scientific checks. All 77 images and the CSV matched. [Verification record](gold-b.md#b1-verification).                        | Discuss B.2. Carry 49 guide references to B.5 and development resize notifications to C.            |
 | 2026-12-17 | B.2 started          | Approved a single Explore chooser, a persistent example indicator and origin, grouped exits and one-layer dismissal. Canceling a switch keeps Explore open. Fold compact editors before closing.                    | Verify the actual destination, focus, drafts and timing on all three layouts.                       |
 | 2026-12-17 | B.2 candidate 1      | The standalone production suite passed all 31 cases. In the clean run of `75f6617`, a development test tried to click Leave example on a closing progress dialog.                                                   | Wait for the displayed visit before testing its exit, then verify a fresh commit.                   |
+| 2026-12-17 | B.2 interruption     | Repeated system sleep interrupted the first full attempt on `b68c75a`. Retained the report. The distribution digest still matched `75f6617`.                                                                        | Rerun the same revision while awake with the original tests and timeouts.                           |
+| 2026-12-17 | B.2 complete         | Clean run of `b68c75a` passed 1,057 Vitest, 291 development, 31 production and 5 upgrade cases, 23 Python tests and visual and science checks. [Verification](gold-b.md#b2-verification).                           | Discuss B.3. Exit 2 for 49 existing guide links. Review resize notifications in C.                  |
 
 ## Release scope
 

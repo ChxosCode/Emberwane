@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**In progress · B.2 navigation and information architecture.** B.1 is complete.
+**B.1 and B.2 complete.** Discuss B.3 observation configuration before implementation.
 
 Help a visitor witness a meteor, replay it, inspect its flight and return to a familiar sky. Start with first use and work protection. The browser review identified risks. Newcomer testing is still outstanding.
 
@@ -43,7 +43,7 @@ These are standalone checks on the B.1 working tree based on `a0e744a`. The asse
 
 ## B.2 Navigation and information architecture
 
-**In verification.** The telescope and **M** open **Observation settings**. Use the date handle for the live **Sky map**, including **Sky conditions**, guides and display. The shower's **Activity** panel holds featured replay, discovery, local entries and all-sky reports.
+**Complete · December 17, 2026.** The telescope and **M** open **Observation settings**. Use the date handle for the live **Sky map**, including **Sky conditions**, guides and display. The shower's **Activity** panel holds featured replay, discovery, local entries and all-sky reports.
 
 ### Choosing a destination
 
@@ -71,7 +71,22 @@ Escape acts once per keypress. A field draft, native dialog, popover, hidden con
 
 - [x] Check every Explore destination and the three primary choices without scrolling across the eight target viewport sizes.
 - [x] Verify the folded editor, keyboard focus, nested dismissals and distinct restart, switch and leave warnings.
-- [ ] Complete development, production, upgrade, science, asset and visual verification.
+- [x] Complete development, production, upgrade, science, asset and visual verification.
+
+### B.2 verification
+
+The [Explore tests](../../e2e/explore-choices.spec.ts) cover all 14 choices, initial playback states and keyboard order. The three primary actions and the fixed heading were checked with and without an active visit at 320 × 568, 390 × 844, 568 × 320, 844 × 390, 768 × 1024, 1024 × 768, 1280 × 800 and 1920 × 1080. The [navigation journeys](../../e2e/navigation-context.spec.ts) verify canceled switches, focus, scroll, time and restore of an unrelated saved experiment. The [dismissal cases](../../e2e/dismissal.spec.ts) cover nested panels, keyboard repeats, valid and invalid drafts, scroll and editor reopening.
+
+The first candidate exposed a test selecting the loading dialog’s temporary exit just as the dialog closed. The corrected tests wait for the active sky. A subsequent run was interrupted by system sleep. All attempts were retained. The complete [verification procedure](verification.md) passed engineering on `b68c75a1acd6ca105b23b80ad547bd273c33769b` in one awake run with no skipped or retried browser cases. Reproduce with `npm run check:release -- --ref b68c75a`.
+
+| Check                 | Result                                                                                                                                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Development           | Lint, formatting, strict TypeScript, build and 1,057 Vitest cases in 151 files passed.                                                                                                                                        |
+| Browser journeys      | 291 development cases in 60 files, 31 production cases and five A.3 upgrade cases passed.                                                                                                                                     |
+| Scientific and visual | Offline calibration, 23 Python tests, material study, assets and runtime benchmarks passed. All 42 stills, 35 sky controls and the measurement CSV matched the pre-Gold reference. Three clips passed automated verification. |
+| Distribution          | All 41 files passed delivery and final integrity checks. The four downloaded guides retained exactly the 49 known broken references, zero new. The verifier returned exit 2.                                                  |
+
+Local evidence is under `release-evidence/2026-12-17T13-37-36.972Z-release-51527bcf/`, including the production navigation captures and the 8,477,859-byte distribution with SHA-256 `f9207531b63fec63b99ceb839dbad959dbae098e03c3ed0c68b16326ea723523`. Newcomer testing and guide repair remain open for B.5. The 16 development ResizeObserver notifications, human motion review and physical-device qualification remain with Gold C.
 
 ## B.3 Observation configuration
 
@@ -98,7 +113,7 @@ Make the four downloadable guides self-contained or use stable public references
 ## Completion criteria
 
 - [ ] Visitors can identify the simulated observation and witness or replay the opening event.
-- [ ] All existing tools remain discoverable. Exit labels and actual destinations agree across workspaces.
+- [x] All existing tools remain reachable. Automated journeys verify that exit labels and actual destinations agree across workspaces. Newcomer discoverability remains part of the study below.
 - [ ] Switching showers, correcting inputs and canceling preserve the intended settings and work.
 - [ ] Scientific labels, limitations and feedback agree with the applied result.
 - [ ] Every download is usable outside the repository. All public links resolve.
