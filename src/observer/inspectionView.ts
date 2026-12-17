@@ -1,0 +1,203 @@
+import { DEG, enuToHorizontal, type Horizontal } from '../astronomy/frames'
+import { add, dot, magnitude, subtract, type Vec3 } from '../astronomy/vector'
+import { LIGHT_HISTORY_MS } from '../simulation/flights/exposure'
+import type { SkyFlight } from '../simulation/flights/exposure'
+import { magnitudeFromIntensity } from '../simulation/flights/model'
+import { apertureFlux, receivedIntensity, visibleSources } from '../simulation/flights/observer'
+import type { FlightObserver } from '../simulation/flights/observer'
+import { scale } from '../simulation/physics/path'
+import { previousUtc } from '../simulation/solutions/interpolation'
+import type { FlightSolution } from '../simulation/solutions'
+import { extinctionMag } from '../simulation/visibility/atmosphere'
+import type { Environment } from '../simulation/visibility/environment'
+import { terrainBlocks, type Terrain } from './terrain'
+import { guideSegment, type SkyPoint } from './flights'
+import { wideFov, maxFov } from './view'
+
+export type Project = (h: Horizontal) => SkyPoint | null
+
+export function longestTrack(solutions: readonly FlightSolution[]) {
+  let best: FlightSolution | null = null
+  let length = -1
+  for (const s of solutions) {
+    const distance = guideSegment(s)?.length2 ?? -1
+    if (distance > length) {
+      length = distance
+      best = s
+    }
+  }
+  return best
+}
+
+export function flightDirection(
+  solution: FlightSolution,
+  observer: FlightObserver,
+  utcMs: number,
+  blocked?: (dir: Horizontal) => boolean,
+) {
+  const state = solution.sampleMotion(utcMs)
+  if (!state) return null
+  const { enu, occluded } = observer.direction(state.position)
+  if (!occluded) {
+    const dir = enuToHorizontal(enu)
+    if (!blocked?.(dir)) return dir
+  }
+  if (!solution.system) return null
+  // A hidden representative point need not imply a hidden event.
+  const sources = visibleSources(observer, solution.system, utcMs, 0, blocked)
+  return sources.sort((a, b) => b.flux - a.flux)[0]?.dir ?? null
+}
+
+// Every current model follows the incident ray. The visible directions
+// occupy one great-circle arc. Include whichever solution travels farthest.
+export function fitTrajectory(
+  solutions: readonly FlightSolution[],
+  observer: FlightObserver,
+  aspect: number,
+) {
+  const ends: Vec3[] = []
+  for (const solution of solutions) {
+    const segment = guideSegment(solution)
+    if (!segment) continue
+    // Clip in distance, independent of the speed or which piece leads.
+    // An initially hidden grazer can rise through the local horizon.
+    const a = observer.direction(segment.start).enu
+    const b = observer.direction(segment.end).enu
+    if (a.z < 0 && b.z < 0) continue
+    const crossing = () => add(a, scale(subtract(b, a), a.z / (a.z - b.z)))
+    for (const end of [a.z >= 0 ? a : crossing(), b.z >= 0 ? b : crossing()]) {
+      const r = magnitude(end)
+      if (r > 0) ends.push(scale(end, 1 / r))
+    }
+  }
+  if (!ends.length) return null
+  let separation = 1,
+    midpoint = ends[0]!
+  for (const a of ends)
+    for (const b of ends) {
+      const cosine = dot(a, b)
+      if (cosine < separation) {
+        separation = cosine
+        midpoint = add(a, b)
+      }
+    }
+  if (magnitude(midpoint) < 1e-8) return null
+  const { azimuthDeg, altitudeDeg } = enuToHorizontal(midpoint)
+  const half = Math.acos(Math.max(-1, separation)) / 2
+  const fov = (2 * Math.atan((1.14 * Math.tan(half)) / Math.min(1, Math.max(0.1, aspect)))) / DEG
+  return {
+    azimuth: azimuthDeg,
+    altitude: Math.max(0, altitudeDeg),
+    fov: Math.min(maxFov, Math.max(wideFov, fov)),
+  }
+}
+
+export function solutionPath(
+  solution: FlightSolution,
+  observer: FlightObserver,
+  project: Project,
+  mask: Terrain,
+  fov = wideFov,
+) {
+  let path = '',
+    connected = false
+  let begin: SkyPoint | null = null,
+    end: SkyPoint | null = null
+  const segment = guideSegment(solution)
+  // At telescope scales the entire viewport can fit between two samples
+  // of the ordinary guide. Keep sampling density proportional to zoom.
+  const intervals = Math.ceil(48 * Math.max(1, wideFov / Math.max(1, fov)))
+  for (let i = 0; segment && i <= intervals; i++) {
+    const { enu, occluded } = observer.direction(segment.at(i / intervals))
+    const dir = occluded ? null : enuToHorizontal(enu)
+    const point = dir && !terrainBlocks(mask, dir) ? project(dir) : null
+    if (point) {
+      path += (connected ? 'L' : 'M') + point.x + ',' + point.y
+      if (i === 0) begin = point
+      if (i === intervals) end = point
+    }
+    connected = !!point
+  }
+  return { id: solution.entry.id, selected: true, path, begin, end }
+}
+
+export interface ViewedFlight extends SkyPoint {
+  readonly flight: SkyFlight
+  readonly instant: number
+  readonly mag: number
+}
+
+// Inspect only meteors encountered inside the current view. Sample the
+// projected head over its shutter, including short flashes between frames.
+export function viewedFlights(
+  flights: readonly SkyFlight[],
+  observer: FlightObserver,
+  project: Project,
+  mask: Terrain,
+  env: Environment,
+  at: number,
+) {
+  const hits: ViewedFlight[] = []
+  for (const flight of flights) {
+    const lo = Math.max(flight.onsetMs, at - LIGHT_HISTORY_MS)
+    const hi = Math.min(at, flight.endMs)
+    if (hi <= lo) continue
+    const peak = Math.min(hi, Math.max(lo, flight.peakMs))
+    const times = new Set([peak, hi, (lo + hi) / 2, lo])
+    const system = 'sampleMotion' in flight ? flight.system : undefined
+    if (system) {
+      for (const branch of system.branches) {
+        if (branch.startMs >= hi || branch.endMs <= lo) continue
+        for (const t of [
+          branch.startMs,
+          branch.peakMs,
+          previousUtc(branch.endMs),
+          Math.min(hi, branch.endMs),
+        ])
+          if (t >= lo && t <= hi) times.add(t)
+      }
+    }
+    for (const instant of times) {
+      if (system) {
+        const k = env.conditions.extinction
+        // A bright neighbor just outside the viewport must not make an
+        // otherwise invisible grain eligible for selection at the edge.
+        const sources = visibleSources(observer, system, instant, k, (dir) =>
+          terrainBlocks(mask, dir),
+        ).flatMap((source) => {
+          const point = project(source.dir)
+          return point ? [{ ...source, point }] : []
+        })
+        for (const source of sources) {
+          const mag = magnitudeFromIntensity(apertureFlux(source, sources))
+          if (mag > env.sample(source.dir).limit + k + 0.6) continue
+          hits.push({ ...source.point, flight, instant, mag })
+        }
+        continue
+      }
+      let r: ReturnType<typeof enuToHorizontal>
+      let apparentMag: number
+      if ('sampleMotion' in flight) {
+        const motion = flight.sampleMotion(instant)
+        if (!motion?.intensity) continue
+        const { enu, occluded } = observer.direction(motion.position)
+        if (occluded) continue
+        r = enuToHorizontal(enu)
+        apparentMag = magnitudeFromIntensity(receivedIntensity(motion.intensity, magnitude(enu)))
+      } else {
+        const measurement = observer.measure(flight, instant)
+        if (!measurement.received) continue
+        r = measurement
+        apparentMag = measurement.apparentMag
+      }
+      if (terrainBlocks(mask, r)) continue
+      const point = project(r)
+      if (!point) continue
+      const k = env.conditions.extinction
+      const mag = apparentMag + extinctionMag(r.altitudeDeg, k)
+      if (mag > env.sample(r).limit + k + 0.6) continue
+      hits.push({ ...point, flight, instant, mag })
+    }
+  }
+  return hits.sort((a, b) => a.mag - b.mag)
+}

@@ -1,0 +1,65 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { effectScope, watch } from 'vue'
+import { createStarPreferences } from './useStars'
+
+function session(reduce: boolean) {
+  const query = Object.assign(new EventTarget(), { matches: reduce })
+  const matchMedia = vi.fn(() => query)
+  vi.stubGlobal('matchMedia', matchMedia)
+  const scope = effectScope()
+  const stars = scope.run(createStarPreferences)!
+  expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)')
+  function change(reduced: boolean) {
+    query.matches = reduced
+    query.dispatchEvent(new Event('change'))
+  }
+  return { stars, scope, change }
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('keeps sky appearance local to a session and observable when the camera is paused', () => {
+  const { stars, scope } = session(false)
+  expect(stars).toEqual({ appearance: 'natural', milkyWay: true, planets: true, twinkling: true })
+  const invalidate = vi.fn()
+  scope.run(() => watch(stars, invalidate, { flush: 'sync' }))
+  stars.appearance = 'detailed'
+  stars.milkyWay = false
+  expect(stars.planets).toBe(true)
+  stars.planets = false
+  stars.twinkling = false
+  expect(invalidate).toHaveBeenCalledTimes(4)
+  const other = session(false)
+  expect(other.stars).toEqual({
+    appearance: 'natural',
+    milkyWay: true,
+    planets: true,
+    twinkling: true,
+  })
+  other.scope.stop()
+  scope.stop()
+})
+
+it('honors reduced motion by default and keeps an explicit override through system changes', () => {
+  const { stars, scope, change } = session(true)
+  expect(stars.twinkling).toBe(false)
+  expect(stars.milkyWay).toBe(true)
+  stars.milkyWay = false
+  change(false)
+  expect(stars.twinkling).toBe(true)
+  change(true)
+  expect(stars.twinkling).toBe(false)
+  stars.twinkling = true
+  change(false)
+  change(true)
+  expect(stars.twinkling).toBe(true)
+  expect(stars.milkyWay).toBe(false)
+  scope.stop()
+})
+
+it('removes the motion preference listener on disposal', () => {
+  const { stars, scope, change } = session(false)
+  scope.stop()
+  change(true)
+  expect(stars.twinkling).toBe(true)
+})

@@ -1,0 +1,657 @@
+<script setup lang="ts">
+import { useShower } from '../observer/shower'
+import { computed, ref } from 'vue'
+import { useShortcuts } from '../observer/shortcuts'
+import type { ViewSummary } from '../observer/viewSummary'
+import { RefreshCw } from '@lucide/vue'
+import PanelClose from './PanelClose.vue'
+import type { FlightInspection } from '../observer/useFlightInspection'
+import type { ExampleId } from '../observer/examples'
+import { flightToolFor } from '../observer/flightTools'
+import inspectionGuide from '../../docs/inspection.md?url'
+import trainGuide from '../../docs/trains.md?url'
+import recoveryGuide from '../../docs/recovery.md?url'
+import skyGuide from '../../docs/numerical-sky.md?url'
+
+const { inspection, map, example, currentView } = defineProps<{
+  currentView: () => ViewSummary
+  inspection: FlightInspection
+  map: boolean
+  example: ExampleId | null
+}>()
+const shower = useShower()
+const shortcuts = useShortcuts()
+const summary = ref<ViewSummary>([])
+const supportsFullscreen = document.fullscreenEnabled
+const dialog = ref<HTMLDialogElement | null>(null)
+const tabs = ['Using this view', 'Keyboard shortcuts', 'How the model works'] as const
+const tab = ref<(typeof tabs)[number]>(tabs[0])
+const tool = computed(() => flightToolFor(inspection.panel))
+const guide = computed(() =>
+  inspection.recoveryMode
+    ? recoveryGuide
+    : inspection.trainMode
+      ? trainGuide
+      : inspection.inspecting
+        ? inspectionGuide
+        : skyGuide,
+)
+const terms = [
+  ['Radiant', 'The point in the sky that parallel meteor paths appear to spread from.'],
+  [
+    'Entry',
+    'A modeled particle crossing 120 km altitude. Some entries produce no detectable light.',
+  ],
+  [
+    'Magnitude',
+    'Brightness on a scale where smaller numbers mean brighter light. Received magnitude includes distance and atmospheric effects.',
+  ],
+  ['Extinction', 'Light lost along the path to the observer through the atmosphere.'],
+  [
+    'Detection probability',
+    'The estimated chance of noticing the flight if watching that part of the sky. The reference observer watches a fixed field.',
+  ],
+  ['Ablation', 'Loss of material as the particle heats up and vaporizes.'],
+  ['Fragmentation', 'Breakup into smaller pieces that follow their own paths.'],
+  [
+    'Persistent train',
+    'Glowing material left behind after a flight. The preview uses synthetic winds and relative brightness.',
+  ],
+]
+function show() {
+  summary.value = currentView()
+  tab.value = tabs[0]
+  dialog.value?.showModal()
+}
+defineExpose({ show })
+</script>
+<template>
+  <dialog ref="dialog" aria-labelledby="help-title" @click.self="dialog?.close()">
+    <section>
+      <PanelClose class="close" label="Close help" @click="dialog?.close()" />
+      <h2 id="help-title">Observer controls</h2>
+      <div class="ui-segments" role="group" aria-label="Help sections">
+        <button v-for="item in tabs" :key="item" :aria-pressed="tab === item" @click="tab = item">
+          {{ item }}
+        </button>
+      </div>
+      <div class="content" :key="tab">
+        <template v-if="tab === tabs[0]">
+          <div class="summary-head">
+            <h3 id="current-view">Current view</h3>
+            <button class="ui-button" @click="summary = currentView()">
+              <RefreshCw :size="14" /> Refresh
+            </button>
+          </div>
+          <dl class="snapshot" aria-labelledby="current-view">
+            <template v-for="[label, value] in summary" :key="label">
+              <dt>{{ label }}</dt>
+              <dd>{{ value }}</dd>
+            </template>
+          </dl>
+          <template v-if="inspection.recoveryMode">
+            <h3>Observer recovery</h3>
+            <p>
+              Choose a star and switch observers at the same time. Dragging changes the camera.
+              Choose <strong>Use camera</strong> to set the simulated observer’s gaze for the whole
+              flight.
+            </p>
+            <p>
+              Times are relative to flight end. Back to flight keeps this study. Reset study starts
+              over at the meteor’s peak.
+            </p>
+          </template>
+          <template v-else-if="inspection.trainMode">
+            <h3>Persistent train</h3>
+            <p>
+              Try changing the wind, then drag the time graph to follow the vapor. Above 1× only the
+              selected meteor plays against the moving sky.
+            </p>
+            <p>Back to flight keeps the train. End experiment discards its settings.</p>
+          </template>
+          <template v-else-if="inspection.inspecting">
+            <h3>{{ tool?.label ?? 'Inspect a flight' }}</h3>
+            <p>
+              Choose <strong>Overview → Show radiant relationship</strong> to pause and trace the
+              path backward. The dashed line follows the selected flight's actual direction. Its
+              endpoint can differ from the shower mean. <strong>Return to flight</strong> restores
+              the camera and cursor.
+            </p>
+            <p v-if="tool">
+              {{ tool.description }}.
+              {{
+                tool.requiresThermal ? 'Select Use Thermal to switch this flight if needed.' : ''
+              }}
+            </p>
+            <p>
+              Choose a model to view the same instant. <strong>Peak</strong> seeks to that model’s
+              maximum light. Compare shows the other predictions. Drag the graph to pause and scrub.
+            </p>
+            <p>
+              Experiment changes this meteor only. Open Illumination for the 1 kg trial. After
+              flight opens Train and Recovery.
+            </p>
+            <p v-if="inspection.panel === 'experiment'">
+              Try masses from 0.01 mg to 1 kg and bulk densities from 100 to 8,000 kg/m³. The mass
+              slider is logarithmic. Type an exact value for finer control.
+            </p>
+            <p v-if="inspection.panel === 'emission'">
+              With Material composition, raise <strong>Line limit</strong> above 0% in Spectrum to
+              see elemental color. The assumed light yields use a Geminid comparison.
+            </p>
+            <p v-if="example === 'fireball'">
+              In <strong>Explore a fireball</strong>, choose <strong>Look away</strong> to see the
+              landscape opposite the meteor. Toggle <strong>Flash</strong> to compare A and B at the
+              same instant. A lights the sky and terrain. B keeps the meteor and shutter with the
+              environmental light off. <strong>Restore view</strong> returns to your previous
+              framing.
+            </p>
+            <p v-if="inspection.panel === 'appearance'">
+              In <strong>Measure</strong>, compare the instant and exposure spans before optical
+              blur. Switch A and B to compare settings at the same time. In the two
+              <strong>Compare exposures</strong> examples, A holds the shutter fixed for 16 ms. B
+              tracks the leader for the same interval. Any remaining spread comes from the emitting
+              groups. Follow moves the camera separately.
+            </p>
+            <template v-if="inspection.panel === 'illumination'">
+              <h3>Light the terrain</h3>
+              <p>
+                In <strong>Landscape</strong>, select <strong>Sky + landscape</strong>, then
+                <strong>Frame landscape</strong> to look away from the meteor. Compare direct and
+                scattered light at the same instant. <strong>Restore view</strong> returns to your
+                previous camera position.
+              </p>
+              <p>
+                Ground lighting uses slope and reflectance estimates from the panorama.
+                <strong>Surface</strong> measures a separate reference plane.
+              </p>
+            </template>
+          </template>
+          <template v-else-if="map && !inspection.flightsEnabled">
+            <h3>Sky map</h3>
+            <p>
+              Open the date panel and enable <strong>{{ shower.singular }} flights</strong> to watch
+              meteors or find the next reference sighting. Entry markers show crossings at 120 km,
+              even for meteors too faint to see.
+            </p>
+            <p>
+              Choose <strong>Sky conditions</strong> to adjust the landscape, sky brightness and the
+              simulated observer’s field.
+            </p>
+          </template>
+          <template v-else-if="map">
+            <h3>Observing the {{ shower.name }}</h3>
+            <p v-if="example === 'watchPerseids'">
+              Look high in the south. A Perseid crosses Pegasus about seven seconds into this
+              example. To replay it, rewind ten seconds. Choose <strong>Inspect a Perseid</strong>
+              in Explore to pause the same particle at peak brightness.
+            </p>
+            <p>
+              Choose <strong>Find a meteor</strong> for the next reference sighting, or select a
+              flight on the timeline. Click a passing meteor or use <strong>Last meteor</strong> to
+              revisit it.
+            </p>
+            <p>
+              Local entries are crossings within 150 km. All sky counts detectable candidates. The
+              reference observer’s field is independent of your camera.
+            </p>
+            <p>
+              Collapse {{ shower.name }} to hide its controls. The layer switches turn flights and
+              entry markers off. Above 1× in Classical and Thermal, pause to see meteors.
+            </p>
+          </template>
+          <template v-else>
+            <h3>Fictional demo shower</h3>
+            <p>
+              Drag to look around, scroll or pinch to zoom. Rewind and turn around to find a meteor
+              you missed.
+            </p>
+          </template>
+          <p v-if="inspection.inspecting">
+            <strong>Return</strong> restores the {{ example ? 'example sky' : 'observation' }} with
+            its original time, camera, landscape, conditions and playback.
+            <strong>Continue from here</strong> keeps this time, direction, landscape and conditions
+            in the sky, paused at the previous zoom.
+          </p>
+          <p v-if="example">
+            <strong>Leave example</strong> restores the observation and saved experiment from before
+            your visit.
+          </p>
+          <template v-if="!inspection.inspecting">
+            <h3>Choose a shower</h3>
+            <p>
+              In Explore, choose <strong>Watch Geminids</strong> for December or
+              <strong>Watch Perseids</strong> for August. Under <strong>Investigate</strong>, open
+              the matching meteor to compare its flight models.
+            </p>
+            <p>
+              <strong>Explore → Custom observation</strong> opens Sky map settings. Changing
+              <strong>Meteor shower</strong> keeps your location, date and time.
+              <strong>Use peak date</strong> changes only the UTC date in your selected year.
+              <strong>Chicago example</strong> sets the location and time for that shower.
+            </p>
+            <p v-if="example && map">
+              Settings start from this example. Cancel to resume it. Opening the map replaces the
+              example and the observation saved before your visit.
+            </p>
+          </template>
+          <p v-if="!inspection.inspecting && map">
+            In Explore, choose <strong>Explore the night sky</strong> for a winter sky without
+            meteors, <strong>View the Milky Way</strong> for the Galactic center from Chile or
+            <strong>Fictional demo</strong> for the original synthetic sky.
+          </p>
+          <p v-if="!inspection.inspecting">
+            Under <strong>Explore → Compare exposures</strong>, try
+            <strong>Inspect a split</strong> and <strong>Inspect grain lag</strong>. Switch from A
+            to B in each view to see which streak remains when the shutter tracks the meteor.
+          </p>
+          <p v-if="inspection.inspecting">
+            On small screens, use <strong>More</strong> for additional playback and navigation
+            actions. Drag the editor handle or use the sizing buttons to see more of the sky. Open
+            <strong>Chart readings</strong> for values at the timeline cursor.
+          </p>
+          <template v-if="map">
+            <template v-if="!inspection.inspecting">
+              <h3>Find in sky</h3>
+              <p>
+                Open the date panel and choose <strong>Find in sky</strong
+                ><template v-if="shortcuts"> or press <strong>N</strong></template
+                >. Search for a name, designation or HIP number. Arrow keys browse results. Enter
+                identifies the object. Tab reaches Center or Frame.
+              </p>
+              <p>
+                Center turns once at the current zoom. Frame fits a constellation.
+                <strong>Back to view</strong> restores the last direction and zoom without moving
+                the clock.
+              </p>
+              <p>
+                Tap a visible object to identify it. Meteors take priority. Use
+                <strong>Sky guides → Identify</strong> to pick a star behind a flight, or aim with
+                the arrow keys and choose <strong>Identify center</strong>.
+              </p>
+              <p>
+                <strong>Show shower guide</strong> highlights the {{ shower.singular }} radiant and
+                nearby landmarks. Hide controls to clear all annotations.
+              </p>
+              <p v-if="shower.id === 'PER'">
+                Look for Mirfak and Miram in Perseus. The radiant moves with the season and can
+                cross into Cassiopeia or Camelopardalis.
+              </p>
+            </template>
+            <h3>Sky appearance</h3>
+            <p>
+              <template v-if="inspection.inspecting"
+                >Open <strong>Observing conditions</strong>.</template
+              >
+              <template v-else
+                >Open the date panel and choose <strong>Sky conditions</strong>.</template
+              >
+              Choose <strong>Natural</strong> for subtle colors or <strong>Detailed</strong> to
+              bring out faint stars and dark lanes of dust in the Milky Way.
+            </p>
+            <p>
+              Turn off <strong>Milky Way</strong> to hide the glow of distant stars, or
+              <strong>Planets</strong> to hide Mercury, Venus, Mars, Jupiter and Saturn.
+              <strong>Twinkling</strong> starts off if your device requests reduced motion.
+            </p>
+            <p>
+              These choices last until you reload and leave meteor brightness, observer thresholds
+              and sighting counts unchanged. <strong>View the Milky Way</strong> turns the glow on
+              just for that example.
+            </p>
+            <p>
+              <strong>Illustrative Milky Way</strong> means the map didn’t load. Choose
+              <strong>Retry</strong> to load it again at the current time and direction.
+            </p>
+            <p v-if="!inspection.inspecting">
+              Open <strong>Astronomical details</strong> in the date panel for planet positions
+              above the horizon. Terrain, moonlight, city lights and twilight can still hide them.
+            </p>
+            <h3>The Moon</h3>
+            <p>
+              Expand <strong>Moon details</strong> in the conditions panel for phase, angular
+              diameter and distance. When the Moon is above the horizon, select its altitude to
+              center it. The sky continues to move during playback.
+            </p>
+            <p v-if="!inspection.inspecting">
+              Pause, then pinch, scroll or use the FOV slider to narrow the field to 2°. Use
+              <strong>Reset view</strong> to return to the opening direction and zoom.
+            </p>
+            <p>
+              Try <strong>Moonlit Geminids</strong> in Explore. After about eight seconds, turn
+              <strong>Moonlight</strong> off and rewind 10 seconds. Compare the same meteor against
+              the darker sky. Moonlight affects detection estimates, while the meteor’s brightness
+              stays the same.
+            </p>
+            <h3>Change the landscape</h3>
+            <p>
+              In the same panel, switch <strong>Landscape</strong> to compare the same sky above
+              different terrain. The landscapes are illustrative and independent of your location
+              and sky brightness. Open <strong>Landscape details</strong> to turn the camera using
+              the horizon profile.
+            </p>
+            <p>
+              In <strong>Open Prairie</strong>, enable <strong>Grass motion</strong> under Landscape
+              details. Aim toward the horizon at 1× and watch the nearest grass. It stays still when
+              your device requests reduced motion or playback reaches 30×. Pausing and rewinding
+              also hold and rewind the breeze.
+            </p>
+            <p>
+              For either landscape, choose <strong>Landscape quality</strong> under Landscape
+              details. Auto picks a size for your display. Compact (4K) uses less memory. High (8K)
+              shows finer detail and falls back to Compact if your device cannot display it. Both
+              sizes use the same terrain for visibility calculations. Your preference lasts until
+              you reload.
+            </p>
+            <p v-if="inspection.inspecting">
+              Terrain can hide part or all of a flight. Your selected meteor stays available. Both
+              comparison slots share the landscape. Restoring a saved experiment uses your current
+              landscape.
+            </p>
+          </template>
+          <h3>Interruptions and saved work</h3>
+          <p>
+            Switching tabs or losing graphics pauses the sky. Playback resumes when the view returns
+            if it was running. Retry an interrupted calculation to keep your current session.
+            Reloading discards all edits.
+          </p>
+          <p v-if="inspection.inspecting">
+            An unapplied Thermal change leaves the last result labeled. Retry or choose
+            <strong>Revert settings</strong> before replaying it. For an invalid number, correct the
+            draft and press Enter or press Escape to restore the last applied value.
+          </p>
+          <p v-if="map">
+            <strong>Restore last experiment</strong> recalls one edited meteor.
+            <strong>Reset entire experiment</strong> clears that meteor’s physics, color, both
+            appearance slots, Train and Recovery. Other saved meteors are unaffected.
+          </p>
+          <p>Tap the sky or press Escape to restore hidden controls.</p>
+          <p>
+            Pinch the sky or Flight graph to zoom it. To magnify the page, pinch elsewhere or hold
+            Ctrl or Command while scrolling.
+          </p>
+        </template>
+        <template v-else-if="tab === tabs[1]">
+          <label class="preference">
+            <input type="checkbox" v-model="shortcuts" aria-describedby="shortcut-description" />
+            Single-key shortcuts
+          </label>
+          <p id="shortcut-description">
+            Turn off letter, number and symbol shortcuts for this session. Reloading restores them.
+          </p>
+          <dl>
+            <template v-if="shortcuts">
+              <template v-if="inspection.recoveryMode">
+                <dt>Back to flight / observation</dt>
+                <dd>O / I</dd>
+                <dt>Compare observer slots</dt>
+                <dd>B</dd>
+                <dt>
+                  Step
+                  {{
+                    inspection.recoveryStepMs === 10
+                      ? '10 ms'
+                      : inspection.recoveryStepMs / 1000 + ' s'
+                  }}
+                </dt>
+                <dd>J / L</dd>
+                <dt>Step 10 ms or 10 s</dt>
+                <dd>Alt or Shift + J / L</dd>
+                <dt>Center gaze / flight peak</dt>
+                <dd>R / P</dd>
+              </template>
+              <template v-else-if="inspection.trainMode">
+                <dt>Back to flight</dt>
+                <dd>D</dd>
+                <dt>Return to observation</dt>
+                <dd>I</dd>
+                <dt>Step {{ inspection.trainStepMs / 1000 }} s</dt>
+                <dd>J / L</dd>
+                <dt>Step 1 s or 1 min</dt>
+                <dd>Alt or Shift + J / L</dd>
+                <dt>Fit train / flight peak</dt>
+                <dd>R / P</dd>
+              </template>
+              <template v-else-if="inspection.inspecting">
+                <dt>Empirical / Classical / Thermal / Experiment</dt>
+                <dd>1 / 2 / 3 / 4</dd>
+                <dt>Zoom a focused Flight graph</dt>
+                <dd>+ / −</dd>
+                <dt>Compare / Jump to peak</dt>
+                <dd>C / P</dd>
+                <dt>Step {{ inspection.flightStep }} ms</dt>
+                <dd>J / L</dd>
+                <dt>Step 1 or 100 ms</dt>
+                <dd>Alt or Shift + J / L</dd>
+                <dt>Return to observation</dt>
+                <dd>I</dd>
+                <dt>Frame flight</dt>
+                <dd>R</dd>
+                <dt>Inspect emission and color</dt>
+                <dd>E</dd>
+                <dt>Appearance / switch A and B</dt>
+                <dd>A / B</dd>
+                <dt>Study recovery</dt>
+                <dd>O</dd>
+                <dt>Persistent train</dt>
+                <dd>D</dd>
+              </template>
+              <template v-else>
+                <dt>Sky map settings</dt>
+                <dd>M</dd>
+                <template v-if="map">
+                  <dt>Find in sky</dt>
+                  <dd>N</dd>
+                  <dt>{{ shower.singular }} entries</dt>
+                  <dd>G</dd>
+                  <dt>{{ shower.singular }} flights</dt>
+                  <dd>V</dd>
+                  <dt>Inspect last meteor in view</dt>
+                  <dd>I</dd>
+                </template>
+                <dt>Reset view</dt>
+                <dd>R</dd>
+                <dt>Back or forward 10 s</dt>
+                <dd>J / L</dd>
+              </template>
+              <template v-if="map && !inspection.recoveryMode"
+                ><dt>Flight paths</dt>
+                <dd>T</dd></template
+              >
+              <dt>Hide or show controls</dt>
+              <dd>H</dd>
+              <template v-if="supportsFullscreen"
+                ><dt>Fullscreen</dt>
+                <dd>F</dd></template
+              >
+            </template>
+            <dt>Close the current view</dt>
+            <dd>Escape</dd>
+            <dt>Look around</dt>
+            <dd>Drag or arrow keys</dd>
+            <dt>Zoom</dt>
+            <dd>Scroll or pinch<span v-if="shortcuts">, − / +</span></dd>
+            <dt>Play or pause</dt>
+            <dd>Space</dd>
+          </dl>
+        </template>
+        <template v-else>
+          <p>
+            Empirical uses light curves calibrated for each shower. The two numerical models are
+            experimental. Classical models mass loss. Thermal models heating and evaporation, with
+            optional breakup and erosion.
+          </p>
+          <p v-if="map">
+            Activity compares the stream’s current flux to its annual peak. The zenithal hourly rate
+            (ZHR) describes ideal observing conditions. Your sky brightness, radiant height and
+            field of view affect how many meteors you can see.
+          </p>
+          <p v-if="map && shower.id === 'PER'">
+            The Perseid spectral reference starts neutral. The reference material uses a bulk
+            density of 2,000 kg/m³ for controlled comparisons. Individual particles may be much more
+            porous.
+          </p>
+          <p>
+            Enhanced boosts displayed light 40×. Measurements and detection statistics stay
+            unchanged. Observer recovery is an illustrative estimate for a single event.
+          </p>
+          <dl class="terms">
+            <template v-for="[name, definition] in terms" :key="name"
+              ><dt>{{ name }}</dt>
+              <dd>{{ definition }}</dd></template
+            >
+          </dl>
+          <a :href="guide" download>Download this view’s guide (.md)</a>
+          <p class="credit">
+            Constellation lines adapted from
+            <a
+              href="https://github.com/Stellarium/stellarium/tree/b9c6058dcf7d28cf076b70e28a51a0cc9d7bb954/skycultures/modern"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Stellarium Modern</a
+            >. Stars and names adapted from
+            <a
+              href="https://www.astronexus.com/projects/hyg"
+              target="_blank"
+              rel="noopener noreferrer"
+              >HYG v4.1 by David Nash</a
+            >
+            ·
+            <a
+              href="https://creativecommons.org/licenses/by-sa/4.0/"
+              target="_blank"
+              rel="noopener noreferrer"
+              >CC BY-SA 4.0</a
+            >
+          </p>
+          <p class="credit">
+            Milky Way adapted from
+            <a href="https://svs.gsfc.nasa.gov/4851/" target="_blank" rel="noopener noreferrer"
+              >Deep Star Maps 2020</a
+            >
+            by Ernie Wright, NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia
+            DR2 data from ESA/Gaia/DPAC.
+          </p>
+          <p class="credit">
+            Lunar surface from the
+            <a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noopener noreferrer"
+              >CGI Moon Kit</a
+            >, NASA’s Scientific Visualization Studio, Ernie Wright and the LRO camera and altimeter
+            teams.
+          </p>
+        </template>
+      </div>
+    </section>
+  </dialog>
+</template>
+<style scoped>
+dialog {
+  width: min(520px, 94vw);
+  max-height: 92dvh;
+  overflow: hidden;
+}
+section {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+.ui-segments {
+  flex: none;
+}
+.content {
+  margin-top: var(--space-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-1) var(--space-2);
+  scrollbar-width: thin;
+}
+h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-section);
+  color: var(--text);
+}
+.content strong,
+a {
+  color: var(--mint);
+}
+dl {
+  grid-template-columns: 1fr auto;
+  margin: 0;
+  gap: var(--space-3);
+}
+.summary-head,
+.preference {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.summary-head {
+  justify-content: space-between;
+}
+.summary-head h3 {
+  margin-bottom: 0;
+}
+.snapshot {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  border-bottom: 1px solid var(--line);
+  gap: var(--space-2);
+  padding: var(--space-3) 0 var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.snapshot dd {
+  color: var(--mint);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.preference {
+  min-height: var(--target);
+  cursor: pointer;
+  font-weight: 550;
+}
+.preference input {
+  margin: 0;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--action);
+}
+#shortcut-description {
+  padding-bottom: var(--space-4);
+}
+@media (pointer: coarse) {
+  .summary-head button,
+  .ui-segments button,
+  .close {
+    min-height: var(--target);
+  }
+}
+.terms {
+  margin-block: var(--space-4);
+  display: block;
+}
+.terms dt {
+  font-weight: 550;
+  margin-top: var(--space-3);
+}
+.terms dd {
+  text-align: left;
+  color: var(--secondary);
+  line-height: 1.4;
+}
+@media (max-width: 425px) {
+  .ui-segments button {
+    font-size: var(--size-note);
+    padding-inline: 2px;
+  }
+  dl {
+    font-size: var(--size-note);
+    gap: var(--space-2);
+  }
+}
+.credit {
+  margin-top: 14px;
+  font-size: var(--size-note);
+}
+.credit a {
+  color: inherit;
+}
+</style>

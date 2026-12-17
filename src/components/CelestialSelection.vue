@@ -1,0 +1,643 @@
+<script setup lang="ts">
+import { useShower } from '../observer/shower'
+import { ChevronDown, Crosshair, Info, LocateFixed, Scan, Undo2 } from '@lucide/vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { useCelestial } from '../observer/useCelestial'
+import PanelClose from './PanelClose.vue'
+
+defineProps<{ covered: boolean }>()
+const shower = useShower()
+const nav = useCelestial()
+const expanded = ref(false)
+const card = useTemplateRef('card')
+const target = computed(() => nav.selected)
+const framed = computed(() => nav.framed && target.value?.kind === 'constellation')
+// At narrow angles the solar and lunar disks can exceed 200 CSS pixels.
+// Fold the readings into the title without changing the camera or time.
+const magnified = computed(() => {
+  if (target.value?.kind !== 'moon' && target.value?.kind !== 'sun') return false
+  const frame = nav.overlay
+  return !!frame && frame.anchors.some((a) => a.selected && a.radius > 0.07 * frame.height)
+})
+const slim = computed(() => framed.value || magnified.value)
+const opposite = ref(false)
+const hovering = ref(false)
+const bounds = shallowRef<DOMRect | null>(null)
+// Measure on resize and docking changes only. At 2°, Castor can fall
+// exactly behind the bottom card when looking toward the radiant.
+watch(card, (el, _, cleanup) => {
+  bounds.value = null
+  if (!el) return
+  const resize = new ResizeObserver(() => {
+    bounds.value = el.getBoundingClientRect()
+  })
+  resize.observe(el)
+  cleanup(() => resize.disconnect())
+})
+watch(
+  opposite,
+  () => {
+    bounds.value = card.value?.getBoundingClientRect() ?? null
+  },
+  { flush: 'post' },
+)
+watch(
+  [() => nav.overlay, bounds, hovering],
+  ([frame, box, pinned]) => {
+    if (!frame || !box || pinned || !target.value || framed.value) return
+    const point = frame.anchors.find((a) => a.selected && a.kind !== 'figure')
+    if (!point) return
+    const radius = Math.max(20, point.radius + 8)
+    if (
+      point.x < box.left - radius ||
+      point.x > box.right + radius ||
+      point.y < box.top - radius ||
+      point.y > box.bottom + radius
+    )
+      return
+    // Short landscape uses the sides. The rest use the top and bottom.
+    // Keep a clear placement until the target actually approaches it.
+    const side = frame.width >= 560 && frame.height <= 600
+    const offset = side ? frame.width / 2 - point.x : point.y - frame.height / 2
+    if (Math.abs(offset) > 12) opposite.value = offset > 0
+  },
+  { flush: 'post' },
+)
+const choice = computed(() => nav.choices.length > 0)
+const context = computed(() =>
+  choice.value
+    ? 'Identify object'
+    : nav.identifying
+      ? 'Identify'
+      : target.value
+        ? 'Selected object'
+        : nav.canBack
+          ? 'Previous view'
+          : '',
+)
+const state = computed(() =>
+  choice.value
+    ? 'choices'
+    : nav.identifying
+      ? 'identify'
+      : framed.value
+        ? 'framed:' + target.value?.id
+        : (target.value?.id ?? (nav.canBack ? 'back' : '')),
+)
+
+// Follow a committed choice, not the live coordinates. A one-second sky
+// update must never reset the details disclosure or move keyboard focus.
+watch(state, async (key) => {
+  const ownedFocus = card.value?.contains(document.activeElement)
+  opposite.value = false
+  hovering.value = false
+  expanded.value = false
+  await nextTick()
+  if (key !== state.value) return
+  if (card.value) {
+    card.value.scrollTop = 0
+    card.value.focus({ preventScroll: true })
+  } else if (ownedFocus) {
+    document
+      .querySelector<HTMLElement>('[aria-controls="sky-details"]')
+      ?.focus({ preventScroll: true })
+  }
+})
+
+function close() {
+  if (choice.value) nav.dismissChoices()
+  else if (nav.identifying || target.value) nav.clear()
+  else nav.forgetBack()
+}
+function center(id: string) {
+  expanded.value = false
+  nav.center(id)
+}
+function coordinate(value: number, azimuth = false) {
+  const rounded = Math.round(value * 10) / 10
+  return (azimuth ? rounded % 360 : rounded).toFixed(1).replace('-', '−') + '°'
+}
+const firstReading = computed(() => {
+  const t = target.value
+  if (
+    !t ||
+    t.kind === 'constellation' ||
+    t.kind === 'radiant' ||
+    t.kind === 'galactic' ||
+    t.kind === 'sun'
+  )
+    return null
+  return t.details[0]
+})
+</script>
+
+<template>
+  <div v-if="!covered && nav.identifying && !choice" class="reticle" aria-hidden="true"></div>
+  <section
+    v-if="!covered && context"
+    ref="card"
+    data-guide-obstacle
+    class="celestial-card ui-panel ui-drawer"
+    :class="{ 'just-back': state === 'back', slim, magnified, expanded, opposite }"
+    @pointermove="hovering = $event.pointerType === 'mouse'"
+    @pointerleave="hovering = false"
+    tabindex="-1"
+    :aria-label="context"
+    :aria-describedby="target || choice || nav.identifying ? 'object-heading' : undefined"
+  >
+    <div class="heading">
+      <div id="object-heading" class="title">
+        <h2 v-if="choice">Identify object</h2>
+        <h2 v-else-if="nav.identifying">Identify in sky</h2>
+        <button
+          v-else-if="slim && target"
+          class="figure-title"
+          type="button"
+          aria-controls="celestial-details"
+          :aria-expanded="expanded"
+          @click="expanded = !expanded"
+        >
+          <span>
+            <strong>{{ target.name }}</strong>
+            <small>{{ nav.note ? 'Partial figure' : target.status }}</small>
+          </span>
+          <ChevronDown :size="16" aria-hidden="true" />
+        </button>
+        <template v-else-if="target">
+          <h2>{{ target.name }}</h2>
+          <small>{{ target.subtitle }}</small>
+        </template>
+      </div>
+      <button
+        v-if="target?.details.length && !slim"
+        type="button"
+        aria-label="Details"
+        title="Details"
+        class="compact-details ui-icon"
+        aria-controls="celestial-details"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+      >
+        <Info aria-hidden="true" />
+      </button>
+      <button
+        v-if="slim && target"
+        type="button"
+        class="ui-icon aim"
+        :disabled="!target.canCenter"
+        :aria-label="'Center ' + target.name"
+        :title="'Center ' + target.name"
+        @click="center(target.id)"
+      >
+        <LocateFixed aria-hidden="true" />
+      </button>
+      <button
+        v-if="nav.canBack && !choice && !nav.identifying"
+        type="button"
+        class="back ui-button"
+        @click="nav.back()"
+        title="Back to view"
+        aria-label="Back to view"
+      >
+        <Undo2 :size="16" aria-hidden="true" /><span>{{
+          state === 'back' ? 'Back to view' : 'Back'
+        }}</span>
+      </button>
+      <PanelClose
+        :label="state === 'back' ? 'Dismiss previous view' : 'Close identification'"
+        @click="close"
+      />
+    </div>
+
+    <div v-if="choice" class="choices">
+      <button
+        v-for="candidate in nav.choices"
+        :key="candidate.id"
+        class="ui-button"
+        :aria-label="candidate.name"
+        :aria-description="candidate.subtitle"
+        @click="nav.select(candidate.id)"
+      >
+        <strong>{{ candidate.name }}</strong><small>{{ candidate.subtitle }}</small>
+      </button>
+    </div>
+    <div v-else-if="nav.identifying" class="identify">
+      <p>Tap a target or aim the crosshair in {{ nav.centerRegion }}.</p>
+      <button type="button" class="ui-button" @click="nav.identifyCenter()">
+        <Crosshair :size="16" aria-hidden="true" /> Identify center
+      </button>
+      <small v-if="nav.note" role="status">{{ nav.note }}</small>
+    </div>
+    <template v-else-if="target">
+      <div class="summary" v-if="!slim">
+        <span v-if="target.constellation && target.kind !== 'constellation'">{{
+          target.constellation
+        }}</span>
+        <span v-if="firstReading">{{ firstReading[0] }} {{ firstReading[1] }}</span>
+        <span class="status">{{ target.status }}</span>
+      </div>
+      <small v-if="slim && expanded">{{ target.subtitle }}</small>
+      <div
+        v-if="(!slim || expanded) && target.azimuthDeg !== null && target.altitudeDeg !== null"
+        class="readout"
+      >
+        <span
+          >Az <span class="ui-number">{{ coordinate(target.azimuthDeg, true) }}</span></span
+        >
+        <span
+          >Alt <span class="ui-number">{{ coordinate(target.altitudeDeg) }}</span></span
+        >
+        <button
+          v-if="target.details.length && !slim"
+          class="more"
+          type="button"
+          :aria-expanded="expanded"
+          aria-controls="celestial-details"
+          @click="expanded = !expanded"
+        >
+          Details <ChevronDown :size="15" aria-hidden="true" />
+        </button>
+      </div>
+      <small v-if="target.distanceDeg !== null && (!slim || expanded)" class="distance"
+        >{{ target.distanceDeg.toFixed(2) }}° from {{ shower.singular }} radiant</small
+      >
+      <dl v-show="expanded" id="celestial-details" class="ui-readings">
+        <template
+          v-for="[name, value] in firstReading && !slim ? target.details.slice(1) : target.details"
+          :key="name"
+        >
+          <dt>{{ name }}</dt>
+          <dd>{{ value }}</dd>
+        </template>
+      </dl>
+      <small v-if="nav.note && (!slim || expanded)" role="status">{{ nav.note }}</small>
+      <div v-if="target.azimuthDeg !== null && (!slim || (magnified && expanded))" class="actions">
+        <button
+          v-if="!magnified"
+          type="button"
+          class="ui-button aim"
+          :disabled="!target.canCenter"
+          :aria-label="'Center ' + target.name"
+          @click="center(target.id)"
+        >
+          <LocateFixed :size="16" aria-hidden="true" /> Center
+        </button>
+        <button
+          v-if="target.kind === 'constellation'"
+          type="button"
+          class="ui-button"
+          :disabled="!target.canFrame"
+          :aria-label="'Frame ' + target.name"
+          @click="nav.frame(target.id)"
+        >
+          <Scan :size="16" aria-hidden="true" /> Frame constellation
+        </button>
+        <button
+          v-else-if="target.code && target.constellation"
+          type="button"
+          class="ui-button"
+          @click="nav.showFigure(target.code)"
+        >
+          Show {{ target.constellation }}
+        </button>
+      </div>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 24px;
+  height: 24px;
+  background:
+    linear-gradient(var(--mint), var(--mint)) center top/1px 7px,
+    linear-gradient(var(--mint), var(--mint)) center bottom/1px 7px,
+    linear-gradient(var(--mint), var(--mint)) left center/7px 1px,
+    linear-gradient(var(--mint), var(--mint)) right center/7px 1px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 1px 2px #000);
+  pointer-events: none;
+}
+.compact-details {
+  display: none;
+}
+.celestial-card {
+  --reserve-bottom: max(110px, calc(92px + env(safe-area-inset-bottom)), calc(98px + 1.75vw));
+  --reserve-top: calc(var(--top) + var(--icon-size) + 85px);
+  position: absolute;
+  bottom: var(--reserve-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  width: min(330px, 100% - 2 * var(--edge));
+  max-height: calc(100dvh - var(--reserve-bottom) - var(--reserve-top));
+  padding: var(--space-3);
+  pointer-events: auto;
+  font-size: var(--size-body);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.celestial-card.opposite {
+  bottom: auto;
+  top: var(--reserve-top);
+}
+.heading,
+.actions,
+.readout,
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.heading {
+  gap: var(--space-1);
+}
+.heading h2,
+.figure-title strong {
+  display: block;
+  margin: 0;
+  color: var(--action-hover);
+  font: 550 var(--size-title)/1.25 var(--font-ui);
+}
+.title {
+  margin-right: auto;
+  min-width: 0;
+}
+.figure-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: left;
+  min-height: var(--control-height);
+  max-width: 100%;
+}
+.figure-title span {
+  min-width: 0;
+}
+.figure-title svg {
+  flex: none;
+}
+.figure-title[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.slim:not(.expanded) {
+  padding-block: var(--space-2);
+}
+.slim:not(.expanded) .figure-title strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.back {
+  flex: none;
+}
+.summary {
+  margin-top: var(--space-2);
+  color: var(--secondary);
+  font-size: var(--size-note);
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.summary .status {
+  color: var(--mint);
+  margin-left: auto;
+}
+.summary .status:only-child {
+  margin-left: 0;
+}
+.readout {
+  color: var(--secondary);
+  font-size: var(--size-note);
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
+.readout .ui-number {
+  color: var(--text);
+}
+.more {
+  margin-left: auto;
+  color: var(--secondary);
+  min-height: var(--control-height);
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+.more:hover {
+  color: var(--text);
+}
+.more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+small {
+  display: block;
+  font-size: var(--size-note);
+  color: var(--secondary);
+  line-height: 1.4;
+}
+.distance {
+  font-variant-numeric: tabular-nums;
+}
+dl {
+  padding-block: var(--space-2);
+  margin-block: var(--space-2);
+  border-block: 1px solid var(--line);
+  gap: var(--space-1) var(--space-2);
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  font-size: var(--size-note);
+}
+.celestial-card.expanded {
+  max-height: min(
+    calc(100dvh - var(--reserve-bottom) - var(--reserve-top)),
+    max(185px, 50dvh - var(--reserve-bottom) - 24px)
+  );
+}
+.expanded .heading {
+  position: sticky;
+  top: calc(-1 * var(--space-3));
+  background: var(--panel);
+  padding-top: var(--space-2);
+  margin-top: calc(-1 * var(--space-2));
+  padding-bottom: var(--space-1);
+}
+.expanded {
+  scroll-padding-top: 70px;
+}
+.actions,
+.choices {
+  margin-top: var(--space-2);
+}
+.actions button {
+  flex: auto;
+}
+.actions button:first-child {
+  flex-shrink: 0;
+}
+.actions svg {
+  flex: none;
+}
+.aim {
+  background: var(--selected);
+  border-color: var(--selection-line);
+  color: var(--mint);
+}
+.aim:hover:enabled {
+  border-color: var(--mint);
+}
+.choices {
+  display: grid;
+  gap: var(--space-1);
+}
+.choices button {
+  justify-content: space-between;
+  text-align: left;
+  min-height: var(--target);
+}
+.choices strong {
+  font-weight: 500;
+}
+.choices small {
+  text-align: right;
+}
+.identify button {
+  margin-top: var(--space-2);
+  width: 100%;
+}
+.just-back {
+  width: max-content;
+  padding: var(--space-1);
+}
+.just-back button {
+  background: none;
+}
+@media (max-width: 860px) {
+  .celestial-card {
+    --reserve-bottom: max(148px, calc(130px + env(safe-area-inset-bottom)));
+  }
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .celestial-card {
+    --reserve-top: calc(117px + env(safe-area-inset-top));
+    --reserve-bottom: max(120px, calc(112px + env(safe-area-inset-bottom)));
+    --control-height: var(--target);
+    padding: var(--space-2) var(--space-3);
+  }
+  .celestial-card.just-back {
+    padding: var(--space-1);
+  }
+  .expanded .heading {
+    top: calc(-1 * var(--space-2));
+  }
+  .readout {
+    gap: 0 var(--space-2);
+  }
+  .heading .back span {
+    display: none;
+  }
+  .heading .back {
+    width: var(--target);
+  }
+  .just-back .heading .back {
+    width: auto;
+  }
+  .just-back .heading .back span {
+    display: inline;
+  }
+}
+@media (max-height: 680px) and (max-width: 559px) {
+  .celestial-card:not(.expanded) .distance {
+    display: none;
+  }
+  .summary {
+    margin-top: 0;
+  }
+  .actions {
+    margin-top: var(--space-1);
+  }
+}
+@media (max-height: 600px) and (min-width: 560px) {
+  .celestial-card {
+    --reserve-bottom: calc(70px + env(safe-area-inset-bottom));
+    left: max(var(--edge), env(safe-area-inset-left));
+    transform: none;
+    width: min(315px, 45vw);
+  }
+  .celestial-card.just-back {
+    width: max-content;
+  }
+  .celestial-card.expanded {
+    max-height: calc(100dvh - var(--reserve-bottom) - var(--reserve-top));
+  }
+  .celestial-card.opposite {
+    top: auto;
+    bottom: var(--reserve-bottom);
+    left: auto;
+    right: max(var(--edge), env(safe-area-inset-right));
+  }
+}
+/* Keep the title and camera actions in the first screenful of a short card.
+   Open coordinates and catalog readings from the title row instead. */
+@media (max-height: 420px) and (min-width: 560px), (max-height: 610px) and (max-width: 559px) {
+  .celestial-card,
+  .celestial-card.slim:not(.expanded) {
+    padding: var(--space-1) var(--space-2);
+  }
+  .compact-details {
+    display: inline-flex;
+  }
+  .compact-details[aria-expanded='true'] {
+    color: var(--mint);
+    background: var(--selected);
+  }
+  .more,
+  .celestial-card:not(.expanded) :is(.distance, .readout, .summary > span:not(.status)) {
+    display: none;
+  }
+  .summary {
+    margin-top: 0;
+  }
+  .summary .status {
+    margin-left: 0;
+  }
+  .expanded .heading {
+    top: calc(-1 * var(--space-1));
+  }
+  .actions {
+    margin-top: var(--space-1);
+  }
+  .celestial-card:not(.expanded) :is(.heading h2, .title small) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 680px) and (min-width: 560px) and (max-height: 420px) {
+  .celestial-card.slim:not(.expanded) {
+    width: 244px;
+    padding-inline: var(--space-1);
+  }
+  .celestial-card.magnified:not(.expanded) {
+    width: 214px;
+  }
+  .magnified:not(.expanded) .figure-title {
+    position: relative;
+  }
+  .magnified:not(.expanded) .figure-title svg {
+    position: absolute;
+    right: -3px;
+    top: 4px;
+    width: 12px;
+  }
+  .magnified:not(.expanded) .figure-title strong {
+    padding-right: 10px;
+    font-size: var(--size-section);
+  }
+  .slim:not(.expanded) .figure-title {
+    gap: var(--space-1);
+  }
+}
+</style>

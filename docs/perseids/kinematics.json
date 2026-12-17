@@ -1,0 +1,141 @@
+{
+  "shower": "PER",
+  "source": {
+    "file": "traj_summary_monthly_202208.txt",
+    "sha256": "55f3f766dd739059d9fbe83fe681880b6dd501a952fc00f21b5c03e65415f395",
+    "url": "https://globalmeteornetwork.org/data/traj_summary_data/monthly/traj_summary_monthly_202208.txt"
+  },
+  "credit": "Global Meteor Network, CC BY 4.0, filtered and summarized by Emberwane",
+  "columns": "https://globalmeteornetwork.org/data/media/GMN_orbit_data_columns.pdf",
+  "driftReference": "https://arxiv.org/pdf/2205.15423#page=8",
+  "referenceLongitudeDeg": 140.1,
+  "exclusiveHalfWindowDeg": 4.437,
+  "all": {
+    "count": 12910,
+    "medianResidualKmS": 0.112963,
+    "scaledMadKmS": 1.053601
+  },
+  "nineDayWindow": {
+    "count": 8688,
+    "medianResidualKmS": 0.154103,
+    "scaledMadKmS": 1.008707
+  },
+  "quality": {
+    "count": 3202,
+    "medianResidualKmS": 0.197676,
+    "scaledMadKmS": 0.813797
+  },
+  "qualityWithZeroVgeoSigma": 19,
+  "qualityByPositiveVgeoSigma": [
+    {
+      "maximumKmS": 1,
+      "count": 3154,
+      "medianResidualKmS": 0.199063,
+      "scaledMadKmS": 0.8072
+    },
+    {
+      "maximumKmS": 0.5,
+      "count": 3030,
+      "medianResidualKmS": 0.193706,
+      "scaledMadKmS": 0.793274
+    },
+    {
+      "maximumKmS": 0.2,
+      "count": 2496,
+      "medianResidualKmS": 0.187253,
+      "scaledMadKmS": 0.73736
+    },
+    {
+      "maximumKmS": 0.1,
+      "count": 1793,
+      "medianResidualKmS": 0.200273,
+      "scaledMadKmS": 0.692399
+    },
+    {
+      "maximumKmS": 0.05,
+      "count": 1051,
+      "medianResidualKmS": 0.271657,
+      "scaledMadKmS": 0.622547
+    }
+  ],
+  "qualityByStations": [
+    {
+      "minimum": 2,
+      "count": 3202,
+      "medianResidualKmS": 0.197676,
+      "scaledMadKmS": 0.813797
+    },
+    {
+      "minimum": 3,
+      "count": 1910,
+      "medianResidualKmS": 0.117851,
+      "scaledMadKmS": 0.757059
+    },
+    {
+      "minimum": 4,
+      "count": 1441,
+      "medianResidualKmS": 0.090633,
+      "scaledMadKmS": 0.731192
+    }
+  ],
+  "qualityByAbsoluteMagnitude": [
+    {
+      "fromInclusive": null,
+      "toExclusive": -2,
+      "count": 791,
+      "medianResidualKmS": 0.468788,
+      "scaledMadKmS": 0.619428
+    },
+    {
+      "fromInclusive": -2,
+      "toExclusive": 0,
+      "count": 2026,
+      "medianResidualKmS": 0.124662,
+      "scaledMadKmS": 0.792027
+    },
+    {
+      "fromInclusive": 0,
+      "toExclusive": 2,
+      "count": 378,
+      "medianResidualKmS": -0.164163,
+      "scaledMadKmS": 1.39207
+    },
+    {
+      "fromInclusive": 2,
+      "toExclusive": null,
+      "count": 7,
+      "medianResidualKmS": -0.198314,
+      "scaledMadKmS": 1.550084
+    }
+  ],
+  "qualitySpeedResidualPearson": {
+    "localLongitudeResidual": -0.1625,
+    "latitudeResidual": -0.396102,
+    "absoluteMagnitude": -0.254463
+  },
+  "adoptedSigmaKmS": 0.8,
+  "sigmaLimit": 4,
+  "sensitivity": [
+    {
+      "sigmaKmS": 0.6,
+      "seasonalMinKmS": 56.154984,
+      "seasonalMaxKmS": 61.366059,
+      "qualityWithinOneSigma": 1643,
+      "qualityOutsideLimit": 107
+    },
+    {
+      "sigmaKmS": 0.8,
+      "seasonalMinKmS": 55.354984,
+      "seasonalMaxKmS": 62.166059,
+      "qualityWithinOneSigma": 2060,
+      "qualityOutsideLimit": 41
+    },
+    {
+      "sigmaKmS": 1,
+      "seasonalMinKmS": 54.554984,
+      "seasonalMaxKmS": 62.966059,
+      "qualityWithinOneSigma": 2345,
+      "qualityOutsideLimit": 17
+    }
+  ]
+}

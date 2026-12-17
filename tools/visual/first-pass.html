@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Emberwane · First pass</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: dark;
+        background: #090e16;
+        color: #edf1f6;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      main {
+        width: min(100%, 42rem);
+        margin: auto;
+        padding: clamp(1rem, 5vw, 3rem);
+      }
+      header,
+      .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      header {
+        border-bottom: 1px solid #293644;
+        padding-bottom: 1rem;
+        color: #ffc377;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        font-size: 0.8rem;
+      }
+      #progress {
+        color: #b2c1ce;
+        letter-spacing: normal;
+        text-transform: none;
+        font-size: 0.92rem;
+      }
+      h1 {
+        font:
+          400 clamp(2rem, 6vw, 3rem)/1.12 Georgia,
+          serif;
+        letter-spacing: -0.03em;
+        margin: 0.7em 0 0.4em;
+      }
+      p {
+        color: #b2c1ce;
+      }
+      button,
+      select,
+      textarea {
+        padding: 9px 12px;
+        background: #161f2b;
+        border: 1px solid #495360;
+        border-radius: 7px;
+        color: inherit;
+        font: inherit;
+        min-height: 44px;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        border-color: #8eddd7;
+      }
+      @media not (forced-colors: active) {
+        :focus {
+          outline: none;
+        }
+        :focus-visible {
+          box-shadow: inset 0 -2px color-mix(in srgb, currentColor 65%, transparent);
+        }
+      }
+      .primary {
+        background: #ffe2b8;
+        color: #141924;
+        font-weight: 600;
+        border-color: transparent;
+        padding-inline: 1.25rem;
+      }
+      .primary:hover {
+        background: #ffc377;
+      }
+      .actions {
+        margin-top: 1.5rem;
+      }
+      label,
+      select,
+      textarea {
+        display: block;
+        width: 100%;
+      }
+      label {
+        margin-top: 1rem;
+      }
+      select,
+      textarea {
+        margin-top: 0.3rem;
+      }
+      textarea {
+        resize: vertical;
+      }
+      video {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #000;
+        cursor: none;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+      }
+      th,
+      td {
+        font-weight: 400;
+        text-align: right;
+        padding: 0.6em 0.2em;
+        border-bottom: 1px solid #293644;
+      }
+      th:first-child {
+        text-align: left;
+      }
+      thead,
+      summary {
+        color: #8eddd7;
+      }
+      summary {
+        padding-block: 1rem;
+      }
+      ol {
+        padding-left: 1.6rem;
+      }
+      li {
+        margin-bottom: 1rem;
+        overflow-wrap: anywhere;
+      }
+      li p {
+        margin: 0.2em 0;
+        white-space: pre-line;
+      }
+      @media (max-width: 400px) {
+        table {
+          font-size: 0.875rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>First pass <span id="progress"></span></header>
+      <section id="ready">
+        <h1>Watch the sky</h1>
+        <p>
+          Each clip plays once at normal speed. Answer from memory after it ends. Some clips contain
+          bright flashes.
+        </p>
+        <p>
+          Keep this tab visible during playback. Your answers stay in this tab unless you save them.
+        </p>
+        <button type="button" class="primary" id="play">Play clip</button>
+      </section>
+      <video
+        hidden
+        muted
+        playsinline
+        disablepictureinpicture
+        disableremoteplayback
+        aria-label="Sky clip"
+      ></video>
+      <form id="answer" autocomplete="off" hidden>
+        <h1 tabindex="-1">What did you notice?</h1>
+        <label
+          >What did you see?
+          <select id="seen" required>
+            <option value="">Choose an observation</option>
+            <option value="moving">A moving light</option>
+            <option value="flash">A brief flash</option>
+            <option value="none">Nothing</option>
+            <option value="unsure">Unsure</option>
+          </select>
+        </label>
+        <div id="motion" hidden>
+          <label
+            >Which way did it move?
+            <select id="direction" required>
+              <option value="">Choose a direction</option>
+              <option value="up">Up</option>
+              <option value="up-right">Up-right</option>
+              <option value="right">Right</option>
+              <option value="down-right">Down-right</option>
+              <option value="down">Down</option>
+              <option value="down-left">Down-left</option>
+              <option value="left">Left</option>
+              <option value="up-left">Up-left</option>
+              <option value="near-stationary">Little or no motion</option>
+              <option value="unsure">Unsure</option>
+            </select>
+          </label>
+          <label
+            >What remained?
+            <select id="trace" required>
+              <option value="">Choose a description</option>
+              <option value="none">Nothing</option>
+              <option value="short">A short trace</option>
+              <option value="lingering">A lingering glow</option>
+              <option value="unsure">Unsure</option>
+            </select>
+          </label>
+        </div>
+        <label>Notes (optional)<textarea id="notes" rows="2"></textarea></label>
+        <div class="actions"><button class="primary" id="next">Next clip</button></div>
+      </form>
+      <section id="error" hidden>
+        <h1 tabindex="-1">Clip interrupted</h1>
+        <p id="reason" role="alert"></p>
+        <p>This clip will be excluded from the results.</p>
+        <button type="button" id="skip">Skip clip</button>
+      </section>
+      <section id="results" hidden>
+        <h1 tabindex="-1">First impressions</h1>
+        <p>
+          These are your impressions of the clips, grouped by glare setting. A missed light and a
+          light seen moving in a different direction count separately.
+        </p>
+        <table aria-label="Outcomes by rendering">
+          <thead>
+            <tr>
+              <th scope="col">Outcome</th>
+              <th scope="col">3.5%</th>
+              <th scope="col">1%</th>
+              <th scope="col">No flight</th>
+            </tr>
+          </thead>
+          <tbody id="totals"></tbody>
+        </table>
+        <p>
+          Direction matches allow either down or down-left for V04 and either right or little to no
+          motion for V05. Reporting a light in a no-flight clip counts as a false positive. Notes
+          and perceived traces are never scored.
+        </p>
+        <details>
+          <summary>Review each answer</summary>
+          <ol id="answers"></ol>
+        </details>
+        <div class="actions">
+          <button type="button" id="save" class="primary">Save results</button>
+          <button type="button" id="restart">Clear and restart</button>
+        </div>
+      </section>
+    </main>
+    <script type="application/x-emberwane" id="session">
+      /*SESSION*/
+    </script>
+    <script>
+      const get = (id) => document.getElementById(id)
+      const { trials } = JSON.parse(get('session').textContent)
+      const video = document.querySelector('video')
+      const answer = get('answer')
+      const seen = get('seen')
+      const direction = get('direction')
+      const trace = get('trace')
+      const responses = []
+      const labels = { control: '3.5%', glare: '1%', empty: 'No flight' }
+      const outcomes = {
+        hit: 'Direction match',
+        miss: 'Missed',
+        wrong: 'Wrong direction',
+        unsure: 'Unsure',
+        blank: 'No light seen',
+        falsePositive: 'False positive',
+        excluded: 'Excluded',
+      }
+
+      function show(panel) {
+        for (const section of document.querySelectorAll('section, form, video'))
+          section.hidden = section !== panel
+        get('progress').textContent =
+          panel === get('results')
+            ? 'Complete'
+            : 'Clip ' + (responses.length + 1) + ' of ' + trials.length
+        if (panel === get('ready')) get('play').focus()
+        else panel.querySelector('h1')?.focus()
+      }
+      function interrupt(reason) {
+        if (video.hidden) return
+        video.pause()
+        get('reason').textContent = reason
+        show(get('error'))
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) interrupt('The tab was hidden during playback.')
+      })
+      const playbackError = () =>
+        interrupt('Check the clip files and open this page in a browser that supports VP9 WebM.')
+      video.onerror = playbackError
+      get('play').onclick = () => {
+        const trial = trials[responses.length]
+        if (!trial || get('ready').hidden) return
+        show(video)
+        video.src = trial.file
+        video.playbackRate = 1
+        video.play().catch(() => {
+          if (trial === trials[responses.length]) playbackError()
+        })
+      }
+      video.onended = () => {
+        if (video.hidden) return
+        answer.reset()
+        seen.onchange()
+        get('next').textContent =
+          responses.length + 1 === trials.length ? 'View results' : 'Next clip'
+        show(answer)
+      }
+      seen.onchange = () => {
+        const hide = !['moving', 'flash'].includes(seen.value)
+        get('motion').hidden = direction.disabled = trace.disabled = hide
+        if (hide) direction.value = trace.value = ''
+      }
+
+      function acceptedDirections({ scene, expected }) {
+        if (scene === 'V04' && expected === 'down-left') return ['down-left', 'down']
+        if (scene === 'V05' && expected === 'near-stationary') return ['near-stationary', 'right']
+        return expected === 'none' ? [] : [expected]
+      }
+      function classify(trial) {
+        if (seen.value === 'unsure') return 'unsure'
+        if (trial.expected === 'none') return seen.value === 'none' ? 'blank' : 'falsePositive'
+        if (seen.value === 'none') return 'miss'
+        if (direction.value === 'unsure') return 'unsure'
+        return acceptedDirections(trial).includes(direction.value) ? 'hit' : 'wrong'
+      }
+      function submit(response) {
+        const trial = trials[responses.length]
+        responses.push({ ...trial, acceptedDirections: acceptedDirections(trial), ...response })
+        if (responses.length < trials.length) show(get('ready'))
+        else debrief()
+      }
+      answer.onsubmit = (event) => {
+        event.preventDefault()
+        if (answer.hidden) return
+        submit({
+          seen: seen.value,
+          direction: direction.value || null,
+          trace: trace.value || null,
+          notes: get('notes').value.trim(),
+          outcome: classify(trials[responses.length]),
+        })
+      }
+      get('skip').onclick = () => submit({ outcome: 'excluded', reason: get('reason').textContent })
+
+      function debrief() {
+        for (const [key, label] of Object.entries(outcomes)) {
+          const row = get('totals').insertRow()
+          const name = document.createElement('th')
+          name.scope = 'row'
+          name.textContent = label
+          row.append(name)
+          for (const variant of Object.keys(labels)) {
+            const group = responses.filter((r) => r.variant === variant)
+            const applicable =
+              (variant === 'empty'
+                ? ['blank', 'falsePositive']
+                : ['hit', 'miss', 'wrong']
+              ).includes(key) || ['unsure', 'excluded'].includes(key)
+            row.insertCell().textContent =
+              applicable && group.length ? group.filter((r) => r.outcome === key).length : '—'
+          }
+        }
+        for (const r of responses) {
+          const entry = document.createElement('li')
+          entry.textContent = [r.scene, labels[r.variant], outcomes[r.outcome]].join(' · ')
+          const observation = document.createElement('p')
+          const selected = (select, value) =>
+            Array.from(select.options).find((o) => o.value === value)?.text
+          observation.textContent =
+            r.reason ||
+            [
+              selected(seen, r.seen),
+              selected(direction, r.direction),
+              selected(trace, r.trace),
+              r.acceptedDirections.length
+                ? 'Expected ' +
+                  r.acceptedDirections
+                    .map((value) => selected(direction, value).toLowerCase())
+                    .join(' or ')
+                : 'No flight',
+              r.notes,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          entry.append(observation)
+          get('answers').append(entry)
+        }
+        show(get('results'))
+      }
+      get('save').onclick = () => {
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify({ responses }, null, 2)], { type: 'application/json' }),
+        )
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'first-pass.json'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
+      get('restart').onclick = () => {
+        if (!confirm('Clear all answers and repeat these clips in the same order?')) return
+        responses.length = 0
+        get('totals').replaceChildren()
+        get('answers').replaceChildren()
+        document.querySelector('details').open = false
+        answer.reset()
+        show(get('ready'))
+      }
+      show(get('ready'))
+    </script>
+  </body>
+</html>

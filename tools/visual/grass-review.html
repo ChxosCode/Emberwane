@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Emberwane · Prairie grass in motion</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px/1.45 system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+        background: #090e16;
+        color: #edf1f6;
+        --amber: #ffc377;
+        --mint: #8eddd7;
+        --secondary: #b2c1ce;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        max-width: 1480px;
+        margin: auto;
+        padding: clamp(14px, 2.5vw, 38px);
+      }
+      small {
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        color: var(--amber);
+        text-transform: uppercase;
+      }
+      h1 {
+        font:
+          400 clamp(30px, 4vw, 48px)/1.12 Georgia,
+          serif;
+        letter-spacing: -0.035em;
+        margin: 0.24em 0 0.45em;
+      }
+      p,
+      dt,
+      label {
+        font-size: 14px;
+        color: var(--secondary);
+        margin: 0;
+      }
+      .bar,
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .bar {
+        border-block: 1px solid #293644;
+        padding: 14px 0;
+        margin-bottom: 12px;
+      }
+      select,
+      button {
+        background: #161f2b;
+        border: 1px solid #495360;
+        border-radius: 7px;
+        padding: 8px 12px;
+        min-height: 44px;
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      select {
+        min-width: 0;
+        margin-right: auto;
+        max-width: 100%;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--mint);
+      }
+      #play,
+      button[aria-pressed='true'] {
+        background: #ffe2b8;
+        color: #141924;
+        border-color: transparent;
+        font-weight: 600;
+      }
+      #play:hover {
+        background: var(--amber);
+      }
+      @media not (forced-colors: active) {
+        :focus {
+          outline: none;
+        }
+        :focus-visible {
+          box-shadow: inset 0 -2px color-mix(in srgb, currentColor 65%, transparent);
+        }
+      }
+      .pair,
+      dl {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(12px, 1.5vw, 22px);
+        margin: 14px 0;
+      }
+      .pair.portrait {
+        max-width: 80vh;
+        margin-inline: auto;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        margin-bottom: 7px;
+      }
+      b {
+        color: var(--amber);
+        margin-right: 0.5em;
+        font-size: 14px;
+      }
+      figure + figure b,
+      a {
+        color: var(--mint);
+      }
+      .window {
+        overflow: hidden;
+        background: #030507;
+        border-radius: 7px;
+      }
+      img,
+      video {
+        width: 100%;
+        display: block;
+        transform-origin: bottom center;
+      }
+      .zoom img,
+      .zoom video {
+        transform: scale(3);
+      }
+      dl {
+        border-block: 1px solid #293644;
+        padding-block: 14px;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+      dd {
+        margin: 3px 0 0;
+        font-size: clamp(18px, 1.7vw, 24px);
+      }
+      #protected {
+        color: var(--mint);
+      }
+      #protected.warning {
+        color: #ffb496;
+      }
+      footer {
+        gap: 22px;
+        margin-top: 20px;
+        font-size: 14px;
+      }
+      a {
+        text-underline-offset: 4px;
+      }
+      @media (max-width: 760px) {
+        .bar {
+          gap: 8px;
+        }
+        select {
+          flex: 1 1 75%;
+        }
+        button {
+          flex: auto;
+          font-size: 14px;
+        }
+        label {
+          font-size: 13px;
+        }
+        dl {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        dl div:last-child {
+          grid-column: 1/-1;
+        }
+      }
+      @media (max-width: 640px) {
+        .pair:not(.portrait) {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <small>Emberwane / 7F / <span id="profile"></span></small>
+      <h1>Prairie grass in motion</h1>
+    </header>
+    <main>
+      <div class="bar">
+        <label for="scene">Scene</label>
+        <select id="scene"></select>
+        <button id="detail" aria-pressed="false">3× grass detail</button>
+        <button id="stills" hidden>Show stills</button>
+        <button id="play" hidden>Play both</button>
+      </div>
+      <p id="hint" role="status"></p>
+      <div class="pair" id="pair">
+        <figure>
+          <figcaption><b>A</b>Still</figcaption>
+          <div class="window">
+            <img alt="" />
+            <video muted playsinline controls preload="metadata" hidden></video>
+          </div>
+        </figure>
+        <figure>
+          <figcaption><b>B</b>Grass motion</figcaption>
+          <div class="window">
+            <img alt="" />
+            <video muted playsinline controls preload="metadata" hidden></video>
+          </div>
+        </figure>
+      </div>
+      <p id="info"></p>
+      <section id="readings" aria-label="Matched still measurements">
+        <dl>
+          <div>
+            <dt>Eligible pixels</dt>
+            <dd id="eligible"></dd>
+          </div>
+          <div>
+            <dt>Changed pixels</dt>
+            <dd id="changed"></dd>
+          </div>
+          <div>
+            <dt>Mean luma change</dt>
+            <dd id="mean"></dd>
+          </div>
+          <div>
+            <dt>Peak luma change</dt>
+            <dd id="peak"></dd>
+          </div>
+          <div>
+            <dt>Protected pixels changed</dt>
+            <dd id="protected"></dd>
+          </div>
+        </dl>
+        <p>
+          Only grass below −8° elevation can move. Counts include any RGB change between the
+          full-resolution stills. Luma changes are absolute differences in display levels across the
+          eligible area.
+        </p>
+      </section>
+      <footer>
+        <a href="measurements.csv">Measurements</a>
+        <a href="manifest.json">Settings and results</a>
+      </footer>
+    </main>
+    <script id="grass" type="application/x-emberwane">
+      /*GRASS*/
+    </script>
+    <script>
+      const get = (id) => document.getElementById(id)
+      const { profile, results } = JSON.parse(get('grass').textContent)
+      const scene = get('scene'),
+        play = get('play'),
+        stills = get('stills'),
+        detail = get('detail')
+      const images = Array.from(document.images)
+      const videos = Array.from(document.querySelectorAll('video'))
+      const selected = () => results[scene.selectedIndex]
+      const levels = (n) => (n == null ? '—' : n.toFixed(3))
+      let request = 0
+      function mode(moving) {
+        const { scene, meta, difference, still, breeze } = selected()
+        const clips = !!(still.clip && breeze.clip)
+        play.hidden = !clips
+        stills.hidden = !moving
+        detail.hidden = !difference.eligible || scene.id === 'V12'
+        get('readings').hidden = moving
+        for (const img of images) img.hidden = moving
+        for (const video of videos) video.hidden = !moving
+        const view = scene.view
+        const time = moving
+          ? '1× playback'
+          : new Date(meta.utcMs).toISOString().slice(11, -1) + ' UTC'
+        get('info').textContent = [
+          time,
+          view.azimuth + '° azimuth',
+          view.altitude + '° elevation',
+          view.fov + '° FOV',
+          meta.width + ' × ' + meta.height,
+          meta.quality,
+        ].join(' · ')
+        const hint = get('hint')
+        if (moving)
+          hint.textContent =
+            'Both clips play at normal speed. Try 3× grass detail for a closer look. Use stills for exact comparisons.'
+        else if (scene.id === 'V12')
+          hint.textContent =
+            'Mountain Valley is a control. The prairie setting should leave every pixel unchanged.'
+        else if (scene.id === 'V07')
+          hint.textContent =
+            'This crossing stays above the moving grass. The meteor and the skyline should match in both frames.'
+        else if (!clips)
+          hint.textContent =
+            'Compare the lower grass at the same sky time. This capture contains stills only.'
+        else if (scene.id === 'V03')
+          hint.textContent =
+            'Play both at normal size first. Does the grass draw your attention away from the faint meteor?'
+        else
+          hint.textContent =
+            'Play both to compare the lower grass at normal speed. Check the trees and horizon for any movement.'
+      }
+      function showStills() {
+        request++
+        for (const video of videos) video.pause()
+        mode(false)
+      }
+      function changeScene() {
+        const { scene, difference, still, breeze, meta } = selected()
+        showStills()
+        detail.setAttribute('aria-pressed', 'false')
+        get('pair').classList.remove('zoom')
+        play.textContent = 'Play both'
+        get('pair').classList.toggle('portrait', meta.height > meta.width)
+        for (const [i, item] of [still, breeze].entries()) {
+          const label = scene.name + ' · ' + (i ? 'Grass motion' : 'Still')
+          images[i].src = item.file
+          images[i].alt = label
+          const video = videos[i]
+          video.controls = true
+          video.setAttribute('aria-label', label)
+          if (item.clip) video.src = item.clip
+          else video.removeAttribute('src')
+          video.load()
+        }
+        for (const id of ['eligible', 'changed'])
+          get(id).textContent = difference[id].toLocaleString('en-US')
+        get('protected').textContent = difference.protectedChanges.toLocaleString('en-US')
+        get('protected').classList.toggle('warning', difference.protectedChanges !== 0)
+        get('mean').textContent = levels(difference.meanDelta)
+        get('peak').textContent = levels(difference.peakDelta)
+      }
+      detail.onclick = () => {
+        const zoom = get('pair').classList.toggle('zoom')
+        detail.setAttribute('aria-pressed', String(zoom))
+        // Keep transport controls out of the magnified crop.
+        for (const video of videos) video.controls = !zoom
+      }
+      function syncPlayback() {
+        play.textContent = stills.hidden
+          ? 'Play both'
+          : videos.some((v) => !v.paused)
+            ? 'Pause both'
+            : videos.some((v) => v.ended)
+              ? 'Replay both'
+              : 'Resume both'
+      }
+      for (const video of videos) {
+        video.onplay = video.onpause = video.onended = syncPlayback
+      }
+      stills.onclick = () => {
+        showStills()
+        syncPlayback()
+        play.focus()
+      }
+      play.onclick = async () => {
+        const id = ++request
+        if (videos.some((v) => !v.paused)) {
+          for (const video of videos) video.pause()
+          return
+        }
+        const restart = stills.hidden || videos.some((v) => v.ended)
+        mode(true)
+        try {
+          await Promise.all(
+            videos.map((video) => {
+              if (restart) video.currentTime = 0
+              return video.play()
+            }),
+          )
+        } catch {
+          if (id !== request) return
+          for (const video of videos) video.pause()
+          get('hint').textContent =
+            'The clips could not play together. Use a browser with WebM playback or choose Show stills.'
+        }
+      }
+      get('profile').textContent = profile
+      for (const { scene: s } of results) scene.add(new Option(s.id + ' · ' + s.name, s.id))
+      scene.onchange = changeScene
+      changeScene()
+    </script>
+  </body>
+</html>

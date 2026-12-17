@@ -1,0 +1,178 @@
+import { test, expect, type Page } from '@playwright/test'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const label = (page: Page, name: string) =>
+  page.getByLabel(name, { exact: true }).filter({ visible: true })
+async function open(page: Page, thermal = true, touch = false) {
+  const run = async (...names: string[]) => {
+    for (const name of names) {
+      const b = button(page, name)
+      if (touch) await b.tap()
+      else await b.click()
+    }
+  }
+  await page.goto('/')
+  await run('Pause', 'Sky map settings')
+  await label(page, 'Start time (UTC)').fill('08:01:26')
+  await label(page, 'Show Geminid flights').check()
+  if (thermal) {
+    await label(page, 'Sky model').selectOption('thermal')
+    await label(page, 'Sky fragmentation').selectOption('erosion')
+  }
+  await run('Open sky map')
+  if (touch) await run('Geminids')
+  await run('Inspect flight')
+  if (thermal) await run('Jump to thermal peak')
+  return run
+}
+
+test.afterEach(async ({ page }) => {
+  expect(await page.pageErrors()).toEqual([])
+  expect(
+    (await page.consoleMessages()).filter((m) => m.type() === 'error').map((m) => m.text()),
+  ).toEqual([])
+  await expect(page.locator('vite-error-overlay')).toHaveCount(0)
+})
+async function frame(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  )
+  return page.screenshot({ clip: { x: 495, y: 170, width: 290, height: 240 }, scale: 'css' })
+}
+
+test.describe('Atmospheric replay', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+  test('reproduces the same sky after transport edits and nonsequential seeks', async ({
+    page,
+  }) => {
+    const run = await open(page)
+    const time = await label(page, 'Flight time').inputValue()
+    await page.keyboard.press('d')
+    await run('Simulate persistent train', 'Enhanced')
+    const age = page.getByTestId('train-age')
+    await expect(age).toHaveText('+1:00')
+    await expect(page.getByTestId('train-drift')).toHaveText('1,124 m')
+    await label(page, 'Train camera').selectOption('fixed')
+    const lit = await frame(page)
+    await run('Still')
+    await expect(page.getByTestId('train-drift')).toHaveText('0 m')
+    expect(lit.equals(await frame(page))).toBe(false)
+    await run('East')
+    await expect(page.getByTestId('train-drift')).toHaveText(/1,8\d\d m/)
+    await run('Shear', '+15m', '+1m')
+    expect(lit.equals(await frame(page))).toBe(true)
+    await run('Deposits')
+    await expect(page.getByTestId('band-mass')).toHaveText('59.79 mg')
+    await run('Light')
+    await label(page, 'Persistent').press('Home')
+    await label(page, 'Afterglow').press('Home')
+    await expect(page.getByTestId('train-flux')).toHaveText('0')
+    await expect(button(page, 'Fit train')).toBeDisabled()
+    const dark = await frame(page)
+    const change = await page.evaluate(
+      async ([a, b]) => {
+        const canvas = new OffscreenCanvas(290, 240)
+        const ctx = canvas.getContext('2d')!
+        async function read(bytes: number[]) {
+          const bitmap = await createImageBitmap(
+            new Blob([new Uint8Array(bytes)], { type: 'image/png' }),
+          )
+          ctx.drawImage(bitmap, 0, 0)
+          bitmap.close()
+          return ctx.getImageData(0, 0, 290, 240).data
+        }
+        const l = await read(a!),
+          d = await read(b!)
+        let n = 0
+        for (let i = 0; i < l.length; i += 4) if (l[i]! > d[i]! + 24) n++
+        return n
+      },
+      [Array.from(lit), Array.from(dark)],
+    )
+    expect(change).toBeGreaterThan(600)
+    await run('Reset train', '+2m', 'Back to flight')
+    await expect(label(page, 'Flight time')).toHaveValue(time)
+    await expect(label(page, 'Playback speed')).toHaveValue('0.1')
+    await run('After flight', 'Resume train')
+    await expect(age).toHaveText('+2:00')
+    await run('End experiment')
+    await expect(button(page, 'After flight')).toHaveAttribute('aria-pressed', 'false')
+    await run('Return to observation')
+    await expect(label(page, 'Field of view')).toHaveValue('72')
+    await expect(label(page, 'Sky fragmentation')).toHaveValue('erosion')
+  })
+
+  test('supports a Thermal comparison, the short range, acceleration and a fresh entry', async ({
+    page,
+  }) => {
+    const run = await open(page, false)
+    await run('After flight', 'Use Thermal', 'Simulate persistent train', 'First 30 seconds', '+2s')
+    const age = page.getByTestId('train-age')
+    await expect(age).toHaveText('+2.000 s')
+    await label(page, 'Time after flight').press('ArrowRight')
+    await expect(age).toHaveText('+2.010 s')
+    await run('Original path')
+    await expect(page.locator('svg.paths')).toBeVisible()
+    await page.keyboard.press('l')
+    await expect(age).toHaveText('+3.010 s')
+    await run('Back 1 second')
+    await expect(age).toHaveText('+2.010 s')
+    await page.keyboard.press('Shift+l')
+    await expect(age).toHaveText('+1:02')
+    await expect(button(page, 'First 30 seconds')).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('j')
+    await expect(age).toHaveText('+0:52')
+    await page.keyboard.press('Alt+j')
+    await expect(age).toHaveText('+0:51')
+    await run('+10m')
+    await label(page, 'Train speed').selectOption('120')
+    await run('Play train')
+    await expect(page.getByText('Selected meteor only')).toBeVisible()
+    await expect(age).toHaveText('+15:00')
+    await expect(button(page, 'Play train')).toBeVisible()
+    await run('Peak', 'Back to flight')
+    await expect(label(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+    await run('Next entry')
+    await expect(button(page, 'After flight')).toHaveAttribute('aria-pressed', 'false')
+    await run('Return to observation')
+    await expect(label(page, 'Sky model')).toHaveValue('empirical')
+  })
+})
+
+test.describe('Train on a phone', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('opens settings even when the Geminid entries were expanded', async ({ page }) => {
+    const run = await open(page, true, true)
+    await run(
+      'Tools',
+      'After flight',
+      'Simulate persistent train',
+      'Train settings',
+      'Still',
+      'Data',
+    )
+    await expect(page.getByTestId('train-drift')).toHaveText('0 m')
+    await run('Wind')
+    const wind = label(page, 'East wind at 90 km')
+    await wind.fill('200')
+    await wind.press('Tab')
+    await expect(wind).toHaveValue('200')
+    await expect(wind).toHaveAccessibleDescription(/-100 to 100.*Last applied 0/)
+    await wind.press('Escape')
+    await expect(wind).toHaveValue('0')
+    await wind.fill('100')
+    await wind.press('Enter')
+    await expect(wind).toHaveValue('100')
+    await run('Close train panel', 'More', '+5m', 'Fit train', 'Enhanced', 'Observing conditions')
+    await expect(button(page, 'Reset conditions')).toBeVisible()
+    await run('Close train panel')
+    await page.setViewportSize({ width: 320, height: 568 })
+    const timeline = page.getByRole('region', { name: 'Train timeline' })
+    for (const control of await timeline.locator('button:visible,select:visible').all()) {
+      await expect(control).toBeInViewport({ ratio: 1 })
+    }
+    await run('More', 'Loop train', 'Close more actions', 'Back to flight', 'Return to observation')
+    await expect(button(page, 'Inspect flight')).toBeVisible()
+  })
+})

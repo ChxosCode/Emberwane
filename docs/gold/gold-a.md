@@ -1,0 +1,256 @@
+# Gold A — Engineering quality and reliability
+
+[Gold MVP release plan and progress](README.md) · [Review findings and reproduction steps](review.md) · [Next phase · Gold B](gold-b.md)
+
+**Ready for owner review · Implementation has not started.** The sequence, technical decisions and acceptance checks below are proposals. The next decision is whether to start A.1.
+
+The observer should always be able to tell which meteor is selected, which settings produced a result, what instant the sky represents and what will happen to edited work on exit. Gold A protects those guarantees when resources fail, work overlaps or the user changes direction.
+
+| Work                                                                                   | Priority | Effort       | Outcome                                                              |
+| -------------------------------------------------------------------------------------- | -------- | ------------ | -------------------------------------------------------------------- |
+| [A.1 Source control and reproducibility](#a1-source-control-and-reproducibility)       | Critical | Small–medium | A recoverable baseline before any structural changes.                |
+| [A.2 Architecture and state integrity](#a2-architecture-and-state-integrity)           | Critical | Large        | Consistent navigation, time and restoration across workspaces.       |
+| [A.3 Resource loading and failure recovery](#a3-resource-loading-and-failure-recovery) | Critical | Medium–large | A usable opening sky and recoverable loading failures.               |
+| [A.4 Computational and runtime reliability](#a4-computational-and-runtime-reliability) | High     | Medium–large | Trustworthy results through cancellation, failure and sustained use. |
+| [A.5 Testing and release verification](#a5-testing-and-release-verification)           | High     | Medium       | A repeatable way to verify a candidate from a clean checkout.        |
+
+## Engineering approach
+
+Retain the [existing architecture](../architecture.md), strict TypeScript, Vue 3, Vite, Three.js, WebGL 2, GLSL and the five direct runtime dependencies. Preserve the framework-independent simulation, deterministic queries, [versioned shower definitions](../showers.md), workers, bundled data and client-side operation. Keep the current scientific and visual references available throughout.
+
+For each confirmed defect, first capture the smallest failing behavior in a test. Fix it at the responsible boundary, rerun the relevant checks and compare the result with A.1. Each subdivision should leave a working application. Record outcomes in the [progress log](README.md#progress-log) as work proceeds.
+
+### Decisions to review
+
+- **Baseline.** Create a reviewed local Git revision and tag it `pre-gold`. Decide separately whether and where to create a remote backup.
+- **Restoration.** Preserve valid requested experiment settings even when calculation is pending or failed. Recalculate on restore. Keep the last successful result clearly identified while recovering.
+- **First frame.** Let the existing fallback sky appear while optional detail loads. Check that installing the survey does not distract from the opening meteor or change scientific readings.
+- **Verification.** Separate public production checks from development fixtures. Keep research re-derivation and hardware-dependent comparisons reproducible without requiring all of them for every edit.
+
+## A.1 Source control and reproducibility
+
+**Objective.** Make today's working simulator recoverable before touching application behavior. At review time the local repository had no tracked files, commit or remote. The [lockfile](../../package-lock.json), [ignore rules](../../.gitignore) and [line-ending rules](../../.gitattributes) already exist.
+
+### Establish the baseline
+
+1. Review the candidate files for credentials, private material, unrelated files, duplicate outputs and provenance. Include application code, shaders, runtime assets, tests, tooling, documentation, lockfile, calibration inputs and generated scientific data used at runtime.
+2. Exclude installed dependencies, build output, temporary test results, local configuration and large visual captures. Preserve the exact bytes needed by the scientific checks, particularly the six pinned source tables and generated reference files.
+3. Create the initial local revision after review. Record its identity, baseline tag and instructions for recovering it. Confirm the reference from a separate clean checkout. Distinguish a local recovery point from an independent backup.
+4. Document the reference environment. Use Node 26.13.1 from [`.nvmrc`](../../.nvmrc), npm 11.20.0, Python 3.9+ for the Perseid checks and the Chromium installation matching the locked Playwright version. Verify that tools rely on declared dependencies.
+
+### Prove a clean checkout
+
+Run the following existing commands from a disposable clean checkout during A.1. Record actual tool versions, outputs and any platform-specific requirements.
+
+```sh
+npm ci
+npx playwright install chromium --only-shell
+npm run check
+npm run check:perseids
+npm run test:e2e
+```
+
+Serve the resulting `dist/` in isolation and exercise the public opening and both guided showers. Keep the [raw trajectory reproduction](../perseids/flights.md#reproduce) and [Milky Way source processing](../milky-way.md) documented separately. A normal release should build using the reviewed local inputs without reacquiring research archives or original astronomical imagery.
+
+### Capture current references
+
+Use `npm run baseline -- --stills` and the [visual baseline protocol](../visual-baselines.md). The historical 7G.2 measurements predate the [Mountain Valley correction](../panorama-production.md). Preserve them and create a distinct reference for the current landscapes.
+
+Record source revision, browser, renderer, viewport, pixel density, quality tier, landscape and mask revisions, optics, seed, model, UTC, camera, measurements and image hashes. Keep a compact manifest and evidence location with the project. Store large captures separately. Compare exact hashes only under matched conditions.
+
+### A.1 completion
+
+- [ ] A reviewed local revision and recoverable baseline tag identify the working source.
+- [ ] A clean checkout installs from the lockfile, builds and runs with no hidden local inputs.
+- [ ] Engineering, scientific and development browser checks pass. Both public presets open from the isolated build.
+- [ ] Scientific reference cases and the current visual manifest are recorded alongside the reproduction procedure.
+- [ ] Setup and recovery instructions have been followed independently. Record any remaining backup decision.
+
+## A.2 Architecture and state integrity
+
+**Objective.** Resolve the confirmed [time and experiment defects](review.md#session-integrity) and make the same user action yield the same state regardless of the route taken.
+
+### Assign responsibility by behavior
+
+| Owner               | Responsibility                                                                                      |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| Observation session | Shower, site, configured UTC start, seed, model, conditions, active landscape and layers.           |
+| Inspection session  | Selected entry, suspended observation, playback, entry changes and the destination of each exit.    |
+| Train and Recovery  | Temporary study windows, camera, rate, target, observer settings and study-specific data.           |
+| Experiment history  | Meaningful edits, compatibility, confirmation, the single restore record and restoration semantics. |
+| Application shell   | Presentation, panel layout, focus and gestures. Delegate scientific state changes to the observer.  |
+
+Trace the responsibilities currently shared by [App.vue](../../src/App.vue), [useObserver](../../src/observer/useObserver.ts), [landscape changes](../../src/observer/useLandscape.ts) and [experiment history](../../src/observer/experimentHistory.ts). Review duplicate computations, reactive watchers, cleanup, error propagation, dead paths and types at these boundaries. Extract a responsibility only when it makes a concrete transition simpler to test or fixes a demonstrated problem. File length alone is a poor reason to refactor.
+
+### Keep time and settings distinct
+
+Separate the configured observation start, the currently displayed absolute UTC, the [playback clock's origin](../../src/observer/playback.ts) and the study's temporary time range. Recovery may require samples before the configured start. Preserve that capability without editing the date or time shown the next time Sky Map opens. Test a crossing near midnight as well as the guided Geminid.
+
+| Input state | Proposed handling                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Draft       | Preserve incomplete or invalid text for correction. Exclude it from calculations and from replacement of valid saved work.                     |
+| Requested   | Associate valid inputs with the pending or failed calculation. Preserve the user's intent if they choose to save and leave.                    |
+| Applied     | Bind measurements, replay and dependent studies to the matching successful solution. Label any retained earlier result with its actual inputs. |
+
+Make the dirty check, confirmation, saved record and restore action agree. Preserve the single in-memory experiment slot. Rebuild derived results through the [solution interface](../../src/observer/useSolutions.ts). Hold dependent actions until a matching result is available. If a requested change cannot be preserved, explain that before replacing earlier work. Test pending, failed, retried, reverted and subsequently undone edits.
+
+### Transition contract
+
+| User action or interruption       | Behavior to verify                                                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Inspect a meteor                  | Suspend the original observation once. Switching entries preserves that return point.                                                                  |
+| Return to observation             | Restore the suspended UTC, view, zoom, playback, conditions, layers and landscape.                                                                     |
+| Continue from here                | Keep the inspected UTC, direction and conditions, paused at the original zoom. Preserve the configured observation start.                              |
+| Enter or leave Train or Recovery  | Keep local time ranges and camera changes within the study. Restore the appropriate Flight state or exit directly with the same destination semantics. |
+| Launch, switch or leave examples  | Suspend the original sky and its saved work once. Switching examples preserves the same bookmark. Leaving restores it.                                 |
+| Open or cancel settings           | Start from the visible sky and its configured time. Hold playback during editing. Cancel restores the prior play state and visit.                      |
+| Apply a new sky                   | Protect work in both skies. Commit only after landscape success. Center an above-horizon radiant while retaining zoom, otherwise retain pointing.      |
+| Fail or cancel a landscape change | Keep the original sky, valid resources and settings draft. A late reply cannot replace them.                                                           |
+| Restore an experiment             | Check event and calibration compatibility. Restore valid inputs and studies, recalculate and pause at a valid saved time.                              |
+| Cancel or supersede work          | Discard late replies, deferred camera moves and stale requests to enter another workspace.                                                             |
+| Hide the page or lose graphics    | Preserve the last presented instant. Resume only after all independent holds release and only if previously playing.                                   |
+
+### A.2 completion
+
+- [ ] The direct and indirect Recovery exits keep the same configured start and intended current UTC.
+- [ ] Saved work survives cancellation. Confirmed replacement and restoration preserve the exact valid settings promised to the user.
+- [ ] Automated tests cover the transition table, including overlapping holds, interrupted work and both showers.
+- [ ] Significant state has a documented owner. Targeted refactors preserve event identities, results and playback.
+
+## A.3 Resource loading and failure recovery
+
+**Objective.** Give every essential failure an actionable recovery path and keep optional detail off the critical path to the first usable sky.
+
+### Startup order
+
+1. Provide immediate status and a bounded failure path in the [initial document](../../index.html) that works even if the [main module](../../src/main.ts) never mounts. Distinguish a delay, disabled scripting and an unavailable file. Offer manual recovery without reload loops.
+2. Check WebGL 2, texture limits and required capabilities before downloading heavy imagery. Distinguish unsupported hardware, allocation failures, lost contexts, shader failures, draw failures and bad network responses.
+3. Load the catalog, required landscape and valid horizon data for astronomical observation. Preserve the demo's independent path.
+4. Draw a usable frame, then start observation at the configured UTC. Preserve the full lead-in to the first meteor even on a slow connection.
+5. Install optional detail only into the current renderer and scene. Check for an abrupt visual change during the crossing, after a retry and on a paused sky.
+6. Continue loading scientific workspaces on demand.
+
+### Resource and recovery policy
+
+| Resource                           | Proposed behavior                                                                                                                                               |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Startup scripts and styles         | Give a useful failure state before Vue mounts. Test a missing entry file and a missing static dependency.                                                       |
+| WebGL 2 and graphics resources     | Explain capability limits. Try the supported Compact tier after high-resolution allocation failure. Preserve the last valid state through context recovery.     |
+| Star catalog and required panorama | Explain missing, corrupt or unsupported inputs. Offer a retry for recoverable errors.                                                                           |
+| Horizon mask                       | Reject invalid dimensions and unusable silhouettes. Evict bad data and fetch a fresh copy on retry. Preserve the working environment until validation succeeds. |
+| Milky Way survey and Moon texture  | Use the existing illustrative or simplified fallback while unavailable. Permit later recovery without shifting the clock or camera.                             |
+| Flight, Train and Recovery modules | Allow retry or return to the prior usable view. Detect persistent failure after an update and warn before any refresh that loses session work.                  |
+| Calculation workers                | Preserve matching applied results, show the interruption and offer recovery under A.4.                                                                          |
+
+Use consistent acquisition, validation, replacement and cleanup rules across [startup and restoration](../../src/observer/useSkyLifecycle.ts), [asset loading](../../src/renderer/skyAssets.ts), demo entry, settings and live landscape changes. Distinguish temporary image-read errors from corrupt images. Exercise both fully transparent and fully opaque masks.
+
+Review ownership of textures, render targets, image bitmaps, shader materials, workers, event listeners, timers, pending downloads and cached trajectories. Verify disposal on success, cancellation, replacement, failure and unmount.
+
+Simulate an older tab requesting a retired [workspace file](../../src/observer/useWorkspaceModules.ts). A temporary failure should recover in place. A persistent missing version should give the visitor a way back and a clearly explained refresh option. Gold D will verify this across actual hosted versions.
+
+### A.3 completion
+
+- [ ] Blocking startup scripts produces a useful recovery state. Unsupported graphics produce an accurate diagnosis before unnecessary asset requests.
+- [ ] Delayed or missing optional detail allows the sky to open. The featured event retains its lead-in.
+- [ ] Startup, demo, settings, live switches and context recovery can replace bad resources. Cancellation preserves the prior session.
+- [ ] Missing workspace files offer a tested way back. Reloading never silently discards work as part of an in-app retry.
+- [ ] Resource ownership and disposal have been verified through repeated failures and successful replacements.
+
+## A.4 Computational and runtime reliability
+
+**Objective.** Protect the connection between physical inputs, the result on screen and dependent studies under load, cancellation and failure.
+
+Keep the [physics worker](../../src/observer/physics.worker.ts) for individual trajectories and experiments. Keep the [visibility worker](../../src/observer/visibility.worker.ts) for shared sky coverage, ranking and reports. Review the handoff between the [message protocol](../../src/observer/skyProtocol.ts), [sky service](../../src/observer/skyService.ts) and [sky buffer](../../src/observer/skyBuffer.ts) against the [controlled failure cases](review.md#worker-responses).
+
+### Calculation guarantees
+
+1. Match each reply to its live request and configuration. Check the applicable event, shower revision, model, inputs, terrain and time range.
+2. Ignore canceled work, old worker replies and progress from superseded jobs.
+3. Keep a retained result visibly tied to the actual applied settings. Prevent actions that require a newer result from using an older one.
+4. Validate the complete reply and construct replacement data in temporary storage. Reject malformed trajectories, missing references and incomplete responses without partially changing a shared cache.
+5. Clear the pending state on completion, cancellation or failure. Offer recovery for stalled work. During a restart, preserve unrelated live requests sharing the worker.
+6. Retry the intended configuration. A later edit supersedes an earlier retry.
+7. Publish a successful result and its associated state together. The clock, sky, chart, statistics and available actions should agree.
+
+Apply these checks to individual solutions, exposure windows, local rankings and all-sky reports. Exercise synchronous worker creation and dispatch failure as well as errors received later.
+
+### Stress and memory checks
+
+| Scenario                                                     | Expected result                                                                                                                            |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Switch models rapidly or edit a trial repeatedly             | Latest valid request wins. A deliberate model selection stays selected when a trial completes.                                             |
+| Seek during numerical preparation                            | Only the requested interval appears. Waiting does not advance the observer past the event.                                                 |
+| Change showers, conditions or terrain during a search        | Obsolete reports and navigation are retired. Compatible physical traces remain reusable.                                                   |
+| Lose graphics while replacing a landscape                    | Recover one valid scene. Dispose abandoned resources and ignore stale completions.                                                         |
+| Hide the page during a confirmation or a worker stall        | Preserve independent clock holds, the visible wait time and prior playback preference.                                                     |
+| Leave Recovery while recalculating                           | Preserve observation configuration, the study and its cursor relative to flight end.                                                       |
+| Inject malformed or incomplete data                          | Reject the whole replacement, retain valid cache entries, clear the wait and allow retry.                                                  |
+| Run exceptional fragmentation, erosion and long observations | Bound retained memory and remain responsive, or surface an actionable limitation.                                                          |
+| Resize to unusual aspect ratios                              | Respect texture and render-target limits on each axis as well as total pixel count. Test allocation failure during resize and restoration. |
+
+Inventory retained memory by owner, including decoded images, GPU resources, diagnostic traces, worker caches, messages copied between threads and the active playback buffer. Quantify the cost of the current and following pages when they exceed the history budget. Measure repeated visits and disposal after warm-up before changing cache sizes or quality tiers. Use the [existing memory measurements](review.md#performance-evidence) as starting points. Physical device qualification belongs to Gold C.
+
+### Scientific reference cases
+
+Use the [versioning rules](../showers.md#versioning-rules) and compare the same seed, UTC, location, shower revision, conditions and model choices. Pin exact identities, event order and discrete outcomes. Record justified tolerances for floating-point quantities. Compare rendered images only under matched conditions.
+
+| Reference                                              | What to retain                                                                                                                                                          |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Geminids](../../src/observer/examples.ts)             | Chicago, December 14, 2026, seed 837294. Entry `GEM.1.v1.837294.stream.2z03k8.1.11.0` crosses at 08:01:26.533 UTC. Guided Thermal inspection peaks at 08:01:27.711 UTC. |
+| [Perseids](../perseids/observing.md#the-pegasus-event) | Chicago, August 13, 2026, same seed. Entry `PER.1.v1.837294.stream.2ydbn2.-38.-4.1` crosses at 08:18:21.488 UTC. The Empirical peak is 08:18:22.000 UTC.                |
+| Physical solutions                                     | Compare incoming parameters and empirical, Classical and Thermal trajectories, peaks and termination. Exercise material changes, fragmentation and exposure replay.     |
+| Observer consequences                                  | Compare visibility, terrain obstruction, illumination, persistent trains and recovery before and after seeking, interrupted work and restoration.                       |
+
+### A.4 completion
+
+- [ ] Invalid responses leave no partial state or stranded request. Cancellation, replacement and retry pass across both workers.
+- [ ] Memory owners, budgets and exceptional working sets are documented. Stress runs show bounded retention after warm-up.
+- [ ] Both showers reproduce their reference events, solutions and dependent studies through interruption and replay.
+- [ ] Any scientific mismatch is explained and reviewed before changing expected results.
+
+## A.5 Testing and release verification
+
+**Objective.** Turn the checks used throughout A.1–A.4 into one documented, repeatable verification process. Preserve existing specialized research and benchmark commands.
+
+### Four levels
+
+| Level                             | When                                                           | Coverage                                                                                                                                                                                                                    |
+| --------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Development                    | During implementation                                          | `npm run check` runs lint, formatting checks, Vitest, strict type checking and a production build.                                                                                                                          |
+| 2. Integration                    | At the end of every Gold A subdivision                         | Run the full development browser suite with `npm run test:e2e`. Cover transitions, work protection, graphics lifecycle, worker cancellation, recovery and responsive behavior.                                              |
+| 3. Science and visual comparisons | When relevant implementations change and before closing Gold A | Verify data and calibration, numerical accuracy, deterministic replay, representative performance, asset integrity and matched images against A.1.                                                                          |
+| 4. Release candidate              | Before distribution                                            | Build from a clean revision and test the exact files intended for release. Inspect bundle contents, downloads, missing resources, interrupted startup and retired modules. Record the identity of the candidate for Gold D. |
+
+The [current Playwright configuration](../../playwright.config.ts) uses Vite development. Keep the [synthetic shower](../../e2e/shower.spec.ts), [Perseid fixture](../../e2e/perseids.spec.ts) and [visual stage](../../e2e/terrain-exposure.spec.ts) tests in that environment. Production checks should enter through the public application. Keep fixture and capture routes out of the shipped build.
+
+The production suite should cover the default opening, both guided showers, a custom map, the fictional demo, replay, the inspector, a physical edit and restore, Train, Recovery, both landscapes and Help. Include interrupted requests and a tab that spans two builds. Confirm the artifact excludes research archives, local settings and test tools. Check the four guides in their downloaded form, including relative links. Gold B owns content repairs. Record any open guide defects and verify the repairs again before release.
+
+### Command proposal
+
+Only `npm run check` in the following table is already an aggregate command. The other names are proposed conveniences. Existing commands remain documented in the [development guide](../../README.md#development-checks).
+
+| Command                     | Intended responsibility                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `npm run check`             | Keep the routine engineering checks.                                                                   |
+| `npm run check:integration` | Collect the development browser regression suite.                                                      |
+| `npm run check:science`     | Combine the relevant scientific checks, including `npm run check:perseids`, and reference comparisons. |
+| `npm run check:assets`      | Check runtime resources, documentation and distributed download links.                                 |
+| `npm run check:release`     | Verify the candidate and collect evidence for the launch decision.                                     |
+
+For each run, retain the source revision, build identifier, commands, test environment, checks passed or skipped, failures and their disposition. Distinguish checks requiring archives or specified hardware. A local workflow comes first. Decide on hosted continuous integration separately once the repository location and verification process are settled.
+
+### A.5 completion
+
+- [ ] All four levels have a documented procedure that another developer can repeat. The clean build and public workflows have been exercised.
+- [ ] Every confirmed Gold A defect has a regression test. Development and production coverage are clearly separated.
+- [ ] Scientific and visual comparisons expose unreviewed changes. Manual and hardware checks have explicit outcomes or outstanding owners.
+- [ ] Asset and guide validation reports broken targets. Outstanding content work is linked to Gold B and remains visible in the launch decision.
+- [ ] Verification evidence is retained with the candidate. The owner can review what passed, what remains and what changed.
+
+## Scope limits and handoff
+
+Gold A can change technical failure messages and recovery controls. Leave navigation redesign and general copy to [Gold B](gold-b.md), visual polish and physical device budgets to [Gold C](gold-c.md), and hosted configuration, notices and deployment to [Gold D](gold-d.md).
+
+Avoid wholesale component rewrites, a new global state or event framework, a new test framework, arbitrary coverage quotas, permanent experiment storage, analytics, backend work and renderer migration. Defer cosmetic renames and repetitive benchmark-script cleanup unless they obstruct verification.
+
+Before proposing completion, review all five checklists against the [original findings](review.md), record any remaining risks and update the [release tracker](README.md#progress-tracker). Gold B remains a separate discussion.

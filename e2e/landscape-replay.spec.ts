@@ -1,0 +1,292 @@
+import { expect, test, type Page } from '@playwright/test'
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+const choice = (p: Page) => p.getByRole('combobox', { name: 'Landscape', exact: true })
+const prairie = 'open-prairie'
+const valley = 'mountain-valley'
+const cursor = (p: Page) => p.getByLabel('Flight time', { exact: true })
+const prairieImage = /open-prairie-(?:4096|8192)[^/]*\.webp/
+const valleyImage = /mountain-valley-(?:4096|8192)[^/]*\.webp/
+async function click(p: Page, ...names: string[]) {
+  for (const name of names) await button(p, name).click()
+}
+async function openValley(p: Page) {
+  await p.goto('/')
+  await click(p, 'Pause', 'Sky map settings')
+  await p.getByLabel('Start time (UTC)').fill('08:03:00')
+  await choice(p).selectOption(valley)
+  await click(p, 'Open sky map')
+  await expect(button(p, 'Observing conditions')).toContainText('Mountain Valley')
+}
+async function enter(p: Page) {
+  await p.goto('/')
+  await click(p, 'Pause', 'Explore', 'Compare landscapes')
+  await expect(cursor(p)).toHaveAttribute('aria-valuetext', '08:03:48.871 UTC', { timeout: 15000 })
+  await expect(button(p, 'Open Prairie')).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.getByTestId('reference')).toHaveText('Seen')
+}
+async function swap(p: Page, id: string, close: string) {
+  await click(p, 'Observing conditions')
+  await choice(p).selectOption(id)
+  await expect(choice(p)).toHaveAttribute('aria-busy', 'false')
+  await expect(choice(p)).toHaveValue(id)
+  await click(p, close)
+}
+async function picture(p: Page) {
+  await p.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
+  return p.screenshot({ clip: { x: 470, y: 180, width: 340, height: 275 } })
+}
+test.afterEach(async ({ page: p }) => {
+  expect(await p.pageErrors()).toEqual([])
+  await expect(p.locator('vite-error-overlay')).toHaveCount(0)
+})
+test('the same selected southern Geminid is hidden by the trees and returns with the same sky pixels', async ({
+  page: p,
+}) => {
+  await enter(p)
+  await expect(p.getByTestId('detect')).toHaveText('96.92%')
+  await expect(p.getByTestId('received-mag')).toHaveText('−0.92')
+  const first = await picture(p)
+  const before = await cursor(p).inputValue()
+  await expect(p.locator('.head-ring')).toBeVisible()
+  await click(p, 'Mountain Valley')
+  await expect(p.getByTestId('reference')).toHaveText('Obscured')
+  await expect(p.getByTestId('detect')).toHaveText('0.00%')
+  await expect(p.getByTestId('phase')).toHaveText('Occluded')
+  await expect(p.locator('.head-ring')).toHaveCount(0)
+  await expect(cursor(p)).toHaveValue(before)
+  expect((await picture(p)).equals(first)).toBe(false)
+  await click(p, 'Open Prairie')
+  await expect(p.getByTestId('reference')).toHaveText('Seen')
+  await expect(cursor(p)).toHaveValue(before)
+  expect((await picture(p)).equals(first)).toBe(true)
+  await click(p, 'Mountain Valley')
+  await expect(p.getByTestId('reference')).toHaveText('Obscured')
+  await click(p, 'Return to observation')
+  await p.getByRole('button', { name: /14 Dec 2026/ }).click()
+  await expect(button(p, 'Observing conditions')).toContainText('Open Prairie')
+  await click(p, 'Leave example')
+  await expect(button(p, 'Explore')).toContainText('Geminids')
+  await expect(button(p, 'Play')).toBeVisible()
+})
+test('a paused study recomputes historical exposure and the visible train under the new mask', async ({
+  page: p,
+}) => {
+  await enter(p)
+  await click(p, 'Jump to thermal peak', 'After flight', 'Study recovery', '+5s')
+  const dose = p.getByTestId('eye-dose'),
+    target = p.getByTestId('eye-margin'),
+    stars = p.getByTestId('eye-count')
+  await expect(target).toContainText('mag margin')
+  const initial = [await dose.innerText(), await target.innerText(), await stars.innerText()]
+  await swap(p, valley, 'Close observer panel')
+  await expect(p.getByTestId('recovery-age')).toHaveText('+5.000 s')
+  await expect(dose).not.toHaveText(initial[0]!)
+  await expect(stars).not.toHaveText(initial[2]!)
+  await expect(target).toHaveText('Blocked')
+  await swap(p, prairie, 'Close observer panel')
+  await expect(dose).toHaveText(initial[0]!)
+  await expect(target).toHaveText(initial[1]!)
+  await expect(stars).toHaveText(initial[2]!)
+  await click(p, 'Back to flight', 'After flight', 'Simulate persistent train')
+  const flux = p.getByTestId('train-flux')
+  await expect(flux).toBeVisible()
+  const original = await flux.innerText()
+  expect(original).not.toBe('0')
+  const source = await p
+    .getByLabel('Time after flight', { exact: true })
+    .getAttribute('aria-valuetext')
+  await swap(p, valley, 'Close train panel')
+  // At this age the southern canopy covers the entire visible train.
+  // Its source and the selected flight still exist behind the trees.
+  await expect(flux).toHaveText('0')
+  expect(Number(await flux.innerText())).toBeLessThan(Number(original))
+  await expect(p.getByTestId('train-age')).toHaveText('+1:00')
+  await swap(p, prairie, 'Close train panel')
+  await expect(flux).toHaveText(original)
+  await expect(p.getByLabel('Time after flight', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    source!,
+  )
+})
+test('the worker refreshes All sky in place, and saved work reopens under the current landscape', async ({
+  page: p,
+}) => {
+  await openValley(p)
+  await click(p, 'All sky', 'Observing conditions')
+  const candidates = p.getByLabel('Candidate by best contrast UTC', { exact: true })
+  const meteor = candidates.locator('option').filter({ hasText: '08:03:48.871' })
+  await expect(candidates).toBeVisible()
+  await expect(meteor).toHaveCount(0)
+  await choice(p).selectOption(prairie)
+  await expect(meteor).toHaveCount(1)
+  await choice(p).selectOption(valley)
+  await expect(meteor).toHaveCount(0)
+  await choice(p).selectOption(prairie)
+  await expect(meteor).toHaveCount(1)
+  await candidates.selectOption((await meteor.getAttribute('value'))!)
+  await click(p, 'Inspect chosen candidate', 'Edit experiment')
+  const mass = p.getByLabel('Mass', { exact: true })
+  await mass.fill('7500')
+  await mass.press('Enter')
+  await expect(button(p, 'Loop experiment')).toBeEnabled()
+  await click(p, 'Return to observation')
+  await choice(p).selectOption(valley)
+  await expect(choice(p)).toHaveAttribute('aria-busy', 'false')
+  await click(p, 'Restore last experiment')
+  await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  await click(p, 'Edit experiment')
+  await expect(mass).toHaveValue('7500')
+  await click(p, 'Observing conditions')
+  await expect(choice(p)).toHaveValue(valley)
+  await choice(p).selectOption(prairie)
+  await expect(choice(p)).toHaveAttribute('aria-busy', 'false')
+  await click(p, 'Continue from here')
+  await expect(choice(p)).toHaveValue(prairie)
+})
+test('a broken mask, cancelled retry and later success do not reset the held flight', async ({
+  page: p,
+}) => {
+  await enter(p)
+  const before = await cursor(p).inputValue()
+  let attempts = 0
+  let release!: () => void
+  const wait = new Promise<void>((done) => {
+    release = done
+  })
+  await p.route(/mountain-valley-mask[^/]*\.png/, async (route) => {
+    attempts++
+    if (attempts === 1) return route.fulfill({ status: 200, body: 'not an image' })
+    if (attempts === 2) await wait
+    await route.continue()
+  })
+  await click(p, 'Mountain Valley')
+  await expect(button(p, 'Retry landscape')).toBeVisible()
+  await expect(button(p, 'Open Prairie')).toHaveAttribute('aria-pressed', 'true')
+  await click(p, 'Retry landscape')
+  await expect.poll(() => attempts).toBe(2)
+  await click(p, 'Cancel landscape change')
+  release()
+  await p.unrouteAll({ behavior: 'wait' })
+  await expect(cursor(p)).toHaveValue(before)
+  await expect(p.getByTestId('reference')).toHaveText('Seen')
+  await click(p, 'Mountain Valley')
+  await expect(p.getByTestId('reference')).toHaveText('Obscured')
+  await expect(cursor(p)).toHaveValue(before)
+})
+test('a failed guided launch keeps the old observation and the download can be retried', async ({
+  page: p,
+}) => {
+  await openValley(p)
+  let fail = true
+  await p.route(prairieImage, (route) =>
+    fail ? route.fulfill({ status: 503, body: 'unavailable' }) : route.continue(),
+  )
+  const clock = p.getByLabel('Simulation UTC')
+  await click(p, 'Forward 10 seconds')
+  await expect(clock).toContainText('08:03:10')
+  await click(p, 'Explore', 'Compare landscapes')
+  const dialog = p.getByRole('dialog', { name: 'Landscape change' })
+  await expect(dialog).toContainText('Could not load Open Prairie')
+  await click(p, 'Cancel landscape change')
+  await expect(clock).toContainText('08:03:10')
+  await click(p, 'Explore', 'Compare landscapes')
+  await expect(dialog).toContainText('Could not load Open Prairie')
+  fail = false
+  await click(p, 'Retry landscape')
+  await expect(p.getByTestId('detect')).toHaveText('96.92%')
+  await click(p, 'Leave example')
+  await expect(clock).toContainText('08:03:10')
+  await expect(button(p, 'Observing conditions')).toContainText('Mountain Valley')
+})
+test('graphics recovery uses the currently installed prairie and releases the previous texture', async ({
+  page: p,
+}) => {
+  await openValley(p)
+  await click(p, 'Explore', 'Compare landscapes')
+  await expect(p.getByTestId('reference')).toHaveText('Seen')
+  const original = await picture(p)
+  await p.evaluate(() => {
+    const gl = document.querySelector('canvas')!.getContext('webgl2')!
+    const extension = gl.getExtension('WEBGL_lose_context')!
+    window.addEventListener('test-restore', () => extension.restoreContext(), { once: true })
+    extension.loseContext()
+  })
+  await expect(p.getByText('Graphics interrupted')).toBeVisible()
+  await p.evaluate(() => window.dispatchEvent(new Event('test-restore')))
+  await expect(p.getByText('Graphics interrupted')).toBeHidden()
+  await expect(p.getByTestId('reference')).toHaveText('Seen')
+  expect((await picture(p)).equals(original)).toBe(true)
+})
+
+test('a live switch holds running playback until publication and restores the parked landscape when leaving an example', async ({
+  page: p,
+}) => {
+  await p.goto('/?demo')
+  await click(p, 'Pause', 'Sky map settings', 'Open sky map', 'Observing conditions')
+  let resolve!: () => void
+  const wait = new Promise<void>((done) => {
+    resolve = done
+  })
+  await p.route(valleyImage, async (route) => {
+    await wait
+    await route.continue()
+  })
+  await click(p, 'Play')
+  await choice(p).selectOption(valley)
+  await expect(button(p, 'Cancel landscape change')).toBeVisible()
+  const clock = p.getByLabel('Simulation UTC')
+  const frozen = await clock.getAttribute('datetime')
+  await p.waitForTimeout(1100)
+  await expect(clock).toHaveAttribute('datetime', frozen!)
+  resolve()
+  await expect(choice(p)).toHaveAttribute('aria-busy', 'false')
+  await expect(clock).not.toHaveAttribute('datetime', frozen!)
+  await click(p, 'Pause', 'Done', 'Explore', 'Inspect a Geminid')
+  await expect(cursor(p)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  await click(p, 'Observing conditions')
+  await expect(choice(p)).toHaveValue(prairie)
+  await click(p, 'Leave example')
+  await expect(button(p, 'Observing conditions')).toContainText('Mountain Valley')
+  await expect(button(p, 'Play')).toBeVisible()
+  await click(p, 'Return to demo')
+  await expect(button(p, 'Explore')).toContainText('Demo shower')
+})
+
+test('interrupted prairie preparation cannot commit behind graphics recovery', async ({
+  page: p,
+}) => {
+  await enter(p)
+  await click(p, 'Mountain Valley')
+  await expect(p.getByTestId('reference')).toHaveText('Obscured')
+  let release!: () => void
+  const gate = new Promise<void>((r) => {
+    release = r
+  })
+  await p.route(prairieImage, async (route) => {
+    await gate
+    await route.continue()
+  })
+  await click(p, 'Open Prairie')
+  await expect(button(p, 'Cancel landscape change')).toBeVisible()
+  await p.evaluate(() => {
+    const context = document.querySelector('canvas')!.getContext('webgl2')!
+    const extension = context.getExtension('WEBGL_lose_context')!
+    window.addEventListener('resume-graphics', () => extension.restoreContext(), { once: true })
+    extension.loseContext()
+  })
+  await expect(p.getByText('Graphics interrupted')).toBeVisible()
+  release()
+  await p.unrouteAll({ behavior: 'wait' })
+  await p.evaluate(() => window.dispatchEvent(new Event('resume-graphics')))
+  await expect(button(p, 'Retry landscape')).toBeVisible()
+  await expect(button(p, 'Mountain Valley')).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.getByTestId('detect')).toHaveText('0.00%')
+  await click(p, 'Retry landscape')
+  await expect(p.getByTestId('detect')).toHaveText('96.92%')
+  await expect(cursor(p)).toHaveAttribute('aria-valuetext', '08:03:48.871 UTC')
+})

@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Emberwane · Rendering comparisons</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        background: #090e16;
+        color: #edf1f6;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 1480px;
+        margin: auto;
+        padding: clamp(14px, 3vw, 48px);
+      }
+      h1 {
+        font:
+          400 clamp(32px, 4vw, 50px)/1.16 Georgia,
+          serif;
+        letter-spacing: -0.035em;
+        margin: 0.24em 0 0.65em;
+      }
+      small,
+      dt,
+      th,
+      p {
+        color: #b2c1ce;
+        font-weight: 400;
+        font-size: 14px;
+      }
+      p {
+        margin: 0.6rem 0;
+      }
+      small {
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #ffc377;
+      }
+      a,
+      summary {
+        color: #8eddd7;
+        text-underline-offset: 4px;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        border: 1px solid #495360;
+        border-radius: 7px;
+        background: #161f2b;
+        padding: 8px 11px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        border-color: #8eddd7;
+      }
+      @media not (forced-colors: active) {
+        :focus {
+          outline: none;
+        }
+        :focus-visible {
+          box-shadow: inset 0 -2px color-mix(in srgb, currentColor 65%, transparent);
+        }
+      }
+      button[aria-pressed='true'] {
+        background: #ffe2b8;
+        color: #141924;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .fields,
+      .pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .fields {
+        grid-template-columns: 1.3fr 1fr 1fr;
+      }
+      label {
+        font-size: 14px;
+        color: #b2c1ce;
+      }
+      select {
+        display: block;
+        color: #f1f5fa;
+        margin-top: 5px;
+        font-size: 16px;
+        width: 100%;
+      }
+      .bar {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: space-between;
+      }
+      .bar > div {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      #desc {
+        font-size: 16px;
+        color: #edf1f6;
+        margin: 1em 0;
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      .pair:has(figure[hidden]) figure:first-child {
+        grid-column: 1 / -1;
+      }
+      figcaption {
+        margin: 0.25em 0 0.6em;
+      }
+      b {
+        font-size: 14px;
+        color: #ffc377;
+        margin-right: 0.5em;
+      }
+      figure + figure b {
+        color: #8eddd7;
+      }
+      .window {
+        display: block;
+        overflow: hidden;
+        position: relative;
+        background: #030507;
+        border-radius: 6px;
+      }
+      img {
+        width: 100%;
+        display: block;
+        transform-origin: 0 0;
+      }
+      .sample {
+        position: absolute;
+        outline: 1px solid #ffce94;
+        box-shadow: 0 0 0 2px #0a1119;
+        pointer-events: none;
+      }
+      .sample::after {
+        content: attr(data-label);
+        position: absolute;
+        left: calc(100% + 5px);
+        top: 50%;
+        transform: translateY(-50%);
+        color: #ffce94;
+        background: #0a1119eb;
+        padding: 1px 4px;
+        font: 600 12px system-ui;
+        border-radius: 3px;
+      }
+      video {
+        width: 100%;
+        display: block;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #info {
+        font-variant-numeric: tabular-nums;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 14px 0 22px;
+        font-size: 15px;
+        font-variant-numeric: tabular-nums;
+      }
+      td,
+      th {
+        padding: 6px 8px;
+        border-bottom: 1px solid #263444;
+        text-align: right;
+      }
+      th:first-child {
+        text-align: left;
+      }
+      thead th {
+        color: #f0f4fa;
+      }
+      summary {
+        cursor: pointer;
+        padding: 0.6em 0;
+      }
+      details p {
+        max-width: 78ch;
+      }
+      footer {
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+        margin-top: 20px;
+      }
+      @media (max-width: 760px) {
+        .fields,
+        .pair {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .fields {
+          gap: 9px;
+        }
+        td,
+        th {
+          font-size: 13px;
+          padding: 5px 3px;
+        }
+        figcaption {
+          margin-top: 0.7em;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <small id="profile"></small>
+      <h1>Rendering comparisons</h1>
+    </header>
+    <main>
+      <div class="fields">
+        <label>Scene<select id="scene"></select></label>
+        <label>Sample<select id="shot"></select></label>
+        <label>Change to compare<select id="trial"></select></label>
+      </div>
+      <p id="desc" aria-live="polite"></p>
+      <div class="bar">
+        <div>
+          <button id="detail" aria-pressed="false">4× detail</button>
+          <button id="samples" aria-pressed="false" hidden>Sample areas</button>
+          <button id="movie" aria-pressed="false">Motion</button>
+          <button id="play" hidden>Play both</button>
+        </div>
+        <p id="info"></p>
+      </div>
+      <div class="pair">
+        <figure>
+          <figcaption><b>A</b><span id="left"></span></figcaption>
+          <a class="window"><img alt="" /></a
+          ><video muted playsinline preload="metadata" controls hidden></video>
+        </figure>
+        <figure>
+          <figcaption><b>B</b><span id="right"></span></figcaption>
+          <a class="window"><img alt="" /></a
+          ><video muted playsinline preload="metadata" controls hidden></video>
+        </figure>
+      </div>
+      <p id="caption"></p>
+      <div id="readings">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Screen measurement</th>
+              <th scope="col">A</th>
+              <th scope="col">B</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <details>
+        <summary>How to read these comparisons</summary>
+        <p>
+          Choose V08 or V15 to compare a 1 kg fireball with the camera facing the source or turned
+          away. Sample areas mark fixed directions. The lifting of the sky, ridge or meadow and
+          foreground is measured relative to the same time with all flights removed. Compare with
+          Flash off to isolate the environmental response while retaining direct meteor light.
+        </p>
+        <p>
+          Sky background uses the median of 100 local medians. Stellar contrast is the 90th
+          percentile of the brightest pixel above each local median. Lane contrast measures the dip
+          between two brighter areas beside the dark lane in the Milky Way.
+        </p>
+        <p>
+          Both stills use the same rendering size and view. Only the train age and night-to-dawn
+          pairs change time. Open an image for its original pixels. Each comparison names its own
+          control so you can separate taper, wake, duration and glare. Motion uses independent
+          recordings. Use stills to judge exact timing and pixel values.
+        </p>
+        <p>
+          The +10 and +50 counts measure brightening above the matched sky in display levels. The
+          core threshold is +150 for the fireball, +50 for other direct heads. Aspect is the ratio
+          of major to minor RMS spread. RGB spread is the mean brightest channel minus dimmest
+          channel within this changing footprint. These are screen diagnostics, independent of
+          physical brightness and sighting probability. Clipping counts use the +10 footprint. One
+          clipped channel means exactly one RGB value reached 255. Pure white requires all three.
+          Center coordinates start at the top left.
+        </p>
+        <p>
+          Train widths count the mean number of pixels at least 10 levels above the background per
+          row in two fixed strips. Drift uses the brightness-weighted horizontal center of each
+          strip. Peak measures the largest brightening above the matched sky in that strip. These
+          depend on the camera, gain and optics.
+        </p>
+        <p>
+          Patch means are signed changes in the desktop sky, ridge and foreground. The wider glow
+          redistributes existing light. Soft highlights change only the meteor response. The clamped
+          sum limits headroom after accumulation. Neither changes the observer or the physical sky.
+        </p>
+        <p id="checks"></p>
+      </details>
+      <details>
+        <summary>Fragmentation and exposure</summary>
+        <p id="lag"></p>
+      </details>
+      <footer>
+        <a id="first-pass" href="first-pass.html" hidden>Glare test</a>
+        <a href="measurements.csv">Measurements</a><a href="manifest.json">Settings and results</a
+        ><a id="background">Matched sky</a>
+      </footer>
+    </main>
+    <script id="study" type="application/x-emberwane">
+      /*STUDY*/
+    </script>
+    <script>
+      const get = (id) => document.getElementById(id)
+      const {
+        results,
+        profile,
+        variants,
+        baseline,
+        corrected,
+        split,
+        landscapes,
+        painted,
+        referenceId,
+        lag,
+        firstPass,
+      } = JSON.parse(get('study').textContent)
+      get('first-pass').hidden = !firstPass.length
+      const [a, b] = document.querySelectorAll('figure')
+      const videos = Array.from(document.querySelectorAll('video'))
+      const scene = get('scene'),
+        shot = get('shot'),
+        trial = get('trial')
+      const active = () => results[scene.selectedIndex]
+      const selected = () => active().comparisons[shot.selectedIndex]
+      const sceneName = (recipe) =>
+        recipe.id === 'V10' ? 'Erosion and persistent train' : recipe.name
+      const age = (s) => (60000 + s.offsetMs) / 1000 + ' s'
+      const isTrain = () => scene.value === 'V10' && !selected().shot.closeUp
+      const comparisonAge = () =>
+        active().comparisons.find(
+          (c) => c.shot.offsetMs === (selected().shot.offsetMs === -30000 ? 0 : -30000),
+        )
+      let showSamples = false,
+        zoom = false,
+        moving = false
+      function options(target, entries, key) {
+        target.replaceChildren(...entries.map(([value, label]) => new Option(label, value)))
+        if (entries.some(([value]) => value === key)) target.value = key
+      }
+      function matchSummary(tag, check) {
+        return (
+          check.compared -
+          check.changed.length +
+          ' of ' +
+          check.compared +
+          ' frames and available sky controls match ' +
+          tag +
+          '.' +
+          (check.changed.length ? ' Differences in ' + check.changed.join(', ') + '.' : '')
+        )
+      }
+      get('checks').textContent =
+        'The study uses the fixed ' +
+        referenceId +
+        ' lens with corrected terrain visibility. ' +
+        (baseline.compared
+          ? matchSummary('7G.2 (painted landscapes)', painted) +
+            ' Earlier releases used different terrain. ' +
+            matchSummary('7D (full-turn landscapes)', landscapes) +
+            ' ' +
+            matchSummary('7B.2 (1% head)', split) +
+            ' ' +
+            matchSummary('7B.1 (3.5% head)', corrected) +
+            ' ' +
+            matchSummary('7A.1 (before terrain correction)', baseline)
+          : 'Reference file hashes apply only to the desktop profile.')
+      const [s, e] = lag.rows
+      get('lag').textContent =
+        'Central 90% before optical spread, in arcminutes. The timed split and late erosion span ' +
+        s.video.toFixed(3) +
+        '′ and ' +
+        e.video.toFixed(3) +
+        '′ in a 16 ms shutter. With motion tracking they span ' +
+        s.tracked.toFixed(3) +
+        '′ and ' +
+        e.tracked.toFixed(3) +
+        '′. The lagging grains remain separated.'
+      function shotLabel(s, recipe) {
+        if (recipe.inspection === 'fireball') {
+          const terrain = s.prairie ? 'Prairie' : 'Valley'
+          let instant = 'Peak'
+          if (s.key.endsWith('-shutter')) instant = 'End +50 ms'
+          else if (s.key.endsWith('-after')) instant = 'End +180 ms'
+          else if (s.offsetMs) instant = (s.offsetMs > 0 ? '+' : '') + s.offsetMs + ' ms'
+          return terrain + ' · ' + instant
+        }
+        if (recipe.id === 'V06') return s.moonlight ? 'Moonlight on' : 'Moonlight off'
+        if (recipe.id === 'V13')
+          return s.view.azimuth + '°' + (Math.abs(s.view.azimuth - 180) < 1 ? ' · South wrap' : '')
+        if (recipe.id === 'V07') return s.prairie ? 'Prairie · open' : 'Valley · blocked'
+        if (s.closeUp) return (s.closeUp === 'split' ? 'Split' : 'Grain lag') + ' · 1°'
+        if (recipe.id === 'V10') return 'Train · ' + age(s)
+        if (s.key === recipe.id) return recipe.inspection === 'fireball' ? 'Peak' : 'Primary frame'
+        if (s.key.endsWith('-after')) return 'End +180 ms'
+        if (s.offsetMs) return (s.offsetMs > 0 ? '+' : '') + s.offsetMs + ' ms'
+        return s.key.slice(4).replaceAll('-', ' ')
+      }
+      function changeScene(key) {
+        const { comparisons, scene: recipe, settings } = active()
+        get('profile').textContent =
+          'Emberwane  /  7G.2  /  ' +
+          profile +
+          '  /  Live app · ' +
+          settings.lens.optics +
+          ' · ' +
+          Number((100 * settings.lens.glare).toFixed(2)) +
+          '% head · ' +
+          Number((100 * settings.trainOptics.glare).toFixed(2)) +
+          '% train'
+        options(
+          shot,
+          comparisons
+            .filter((c) => !c.shot.key.endsWith('-night'))
+            .map(({ shot: s }) => [s.key, shotLabel(s, recipe)]),
+          key || (recipe.id === 'V09' ? 'V09-split' : recipe.id),
+        )
+        zoom = false
+        changeShot(true)
+      }
+      function scenePair() {
+        const current = selected()
+        if (active().scene.inspection === 'fireball') {
+          const otherGroup = results.find(
+            (r) => r.scene.id === (scene.value === 'V08' ? 'V15' : 'V08'),
+          )
+          const left = otherGroup?.comparisons.find(
+            (c) => c.meta.utcMs === current.meta.utcMs && c.meta.terrain === current.meta.terrain,
+          )
+          if (!left) return null
+          const names = ['Facing the fireball · 72°', 'Facing south · 36°']
+          return {
+            left,
+            otherGroup,
+            label: 'Toward and away',
+            names: scene.value === 'V15' ? names : names.reverse(),
+            description:
+              'One fireball seen in two directions. Both views use the same power, shutter and environmental lighting.',
+          }
+        }
+        if (scene.value === 'V06') {
+          const left = active().comparisons.find((c) => c !== current)
+          return {
+            left,
+            label: 'Compare moonlight',
+            names: [left, current].map((c) =>
+              c.shot.moonlight ? 'Moonlight on' : 'Moonlight off',
+            ),
+            description:
+              'Same Geminid and sky time. Look near the center to see how moonlight reduces contrast.',
+          }
+        }
+        const other = (sceneId) => results.find((g) => g.scene.id === sceneId)?.comparisons[0]
+        if (scene.value === 'V13')
+          return {
+            label: 'Night and dawn',
+            left: active().comparisons.find((c) => c.shot.key === shot.value + '-night'),
+            names: ['Night · 08:03 UTC', 'Dawn · 12:54 UTC'],
+            description:
+              'Same bearing in Mountain Valley. Inspect the ridges and the gaps between the pines at both times.',
+          }
+        const companion =
+          scene.value === 'V07'
+            ? active().comparisons.find((c) => c !== current)
+            : scene.value === 'V11'
+              ? other('V12')
+              : scene.value === 'V12'
+                ? other('V11')
+                : null
+        if (!companion) return null
+        return {
+          label: 'Compare landscapes',
+          left: companion,
+          names: [companion, current].map((c) =>
+            c.shot.prairie ? 'Open Prairie' : 'Mountain Valley',
+          ),
+          description:
+            scene.value === 'V07'
+              ? 'The same Geminid is clear over the prairie and behind the pines in the valley.'
+              : 'Compare the same stars above both landscapes at one time and camera angle.',
+        }
+      }
+      function changeShot(reset = false) {
+        const entries = selected()
+          .images.slice(1)
+          .map(({ variant: v }) => [v, variants[v][0]])
+        if (isTrain()) entries.unshift(['drift', 'Compare with ' + age(comparisonAge().shot)])
+        const pair = scenePair()
+        if (isSkyControl()) entries.splice(0, entries.length, ['glare', 'Reference sky'])
+        if (pair) {
+          if (!active().scene.entry) entries.length = 0
+          entries.unshift(['landscape', pair.label])
+        }
+        const preferred =
+          scene.value === 'V15'
+            ? 'directClassic'
+            : pair
+              ? 'landscape'
+              : selected().shot.closeUp
+                ? 'tracked'
+                : isTrain()
+                  ? 'drift'
+                  : active().scene.inspection === 'fireball'
+                    ? 'currentSpectral'
+                    : 'glare'
+        options(
+          trial,
+          entries,
+          !reset && entries.some(([id]) => id === trial.value) ? trial.value : preferred,
+        )
+        render()
+      }
+      function isSkyControl() {
+        return scene.value === 'V01' || scene.value === 'V14'
+      }
+      function stillInfo(meta, drift) {
+        const parts = [meta.view.fov + '° FOV']
+        if (!drift) parts.unshift(new Date(meta.utcMs).toISOString().slice(11, -1) + ' UTC')
+        if (isTrain()) parts.push('Enhanced 40×')
+        if (meta.direction?.blocked) parts.push('Head blocked by terrain')
+        if (meta.opticalW) {
+          const watts =
+            meta.opticalW >= 1e6
+              ? (meta.opticalW / 1e6).toFixed(2) + ' MW'
+              : Math.round(meta.opticalW).toLocaleString('en-US') + ' W'
+          parts.push(watts + ' emitted')
+        }
+        return parts.join(' · ')
+      }
+      function render() {
+        const group = active(),
+          { images, meta, sky } = selected()
+        const drift = trial.value === 'drift'
+        const pair = trial.value === 'landscape' ? scenePair() : null
+        const right = images.find((i) => i.variant === (drift || pair ? 'glare' : trial.value))
+        const [name, parent, description] = variants[right.variant]
+        const left =
+          drift || pair
+            ? (pair?.left ?? comparisonAge()).images.find((i) => i.variant === 'glare')
+            : images.find((i) => i.variant === parent)
+        const rows = [left, right]
+        const pan = group.scene.id === 'V13'
+        const clips = rows.map((r, i) => {
+          const source = i === 0 && pair?.otherGroup ? pair.otherGroup : group
+          const id = pan ? (i === 0 ? 'night' : 'control') : r.variant
+          return source.clips.find((c) => c.variant === id && c.prairie === selected().shot.prairie)
+        })
+        const train = isTrain() && !!group.clips.length
+        const single = train
+        const available = clips.every(Boolean) || single
+        if (!available) moving = false
+        get('info').textContent = moving
+          ? pan
+            ? 'Paused sky · 360° pan'
+            : train
+              ? '30–120 s after flight · 10× playback · Enhanced 40×'
+              : '1× · ' + clips.map((c) => c.decodedFrames + ' frames').join(' / ')
+          : pan
+            ? meta.view.azimuth + '° azimuth · ' + meta.view.fov + '° FOV'
+            : stillInfo(meta, drift)
+        get('desc').textContent = isSkyControl()
+          ? group.scene.id === 'V01'
+            ? 'Quiet winter sky. Inspect the stellar peaks and the space between them.'
+            : 'Inspect the dark lanes and brighter flanks of the Milky Way near the center.'
+          : moving && pan
+            ? 'Both cameras turn clockwise from 120°. Compare the same landmarks at night and dawn.'
+            : (moving && train) || drift
+              ? 'Watch the upper and lower parts of the train drift in opposite directions as the glow spreads and fades.'
+              : (pair?.description ?? description)
+        get('detail').disabled = moving
+        get('detail').setAttribute('aria-pressed', String(zoom && !moving))
+        get('movie').disabled = !available
+        get('movie').setAttribute('aria-pressed', String(moving))
+        get('movie').textContent = moving
+          ? 'Show stills'
+          : pan
+            ? 'Pan'
+            : train
+              ? 'Drift · 10×'
+              : 'Motion'
+        get('play').hidden = !moving || single
+        shot.disabled = moving
+        trial.disabled = (moving && single) || trial.options.length === 1
+        b.hidden = (moving && single) || isSkyControl()
+        document.querySelector('thead th:last-child').hidden = isSkyControl()
+        get('samples').hidden = !left.measurements.patchRegions || moving
+        get('samples').disabled = zoom
+        get('samples').setAttribute('aria-pressed', String(showSamples && !zoom && !moving))
+        const m = images[0].measurements
+        const center = selected().shot.closeUp ? null : m.difference.centroid
+        const midpoint = (p, n) => Math.min(0.875, Math.max(0.125, p / n))
+        const cx =
+          center && m.core && m.core.threshold === 50
+            ? midpoint(center.x + m.region.x, meta.width)
+            : 0.5
+        let cy =
+          center && m.core && m.core.threshold === 50
+            ? midpoint(center.y + m.region.y, meta.height)
+            : 0.5
+        let scale = 4
+        if (selected().shot.closeUp) {
+          // Keep the same crop on both sides, including the full 16 ms sweep.
+          // The 50 ms reference already extends beyond the top of the 1° camera.
+          const bounds = rows.map((r) => r.measurements.difference.bounds)
+          const top = Math.min(...bounds.map((box) => box.y)) / meta.height
+          const bottom = Math.max(...bounds.map((box) => box.y + box.height)) / meta.height
+          scale = Math.max(1, Math.min(3, Math.floor((0.9 / (bottom - top)) * 2) / 2))
+          cy = Math.max(0.5 / scale, (top + bottom) / 2)
+          if (top === 0) get('desc').textContent += ' The 50 ms sweep extends past this 1° view.'
+        }
+        get('detail').textContent = scale + '× detail'
+        function panelLabel(i) {
+          if (isSkyControl()) return group.scene.name
+          if (moving && train) return 'Train · 3.5% glare'
+          if (pair) return pair.names[i]
+          if (right.variant === 'directClassic' || right.variant === 'currentSky')
+            return i === 0
+              ? 'Sky + landscape'
+              : right.variant === 'directClassic'
+                ? 'Flash off'
+                : 'Sky only'
+          if (drift) return age(i === 0 ? comparisonAge().shot : selected().shot) + ' after flight'
+          if (i === 1) return name
+          if (parent === 'glare' && group.scene.inspection === 'fireball') return 'Classic · 1%'
+          return variants[parent][0]
+        }
+        for (const [i, fig] of [a, b].entries()) {
+          const label = panelLabel(i)
+          get(i === 0 ? 'left' : 'right').textContent = label
+          const link = fig.querySelector('a'),
+            img = fig.querySelector('img'),
+            video = videos[i]
+          link.hidden = moving
+          video.pause()
+          video.hidden = !moving
+          if (moving && !fig.hidden) {
+            video.src = (single ? group.clips[0] : clips[i]).file
+            video.setAttribute('aria-label', sceneName(group.scene) + ' · ' + label)
+          }
+          link.href = img.src = rows[i].file
+          link.querySelectorAll('.sample').forEach((node) => node.remove())
+          if (showSamples && !moving && !zoom) {
+            const boxes = rows[i].measurements.patchRegions
+            if (boxes)
+              for (const [j, box] of Object.values(boxes).entries()) {
+                if (!box) continue
+                const marker = document.createElement('span')
+                marker.className = 'sample'
+                marker.dataset.label = String(j + 1)
+                marker.setAttribute('aria-hidden', 'true')
+                Object.assign(marker.style, {
+                  left: (100 * box.x) / meta.width + '%',
+                  top: (100 * box.y) / meta.height + '%',
+                  width: (100 * box.width) / meta.width + '%',
+                  height: (100 * box.height) / meta.height + '%',
+                })
+                link.append(marker)
+              }
+          }
+          img.alt = sceneName(group.scene) + ' · ' + label + ' · Open full size'
+          img.style.transform = zoom
+            ? `translate(${50 - 100 * scale * cx}%, ${50 - 100 * scale * cy}%) scale(${scale})`
+            : 'none'
+        }
+        get('background').href = sky.file
+        get('background').hidden = moving || !group.scene.entry || drift || !!pair
+        const lagRow = lag.rows.find((row) => row.scene === selected().shot.closeUp)
+        get('caption').textContent = moving
+          ? pan
+            ? 'Use Play both to follow the southern join, the western escarpment and the northern saddle. Each recording holds its own sky time fixed.'
+            : train
+              ? 'Use the player controls to watch the drift. Accelerated playback isolates the selected meteor.'
+              : 'Play both from the beginning or use individual controls. Recordings have independent frame timing.'
+          : lagRow && trial.value === 'tracked'
+            ? 'Central 90% of light before optical blur · ' +
+              lagRow.video.toFixed(3) +
+              '′ fixed → ' +
+              lagRow.tracked.toFixed(3) +
+              '′ tracked. ' +
+              (lagRow.scene === 'split'
+                ? 'Eight coincident fragments move as one.'
+                : 'Slower grains remain behind the leader.')
+            : left.hash === right.hash
+              ? 'Identical PNGs at this instant.'
+              : 'Open either image to inspect its native resolution.'
+        if (!moving && isSkyControl())
+          get('caption').textContent = 'Open the image at native resolution to inspect the sky.'
+        if (!moving && pair?.otherGroup)
+          get('info').textContent = stillInfo(meta, false).replace(
+            meta.view.fov + '° FOV',
+            selected().shot.prairie ? 'Open Prairie' : 'Mountain Valley',
+          )
+        get('readings').hidden = moving
+        get('rows').replaceChildren()
+        function metric(title, read) {
+          const values = (b.hidden ? [left] : rows).map((item) => read(item.measurements))
+          if (values.every((n) => n == null)) return
+          const tr = document.createElement('tr')
+          const th = document.createElement('th')
+          th.scope = 'row'
+          th.textContent = title
+          tr.append(th)
+          for (const n of values) {
+            const td = document.createElement('td')
+            td.textContent =
+              n == null ? '—' : n.toLocaleString('en-US', { maximumFractionDigits: 2 })
+            tr.append(td)
+          }
+          get('rows').append(tr)
+        }
+        metric('Sky background', (m) => m.contrast?.background)
+        metric('Stellar peak contrast', (m) => m.contrast?.starDelta)
+        metric('Dark lane contrast', (m) => m.contrast?.laneDelta)
+        if (scene.value === 'V06') metric('Peak meteor contrast', (m) => m.difference.maxDelta)
+        const material = selected().shot.prairie ? 'meadow' : 'ridge'
+        metric('1 · Sky Δ', (m) => m.patches?.sky)
+        metric('2 · Exposed ' + material + ' Δ', (m) => m.patches?.ridge)
+        metric('3 · Foreground Δ', (m) => m.patches?.foreground)
+        metric('Mean luma', (m) => m.meanLuma)
+        if (group.scene.entry) {
+          metric('Pixels ≥ +10', (m) => m.difference.pixels10)
+          metric('Pixels ≥ +50', (m) => m.difference.pixels50)
+          metric('Pure white ≥ +10', (m) => m.difference.whitePixels)
+          metric('One channel clipped ≥ +10', (m) => m.fireball?.singleChannelPixels)
+          metric('Any channel clipped ≥ +10', (m) => m.difference.clippedPixels)
+          metric('Pixels +10 to <50', (m) => m.glowPixels)
+          if (rows.some((r) => r.measurements.core?.threshold === 150))
+            metric('Core pixels ≥ +150', (m) => m.core?.pixels)
+          metric('Core aspect', (m) => m.core?.aspect)
+          metric('Core RGB spread', (m) => m.core?.meanChroma)
+          metric('Core center x (px)', (m) => m.fireball?.centerXPx)
+          metric('Core center y (px)', (m) => m.fireball?.centerYPx)
+          for (const band of ['upper', 'lower']) {
+            const label = band === 'upper' ? 'Upper' : 'Lower'
+            metric(label + ' center x (px)', (m) => m.train?.[band]?.centroidXPx)
+            metric(label + ' width (px)', (m) => m.train?.[band]?.widthPx)
+            metric(label + ' peak Δ', (m) => m.train?.[band]?.peakDelta)
+          }
+        }
+      }
+      options(
+        scene,
+        results.map((r) => [r.scene.id, r.scene.id + ' · ' + sceneName(r.scene)]),
+        'V02',
+      )
+      scene.onchange = () => {
+        moving = false
+        changeScene()
+      }
+      shot.onchange = () => changeShot(scene.value === 'V10' || scene.value === 'V09')
+      trial.onchange = render
+      get('samples').onclick = () => {
+        showSamples = !showSamples
+        render()
+      }
+      get('detail').onclick = () => {
+        zoom = !zoom
+        render()
+      }
+      get('movie').onclick = () => {
+        moving = !moving
+        render()
+      }
+      get('play').onclick = async () => {
+        try {
+          await Promise.all(
+            videos.map((v) => {
+              v.currentTime = 0
+              return v.play()
+            }),
+          )
+        } catch {
+          get('caption').textContent = 'Playback requires a browser with VP9 WebM support.'
+        }
+      }
+      function openLink() {
+        const key = location.hash.slice(1)
+        const match = results.find((r) => r.comparisons.some((c) => c.shot.key === key))
+        if (match) scene.value = match.scene.id
+        moving = false
+        changeScene(match ? key : undefined)
+      }
+      window.addEventListener('hashchange', openLink)
+      openLink()
+    </script>
+  </body>
+</html>

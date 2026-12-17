@@ -1,0 +1,48 @@
+# Inspecting meteor appearance
+
+In the live Sky Map, enable **Geminid flights**. The **Meteor optics** menu defaults to **Refined**, which spreads each source over a narrow core, a soft envelope and broad glare. **Reference** uses the earlier point sprites. The fictional demo keeps its original artwork. These settings affect the image only. The physical solver, instantaneous magnitudes and observer report do not use the display profile.
+
+Open a flight and press **A** or choose **Appearance** from the strip or **Tools**. **T** toggles the guides. **Clean preview** hides the projected arc, head ring, peak tags and any group markers while leaving the editor and timeline available. **H** hides the entire interface.
+
+Copying a slot also copies its illumination and surface settings. Overwriting a different, edited destination requires confirmation. The copy message names both slots. Cancelling leaves both unchanged.
+
+## Compare two views at one instant
+
+For a guided comparison use **Explore → Inspect a split** or **Inspect grain lag**. Each opens **Measure** at 1° with A fixed and B tracking the leading body. Both slots use a 16 ms shutter, no wake and normal gain. **B** switches slots without moving the camera. See [the matched exposure study](exceptional-meteors.md#try-the-two-shutters) for the expected readings. To reconstruct the views manually, follow the steps below.
+
+1. Pause playback, press **M**, choose **Chicago example** and set 14 December 2026 at **08:01:26 UTC**. Enable Geminid flights. Choose **Thermal**, **3D reference**, **Continuous erosion**. Retain seed 837294 and minimum mass 0.2 mg.
+2. Open the map. Choose **Local entries → Inspect flight**. On a phone, expand **Geminids** first. This particle crosses at 08:01:26.533 UTC.
+3. For a particularly clear grain wake, seek to **+1.018 s**, or 08:01:27.551 UTC. On a keyboard focus the Flight time slider and press Home, Page Up ten times, Shift + Right twice and Left twice. Alternatively drag and zoom the graph, then use the step controls. The graph’s **Zoom in** button changes the time scale only.
+4. Open **Appearance**, enable **Clean preview** and select **1°**. This centers the camera and enables Follow. Use **Enhanced** for the faint grains. For a changing spectral mixture use **Emission → Composition → Na 4×** before opening Appearance.
+5. In **A**, choose **16 ms** and open **Measure**. The instantaneous central 90% spans about 3.09 arcminutes, while the exposure spans 12.54 arcminutes. Switch to **B** for the instantaneous image. The slower grains are still visible. Switch back to A. In **Exposure**, enable **Track motion**. The 16 ms exposure now spans about 3.24 arcminutes. The leader is aligned, but the grains still lag.
+6. Compare with the [eight-fragment trial](fragmentation.md) at its own peak. Its 16 ms exposure also spans about 12.55 arcminutes. All eight bodies coincide, so the instantaneous image and tracked exposure have zero spread before optical blur. They still have finite image width.
+
+Press **B** on the keyboard to pause and alternate between the two slots. Selecting a slot in the drawer also pauses at the displayed UTC. The slots store separate optics, shutter, motion compensation and wake settings. **To B** copies A into B, replacing B. The opposite direction works from B. Editing the copy leaves its source intact. **Reset** restores just the active slot. In ordinary inspection A starts with the sky's optics and Observation exposure, B with the same optics and Instant exposure. [Explore a fireball](environmental-contrast.md) prepares a matched 50 ms pair for lighting. The split and erosion examples prepare two 16 ms exposures for the tracking comparison.
+
+Both slots share the field of view, camera direction, gain, color model, physics, annotations and playhead. Settings survive switching entries during an inspection visit. **Return** restores the original observation. **Continue from here** keeps the inspected time and direction and restores the normal field of view. Use [Restore last experiment](inspection.md#restore-last-experiment) to reopen the edited meteor with both appearance slots.
+
+## Illuminating the sky
+
+The [Illumination tool](illumination.md) adds a per-slot sky flash for the selected Thermal flight or experiment. **Off** preserves the original sky. **Physical** uses an estimated V-band conversion. **Inspect** boosts the displayed sky and any enabled terrain lighting. The pinned direction stays fixed between A and B. The [Landscape and Surface](landscape.md) views compare terrain lighting and a separate local reference surface. Selecting another entry clears illumination and surface settings, the probe and the saved ridge view. Optical profiles and exposure settings remain available until the inspection visit ends.
+
+## Camera and exposure
+
+- **Field of view** controls the actual perspective camera. Inspection supports 1°–108° through the slider, pinch, wheel or keyboard zoom. Ordinary sky observation supports 2°–108°. The fictional demo retains 30°–108°. The quick field buttons recenter and follow. **Frame** fits the trajectory within 30°–108°. Drag or use the arrow keys to release camera follow.
+- **Follow** changes where the camera looks at each displayed instant. In Measure choose a whole-event target or select a component. **Track motion** instead reprojects historical light within each exposure to align the event's leading body. It affects only the selected event. This idealized experiment does not simulate a moving star field, tracking error or telescope latency.
+- **Observation** uses a 50 ms trailing, linearly tapered shutter and a 12% synthetic wake with 32 ms decay. **Instant** samples only current emission. **1 ms** and **16 ms** average a rectangular interval ending at the cursor with no wake. Exposure uses simulation time even at 0.01× playback.
+- **Custom** appears automatically when you edit a setting away from a preset. Choose 0–180 ms duration. At zero the only sources are the currently emitting groups. Taper emphasizes recent light. **Light share** allocates up to 60% to a short exponential wake with a 5–100 ms decay constant. Its history ends at 180 ms. Turning the wake off preserves the light from physically trailing grains. Enabling it with the switch starts at 12%.
+- **Peak** jumps to the intrinsic optical maximum. The brightest integrated image can occur later. **Loop** repeats the full comparison window. The last 180 ms remain available for a fair comparison even with Instant selected.
+
+## Optics and measurements
+
+**Core width** controls the nominal standard deviation in CSS pixels. The readout gives the resulting full width at half maximum of the unresolved core after accounting for detector sampling. **Envelope** and **Glare** redistribute light away from the core. The three segments show the head and wake shares. Enhanced multiplies the incoming light by 40 independently of optical widths. Changing a profile in the drawer applies to all meteors in the current view during inspection. The sky outside inspection retains its own profile.
+
+Refined begins with **1% glare** on the moving head and short wake. The persistent train starts at **3.5%**. A manual glare edit sets the same percentage on both, including when you move back to 1%. Core width and envelope remain shared. Switching to Reference uses the default train optics and retains the Refined settings for your return. Copying a slot or restoring an experiment preserves an explicit edit. **Reset appearance** restores that slot’s separate defaults along with its original exposure and lighting.
+
+To compare at one UTC, choose **Appearance → Optics** on a paused flight with Refined selected. Copy A to B so both slots use the same shutter. Select B, focus **Glare** and press Right Arrow five times to go from 1% to 3.5%. Press **B** after moving focus away from the slider, or use the slot buttons to compare. The [unlabeled recordings](meteor-glare.md) offer a motion check without a marker.
+
+**Mark groups** replaces path labels with diamonds at the positions of currently visible emitting groups. One marker can represent many coincident particles. Choose an individual group for its own measurements. The image continues to show every sibling. **Instant** and **Exposure** measure the angular distance between the fifth and 95th percentiles of the light along the path. Pixel distances use the perspective scale at the center of the effective inspection viewport. The centroid and peak offsets are signed relative to the leading body, positive toward the trailing material. A dash means no contributing signal.
+
+The **Estimated profile** is a CPU calculation for Refined optics. It samples a longitudinal cut through a virtual detector centered on the leader, applying the current gain and approximate target-direction contrast. The dashed guide is the leader. Lag increases to the right. The plot spans the contributing intervals plus optical padding and scales to the brightest sample. The peak label estimates the pre-background display level. **Clipped** means the scalar level reaches white. **Coarse** flags spacing larger than a core standard deviation. The estimate omits detector pixel phase, changing background along the streak and unrelated sources. It can therefore differ from screen pixels.
+
+See [temporal integration](exposure.md), [optical rendering](appearance-rendering.md) and the [validation scenes](appearance-validation.md). For repeatable offline checks run `npm run bench:appearance`. For live WebGL tests run `npm run test:e2e -- e2e/appearance.spec.ts --workers=1`.

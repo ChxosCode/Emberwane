@@ -1,0 +1,92 @@
+import { createNumericalSky } from '../simulation/flights/numericalSky'
+import { flightObserver } from '../simulation/flights/observer'
+import { geminidShower, prepareShower, showerKey } from '../simulation/showers'
+import {
+  assessSolution,
+  createSightings,
+  environmentAtPeak,
+} from '../simulation/visibility/sightings'
+import { MINUTE_MS } from './entries'
+import { summarize, type ReportSighting, type SkyReport } from './skyReport'
+import type { Configuration, Job, Response } from './skyProtocol'
+import { obstructionFor, type Terrain } from './terrain'
+
+export function createSkyTasks({
+  site,
+  seed,
+  model,
+  profile,
+  structure,
+  terrain,
+  shower: definition = geminidShower,
+}: Configuration) {
+  const shower = prepareShower(definition)
+  const identity = showerKey(shower)
+  const observer = flightObserver(site)
+  let blocked = obstructionFor(terrain)
+  const numerical =
+    model === 'empirical'
+      ? null
+      : createNumericalSky(site, seed, model, undefined, profile, 0, structure, shower)
+  const sightings = () =>
+    model === 'empirical' ? createSightings(site, seed, blocked, shower) : null
+  let empirical = sightings()
+  const reports = new Map<string, SkyReport>()
+  function* run(job: Job): Generator<number, Response> {
+    if (job.kind === 'report') {
+      if (
+        (job.request.showerKey ?? showerKey(geminidShower)) !== identity ||
+        job.request.site.latitudeDeg !== site.latitudeDeg ||
+        job.request.site.longitudeDeg !== site.longitudeDeg ||
+        job.request.site.elevationM !== site.elevationM ||
+        job.request.profile !== profile ||
+        job.request.structure !== structure ||
+        job.request.model !== model ||
+        job.request.seed !== seed
+      )
+        throw new Error('Report and sky configurations differ')
+      const { startMs, minimumMg, conditions } = job.request
+      const key = JSON.stringify([startMs, minimumMg, conditions])
+      const cached = reports.get(key)
+      if (cached) return { kind: 'report', report: cached }
+      const endMs = startMs + MINUTE_MS
+      const events: ReportSighting[] = []
+      if (numerical) {
+        const environments = new Map<number, ReturnType<typeof environmentAtPeak>>()
+        yield* numerical.peaks({ startMs, endMs, minimumMg }, (motion) => {
+          const { entry, peakMs } = motion
+          const second = Math.floor(peakMs / 1000)
+          let env = environments.get(second)
+          if (!env) {
+            env = environmentAtPeak(motion, site, conditions, shower)
+            environments.set(second, env)
+          }
+          events.push({
+            flight: { entry, peakMs },
+            ...assessSolution(motion, observer, env, blocked),
+          })
+        })
+        events.sort(
+          (a, b) =>
+            a.flight.peakMs - b.flight.peakMs || (a.flight.entry.id < b.flight.entry.id ? -1 : 1),
+        )
+      } else if (empirical) {
+        for (const event of empirical(startMs, endMs, conditions, minimumMg)) events.push(event)
+      }
+      const report = summarize(startMs, events)
+      reports.set(key, report)
+      if (reports.size > 16) reports.delete(reports.keys().next().value!)
+      return { kind: 'report', report }
+    }
+    if (!numerical) throw new Error('Numerical sky is inactive')
+    if (job.kind === 'local')
+      return { kind: 'local', entry: yield* numerical.brightest(job.entries) }
+    return { kind: 'exposure', window: yield* numerical.exposure(job, new Set(job.known)) }
+  }
+  function replaceTerrain(next: Terrain) {
+    reports.clear()
+    blocked = obstructionFor(next)
+    empirical = sightings()
+  }
+  return Object.assign(run, { replaceTerrain })
+}

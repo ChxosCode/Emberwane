@@ -1,0 +1,32 @@
+{
+  "entry": {
+    "peak": {
+      "elapsedS": 0.43917066405,
+      "altitudeM": 93807.1785855,
+      "opticalW": 1.15773071945
+    },
+    "final": {
+      "elapsedS": 0.587294338019,
+      "altitudeM": 85818.600709,
+      "speedMS": 40003.0055562,
+      "opticalJ": 0.277194399158
+    }
+  },
+  "thermal": {
+    "peak": {
+      "elapsedS": 0.319649834466,
+      "altitudeM": 100862.30593,
+      "opticalW": 1.57681394492
+    },
+    "final": {
+      "elapsedS": 0.429318119869,
+      "altitudeM": 94434.0242819,
+      "speedMS": 55584.7116062,
+      "temperatureK": 1706.06085779,
+      "heatingJ": 0.172402879172,
+      "radiationJ": 0.0118045215874,
+      "opticalJ": 0.277189186189
+    },
+    "fwhmS": 0.187610762149
+  }
+}

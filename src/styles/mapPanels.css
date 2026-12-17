@@ -1,0 +1,99 @@
+/* Both map panels retain a reachable handle while the content scrolls. */
+.map-panel.ui-panel .map-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  margin-inline: calc(-1 * var(--panel-pad));
+  width: calc(100% + 2 * var(--panel-pad));
+  padding-inline: var(--panel-pad);
+  background: var(--panel);
+}
+
+@media (pointer: coarse) {
+  .map-panel.ui-panel {
+    --control-height: var(--target);
+  }
+  .map-panel.ui-panel :is(.ui-segments button, .display .entries, .map-head) {
+    min-height: var(--target);
+  }
+  .map-panel .number-field input {
+    font-size: 16px;
+  }
+  .map-panel .source a {
+    display: inline-block;
+    min-height: 24px;
+    line-height: 24px;
+  }
+}
+
+@media (max-width: 760px), (max-height: 600px) {
+  .map-panel.ui-panel.ui-drawer {
+    --map-footer: 116px;
+    --map-top: calc(62px + env(safe-area-inset-top));
+    --map-height: calc(
+      min(
+          100dvh - var(--map-footer) - env(safe-area-inset-bottom),
+          var(--available-height, 100dvh) - var(--space-2)
+        ) -
+        var(--map-top) - var(--target) - var(--space-2) - 2px
+    );
+    --map-width: min(
+      370px,
+      100vw - max(var(--edge), env(safe-area-inset-left)) -
+        max(var(--edge), env(safe-area-inset-right))
+    );
+    top: var(--map-top);
+    max-height: none;
+    width: max-content;
+    padding: 0;
+    overflow: visible;
+  }
+  .map-panel.ui-panel .map-head {
+    position: static;
+    width: auto;
+    margin: 0;
+    height: var(--target);
+    gap: var(--space-1);
+    border-radius: inherit;
+    padding-inline: var(--space-2);
+  }
+  .map-panel.ui-panel:not(.folded) .map-head {
+    background: var(--selected);
+    color: var(--mint);
+  }
+  .map-panel.ui-panel .summary span,
+  .map-panel.ui-panel .expand[aria-expanded='true'] svg:last-child {
+    display: none;
+  }
+  .map-panel.ui-panel .expand {
+    gap: var(--space-1);
+    width: auto;
+    height: var(--target);
+    font-size: var(--size-body);
+  }
+  .map-details {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    inset-inline-start: -1px;
+    width: var(--map-width);
+    max-height: max(48px, var(--map-height));
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-panel);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: var(--panel-pad);
+    scroll-padding-block: clamp(0px, (var(--map-height) - 48px) / 2, var(--panel-pad));
+    background: var(--panel);
+    box-shadow: var(--shadow-panel);
+  }
+  .entries-panel .map-details {
+    inset-inline-start: auto;
+    inset-inline-end: -1px;
+  }
+}
+@media (max-height: 600px) and (min-width: 560px) {
+  .map-panel.ui-panel.ui-drawer {
+    --map-footer: 68px;
+  }
+}

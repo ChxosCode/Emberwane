@@ -1,0 +1,305 @@
+import { test, expect, type Page } from '@playwright/test'
+import { defaultLandscape, landscapes } from '../src/landscapes/registry'
+import { openTool } from './tools'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const graphics = (page: Page) => page.locator('dialog[data-interruption]')
+const click = async (p: Page, ...names: string[]) => {
+  for (const name of names) await button(p, name).click()
+}
+async function enter(p: Page, url = '/') {
+  await p.goto(url)
+  await expect(p).toHaveTitle(/Emberwane/)
+  await button(p, 'Pause').click()
+}
+
+test.afterEach(async ({ page }) => {
+  expect(await page.pageErrors()).toEqual([])
+  await expect(page.locator('vite-error-overlay')).toHaveCount(0)
+})
+
+for (const [asset, message] of [
+  ['catalog-hyg41', 'Star catalog unavailable'],
+  [`${defaultLandscape}-mask`, 'Landscape unavailable'],
+  [`${defaultLandscape}-8192`, 'Landscape unavailable'],
+] as const) {
+  test('reports a broken ' + asset + ' and retries in place', async ({ page }) => {
+    let broken = true
+    await page.route('**/*' + asset + '*', (route) => {
+      if (broken && ['fetch', 'image'].includes(route.request().resourceType()))
+        return route.fulfill({ status: 200, body: 'invalid file' })
+      return route.continue()
+    })
+    await page.goto('/')
+    await expect(page.getByRole('alert')).toContainText(message)
+    await expect(button(page, 'Pause')).toHaveCount(0)
+    broken = false
+    await button(page, 'Retry').click()
+    await expect(button(page, 'Pause')).toBeVisible()
+    await expect(graphics(page)).toBeHidden()
+  })
+}
+for (const alpha of ['transparent', 'opaque'] as const) {
+  test('retry replaces a correctly sized but ' + alpha + ' startup mask', async ({ page }) => {
+    const { width, height } = landscapes[defaultLandscape].mask
+    const png = await page.evaluate(
+      ({ width, height, alpha }) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        if (alpha === 'opaque') canvas.getContext('2d')!.fillRect(0, 0, width, height)
+        return canvas.toDataURL().split(',')[1]!
+      },
+      { width, height, alpha },
+    )
+    let requests = 0
+    await page.route(`**/*${defaultLandscape}-mask*`, (route) => {
+      if (route.request().resourceType() === 'image' && ++requests === 1)
+        return route.fulfill({ contentType: 'image/png', body: Buffer.from(png, 'base64') })
+      return route.continue()
+    })
+    await page.goto('/')
+    await expect(page.getByRole('alert')).toContainText('Landscape unavailable')
+    await button(page, 'Retry').click()
+    await expect(button(page, 'Pause')).toBeVisible()
+    expect(requests).toBe(2)
+    await expect(graphics(page)).toBeHidden()
+  })
+}
+
+test('holds the starting clock until the first frame and reports WebGL support separately', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    let unavailable = true
+    HTMLCanvasElement.prototype.getContext = new Proxy(get, {
+      apply(fn, canvas, args) {
+        if (unavailable && args[0] === 'webgl2') {
+          unavailable = false
+          return null
+        }
+        return Reflect.apply(fn, canvas, args)
+      },
+    })
+  })
+  let release!: () => void
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/*catalog-hyg41*', async (route) => {
+    if (route.request().resourceType() === 'fetch') await delayed
+    await route.continue()
+  })
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('status')).toContainText('Loading stars')
+  release()
+  await expect(page.getByRole('alert')).toContainText('WebGL 2 unavailable')
+  const firstTime = page.evaluate(
+    () =>
+      new Promise<string | null>((resolve) => {
+        const observer = new MutationObserver(() => {
+          const time = document.querySelector('time[aria-label="Simulation UTC"]')
+          if (!time) return
+          observer.disconnect()
+          resolve(time.getAttribute('datetime'))
+        })
+        observer.observe(document.body, { childList: true, subtree: true })
+      }),
+  )
+  await button(page, 'Retry').click()
+  await expect(button(page, 'Pause')).toBeVisible()
+  expect(await firstTime).toBe('2026-12-14T08:01:20.000Z')
+})
+
+test('terrain failure preserves the demo and permits retrying setup', async ({ page }) => {
+  await page.addInitScript(() => {
+    const read = CanvasRenderingContext2D.prototype.getImageData
+    let failures = 2
+    CanvasRenderingContext2D.prototype.getImageData = function (...args) {
+      if (failures-- > 0) {
+        throw new DOMException('Mask test')
+      }
+      return Reflect.apply(read, this, args)
+    }
+  })
+  await enter(page, '/?demo')
+  await click(page, 'Rewind 10 seconds', 'Forward 10 seconds', 'Sky map settings')
+  await expect(page.getByRole('alert')).toContainText('Cannot read the horizon')
+  await click(page, 'Stay here')
+  await expect(page.getByLabel('Elapsed time')).toHaveText('00:00:10')
+  await click(page, 'Sky map settings', 'Retry', 'Open sky map')
+  await expect(page.getByLabel('Simulation UTC')).toBeVisible()
+})
+
+test('workspace load failure is actionable and keeps the selected event', async ({ page }) => {
+  let broken = true
+  await page.route('**/*FlightInspector*', (route) => {
+    if (broken && route.request().resourceType() === 'script') return route.abort()
+    return route.continue()
+  })
+  await enter(page)
+  await click(page, 'Explore', 'Inspect a Geminid')
+  await expect(graphics(page)).toContainText('Could not open Flight')
+  broken = false
+  await graphics(page).getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByLabel('Flight time')).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.711 UTC',
+    { timeout: 15000 },
+  )
+  await expect(graphics(page)).toBeHidden()
+})
+
+test('fullscreen denial keeps the actual browser state and accessible label', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error('Denied'))
+  })
+  await enter(page)
+  await click(page, 'Fullscreen')
+  await expect(page.getByText(/Fullscreen unavailable/)).toBeVisible()
+  await expect(button(page, 'Fullscreen')).toBeVisible()
+})
+
+async function visibility(p: Page, hidden: boolean) {
+  await p.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+}
+async function lose(p: Page) {
+  const available = await p.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const extension = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')
+    if (!extension) return false
+    window.addEventListener('test-restore', () => extension.restoreContext(), { once: true })
+    extension.loseContext()
+    return true
+  })
+  expect(available).toBe(true)
+  await expect(graphics(p)).toContainText('Graphics interrupted')
+}
+async function restore(p: Page) {
+  await p.evaluate(() => {
+    window.dispatchEvent(new Event('test-restore'))
+  })
+  await expect(graphics(p)).toBeHidden()
+}
+
+test('paused Flight and Recovery keep edits, time and focus across graphics loss', async ({
+  page: p,
+}) => {
+  await enter(p)
+  await click(p, 'Explore', 'Inspect a Geminid')
+  await expect(p.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+  await openTool(p, 'Edit experiment')
+  const mass = p.getByLabel('Mass', { exact: true })
+  await mass.fill('212')
+  await lose(p)
+  await restore(p)
+  await expect(mass).toBeFocused()
+  await expect(mass).toHaveValue('212')
+  await expect(p.getByText(/Unapplied edits/)).toBeVisible()
+  await mass.press('Escape')
+  await click(p, 'Close panel')
+  await expect(p.getByLabel('Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  await p.keyboard.press('o')
+  await click(p, 'Observer B', '+5s')
+  await lose(p)
+  await restore(p)
+  await expect(button(p, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.getByTestId('recovery-age')).toHaveText('+5.000 s')
+  await expect(button(p, 'Play recovery')).toBeVisible()
+})
+
+test('the running clock waits for both graphics and tab visibility, even with a hidden HUD', async ({
+  page: p,
+}) => {
+  await enter(p)
+  await p.getByLabel('Playback speed').selectOption('10')
+  await click(p, 'Play')
+  const elapsed = p.getByLabel('Simulation UTC')
+  await expect(elapsed).not.toContainText('08:01:20')
+  await visibility(p, true)
+  const time = await elapsed.textContent()
+  await p.waitForTimeout(300)
+  await expect(elapsed).toHaveText(time!)
+  await visibility(p, false)
+  await expect(elapsed).not.toHaveText(time!)
+  await click(p, 'Hide controls')
+  await lose(p)
+  const interrupted = await elapsed.textContent()
+  await visibility(p, true)
+  await p.waitForTimeout(300)
+  await expect(elapsed).toHaveText(interrupted!)
+  await visibility(p, false)
+  await p.waitForTimeout(300)
+  await expect(elapsed).toHaveText(interrupted!)
+  await restore(p)
+  await expect(elapsed).not.toHaveText(interrupted!)
+  await p.keyboard.press('Escape')
+  await click(p, 'Pause')
+  await expect(button(p, 'Play')).toBeVisible()
+  // The transport changes immediately. Read the clock after its scheduled
+  // final draw, which can cross a displayed second at 10× playback.
+  await p.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())))
+  const paused = await elapsed.textContent()
+  await visibility(p, true)
+  await visibility(p, false)
+  await p.waitForTimeout(300)
+  await expect(elapsed).toHaveText(paused!)
+  await expect(button(p, 'Play')).toBeVisible()
+})
+
+test('a failed frame can rebuild only the graphics and keep the paused clock', async ({
+  page: p,
+}) => {
+  await enter(p, '/?demo')
+  await click(p, 'Rewind 10 seconds', 'Forward 10 seconds')
+  await p.evaluate(() => {
+    // Arm the failure in the turn's input task. A pending frame from the
+    // time jump can otherwise open the interruption dialog before ArrowLeft.
+    window.addEventListener(
+      'keydown',
+      () => {
+        const proto = WebGL2RenderingContext.prototype
+        const draw = proto.drawElements
+        proto.drawElements = function (...args) {
+          proto.drawElements = draw
+          throw new Error('Injected draw failure ' + args[0])
+        }
+      },
+      { once: true, capture: true },
+    )
+  })
+  await p.keyboard.press('ArrowLeft')
+  await expect(p.getByRole('alert')).toContainText('The sky could not be drawn')
+  await expect(graphics(p)).toContainText('discards all experiments')
+  // A later draw error should be recoverable using the committed landscape.
+  await p.route(`**/*${defaultLandscape}*`, (route) => route.abort())
+  await click(p, 'Retry')
+  await expect(button(p, 'Play')).toBeVisible()
+  await expect(p.getByLabel('Elapsed time')).toHaveText('00:00:10')
+  await expect(p.getByTestId('azimuth')).toHaveText('355°')
+})
+
+test('a canceled workspace download cannot open over the previous sky', async ({ page: p }) => {
+  let release!: () => void
+  const deferred = new Promise<void>((resume) => {
+    release = resume
+  })
+  await p.route('**/*FlightInspector*', async (route) => {
+    if (route.request().resourceType() === 'script') await deferred
+    await route.continue()
+  })
+  await enter(p)
+  await click(p, 'Sky map settings', 'Open sky map', 'Inspect flight')
+  await expect(graphics(p)).toContainText('Opening Flight')
+  await graphics(p).getByRole('button', { name: 'Return to observation' }).click()
+  const downloaded = p.waitForResponse(
+    (r) => r.url().includes('FlightInspector') && r.request().resourceType() === 'script',
+  )
+  release()
+  await downloaded
+  await expect(button(p, 'Inspect flight')).toBeVisible()
+  await expect(p.getByLabel('Flight time')).toHaveCount(0)
+})

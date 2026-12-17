@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+visual-baselines/
+.vite/
+.firebase/
+*.local
+.env*
+!.env.example
+*.log
+.DS_Store
+__pycache__/

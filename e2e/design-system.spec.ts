@@ -1,0 +1,170 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+const label = (p: Page, name: string) =>
+  p.getByLabel(name, { exact: true }).filter({ visible: true })
+async function expectFocusCue(control: Locator) {
+  await expect(control).toHaveCSS('outline-style', 'none')
+  await expect(control).toHaveCSS('box-shadow', /0px -2px 0px 0px inset/)
+}
+async function enter(p: Page) {
+  await p.goto('/')
+  await button(p, 'Pause').click()
+  await button(p, 'Sky map settings').click()
+  await label(p, 'Start time (UTC)').fill('08:01:26')
+  await label(p, 'Show Geminid flights').check()
+  await label(p, 'Sky model').selectOption('thermal')
+}
+
+async function insideViewport(locator: Locator) {
+  const issues = await locator.evaluateAll((elements) =>
+    elements.flatMap((el) => {
+      if (!el.getClientRects().length) return []
+      const box = el.getBoundingClientRect()
+      if (
+        box.left < -1 ||
+        box.right > innerWidth + 1 ||
+        box.top < -1 ||
+        box.bottom > innerHeight + 1 ||
+        el.scrollWidth > el.clientWidth + 2
+      )
+        return [
+          [
+            el.getAttribute('aria-label') || el.textContent?.slice(0, 30),
+            box.x,
+            box.y,
+            box.width,
+            box.height,
+            el.scrollWidth,
+          ],
+        ]
+      return []
+    }),
+  )
+  expect(issues).toEqual([])
+}
+
+test('shared states protect native focus, invalid drafts and reduced motion', async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await enter(p)
+  const dialog = p.getByRole('dialog')
+  await expect(dialog).toHaveCSS('animation-name', 'none')
+  await expect(dialog).toHaveCSS('border-radius', '20px')
+  await expect(button(p, 'Open sky map')).toHaveCSS('background-color', 'rgb(255, 163, 73)')
+  const select = label(p, 'Sky model')
+  await select.press('Shift+Tab')
+  await p.keyboard.press('Tab')
+  await expect(select).toBeFocused()
+  await expect(select).toHaveCSS('outline-style', 'none')
+  await expectFocusCue(dialog.locator('.choice').filter({ has: select }))
+  await button(p, 'Open sky map').click()
+  await expect(button(p, 'Local entries')).toHaveCSS('color', 'rgb(137, 235, 220)')
+  await expect(button(p, 'Local entries')).toHaveCSS('font-weight', '550')
+  await expect(button(p, 'Inspect flight')).toBeInViewport({ ratio: 1 })
+  await button(p, 'Inspect flight').click()
+  const cursor = label(p, 'Flight time')
+  const plot = p.locator('.flight-plot .plot')
+  await cursor.click()
+  await expect(plot).toHaveCSS('outline-style', 'none')
+  await cursor.press('ArrowRight')
+  await expect(cursor).toBeFocused()
+  await expectFocusCue(plot)
+  await button(p, 'Jump to thermal peak').click()
+  await button(p, 'Edit experiment').click()
+  const panel = p.getByRole('region', { name: 'Experiment', exact: true })
+  await expect(panel).toHaveCSS('outline-style', 'none')
+  await expect(panel).toHaveCSS('animation-name', 'none')
+  await expect(panel).toHaveCSS('background-color', 'rgb(16, 21, 33)')
+  await expect(panel).toHaveCSS('border-radius', '16px')
+  // Use the rendered field width, including native number steppers.
+  const speed = label(p, 'Air-relative speed at entry')
+  await expect(speed).toHaveValue('35.21899')
+  expect(
+    await speed.evaluate((input: HTMLInputElement) => input.scrollWidth - input.clientWidth),
+  ).toBeLessThanOrEqual(1)
+  const mass = label(p, 'Mass')
+  await mass.fill('0.009')
+  await mass.press('Tab')
+  await expect(mass).toHaveCSS('border-top-color', 'rgb(255, 180, 150)')
+  await expectFocusCue(label(p, 'Mass slider'))
+  await expect(button(p, 'Loop experiment')).toBeDisabled()
+  await expect(panel.getByRole('alert')).toBeInViewport()
+  await expect(p.locator('.ui-deck .play')).toHaveCSS('transition-duration', '0s')
+})
+
+test('scientific controls and measured timelines fit at compact boundaries', async ({
+  page: p,
+}) => {
+  const sizes = [
+    [320, 568],
+    [390, 844],
+    [579, 780],
+    [580, 780],
+    [581, 780],
+    [719, 860],
+    [720, 860],
+    [721, 860],
+    [759, 882],
+    [760, 882],
+    [761, 882],
+    [844, 390],
+    [1024, 768],
+    [1280, 800],
+    [1440, 900],
+  ] as const
+  const resize = async (width: number, height: number) => {
+    await p.setViewportSize({ width, height })
+    // Let the timeline resize observer update the camera before checking layout.
+    await p.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
+  }
+  await enter(p)
+  await button(p, 'Open sky map').click()
+  await button(p, 'Inspect flight').click()
+  await button(p, 'Jump to thermal peak').click()
+  await button(p, 'Illumination').click()
+  await button(p, 'Try 1 kg fireball').click()
+  await expect(p.getByTestId('flash-power')).toHaveText('11.44 MW')
+  await button(p, 'Close panel').click()
+  const utc = await label(p, 'Flight time').getAttribute('aria-valuetext')
+  for (const [w, h] of sizes) {
+    await resize(w, h)
+    await insideViewport(
+      p.locator('.workspace .bar,.sheet,.model,.hud header .tools,.workspace .plot-head'),
+    )
+    await expect(label(p, 'Flight time')).toHaveAttribute('aria-valuetext', utc!)
+    await expect(p.locator('.graph text').first()).toHaveCSS(
+      'font-size',
+      w <= 760 || h <= 600 ? '11px' : '12px',
+    )
+  }
+  await p.keyboard.press('o')
+  await expect(button(p, 'Play recovery')).toBeVisible()
+  for (const [w, h] of sizes) {
+    await resize(w, h)
+    await insideViewport(
+      p.locator('.ui-study .ui-deck, .study-transport, .ui-study .ui-deck button'),
+    )
+    await expect(p.locator('.study-heading .ui-heading')).toHaveCSS(
+      'font-size',
+      w <= 760 || h <= 600 ? '16px' : '18px',
+    )
+  }
+  await p.keyboard.press('o')
+  await button(p, 'After flight').click()
+  await button(p, 'Simulate persistent train').click()
+  await expect(button(p, 'Play train')).toBeVisible()
+  for (const [w, h] of sizes) {
+    await resize(w, h)
+    await insideViewport(
+      p.locator('.ui-study .ui-deck, .study-transport, .ui-study .ui-deck button'),
+    )
+  }
+  expect(await p.pageErrors()).toEqual([])
+})

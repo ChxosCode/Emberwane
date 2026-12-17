@@ -1,0 +1,70 @@
+/* Interface roles only. Scientific series, emission and plotted values
+   retain their own domain palettes. */
+:root {
+  --font-ui: 'Outfit Variable', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --background: #030612;
+  --panel: #101521;
+  --control: #1c2331;
+  --text: #f9f9fb;
+  --secondary: #c0cadb;
+  --muted: #aeb9cf;
+  --action: #ffa349;
+  --action-hover: #ffb766;
+  --action-ink: #211307;
+  --mint: #89ebdc;
+  --focus-cue: color-mix(in srgb, currentColor 65%, transparent);
+  --error: #ffb496;
+  --line: #ffffff24;
+  --line-strong: #ffffff3d;
+  --rest: #ffffff0a;
+  --hover: #ffffff14;
+  --selected: #89ebdc1a;
+  --selection-line: #89ebdc61;
+  --radius-control: 8px;
+  --radius-panel: 16px;
+  --radius-dialog: 20px;
+  --shadow-panel: 0 6px 24px #01040c52;
+  --size-value: 26px;
+  --size-title: 18px;
+  --size-section: 15px;
+  --size-body: 14px;
+  --size-note: 13px;
+  --size-axis: 12px;
+  --size-dense: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --panel-pad: var(--space-4);
+  --control-height: 36px;
+  --target: 44px;
+  --press-time: 80ms;
+  --state-time: 140ms;
+  --drawer-time: 180ms;
+  --dialog-time: 200ms;
+}
+@media (max-width: 760px), (max-height: 600px) {
+  :root {
+    --size-value: 22px;
+    --size-title: 16px;
+    --size-section: 14px;
+    --size-body: 13px;
+    --size-note: 12px;
+    --size-axis: 11px;
+    --size-dense: 11px;
+    --panel-pad: var(--space-3);
+    --control-height: 34px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --press-time: 0ms;
+    --state-time: 0ms;
+    --drawer-time: 0ms;
+    --dialog-time: 0ms;
+  }
+}

@@ -1,0 +1,72 @@
+[
+  {
+    "utc": "2026-12-14T08:00:00Z",
+    "site": {
+      "latitudeDeg": 41.8781,
+      "longitudeDeg": -87.6298,
+      "elevationM": 180
+    },
+    "jdUtc": 2461388.8333333335,
+    "gastDeg": 203.011509713,
+    "solarLongitudeJ2000Deg": 261.958999793,
+    "solarLongitudeApparentDeg": 262.332417884,
+    "azimuthDeg": 195.576332179,
+    "altitudeDeg": 80.767486546
+  },
+  {
+    "utc": "2000-01-01T12:00:00Z",
+    "site": {
+      "latitudeDeg": 51.4779,
+      "longitudeDeg": 0,
+      "elevationM": 46
+    },
+    "jdUtc": 2451545.0,
+    "gastDeg": 280.457072361,
+    "solarLongitudeJ2000Deg": 280.378580437,
+    "solarLongitudeApparentDeg": 280.368921097,
+    "azimuthDeg": 350.306884984,
+    "altitudeDeg": -4.915703781
+  },
+  {
+    "utc": "2024-06-21T00:00:00Z",
+    "site": {
+      "latitudeDeg": -33.8688,
+      "longitudeDeg": 151.2093,
+      "elevationM": 58
+    },
+    "jdUtc": 2460482.5,
+    "gastDeg": 269.68305385,
+    "solarLongitudeJ2000Deg": 89.789969505,
+    "solarLongitudeApparentDeg": 90.125210541,
+    "azimuthDeg": 41.483997634,
+    "altitudeDeg": 7.503786457
+  },
+  {
+    "utc": "2026-03-20T22:00:00Z",
+    "site": {
+      "latitudeDeg": 0,
+      "longitudeDeg": 179.9,
+      "elevationM": 0
+    },
+    "jdUtc": 2461120.4166666665,
+    "gastDeg": 148.446424769,
+    "solarLongitudeJ2000Deg": 359.937350191,
+    "solarLongitudeApparentDeg": 0.299582878,
+    "azimuthDeg": 42.151728797,
+    "altitudeDeg": -42.811808103
+  },
+  {
+    "utc": "2026-03-21T00:00:00Z",
+    "site": {
+      "latitudeDeg": 0,
+      "longitudeDeg": 179.9,
+      "elevationM": 0
+    },
+    "jdUtc": 2461120.5,
+    "gastDeg": 178.528559968,
+    "solarLongitudeJ2000Deg": 0.020165624,
+    "solarLongitudeApparentDeg": 0.382399383,
+    "azimuthDeg": 54.647705305,
+    "altitudeDeg": -19.95555182
+  }
+]

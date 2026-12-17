@@ -1,0 +1,318 @@
+import { expect, it, vi } from 'vitest'
+import { LandscapeAllocationError, type LandscapeAssets } from '../renderer/skyAssets'
+import { landscapes } from '../landscapes/registry'
+import { clearHorizon } from './terrain'
+import { initialView } from './view'
+import { landscapeView } from './landscape'
+import { createLandscapeController } from './useLandscape'
+import { Playback } from './playback'
+
+const valley = 'mountain-valley'
+const prairie = 'open-prairie'
+function setup(maxTextureSize = 8192, reducedMotion = () => false) {
+  const loads: {
+    signal: AbortSignal
+    width: number
+    mask: HTMLImageElement
+    finish: () => void
+    fail: () => void
+    close: ReturnType<typeof vi.fn>
+  }[] = []
+  const hold = vi.fn()
+  let installed: HTMLImageElement | undefined
+  const apply = vi.fn((assets: LandscapeAssets) => {
+    installed = assets.mask
+  })
+  const mask = vi.fn(() => clearHorizon)
+  const controller = createLandscapeController(
+    {
+      view: { ...initialView },
+      reducedMotion,
+      terrain: () => clearHorizon,
+      maskImage: () => installed,
+      meteor: () => null,
+      hold,
+      apply,
+      aim: vi.fn(),
+      maxSize: () => maxTextureSize,
+    },
+    (id, signal, source, retained) =>
+      new Promise<LandscapeAssets>((resolve, reject) => {
+        const image = { close: vi.fn() } as unknown as ImageBitmap
+        const mask = retained ?? ({} as HTMLImageElement)
+        loads.push({
+          signal,
+          mask,
+          width: source![1],
+          finish: () => resolve({ id, image, mask }),
+          fail: () => reject(new Error('Download')),
+          close: vi.mocked(image.close),
+        })
+      }),
+    mask,
+  )
+  return { controller, loads, hold, apply, mask }
+}
+
+it('keeps a session breeze behind the prairie and system preferences without a reload', async () => {
+  let reduced = false
+  const { controller, loads, mask, apply, hold } = setup(8192, () => reduced)
+  expect(controller.id).toBe(prairie)
+  expect(controller.grassMotion).toBe(false)
+  controller.setGrassMotion(true)
+  expect(controller.grassMotion).toBe(true)
+  reduced = true
+  expect(controller.grassMotion).toBe(false)
+  reduced = false
+  expect(controller.grassMotion).toBe(true)
+  expect(loads).toHaveLength(0)
+  expect(mask).not.toHaveBeenCalled()
+  expect(apply).not.toHaveBeenCalled()
+  expect(hold).not.toHaveBeenCalled()
+  controller.switchTo(valley)
+  loads[0]!.finish()
+  await Promise.resolve()
+  expect(controller.grassMotion).toBe(false)
+  controller.switchTo(prairie)
+  loads[1]!.finish()
+  await Promise.resolve()
+  expect(controller.grassMotion).toBe(true)
+  expect(setup().controller.grassMotion).toBe(false)
+})
+
+it('publishes one coherent selection after rapid changes and releases abandoned images', async () => {
+  const { controller, loads, hold, apply } = setup()
+  const start = vi.fn()
+  controller.navigate(valley, start)
+  controller.switchTo(prairie)
+  expect(loads[0]!.signal.aborted).toBe(true)
+  controller.switchTo(valley)
+  loads[0]!.finish()
+  await Promise.resolve()
+  expect(controller.id).toBe(prairie)
+  expect(controller.pending).toBe(valley)
+  expect(apply).not.toHaveBeenCalled()
+  expect(start).not.toHaveBeenCalled()
+  expect(loads[0]!.close).toHaveBeenCalledOnce()
+  loads[1]!.finish()
+  await Promise.resolve()
+  expect(controller.id).toBe(valley)
+  expect(controller.pending).toBeNull()
+  expect(hold.mock.calls).toEqual([[true], [false], [true], [false]])
+  expect(loads[1]!.close).not.toHaveBeenCalled()
+  expect(apply).toHaveBeenCalledOnce()
+  controller.switchTo(valley, start)
+  expect(start).toHaveBeenCalledOnce()
+  expect(loads).toHaveLength(2)
+})
+
+it('changes the displayed tier without holding time or publishing fresh observer terrain', async () => {
+  const { controller, loads, apply, mask, hold } = setup()
+  controller.switchTo(valley)
+  loads[0]!.finish()
+  await Promise.resolve()
+  expect(controller.activeQuality).toBe('high')
+  hold.mockClear()
+  controller.setQuality('compact')
+  expect(controller.qualityChange).toBe(true)
+  expect(controller.quality).toBe('compact')
+  expect(controller.activeQuality).toBe('high')
+  expect(loads[1]!.width).toBe(4096)
+  expect(loads[1]!.mask).toBe(loads[0]!.mask)
+  loads[1]!.finish()
+  await Promise.resolve()
+  expect(apply).toHaveBeenLastCalledWith(expect.objectContaining({ id: valley }), undefined)
+  expect(controller.qualityChange).toBe(false)
+  expect(controller.activeQuality).toBe('compact')
+  expect(hold).not.toHaveBeenCalled()
+  expect(mask).toHaveBeenCalledOnce()
+  controller.switchTo(prairie)
+  loads[2]!.finish()
+  await Promise.resolve()
+  expect(controller.quality).toBe('compact')
+  expect(controller.activeQuality).toBe('compact')
+  controller.switchTo(valley)
+  expect(loads[3]!.width).toBe(4096)
+  expect(loads[3]!.mask).not.toBe(loads[0]!.mask)
+  controller.cancel()
+})
+
+it('retains the applied preference on failed or superseded upgrades, including during navigation', async () => {
+  const { controller, loads, hold, apply } = setup()
+  controller.setQuality('compact')
+  controller.switchTo(valley)
+  loads[0]!.finish()
+  await Promise.resolve()
+  hold.mockClear()
+  controller.setQuality('high')
+  loads[1]!.fail()
+  await Promise.resolve()
+  expect(controller.failure).toBe(valley)
+  expect(controller.quality).toBe('compact')
+  expect(controller.qualityChange).toBe(true)
+  controller.retry()
+  expect(controller.quality).toBe('high')
+  controller.setQuality('compact')
+  expect(loads[2]!.signal.aborted).toBe(true)
+  loads[2]!.finish()
+  await Promise.resolve()
+  expect(loads[2]!.close).toHaveBeenCalledOnce()
+  expect(controller.pending).toBeNull()
+  expect(controller.failure).toBeNull()
+  expect(hold).not.toHaveBeenCalled()
+  expect(apply).toHaveBeenCalledOnce()
+  controller.setQuality('high')
+  controller.navigate(prairie, vi.fn())
+  expect(loads[3]!.signal.aborted).toBe(true)
+  expect(controller.qualityChange).toBe(false)
+  loads[4]!.finish()
+  await Promise.resolve()
+  expect(controller.quality).toBe('compact')
+  expect(hold.mock.calls).toEqual([[true], [false]])
+})
+
+function outOfMemory(): never {
+  throw new LandscapeAllocationError()
+}
+
+it('falls back once on allocation failure, keeping the validated mask and original request', async () => {
+  const { controller, loads, hold, apply, mask } = setup()
+  const ready = vi.fn()
+  apply.mockImplementationOnce(outOfMemory)
+  controller.switchTo(valley, ready)
+  loads[0]!.finish()
+  await Promise.resolve()
+  expect(controller.pending).toBe(valley)
+  expect(controller.id).toBe(prairie)
+  expect(loads[0]!.close).toHaveBeenCalledOnce()
+  expect(loads[1]!.width).toBe(4096)
+  expect(loads[1]!.mask).toBe(loads[0]!.mask)
+  expect(hold.mock.calls).toEqual([[true]])
+  expect(ready).not.toHaveBeenCalled()
+  loads[1]!.finish()
+  await Promise.resolve()
+  expect(ready).toHaveBeenCalledOnce()
+  expect(mask).toHaveBeenCalledOnce()
+  expect(controller.id).toBe(valley)
+  expect(controller.quality).toBe('auto')
+  expect(controller.activeQuality).toBe('compact')
+  expect(controller.fallback).toBe(true)
+  apply.mockImplementationOnce(outOfMemory)
+  controller.setQuality('high')
+  loads[2]!.finish()
+  await Promise.resolve()
+  expect(loads[2]!.close).toHaveBeenCalledOnce()
+  expect(loads).toHaveLength(3)
+  expect(controller.activeQuality).toBe('compact')
+  expect(controller.fallback).toBe(true)
+  expect(hold.mock.calls).toEqual([[true], [false]])
+  controller.setQuality('compact')
+  expect(controller.fallback).toBe(false)
+})
+
+it('does not retry the smaller texture when allocation fails twice', async () => {
+  const { controller, loads, hold, apply } = setup()
+  apply.mockImplementation(outOfMemory)
+  controller.switchTo(valley)
+  loads[0]!.finish()
+  await Promise.resolve()
+  loads[1]!.finish()
+  await Promise.resolve()
+  expect(loads).toHaveLength(2)
+  expect(loads[1]!.close).toHaveBeenCalledOnce()
+  expect(controller.failure).toBe(valley)
+  expect(controller.id).toBe(prairie)
+  expect(controller.fallback).toBe(false)
+  expect(hold.mock.calls).toEqual([[true], [false]])
+})
+
+it('cancels a compact fallback when a fresh valley selection supersedes navigation', async () => {
+  const { controller, loads, apply, hold } = setup()
+  apply.mockImplementationOnce(outOfMemory)
+  const ready = vi.fn()
+  controller.navigate(valley, ready)
+  loads[0]!.finish()
+  await Promise.resolve()
+  controller.switchTo(valley)
+  expect(loads[1]!.signal.aborted).toBe(true)
+  loads[1]!.finish()
+  loads[2]!.finish()
+  await Promise.resolve()
+  expect(loads[1]!.close).toHaveBeenCalledOnce()
+  expect(ready).not.toHaveBeenCalled()
+  expect(controller.id).toBe(valley)
+  expect(controller.activeQuality).toBe('high')
+  expect(controller.fallback).toBe(false)
+  expect(hold.mock.calls).toEqual([[true], [false]])
+})
+
+it('preserves the requested tier on a limited device, without attempting an impossible upload', async () => {
+  const { controller, loads, hold } = setup(4096)
+  controller.switchTo(valley)
+  expect(loads[0]!.width).toBe(4096)
+  loads[0]!.finish()
+  await Promise.resolve()
+  controller.setQuality('high')
+  expect(controller.quality).toBe('high')
+  expect(controller.activeQuality).toBe('compact')
+  expect(controller.fallback).toBe(true)
+  expect(loads).toHaveLength(1)
+  expect(hold.mock.calls).toEqual([[true], [false]])
+})
+
+it.each(['mask', 'upload'])(
+  'keeps the current landscape and delays setup until a successful retry after %s failure',
+  async (step) => {
+    const { controller, loads, mask, apply, hold } = setup()
+    const setupMap = vi.fn()
+    const failing = step === 'mask' ? mask : apply
+    failing.mockImplementationOnce(() => {
+      throw new Error(step)
+    })
+    controller.switchTo(valley, setupMap)
+    loads[0]!.finish()
+    await Promise.resolve()
+    expect(loads[0]!.close).toHaveBeenCalledOnce()
+    expect(controller.failure).toBe(valley)
+    expect(controller.id).toBe(prairie)
+    expect(hold).toHaveBeenLastCalledWith(false)
+    expect(setupMap).not.toHaveBeenCalled()
+    controller.retry()
+    loads[1]!.finish()
+    await Promise.resolve()
+    expect(controller.id).toBe(valley)
+    expect(mask).toHaveBeenLastCalledWith({}, landscapes[valley].projection, 0)
+    expect(setupMap).toHaveBeenCalledOnce()
+    expect(controller.failure).toBeNull()
+  },
+)
+it('does not install or retry an interrupted navigation once dismissed', async () => {
+  const { controller, loads, apply } = setup()
+  const next = vi.fn()
+  controller.navigate(valley, next)
+  controller.interrupt()
+  expect(controller.failure).toBe(valley)
+  controller.cancel()
+  loads[0]!.finish()
+  await Promise.resolve()
+  controller.retry()
+  expect(loads).toHaveLength(1)
+  expect(next).not.toHaveBeenCalled()
+  expect(apply).not.toHaveBeenCalled()
+})
+it('keeps the displayed frame across overlapping landscape and numerical holds', () => {
+  const clock = new Playback(0)
+  clock.setTransport(true, 5, 0)
+  clock.present(1.125)
+  clock.hold('landscape', 250)
+  clock.hold('numerical', 260)
+  clock.release('landscape', 630)
+  expect(clock.seconds(740)).toBe(1.125)
+  clock.release('numerical', 740)
+  expect(clock.seconds(840)).toBeCloseTo(1.625)
+})
+it('uses the requested landscape only for explicit ground framing', () => {
+  const source = { azimuthDeg: 350, altitudeDeg: 40 }
+  expect(landscapeView(source, prairie)).toEqual(landscapeView(source))
+  expect(landscapeView(source, valley)).toEqual({ azimuth: 170, altitude: 4, fov: 36 })
+})

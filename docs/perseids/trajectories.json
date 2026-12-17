@@ -1,0 +1,144 @@
+{
+  "shower": "PER",
+  "years": ["2022"],
+  "sources": [
+    {
+      "file": "traj_summary_monthly_202208.txt",
+      "sha256": "55f3f766dd739059d9fbe83fe681880b6dd501a952fc00f21b5c03e65415f395",
+      "url": "https://globalmeteornetwork.org/data/traj_summary_data/monthly/traj_summary_monthly_202208.txt"
+    }
+  ],
+  "columns": "https://globalmeteornetwork.org/data/media/GMN_orbit_data_columns.pdf",
+  "credit": "Global Meteor Network, CC BY 4.0, filtered and summarized by Emberwane",
+  "candidates": 14357,
+  "accepted": 12910,
+  "rejected": 1447,
+  "rejectedByReason": {
+    "malformed": 0,
+    "fieldOfView": 79,
+    "convergence": 1336,
+    "physical": 32
+  },
+  "acceptedByYear": {
+    "2022": 12910
+  },
+  "overall": {
+    "count": 12910,
+    "beginAtOrAbove120Km": 245,
+    "peakAtOrAbove120Km": 0,
+    "median": {
+      "magnitude": -1.14,
+      "beginKm": 109.4294,
+      "peakKm": 99.66015,
+      "endKm": 94.66165,
+      "heightFraction": 0.673144,
+      "durationS": 0.36,
+      "angleDeg": 47.96007,
+      "initialKmS": 59.998225,
+      "geocentricKmS": 58.81527
+    },
+    "p10": {
+      "magnitude": -2.87,
+      "beginKm": 106.57384,
+      "peakKm": 92.35105,
+      "endKm": 87.49686,
+      "heightFraction": 0.418627,
+      "durationS": 0.24,
+      "angleDeg": 29.197178,
+      "initialKmS": 58.362749,
+      "geocentricKmS": 57.160922
+    },
+    "p90": {
+      "magnitude": 0.22,
+      "beginKm": 113.74451,
+      "peakKm": 104.7415,
+      "endKm": 99.33429,
+      "heightFraction": 0.858402,
+      "durationS": 0.68,
+      "angleDeg": 63.663427,
+      "initialKmS": 61.400232,
+      "geocentricKmS": 60.244894
+    }
+  },
+  "byMagnitude": [
+    {
+      "fromInclusive": null,
+      "toExclusive": -2,
+      "count": 3247,
+      "beginAtOrAbove120Km": 221,
+      "peakAtOrAbove120Km": 0,
+      "median": {
+        "magnitude": -2.68,
+        "beginKm": 110.8533,
+        "peakKm": 94.0696,
+        "endKm": 89.1903,
+        "heightFraction": 0.775834,
+        "durationS": 0.53,
+        "angleDeg": 50.82081,
+        "initialKmS": 60.35462,
+        "geocentricKmS": 59.18862
+      }
+    },
+    {
+      "fromInclusive": -2,
+      "toExclusive": 0,
+      "count": 7767,
+      "beginAtOrAbove120Km": 23,
+      "peakAtOrAbove120Km": 0,
+      "median": {
+        "magnitude": -0.98,
+        "beginKm": 109.1558,
+        "peakKm": 100.2086,
+        "endKm": 95.2516,
+        "heightFraction": 0.654255,
+        "durationS": 0.34,
+        "angleDeg": 47.97985,
+        "initialKmS": 59.89407,
+        "geocentricKmS": 58.70852
+      }
+    },
+    {
+      "fromInclusive": 0,
+      "toExclusive": 2,
+      "count": 1876,
+      "beginAtOrAbove120Km": 1,
+      "peakAtOrAbove120Km": 0,
+      "median": {
+        "magnitude": 0.39,
+        "beginKm": 109.03305,
+        "peakKm": 103.44245,
+        "endKm": 98.60215,
+        "heightFraction": 0.54894,
+        "durationS": 0.265,
+        "angleDeg": 43.635815,
+        "initialKmS": 59.446565,
+        "geocentricKmS": 58.25076
+      }
+    },
+    {
+      "fromInclusive": 2,
+      "toExclusive": 4,
+      "count": 20,
+      "beginAtOrAbove120Km": 0,
+      "peakAtOrAbove120Km": 0,
+      "median": {
+        "magnitude": 2.265,
+        "beginKm": 110.68675,
+        "peakKm": 106.75245,
+        "endKm": 101.79015,
+        "heightFraction": 0.412889,
+        "durationS": 0.285,
+        "angleDeg": 33.163715,
+        "initialKmS": 58.523285,
+        "geocentricKmS": 57.28976
+      }
+    },
+    {
+      "fromInclusive": 4,
+      "toExclusive": null,
+      "count": 0,
+      "beginAtOrAbove120Km": 0,
+      "peakAtOrAbove120Km": 0
+    }
+  ]
+}

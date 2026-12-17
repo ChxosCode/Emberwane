@@ -1,0 +1,602 @@
+<script setup lang="ts">
+import { useFeedback, useProtection } from '../observer/workProtection'
+
+import { decimal, standalone } from '../observer/measurements'
+import { computed, ref, watch } from 'vue'
+import { Copy, Crosshair, Eye, RotateCcw, LocateFixed, Orbit } from '@lucide/vue'
+import type { Horizontal } from '../astronomy/frames'
+import type { View } from '../observer/view'
+import { viewDirection } from '../observer/flashPlot'
+import type { FlightInspection } from '../observer/useFlightInspection'
+import {
+  oppositeDirection,
+  suggestedStars,
+  type Recovery,
+  type RecoverySlot,
+  type RecoveryTab,
+} from '../observer/useRecovery'
+import { ageLabel, eyeValue, signed, targetCrossing } from '../observer/recoveryPlot'
+import { perceptionProbability } from '../simulation/visibility/perception'
+import type { Terrain } from '../observer/terrain'
+import RecoveryReadings from './RecoveryReadings.vue'
+
+const props = defineProps<{
+  inspection: FlightInspection
+  study: Recovery
+  view: View
+  terrain: Terrain
+}>()
+const emit = defineEmits<{ switch: [slot: RecoverySlot]; seek: [ms: number]; reset: [] }>()
+const s = props.study
+const settings = computed(() => s.settings)
+const history = computed(() => s.history!)
+const v = computed(() => s.state!)
+const tabs: Record<RecoveryTab, string> = {
+  gaze: 'Gaze',
+  response: 'Recovery',
+  target: 'Stars',
+  readings: 'Data',
+}
+const modes = { reference: 'Reference', adaptation: 'Adaptation', diagnostic: 'Diagnostic' }
+const { ask } = useProtection()
+const { feedback, notify, clearFeedback } = useFeedback()
+watch(() => [s.slot, s.tab], clearFeedback, { flush: 'sync' })
+function copy() {
+  const to = s.other
+  const from = s.slot
+  ask(
+    s.overwrites,
+    {
+      title: 'Replace observer ' + to + '?',
+      detail:
+        'Copy observer ' +
+        from +
+        '’s gaze and response settings over ' +
+        to +
+        '. The target stays the same.',
+      action: 'Replace observer ' + to,
+    },
+    () => {
+      s.copy()
+      notify('Copied observer ' + from + ' to ' + to)
+    },
+  )
+}
+function resetStudy() {
+  ask(
+    s.edited,
+    {
+      title: 'Reset this study?',
+      detail:
+        'Reset both observers, their gaze, the target and the timeline to the original study at the flight peak.',
+      action: 'Reset study',
+    },
+    () => {
+      emit('reset')
+      notify('Study reset at the flight peak')
+    },
+  )
+}
+const slots = ['A', 'B'] as const
+const parameters = [
+  ['initialMag', 'Initial loss', 0, 5, 0.05, ' mag', 1],
+  ['strength', 'Response', 0, 3, 0.05, '×', 1],
+  ['fastS', 'Fast decay', 0.1, 5, 0.1, ' s', 1],
+  ['slowS', 'Slow decay', 5, 120, 1, ' s', 1],
+  ['slowShare', 'Slow fraction', 0, 100, 1, '%', 100],
+] as const
+function number(e: Event) {
+  return (e.target as HTMLInputElement).valueAsNumber
+}
+function gaze(direction: Horizontal) {
+  s.edit({ gaze: direction })
+}
+const initial = {
+  dark: 'Fully adapted',
+  partial: 'Partial',
+  bright: 'Recent light',
+  custom: 'Custom',
+}
+const start = computed(
+  () => ({ 0: 'dark', 1: 'partial', 3: 'bright' })[settings.value.initialMag] ?? 'custom',
+)
+function preset(e: Event) {
+  const k = (e.target as HTMLSelectElement).value
+  s.edit({ initialMag: k === 'dark' ? 0 : k === 'partial' ? 1 : k === 'bright' ? 3 : 1.5 })
+}
+const target = computed(() => s.readings?.target)
+const hip = ref('')
+const error = ref(false)
+watch(
+  () => s.target,
+  ({ hip: id }) => {
+    hip.value = id ? String(id) : ''
+    error.value = false
+  },
+  { immediate: true },
+)
+function selectStar(id: number | null) {
+  error.value = !s.setTarget(id)
+  if (!error.value) {
+    hip.value = id ? String(id) : ''
+    s.metric = 'margin'
+    s.showTarget = true
+  }
+}
+const crossing = computed(() => targetCrossing(props.inspection, s, props.terrain))
+const chance = computed(() => perceptionProbability(v.value.effectiveLimitMag - s.nextMag))
+const glareRange = computed(() => v.value.separationDeg !== null && v.value.separationDeg < 1)
+function resetWithFeedback() {
+  s.reset()
+  notify('Reset observer ' + s.slot)
+}
+</script>
+<template>
+  <div class="eye-controls">
+    <div class="slots study-heading">
+      <strong class="ui-heading"><Eye />Observer</strong>
+      <div class="pair ui-segments" role="group" aria-label="Observer comparison">
+        <button
+          v-for="key in slots"
+          :key="key"
+          :aria-label="'Observer ' + key"
+          :aria-pressed="s.slot === key"
+          @click="emit('switch', key)"
+        >
+          {{ key }}
+        </button>
+      </div>
+      <slot />
+    </div>
+    <div class="modes ui-segments" role="group" aria-label="Observer mode">
+      <button
+        v-for="(title, key) in modes"
+        :key="key"
+        :aria-pressed="settings.mode === key"
+        @click="s.edit({ mode: key })"
+      >
+        {{ title }}
+      </button>
+    </div>
+    <p v-if="s.settings.mode === 'reference'">
+      Original display. Estimates include physical sky contrast only.
+    </p>
+    <p v-else-if="settings.mode === 'diagnostic'" class="warn">
+      3× sensitivity loss on screen. Readings keep the modeled values.
+    </p>
+    <p v-else>Experimental sensitivity and glare · One flight</p>
+    <div class="tabs ui-segments" role="group" aria-label="Observer tools">
+      <button
+        v-for="(title, key) in tabs"
+        :key="key"
+        :aria-pressed="s.tab === key"
+        @click="s.tab = key"
+      >
+        {{ title }}
+      </button>
+    </div>
+    <template v-if="s.tab === 'gaze'">
+      <div class="heading">
+        <strong>Fixed gaze</strong
+        ><span
+          >{{ settings.gaze.azimuthDeg.toFixed(1) }}° AZ ·
+          {{ settings.gaze.altitudeDeg.toFixed(1) }}° ALT</span
+        >
+      </div>
+      <div class="row group">
+        <button @click="gaze(s.face)">Face meteor</button>
+        <button @click="gaze(oppositeDirection(s.face))">Look away</button>
+      </div>
+      <div class="row group">
+        <button aria-label="Use camera direction" @click="gaze(viewDirection(view))">
+          <Crosshair />Use camera
+        </button>
+        <button aria-label="Center gaze" @click="s.aim(settings.gaze)">
+          <LocateFixed />Center gaze
+        </button>
+      </div>
+      <label
+        v-for="[key, name, max] in [
+          ['azimuthDeg', 'Gaze azimuth', 359.9],
+          ['altitudeDeg', 'Gaze elevation', 90],
+        ] as const"
+        :key="key"
+        class="slider"
+      >
+        {{ name }}
+        <input
+          type="range"
+          :aria-label="name"
+          min="0"
+          :max="max"
+          step=".1"
+          :value="settings.gaze[key]"
+          :style="{ '--level': (100 * settings.gaze[key]) / max + '%' }"
+          @input="gaze({ ...settings.gaze, [key]: number($event) })"
+        />
+        <b class="ui-number">{{ settings.gaze[key].toFixed(1) }}°</b>
+      </label>
+      <p>Moving the camera leaves gaze fixed. A gaze edit recalculates the whole flight.</p>
+      <div class="heading rule">
+        <strong>At the eye</strong
+        ><span>{{
+          v.separationDeg === null ? 'No beam' : v.separationDeg.toFixed(1) + '° from gaze'
+        }}</span>
+      </div>
+      <dl class="ui-readings">
+        <dt>Direct</dt>
+        <dd data-testid="eye-direct">{{ eyeValue(v.directLux * 1e6) }} µlx</dd>
+        <dt>Scattered</dt>
+        <dd>{{ eyeValue(v.scatteredLux * 1e6) }} µlx</dd>
+        <dt>Total exposure</dt>
+        <dd data-testid="eye-dose">
+          {{ standalone(v.exposureLuxS * 1e6, 'µlx·s', { significantDigits: 4 }) }}
+        </dd>
+        <dt>Glare veil</dt>
+        <dd>{{ eyeValue(v.glareCdM2 * 1e6) }} µcd/m²</dd>
+      </dl>
+      <label class="check"><input type="checkbox" v-model="s.showGaze" />Show gaze field</label>
+      <div class="row group">
+        <button
+          aria-label="Jump to maximum exposure"
+          :disabled="!inspection.thermal?.light.peak"
+          @click="emit('seek', history.peakExposureMs)"
+        >
+          Peak illuminance
+        </button>
+        <button
+          aria-label="Jump to maximum sensitivity loss"
+          :disabled="!history.peakDeficitMag"
+          @click="emit('seek', history.peakDeficitMs)"
+        >
+          Peak loss
+        </button>
+      </div>
+    </template>
+    <template v-else-if="s.tab === 'response'">
+      <template v-if="settings.mode === 'reference'">
+        <p>Reference has no delayed loss or eye glare. Select Adaptation to edit the response.</p>
+      </template>
+      <template v-else>
+        <label class="heading"
+          >Starting state
+          <select aria-label="Starting state" :value="start" @change="preset">
+            <option v-for="(title, key) in initial" :key="key" :value="key">{{ title }}</option>
+          </select>
+        </label>
+        <label
+          v-for="[key, title, min, max, step, unit, scale] in parameters"
+          :key="key"
+          class="slider"
+        >
+          {{ title }}
+          <input
+            type="range"
+            :aria-label="title"
+            :min="min"
+            :max="max"
+            :step="step"
+            :value="settings[key] * scale"
+            :style="{ '--level': (100 * (settings[key] * scale - min)) / (max - min) + '%' }"
+            @input="s.edit({ [key]: number($event) / scale })"
+          />
+          <b class="ui-number">{{ Number((settings[key] * scale).toFixed(2)) }}{{ unit }}</b>
+        </label>
+        <label class="check"
+          ><input
+            type="checkbox"
+            aria-label="Eye glare"
+            :checked="settings.glare"
+            @change="s.edit({ glare: !settings.glare })"
+          />Eye glare</label
+        >
+        <p>
+          {{ glareRange && settings.glare ? 'Within 1°, glare is capped. ' : '' }}Starting loss is
+          assumed at entry. Decay times and strength are illustrative.
+        </p>
+      </template>
+      <div class="heading rule">
+        <strong>Peak sensitivity loss</strong
+        ><span>{{ eyeValue(history.peakDeficitMag) }} mag</span>
+      </div>
+      <button
+        aria-label="Jump to observer recovery"
+        :disabled="history.recoveredMs === null"
+        @click="emit('seek', history.recoveredMs!)"
+      >
+        Within 0.05 mag
+        {{
+          history.recoveredMs === null
+            ? 'throughout'
+            : ageLabel(history.recoveredMs - history.endMs)
+        }}
+      </button>
+    </template>
+    <template v-else-if="s.tab === 'target'">
+      <div class="heading">
+        <strong>Test star</strong>
+        <button :aria-pressed="s.target.hip === null" @click="selectStar(null)">
+          Custom at gaze
+        </button>
+      </div>
+      <div class="row group">
+        <button
+          v-for="id in suggestedStars"
+          :key="id"
+          :aria-pressed="s.target.hip === id"
+          @click="selectStar(id)"
+        >
+          HIP {{ id }}
+        </button>
+      </div>
+      <form class="row search" @submit.prevent="selectStar(Number(hip))">
+        <label for="recovery-hip">Catalog ID</label>
+        <input
+          type="number"
+          class="ui-number ui-field"
+          min="1"
+          required
+          id="recovery-hip"
+          v-model="hip"
+          aria-label="Hipparcos ID"
+          placeholder="HIP"
+        />
+        <button>Find star</button>
+      </form>
+      <p v-if="error" role="status">
+        No match in the local catalog through V +6.5. Try a suggested HIP number or a custom star.
+      </p>
+      <label v-if="s.target.hip === null" class="slider"
+        >Magnitude V
+        <input
+          type="range"
+          aria-label="Test star magnitude"
+          min="0"
+          max="8"
+          step=".01"
+          :value="s.target.magnitude"
+          :style="{ '--level': (s.target.magnitude / 8) * 100 + '%' }"
+          @input="s.target = { hip: null, magnitude: number($event) }"
+        />
+        <b class="ui-number">{{ s.target.magnitude.toFixed(2) }}</b>
+      </label>
+      <template v-if="target">
+        <div class="heading rule">
+          <strong
+            >{{ target.hip ? 'HIP ' + target.hip : 'Custom star' }} · V
+            {{ decimal(target.magnitude, 2, true) }}</strong
+          ><span>{{
+            target.blocked ? 'Blocked' : target.inField ? 'In field' : 'Outside field'
+          }}</span>
+        </div>
+        <dl class="ui-readings">
+          <dt>From gaze</dt>
+          <dd>{{ target.separationDeg.toFixed(1) }}°</dd>
+          <dt>Baseline margin</dt>
+          <dd>{{ target.blocked ? '—' : signed(target.baselineLimitMag - target.magnitude) }}</dd>
+          <dt>Effective limit</dt>
+          <dd>{{ target.blocked ? '—' : signed(target.effectiveLimitMag) }}</dd>
+          <dt>Margin now</dt>
+          <dd data-testid="target-margin">
+            {{ target.blocked ? '—' : signed(target.marginMag) + ' mag' }}
+          </dd>
+        </dl>
+        <p v-if="target.blocked">
+          The target is below the horizon or behind terrain. Choose a different star or time.
+        </p>
+        <div class="row group">
+          <button :disabled="target.blocked" @click="s.aim(target.direction)">
+            <LocateFixed />Center star
+          </button>
+          <button :aria-pressed="s.showTarget" @click="s.showTarget = !s.showTarget">
+            Mark star
+          </button>
+        </div>
+        <button
+          :disabled="crossing === null"
+          aria-label="Jump to star recovery"
+          @click="emit('seek', crossing!)"
+        >
+          {{
+            crossing === null
+              ? 'No crossing within 10 min'
+              : crossing - history.endMs < 0.01
+                ? 'Above limit at flight end'
+                : 'Above limit ' + ageLabel(crossing - history.endMs)
+          }}
+        </button>
+        <p>
+          Positive margin clears the model threshold. Custom stars are excluded from the catalog
+          count.
+        </p>
+      </template>
+    </template>
+    <template v-else>
+      <RecoveryReadings :study="s" class="mobile-data" />
+      <div class="heading"><strong>Exposure at gaze</strong><span>At cursor</span></div>
+      <dl class="ui-readings">
+        <dt>Ambient</dt>
+        <dd>{{ eyeValue(v.ambientLux * 1e6) }} µlx</dd>
+        <dt>Flash at eye</dt>
+        <dd>{{ eyeValue((v.directLux + v.scatteredLux) * 1e6) }} µlx</dd>
+        <dt>From peak light</dt>
+        <dd>{{ ageLabel(v.utcMs - history.peakExposureMs) }}</dd>
+        <dt>From peak loss</dt>
+        <dd>{{ history.peakDeficitMag ? ageLabel(v.utcMs - history.peakDeficitMs) : '—' }}</dd>
+        <dt>Direct exposure</dt>
+        <dd>{{ eyeValue(v.accumulatedDirectLuxS * 1e6) }} µlx·s</dd>
+        <dt>Sky exposure</dt>
+        <dd>{{ eyeValue(v.accumulatedSkyLuxS * 1e6) }} µlx·s</dd>
+        <dt>Sky flash</dt>
+        <dd>{{ eyeValue(v.scatterCdM2 * 1e6) }} µcd/m²</dd>
+        <dt>Glare veil</dt>
+        <dd>{{ eyeValue(v.glareCdM2 * 1e6) }} µcd/m²</dd>
+      </dl>
+      <div class="heading rule"><strong>What if another meteor appeared?</strong></div>
+      <label class="slider"
+        >Test magnitude<input
+          type="range"
+          aria-label="Hypothetical meteor magnitude"
+          min="-5"
+          max="8"
+          step=".1"
+          v-model.number="s.nextMag"
+          :style="{ '--level': (100 * (s.nextMag + 5)) / 13 + '%' }"
+        /><b class="ui-number">{{ signed(s.nextMag) }}</b></label
+      >
+      <dl class="ui-readings">
+        <dt>Before flash</dt>
+        <dd>{{ (100 * perceptionProbability(v.baselineLimitMag - s.nextMag)).toFixed(2) }}%</dd>
+        <dt>Estimated now</dt>
+        <dd>{{ (100 * chance).toFixed(2) }}%</dd>
+      </dl>
+      <p>
+        Illustrative IMO probability for a test meteor at gaze, using magnitude before extinction.
+        Reference reports stay unchanged.
+      </p>
+    </template>
+    <div class="row group rule">
+      <button
+        aria-label="Reset observer"
+        :title="'Reset observer ' + s.slot"
+        @click="resetWithFeedback"
+      >
+        <RotateCcw />Reset
+      </button>
+      <button
+        aria-label="Copy observer"
+        :aria-description="'From ' + s.slot + ' to ' + s.other"
+        @click="copy"
+      >
+        <Copy />{{ 'To ' + s.other }}
+      </button>
+      <button aria-label="Fit gaze field" @click="view.fov = 108"><Orbit />Wide</button>
+    </div>
+    <button
+      class="ui-danger"
+      title="Reset both observers, target and timeline to the flight peak"
+      @click="resetStudy"
+    >
+      Reset study
+    </button>
+    <p v-if="feedback" class="action-feedback" role="status">{{ feedback }}</p>
+  </div>
+</template>
+<style scoped>
+.eye-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  color: var(--secondary);
+}
+.slots strong,
+.heading,
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.heading {
+  justify-content: space-between;
+}
+.slots strong,
+.slider b {
+  color: var(--mint);
+}
+.slots svg {
+  width: 18px;
+  height: 18px;
+}
+.heading strong {
+  font-size: var(--size-section);
+  font-weight: 500;
+  color: var(--text);
+}
+.slots .pair {
+  width: 96px;
+  margin-left: var(--space-2);
+}
+.group button {
+  flex: 1;
+}
+.eye-controls button {
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+}
+.heading span {
+  font-size: var(--size-note);
+  text-align: right;
+}
+.slider {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) 68px;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--size-body);
+}
+.slider b {
+  text-align: right;
+  font-weight: 500;
+  font-size: var(--size-note);
+}
+.slider input {
+  width: 100%;
+  height: var(--control-height);
+  --accent: var(--mint);
+}
+p {
+  font-size: var(--size-note);
+  line-height: 1.4;
+  color: var(--muted);
+}
+.rule {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
+}
+.warn {
+  color: var(--action-hover);
+}
+p[role='status'] {
+  color: var(--error);
+}
+.check {
+  cursor: pointer;
+  min-height: var(--control-height);
+}
+.check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.search input {
+  min-width: 0;
+  flex: 1;
+}
+@media (max-width: 365px), (max-height: 450px) {
+  .eye-controls button {
+    padding-inline: 3px;
+    font-size: var(--size-note);
+  }
+  .row,
+  .pair {
+    gap: var(--space-1);
+  }
+  .slider {
+    grid-template-columns: 94px minmax(0, 1fr) 62px;
+  }
+}
+@media (pointer: coarse) and (min-height: 601px) {
+  .ui-segments button {
+    min-height: var(--control-height);
+  }
+}
+@media (max-height: 540px) {
+  .eye-controls {
+    gap: var(--space-1);
+  }
+  .heading button,
+  .group button {
+    min-height: calc(var(--control-height) - var(--space-1));
+  }
+}
+</style>

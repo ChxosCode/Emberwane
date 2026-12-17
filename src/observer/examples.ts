@@ -1,0 +1,329 @@
+import { createFlightQuery } from '../simulation/flights/region'
+import { flightObserver } from '../simulation/flights/observer'
+import { assessFlight, environmentAtPeak } from '../simulation/visibility/sightings'
+import { defaultLandscape, type LandscapeId } from '../landscapes/registry'
+import type { Observation } from '../astronomy/observation'
+import type { Entry } from '../simulation/arrivals'
+import { breakupDefaults, type Structure } from '../simulation/fragmentation/settings'
+import {
+  geminidShower,
+  perseidShower,
+  initialChoices,
+  prepareShower,
+  type ShowerDefinition,
+  type ProfileChoice,
+  type StructureChoice,
+} from '../simulation/showers'
+import { defaultConditions, type Conditions } from '../simulation/visibility/environment'
+import type { SavedExperiment } from './experimentHistory'
+import type { ViewedFlight } from './inspectionView'
+import type { SkyModel } from './skyReport'
+import { initialView, type View } from './view'
+import type { AppearanceSettings } from '../simulation/appearance'
+import { ENTRY_SEED } from './entries'
+
+export type ExampleStatus = 'idle' | 'loading' | 'ready' | 'failed'
+
+type Example = {
+  readonly label: string
+  readonly description: string
+  readonly shower: ShowerDefinition
+  readonly seed: number
+  readonly observation: Observation
+  readonly view: Readonly<View>
+  readonly homeView?: Readonly<View>
+  readonly landscapeId: LandscapeId
+  readonly observerAzimuthDeg: number
+  readonly model: SkyModel
+  readonly structure: Structure
+} & (
+  | { readonly action: 'sky' | 'demo' }
+  | { readonly action: 'landscapes'; readonly flightId: string }
+  | {
+      readonly action: 'watch' | 'inspect' | 'fireball' | 'train' | 'split' | 'erosion'
+      readonly target: { readonly id: string; readonly utcMs: number }
+    }
+)
+
+// Examples identify crossings in the normal stream. Peak instants and
+// trajectories always come from the selected model at launch time.
+const chicago = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
+export const exampleView: Readonly<View> = { azimuth: 349, altitude: 45, fov: 72 }
+const winter = {
+  shower: geminidShower,
+  seed: ENTRY_SEED,
+  observation: { epochUtcMs: Date.UTC(2026, 11, 14, 8, 1, 20), site: chicago },
+  view: exampleView,
+  landscapeId: defaultLandscape,
+  observerAzimuthDeg: defaultConditions.azimuthDeg,
+  model: 'empirical',
+  structure: 'intact',
+} as const
+const geminid = {
+  id: 'GEM.1.v1.837294.stream.2z03k8.1.11.0',
+  utcMs: Date.UTC(2026, 11, 14, 8, 1, 26, 533),
+}
+const thermal = {
+  ...winter,
+  model: 'thermal',
+  target: geminid,
+  observation: { epochUtcMs: Date.UTC(2026, 11, 14, 8, 1, 26), site: chicago },
+  homeView: initialView,
+} as const
+const pegasus = {
+  shower: perseidShower,
+  seed: ENTRY_SEED,
+  observation: { epochUtcMs: Date.UTC(2026, 7, 13, 8, 18, 15), site: chicago },
+  view: { azimuth: 180, altitude: 60, fov: 72 },
+  landscapeId: 'open-prairie',
+  observerAzimuthDeg: 180,
+  model: 'empirical',
+  structure: 'intact',
+  target: {
+    id: 'PER.1.v1.837294.stream.2ydbn2.-38.-4.1',
+    utcMs: Date.UTC(2026, 7, 13, 8, 18, 21, 488),
+  },
+} as const
+
+export const examples = {
+  watch: {
+    ...winter,
+    action: 'watch',
+    target: geminid,
+    label: 'Watch Geminids',
+    description: 'December in Chicago · Look near Polaris in 7 seconds.',
+  },
+  watchPerseids: {
+    ...pegasus,
+    action: 'watch',
+    label: 'Watch Perseids',
+    description: 'August in Chicago · Look high in the south in 7 seconds.',
+  },
+  moonlit: {
+    ...winter,
+    action: 'watch',
+    label: 'Moonlit Geminids',
+    description: 'Look below the Moon in 8 seconds. Replay with Moonlight off.',
+    observation: { epochUtcMs: Date.UTC(2024, 11, 14, 8, 6), site: chicago },
+    view: { azimuth: 261, altitude: 40, fov: 42 },
+    observerAzimuthDeg: 265,
+    target: {
+      id: 'GEM.1.v1.837294.stream.2v8wx0.1.10.0',
+      utcMs: Date.UTC(2024, 11, 14, 8, 6, 7, 89),
+    },
+  },
+  sky: {
+    ...winter,
+    action: 'sky',
+    label: 'Explore the night sky',
+    description: 'See Chicago’s winter sky without meteors.',
+  },
+  galaxy: {
+    ...winter,
+    action: 'sky',
+    label: 'View the Milky Way',
+    description: 'See the Galactic center from northern Chile.',
+    observation: {
+      epochUtcMs: Date.UTC(2026, 6, 14),
+      site: { latitudeDeg: -30, longitudeDeg: -70, elevationM: 1800 },
+    },
+    view: { azimuth: 100, altitude: 51, fov: 72 },
+  },
+  demo: {
+    ...winter,
+    action: 'demo',
+    label: 'Fictional demo',
+    description: 'Synthetic stars and frequent meteors.',
+    view: initialView,
+  },
+  inspect: {
+    ...thermal,
+    action: 'inspect',
+    label: 'Inspect a Geminid',
+    description: 'Study a 110.73 mg Geminid at peak brightness.',
+  },
+  inspectPerseid: {
+    ...pegasus,
+    action: 'inspect',
+    label: 'Inspect a Perseid',
+    description: 'Study a 112.20 mg Perseid at peak brightness.',
+  },
+  fireball: {
+    ...thermal,
+    action: 'fireball',
+    label: 'Explore a fireball',
+    description: 'Look away from a 1 kg trial and switch the flash on and off.',
+  },
+  train: {
+    ...thermal,
+    action: 'train',
+    label: 'Follow a persistent train',
+    description: 'Trace the glow one minute after flight.',
+    structure: 'erosion',
+  },
+  landscapes: {
+    ...winter,
+    action: 'landscapes',
+    label: 'Compare landscapes',
+    description: 'Replay one meteor over the prairie and valley.',
+    flightId: 'GEM.1.v1.837294.stream.2z03km.2.7.1',
+    observation: { epochUtcMs: Date.UTC(2026, 11, 14, 8, 3, 45), site: chicago },
+    observerAzimuthDeg: 180,
+    landscapeId: 'open-prairie',
+    homeView: initialView,
+  },
+  split: {
+    ...thermal,
+    action: 'split',
+    label: 'Inspect a split',
+    description: 'Switch from fixed A to tracked B. Eight fragments still move together.',
+  },
+  erosion: {
+    ...thermal,
+    action: 'erosion',
+    label: 'Inspect grain lag',
+    description: 'Switch from fixed A to tracked B. Slower grains still trail the leader.',
+    structure: 'erosion',
+  },
+} as const satisfies Record<string, Example>
+
+export type ExampleId = keyof typeof examples
+
+export function isSkyOnlyExample(id: ExampleId | null) {
+  return id !== null && examples[id].action === 'sky'
+}
+
+// The split is a timed trial on an intact entry. Erosion uses the original
+// continuous-erosion flight at a later stage of grain release.
+export const splitExampleBreakup = Object.freeze({
+  ...breakupDefaults('split'),
+  trigger: 'time',
+  threshold: 1.15,
+} as const)
+export const erosionExampleOffsetMs = 1018
+
+export function exampleObservation(id: Exclude<ExampleId, 'demo'>): Observation {
+  return examples[id].observation
+}
+
+export function exampleHomeView(id: ExampleId): Readonly<View> {
+  const guide: Example = examples[id]
+  return guide.homeView ?? guide.view
+}
+
+export function exampleEntry(entries: readonly Entry[], example: ExampleId = 'watch') {
+  const guide = examples[example]
+  if (!('target' in guide)) return
+  const { id, utcMs } = guide.target
+  return entries.find((e) => e.id === id && e.utcMs === utcMs)
+}
+
+/** One suspended observation for the entire visit, including switches
+ * between examples. The observer rebuilds worker state when resuming. */
+export interface ShowerConfiguration {
+  shower: ShowerDefinition
+  model: SkyModel
+  profile: ProfileChoice
+  structure: StructureChoice
+  seed: number
+  minimumMg: number
+}
+
+export interface ObservationBookmark extends ShowerConfiguration {
+  landscapeId: LandscapeId
+  observation: Observation | null
+  time: number
+  playing: boolean
+  rate: number
+  view: View
+  conditions: Conditions
+  entries: boolean
+  flights: boolean
+  allSky: boolean
+  selected: Entry | null
+  recent: ViewedFlight | null
+  paths: boolean
+  enhanced: boolean
+  spectral: boolean
+  optics: AppearanceSettings['optics']
+  experiment: SavedExperiment | null
+}
+
+export interface ObservationStart {
+  readonly shower: ShowerDefinition
+  readonly observation: Observation
+  readonly seed: number
+  readonly view?: View
+  readonly playing?: boolean
+}
+
+export function newObservation(start: ObservationStart): ObservationBookmark {
+  const shower = prepareShower(start.shower)
+  if (!Number.isSafeInteger(start.seed)) throw new RangeError('Invalid observation seed')
+  return {
+    shower,
+    landscapeId: defaultLandscape,
+    observation: start.observation,
+    time: 0,
+    rate: 1,
+    playing: start.playing ?? true,
+    view: start.view ?? initialView,
+    entries: false,
+    flights: true,
+    model: shower.defaults.model,
+    ...initialChoices(shower),
+    seed: start.seed,
+    minimumMg: shower.defaults.minimumMg,
+    conditions: { ...defaultConditions },
+    enhanced: false,
+    paths: false,
+    spectral: false,
+    optics: 'refined',
+    allSky: false,
+    selected: null,
+    recent: null,
+    experiment: null,
+  }
+}
+
+// Guides pin their scientific definition irrespective of the parked sky.
+export function initialObservation(id: ExampleId): ObservationBookmark {
+  const guide = examples[id]
+  const base = newObservation(guide)
+  const flights = guide.action !== 'demo' && guide.action !== 'sky'
+  return {
+    ...base,
+    landscapeId: guide.landscapeId,
+    observation: guide.action === 'demo' ? null : base.observation,
+    playing: !flights || guide.action === 'watch',
+    flights,
+    model: guide.model,
+    structure: guide.structure,
+    conditions: { ...base.conditions, azimuthDeg: guide.observerAzimuthDeg },
+  }
+}
+
+// The 120 km crossing lies outside Local entries. Resolve the physical
+// identity independently of the active mask and of the detectable list.
+export function landscapeExample(seed: number, conditions: Conditions) {
+  const { observation, shower, flightId } = examples.landscapes
+  const { site, epochUtcMs } = observation
+  const flight = createFlightQuery(
+    site,
+    seed,
+    shower,
+  )(epochUtcMs, epochUtcMs + 6000).find((f) => f.entry.id === flightId)
+  if (!flight) return null
+  const observer = flightObserver(site)
+  const sighting = assessFlight(
+    flight,
+    observer,
+    environmentAtPeak(flight, site, conditions, shower),
+  )
+  const { azimuthDeg, altitudeDeg } = observer.measure(flight, sighting.bestMs)
+  return {
+    entry: flight.entry,
+    time: sighting.bestMs,
+    view: { azimuth: azimuthDeg, altitude: altitudeDeg, fov: 40 },
+  }
+}

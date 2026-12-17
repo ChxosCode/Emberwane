@@ -1,0 +1,401 @@
+/* Inspection chrome uses the same measured transport height in all three
+   workspaces. Editors never participate in the transport's intrinsic size. */
+.compact-inspector {
+  --editor-top: calc(56px + env(safe-area-inset-top));
+  --editor-bottom: calc(var(--deck) + var(--keyboard-inset, 0px));
+  --room: calc(100dvh - var(--editor-top) - var(--editor-bottom));
+  --rail-width: clamp(280px, 44vw, 360px);
+}
+.hud .compact-inspector .ui-drawer {
+  position: fixed;
+  inset: auto 0 var(--editor-bottom);
+  width: 100%;
+  height: clamp(min(200px, var(--room) * 0.66), var(--room) * 0.51, var(--room));
+  max-height: var(--room);
+  padding: 0 var(--panel-pad) var(--panel-pad);
+  transform: none;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  z-index: 4;
+  scroll-padding-block: 56px 64px;
+  overflow-wrap: break-word;
+  overflow-anchor: none;
+  scrollbar-width: thin;
+}
+.hud .compact-inspector.editor-expanded .ui-drawer {
+  height: var(--room);
+}
+.hud .compact-inspector.side-editor .ui-drawer {
+  inset: var(--editor-top) auto var(--keyboard-inset, 0px) 0;
+  max-height: none;
+  height: auto;
+  width: calc(var(--rail-width) + env(safe-area-inset-left));
+  padding-left: max(var(--panel-pad), env(safe-area-inset-left));
+  padding-bottom: max(var(--panel-pad), env(safe-area-inset-bottom));
+  border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
+}
+.hud .compact-inspector.editor-folded .ui-drawer {
+  height: 46px;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.hud .compact-inspector.side-editor.editor-folded .ui-drawer {
+  width: min(244px, 47vw);
+}
+.hud .compact-inspector.editor-folded .ui-drawer > :not(.editor-handle),
+.hud .compact-inspector.editor-open .ui-deck > :not(.bar, .study-transport, .calculation-panel),
+.compact-inspector .drawer-head:not(:has(.color-mode)),
+.compact-inspector .drawer-head > #flight-drawer-title {
+  display: none;
+}
+.compact-inspector .drawer-head:has(.color-mode),
+.compact-inspector .study-panel .study-heading {
+  position: static;
+  justify-content: space-between;
+  padding-block: var(--space-1);
+}
+.compact-inspector .drawer-head .color-mode {
+  width: 100%;
+}
+.compact-inspector .drawer-head .color-mode button {
+  flex: 1;
+}
+.editor-handle {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  padding-inline: var(--space-1);
+  margin: 0 calc(-1 * var(--panel-pad)) var(--space-2);
+  background: var(--panel);
+  z-index: 6;
+  border-bottom: 1px solid var(--line);
+}
+.editor-handle button {
+  min-width: var(--target);
+  min-height: var(--target);
+  background: transparent;
+}
+.editor-handle .handle-grip {
+  flex: 1;
+  justify-content: flex-start;
+  color: var(--mint);
+  font-size: var(--size-title);
+  font-weight: 550;
+  cursor: ns-resize;
+  touch-action: pan-x pinch-zoom;
+}
+.handle-grip svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.side-editor .handle-grip {
+  cursor: ew-resize;
+  touch-action: pan-y pinch-zoom;
+}
+.editor-handle .handle-grip::before {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 34px;
+  height: 3px;
+  border-radius: 2px;
+  content: '';
+  background: var(--line-strong);
+  transform: translateX(-50%);
+}
+.side-editor .handle-grip::before {
+  display: none;
+}
+.hud
+  .compact-inspector.editor-open
+  :is(.upper, .view-tools, .camera, .ruler, .solo, .readout, .dark) {
+  visibility: hidden;
+}
+.hud .compact-inspector .ui-deck {
+  bottom: var(--keyboard-inset, 0px);
+  padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  padding-bottom: max(5px, env(safe-area-inset-bottom));
+}
+.hud .compact-inspector.side-editor.editor-open .ui-deck {
+  left: calc(var(--rail-width) + env(safe-area-inset-left));
+  padding-inline: var(--space-1) max(4px, env(safe-area-inset-right));
+}
+.hud .compact-inspector.editor-open .ui-deck {
+  padding-top: var(--space-1);
+}
+.hud .compact-inspector.editor-open :is(.bar, .study-transport) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.hud .compact-inspector .ui-deck :is(.bar, .study-transport, .playback, .transport) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  flex-wrap: nowrap;
+  flex: auto;
+}
+.hud .compact-inspector .ui-deck :is(.playback, .transport) button {
+  padding: var(--space-1) var(--space-2);
+  min-height: var(--target);
+  min-width: var(--target);
+  font-size: var(--size-note);
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.hud .compact-inspector .ui-deck :is(.playback, .transport) svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.hud .compact-inspector .ui-deck :is(.playback, .transport) .ui-primary {
+  min-width: 78px;
+  padding-inline: 12px;
+}
+.edit-stamp {
+  color: var(--action);
+  font-size: var(--size-note);
+  white-space: nowrap;
+  margin-left: var(--space-2);
+}
+.hud .compact-inspector.editor-folded:not(.side-editor) :is(.upper, .sky) {
+  bottom: calc(var(--deck) + 52px);
+}
+.hud .compact-inspector .sky,
+.hud .compact-inspector .upper {
+  top: var(--editor-top);
+}
+.hud .compact-inspector .upper .scope,
+.hud .compact-inspector .peak-guide {
+  min-height: 24px;
+}
+.compact-inspector :where(button, select, input:not([type='checkbox'])) {
+  min-height: 24px;
+  min-width: 24px;
+}
+.compact-inspector .ui-drawer :is(input[type='number'], input[type='text'], input[type='search']) {
+  font-size: 16px;
+  min-height: 40px;
+}
+@media (pointer: coarse) {
+  .compact-inspector .ui-drawer :where(button, select, summary) {
+    min-height: 36px;
+  }
+  .compact-inspector .ui-drawer input[type='range'] {
+    min-height: 36px;
+  }
+  .compact-inspector .sky .reveal button,
+  .compact-inspector .sky button.reveal,
+  .compact-inspector .ui-drawer .editor-handle button,
+  .compact-inspector .ui-drawer .ui-primary,
+  .compact-inspector .ui-drawer .events button {
+    min-width: var(--target);
+    min-height: var(--target);
+  }
+}
+@media (max-width: 360px), (max-width: 670px) and (orientation: landscape) {
+  .hud .compact-inspector.editor-open .ui-deck :is(.playback, .transport) button {
+    padding-inline: 3px;
+    min-width: 44px;
+    gap: 2px;
+  }
+  .hud .compact-inspector.editor-open .edit-stamp {
+    margin-left: 0;
+  }
+}
+#more-playback .speed-title {
+  color: var(--secondary);
+  font-size: var(--size-note);
+}
+#more-playback :is(.play-options, .jumps) {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  width: 100%;
+}
+#more-playback :is(button, select) {
+  flex: 1 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+}
+#more-playback button svg {
+  width: 16px;
+  height: 16px;
+}
+/* Keep speed/step labels with their native selects after moving into More. */
+.hud #more-playback:has(button) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+#more-playback .speed-title {
+  display: inline;
+  margin-left: var(--space-1);
+}
+#more-playback select {
+  flex: 0 1 auto;
+  min-width: 72px;
+}
+#more-playback button span {
+  display: inline;
+}
+#more-playback .jumps button {
+  font-size: var(--size-note);
+}
+#more-playback .play-options {
+  gap: var(--space-2);
+}
+@media (max-height: 350px) and (orientation: landscape) {
+  .hud .compact-inspector .models {
+    top: calc(var(--editor-top) - 100dvh + var(--deck));
+    bottom: auto;
+    max-height: calc(100dvh - var(--editor-top) - var(--deck) - 4px);
+    transform: none;
+  }
+  .hud .compact-inspector .facts {
+    width: min(32vw, 180px);
+  }
+  /* The full list remains in Tools → Models. Leave the active model and
+     its peak visible instead of clipping later rows below the graph. */
+  .hud .side-editor .models .model:not(:has(.choice[aria-pressed='true'])) {
+    display: none;
+  }
+  .hud .compact-inspector .upper .neighbors {
+    bottom: 0;
+  }
+  .hud .compact-inspector .upper .sky-actions button {
+    min-width: 24px;
+    padding: 2px;
+  }
+}
+.hud .compact-inspector .peak-guide {
+  min-width: 24px;
+}
+.compact-inspector .experiment p[role='status']:not(.idle),
+.compact-inspector .ui-drawer .status[role='status'] {
+  position: sticky;
+  bottom: calc(0px - var(--panel-pad));
+  margin: 0 calc(0px - var(--panel-pad));
+  padding: var(--space-2) var(--panel-pad);
+  background: var(--panel);
+  box-shadow: 0 -1px 0 var(--line);
+  font-size: var(--size-note);
+  z-index: 1;
+}
+@media (max-height: 420px) {
+  .hud .compact-inspector .ui-deck .model .choice,
+  .hud .compact-inspector .ui-deck .model .at {
+    min-height: 24px;
+  }
+}
+/* A full label is the target for the native checkbox, including its text. */
+.ui-drawer label:has(input[type='checkbox']),
+.ui-drawer summary {
+  min-height: 24px;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .ui-drawer label:has(input[type='checkbox']),
+  .ui-drawer summary {
+    min-height: 36px;
+  }
+}
+.hud .compact-inspector .ui-drawer .ui-segments button {
+  padding-inline: 2px;
+  font-size: var(--size-note);
+}
+#more-camera :is(.camera, .sky-actions) {
+  max-width: 100%;
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  transform: none;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+#more-camera :is(button, label) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: auto;
+  min-height: var(--target);
+}
+#more-camera :is(button, label) svg {
+  width: 16px;
+  height: 16px;
+}
+#more-camera button span {
+  display: inline;
+}
+#more-camera .sky-actions > span {
+  display: none;
+}
+#more-camera button.ui-icon {
+  min-width: var(--target);
+}
+#more-camera span.ui-number {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) and (orientation: landscape) {
+  .compact-inspector .ui-drawer .ui-segments button {
+    hyphens: manual;
+  }
+  .compact-inspector.editor-folded.side-editor .facts {
+    display: none;
+  }
+  .compact-inspector .view-tools:has(.summary) {
+    right: 0;
+  }
+}
+/* Keep the compact navigation and timeline selectors large enough to tap. */
+@media (pointer: coarse) and (min-height: 501px) {
+  .hud .compact-inspector .sky-actions button,
+  .hud .compact-inspector .neighbors > button {
+    min-height: 34px;
+    min-width: 30px;
+  }
+  .hud .compact-inspector .sheet button {
+    min-height: 36px;
+  }
+}
+@media (max-height: 500px) and (max-width: 439px) {
+  .hud .compact-inspector .upper .neighbors {
+    top: 0;
+    bottom: auto;
+  }
+  .hud .compact-inspector .upper .facts {
+    width: 42vw;
+  }
+}
+
+@media (max-height: 420px) and (orientation: landscape) {
+  .hud .compact-inspector .upper .facts {
+    top: 0;
+    transform: none;
+  }
+  .hud .compact-inspector .facts::before {
+    top: -2px;
+  }
+}
+@media (max-height: 380px) and (orientation: landscape) {
+  .hud .compact-inspector .upper .facts dl {
+    display: none;
+  }
+}
+@media (max-height: 400px) and (max-width: 559px) {
+  .hud .compact-inspector:not(.editor-expanded) .ui-drawer [role='status'] {
+    position: static;
+  }
+}

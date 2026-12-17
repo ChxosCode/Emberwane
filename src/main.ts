@@ -1,0 +1,10 @@
+import { createApp } from 'vue'
+import '@fontsource-variable/outfit'
+import './style.css'
+import './styles/editors.css'
+import { trackKeyboard } from './observer/keyboardViewport'
+import App from './App.vue'
+
+const app = createApp(App)
+app.onUnmount(trackKeyboard())
+app.mount('#app')

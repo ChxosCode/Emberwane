@@ -1,0 +1,706 @@
+{
+  "credit": "Global Meteor Network, CC BY 4.0, summarized by Emberwane",
+  "manifest": "flight-sources.json",
+  "seasons": [
+    {
+      "year": 2022,
+      "sha256": "55f3f766dd739059d9fbe83fe681880b6dd501a952fc00f21b5c03e65415f395",
+      "accepted": 12910,
+      "groups": [
+        {
+          "fromMag": -4,
+          "fromDeg": 15,
+          "n": 237,
+          "magnitude": -2.65,
+          "initialKmS": 60.52557,
+          "elevationDeg": 26.23082,
+          "peakKm": [
+            90.53502,
+            96.5761,
+            101.87394
+          ],
+          "durationMs": 890.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 30,
+          "n": 801,
+          "magnitude": -2.58,
+          "initialKmS": 60.42214,
+          "elevationDeg": 38.03719,
+          "peakKm": [
+            89.047,
+            95.1893,
+            100.4771
+          ],
+          "durationMs": 640.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 45,
+          "n": 1114,
+          "magnitude": -2.62,
+          "initialKmS": 60.277115,
+          "elevationDeg": 53.11709,
+          "peakKm": [
+            88.3958,
+            94.1304,
+            99.55282
+          ],
+          "durationMs": 480.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 60,
+          "n": 751,
+          "magnitude": -2.6,
+          "initialKmS": 60.23651,
+          "elevationDeg": 64.23369,
+          "peakKm": [
+            87.8176,
+            93.6287,
+            98.6583
+          ],
+          "durationMs": 400.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 15,
+          "n": 836,
+          "magnitude": -0.92,
+          "initialKmS": 60.180875,
+          "elevationDeg": 26.555795,
+          "peakKm": [
+            98.52825,
+            102.5577,
+            106.24985
+          ],
+          "durationMs": 540.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 30,
+          "n": 2360,
+          "magnitude": -0.895,
+          "initialKmS": 60.010535,
+          "elevationDeg": 37.93955,
+          "peakKm": [
+            96.4825,
+            101.0538,
+            104.79204
+          ],
+          "durationMs": 400.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 45,
+          "n": 2877,
+          "magnitude": -1.01,
+          "initialKmS": 59.78954,
+          "elevationDeg": 52.75554,
+          "peakKm": [
+            95.10604,
+            99.6339,
+            103.40312
+          ],
+          "durationMs": 320.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 60,
+          "n": 1483,
+          "magnitude": -1.14,
+          "initialKmS": 59.58742,
+          "elevationDeg": 63.59249,
+          "peakKm": [
+            94.4278,
+            98.6566,
+            102.29206
+          ],
+          "durationMs": 280.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 15,
+          "n": 267,
+          "magnitude": 0.36,
+          "initialKmS": 59.84624,
+          "elevationDeg": 26.64577,
+          "peakKm": [
+            102.12424,
+            105.3212,
+            108.42878
+          ],
+          "durationMs": 370.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 30,
+          "n": 668,
+          "magnitude": 0.4,
+          "initialKmS": 59.5453,
+          "elevationDeg": 37.666975,
+          "peakKm": [
+            100.7136,
+            103.93,
+            107.30425
+          ],
+          "durationMs": 280.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 45,
+          "n": 600,
+          "magnitude": 0.39,
+          "initialKmS": 59.42937,
+          "elevationDeg": 51.57078,
+          "peakKm": [
+            98.70823,
+            102.5024,
+            105.64436
+          ],
+          "durationMs": 240.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 60,
+          "n": 191,
+          "magnitude": 0.26,
+          "initialKmS": 59.00865,
+          "elevationDeg": 62.96651,
+          "peakKm": [
+            98.1744,
+            101.3668,
+            104.6037
+          ],
+          "durationMs": 240.0
+        }
+      ]
+    },
+    {
+      "year": 2023,
+      "sha256": "b39ba0d696cc56611d93a76b8248fa0feda3f9597b7140459d637a20babdc753",
+      "accepted": 19502,
+      "groups": [
+        {
+          "fromMag": -4,
+          "fromDeg": 15,
+          "n": 491,
+          "magnitude": -2.56,
+          "initialKmS": 60.50346,
+          "elevationDeg": 25.9696,
+          "peakKm": [
+            92.3038,
+            98.0545,
+            103.3138
+          ],
+          "durationMs": 850.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 30,
+          "n": 1241,
+          "magnitude": -2.55,
+          "initialKmS": 60.49583,
+          "elevationDeg": 38.02887,
+          "peakKm": [
+            90.3661,
+            96.3821,
+            101.3466
+          ],
+          "durationMs": 600.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 45,
+          "n": 1642,
+          "magnitude": -2.59,
+          "initialKmS": 60.36649,
+          "elevationDeg": 52.57323,
+          "peakKm": [
+            89.5805,
+            95.3456,
+            100.51022
+          ],
+          "durationMs": 460.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 60,
+          "n": 847,
+          "magnitude": -2.58,
+          "initialKmS": 60.28208,
+          "elevationDeg": 63.51576,
+          "peakKm": [
+            88.27368,
+            94.1169,
+            99.48534
+          ],
+          "durationMs": 430.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 15,
+          "n": 1716,
+          "magnitude": -0.95,
+          "initialKmS": 60.3083,
+          "elevationDeg": 25.476525,
+          "peakKm": [
+            99.20605,
+            103.42305,
+            106.9845
+          ],
+          "durationMs": 540.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 30,
+          "n": 3829,
+          "magnitude": -0.98,
+          "initialKmS": 60.09641,
+          "elevationDeg": 37.85642,
+          "peakKm": [
+            97.38542,
+            101.765,
+            105.3595
+          ],
+          "durationMs": 380.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 45,
+          "n": 4034,
+          "magnitude": -1.075,
+          "initialKmS": 59.824145,
+          "elevationDeg": 52.609635,
+          "peakKm": [
+            95.84719,
+            99.99415,
+            103.57292
+          ],
+          "durationMs": 300.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 60,
+          "n": 1864,
+          "magnitude": -1.12,
+          "initialKmS": 59.718885,
+          "elevationDeg": 63.46546,
+          "peakKm": [
+            94.6973,
+            98.9865,
+            102.8485
+          ],
+          "durationMs": 280.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 15,
+          "n": 553,
+          "magnitude": 0.44,
+          "initialKmS": 59.917,
+          "elevationDeg": 25.66315,
+          "peakKm": [
+            103.076,
+            106.1904,
+            109.08326
+          ],
+          "durationMs": 360.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 30,
+          "n": 1093,
+          "magnitude": 0.43,
+          "initialKmS": 59.41606,
+          "elevationDeg": 36.75686,
+          "peakKm": [
+            101.44234,
+            104.6866,
+            107.794
+          ],
+          "durationMs": 280.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 45,
+          "n": 705,
+          "magnitude": 0.36,
+          "initialKmS": 59.29844,
+          "elevationDeg": 51.67513,
+          "peakKm": [
+            99.72558,
+            102.9225,
+            106.18844
+          ],
+          "durationMs": 240.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 60,
+          "n": 212,
+          "magnitude": 0.405,
+          "initialKmS": 59.10269,
+          "elevationDeg": 63.44625,
+          "peakKm": [
+            98.46351,
+            102.5358,
+            106.18724
+          ],
+          "durationMs": 240.0
+        }
+      ]
+    },
+    {
+      "year": 2024,
+      "sha256": "510f89c99bf47d32453567db3d416f6f47a2b1c580b5b3076379fcfb45af6eab",
+      "accepted": 31378,
+      "groups": [
+        {
+          "fromMag": -4,
+          "fromDeg": 15,
+          "n": 681,
+          "magnitude": -2.5,
+          "initialKmS": 60.54429,
+          "elevationDeg": 25.83707,
+          "peakKm": [
+            92.7963,
+            98.6949,
+            104.0731
+          ],
+          "durationMs": 880.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 30,
+          "n": 1980,
+          "magnitude": -2.55,
+          "initialKmS": 60.436245,
+          "elevationDeg": 38.48156,
+          "peakKm": [
+            90.98743,
+            97.13505,
+            102.347
+          ],
+          "durationMs": 595.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 45,
+          "n": 2702,
+          "magnitude": -2.57,
+          "initialKmS": 60.381165,
+          "elevationDeg": 52.92974,
+          "peakKm": [
+            90.19751,
+            95.9004,
+            100.9091
+          ],
+          "durationMs": 450.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 60,
+          "n": 1433,
+          "magnitude": -2.59,
+          "initialKmS": 60.28098,
+          "elevationDeg": 63.71933,
+          "peakKm": [
+            89.05552,
+            94.5997,
+            99.80272
+          ],
+          "durationMs": 410.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 15,
+          "n": 2543,
+          "magnitude": -0.92,
+          "initialKmS": 60.22648,
+          "elevationDeg": 25.62456,
+          "peakKm": [
+            99.87678,
+            104.4015,
+            107.82448
+          ],
+          "durationMs": 520.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 30,
+          "n": 6232,
+          "magnitude": -0.95,
+          "initialKmS": 59.981085,
+          "elevationDeg": 37.942765,
+          "peakKm": [
+            98.13214,
+            102.5306,
+            106.03049
+          ],
+          "durationMs": 360.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 45,
+          "n": 6900,
+          "magnitude": -1.07,
+          "initialKmS": 59.753125,
+          "elevationDeg": 52.606945,
+          "peakKm": [
+            96.43746,
+            100.7187,
+            104.05459
+          ],
+          "durationMs": 290.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 60,
+          "n": 3033,
+          "magnitude": -1.12,
+          "initialKmS": 59.63574,
+          "elevationDeg": 63.49388,
+          "peakKm": [
+            95.36106,
+            99.5809,
+            102.99056
+          ],
+          "durationMs": 280.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 15,
+          "n": 873,
+          "magnitude": 0.44,
+          "initialKmS": 59.79477,
+          "elevationDeg": 26.15728,
+          "peakKm": [
+            104.06432,
+            107.0049,
+            109.68624
+          ],
+          "durationMs": 330.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 30,
+          "n": 1576,
+          "magnitude": 0.385,
+          "initialKmS": 59.502595,
+          "elevationDeg": 36.47929,
+          "peakKm": [
+            102.17485,
+            105.20015,
+            107.9428
+          ],
+          "durationMs": 270.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 45,
+          "n": 1025,
+          "magnitude": 0.35,
+          "initialKmS": 59.19669,
+          "elevationDeg": 51.64092,
+          "peakKm": [
+            99.77574,
+            103.0028,
+            106.01338
+          ],
+          "durationMs": 240.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 60,
+          "n": 347,
+          "magnitude": 0.34,
+          "initialKmS": 59.04113,
+          "elevationDeg": 63.15629,
+          "peakKm": [
+            99.04488,
+            102.2103,
+            105.69052
+          ],
+          "durationMs": 240.0
+        }
+      ]
+    },
+    {
+      "year": 2025,
+      "sha256": "f1eb88782d9da69ef964f7ea45a89a0597d16c628b932ba065a31d35836b586f",
+      "accepted": 27246,
+      "groups": [
+        {
+          "fromMag": -4,
+          "fromDeg": 15,
+          "n": 631,
+          "magnitude": -2.49,
+          "initialKmS": 60.50796,
+          "elevationDeg": 25.7088,
+          "peakKm": [
+            90.8744,
+            96.8718,
+            101.7827
+          ],
+          "durationMs": 890.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 30,
+          "n": 1534,
+          "magnitude": -2.51,
+          "initialKmS": 60.436265,
+          "elevationDeg": 38.150565,
+          "peakKm": [
+            88.96729,
+            95.37025,
+            101.02496
+          ],
+          "durationMs": 620.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 45,
+          "n": 2145,
+          "magnitude": -2.57,
+          "initialKmS": 60.38817,
+          "elevationDeg": 53.41373,
+          "peakKm": [
+            87.86404,
+            94.0407,
+            99.47544
+          ],
+          "durationMs": 470.0
+        },
+        {
+          "fromMag": -4,
+          "fromDeg": 60,
+          "n": 1261,
+          "magnitude": -2.53,
+          "initialKmS": 60.25615,
+          "elevationDeg": 63.94378,
+          "peakKm": [
+            87.1584,
+            93.5867,
+            99.0377
+          ],
+          "durationMs": 410.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 15,
+          "n": 2412,
+          "magnitude": -0.95,
+          "initialKmS": 60.28181,
+          "elevationDeg": 25.654855,
+          "peakKm": [
+            98.55888,
+            102.75305,
+            106.29975
+          ],
+          "durationMs": 530.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 30,
+          "n": 5096,
+          "magnitude": -0.94,
+          "initialKmS": 60.105415,
+          "elevationDeg": 37.719295,
+          "peakKm": [
+            96.41,
+            100.97875,
+            104.83875
+          ],
+          "durationMs": 400.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 45,
+          "n": 6133,
+          "magnitude": -1.05,
+          "initialKmS": 59.88987,
+          "elevationDeg": 52.7839,
+          "peakKm": [
+            94.92486,
+            99.3528,
+            103.34646
+          ],
+          "durationMs": 300.0
+        },
+        {
+          "fromMag": -2,
+          "fromDeg": 60,
+          "n": 2964,
+          "magnitude": -1.17,
+          "initialKmS": 59.73059,
+          "elevationDeg": 63.530685,
+          "peakKm": [
+            93.83916,
+            98.3081,
+            102.04459
+          ],
+          "durationMs": 280.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 15,
+          "n": 750,
+          "magnitude": 0.4,
+          "initialKmS": 59.985395,
+          "elevationDeg": 26.25086,
+          "peakKm": [
+            101.94039,
+            105.3149,
+            108.46081
+          ],
+          "durationMs": 350.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 30,
+          "n": 1410,
+          "magnitude": 0.38,
+          "initialKmS": 59.77555,
+          "elevationDeg": 36.82318,
+          "peakKm": [
+            100.61272,
+            103.99845,
+            107.29686
+          ],
+          "durationMs": 280.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 45,
+          "n": 956,
+          "magnitude": 0.33,
+          "initialKmS": 59.594125,
+          "elevationDeg": 51.31161,
+          "peakKm": [
+            98.75505,
+            102.2214,
+            105.4555
+          ],
+          "durationMs": 240.0
+        },
+        {
+          "fromMag": 0,
+          "fromDeg": 60,
+          "n": 291,
+          "magnitude": 0.31,
+          "initialKmS": 59.32598,
+          "elevationDeg": 63.3334,
+          "peakKm": [
+            98.1137,
+            101.1275,
+            104.3707
+          ],
+          "durationMs": 240.0
+        }
+      ]
+    }
+  ]
+}

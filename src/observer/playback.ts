@@ -1,0 +1,64 @@
+type Hold =
+  'graphics' | 'hidden' | 'numerical' | 'confirmation' | 'workspace' | 'landscape' | 'settings'
+// Anchor only when the transport changes. A frame is a read, never a time step.
+export class Playback {
+  private epochMs: number
+  private offset = 0
+  private rate = 1
+  private playing = true
+  private readonly holds = new Set<Hold>()
+  private presented = 0
+
+  constructor(nowMs: number) {
+    this.epochMs = nowMs
+  }
+
+  get running() {
+    return this.playing && !this.holds.size
+  }
+
+  seconds(nowMs: number) {
+    return this.offset + (this.running ? ((nowMs - this.epochMs) * this.rate) / 1000 : 0)
+  }
+
+  seek(seconds: number, nowMs: number) {
+    this.offset = Math.max(0, seconds)
+    this.epochMs = nowMs
+    this.presented = this.offset
+  }
+
+  // Hiding a tab or losing the GPU must not skip an unobserved frame.
+  // Explicit navigation and numerical coverage waits keep their requested UTC.
+  present(seconds: number) {
+    this.presented = seconds
+  }
+
+  hold(reason: Hold, nowMs: number) {
+    if (!this.holds.size) {
+      const freeze =
+        this.playing &&
+        (reason === 'graphics' ||
+          reason === 'hidden' ||
+          reason === 'landscape' ||
+          reason === 'settings')
+      this.seek(freeze ? this.presented : this.seconds(nowMs), nowMs)
+    }
+    this.holds.add(reason)
+  }
+
+  release(reason: Hold, nowMs: number) {
+    if (this.holds.delete(reason) && !this.holds.size) this.epochMs = nowMs
+  }
+
+  setTransport(playing: boolean, rate: number, nowMs: number) {
+    this.offset = this.seconds(nowMs)
+    this.epochMs = nowMs
+    this.playing = playing
+    this.rate = rate
+  }
+}
+
+export function elapsedTime(seconds: number) {
+  const pad = (value: number) => String(Math.floor(value)).padStart(2, '0')
+  return [pad(seconds / 3600), pad((seconds / 60) % 60), pad(seconds % 60)].join(':')
+}

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 480" width="840" height="480" role="img" aria-labelledby="title description">
+<title id="title">Flux above each mass threshold</title>
+<desc id="description">At 0.3 mg the published reference is 4.68 and the adopted mass law gives 3.77 per 1,000 km² per hour.</desc>
+<rect width="100%" height="100%" rx="14" fill="#101521"/>
+<g font-family="system-ui, sans-serif" stroke-linecap="round" stroke-linejoin="round" style="font-variant-numeric:tabular-nums">
+<text x="30.00" y="39.00" font-size="24" fill="#f9f9fb" text-anchor="start" font-weight="600">Flux above each mass threshold</text>
+<text x="810.00" y="38.00" font-size="15" fill="#89ebdc" text-anchor="end" font-weight="500">Log scales</text>
+<text x="30.00" y="68.00" font-size="16" fill="#c0cadb" text-anchor="start" font-weight="400">Meteoroids per 1,000 km² per hour at maximum activity</text>
+<path d="M79.00,402.00 L806.00,402.00" fill="none" stroke="#344055" stroke-width="1"/>
+<text x="68.00" y="407.00" font-size="15" fill="#c0cadb" text-anchor="end" font-weight="400">0.001</text>
+<path d="M79.00,348.40 L806.00,348.40" fill="none" stroke="#344055" stroke-width="1"/>
+<text x="68.00" y="353.40" font-size="15" fill="#c0cadb" text-anchor="end" font-weight="400">0.01</text>
+<path d="M79.00,294.80 L806.00,294.80" fill="none" stroke="#344055" stroke-width="1"/>
+<text x="68.00" y="299.80" font-size="15" fill="#c0cadb" text-anchor="end" font-weight="400">0.1</text>
+<path d="M79.00,241.20 L806.00,241.20" fill="none" stroke="#344055" stroke-width="1"/>
+<text x="68.00" y="246.20" font-size="15" fill="#c0cadb" text-anchor="end" font-weight="400">1</text>
+<path d="M79.00,187.60 L806.00,187.60" fill="none" stroke="#344055" stroke-width="1"/>
+<text x="68.00" y="192.60" font-size="15" fill="#c0cadb" text-anchor="end" font-weight="400">10</text>
+<path d="M79.00,134.00 L806.00,134.00" fill="none" stroke="#344055" stroke-width="1"/>
+<text x="68.00" y="139.00" font-size="15" fill="#c0cadb" text-anchor="end" font-weight="400">100</text>
+<path d="M79.00,402.00 L806.00,402.00" fill="none" stroke="#8291a9" stroke-width="1"/>
+<path d="M79.00,402.00 L79.00,407.00" fill="none" stroke="#8291a9" stroke-width="1"/>
+<text x="79.00" y="427.00" font-size="15" fill="#c0cadb" text-anchor="middle" font-weight="400">0.022</text>
+<path d="M181.64,402.00 L181.64,407.00" fill="none" stroke="#8291a9" stroke-width="1"/>
+<text x="181.64" y="427.00" font-size="15" fill="#c0cadb" text-anchor="middle" font-weight="400">0.1</text>
+<path d="M256.11,402.00 L256.11,407.00" fill="none" stroke="#8291a9" stroke-width="1"/>
+<text x="256.11" y="427.00" font-size="15" fill="#c0cadb" text-anchor="middle" font-weight="400">0.3</text>
+<path d="M337.73,402.00 L337.73,407.00" fill="none" stroke="#8291a9" stroke-width="1"/>
+<text x="337.73" y="427.00" font-size="15" fill="#c0cadb" text-anchor="middle" font-weight="400">1</text>
+<path d="M493.82,402.00 L493.82,407.00" fill="none" stroke="#8291a9" stroke-width="1"/>
+<text x="493.82" y="427.00" font-size="15" fill="#c0cadb" text-anchor="middle" font-weight="400">10</text>
+<path d="M649.91,402.00 L649.91,407.00" fill="none" stroke="#8291a9" stroke-width="1"/>
+<text x="649.91" y="427.00" font-size="15" fill="#c0cadb" text-anchor="middle" font-weight="400">100</text>
+<path d="M806.00,402.00 L806.00,407.00" fill="none" stroke="#8291a9" stroke-width="1"/>
+<text x="806.00" y="427.00" font-size="15" fill="#c0cadb" text-anchor="middle" font-weight="400">1000</text>
+<path d="M30.00,100.00 L60.00,100.00" fill="none" stroke="#ffad5a" stroke-width="3"/>
+<text x="70.00" y="105.00" font-size="15" fill="#f9f9fb" text-anchor="start" font-weight="400">s = 1.80</text>
+<path d="M191.00,100.00 L221.00,100.00" fill="none" stroke="#89ebdc" stroke-width="2.5" stroke-dasharray="7 5"/>
+<text x="231.00" y="105.00" font-size="15" fill="#f9f9fb" text-anchor="start" font-weight="400">s = 1.75</text>
+<text x="395.00" y="105.00" font-size="15" fill="#f9f9fb" text-anchor="start" font-weight="400">Published estimate at 0.3 mg</text>
+<path d="M79.00,161.64 L134.65,176.93 L181.64,189.84 L228.63,202.75 L256.11,210.30 L337.73,232.72 L493.82,275.60 L649.91,318.49 L806.00,361.45" fill="none" stroke="#ffad5a" stroke-width="2.8"/>
+<path d="M79.00,161.64 L134.65,175.97 L181.64,188.08 L228.63,200.18 L256.11,207.26 L337.73,228.28 L493.82,268.48 L649.91,308.70 L806.00,349.01" fill="none" stroke="#89ebdc" stroke-width="2.8" stroke-dasharray="7 5"/>
+<path d="M375.00,100.00m0,-6l6,6 -6,6 -6,-6z" fill="#f9f9fb" stroke="#101521" stroke-width="1.3"/>
+<path d="M256.11,205.27m0,-6l6,6 -6,6 -6,-6z" fill="#f9f9fb" stroke="#101521" stroke-width="1.3"/>
+<text x="471.00" y="167.00" font-size="18" fill="#f9f9fb" text-anchor="start" font-weight="500">At 0.3 mg</text>
+<text x="471.00" y="221.00" font-size="16" fill="#f9f9fb" text-anchor="start" font-weight="400">Published 4.68   ·   Model 3.77</text>
+<text x="420.00" y="461.00" font-size="16" fill="#f9f9fb" text-anchor="middle" font-weight="400">Minimum mass (mg)</text>
+</g>
+</svg>

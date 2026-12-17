@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Landscape studies · 7G.2</title>
+    <style>
+      :root {
+        font:
+          15px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          'Helvetica Neue',
+          sans-serif;
+        color: #f4f3f0;
+        background: #0a0e15;
+        --amber: #ffce96;
+        --soft: #a3b3c6;
+        --line: #ffffff25;
+        --mint: #9be5d9;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        max-width: 1500px;
+        margin: auto;
+        padding: clamp(14px, 3.2vw, 52px);
+      }
+      h1,
+      figure,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font:
+          400 clamp(32px, 3.8vw, 56px)/1.06 Georgia,
+          serif;
+        letter-spacing: -0.04em;
+      }
+      .kicker {
+        color: var(--amber);
+        margin-bottom: 8px;
+        font-size: 11px;
+        letter-spacing: 0.18em;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+      .row,
+      nav,
+      .versions figcaption,
+      .mini span {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header {
+        margin-bottom: 21px;
+      }
+      button,
+      a {
+        font: inherit;
+        cursor: pointer;
+      }
+      a {
+        color: var(--mint);
+        text-underline-offset: 4px;
+      }
+      button {
+        background: transparent;
+        color: #becadc;
+        border: none;
+        border-radius: 7px;
+        padding: 7px 14px;
+        min-height: 42px;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        vertical-align: middle;
+        margin-right: 7px;
+      }
+      nav {
+        justify-content: flex-start;
+        padding: 4px;
+        gap: 4px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: #171e2b;
+      }
+      nav button[aria-pressed='true'] {
+        background: var(--amber);
+        color: #1b1815;
+      }
+      .settings {
+        border-block: 1px solid var(--line);
+        padding: 9px 0;
+        margin-bottom: 18px;
+      }
+      #modes {
+        gap: 4px;
+      }
+      #modes button[aria-pressed='true'] {
+        background: #9be5d912;
+        box-shadow: inset 0 0 0 1px #9be5d980;
+        color: var(--mint);
+      }
+      @media (hover: hover) {
+        button:hover:not([aria-pressed='true']) {
+          background: #ffffff0c;
+          color: white;
+        }
+        a:hover {
+          color: white;
+        }
+      }
+      @media not (forced-colors: active) {
+        :focus {
+          outline: none;
+        }
+        :focus-visible,
+        #modes button:focus-visible {
+          box-shadow: inset 0 -2px currentColor;
+        }
+      }
+      .info,
+      footer,
+      small,
+      details {
+        color: var(--soft);
+        font-variant-numeric: tabular-nums;
+        font-size: 13px;
+      }
+      .info b,
+      summary {
+        color: #edf0f7;
+        font-weight: 500;
+      }
+      #single {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(195px, 22%);
+        gap: clamp(16px, 2vw, 30px);
+      }
+      img {
+        display: block;
+        width: 100%;
+        border-radius: 7px;
+        aspect-ratio: 8/5;
+      }
+      .caption {
+        margin-top: 10px;
+        color: var(--amber);
+        font-size: 14px;
+      }
+      aside {
+        display: grid;
+        align-self: start;
+        gap: 8px;
+      }
+      .mini {
+        width: 100%;
+        text-align: left;
+        padding: 5px;
+        border: 1px solid transparent;
+        border-radius: 9px;
+      }
+      .mini span {
+        padding: 5px 4px 1px;
+        font-size: 14px;
+        gap: 4px;
+      }
+      .mini[aria-pressed='true'] {
+        background: #fac88f0d;
+        border-color: #edc99b73;
+        color: var(--amber);
+      }
+      .mini img,
+      .versions img {
+        aspect-ratio: 3.5;
+        object-fit: cover;
+        object-position: 50% 68%;
+        border-radius: 4px;
+      }
+      #stack {
+        display: grid;
+        gap: 18px;
+      }
+      .versions figcaption {
+        margin-bottom: 6px;
+      }
+      .versions img {
+        aspect-ratio: 5.4;
+        object-position: 50% 72%;
+      }
+      [data-place='prairie'] :is(.versions, .mini) img {
+        object-position: 50% 88%;
+      }
+      .versions:last-child figcaption {
+        color: var(--amber);
+      }
+      #wipe {
+        position: relative;
+        --cut: 50%;
+        isolation: isolate;
+      }
+      #approved {
+        position: absolute;
+        inset: 0;
+        clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+      }
+      #wipe::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: var(--cut);
+        width: 1px;
+        background: var(--amber);
+        pointer-events: none;
+      }
+      #wipe input {
+        display: block;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        cursor: ew-resize;
+        opacity: 0;
+      }
+      #grip {
+        position: absolute;
+        top: 50%;
+        left: clamp(20px, var(--cut), 100% - 20px);
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        z-index: 1;
+        border-radius: 22px;
+        padding: 9px;
+        line-height: 0;
+        background: #111824;
+        color: var(--amber);
+        border: 1px solid;
+      }
+      #grip svg {
+        margin: 0;
+      }
+      #wipe:has(:focus-visible) #grip {
+        background: var(--amber);
+        color: #111824;
+      }
+      #compare figcaption {
+        margin-bottom: 10px;
+        font-size: 14px;
+      }
+      #compare p {
+        text-align: center;
+        margin-top: 12px;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        margin-top: 20px;
+        padding-top: 14px;
+      }
+      #extras {
+        justify-content: flex-start;
+        gap: 8px 22px;
+        margin-top: 24px;
+        font-size: 14px;
+      }
+      summary {
+        cursor: pointer;
+        padding: 9px 0;
+      }
+      details p {
+        max-width: 74ch;
+      }
+      #numbers {
+        color: #edf0f7;
+        margin-bottom: 6px;
+      }
+      @media (max-width: 900px) {
+        #single {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        aside {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 5px;
+        }
+        .versions img {
+          aspect-ratio: 3.3;
+        }
+        .mini img {
+          aspect-ratio: 2.2;
+        }
+      }
+      @media (max-width: 640px) {
+        header {
+          margin-bottom: 12px;
+        }
+        nav,
+        #modes {
+          width: 100%;
+          flex-wrap: nowrap;
+        }
+        nav button,
+        #modes button {
+          flex: 1;
+          padding: 4px;
+          font-size: 13px;
+          min-height: 44px;
+        }
+        nav svg {
+          display: none;
+        }
+        .settings {
+          gap: 6px;
+        }
+        .info {
+          font-size: 12px;
+        }
+        .versions img {
+          aspect-ratio: 2.5;
+        }
+        .mini img {
+          aspect-ratio: 1.8;
+        }
+        .mini {
+          padding: 2px;
+        }
+        .mini span {
+          align-items: flex-start;
+          flex-direction: column;
+          font-size: 12px;
+          padding: 4px 1px;
+          gap: 0;
+        }
+        .mini small {
+          font-size: 11px;
+        }
+        #extras {
+          gap: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="row">
+      <div>
+        <p class="kicker">7G.2 &nbsp; / &nbsp; Art direction</p>
+        <h1>Landscape studies</h1>
+      </div>
+      <nav aria-label="Landscape">
+        <button data-site="valley">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="m2 19 7-13 4 7 3-5 6 11H2ZM7 10l2 1 2-1" /></svg
+          >Mountain Valley
+        </button>
+        <button data-site="prairie">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M2 18q5-4 10-2t10-1M12 15V7m0 5L8 9m4 3 4-5m-5 4c-6 2-7-4-4-5 0-4 6-6 8-2 5-1 7 6 1 7"
+            /></svg
+          >Open Prairie
+        </button>
+      </nav>
+    </header>
+    <main>
+      <div class="row settings">
+        <span id="conditions" class="info" aria-live="polite"></span>
+        <div class="row" id="modes" role="group" aria-label="Comparison">
+          <button aria-controls="single">Full frame</button>
+          <button aria-controls="compare">Compare approved</button>
+          <button aria-controls="stack">All horizons</button>
+        </div>
+      </div>
+      <section id="single" aria-label="Full frame">
+        <figure>
+          <a id="main-view" target="_blank" rel="noopener"><img id="hero" alt="" /></a>
+          <figcaption class="row caption">
+            <span id="selected" aria-live="polite"></span
+            ><a id="open" target="_blank" rel="noopener">Open 1280 × 800 ↗</a>
+          </figcaption>
+        </figure>
+        <aside aria-label="Version" id="picker"></aside>
+      </section>
+      <figure id="compare" hidden>
+        <figcaption class="row">
+          <a id="left" target="_blank" rel="noopener">7G.1 · Approved ↗</a
+          ><a id="right" target="_blank" rel="noopener">7G.2 · Live ↗</a>
+        </figcaption>
+        <div id="wipe">
+          <img id="live" alt="" />
+          <img id="approved" alt="" />
+          <input
+            type="range"
+            aria-label="Reveal approved frame"
+            aria-describedby="drag"
+            min="0"
+            max="100"
+            value="50"
+          />
+          <span id="grip"
+            ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6" /></svg
+          ></span>
+        </div>
+        <p id="drag" class="info">
+          Drag the divider or use the arrow keys. Home shows the live frame and End shows the
+          approved study.
+        </p>
+      </figure>
+      <section id="stack" aria-label="Matching horizon crops" hidden></section>
+      <div class="row" id="extras"></div>
+      <details>
+        <summary>Image measurements</summary>
+        <p id="numbers"></p>
+        <p id="method"></p>
+      </details>
+    </main>
+    <footer class="row">
+      <span>Chicago · 14 December 2026 · Natural sky · Grass motion off</span>
+      <a href="measurements.json">Render settings and measurements</a>
+    </footer>
+    <script id="data" type="application/json">
+      /*LANDSCAPES*/
+    </script>
+    <script>
+      const get = (id) => document.getElementById(id)
+      const { comparisons, extras } = JSON.parse(get('data').textContent)
+      const versions = [
+        ['7c', 'Original', '7C'],
+        ['7f', 'Previous', '7F'],
+        ['7g', 'Approved', '7G.1'],
+        ['live', 'Live', '7G.2'],
+      ]
+      const modes = Array.from(get('modes').children)
+      const tabs = document.querySelectorAll('[data-site]')
+      const slider = get('wipe').querySelector('input')
+      const picker = get('picker')
+      let mode = 'single',
+        place = 'valley',
+        slot = 3
+      const file = (i) => place + '-' + versions[i][0] + '.png'
+      function openMode(id) {
+        mode = id
+        for (const b of modes) {
+          const name = b.getAttribute('aria-controls')
+          b.setAttribute('aria-pressed', name === id)
+          get(name).hidden = name !== id
+        }
+      }
+      for (const b of modes) b.onclick = () => openMode(b.getAttribute('aria-controls'))
+      function choose(i) {
+        slot = i
+        get('hero').src = get('main-view').href = get('open').href = file(i)
+        const [, label, version] = versions[i]
+        get('hero').alt = get('selected').textContent = label + ' · ' + version
+        Array.from(picker.children).forEach((b, k) => b.setAttribute('aria-pressed', k === slot))
+      }
+      for (const [i, [, label, version]] of versions.entries()) {
+        const b = document.createElement('button')
+        b.className = 'mini'
+        b.innerHTML = '<img alt=""><span>' + label + '<small>' + version + '</small></span>'
+        b.onclick = () => choose(i)
+        picker.append(b)
+        const strip = document.createElement('figure')
+        strip.innerHTML =
+          '<figcaption><span>' +
+          label +
+          ' · ' +
+          version +
+          '</span><a target="_blank" rel="noopener">Open full frame ↗</a></figcaption><a target="_blank" rel="noopener"><img alt="' +
+          label +
+          ' horizon"></a>'
+        strip.className = 'versions'
+        get('stack').append(strip)
+      }
+      picker.onkeydown = (e) => {
+        if (!['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(e.key)) return
+        e.preventDefault()
+        const direction = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1
+        choose((slot + direction + versions.length) % versions.length)
+        picker.children[slot].focus()
+      }
+      slider.oninput = () => {
+        get('wipe').style.setProperty('--cut', slider.value + '%')
+        slider.setAttribute(
+          'aria-valuetext',
+          slider.value + '% approved, ' + (100 - slider.value) + '% live',
+        )
+      }
+      function show() {
+        place = location.hash === '#prairie' ? 'prairie' : 'valley'
+        const data = comparisons[place]
+        const { framing, when, differences, sky } = data
+        document.body.dataset.place = place
+        for (const b of tabs) b.setAttribute('aria-pressed', b.dataset.site === place)
+        const name = place === 'valley' ? 'Dawn' : 'Night'
+        get('conditions').innerHTML =
+          '<b>' +
+          name +
+          '</b> · ' +
+          when.slice(11, -1) +
+          ' UTC · Az ' +
+          framing.azimuth +
+          '° · Alt ' +
+          framing.altitude +
+          '° · ' +
+          framing.fov +
+          '° FOV'
+        const subject = place === 'valley' ? 'Mountain Valley' : 'Open Prairie'
+        get('left').href = get('approved').src = file(2)
+        get('right').href = get('live').src = file(3)
+        get('approved').alt = subject + ' approved'
+        get('live').alt = subject + ' live'
+        for (const [i, b] of Array.from(picker.children).entries()) {
+          b.querySelector('img').src = file(i)
+          const strip = get('stack').children[i]
+          for (const a of strip.querySelectorAll('a')) a.href = file(i)
+          strip.querySelector('img').src = file(i)
+        }
+        const error = (k) => differences[k].terrainRgbMae.toFixed(2)
+        get('numbers').textContent =
+          'Mean terrain difference from the approved frame · Original ' +
+          error('7c') +
+          ' · Previous ' +
+          error('7f') +
+          ' · Live ' +
+          error('live')
+        const area = data.terrainArea.startsWith('7G')
+          ? 'all pixels covered at least partly by the approved landscape'
+          : 'the area below the geometric horizon'
+        get('method').textContent =
+          'Mean absolute RGB differences use 8-bit display levels across ' +
+          area +
+          '. All ' +
+          (sky.width * sky.height).toLocaleString('en-US') +
+          ' pixels in the upper sky sample match across the four versions.'
+        choose(slot)
+        openMode(mode)
+      }
+      for (const b of tabs) b.onclick = () => (location.hash = b.dataset.site)
+      window.onhashchange = show
+      slider.oninput()
+      show()
+      get('extras').hidden = !extras.length
+      get('extras').textContent = 'Additional live views'
+      for (const { file, label } of extras) {
+        const link = document.createElement('a')
+        link.href = file
+        link.target = '_blank'
+        link.rel = 'noopener'
+        link.textContent = label + ' ↗'
+        get('extras').append(link)
+      }
+    </script>
+  </body>
+</html>

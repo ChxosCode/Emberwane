@@ -1,0 +1,130 @@
+import { test, expect, type Page } from '@playwright/test'
+import { openTool } from './tools'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const time = (page: Page) => page.getByRole('slider', { name: 'Flight time' })
+const status = (page: Page) => page.getByRole('region', { name: 'Flight calculations' })
+async function click(page: Page, ...names: string[]) {
+  for (const name of names) await button(page, name).click()
+}
+async function delayOneReply(page: Page, replacement = true) {
+  await page.addInitScript((replacement) => {
+    let waiting = true
+    Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {
+      apply(send, worker: Worker, args) {
+        const job = args[0]
+        if (waiting && job?.model === 'thermal' && job.camo === replacement) {
+          waiting = false
+          window.addEventListener(
+            'reject-thermal',
+            () => {
+              worker.dispatchEvent(
+                new MessageEvent('message', {
+                  data: { serial: job.serial, error: 'Thermal solver interrupted.' },
+                }),
+              )
+            },
+            { once: true },
+          )
+          return
+        }
+        return Reflect.apply(send, worker, args)
+      },
+    })
+  }, replacement)
+}
+async function launch(page: Page) {
+  await page.goto('/')
+  await click(page, 'Pause', 'Explore', 'Inspect a Geminid')
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+  await expect(time(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  await openTool(page, 'Models')
+  await page.getByLabel('CAMO photometry').check()
+}
+test.afterEach(async ({ page }) => {
+  expect(await page.pageErrors()).toEqual([])
+  await expect(page.locator('vite-error-overlay')).toHaveCount(0)
+})
+
+test('Thermal replacement keeps the previous result labeled and locks only dependent actions', async ({
+  page,
+}) => {
+  await delayOneReply(page)
+  await launch(page)
+  await expect(status(page)).toContainText('Last Thermal result · GMN · uniform')
+  await expect(status(page)).toContainText('Unapplied change · CAMO · uniform')
+  await expect(time(page)).toHaveAccessibleDescription(/1,480 W.*Last Thermal result/)
+  await expect(button(page, 'Jump to thermal peak')).toBeDisabled()
+  await expect(button(page, 'Play')).toBeDisabled()
+  await expect(button(page, 'Replay')).toBeDisabled()
+  await expect(button(page, 'Classical')).toBeEnabled()
+  await page.evaluate(() => window.dispatchEvent(new Event('reject-thermal')))
+  await expect(status(page)).toContainText('Thermal solver interrupted.')
+  await click(page, 'After flight')
+  await expect(button(page, 'Study recovery')).toBeDisabled()
+  await expect(button(page, 'Simulate persistent train')).toBeDisabled()
+  await click(page, 'Edit experiment')
+  await expect(page.getByLabel('Mass', { exact: true })).toBeDisabled()
+  await click(page, 'Models', 'Retry Thermal')
+  await expect(page.getByText(/CAMO efficiency is extrapolated/)).toBeVisible()
+  await expect(status(page)).toBeHidden()
+  await expect(time(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  await expect(button(page, 'Jump to thermal peak')).toBeEnabled()
+  await expect(button(page, 'Replay')).toBeEnabled()
+  await click(page, 'After flight')
+  await expect(button(page, 'Study recovery')).toBeEnabled()
+})
+test('revert on compact screens keeps the same time and ignores the retired worker', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await delayOneReply(page)
+  await launch(page)
+  await expect(button(page, 'Revert settings')).toBeInViewport()
+  await click(page, 'Revert settings')
+  await page.evaluate(() => window.dispatchEvent(new Event('reject-thermal')))
+  await expect(page.getByLabel('CAMO photometry')).not.toBeChecked()
+  await expect(status(page)).toHaveCount(0)
+  await click(page, 'Close panel')
+  await expect(button(page, 'Jump to thermal peak')).toBeEnabled()
+  await expect(time(page)).toHaveAccessibleDescription(/Thermal.*1,480 W/)
+  await expect(time(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+})
+test('a missing initial solution reports failure and can be retried from the same meteor', async ({
+  page,
+}) => {
+  await delayOneReply(page, false)
+  await page.goto('/')
+  await click(page, 'Pause', 'Sky map settings')
+  await page.getByLabel('Start time (UTC)').fill('08:01:26')
+  await page.getByLabel('Show Geminid flights').check()
+  await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')
+  await click(page, 'Open sky map', 'Inspect flight')
+  await expect(status(page)).toContainText('Thermal calculation in progress')
+  await page.evaluate(() => window.dispatchEvent(new Event('reject-thermal')))
+  await expect(page.getByTestId('phase')).toHaveText('Calculation failed')
+  await expect(page.locator('.flight-plot .empty')).toHaveText('Thermal calculation failed')
+  await expect(button(page, 'Revert settings')).toHaveCount(0)
+  await click(page, 'Retry Thermal')
+  await expect(button(page, 'Jump to thermal peak')).toBeEnabled()
+  await expect(button(page, 'Play')).toBeEnabled()
+  await expect(status(page)).toHaveCount(0)
+})
+test('stalled replacement waits for an explicit restart while preserving the UTC', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await delayOneReply(page)
+  await launch(page)
+  await expect(status(page)).toContainText('calculation in progress')
+  await page.clock.fastForward(8100)
+  await expect(status(page)).toContainText('taking longer than usual')
+  await page.clock.fastForward(22100)
+  await expect(status(page)).toContainText('No progress for 30 seconds')
+  await expect(button(page, 'Revert settings')).toBeEnabled()
+  await click(page, 'Retry calculation')
+  await expect(page.getByText(/CAMO efficiency is extrapolated/)).toBeVisible()
+  await expect(time(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  await page.evaluate(() => window.dispatchEvent(new Event('reject-thermal')))
+  await expect(status(page)).toHaveCount(0)
+})

@@ -1,0 +1,127 @@
+# Inspect a meteor
+
+For a quick tour, choose **Explore → Inspect a Geminid**. The Chicago example opens a seeded 110.734 mg Geminid at its Thermal peak on December 14, 2026. Select **Leave example** to recover the observation and saved experiment from before the visit.
+
+For the August sky choose **Explore → Inspect a Perseid**. The 112.197 mg [Pegasus meteor](perseids/observing.md) opens at its Empirical maximum. Selecting the model keeps the current instant. Choosing its **Peak** moves the clock.
+
+To inspect your own sky, press **M**, choose the shower, set your location and time, enable flights and choose **Open sky map**. On compact screens, expand the shower panel. Choose **Find a meteor** under **Local entries**. This searches the current minute and up to ten additional minutes for the next simulated reference sighting. It centers the flight at its best contrast in the reference field. Choose **Cancel search** to interrupt.
+
+**Local entries** counts 120 km atmospheric crossings within 150 km of the site. Taller ticks indicate greater mass. **All sky** ranks the [sky model](numerical-sky.md) across the geometric horizon. Taller ticks mean greater detection probability. Gold marks reference sightings. Use **Sighting** to seek the next one. For a crossing marker, first open its entry details and then **View flight**.
+
+## Relate the meteor to the sky
+
+In Flight, open **Overview** and choose **Summary** or **Observation**. Read the current constellation and angular separation from the mean shower radiant as you scrub. The peak constellation uses the selected solution's geometric light peak. **Show radiant relationship** pauses the flight and fits its path and backward extension alongside the shower guide. Use **Return to flight** or Escape for the exact camera and playhead. The diagram is a projection of the [physical trajectory](sky-navigation.md), including its offset from the mean.
+
+## Compare landscapes
+
+Choose **Explore → Compare landscapes** to inspect the same southern Geminid over the prairie and behind trees. A hidden meteor stays selected, even when it drops out of the All sky candidate list. **Return** restores the parked landscape. **Continue from here** keeps the current landscape. Restoring a saved meteor uses the active landscape. See [the landscape guide](landscapes.md).
+
+## Inspect with touch or a keyboard
+
+Choose **Entry time** or **Best contrast** beneath a minute chart, then **Inspect** for precise selection. On a phone, tap the tool heading to expose the graph and tap it again to return to your edits. Drag the handle vertically in portrait or use the expand control. In landscape the panel can fold against the left edge. **More** contains playback options, jumps and additional navigation.
+
+Use **Chart readings** to inspect the current time and values for visible models, selected elements, illumination or a reference surface. When fragments are present, **Open breakup history** lists exact release times, including events too close to select separately on the chart. On the focused time slider, arrows move 1 ms, Shift plus an arrow moves 10 ms, and Page Up or Page Down moves 100 ms. With single-key shortcuts enabled, plus and minus change graph zoom around the cursor.
+
+## Choose a flight tool
+
+Use the strip above the meteor or open **Tools** on screens narrower than 1180 px. A single inspector opens alongside the flight. Close it to return to the short readout. Changing tools keeps the same event and clock.
+
+| Tool         | What it contains                                      |
+| ------------ | ----------------------------------------------------- |
+| Overview     | Summary, Observation, Flight data, Entry details      |
+| Models       | Model assumptions, calibration choices and comparison |
+| Experiment   | Physical settings, material properties and breakup    |
+| Emission     | Spectrum, Composition and Evolution                   |
+| Appearance   | Exposure, Optics and Measure                          |
+| Illumination | Sky, Landscape and Surface                            |
+| After flight | Persistent trains and observer recovery               |
+
+The initial readout separates the current brightness from the whole flight's visibility. **Dark flight** means no light was emitted. **Obstructed view** means the horizon or terrain hid the luminous path. **Below threshold** means the detection model gives zero probability in the current conditions. A positive chance applies to someone watching the best part of the path. The simulated reference observer uses a fixed field and a separate seeded draw. A possible detection may still be outside that field or missed.
+
+Press **E** or open **Emission** to examine the [spectrum of the selected flight](emission.md). The [Composition and Evolution views](composition.md) follow elemental inventories on a Thermal flight or thermal experiment. Color and abundance edits affect only the inspected entry and preserve broadband photometry, the surrounding sky and the observation report.
+
+At 0% line contribution the emitted color stays neutral, even when the composition changes. Open **Spectrum**, choose **Material composition** and raise **Line limit** to see the color of emitting metals. The assumed elemental light yields come from a Geminid comparison. They are experimental for other showers.
+
+### Recover a meteor during observation
+
+Click or tap a passing meteor. **I** or **Last meteor** recalls the last qualifying event in the field of view. This memory is limited to the last encountered flight. The observer projects samples in the last 180 ms, removes Earth and terrain obstructions, and applies the local limiting magnitude plus the 0.6 mag faint taper. The brightest qualifying sample encountered for the current event supplies the time. A rendered frame can miss a very short flash, especially at high speed. Direct time skips and changes to the site or entry filters clear this shortcut. Use the timeline for unobserved directions and skipped events.
+
+### Compare a shared arrival
+
+The observer stays fixed in space. **Compare** starts off. Enable it for secondary curves and peak annotations. The choice persists across entries for this session, including when editing an experiment. The initial view centers on the chosen observation instant at 30° and pauses at 0.1× playback speed. Opening from live playback uses a brief interruptible camera move, disabled for reduced motion. A grazer with no empirical emission can still have numerical results. The bright guide and peak ticks are annotations. Only one active solution contributes light to the image. Drag to look around or release tracking. **Frame** fits the trajectory in the wide 30°–108° range. Open [Appearance](appearance.md) with **A** for a clean preview, fields down to 1°, optical profiles, exposure controls and angular diagnostics. Press **B** to pause and switch between two appearance settings.
+
+| Action                                            | Effect                                                                                                                                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Empirical, Classical, Thermal or Experiment       | Choose the source of the rendered meteor and live readings. Preserve time, orientation and zoom unless Follow is active.                                                                   |
+| Peak beside a model or the corresponding sky tick | Select that solution and pause at its intrinsic optical maximum.                                                                                                                           |
+| Compare                                           | Show the other predictions on one graph, with one scale. Amber is empirical, lavender classical, mint thermal and blue the temporary experiment. Different line patterns distinguish them. |
+| Zoom in, wheel or pinch on the plot               | Narrow the time window while preserving the playhead. Full flight restores the complete range. Seeking outside a zoomed interval returns to that complete range.                           |
+| Replay and Loop                                   | Restart at entry or repeat the shared time span through the latest endpoint and 180 ms wake. A finished model has no further head positions.                                               |
+| Frame flight, Center meteor, Follow               | Fit the arc, center the active head once or continuously track it. Panning releases Follow.                                                                                                |
+| Sun button                                        | Toggle **Enhanced** for a 40× display boost. Measurements and sighting probabilities stay fixed.                                                                                           |
+| Return                                            | Restore parked UTC, camera and zoom, observing conditions, layer selection, playback speed and play state.                                                                                 |
+| Continue from here                                | Keep the inspected clock position, direction and observing conditions. Resume ordinary observation paused with the previous speed and field of view.                                       |
+
+On phones, tap or drag the **Geminids** handle to fold or expand the inspector. Use **Tools → Overview** for measurements and the sliders button for conditions. The detail sheet scrolls. In an especially short landscape viewport the controls are compact. Use the graph to seek precisely and pinch on the sky to zoom the camera.
+
+### Read the measurements
+
+Hover for a preview. Click or drag to pause and set the common UTC. The horizontal axis is seconds since the original 120 km crossing. All 20 graph quantities use the same playhead, including velocity, mass loss, temperature, optical power, distance lag, ambient density and observer measurements. Lag uses the indefinite constant-entry-speed extrapolation. Magnitudes increase in brightness upward. Density defaults to logarithmic display. Mass, mass loss, density and deceleration offer a log toggle. Unavailable data and undefined magnitudes appear as gaps.
+
+In **Overview**, **Flight data** shows instantaneous measurements. **Entry details** identifies the original arrival. **Observation** distinguishes geometric and received magnitudes and offers jumps to maximum received light and best contrast. Model-specific detection estimates refer to the entire flight. The background sighting list follows the model marked **Sky**. A colored dot replaces this label in the most compact layouts. **Summary** separates light-curve measurements from physical termination and provides jumps to the relevant physical maxima. The numerical +6.5 crossing is an absolute reference at 100 km. It is independent of the observer's own visual threshold.
+
+**Models** describes calibration and assumptions. Classical uses the [3A equations](entry.md) and 0.7% efficiency. Thermal uses [3B evaporation](thermal.md). Both start with the same 1,210 W photometric zero point. The optional [CAMO](photometry.md) thermal convention changes both efficiency and zero point. Watch for extrapolation warnings and use like conventions when interpreting optical comparisons. The optional two-zone control assigns 25% of the remaining mass to a conducting outer shell. Core temperature is available only for that case. Material assumptions are provisional and [measured Geminids](observed-thermal.md) show systematic differences from these intact-body models.
+
+### Inspect a fragment
+
+Open **Experiment → Breakup** for the active event or configure a temporary thermal trial. The [history and controls](fragmentation.md) let you jump to each split or release, compare a weighted track with the total or change the camera target. The [observer](fragmentation-observer.md) evaluates the entire event once. Choosing a track changes its readouts and graph while its siblings continue to render. Keep **Breakup** disabled to reproduce the intact examples.
+
+### Inspect a material
+
+Choose **Experiment → Material**. [The selected profile](materials.md) supplies the original particle's bulk density, shape, family and thermal properties. A solid pin marks the original density. A dashed line marks the profile mean. Triangle areas reflect family probabilities. The uniform reference displays a fixed value. The initial diameter is the diameter of a sphere with the original mass and bulk density. Porosity uses the assumed solid grain density.
+
+**Physical and thermal properties** expands to show the active family's range, model coefficients and units. The same material follows Classical and Thermal through model switches. The Empirical curve ignores material properties. When you return to a numerical sky, the previous profile is still selected. The sky selector controls the material used for numerical comparisons even if the current sky is Empirical.
+
+### Reproducible comparison
+
+With the Empirical sky model, 3D reference material, default seed 837294, 0.2 mg minimum mass and default observing conditions, select **All sky → Sighting** from 08:00 UTC on December 14, 2026. The particle entered at 08:01:26.533 UTC. At 08:01:27.462 UTC its predicted optical powers are about 1,049 W empirical, 182 W classical and 308 W thermal. Selecting Thermal keeps this instant. Jumping to its peak at 08:01:27.711 UTC moves 249 ms later. The thermal model now predicts about 1,480 W and 48 mg remaining. The empirical head has already ended. The classical peak occurs at 08:01:27.919 UTC.
+
+### Changes in progress
+
+The CAMO and two-zone options can require a new Thermal solution. While an edit is unresolved, **Last Thermal result** names the settings behind the sky and graph. The newly requested options are marked unapplied. You can inspect the previous result, choose an unaffected model or use **Revert settings**. **Retry Thermal** retries a failed change. Dependent playback, peak jumps and after-flight studies require a matching solution.
+
+A failed calculation with no previous result stays unavailable until a successful retry. If the solver reaches its time or step limit, the inspector reports an incomplete flight and discards that calculation. Earlier successful settings remain recoverable. A valid solution may also have no emitted light or be hidden by terrain.
+
+### Try a variation
+
+**Experiment → Physical** creates a temporary thermal solution when the first value changes. Adjust the logarithmic mass slider (0.01 mg–1 kg), bulk density (100–8,000 kg/m³), **Air-relative speed at entry** (11–75 km/s), heat of ablation (2–30 MJ/kg) and luminous efficiency (0–5%). The mass slider's midpoint is 100 mg. Each arrow key step changes mass by a factor of about 1.019, including near the minimum. Type a precise value and press Enter or leave the field to bypass slider rounding. Invalid input stays visible alongside its allowed range and last applied value. Press Escape to revert the draft. The simulation seed and observer seed work the same way.
+
+Edits use the original crossing location, time and direction, a uniform body and a fixed efficiency with the 1,210 W zero point. Initial values come from the original entry and its resolved thermal material. Use **Show original material** in the editor to compare your trial to the original particle and the population mean. The **Material** tab retains the original diameter and porosity even for a hypothetical trial whose density exceeds the assumed grain density. These ranges explore hypotheses outside observational calibration.
+
+During recalculation the previous trial disappears from the comparison. Only a successful result can supply experiment readings, replay, illumination, Train or Recovery. If the calculation fails, **Retry** resubmits the same inputs. **Restore previous settings** recalculates the last successful combination of physical and breakup settings, or returns to Thermal if none succeeded. A zero-efficiency trial remains a physical trajectory with no optical peak. **Loop experiment** starts at the shared entry.
+
+**Reset breakup** in the Breakup panel restores the entry’s sky policy while preserving the edited physical inputs. **Reset entire experiment** restores the selected meteor’s original model, physics, breakup, emission, composition, both appearance slots, illumination and surface settings. It removes that meteor’s Train, Recovery and saved work. The clock stays at the inspected time, limited to the original flight interval. An unrelated saved meteor remains available. Neither changes the shower or the observer’s sighting history.
+
+### Restore last experiment
+
+Leave an edited meteor by switching entries or exiting inspection. Choose **Restore last experiment** from **Geminids** or **Experiment → Physical** to reopen its flight paused at the saved time, limited to the available flight interval. The inspector restores physical and breakup inputs, composition and emission, both appearance slots including illumination and surface settings, and the saved train and recovery configurations. Reopen Train or Recovery to resume those studies.
+
+Only one edited meteor is retained in memory. Leaving another edited meteor asks before replacing it. Restoring from a different edited meteor swaps the two, so the work you just left remains recoverable. Reloading, starting a new observation, returning to the demo or changing the simulation seed, minimum mass, sky model, material profile or sky breakup rule clears this slot.
+
+### Keyboard
+
+Opening a drawer moves focus into it. Closing it returns focus to the opening control when available. Tab leaves a select menu after a choice. While a field or menu has focus, the keyboard operates that control. Press **?** outside the field for the current shortcuts.
+
+| Keys                                | During inspection                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1 / 2 / 3 / 4                       | Empirical / Classical / Thermal / Experiment when available                                      |
+| C / P / T                           | Toggle comparison / jump to active peak / toggle guides                                          |
+| J / L                               | Use the displayed 1, 10 or 100 ms step. Alt selects 1 ms and Shift selects 100 ms                |
+| Left / Right with the graph focused | Step 1 ms or 10 ms with Shift. Page Up / Down move 100 ms. Home / End seek to visible edges      |
+| Space                               | Play or pause when the sky has focus                                                             |
+| Arrow keys / − / +                  | Turn / zoom the sky                                                                              |
+| R / H / F                           | Frame flight / hide controls / fullscreen when supported                                         |
+| I / Escape                          | Return to observation. Escape first restores hidden controls or closes the current menu or panel |
+| ?                                   | Show context-sensitive help                                                                      |
+
+See [sampling](solutions.md) and [observer integration](observer-solutions.md) for timing, interpolation and limitations. Run `npm run bench:solutions` for solver preparation time, transferred bytes and sampling benchmarks. Run `npm run test:e2e` to exercise model switching, replay, touch, experimental isolation and the original sky.

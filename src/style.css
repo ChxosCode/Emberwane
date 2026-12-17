@@ -1,0 +1,446 @@
+@import './styles/tokens.css';
+@import './styles/controls.css';
+@import './styles/study.css';
+
+:root {
+  color-scheme: dark;
+  font-family: var(--font-ui);
+  background: var(--background);
+  color: var(--text);
+  --accent: var(--action);
+  --edge: clamp(22px, 2.85vw, 56px);
+  --top: max(clamp(16px, 1.3vw, 32px), env(safe-area-inset-top));
+  --icon-size: clamp(42px, 3.6vw, 56px);
+  --digits: clamp(17px, 1.55vw, 24px);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h2,
+p {
+  margin: 0;
+}
+body {
+  overflow: hidden;
+}
+button svg {
+  stroke-width: 1.75;
+}
+canvas,
+.hud,
+main {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+canvas {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+canvas:active {
+  cursor: grabbing;
+}
+.hud {
+  pointer-events: none;
+  user-select: none;
+  text-shadow: 0 1px 6px #0009;
+}
+.hud button,
+.fov {
+  pointer-events: auto;
+}
+.hud header,
+.hud footer,
+.hud aside {
+  z-index: 1;
+}
+header,
+footer {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  left: max(var(--edge), env(safe-area-inset-left));
+  right: max(var(--edge), env(safe-area-inset-right));
+}
+header {
+  top: 0;
+  justify-content: flex-end;
+  padding-top: var(--top);
+}
+.glass {
+  background: linear-gradient(165deg, #26262aad, #070709b5);
+  border: 1px solid #ffffff52;
+  box-shadow:
+    0 2px 18px #0003,
+    inset 0 0 0 1px #ffffff05;
+  backdrop-filter: blur(14px);
+}
+.tools {
+  display: flex;
+  gap: clamp(10px, 1.25vw, 20px);
+}
+.tools button {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  border-radius: 50%;
+}
+.tools svg {
+  width: 53%;
+  height: 53%;
+}
+.tools button[aria-label='Help'] svg {
+  width: 63%;
+  height: 63%;
+}
+.tools button.active {
+  border-color: #ffa34999;
+  color: var(--accent);
+}
+.tools button:hover {
+  background: #353643b5;
+  border-color: #ffffff94;
+}
+footer {
+  bottom: max(clamp(20px, 1.75vw, 40px), env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 16px;
+}
+.bearing,
+.fov {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.08vw, 18px);
+  font-size: clamp(12px, 1.22vw, 19px);
+  letter-spacing: 0.045em;
+  color: var(--secondary);
+  font-weight: 380;
+}
+time,
+output {
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  font: 400 var(--digits)/1.2 var(--font-mono);
+  letter-spacing: 0.02em;
+}
+.divider {
+  background: var(--line-strong);
+  width: 1px;
+}
+.bearing .divider {
+  margin: 0 0.65em;
+  height: 1.35em;
+}
+.bearing button {
+  width: 40px;
+  height: 42px;
+  margin-left: -6px;
+  margin-right: 0.2em;
+  color: white;
+  border-radius: 50%;
+}
+.bearing button:hover {
+  color: var(--accent);
+}
+.bearing svg {
+  width: clamp(24px, 2vw, 32px);
+  height: auto;
+  stroke-width: 1.55;
+}
+.fov {
+  justify-self: end;
+  gap: clamp(12px, 1.4vw, 22px);
+}
+.fov output {
+  min-width: 3ch;
+}
+input[type='range'] {
+  --track: linear-gradient(to right, var(--accent) var(--level), #ffffff40 var(--level));
+  appearance: none;
+  cursor: pointer;
+  width: clamp(95px, 12vw, 195px);
+  margin: 0;
+  height: 40px;
+  background: none;
+  border-radius: var(--radius-control);
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--track);
+}
+input[type='range']::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--track);
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  background: #fff;
+  border-radius: 50%;
+  height: 14px;
+  width: 14px;
+  margin-top: -4.5px;
+  box-shadow: 0 1px 6px #0006;
+}
+input[type='range']::-moz-range-thumb {
+  background: white;
+  height: 14px;
+  width: 14px;
+  border: 0;
+}
+dialog {
+  padding: 0;
+  width: min(410px, 92vw);
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
+  font-size: var(--size-body);
+  scrollbar-width: thin;
+  color: white;
+  border-radius: var(--radius-dialog);
+  border: 1px solid var(--line-strong);
+}
+dialog::backdrop {
+  background: #01031166;
+  backdrop-filter: blur(4px);
+}
+dialog section {
+  padding: var(--space-6);
+}
+.close {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  width: var(--target);
+  height: var(--target);
+  border-radius: 50%;
+}
+.close:hover {
+  background: var(--hover);
+}
+h2 {
+  font-weight: 550;
+  font-size: var(--size-title);
+  margin-bottom: var(--space-3);
+}
+p {
+  color: var(--secondary);
+  font-size: var(--size-body);
+  line-height: 1.5;
+}
+dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--space-3);
+  margin: var(--space-6) 0;
+}
+dd {
+  color: var(--action-hover);
+  margin: 0;
+  text-align: right;
+}
+main > [role='alert'] {
+  position: relative;
+  text-align: center;
+  top: 45%;
+  padding: 20px;
+}
+
+@media (max-width: 1040px) {
+  .bearing,
+  .fov {
+    gap: 9px;
+  }
+  .bearing .divider {
+    margin-inline: 3px;
+  }
+  .bearing button {
+    margin-right: 0;
+  }
+  input[type='range'] {
+    width: 11vw;
+  }
+}
+@media (max-width: 860px) {
+  :root {
+    --edge: 18px;
+    --digits: 16px;
+  }
+  footer {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .transport {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  .bearing,
+  .fov {
+    color: #e3e3e8;
+    gap: 7px;
+    font-size: var(--size-note);
+  }
+  input[type='range'] {
+    width: clamp(70px, 20vw, 135px);
+  }
+  .tools {
+    gap: 8px;
+  }
+}
+@media (max-width: 450px) {
+  :root {
+    --edge: 14px;
+    --icon-size: var(--target);
+  }
+  .bearing,
+  .fov {
+    --digits: 14px;
+    gap: 5px;
+  }
+
+  .bearing svg {
+    width: 20px;
+  }
+  .bearing .divider {
+    margin-inline: 2px;
+  }
+  footer {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  dialog section {
+    padding: var(--space-5) var(--space-4);
+    font-size: var(--size-body);
+  }
+}
+@media (max-width: 360px) {
+  .tools {
+    gap: 5px;
+  }
+}
+@media (max-height: 500px) {
+  :root {
+    --top: max(8px, env(safe-area-inset-top));
+  }
+  footer {
+    bottom: max(5px, env(safe-area-inset-bottom));
+    gap: 0;
+  }
+}
+
+@media (max-width: 760px), (max-height: 600px) {
+  :root {
+    --icon-size: var(--target);
+    --top: calc(6px + env(safe-area-inset-top));
+  }
+  footer {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    row-gap: var(--space-1);
+  }
+  .bearing button,
+  .fov input {
+    height: var(--target);
+  }
+  .bearing button {
+    width: var(--target);
+    margin-left: 0;
+  }
+}
+@media (max-width: 390px) {
+  footer {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    column-gap: 0;
+    grid-template-columns: auto 1fr;
+  }
+  .bearing,
+  .fov {
+    gap: var(--space-1);
+  }
+  .fov input {
+    width: clamp(52px, calc(100vw - 266px), 82px);
+  }
+  .bearing .divider {
+    margin-inline: 0;
+  }
+}
+
+@media (min-width: 560px) and (max-height: 600px) and (max-width: 980px) {
+  footer {
+    grid-template-columns: 1fr minmax(308px, 40vw) 1fr;
+    column-gap: var(--space-1);
+    --digits: 14px;
+  }
+  footer .transport {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .fov,
+  .bearing {
+    gap: var(--space-1);
+  }
+  .fov input {
+    width: clamp(46px, calc(20vw - 64px), 92px);
+  }
+}
+@media (min-width: 560px) and (max-height: 600px) and (max-width: 719px) {
+  footer {
+    grid-template-columns: 1fr minmax(308px, 50vw) 1fr;
+  }
+  .bearing :is(span, output),
+  .fov span {
+    display: none;
+  }
+  .bright-sky .fov {
+    padding-inline: 2px;
+  }
+}
+
+/* Keep white controls legible over the daylight disk and bright horizons. */
+.bright-sky header,
+.bright-sky footer {
+  filter: drop-shadow(0 1px 3px #09172eb0);
+}
+.bright-sky .bearing,
+.bright-sky .fov {
+  color: var(--text);
+}
+.bright-sky .glass {
+  background-color: #061027c7;
+}
+
+dialog h2 {
+  padding-inline-end: var(--space-8);
+}
+dialog p + p {
+  margin-top: var(--space-2);
+}
+dialog dd {
+  font-variant-numeric: tabular-nums;
+}
+.bright-sky .bearing {
+  justify-self: start;
+}
+.bright-sky :is(.bearing, .fov) {
+  background: #030612bc;
+  border-radius: var(--radius-panel);
+  padding-inline: var(--space-2);
+}
+@media (max-width: 360px) {
+  .bright-sky :is(.bearing, .fov) {
+    padding-inline: var(--space-1);
+  }
+}
+
+/* At these widths the floating map panels sit beside the transport.
+   Leave space above the bearing and FOV controls on short displays. */
+@media (min-width: 1140px) and (min-height: 601px) and (max-height: 780px) {
+  .hud .ui-panel:is(.panel, .entries-panel) {
+    top: calc(var(--top) + var(--icon-size) + var(--space-6));
+    max-height: calc(100% - var(--top) - var(--icon-size) - 110px);
+  }
+}

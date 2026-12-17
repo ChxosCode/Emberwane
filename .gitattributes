@@ -1,0 +1,12 @@
+# Preserve the published bytes on every platform for the SHA-256 checks.
+tools/perseids/sources/*.csv -text
+
+# The offline generator verifies these outputs byte for byte.
+src/simulation/showers/perseidActivity.ts text eol=lf
+src/simulation/flights/perseidCalibration.ts text eol=lf
+docs/perseids/flight-fit.json text eol=lf
+docs/perseids/flight-validation.json text eol=lf
+docs/perseids/physical-*.json text eol=lf
+docs/perseids/activity.csv text eol=lf
+docs/perseids/summary.json text eol=lf
+docs/perseids/*.svg text eol=lf

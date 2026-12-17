@@ -1,0 +1,432 @@
+<script setup lang="ts">
+import EditorHandle from './EditorHandle.vue'
+import { useInspectorLayout } from '../observer/useInspectorLayout'
+import { useShortcutTitle } from '../observer/shortcuts'
+import PanelClose from './PanelClose.vue'
+import { decimal } from '../observer/measurements'
+import { computed, useTemplateRef, watch } from 'vue'
+import { Eye, LocateFixed, Star, Minus, Plus } from '@lucide/vue'
+import type { View } from '../observer/view'
+import { minInspectionFov, stepZoom } from '../observer/view'
+import type { Terrain } from '../observer/terrain'
+import type { FlightInspection } from '../observer/useFlightInspection'
+import { type Recovery, type RecoverySlot } from '../observer/useRecovery'
+import { eyeValue, signed } from '../observer/recoveryPlot'
+import { usePanelFocus } from '../observer/usePanelFocus'
+import type { Conditions, Environment } from '../simulation/visibility/environment'
+import { starResponse } from '../renderer/perception'
+import RecoveryTimeline from './RecoveryTimeline.vue'
+import RecoveryControls from './RecoveryControls.vue'
+import RecoveryReadings from './RecoveryReadings.vue'
+import ConditionsPanel from './ConditionsPanel.vue'
+
+const shortcut = useShortcutTitle()
+const root = useTemplateRef('root')
+const props = defineProps<{
+  inspection: FlightInspection
+  study: Recovery
+  view: View
+  optics: Environment
+  terrain: Terrain
+}>()
+const ui = props.inspection,
+  s = props.study
+const emit = defineEmits<{
+  seek: [utcMs: number, play?: boolean]
+  switch: [slot: RecoverySlot]
+  look: [az: number, alt: number]
+  reset: []
+}>()
+const playing = defineModel<boolean>('playing', { required: true })
+const rate = defineModel<number>('rate', { required: true })
+const conditions = defineModel<Conditions>('conditions', { required: true })
+const panel = useTemplateRef('panel')
+const defaultOpen = window.innerWidth >= 960 && window.innerHeight > 600
+const open = computed({
+  get: () => s.panelOpen ?? defaultOpen,
+  set: (value: boolean) => {
+    s.panelOpen = value
+  },
+})
+const context = computed(() => ui.panel === 'conditions')
+const { compact, short, rail, editing, layout, size, resize, deckHeight } = useInspectorLayout(
+  ui,
+  'recovery',
+  root,
+  panel,
+  () => (context.value ? 'conditions' : open.value ? 'observer' : null),
+)
+usePanelFocus(
+  panel,
+  () => (context.value ? 'conditions' : open.value ? 'observer' : null),
+  'Observer settings',
+)
+const target = computed(() => s.readings?.target)
+const history = computed(() => s.history!)
+const diagnostic = computed(() => s.settings.mode === 'diagnostic')
+const customOpacity = computed(() => {
+  const t = target.value
+  if (!t || t.blocked || t.hip) return 0
+  const base = t.baselineLimitMag - t.magnitude
+  const margin = t.marginMag - (diagnostic.value ? 2 * s.state!.deficitMag : 0)
+  return starResponse(base, margin) / (1 + Math.exp(-10 * base))
+})
+function close() {
+  if (context.value) ui.panel = null
+  else open.value = false
+}
+function jump(ms: number, play = false) {
+  if (ms > ui.stop) ui.recoveryWindow = ms <= history.value.endMs + 60000 ? 60 : 600
+  emit('seek', ms, play)
+}
+function mark() {
+  s.showTarget = !s.showTarget
+}
+function resetStudy() {
+  emit('reset')
+  open.value = true
+  panel.value?.focus()
+  panel.value?.scrollTo(0, 0)
+}
+watch(
+  () => [s.tab, ui.panel],
+  () => panel.value?.scrollTo(0, 0),
+  { flush: 'post' },
+)
+</script>
+<template>
+  <div
+    v-if="s.state && s.readings"
+    ref="root"
+    :class="layout"
+    class="recovery ui-study ui-controls"
+    :style="{ '--deck': deckHeight + 'px' }"
+  >
+    <svg
+      v-if="s.showGaze && s.ring"
+      class="gaze-ring"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      aria-label="Gaze field boundary"
+    >
+      <path
+        :d="s.ring"
+        vector-effect="non-scaling-stroke"
+        fill="none"
+        stroke="#7be6d798"
+        stroke-dasharray="5 6"
+      />
+    </svg>
+    <div
+      v-if="s.showGaze && s.gazePoint"
+      class="reticle"
+      :style="{ left: s.gazePoint.x + '%', top: s.gazePoint.y + '%' }"
+      aria-label="Fixed gaze direction"
+      role="img"
+    ></div>
+    <div
+      v-if="target && s.targetPoint"
+      class="aim-point"
+      :style="{ left: s.targetPoint.x + '%', top: s.targetPoint.y + '%' }"
+    >
+      <i v-if="!target.hip" class="custom-star" :style="{ opacity: customOpacity }"></i>
+      <div
+        v-if="s.showTarget"
+        role="img"
+        aria-label="Test star marker"
+        class="mark"
+        :class="{ below: target.marginMag < 0 }"
+      >
+        <span :class="{ flip: s.targetPoint.x > 65 }">{{
+          target.hip ? 'HIP ' + target.hip : 'Test star'
+        }}</span>
+      </div>
+    </div>
+    <div class="sky">
+      <button
+        v-if="!open && !context"
+        class="reveal ui-panel"
+        aria-label="Observer settings"
+        @click="open = true"
+      >
+        <Eye />Observer {{ s.slot }}
+      </button>
+      <section
+        v-else
+        ref="panel"
+        tabindex="-1"
+        class="observer-panel ui-panel ui-drawer study-panel"
+        aria-label="Observer settings panel"
+      >
+        <EditorHandle
+          v-if="compact"
+          :title="context ? 'Observing conditions' : 'Observer settings'"
+          close-label="Close observer panel"
+          :size="size"
+          :rail="rail"
+          @resize="resize"
+          @close="close"
+        />
+        <template v-if="context">
+          <PanelClose
+            v-if="!compact"
+            label="Close observer panel"
+            class="panel-close"
+            @click="close"
+          />
+          <ConditionsPanel
+            v-model="conditions"
+            :optics="optics"
+            @back="close"
+            @look="(a, b) => emit('look', a, b)"
+          />
+        </template>
+        <RecoveryControls
+          v-else
+          :inspection="ui"
+          :study="s"
+          :view="view"
+          :terrain="terrain"
+          @reset="resetStudy"
+          @switch="(id) => emit('switch', id)"
+          @seek="jump"
+        >
+          <PanelClose v-if="!compact" label="Close observer panel" @click="close" />
+        </RecoveryControls>
+      </section>
+      <div class="readout">
+        <RecoveryReadings :study="s" />
+      </div>
+      <div class="compact" v-if="!open && !context">
+        <span>{{ s.settings.mode }} · {{ eyeValue(s.state.deficitMag) }} mag loss</span>
+        <span>{{ decimal(s.readings.visibleCount) }} stars above limit</span>
+      </div>
+      <div v-if="diagnostic" class="notice">Diagnostic · 3× displayed loss</div>
+      <div class="view-tools" :inert="editing">
+        <div class="summary" v-if="target">
+          <span class="id"
+            >{{ target.hip ? 'HIP ' + target.hip : 'Test star' }} · V
+            {{ decimal(target.magnitude, 2, true) }}</span
+          >
+          <span data-testid="eye-margin" :class="{ low: target.marginMag < 0 }">{{
+            target.blocked ? 'Blocked' : signed(target.marginMag) + ' mag margin'
+          }}</span>
+        </div>
+        <Teleport to="#more-camera" defer :disabled="!short && !editing"
+          ><div class="camera ui-panel">
+            <button
+              aria-label="Center gaze direction"
+              :title="shortcut('Center gaze', 'R')"
+              @click="s.aim(s.settings.gaze)"
+            >
+              <LocateFixed />Gaze
+            </button>
+            <button :aria-pressed="s.showTarget" aria-label="Toggle target marker" @click="mark">
+              <Star />Target
+            </button>
+            <button
+              class="ui-icon"
+              aria-label="Zoom out in recovery"
+              @click="stepZoom(view, 4, minInspectionFov)"
+            >
+              <Minus />
+            </button>
+            <span class="ui-number">{{ Number(view.fov.toFixed(1)) }}°</span>
+            <button
+              class="ui-icon"
+              aria-label="Zoom in during recovery"
+              @click="stepZoom(view, -4, minInspectionFov)"
+            >
+              <Plus />
+            </button></div
+        ></Teleport>
+      </div>
+    </div>
+    <RecoveryTimeline
+      :compact="compact"
+      :editing="editing"
+      :inspection="ui"
+      :study="s"
+      :terrain="terrain"
+      v-model:metric="s.metric"
+      v-model:playing="playing"
+      v-model:rate="rate"
+      @seek="jump"
+    />
+  </div>
+</template>
+<style scoped>
+.panel-close {
+  margin-left: auto;
+  display: flex;
+}
+.compact {
+  position: absolute;
+  right: 0;
+  top: 0;
+  text-align: right;
+  color: var(--secondary);
+  font-size: var(--size-note);
+  display: grid;
+  gap: 2px;
+  text-shadow: 0 1px 4px #000;
+}
+.compact span:first-child::first-letter {
+  text-transform: uppercase;
+}
+.notice {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--action-hover);
+  background: var(--panel);
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--size-note);
+  white-space: nowrap;
+}
+.gaze-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.reticle,
+.aim-point {
+  position: absolute;
+  pointer-events: none;
+}
+.reticle {
+  transform: translate(-50%, -50%);
+  width: 31px;
+  height: 31px;
+  background:
+    linear-gradient(var(--mint), var(--mint)) center top / 1px 7px,
+    linear-gradient(var(--mint), var(--mint)) center bottom / 1px 7px,
+    linear-gradient(var(--mint), var(--mint)) center left / 7px 1px,
+    linear-gradient(var(--mint), var(--mint)) center right / 7px 1px;
+  background-repeat: no-repeat;
+  opacity: 0.75;
+}
+.mark {
+  position: absolute;
+  border: 1px solid #ffc773;
+  box-shadow: 0 0 3px #0009;
+  border-radius: 50%;
+  height: 19px;
+  width: 19px;
+  transform: translate(-50%, -50%);
+}
+.mark.below {
+  border-style: dashed;
+}
+.mark span {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: var(--size-note);
+  white-space: nowrap;
+  color: #ffc67f;
+  text-shadow: 0 2px 4px #030413;
+}
+.mark span.flip {
+  left: auto;
+  right: calc(100% + 10px);
+}
+.custom-star {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 3px;
+  width: 3px;
+  background: #fff;
+  box-shadow: 0 0 6px #fff;
+  border-radius: 50%;
+}
+.view-tools {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  white-space: nowrap;
+}
+.summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--size-note);
+  color: var(--mint);
+  text-shadow: 0 2px 5px #000;
+}
+.summary .id {
+  color: var(--text);
+}
+.summary .low {
+  color: var(--action-hover);
+}
+.camera span {
+  min-width: 42px;
+  font-size: var(--size-note);
+  text-align: center;
+}
+@media (min-width: 960px) and (min-height: 715px) {
+  .compact {
+    display: none;
+  }
+}
+@media (max-width: 959px), (max-height: 714px) {
+  .readout {
+    display: none;
+  }
+}
+@media (max-width: 1080px) and (min-width: 721px) {
+  .observer-panel {
+    max-height: calc(100% - 80px);
+  }
+}
+@media (max-width: 720px) {
+  .observer-panel {
+    top: auto;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(360px, 100%);
+  }
+  .notice {
+    top: 48px;
+  }
+  .recovery .sky {
+    top: 58px;
+    bottom: calc(var(--deck) + var(--space-2));
+  }
+}
+@media (max-width: 420px) {
+  .camera button:not(.ui-icon) {
+    padding-inline: var(--space-1);
+  }
+  .compact {
+    font-size: var(--size-axis);
+  }
+}
+@media (max-height: 520px) {
+  .recovery .sky {
+    top: 44px;
+  }
+  .view-tools {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+  .observer-panel {
+    max-height: 100%;
+  }
+  .notice {
+    display: none;
+  }
+}
+</style>

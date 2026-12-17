@@ -1,0 +1,102 @@
+import { test, expect, type Page } from '@playwright/test'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const field = (page: Page, name: string) =>
+  page.getByLabel(name, { exact: true }).filter({ visible: true })
+
+async function setup(page: Page) {
+  await page.goto('/')
+  await button(page, 'Pause').click()
+  await button(page, 'Sky map settings').click()
+  await page.getByLabel('Start time (UTC)').fill('08:00:00')
+  const dialog = page.getByRole('dialog', { name: 'Sky map' })
+  await expect(dialog.getByLabel('Show Geminid flights')).toBeChecked()
+  await expect(dialog.getByLabel('Show Geminid entries')).not.toBeChecked()
+  return dialog
+}
+
+test.afterEach(async ({ page }) => {
+  expect(await page.pageErrors()).toEqual([])
+})
+
+test('Find a meteor selects a reference sighting and returns to the original local sky', async ({
+  page,
+}) => {
+  await setup(page)
+  await button(page, 'Open sky map').click()
+  await expect(page.getByText(/Taller ticks mean greater mass/)).toBeVisible()
+  const original = await field(page, 'Simulation UTC').getAttribute('datetime')
+  await button(page, 'Find a meteor').click()
+  await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
+  await expect(button(page, 'Play')).toBeVisible()
+  await button(page, 'Return to observation').click()
+  await expect(field(page, 'Simulation UTC')).toHaveAttribute('datetime', original!)
+  await expect(button(page, 'Local entries')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'All sky').click()
+  await expect(page.getByText(/Gold marks reference sightings/)).toBeVisible()
+  await expect(page.getByText(/simulated observer this minute/)).toBeVisible()
+})
+
+test('reopening setup previews the new observation and supports cancel or restart', async ({
+  page,
+}) => {
+  const dialog = await setup(page)
+  await button(page, 'Open sky map').click()
+  await button(page, 'Forward 10 seconds').click()
+  await button(page, 'Sky map settings').click()
+  await expect(dialog.getByText(/Opening the map restarts/)).toContainText('08:00:10 UTC')
+  const edit = async () => {
+    await dialog.getByText('Advanced shower settings', { exact: true }).click()
+    const seed = dialog.getByLabel('Simulation seed')
+    await seed.fill('37')
+    await seed.press('Enter')
+    await dialog.getByText('Sky conditions', { exact: true }).click()
+    await dialog
+      .getByLabel('Sky brightness preset', { exact: true })
+      .selectOption({ label: 'Urban' })
+    await expect(dialog.getByTestId('zenith-sky')).toHaveText('17.00')
+    await dialog.getByText('Display', { exact: true }).click()
+    await dialog.getByRole('button', { name: 'Enhanced' }).click()
+  }
+  await edit()
+  await dialog.getByRole('button', { name: 'Close sky settings' }).click()
+  await expect(field(page, 'Simulation seed')).toHaveValue('837294')
+  await expect(button(page, 'Natural')).toHaveAttribute('aria-pressed', 'true')
+  await expect(field(page, 'Simulation UTC')).toContainText('08:00:10')
+  await button(page, 'Sky map settings').click()
+  await edit()
+  await button(page, 'Open sky map').click()
+  await expect(field(page, 'Simulation seed')).toHaveValue('37')
+  await expect(button(page, 'Enhanced')).toHaveAttribute('aria-pressed', 'true')
+  await expect(field(page, 'Simulation UTC')).toContainText('08:00:00')
+  await button(page, 'Observing conditions').click()
+  await expect(page.getByTestId('zenith-sky')).toHaveText('17.00')
+})
+
+test('manual discovery is cancellable and invalidated by a seek', async ({ page }) => {
+  const dialog = await setup(page)
+  await dialog.getByLabel('Sky model').selectOption('thermal')
+  await button(page, 'Open sky map').click()
+  await button(page, 'Find a meteor').click()
+  await button(page, 'Cancel search').click()
+  await expect(button(page, 'Find a meteor')).toBeVisible()
+  await button(page, 'Find a meteor').click()
+  await button(page, 'Forward 10 seconds').click()
+  await expect(button(page, 'Find a meteor')).toBeVisible()
+  await expect(field(page, 'Simulation UTC')).toContainText('08:00:10')
+})
+
+test('a phone can find the next sighting or understand a quiet sky', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const dialog = await setup(page)
+  await dialog.getByLabel('Start date (UTC)').fill('2024-02-29')
+  await button(page, 'Open sky map').click()
+  await button(page, 'Geminids').click()
+  await expect(button(page, 'Find a meteor')).toBeInViewport({ ratio: 1 })
+  await button(page, 'Find a meteor').click()
+  await expect(page.getByRole('status').filter({ hasText: 'No reference sighting' })).toContainText(
+    'December peak',
+  )
+  await expect(field(page, 'Simulation UTC')).toContainText('08:00:00')
+  await button(page, 'Collapse Geminids panel').click()
+})

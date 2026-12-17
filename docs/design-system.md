@@ -1,0 +1,73 @@
+# Emberwane visual design system
+
+Keep the center of the sky clear. Observation uses translucent controls around the edges. Flight, Train and Recovery use dark surfaces behind measurements, charts and forms so a bright fireball or daylight sky can pass behind them. Keep the simulator canvas free of logos and product titles.
+
+## Choosing a style
+
+[The global stylesheet](../src/style.css) imports [tokens](../src/styles/tokens.css), [shared controls](../src/styles/controls.css) and the [Train and Recovery layout](../src/styles/study.css) once. Apply shared classes directly to native elements. Put placement, gesture regions and instrument-specific layout in the component’s scoped styles.
+
+| Role                             | Tokens                        | Desktop | Compact |
+| -------------------------------- | ----------------------------- | ------- | ------- |
+| Primary measurement              | `--size-value`                | 26 px   | 22 px   |
+| Panel heading                    | `--size-title`                | 18 px   | 16 px   |
+| Section heading                  | `--size-section`              | 15 px   | 14 px   |
+| Body and controls                | `--size-body`                 | 14 px   | 13 px   |
+| Supporting text                  | `--size-note`                 | 13 px   | 12 px   |
+| Graph ticks and dense exceptions | `--size-axis`, `--size-dense` | 12 px   | 11 px   |
+| Panel padding                    | `--panel-pad`                 | 16 px   | 12 px   |
+| Standard control height          | `--control-height`            | 36 px   | 34 px   |
+
+Use `--font-ui` for Outfit labels and `--font-mono` for aligned measurements. Choose gaps from `--space-1` through `--space-6` and `--space-8`, in multiples of 4 px. Control, panel and dialog radii are 8, 16 and 20 px respectively. A shared shadow and border define the panel edge.
+
+| Purpose                                 | Color roles                                                    |
+| --------------------------------------- | -------------------------------------------------------------- |
+| Background and surfaces                 | `--background` #030612, `--panel` #101521, `--control` #1C2331 |
+| Reading hierarchy                       | `--text` #F9F9FB, `--secondary` #C0CADB, `--muted` #AEB9CF     |
+| Primary action and scientific selection | `--action` #FFA349, `--mint` #89EBDC                           |
+| Keyboard focus and validation           | `--focus-cue` at 65% of the text color, `--error` #FFB496      |
+
+Keep the [model](../src/observer/plot.ts) and [element](../src/observer/elementPlot.ts) palettes, line patterns and spectrum swatches tied to their scientific meaning. Changing the interface accent should leave their interpretation intact.
+
+## Building a panel
+
+Use [PanelClose](../src/components/PanelClose.vue) for dismiss and collapse actions. Supply a specific accessible label and keep the action and focus restoration in the parent. The native button never submits the surrounding form.
+
+| Class                                 | Use                                                                                                                                    |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `.ui-controls`                        | Give a group of native buttons and selects the common control treatment. Use `.ui-button` for an isolated button.                      |
+| `.ui-panel`, `.ui-drawer`, `.ui-deck` | Apply a readable panel surface, add entrance motion to an opening drawer, or style the timeline area.                                  |
+| `.ui-heading`, `.ui-icon`             | Pair a panel heading with a square button. Supply an accessible name for every icon-only action.                                       |
+| `.ui-primary`, `.ui-danger`           | Identify a primary action or an operation that discards work. Name the scope of a reset in its label.                                  |
+| `.ui-segments`                        | Place related buttons in a labeled group. Bind `aria-pressed` to selection so the fill, border and text weight reflect the same state. |
+| `.ui-field`, `.ui-focus`              | Style a field or show focus on the visible wrapper around a transparent native select or graph slider.                                 |
+| `.ui-readings`, `.ui-number`          | Use a definition list with right-aligned values, or apply tabular digits to an individual reading.                                     |
+
+Reuse [ValidatedNumber](../src/components/ValidatedNumber.vue) when an editable number needs draft validation. Keep field values numeric, with an associated label, units and inline error. Preserve native select and range keyboard operation. [Panel focus](../src/observer/usePanelFocus.ts) moves into an opened drawer and returns to the launcher. Mark covered controls `inert` while keeping visible controls operable.
+
+Use a subtle 2 px underline for keyboard focus on controls. Leave panels and the sky free of focus outlines. Keep system indicators in forced-color mode. Press feedback lasts 80 ms, hover and selection 140 ms, drawer entry 180 ms and dialog entry 200 ms. Camera recentering lasts 240 ms. Respect reduced motion and update the simulation clock, chart cursor and readings immediately.
+
+## Formatting measurements
+
+Pass raw values to [measurements.ts](../src/observer/measurements.ts) only at the display boundary. The module caches English number formatters. Keep numerical inputs, solver values, saved settings, graph geometry and UTC calculations in their original units and precision.
+
+| Context                     | Convention                                                                                                                                                                                                                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Independent reading         | `standalone(value, unit, precision?)` keeps ordinary values such as 1,480 W. Pass decimal places or a significant digit count for unscaled values. At an absolute value of 100,000 in a supported unit, it scales in powers of 1,000 using four significant digits. A trial can read 1 kg and 11.44 MW. |
+| Comparison or labeled graph | Keep the same unit for every series and cursor reading. `formatMetric` defaults to comparison mode. The same fireball can read 1.144e7 W beside other models in watts.                                                                                                                                  |
+| Precision                   | Use `decimal` for decimal places and `significant` for significant digits. A tiny nonzero residual must remain distinguishable from zero.                                                                                                                                                               |
+| Magnitude and time          | Preserve signs such as −9.48 mag and +0.064 mag. Keep millisecond resolution for flight UTC and elapsed time.                                                                                                                                                                                           |
+| Missing data                | Use an em dash for an absent reading. Preserve the more specific **No light**, **Obscured** and **Unavailable** states when the model supplies them.                                                                                                                                                    |
+
+## Checking compact layouts
+
+Compact navigation and editor controls apply at widths up to 760 px or heights up to 600 px. In landscape at 560 px wide and above, use the left rail. Otherwise the compact editor opens as a bottom sheet, with collapsed, intermediate and expanded sizes. Keep the playback row outside the scrolling editor. The collapsed and close actions are distinct. Reserve the header and transport safe areas on short screens.
+
+Use the shared [editor handle](../src/components/EditorHandle.vue) and [adaptive styles](../src/styles/editors.css). Target 44 px for main touch controls. Keep dense targets at least 24 px, using the whole label where applicable. Provide a named list or picker for closely spaced chart marks. Pair line colors with patterns and names. Keep readouts out of live regions during playback.
+
+Use one measured preview for the camera and overlays. Check framing, cursor alignment, scrubbing and hit targets after resizing or opening a drawer. Verify that a partially edited number survives rotation and folding without starting a calculation. Check the pinned actions, validation hints and focused controls with the software keyboard open.
+
+At 1280 × 720 the two map panels share the edges with the bearing and zoom controls. Use the shorter 34 px field height and 13 px labels in these panels. Keep **Inspect flight** fully visible with the default Thermal settings. Check that an entry marker just above the Geminids heading still receives clicks. On narrow screens the drawers have an opaque backing to keep covered controls from showing through.
+
+The [design system checks](../e2e/design-system.spec.ts) exercise keyboard focus on transparent selects, draft errors, reduced motion and the space available for transport controls at 15 viewport sizes. The [observer checks](../e2e/observer.spec.ts) cover entry marker selection, the original observing position and deterministic replay.
+
+Run `npm run check` and `npm run test:e2e`. Inspect 320 × 568, 390 × 844, 430 × 932, 568 × 320, 844 × 390, 768 × 1024, 1024 × 768, 1280 × 720, 1280 × 800 and 1440 × 900 layouts, including widths just above and below each panel boundary. Test 200% page magnification, keyboard focus, invalid inputs, long values, daylight, a dark sky and the [1 kg fireball](illumination.md). Keep [formatting tests](../src/observer/measurements.test.ts) and [interaction checks](../e2e/interaction.spec.ts) aligned with the visible result.

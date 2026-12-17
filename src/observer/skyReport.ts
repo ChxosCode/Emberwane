@@ -1,0 +1,77 @@
+import type { ProfileChoice, StructureChoice, ShowerModel } from '../simulation/showers'
+import type { ObserverSite } from '../astronomy/earth'
+import type { Conditions } from '../simulation/visibility/environment'
+import type { Sighting } from '../simulation/visibility/sightings'
+import { MINUTE_MS } from './entries'
+
+export type SkyModel = ShowerModel
+export type SkyPeak = Pick<Sighting['flight'], 'entry' | 'peakMs'>
+export type ReportSighting = Omit<Sighting, 'flight'> & { flight: SkyPeak }
+
+export interface SkyRequest {
+  showerKey?: string
+  model: SkyModel
+  profile: ProfileChoice
+  structure: StructureChoice
+  site: ObserverSite
+  seed: number
+  conditions: Conditions
+  minimumMg: number
+  startMs: number
+}
+
+export interface SkyReport {
+  startMs: number
+  candidates: ReportSighting[]
+  brightest: ReportSighting | null
+  easiest: ReportSighting | null
+  expected: number
+  seen: number
+}
+
+// The atmosphere and the field of attention are separate filters. A
+// bright meteor outside the field still belongs on the all-sky timeline.
+export function summarize(startMs: number, peaks: readonly ReportSighting[]): SkyReport {
+  let brightest: ReportSighting | null = null
+  let easiest: ReportSighting | null = null
+  let expected = 0
+  let seen = 0
+  const candidates: ReportSighting[] = []
+  for (const peak of peaks) {
+    if (peak.receivedMag < (brightest?.receivedMag ?? Infinity)) brightest = peak
+    if (
+      peak.probability > (easiest?.probability ?? 0) ||
+      (easiest &&
+        peak.probability === easiest.probability &&
+        peak.receivedMag < easiest.receivedMag)
+    )
+      easiest = peak
+    if (peak.probability > 0) candidates.push(peak)
+    expected += peak.referenceProbability
+    if (peak.seen) seen++
+  }
+  return { startMs, candidates, brightest, easiest, expected, seen }
+}
+
+export type Search = 'previous' | 'next' | 'sighting'
+export const SEARCH_MINUTES = 10
+
+export function neighbor(report: SkyReport, direction: Search, time: number, selectedId?: string) {
+  const at = report.candidates.findIndex((s) => s.flight.entry.id === selectedId)
+  if (direction === 'previous') {
+    for (let i = report.candidates.length - 1; i >= 0; i--) {
+      const candidate = report.candidates[i]!
+      if (at >= 0 ? i < at : candidate.flight.peakMs < time) return candidate
+    }
+  } else {
+    return report.candidates.find(
+      (candidate, i) =>
+        (at >= 0 ? i > at : candidate.flight.peakMs > time) &&
+        (direction !== 'sighting' || candidate.seen),
+    )
+  }
+}
+
+export function neighborStart(startMs: number, direction: Search) {
+  return startMs + (direction === 'previous' ? -MINUTE_MS : MINUTE_MS)
+}

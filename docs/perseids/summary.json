@@ -1,0 +1,204 @@
+{
+  "shower": "PER",
+  "version": 1,
+  "units": "mg, J2000 degrees, km⁻² h⁻¹",
+  "training": [
+    2022,
+    2023,
+    2024
+  ],
+  "publishedPeak": {
+    "longitudeDeg": 140.4,
+    "flux": 0.0305,
+    "minMg": 0.022,
+    "massIndex": 1.8,
+    "populationIndex": 2.1
+  },
+  "years": {
+    "2020": {
+      "bins": 136,
+      "sourceLimitMg": 0.0221,
+      "thresholdFactor": 1.00340715758,
+      "gapsDeg": [],
+      "supportedGridPoints": 89,
+      "maximumBin": {
+        "longitudeDeg": 140.6002001,
+        "flux": 0.0264387751952,
+        "lower95": 0.0250370153961,
+        "upper95": 0.0278987326095
+      }
+    },
+    "2021": {
+      "bins": 155,
+      "sourceLimitMg": 0.022,
+      "thresholdFactor": 1.0,
+      "gapsDeg": [],
+      "supportedGridPoints": 89,
+      "maximumBin": {
+        "longitudeDeg": 141.49173183,
+        "flux": 0.044259,
+        "lower95": 0.042648,
+        "upper95": 0.045914
+      }
+    },
+    "2022": {
+      "bins": 300,
+      "sourceLimitMg": 0.0221,
+      "thresholdFactor": 1.00340715758,
+      "gapsDeg": [],
+      "supportedGridPoints": 89,
+      "maximumBin": {
+        "longitudeDeg": 140.01668318,
+        "flux": 0.0179820596711,
+        "lower95": 0.0172164600098,
+        "upper95": 0.0187707376969
+      }
+    },
+    "2023": {
+      "bins": 376,
+      "sourceLimitMg": 0.022,
+      "thresholdFactor": 1.0,
+      "gapsDeg": [],
+      "supportedGridPoints": 89,
+      "maximumBin": {
+        "longitudeDeg": 140.56597624,
+        "flux": 0.026342,
+        "lower95": 0.025062,
+        "upper95": 0.02767
+      }
+    },
+    "2024": {
+      "bins": 414,
+      "sourceLimitMg": 0.022,
+      "thresholdFactor": 1.0,
+      "gapsDeg": [],
+      "supportedGridPoints": 89,
+      "maximumBin": {
+        "longitudeDeg": 140.76105228,
+        "flux": 0.028489,
+        "lower95": 0.027429,
+        "upper95": 0.029584
+      }
+    },
+    "2025": {
+      "bins": 208,
+      "sourceLimitMg": 0.0221,
+      "thresholdFactor": 1.00340715758,
+      "gapsDeg": [],
+      "supportedGridPoints": 89,
+      "maximumBin": {
+        "longitudeDeg": 140.02352795,
+        "flux": 0.0236713782546,
+        "lower95": 0.0229047751862,
+        "upper95": 0.0244911619023
+      }
+    }
+  },
+  "peakLongitudeDeg": 140.0,
+  "offsetDeg": -0.4,
+  "heldOut2025": {
+    "nodes": 89,
+    "peak": [
+      140.0,
+      0.0233371554301
+    ],
+    "absoluteMae": 0.00194165685029,
+    "normalizedMae": 0.0335571505601,
+    "rmse": 0.0031803846735
+  },
+  "archiveAlternative": {
+    "peak": 0.0246027898858,
+    "index": 1.75,
+    "fluxAbove0.3Mg": 0.00346701439344
+  },
+  "primaryIndex": 1.8,
+  "alternateIndex": 1.75,
+  "maxMg": 1000000,
+  "mass": [
+    {
+      "thresholdMg": 0.022,
+      "primary": 0.0305,
+      "alternate": 0.0305
+    },
+    {
+      "thresholdMg": 0.05,
+      "primary": 0.0158147262536,
+      "alternate": 0.0164773997895
+    },
+    {
+      "thresholdMg": 0.1,
+      "primary": 0.0090831653045,
+      "alternate": 0.0097974981976
+    },
+    {
+      "thresholdMg": 0.2,
+      "primary": 0.0052168988101,
+      "alternate": 0.00582560494731
+    },
+    {
+      "thresholdMg": 0.3,
+      "primary": 0.00377171334139,
+      "alternate": 0.00429804666425
+    },
+    {
+      "thresholdMg": 1,
+      "primary": 0.00143956548586,
+      "alternate": 0.00174222363333
+    },
+    {
+      "thresholdMg": 10,
+      "primary": 0.000228136554009,
+      "alternate": 0.000309770743346
+    },
+    {
+      "thresholdMg": 100,
+      "primary": 3.61380072853e-05,
+      "alternate": 5.50405953347e-05
+    },
+    {
+      "thresholdMg": 1000,
+      "primary": 5.70828831889e-06,
+      "alternate": 9.74245760227e-06
+    }
+  ],
+  "fluxByCapMgInThresholdOrder": {
+    "100000": [
+      0.0305,
+      0.015814667925,
+      0.00908308023868,
+      0.0052167983878,
+      0.00377160717894,
+      0.00143945006031,
+      0.000228016316773,
+      3.6017007448e-05,
+      5.58716761737e-06
+    ],
+    "1000000": [
+      0.0305,
+      0.0158147262536,
+      0.0090831653045,
+      0.0052168988101,
+      0.00377171334139,
+      0.00143956548586,
+      0.000228136554009,
+      3.61380072853e-05,
+      5.70828831889e-06
+    ],
+    "10000000": [
+      0.0305,
+      0.015814735498,
+      0.00908317878647,
+      0.00521691472589,
+      0.00377173016693,
+      0.00143958377949,
+      0.000228155610239,
+      3.61571843789e-05,
+      5.72748456809e-06
+    ]
+  },
+  "secondaryReference": {
+    "massMg": 0.3,
+    "flux": 0.00468
+  },
+  "fluxViaMagnitude": 0.00465907647763
+}

@@ -1,0 +1,14 @@
+{
+  "calibrationVersion": 1,
+  "calibrationSha256": "7acf409a1324b682904731bc4956efb4b0109110fe4c141692d9935f2d08c8a6",
+  "trainingYears": [2022, 2023, 2024],
+  "validationYear": 2025,
+  "primaryMagnitudeEdges": [-4, -2, 0, 2],
+  "minimumAngleDeg": 15,
+  "minimumMatchedCount": 100,
+  "heightToleranceKm": 2,
+  "heightFractionTolerance": 0.05,
+  "relativeDurationTolerance": 0.2,
+  "trialsPerObservation": 8,
+  "seedPrefix": "PER.1.flight-holdout.2025"
+}

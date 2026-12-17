@@ -1,0 +1,186 @@
+import { expect, test, type Page } from '@playwright/test'
+import { openTool } from './tools'
+
+function button(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true })
+}
+
+async function sky(page: Page, date = '2026-12-14', time = '08:00:00') {
+  await page.goto('/')
+  await button(page, 'Pause').click()
+  await button(page, 'Sky map settings').click()
+  await page.getByLabel('Start date (UTC)').fill(date)
+  await page.getByLabel('Start time (UTC)').fill(time)
+  await page.getByLabel('Show Geminid flights').check()
+  await button(page, 'Open sky map').click()
+}
+
+async function centerPixels(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  )
+  return page.screenshot({ clip: { x: 495, y: 220, width: 290, height: 280 } })
+}
+test.afterEach(async ({ page }) => {
+  expect(await page.pageErrors()).toEqual([])
+  expect(
+    (await page.consoleMessages()).filter((m) => m.type() === 'error').map((m) => m.text()),
+  ).toEqual([])
+})
+
+test('all-sky candidates include distant flights and reference sightings across minute boundaries', async ({
+  page,
+}) => {
+  await sky(page)
+  const click = (name: string) => button(page, name).click()
+  const status = page.getByTestId('sightings')
+  await click('All sky')
+  await expect(status).toHaveText('1.28 expected0 seen')
+  await expect(page.getByText('All sky · 63 candidates')).toBeVisible()
+  await click('Previous candidate')
+  await expect(page.getByText('Reached the start of the observation.')).toBeVisible()
+  await click('Brightest received')
+  await expect(page.getByTestId('received-mag')).toHaveText('+1.73')
+  await expect(page.getByTestId('reference')).toHaveText('Outside field')
+  await openTool(page, 'Overview')
+  await click('Flight data')
+  await expect(page.getByText('276.8 km')).toBeVisible()
+  await click('Observation')
+  await click('Next reference sighting')
+  await expect(page.getByTestId('reference')).toHaveText('Seen')
+  const flight = page.getByLabel('Flight time')
+  await expect(flight).toHaveAttribute('aria-valuetext', /^08:01:27\./)
+  const firstSeen = await flight.getAttribute('aria-valuetext')
+  await click('Previous candidate')
+  await expect(flight).not.toHaveAttribute('aria-valuetext', firstSeen!)
+  await click('Next candidate')
+  await expect(page.getByTestId('reference')).toHaveText('Seen')
+  await click('Continue from here')
+  await click('Previous minute')
+  await expect(status).toHaveText('1.28 expected0 seen')
+  await page.keyboard.press('ArrowRight')
+  await click('Enhanced')
+  await page.getByLabel('Field of view').press('ArrowLeft')
+  await expect(status).toHaveText('1.28 expected0 seen')
+  await click('Most detectable')
+  await expect(page.getByTestId('detect')).toHaveText(/%/)
+})
+
+test('changing sky brightness and transmission preserves the selected flight and exact replay', async ({
+  page,
+}) => {
+  await sky(page)
+  const click = (name: string) => button(page, name).click()
+  await click('Brightest geometric peak')
+  const received = page.getByTestId('received-mag')
+  const detect = page.getByTestId('detect')
+  await expect(received).toHaveText('+3.54')
+  await expect(button(page, 'Classical')).toBeEnabled()
+  // Compare WebGL light without subpixel antialiasing of the SVG path.
+  await click('Flight paths')
+  const atPeak = await centerPixels(page)
+  const before = parseFloat(await detect.innerText())
+  await click('Observing conditions')
+  await expect(page.getByTestId('zenith-sky')).toHaveText('21.70')
+  await expect(page.getByTestId('zenith-limit')).toHaveText('6.52')
+  await page.getByLabel('Sky brightness preset', { exact: true }).selectOption({ label: 'Urban' })
+  await expect(page.getByTestId('zenith-sky')).toHaveText('17.00')
+  expect(parseFloat(await detect.innerText())).toBeLessThan(before)
+  await expect(received).toHaveText('+3.54')
+  expect((await centerPixels(page)).equals(atPeak)).toBe(false)
+  await page.getByLabel('Atmospheric clarity').selectOption({ label: 'Hazy' })
+  await expect(received).toHaveText('+3.94')
+  await expect(page.getByTestId('apparent-mag')).toHaveText('+3.22')
+  await click('Reset conditions')
+  await page.getByLabel('Manual stellar limit').check()
+  await page.getByRole('slider', { name: 'Stellar limit' }).press('Home')
+  await expect(detect).toHaveText('0.00%')
+  await page.getByLabel('Observer seed').fill('436')
+  await page.getByLabel('Observer seed').press('Enter')
+  await page.getByLabel('Observer azimuth').press('End')
+  expect((await centerPixels(page)).equals(atPeak)).toBe(true)
+  await click('Reset conditions')
+  await click('Entry')
+  await click('Peak')
+  await expect(page.getByLabel('Flight time')).toHaveAttribute('aria-valuetext', '08:00:17.848 UTC')
+  expect((await centerPixels(page)).equals(atPeak)).toBe(true)
+})
+
+test('moonlight and daylight overrides restore the same astronomical sky', async ({ page }) => {
+  await sky(page, '2024-12-14')
+  await button(page, 'Observing conditions').click()
+  await button(page, 'Center Moon').click()
+  const skyMag = page.getByTestId('zenith-sky')
+  await expect(skyMag).toHaveText('18.52')
+  const moon = await centerPixels(page)
+  await page.getByLabel('Moonlight', { exact: true }).uncheck()
+  await expect(skyMag).toHaveText('21.70')
+  expect((await centerPixels(page)).equals(moon)).toBe(false)
+  await page.getByLabel('Moonlight', { exact: true }).check()
+  expect((await centerPixels(page)).equals(moon)).toBe(true)
+  await page.keyboard.press('m')
+  await page.getByLabel('Start time (UTC)').fill('17:00:00')
+  await button(page, 'Open sky map').click()
+  await button(page, 'Center Sun').click()
+  expect(parseFloat((await skyMag.innerText()).replace('−', '-'))).toBeLessThan(6)
+  const day = await centerPixels(page)
+  await page.getByLabel('Sunlight', { exact: true }).uncheck()
+  await expect(page.getByText('Forced night')).toBeVisible()
+  expect((await centerPixels(page)).equals(day)).toBe(false)
+  await page.getByLabel('Sunlight', { exact: true }).check()
+  expect((await centerPixels(page)).equals(day)).toBe(true)
+})
+
+test('a changed seed, mass filter or manual limit refreshes the worker while paused', async ({
+  page,
+}) => {
+  await sky(page)
+  await button(page, 'All sky').click()
+  const summary = page.getByTestId('sightings')
+  await expect(summary).toContainText('1.28 expected')
+  await page.getByLabel('Simulation seed').fill('0')
+  await page.getByLabel('Simulation seed').press('Enter')
+  await expect(summary).not.toContainText('1.28 expected')
+  await page.getByLabel('Simulation seed').fill('837294')
+  await page.getByLabel('Simulation seed').press('Enter')
+  await expect(summary).toContainText('1.28 expected')
+  await page.getByLabel('Minimum entry mass').selectOption('1000')
+  await expect(summary).toContainText('0.03 expected')
+  await page.getByLabel('Minimum entry mass').selectOption('0.2')
+  await button(page, 'Observing conditions').click()
+  await page.getByLabel('Manual stellar limit').check()
+  await page.getByRole('slider', { name: 'Stellar limit' }).press('Home')
+  await expect(page.getByText('No detectable flights this minute.')).toBeVisible()
+  await expect(button(page, 'Most detectable')).toBeDisabled()
+  await button(page, 'Reset conditions').click()
+  await expect(summary).toContainText('1.28 expected')
+  await page.getByLabel('Playback speed').selectOption('3600')
+  await button(page, 'Play').click()
+  await expect(page.getByText(/Pause or slow/)).toBeVisible()
+  await button(page, 'Pause').click()
+  await expect(summary).toBeVisible()
+})
+
+test.describe('touch visibility controls', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  test('switches from timeline to conditions and back while inspecting the same flight', async ({
+    page,
+  }) => {
+    await sky(page)
+    const expand = button(page, 'Geminids')
+    await expand.tap()
+    await button(page, 'All sky').tap()
+    await button(page, 'Brightest received').tap()
+    await expect(page.getByTestId('received-mag')).toHaveText('+1.73')
+    await expand.tap()
+    await expect(expand).toHaveAttribute('aria-expanded', 'false')
+    await button(page, 'Observing conditions').tap()
+    await page.getByLabel('Atmospheric clarity').selectOption({ label: 'Hazy' })
+    await button(page, 'Done').tap()
+    await expand.tap()
+    await expect(expand).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByTestId('received-mag')).toHaveText('+2.64')
+    await expect(page.getByLabel('Flight time')).toHaveAttribute('aria-valuetext', /^08:00:51\./)
+  })
+})

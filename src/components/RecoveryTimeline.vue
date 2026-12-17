@@ -1,0 +1,394 @@
+<script setup lang="ts">
+import { computed, useId } from 'vue'
+import { Play, Pause, Repeat2, RotateCcw, StepBack, StepForward } from '@lucide/vue'
+import type { FlightInspection } from '../observer/useFlightInspection'
+import type { RecoveryWindow } from '../observer/timelineSteps'
+import { recoveryRates, type Recovery } from '../observer/useRecovery'
+import ChartReadings from './ChartReadings.vue'
+import {
+  recoveryReadings,
+  recoveryColors as colors,
+  recoveryDashes,
+} from '../observer/chartReadings'
+import type { Terrain } from '../observer/terrain'
+import {
+  ageLabel,
+  eyeValue,
+  eyeMetrics,
+  recoveryChart,
+  type EyeMetric,
+} from '../observer/recoveryPlot'
+const props = defineProps<{
+  compact: boolean
+  editing: boolean
+  inspection: FlightInspection
+  study: Recovery
+  terrain: Terrain
+}>()
+const ui = props.inspection,
+  eye = props.study
+const emit = defineEmits<{ seek: [utcMs: number, play?: boolean] }>()
+const rate = defineModel<number>('rate', { required: true })
+const playing = defineModel<boolean>('playing', { required: true })
+const metric = defineModel<EyeMetric>('metric', { required: true })
+
+const hist = computed(() => eye.history!)
+const span = computed(() => ui.stop - ui.start)
+const age = computed(() => ui.utcMs - hist.value.endMs)
+const graph = computed(() => recoveryChart(ui, eye, props.terrain, metric.value))
+const readingsId = useId()
+const current = computed(() => recoveryReadings(metric.value, graph.value.valuesAt(eye.state!)))
+const heading = computed(() => {
+  const target = eye.target.hip === null ? 'Test star' : 'HIP ' + eye.target.hip
+  return (
+    eyeMetrics[metric.value][0] +
+    ' · Observer ' +
+    eye.slot +
+    (metric.value === 'margin' ? ' · ' + target : '')
+  )
+})
+const ranges = [2, 60, 600] as const
+const step = computed(() => ui.recoveryStepMs)
+function axisValue(value: number) {
+  const label = eyeValue(value)
+  return label.length > 7 ? value.toExponential(2) : label
+}
+const labels = computed(() =>
+  Array.from({ length: 6 }, (_, i) => {
+    const t = (ui.start + (i * span.value) / 5 - hist.value.endMs) / 1000
+    return (t > 0 ? '+' : '') + Number(t.toFixed(ui.recoveryWindow === 2 ? 2 : 1)) + 's'
+  }),
+)
+const jumps = computed(() => [
+  { label: 'Before', ms: ui.start },
+  { label: 'Peak', ms: ui.thermal!.peakMs },
+  { label: 'End', ms: hist.value.endMs },
+  ...[1, 5, 10, 30, 60].map((t) => ({ label: '+' + t + 's', ms: hist.value.endMs + t * 1000 })),
+])
+function setRange(seconds: RecoveryWindow) {
+  ui.recoveryWindow = seconds
+  if (ui.utcMs > ui.stop) emit('seek', ui.thermal!.peakMs)
+}
+function scrub(e: Event) {
+  emit('seek', ui.start + (e.target as HTMLInputElement).valueAsNumber)
+}
+</script>
+<template>
+  <section class="eye-deck ui-deck" aria-label="Recovery timeline">
+    <div class="row chart-tools">
+      <select v-model="metric" aria-label="Recovery graph">
+        <option v-for="([name, unit], key) in eyeMetrics" :key="key" :value="key">
+          {{ name }} · {{ unit }}
+        </option>
+      </select>
+      <ChartReadings
+        :description-id="readingsId"
+        :quantity="heading"
+        :time="new Date(ui.utcMs).toISOString().slice(11, 23) + ' UTC · ' + ageLabel(age)"
+        :readings="current"
+        :note="graph.empty ? 'Target below the visible horizon' : ''"
+      />
+      <div class="windows ui-segments" role="group" aria-label="Timeline range">
+        <button
+          v-for="s in ranges"
+          :key="s"
+          :aria-pressed="ui.recoveryWindow === s"
+          @click="setRange(s)"
+        >
+          {{ s === 2 ? 'Flash' : s === 60 ? '60 s' : '10 min' }}
+        </button>
+      </div>
+      <span class="utc ui-number study-utc"
+        >{{ new Date(ui.utcMs).toISOString().slice(11, 23) }} UTC</span
+      >
+      <strong
+        class="study-age ui-number"
+        data-testid="recovery-age"
+        title="Time from physical flight end"
+        >{{ ageLabel(age) }}</strong
+      >
+    </div>
+    <div class="row key">
+      <span v-for="(line, i) in graph.paths" :key="line.name" :style="{ color: colors[i] }"
+        ><i :class="'dash' + i"></i>{{ line.name }}</span
+      >
+      <span class="origin">Time from flight end</span>
+    </div>
+    <div class="plot">
+      <div class="axis">
+        <span>{{ axisValue(graph.max) }}</span><span>{{ axisValue(graph.min) }}</span>
+      </div>
+      <div class="track ui-focus">
+        <svg
+          role="img"
+          :aria-label="eyeMetrics[metric][0] + ' by time from flight end'"
+          viewBox="0 0 1000 100"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M0 6H1000 M0 50H1000 M0 94H1000"
+            stroke="#ffffff24"
+            vector-effect="non-scaling-stroke"
+          />
+          <path
+            v-for="i in 4"
+            :key="i"
+            :d="'M' + i * 200 + ' 0V100'"
+            stroke="#ffffff14"
+            vector-effect="non-scaling-stroke"
+          />
+          <line
+            v-if="graph.zero > 6 && graph.zero < 94"
+            x1="0"
+            x2="1000"
+            :y1="graph.zero"
+            :y2="graph.zero"
+            stroke="#ffffff80"
+            vector-effect="non-scaling-stroke"
+          />
+          <line
+            :x1="(1000 * (hist.endMs - ui.start)) / span"
+            :x2="(1000 * (hist.endMs - ui.start)) / span"
+            y1="0"
+            y2="100"
+            stroke="#ffb568ad"
+            stroke-dasharray="2 3"
+            vector-effect="non-scaling-stroke"
+          />
+          <path
+            v-for="(line, i) in graph.paths"
+            :key="i"
+            :d="line.path"
+            :stroke="colors[i]"
+            :stroke-width="i ? 1.4 : 2"
+            :stroke-dasharray="recoveryDashes[i]"
+            fill="none"
+            vector-effect="non-scaling-stroke"
+          />
+        </svg>
+        <div class="cursor" :style="{ left: (100 * (ui.utcMs - ui.start)) / span + '%' }"></div>
+        <span class="empty" v-if="graph.empty">Target below the visible horizon</span>
+        <input
+          type="range"
+          min="0"
+          :max="span"
+          step="any"
+          :value="ui.utcMs - ui.start"
+          aria-label="Recovery time"
+          :aria-describedby="readingsId"
+          :aria-valuetext="ageLabel(age) + ' from flight end'"
+          @input="scrub"
+          @keydown.left.prevent="emit('seek', ui.utcMs - step)"
+          @keydown.right.prevent="emit('seek', ui.utcMs + step)"
+        />
+        <div class="row ticks">
+          <span v-for="(text, i) in labels" :key="i" :style="{ left: i * 20 + '%' }">{{
+            text
+          }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="row controls study-transport">
+      <div class="row transport">
+        <button aria-label="Step recovery backward" @click="emit('seek', ui.utcMs - step)">
+          <StepBack />{{ step === 10 ? '10 ms' : step / 1000 + ' s' }}
+        </button>
+        <button
+          :aria-label="playing ? 'Pause recovery' : 'Play recovery'"
+          class="primary ui-primary"
+          @click="playing = !playing"
+        >
+          <Pause v-if="playing" fill="currentColor" /><Play v-else fill="currentColor" />{{
+            playing ? 'Pause' : 'Play'
+          }}
+        </button>
+        <button aria-label="Step recovery forward" @click="emit('seek', ui.utcMs + step)">
+          {{ step === 10 ? '10 ms' : step / 1000 + ' s' }}<StepForward />
+        </button>
+        <strong v-if="editing" class="edit-stamp ui-number">{{ ageLabel(age) }}</strong>
+        <Teleport to="#more-playback" :disabled="!compact" defer>
+          <button
+            aria-label="Replay recovery"
+            title="Play from before entry"
+            @click="emit('seek', ui.start, true)"
+          >
+            <RotateCcw /><span v-if="compact">Replay</span>
+          </button>
+          <span class="speed-title" v-if="compact">Speed</span
+          ><select v-model.number="rate" aria-label="Recovery speed">
+            <option v-for="r in recoveryRates" :key="r" :value="r">{{ r }}×</option>
+          </select>
+          <button aria-label="Loop recovery" :aria-pressed="ui.loop" @click="ui.loop = !ui.loop">
+            <Repeat2 /><span>Loop</span>
+          </button>
+        </Teleport>
+      </div>
+      <Teleport to="#more-playback" :disabled="!compact" defer>
+        <div class="row jumps">
+          <button
+            v-for="jump in jumps"
+            :key="jump.label"
+            :aria-pressed="Math.abs(ui.utcMs - jump.ms) < 1"
+            @click="emit('seek', jump.ms)"
+          >
+            {{ jump.label }}
+          </button>
+        </div>
+      </Teleport>
+    </div>
+  </section>
+</template>
+<style scoped>
+.windows {
+  white-space: nowrap;
+}
+.windows button {
+  flex: auto;
+}
+.key {
+  gap: var(--space-4);
+  margin-block: var(--space-2) var(--space-1);
+  font-size: var(--size-note);
+}
+.key span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.key i {
+  width: 16px;
+  border-top: 2px solid currentColor;
+}
+.key .dash1 {
+  border-top-style: dashed;
+}
+.key .dash2 {
+  border-top-style: dotted;
+}
+.origin {
+  margin-left: auto;
+  color: var(--muted);
+}
+.plot {
+  position: relative;
+  margin: 0 var(--space-3) 28px 60px;
+}
+.axis {
+  white-space: nowrap;
+  position: absolute;
+  inset: 0 calc(100% + var(--space-2)) 0 auto;
+  font-size: var(--size-axis);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.track {
+  position: relative;
+  height: clamp(64px, 10dvh, 124px);
+}
+.empty {
+  position: absolute;
+  top: 30%;
+  text-align: center;
+  width: 100%;
+  left: 0;
+}
+.ticks {
+  position: relative;
+}
+.ticks span {
+  position: absolute;
+  top: 2px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.ticks span:last-child {
+  transform: translateX(-75%);
+}
+@media (max-width: 930px) {
+  .chart-tools {
+    justify-content: space-between;
+  }
+  .jumps button {
+    flex: 1;
+  }
+}
+@media (max-width: 670px) {
+  .key .origin {
+    display: none;
+  }
+  .chart-tools {
+    gap: var(--space-1);
+    flex-wrap: wrap;
+  }
+  .chart-tools select {
+    max-width: 48%;
+    font-size: var(--size-note);
+    padding-inline: var(--space-1);
+  }
+  .windows button {
+    font-size: var(--size-note);
+  }
+  .key {
+    font-size: var(--size-axis);
+    gap: var(--space-2);
+  }
+  .plot {
+    margin-left: 56px;
+  }
+  .track {
+    height: 57px;
+  }
+  .study-age {
+    font-size: var(--size-section);
+  }
+}
+@media (max-width: 475px) {
+  .key {
+    margin-block: var(--space-1);
+  }
+  .ticks span:nth-child(2),
+  .ticks span:nth-child(4) {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  .track {
+    height: 28px;
+  }
+  .plot {
+    margin-bottom: var(--space-1);
+  }
+  .key {
+    display: none;
+  }
+}
+.eye-deck {
+  container-type: inline-size;
+}
+.eye-deck .track input {
+  touch-action: pan-y pinch-zoom;
+}
+@container (max-width: 510px) {
+  .chart-tools select {
+    flex: 1;
+    max-width: none;
+  }
+  .windows {
+    order: 3;
+    width: 100%;
+  }
+  .windows button {
+    flex: 1;
+  }
+}
+@media (pointer: coarse) {
+  .chart-tools select {
+    min-height: var(--target);
+  }
+  .windows button {
+    min-width: var(--target);
+    min-height: calc(var(--target) - 2 * var(--space-1));
+  }
+}
+</style>

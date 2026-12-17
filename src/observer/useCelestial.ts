@@ -1,0 +1,391 @@
+import {
+  computed,
+  inject,
+  provide,
+  reactive,
+  ref,
+  shallowRef,
+  watch,
+  type InjectionKey,
+  type Ref,
+} from 'vue'
+import { createIdentities, type SkyIdentities } from '../astronomy/identities'
+import type { Catalog } from '../renderer/catalog'
+import type { GuideFrame, GuideSettings } from '../renderer/guides'
+import type { createRenderer } from '../renderer/renderer'
+import type { Environment } from '../simulation/visibility/environment'
+import { type Horizontal } from '../astronomy/frames'
+import type { StarPreferences } from './useStars'
+import type { View } from './view'
+import { centerView, fitSky, skyProjection } from './celestialGeometry'
+import { regionAt, skyTargets, type Target, type SkyChoice } from './celestialTargets'
+
+export type { SkyChoice }
+type Renderer = Awaited<ReturnType<typeof createRenderer>>
+type Bridge = {
+  canvas: Ref<HTMLCanvasElement | null>
+  view: View
+  display: StarPreferences
+  active: Ref<boolean>
+  inspecting: () => boolean
+  env: Ref<Environment | null>
+  obstruction: Ref<(point: Horizontal) => boolean>
+  move: (to: View) => void
+  invalidate: () => void
+  identifyCenter: () => void
+}
+export interface SavedNavigation {
+  selected: string | null
+  previous: View | null
+  marker: boolean
+  framed: boolean
+}
+const key: InjectionKey<ReturnType<typeof navigation>> = Symbol('celestial')
+export function useCelestial() {
+  return inject(key)!
+}
+
+export function provideCelestial(bridge: Bridge) {
+  const control = navigation(bridge)
+  provide(key, control)
+  return control
+}
+
+function navigation(bridge: Bridge) {
+  const { view, display, canvas, active, obstruction, env, move } = bridge
+  const blocked = (p: Horizontal) => obstruction.value(p)
+  const guides = reactive<GuideSettings['guides']>({
+    mode: 'off',
+    names: false,
+    starNames: false,
+    planetNames: false,
+    radiant: false,
+    shower: false,
+    opacity: 0.35,
+  })
+  const hidden = ref(false),
+    findOpen = ref(false),
+    query = ref(''),
+    identifying = ref(false),
+    note = ref('')
+  const framed = ref(false)
+  const previous = shallowRef<View | null>(null),
+    selectedId = ref<string | null>(null)
+  const choiceIds = shallowRef<string[]>([])
+  const ids = shallowRef<SkyIdentities | null>(null)
+  const guide = computed(() => env.value?.sky.shower.guide)
+  const showerLandmarks = computed(() => {
+    const g = guide.value
+    const catalog = ids.value
+    if (!g || !catalog) return []
+    return [
+      catalog.byCode.get(g.constellation)?.name,
+      ...g.stars.map((hip) => catalog.byHip.get(hip)?.name),
+    ].filter((name): name is string => !!name)
+  })
+  const overlay = shallowRef<GuideFrame | null>(null)
+  const centeredRadiant = ref(false)
+  const viewport = shallowRef({ w: 1, h: 1 })
+  const targets = computed(() => {
+    const box = viewport.value
+    return ids.value && env.value
+      ? skyTargets({
+          ids: ids.value,
+          env: env.value,
+          view: { ...view },
+          aspect: box.w / box.h,
+          active: active.value,
+          display: { ...display },
+          blocked: obstruction.value,
+        })
+      : null
+  })
+  const selected = computed(() =>
+    selectedId.value ? (targets.value?.resolve(selectedId.value) ?? null) : null,
+  )
+  const choices = computed(() => choiceIds.value.flatMap((id) => targets.value?.resolve(id) ?? []))
+  const centerRegion = computed(() =>
+    env.value
+      ? regionAt(env.value, { azimuthDeg: view.azimuth, altitudeDeg: view.altitude }).name
+      : '',
+  )
+  const results = computed(() =>
+    findOpen.value ? (targets.value?.results(query.value) ?? []) : [],
+  )
+  const canBack = computed(() => !!previous.value)
+  function attach(catalog: Catalog) {
+    ids.value = createIdentities(catalog)
+  }
+  function dismissChoices() {
+    choiceIds.value = []
+    identifying.value = false
+    note.value = ''
+  }
+  function clear() {
+    framed.value = false
+    dismissChoices()
+    selectedId.value = null
+    centeredRadiant.value = false
+  }
+  function select(id: string) {
+    if (!targets.value?.resolve(id)) return
+    clear()
+    selectedId.value = id
+  }
+  function frameShower() {
+    if (guide.value) frame('constellation:' + guide.value.constellation, showerMarkers.value)
+  }
+  function jump(t: Target, to: View) {
+    select(t.id)
+    previous.value = { ...view }
+    move(to)
+  }
+  function center(id: string) {
+    const t = targets.value?.resolve(id)
+    if (t?.canCenter && t.position) jump(t, centerView(view, t.position))
+  }
+  function frame(id: string, markers: readonly Horizontal[] = []) {
+    const target = targets.value?.resolve(id)
+    if (!target || (!target.canFrame && !markers.length) || !canvas.value) return
+    const { clientWidth: w, clientHeight: h } = canvas.value
+    const bottom =
+      h <= 600 && w >= 560 ? (h <= 360 ? 120 : 106) : w <= 760 ? 247 : w <= 1060 ? 216 : 195
+    const fitPoints = (points: readonly Horizontal[]) =>
+      fitSky(points, w, h, Math.min(0.43, bottom / h), Math.min(0.25, 111 / h))
+    // Preserve the normal constellation framing if the shower is already
+    // comfortably in view. A moving radiant can lie outside its namesake.
+    const coversMarkers = (camera: View) =>
+      markers.every((point) => {
+        const p = skyProjection(camera, point, w / h)
+        return p && Math.abs(p.x) <= 0.9 && Math.abs(p.y) <= 0.9
+      })
+    let fit = fitPoints(target.vertices)
+    if (markers.length && (!fit || !coversMarkers(fit.view))) {
+      fit = fitPoints([...target.vertices, ...markers])
+      if (fit?.partial && !coversMarkers(fit.view)) {
+        const focus = fitPoints(markers)
+        if (focus) fit = { view: focus.view, partial: true }
+      }
+    }
+    if (fit) {
+      jump(target, fit.view)
+      framed.value = true
+      if (fit.partial)
+        note.value = 'Only part of the figure fits above the horizon and inside this view.'
+    }
+  }
+  function forgetBack() {
+    previous.value = null
+  }
+  function back() {
+    if (!previous.value) return
+    move(previous.value)
+    forgetBack()
+    clear()
+  }
+  function save(): SavedNavigation {
+    return {
+      selected: selectedId.value,
+      previous: previous.value,
+      marker: centeredRadiant.value,
+      framed: framed.value,
+    }
+  }
+  function restore(saved?: SavedNavigation) {
+    clear()
+    findOpen.value = false
+    selectedId.value = saved?.selected ?? null
+    previous.value = saved?.previous ?? null
+    centeredRadiant.value = saved?.marker ?? false
+    framed.value = saved?.framed ?? false
+  }
+  const showerMarkers = computed(() => {
+    const g = guide.value
+    if (!g || !env.value?.sky.radiant) return []
+    return ['radiant', ...g.stars.map((hip) => 'star:' + hip)].flatMap((id) => {
+      const point = targets.value?.resolve(id)?.position
+      return point && point.altitudeDeg >= 0 ? [point] : []
+    })
+  })
+  const showerPoints = computed(() => {
+    const figure = targets.value?.resolve('constellation:' + guide.value?.constellation)
+    return figure?.canFrame ? figure.vertices : showerMarkers.value
+  })
+  const showGuides = computed(
+    () =>
+      guides.mode === 'all' ||
+      guides.names ||
+      guides.starNames ||
+      guides.planetNames ||
+      guides.radiant ||
+      guides.shower ||
+      !!selectedId.value,
+  )
+  const showRadiant = computed(
+    () =>
+      !!env.value?.sky.radiant &&
+      (guides.radiant || guides.shower || selectedId.value === 'radiant' || centeredRadiant.value),
+  )
+  const classicMarker = computed(() => showRadiant.value && !showGuides.value)
+  watch([guides, selectedId, hidden, centeredRadiant], bridge.invalidate)
+  watch(
+    () => guides.radiant,
+    () => {
+      centeredRadiant.value = false
+    },
+  )
+  // Project only while the astronomical layer or the dedicated relationship
+  // view is active. Keep catalog identifiers outside the Vue dependency graph.
+  function render(
+    renderer: Renderer,
+    avoid: readonly { x: number; y: number }[],
+    trace: (NonNullable<GuideSettings['trace']> & { radiant: Horizontal }) | null,
+  ) {
+    const surface = canvas.value
+    if (
+      surface &&
+      (surface.clientWidth !== viewport.value.w || surface.clientHeight !== viewport.value.h)
+    ) {
+      viewport.value = { w: surface.clientWidth, h: surface.clientHeight }
+    }
+    const data = ids.value
+    if (
+      !env.value ||
+      hidden.value ||
+      !data ||
+      (!trace && (bridge.inspecting() || !showGuides.value))
+    ) {
+      overlay.value = renderer.setGuides?.(null) ?? null
+      return
+    }
+    const state = targets.value!
+    const { shower, radiant } = env.value.sky
+    const { streamLabel, calendarLabel, constellation, stars } = shower.guide
+    const picked = trace ? null : selected.value
+    const others = state.bodyIds()
+    if (showRadiant.value || trace) others.push('radiant')
+    if (picked?.kind === 'galactic') others.push(picked.id)
+    const objects = others.flatMap((id) => {
+      const t = state.resolve(id)
+      if (!t) return []
+      // A study uses the selected population at the exact cursor, even
+      // when the chart's location differs from the primary shower guide.
+      const study = id === 'radiant' && trace ? trace.radiant : null
+      const position = study ?? t.position
+      if (!position || (study ? study.altitudeDeg < 0 || blocked(study) : !t.visible)) return []
+      return [
+        {
+          id,
+          name:
+            id === 'radiant'
+              ? t.name + ' · ' + (active.value || trace ? streamLabel : calendarLabel)
+              : t.name,
+          position,
+        },
+      ]
+    })
+    overlay.value = renderer.setGuides({
+      identities: data,
+      guides: trace
+        ? {
+            mode: 'selected',
+            names: false,
+            starNames: false,
+            planetNames: false,
+            radiant: true,
+            shower: true,
+            opacity: 0.54,
+          }
+        : guides,
+      selectedCode: picked?.code ?? null,
+      selectedId: picked?.id ?? null,
+      objects,
+      blocked,
+      avoid,
+      trace,
+      showerCode: radiant || trace ? constellation : null,
+      showerStars: stars,
+    })
+  }
+  function pick(renderer: Renderer, x: number, y: number, touch: boolean) {
+    const state = targets.value
+    if (!canvas.value || !state || bridge.inspecting()) return
+    const { w, h } = viewport.value
+    const radius = touch ? 19 : 10
+    const hits = renderer
+      .pickStars(x, y, radius, blocked)
+      .map((h) => ({ id: 'star:' + h.hip, d: h.distance }))
+    const ids = state.bodyIds()
+    if (showRadiant.value) ids.push('radiant')
+    if (selected.value?.kind === 'galactic') ids.push(selected.value.id)
+    for (const id of ids) {
+      const t = state.resolve(id)
+      if (!t?.position || !t.visible) continue
+      const point = renderer.project(t.position, true)
+      if (!point) continue
+      const distance = Math.hypot(x - (point.x * w) / 100, y - (point.y * h) / 100)
+      let edge = distance
+      if (id === 'sun' || id === 'moon') {
+        const diameter = id === 'moon' ? env.value!.moon.diameterDeg : 0.53
+        const focal = h / (2 * Math.tan((view.fov * Math.PI) / 360))
+        edge = Math.max(0, distance - focal * Math.tan((diameter * Math.PI) / 360))
+      }
+      if (edge <= radius) hits.push({ id, d: edge })
+    }
+    hits.sort((a, b) => a.d - b.d)
+    const closest = hits[0]
+    if (!closest) {
+      if (identifying.value) {
+        note.value = 'No visible object here. Try a brighter point or Find in sky.'
+        choiceIds.value = []
+      } else clear()
+      return
+    }
+    const showerPair = (id: string) =>
+      id === 'radiant' || guide.value?.stars.some((n) => id === 'star:' + n)
+    const nearby = hits
+      .filter(
+        (h) => h.d <= closest.d + (touch ? 8 : 5) || (showerPair(h.id) && showerPair(closest.id)),
+      )
+      .slice(0, 6)
+    if (nearby.length === 1) select(closest.id)
+    else {
+      clear()
+      choiceIds.value = nearby.map((h) => h.id)
+    }
+  }
+  return reactive({
+    framed,
+    guides,
+    hidden,
+    findOpen,
+    query,
+    results,
+    selected,
+    choices,
+    identifying,
+    note,
+    canBack,
+    centerRegion,
+    classicMarker,
+    centeredRadiant,
+    select,
+    center,
+    frame,
+    frameShower,
+    showFigure: (code: string) => select('constellation:' + code),
+    clear,
+    back,
+    forgetBack,
+    identifyCenter: bridge.identifyCenter,
+    dismissChoices,
+    attach,
+    render,
+    pick,
+    save,
+    restore,
+    overlay,
+    showerPoints,
+    showerLandmarks,
+  })
+}

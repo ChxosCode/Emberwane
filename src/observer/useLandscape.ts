@@ -1,0 +1,231 @@
+import { useCalculationTiming } from './calculationTiming'
+import { inject, onBeforeUnmount, provide, shallowReactive, type InjectionKey } from 'vue'
+import type { Horizontal } from '../astronomy/frames'
+import { defaultLandscape, landscapes, type LandscapeId } from '../landscapes/registry'
+import {
+  LandscapeAllocationError,
+  releaseLandscape,
+  loadLandscape,
+  panoramaSource,
+  type ActiveQuality,
+  type InstalledLandscape,
+  type LandscapeAssets,
+  type LandscapeQuality,
+  type LandscapeTier,
+} from '../renderer/skyAssets'
+import { terrainMask, type Terrain } from './terrain'
+import type { View } from './view'
+
+type Intent = 'navigation' | 'setup' | 'live'
+type Commit = () => void
+interface Hooks {
+  readonly view: View
+  readonly reducedMotion: () => boolean
+  readonly meteor: () => Horizontal | null
+  readonly terrain: () => Terrain | null
+  readonly maskImage: () => HTMLImageElement | undefined
+  readonly maxSize: () => number
+  /** Only a genuine scene switch supplies new observer terrain. */
+  readonly apply: (assets: InstalledLandscape, terrain: Terrain | undefined) => void
+  readonly hold: (hold: boolean) => void
+  readonly aim: (azimuth: number) => void
+}
+
+type LandscapeController = ReturnType<typeof createLandscapeController>
+const landscapeKey: InjectionKey<LandscapeController> = Symbol('landscape')
+
+// Only the current request may publish. A stale decode, cancellation or load
+// failure leaves the active rendering resources and all observer state intact.
+export function createLandscapeController(hooks: Hooks, load = loadLandscape, mask = terrainMask) {
+  const state = shallowReactive({
+    id: defaultLandscape as LandscapeId,
+    quality: 'auto' as LandscapeQuality,
+    requestedQuality: null as LandscapeQuality | null,
+    activeQuality: 'compact' as ActiveQuality,
+    fallback: false,
+    grassMotion: false,
+    pending: null as LandscapeId | null,
+    failure: null as LandscapeId | null,
+    intent: 'live' as Intent,
+    selectorVisible: false,
+  })
+  const timing = useCalculationTiming()
+  let loading: AbortController | undefined
+  let repeat: Commit | undefined
+  function held() {
+    return !!loading && state.pending !== state.id
+  }
+  function cancel() {
+    const release = held()
+    loading?.abort()
+    loading = undefined
+    repeat = undefined
+    timing.end()
+    state.requestedQuality = null
+    state.pending = state.failure = null
+    if (release) hooks.hold(false)
+  }
+  function failed() {
+    if (!loading) return
+    const release = held()
+    loading.abort()
+    loading = undefined
+    timing.end()
+    state.requestedQuality = null
+    state.failure = state.pending
+    state.pending = null
+    if (release) hooks.hold(false)
+  }
+  // Initial graphics creation and device recovery can also choose Compact
+  // on allocation failure, without changing the user's preference.
+  function installed({ tier, fallback }: LandscapeTier) {
+    state.activeQuality = tier
+    state.fallback = fallback
+  }
+  function begin(id: LandscapeId, intent: Intent, commit?: Commit, preference?: LandscapeQuality) {
+    const displayOnly = id === state.id
+    if (displayOnly && !preference) {
+      cancel()
+      commit?.()
+      return
+    }
+    if (!displayOnly && !held()) hooks.hold(true)
+    loading?.abort()
+    const request = (loading = new AbortController())
+    state.failure = null
+    timing.begin()
+    state.pending = id
+    state.intent = intent
+    const quality = preference ?? state.quality
+    state.requestedQuality = quality
+    repeat = () => begin(id, intent, commit, preference)
+    async function prepare() {
+      let assets: LandscapeAssets | undefined
+      let terrain: Terrain | undefined
+      let maskImage = displayOnly ? hooks.maskImage() : undefined
+      try {
+        const limit = hooks.maxSize()
+        let source = panoramaSource(id, limit, quality)
+        // A preference change may resolve to the installed tier. This also
+        // keeps a working Compact texture if an attempted upgrade runs out of memory.
+        while (!displayOnly || source.tier !== state.activeQuality) {
+          assets = await load(id, request.signal, source.image, maskImage)
+          if (request !== loading) {
+            releaseLandscape(assets)
+            return
+          }
+          maskImage = assets.mask
+          if (!displayOnly && !terrain) {
+            const definition = landscapes[id]
+            terrain = mask(maskImage, definition.projection, definition.centerAzimuthDeg)
+          }
+          try {
+            hooks.apply({ ...assets, tier: source.tier, fallback: source.fallback }, terrain)
+            break
+          } catch (error) {
+            if (!(error instanceof LandscapeAllocationError) || source.tier !== 'high') throw error
+            releaseLandscape(assets)
+            assets = undefined
+            source = { ...panoramaSource(id, limit, 'compact'), fallback: true }
+            timing.progress()
+          }
+        }
+        installed(source)
+      } catch {
+        if (assets) releaseLandscape(assets)
+        if (request === loading) failed()
+        return
+      }
+      timing.end()
+      state.id = id
+      state.quality = quality
+      state.requestedQuality = null
+      state.pending = null
+      loading = undefined
+      repeat = undefined
+      try {
+        commit?.()
+      } finally {
+        if (!displayOnly) hooks.hold(false)
+      }
+    }
+    void prepare()
+  }
+  return {
+    get phase() {
+      return timing.phase.value
+    },
+    get id() {
+      return state.id
+    },
+    get quality() {
+      return state.requestedQuality ?? state.quality
+    },
+    get activeQuality() {
+      return state.activeQuality
+    },
+    get fallback() {
+      return state.fallback
+    },
+    get reducedMotion() {
+      return hooks.reducedMotion()
+    },
+    get grassMotion() {
+      return state.id === 'open-prairie' && state.grassMotion && !hooks.reducedMotion()
+    },
+    setGrassMotion(enabled: boolean) {
+      state.grassMotion = enabled
+    },
+    get qualityChange() {
+      return state.pending === state.id || state.failure === state.id
+    },
+    setQuality(quality: LandscapeQuality) {
+      if (!held()) begin(state.id, 'live', undefined, quality)
+    },
+    get pending() {
+      return state.pending
+    },
+    get failure() {
+      return state.failure
+    },
+    get intent() {
+      return state.intent
+    },
+    get terrain() {
+      return hooks.terrain()
+    },
+    get meteor() {
+      return hooks.meteor()
+    },
+    get selectorVisible() {
+      return state.selectorVisible
+    },
+    view: hooks.view,
+    aim: hooks.aim,
+    setSelectorVisible(visible: boolean) {
+      state.selectorVisible = visible
+    },
+    switchTo(id: LandscapeId, commit?: Commit) {
+      begin(id, commit ? 'setup' : 'live', commit)
+    },
+    navigate(id: LandscapeId, commit: Commit) {
+      begin(id, 'navigation', commit)
+    },
+    retry() {
+      if (state.failure || timing.phase.value === 'stalled') repeat?.()
+    },
+    installed,
+    cancel,
+    interrupt: failed,
+  }
+}
+
+export function provideLandscape(hooks: Hooks) {
+  const controller = createLandscapeController(hooks)
+  provide(landscapeKey, controller)
+  onBeforeUnmount(controller.cancel)
+  return controller
+}
+export function useLandscape() {
+  return inject(landscapeKey)!
+}

@@ -1,0 +1,37 @@
+{
+  "shower": "PER",
+  "provider": "Global Meteor Network",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "columns": "https://globalmeteornetwork.org/data/media/GMN_orbit_data_columns.pdf",
+  "retrievedUtc": "2026-12-16",
+  "files": [
+    {
+      "year": 2022,
+      "role": "training",
+      "file": "traj_summary_monthly_202208.txt",
+      "sha256": "55f3f766dd739059d9fbe83fe681880b6dd501a952fc00f21b5c03e65415f395",
+      "url": "https://globalmeteornetwork.org/data/traj_summary_data/monthly/traj_summary_monthly_202208.txt"
+    },
+    {
+      "year": 2023,
+      "role": "training",
+      "file": "traj_summary_monthly_202308.txt",
+      "sha256": "b39ba0d696cc56611d93a76b8248fa0feda3f9597b7140459d637a20babdc753",
+      "url": "https://globalmeteornetwork.org/data/traj_summary_data/monthly/traj_summary_monthly_202308.txt"
+    },
+    {
+      "year": 2024,
+      "role": "training",
+      "file": "traj_summary_monthly_202408.txt",
+      "sha256": "510f89c99bf47d32453567db3d416f6f47a2b1c580b5b3076379fcfb45af6eab",
+      "url": "https://globalmeteornetwork.org/data/traj_summary_data/monthly/traj_summary_monthly_202408.txt"
+    },
+    {
+      "year": 2025,
+      "role": "validation",
+      "file": "traj_summary_monthly_202508.txt",
+      "sha256": "f1eb88782d9da69ef964f7ea45a89a0597d16c628b932ba065a31d35836b586f",
+      "url": "https://globalmeteornetwork.org/data/traj_summary_data/monthly/traj_summary_monthly_202508.txt"
+    }
+  ]
+}

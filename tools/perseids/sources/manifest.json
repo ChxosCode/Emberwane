@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "shower": "PER",
+  "datasetVersion": 1,
+  "provider": "Global Meteor Network",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "archive": "https://globalmeteornetwork.org/flux/csv/",
+  "retrievedUtc": "2026-12-16",
+  "references": ["https://arxiv.org/abs/2107.12335", "https://doi.org/10.1093/mnras/stac1766"],
+  "files": [
+    {
+      "year": 2020,
+      "role": "published reference year",
+      "file": "PER-2020.csv",
+      "url": "https://globalmeteornetwork.org/flux/csv/flux_PER_sol%3D123.00-147.00_year_2020.csv",
+      "sha256": "da6f4ea7a70f9b1ae6860efc5031f9ebf88c502ff3f65fbf9af0c3e83fd73db2",
+      "massLimitKg": 2.21e-8,
+      "massIndex": 1.75,
+      "populationIndex": 2.0,
+      "diurnalCorrection": false,
+      "confidencePercent": 95
+    },
+    {
+      "year": 2021,
+      "role": "outburst comparison",
+      "file": "PER-2021.csv",
+      "url": "https://globalmeteornetwork.org/flux/csv/flux_PER_sol%3D123.00-147.00_year_2021.csv",
+      "sha256": "ba7426f3d85c7680ed2ec87b1ad4bfa79c09bf817979db77ba940d0b24b09c33",
+      "massLimitKg": 2.2e-8,
+      "massIndex": 1.75,
+      "populationIndex": 2.0,
+      "diurnalCorrection": false,
+      "confidencePercent": 95
+    },
+    {
+      "year": 2022,
+      "role": "shape",
+      "file": "PER-2022.csv",
+      "url": "https://globalmeteornetwork.org/flux/csv/flux_PER_sol%3D123.00-147.00_year_2022.csv",
+      "sha256": "acdc0402772bc97f6d6463ad6024b480ad752a46802986bd484ad7fe0cba08ba",
+      "massLimitKg": 2.21e-8,
+      "massIndex": 1.75,
+      "populationIndex": 2.0,
+      "diurnalCorrection": true,
+      "confidencePercent": 95
+    },
+    {
+      "year": 2023,
+      "role": "shape",
+      "file": "PER-2023.csv",
+      "url": "https://globalmeteornetwork.org/flux/csv/flux_PER_sol%3D123.00-147.00_year_2023.csv",
+      "sha256": "87dc2f13bddaae266f4eb25ec3dab143a6ed3122fb697eb1489cf00483d6155d",
+      "massLimitKg": 2.2e-8,
+      "massIndex": 1.75,
+      "populationIndex": 2.0,
+      "diurnalCorrection": true,
+      "confidencePercent": 95
+    },
+    {
+      "year": 2024,
+      "role": "shape",
+      "file": "PER-2024.csv",
+      "url": "https://globalmeteornetwork.org/flux/csv/flux_PER_sol%3D123.00-147.00_year_2024.csv",
+      "sha256": "d1bbcd137071d13540b48adcdc15d0f44cd44798029ce7a14ee0c79d7dc8a15d",
+      "massLimitKg": 2.2e-8,
+      "massIndex": 1.75,
+      "populationIndex": 2.0,
+      "diurnalCorrection": true,
+      "confidencePercent": 95
+    },
+    {
+      "year": 2025,
+      "role": "held out",
+      "file": "PER-2025.csv",
+      "url": "https://globalmeteornetwork.org/flux/csv/flux_PER_sol%3D123.00-147.00_year_2025.csv",
+      "sha256": "544c6f9d2313eec375d84af35414b41dc76469077a2329f18f024b5df27941aa",
+      "massLimitKg": 2.21e-8,
+      "massIndex": 1.75,
+      "populationIndex": 2.0,
+      "diurnalCorrection": true,
+      "confidencePercent": 95
+    }
+  ]
+}

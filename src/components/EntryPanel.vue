@@ -1,0 +1,1106 @@
+<script setup lang="ts">
+import { useShower } from '../observer/shower'
+import PanelClose from './PanelClose.vue'
+import { decimal, significant, standalone } from '../observer/measurements'
+import {
+  Activity,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Crosshair,
+  Search,
+  History,
+} from '@lucide/vue'
+import { computed, nextTick, ref, watch, useTemplateRef, inject, shallowRef } from 'vue'
+import type { Entry } from '../simulation/arrivals'
+import { ENTRY_KM } from '../simulation/arrivals'
+import { MARKER_MS, MINUTE_MS, REGION_KM, type EntryWindow } from '../observer/entries'
+import type { FlightInspection } from '../observer/useFlightInspection'
+import SkyTimeline from './SkyTimeline.vue'
+import TimelinePicker from './TimelinePicker.vue'
+import { useShortcutTitle, useShortcuts } from '../observer/shortcuts'
+import '../styles/mapPanels.css'
+import type { Environment, Conditions } from '../simulation/visibility/environment'
+import { skyServiceKey } from '../observer/skyService'
+import { useCalculationTiming } from '../observer/calculationTiming'
+import { useSkyReport } from '../observer/useSkyReport'
+import { SEARCH_MINUTES } from '../observer/skyReport'
+import { showerKey } from '../simulation/showers'
+import SkyModelSelect from './SkyModelSelect.vue'
+import { useProtection } from '../observer/workProtection'
+import ValidatedNumber from './ValidatedNumber.vue'
+
+const shower = useShower()
+const shortcut = useShortcutTitle()
+const shortcuts = useShortcuts()
+const props = defineProps<{
+  windowData: EntryWindow
+  points: readonly { x: number; y: number; entry: Entry }[]
+  selected: Entry | null
+  inspection: FlightInspection
+  entriesEnabled: boolean
+  conditions: Conditions
+  optics: Environment
+  fast: boolean
+  recent: boolean
+  canRestore?: boolean
+}>()
+const { replaceSky } = useProtection()
+const seed = defineModel<number>('seed', { required: true })
+const minimumMg = defineModel<number>('minimumMg', { required: true })
+function minimumChanged(event: Event) {
+  const field = event.target as HTMLSelectElement
+  const next = Number(field.value)
+  if (next === minimumMg.value) return
+  field.value = String(minimumMg.value)
+  replaceSky(() => {
+    minimumMg.value = next
+  })
+}
+function changeSeed(next: number) {
+  replaceSky(() => {
+    seed.value = next
+  })
+}
+const emit = defineEmits<{
+  select: [entry: Entry, asFlight?: boolean, targetMs?: number]
+  sighting: [entry: Entry, targetMs: number]
+  pause: []
+  dismiss: []
+  restore: []
+  instant: []
+  skip: [delta: number]
+}>()
+const expanded = defineModel<boolean>('expanded', { required: true })
+const panel = useTemplateRef('panel')
+const handle = useTemplateRef('handle')
+const body = useTemplateRef('body')
+function collapse() {
+  expanded.value = false
+  handle.value?.focus()
+}
+const allSky = defineModel<boolean>('allSky', { required: true })
+
+// The quick action uses the same reference-observer reports as All sky, but
+// doesn't start the expensive worker job until the observer asks to search.
+const searchStart = ref(0)
+const site = computed(() => props.optics.sky.site)
+const searchInput = computed(() =>
+  expanded.value &&
+  !allSky.value &&
+  !props.selected &&
+  props.inspection.flightsEnabled &&
+  !props.inspection.inspecting
+    ? {
+        startMs: searchStart.value,
+        showerKey: showerKey(shower.value),
+        site: site.value,
+        seed: seed.value,
+        model: props.inspection.skyModel,
+        profile: props.inspection.profile,
+        structure: props.inspection.structure,
+        minimumMg: minimumMg.value,
+        conditions: props.conditions,
+      }
+    : null,
+)
+const { searching, notice, minute, progress, failed, find, cancel, phase, retry } = useSkyReport(
+  () => searchInput.value,
+  (sighting, ms) => emit('sighting', sighting.flight.entry, ms),
+  'on-demand',
+)
+watch(() => props.inspection.navigationRevision, cancel)
+async function findMeteor() {
+  if (failed.value) return retry()
+  if (searching.value) {
+    cancel()
+    return
+  }
+  if (props.fast) {
+    emit('pause')
+    await nextTick()
+  }
+  if (!searchInput.value) return
+  searchStart.value = props.windowData.startMs
+  find('sighting', props.windowData.utcMs, props.windowData.epochUtcMs)
+}
+const searchAdvice = computed(() => {
+  const { sky } = props.optics
+  if (!sky.radiant || props.windowData.activity === 0)
+    return 'Choose a date near the ' + (shower.value.guide.peakLabel ?? 'shower peak') + '.'
+  if (sky.radiant.altitudeDeg < 0) return 'The radiant is below the horizon. Try a different time.'
+  if (props.conditions.sunlight && sky.sun.altitudeDeg > -6)
+    return 'The sky is bright. Try a darker time.'
+  if (minimumMg.value > shower.value.massThresholds[0]!) return 'Try a lower minimum mass.'
+  return 'Advance the time or adjust the reference field in Sky conditions.'
+})
+
+watch(
+  () => props.selected?.id,
+  async (id) => {
+    const previous = document.activeElement
+    const fromPicker = body.value?.contains(previous) || previous?.matches('.entry-point')
+    await nextTick()
+    if (!expanded.value || props.inspection.inspecting || props.selected?.id !== id) return
+    if (id && previous?.matches('.pager button:enabled') && previous.isConnected) return
+    panel.value?.scrollTo(0, 0)
+    body.value?.scrollTo(0, 0)
+    if (fromPicker) {
+      if (id) body.value?.querySelector<HTMLButtonElement>('.back')?.focus({ preventScroll: true })
+      else handle.value?.focus({ preventScroll: true })
+    }
+  },
+)
+
+// A projected marker under a panel must not receive invisible keyboard
+// focus. Measure panels only when they resize, not on every sky update.
+const covered = shallowRef<DOMRect[]>([])
+watch(
+  body,
+  (element, _, onCleanup) => {
+    const map = panel.value?.parentElement
+    if (!map || !element) return
+    const hud = map.closest('.hud')
+    let surfaces: Element[] = []
+    const measure = () => {
+      covered.value = surfaces
+        .filter((el) => el.getClientRects().length)
+        .map((el) => el.getBoundingClientRect())
+    }
+    const observer = new ResizeObserver(measure)
+    const dock = new MutationObserver(measure)
+    function register() {
+      surfaces = Array.from(map!.querySelectorAll('.map-panel,.map-details'))
+      const card = hud?.querySelector('.celestial-card')
+      dock.disconnect()
+      if (card) {
+        surfaces.push(card)
+        dock.observe(card, { attributes: true, attributeFilter: ['class'] })
+      }
+      observer.disconnect()
+      for (const el of [...surfaces, document.documentElement]) observer.observe(el)
+      measure()
+    }
+    const cards = new MutationObserver((changes) => {
+      if (
+        changes.some((change) =>
+          [...change.addedNodes, ...change.removedNodes].some(
+            (el) => el instanceof Element && el.matches('.celestial-card'),
+          ),
+        )
+      )
+        register()
+    })
+    if (hud) cards.observe(hud, { childList: true })
+    register()
+    onCleanup(() => {
+      observer.disconnect()
+      dock.disconnect()
+      cards.disconnect()
+    })
+  },
+  { flush: 'post' },
+)
+
+function underPanel(x: number, y: number) {
+  const px = (x * window.innerWidth) / 100,
+    py = (y * window.innerHeight) / 100
+  return covered.value.some(
+    (rect) => px >= rect.left && px <= rect.right && py >= rect.top && py <= rect.bottom,
+  )
+}
+
+// Leave room for the observation controls and transport on resize.
+const visiblePoints = computed(() => {
+  const width = window.innerWidth
+  const height = window.innerHeight
+  const top = width <= 760 ? 110 : Math.min(98, Math.max(60, width * 0.06))
+  const bottom = width <= 860 ? 126 : 106
+  return props.points.filter(
+    ({ x, y }) =>
+      (Math.min(x, 100 - x) * width) / 100 >= 10 &&
+      (y * height) / 100 >= top &&
+      ((100 - y) * height) / 100 >= bottom,
+  )
+})
+
+function clock(ms: number, precise = false) {
+  return new Date(ms).toISOString().slice(11, precise ? 23 : 19)
+}
+
+const events = computed(() => props.windowData.timeline)
+const pickedEntry = ref('')
+const pickedCandidate = ref('')
+const choices = computed(() =>
+  events.value.map((entry) => ({
+    id: entry.id,
+    utcMs: entry.utcMs,
+    detail: standalone(entry.massMg, 'mg', 3),
+    value: entry,
+  })),
+)
+const service = inject(skyServiceKey)!
+const localBest = shallowRef<Entry | null>(null)
+const ranking = ref<'working' | 'failed' | 'done' | 'canceled'>('done')
+const rankTiming = useCalculationTiming()
+const rankPhase = rankTiming.phase
+const rankRevision = ref(0)
+const rankStalled = computed(() => rankPhase.value === 'stalled')
+let cancelRanking: (() => void) | undefined
+function stopRanking() {
+  cancelRanking?.()
+  rankTiming.end()
+  ranking.value = 'canceled'
+}
+function rankAgain() {
+  if (ranking.value !== 'canceled') {
+    cancelRanking?.()
+    service.restart()
+  }
+  rankRevision.value++
+}
+
+const brightest = computed(() =>
+  props.inspection.skyModel === 'empirical'
+    ? props.windowData.brightest
+    : (localBest.value ?? undefined),
+)
+watch(
+  [
+    events,
+    () => props.inspection.skyModel,
+    () => props.inspection.profile,
+    () => props.inspection.structure,
+    () =>
+      expanded.value &&
+      props.inspection.flightsEnabled &&
+      !props.inspection.inspecting &&
+      !props.fast &&
+      !allSky.value,
+    rankRevision,
+  ],
+  ([entries, model, , , active], _, onCleanup) => {
+    localBest.value = null
+    ranking.value = 'done'
+    if (!active || model === 'empirical' || !entries.length) return
+    ranking.value = 'working'
+    rankTiming.begin()
+    cancelRanking = service.request(
+      { kind: 'local', entries },
+      (data) => {
+        rankTiming.end()
+        if (data.kind === 'local') localBest.value = data.entry
+        ranking.value = 'done'
+      },
+      () => {
+        rankTiming.end()
+        ranking.value = 'failed'
+      },
+      rankTiming.progress,
+    )
+    onCleanup(() => {
+      cancelRanking?.()
+      cancelRanking = undefined
+      rankTiming.end()
+    })
+  },
+  { immediate: true },
+)
+const index = computed(() => events.value.findIndex((e) => e.id === props.selected?.id))
+const fraction = (ms: number) => (ms - props.windowData.startMs) / MINUTE_MS
+const count = computed(() => events.value.length)
+const next = computed(() => {
+  if (index.value >= 0) return events.value[index.value + 1]
+  return events.value.find((entry) => entry.utcMs >= props.windowData.utcMs) ?? events.value[0]
+})
+function inspect(entry: Entry | undefined, asFlight = props.inspection.flightsEnabled) {
+  if (!entry) return
+  expanded.value = true
+  emit('select', entry, asFlight)
+}
+
+function inspectMarker(entry: Entry) {
+  allSky.value = false
+  inspect(entry, false)
+}
+
+function inspectNearest(event: MouseEvent) {
+  const rect = (event.currentTarget as HTMLButtonElement).getBoundingClientRect()
+  const fraction = event.detail === 0 ? 0 : (event.clientX - rect.left) / rect.width
+  const time = props.windowData.startMs + fraction * MINUTE_MS
+  const diff = (entry: Entry) => Math.abs(entry.utcMs - time)
+  inspect(events.value.reduce((a, b) => (diff(a) < diff(b) ? a : b)))
+}
+</script>
+
+<template>
+  <button
+    v-for="{ entry, x, y } in visiblePoints"
+    :key="entry.id"
+    class="entry-point"
+    :inert="underPanel(x, y)"
+    :class="{ picked: selected?.id === entry.id }"
+    :style="{
+      left: x + '%',
+      top: y + '%',
+      '--strength': 1 - (0.65 * (windowData.utcMs - entry.utcMs)) / MARKER_MS,
+    }"
+    :aria-label="'Inspect entry at ' + clock(entry.utcMs, true) + ' UTC'"
+    :title="clock(entry.utcMs, true) + ' UTC · ' + standalone(entry.massMg, 'mg', 2)"
+    @click="inspectMarker(entry)"
+  >
+    <i></i>
+  </button>
+
+  <aside
+    ref="panel"
+    class="entries-panel map-panel ui-panel ui-drawer"
+    :class="{ folded: !expanded }"
+    :aria-label="shower.singular + ' entry inspector'"
+  >
+    <div class="title-row map-head">
+      <button
+        ref="handle"
+        class="expand"
+        :title="shower.name"
+        aria-controls="entry-details"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+      >
+        <Activity :size="17" /><span>{{ shower.name }}</span
+        ><ChevronDown :size="16" />
+      </button>
+      <PanelClose
+        v-if="expanded"
+        class="icon"
+        :label="'Collapse ' + shower.name + ' panel'"
+        title="Collapse panel and keep layers active"
+        @click="collapse"
+      />
+    </div>
+    <div
+      v-if="!inspection.inspecting"
+      v-show="expanded"
+      ref="body"
+      id="entry-details"
+      class="map-details"
+    >
+      <button v-if="canRestore" class="restore" @click="emit('restore')">
+        Restore last experiment
+      </button>
+      <template v-if="selected">
+        <div class="mode-row">
+          <button class="back" @click="emit('dismiss')">
+            <ChevronLeft :size="16" /> Activity overview
+          </button>
+          <button class="switch" @click="inspect(selected, true)">View flight</button>
+        </div>
+        <p v-if="inspection.skyModel === 'empirical' && !inspection.selectedFlight">
+          No empirical emission.
+          <template
+            v-if="
+              !inspection.unsupportedReason('classical') && !inspection.unsupportedReason('thermal')
+            "
+            >Numerical models are available.</template
+          >
+          <template
+            v-else-if="
+              !inspection.unsupportedReason('classical') || !inspection.unsupportedReason('thermal')
+            "
+            >A numerical comparison is available.</template
+          >
+        </p>
+        <div class="event-title">{{ clock(selected.utcMs, true) }} <small>UTC</small></div>
+        <code>{{ selected.id }}</code>
+        <dl class="ui-readings">
+          <template v-if="shower.populations.length > 1">
+            <dt>Population</dt>
+            <dd>{{ selected.populationId }}</dd>
+          </template>
+          <dt>Latitude</dt>
+          <dd>{{ selected.latitudeDeg.toFixed(4) }}°</dd>
+          <dt>Longitude</dt>
+          <dd>{{ selected.longitudeDeg.toFixed(4) }}°</dd>
+          <dt>Altitude</dt>
+          <dd>{{ (selected.elevationM / 1000).toFixed(2) }} km</dd>
+          <dt>Mass</dt>
+          <dd>{{ standalone(selected.massMg, 'mg', 3) }}</dd>
+          <template
+            v-if="
+              inspection.material &&
+              inspection.skyModel !== 'empirical' &&
+              inspection.flightsEnabled
+            "
+          >
+            <dt>Bulk density</dt>
+            <dd>
+              {{ decimal(inspection.material.thermal.bulkDensityKgM3, 1) }}
+              kg/m³
+            </dd>
+          </template>
+          <dt>Geocentric speed</dt>
+          <dd>{{ selected.geocentricKmS.toFixed(2) }} km/s</dd>
+          <dt>Entry speed</dt>
+          <dd>{{ selected.entryKmS.toFixed(2) }} km/s</dd>
+          <dt>Air-relative speed</dt>
+          <dd>{{ selected.relativeKmS.toFixed(2) }} km/s</dd>
+          <dt>Entry angle</dt>
+          <dd>{{ selected.entryAngleDeg.toFixed(2) }}°</dd>
+          <dt>Radiant offset</dt>
+          <dd>{{ selected.offsetDeg.toFixed(3) }}°</dd>
+        </dl>
+      </template>
+      <template v-else>
+        <div class="discovery" v-if="inspection.flightsEnabled">
+          <button
+            v-if="!allSky"
+            class="find ui-primary"
+            @click="findMeteor"
+            :aria-label="searching ? 'Cancel search' : failed ? 'Retry search' : 'Find a meteor'"
+          >
+            <Search :size="15" />{{
+              searching ? 'Cancel search' : failed ? 'Retry search' : 'Find a meteor'
+            }}
+          </button>
+          <button
+            class="last ui-button"
+            :disabled="!recent"
+            aria-label="Inspect last meteor"
+            :title="shortcut('Inspect the most recent meteor in your view', 'I')"
+            @click="emit('instant')"
+          >
+            <History :size="15" />Last meteor<kbd v-if="shortcuts">I</kbd>
+          </button>
+        </div>
+        <template v-if="!allSky && inspection.flightsEnabled">
+          <div v-if="searching" class="search-message">
+            <span v-if="phase !== 'pending'" role="status">{{
+              phase === 'stalled'
+                ? 'No progress for 30 seconds.'
+                : phase === 'slow'
+                  ? 'The search is taking longer than usual.'
+                  : 'Checking for a sighting…'
+            }}</span>
+            <span v-if="phase !== 'pending'" aria-live="off">
+              {{ minute ? ' Minute ' + minute + ' of ' + SEARCH_MINUTES : '' }}
+              {{ progress ? ' · ' + progress + '%' : '' }}
+            </span>
+            <button v-if="phase === 'stalled'" class="ui-button" @click="retry">
+              Restart search
+            </button>
+          </div>
+          <p v-else-if="notice" role="status" class="search-message">
+            {{ notice }} {{ failed ? '' : searchAdvice }}
+          </p>
+          <p v-else class="search-message">Find the next meteor seen by the simulated observer.</p>
+        </template>
+        <SkyModelSelect
+          v-if="inspection.flightsEnabled"
+          live
+          v-model="inspection.skyModel"
+          v-model:profile="inspection.profile"
+          v-model:structure="inspection.structure"
+        />
+        <div
+          v-if="inspection.flightsEnabled"
+          class="tabs ui-segments"
+          role="group"
+          aria-label="Timeline region"
+        >
+          <button :aria-pressed="!allSky" @click="allSky = false">Local entries</button>
+          <button :aria-pressed="allSky" @click="allSky = true">All sky</button>
+        </div>
+
+        <p v-if="entriesEnabled">
+          Simulated crossings at {{ ENTRY_KM }} km altitude. Markers last {{ MARKER_MS / 1000 }} s.
+        </p>
+        <div class="fields">
+          <label
+            >Min. mass
+            <select
+              class="ui-field"
+              :value="minimumMg"
+              @change="minimumChanged"
+              aria-label="Minimum entry mass"
+            >
+              <option v-for="mg in shower.massThresholds" :key="mg" :value="mg">{{ mg }} mg</option>
+            </select>
+          </label>
+          <ValidatedNumber
+            name="Simulation seed"
+            label="Seed"
+            integer
+            :min="0"
+            :max="4294967295"
+            :value="seed"
+            @commit="changeSeed"
+          />
+        </div>
+      </template>
+      <SkyTimeline
+        v-if="expanded && allSky && inspection.flightsEnabled"
+        v-model:picked="pickedCandidate"
+        :revision="inspection.navigationRevision"
+        :site="optics.sky.site"
+        :conditions="conditions"
+        :selected="inspection.selectedFlight"
+        :model="inspection.skyModel"
+        :profile="inspection.profile"
+        :structure="inspection.structure"
+        :minimum-mg="minimumMg"
+        :seed="seed"
+        :window-data="windowData"
+        :fast="fast"
+        @inspect="(s, t) => emit('select', s.flight.entry, true, t)"
+        @skip="(delta) => emit('skip', delta)"
+      />
+      <template v-else-if="expanded">
+        <div class="timeline">
+          <p v-if="!selected" class="legend">
+            Local crossings within {{ REGION_KM }} km. Taller ticks mean greater mass.
+          </p>
+          <div class="timeline-title">
+            <span
+              >{{ count }} {{ count === 1 ? 'entry' : 'entries' }} · {{ REGION_KM }} km radius</span
+            >
+            <button
+              class="icon ui-icon"
+              aria-label="Previous minute"
+              :disabled="windowData.startMs === windowData.epochUtcMs"
+              @click="emit('skip', -60)"
+            >
+              <ChevronLeft :size="16" />
+            </button>
+            <button class="icon ui-icon" aria-label="Next minute" @click="emit('skip', 60)">
+              <ChevronRight :size="16" />
+            </button>
+          </div>
+          <button
+            class="chart"
+            aria-label="Inspect nearest timeline entry"
+            title="Select an entry to inspect. Taller ticks indicate greater mass."
+            :disabled="!count"
+            @click="inspectNearest"
+            @keydown.home.prevent="inspect(events[0])"
+            @keydown.end.prevent="inspect(events[count - 1])"
+          >
+            <i
+              v-for="entry in events"
+              :key="entry.id"
+              :class="{ past: entry.utcMs <= windowData.utcMs }"
+              :style="{
+                left: 100 * fraction(entry.utcMs) + '%',
+                height:
+                  Math.min(100, 24 + Math.log10(entry.massMg / shower.massThresholds[0]!) * 24) +
+                  '%',
+              }"
+            ></i>
+            <span :style="{ left: 100 * fraction(windowData.utcMs) + '%' }"></span>
+          </button>
+          <div class="times">
+            <span>{{ clock(windowData.startMs) }}</span> UTC
+            <span>{{ clock(windowData.startMs + MINUTE_MS) }}</span>
+          </div>
+        </div>
+        <div v-if="selected" class="pager">
+          <button
+            class="icon ui-icon"
+            aria-label="Previous entry"
+            :disabled="index <= 0"
+            @click="inspect(events[index - 1])"
+          >
+            <ChevronLeft :size="17" />
+          </button>
+          <button @click="inspect(selected, false)"><Crosshair :size="15" /> Recenter</button>
+          <button
+            class="icon ui-icon"
+            aria-label="Next entry"
+            :disabled="!next"
+            @click="inspect(next)"
+          >
+            <ChevronRight :size="17" />
+          </button>
+        </div>
+        <div v-else-if="count" class="choices">
+          <button class="ui-button inspect" @click="inspect(next)">
+            <Crosshair :size="16" />{{
+              inspection.flightsEnabled ? 'Inspect flight' : 'Inspect entry'
+            }}
+          </button>
+          <button
+            v-if="
+              inspection.flightsEnabled &&
+              (brightest || ranking !== 'done') &&
+              (!fast || inspection.skyModel === 'empirical')
+            "
+            :disabled="ranking === 'working' && !rankStalled"
+            class="ui-button inspect best"
+            :aria-busy="ranking === 'working'"
+            :title="
+              brightest
+                ? 'Brightest geometric magnitude at intrinsic peak among the local entries'
+                : undefined
+            "
+            @click="brightest ? inspect(brightest) : rankAgain()"
+          >
+            {{
+              rankStalled
+                ? 'Restart ranking'
+                : ranking === 'working' && rankPhase !== 'pending'
+                  ? 'Ranking…'
+                  : ranking === 'failed'
+                    ? 'Retry ranking'
+                    : ranking === 'canceled'
+                      ? 'Rank entries'
+                      : 'Brightest geometric peak'
+            }}
+          </button>
+        </div>
+        <p v-else class="empty">
+          {{
+            windowData.activity === 0
+              ? 'Outside the ' + shower.singular + ' season'
+              : 'No local entries this minute'
+          }}
+        </p>
+        <p v-if="!count" class="search-message">{{ searchAdvice }}</p>
+        <p v-if="ranking === 'failed'" class="search-message" role="status">
+          Could not rank local entries. You can still inspect individual crossings.
+        </p>
+        <p v-else-if="rankStalled || rankPhase === 'slow'" class="search-message">
+          <span role="status">{{
+            rankStalled
+              ? 'No ranking progress for 30 seconds.'
+              : 'Ranking is taking longer than usual.'
+          }}</span>
+          <button class="ui-button" @click="stopRanking">Cancel ranking</button>
+        </p>
+        <TimelinePicker v-model="pickedEntry" kind="entry" :choices="choices" @inspect="inspect" />
+        <details v-if="!selected" class="activity">
+          <summary>Activity details</summary>
+          <dl class="ui-readings">
+            <dt>Activity vs. peak</dt>
+            <dd>{{ (windowData.activity * 100).toFixed(1) }}%</dd>
+            <dt>Flux / km² / hour</dt>
+            <dd>{{ significant(windowData.flux) }}</dd>
+            <dt>Mean geocentric speed</dt>
+            <dd>{{ windowData.speed === null ? '—' : windowData.speed.toFixed(2) + ' km/s' }}</dd>
+          </dl>
+        </details>
+      </template>
+      <div class="source">
+        <template v-if="shower.source.url">
+          Adapted from
+          <a :href="shower.source.url" target="_blank" rel="noopener noreferrer">{{
+            shower.source.label
+          }}</a>
+        </template>
+        <template v-else>{{ shower.source.label }}</template>
+        <template v-if="shower.source.license">
+          ·
+          <a :href="shower.source.license.url" target="_blank" rel="noopener noreferrer">{{
+            shower.source.license.label
+          }}</a>
+        </template>
+      </div>
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.discovery {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.discovery button {
+  flex: 1;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  min-height: var(--target);
+}
+.discovery .find {
+  color: var(--action-ink);
+}
+.last {
+  color: var(--mint);
+}
+.search-message {
+  margin-bottom: var(--space-2);
+}
+.legend {
+  margin-top: var(--space-1);
+}
+.activity summary {
+  padding-top: var(--space-2);
+  cursor: pointer;
+  color: var(--secondary);
+  font-size: var(--size-note);
+}
+.activity summary:hover,
+.activity[open] summary {
+  color: var(--mint);
+}
+@media (max-width: 360px) {
+  .last kbd {
+    display: none;
+  }
+}
+.last kbd {
+  border: 1px solid #ffffff40;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.restore {
+  width: 100%;
+  margin-bottom: 10px;
+  min-height: 34px;
+  color: var(--mint);
+  background: var(--selected);
+}
+
+.entry-point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #80ebdf;
+  opacity: var(--strength);
+  filter: drop-shadow(0 0 5px #42f3dd6b);
+}
+.entry-point i {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid;
+  border-radius: 50%;
+}
+.entry-point i::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.entry-point:hover,
+.entry-point:focus-visible,
+.entry-point.picked {
+  color: #bbfff6;
+  opacity: 1;
+  background: #4bf7e228;
+}
+.entry-point.picked i {
+  width: 21px;
+  height: 21px;
+}
+.entries-panel {
+  position: absolute;
+  right: max(var(--edge), env(safe-area-inset-right));
+  top: calc(var(--top) + var(--icon-size) + 22px);
+  width: min(330px, 100vw - 2 * var(--edge));
+  scroll-padding-block: 48px var(--space-2);
+  max-height: calc(100% - var(--top) - var(--icon-size) - 144px);
+  overflow: auto;
+  pointer-events: auto;
+  padding: 0 var(--panel-pad);
+  font-size: var(--size-body);
+  color: var(--secondary);
+}
+
+.choices {
+  display: flex;
+  gap: 6px;
+}
+.tabs {
+  margin-bottom: var(--space-3);
+}
+.choices .best {
+  max-width: 53%;
+  padding: var(--space-1);
+  text-wrap: balance;
+  color: var(--action-hover);
+  background: #ffa34914;
+}
+.mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.switch {
+  color: var(--action-hover);
+  background: #ffa34914;
+  padding: 6px 10px;
+}
+.title-row,
+.timeline-title,
+.fields,
+.times,
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+}
+button:not(.find):hover:not(:disabled),
+a:hover {
+  color: var(--text);
+}
+.expand {
+  min-width: 0;
+  color: var(--mint);
+  font-size: var(--size-title);
+  font-weight: 550;
+  width: 100%;
+  height: 45px;
+  gap: 10px;
+  justify-content: start;
+}
+.expand span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 480px) {
+  .title-row {
+    max-width: calc(100vw - 156px - 2 * var(--edge));
+  }
+}
+.expand[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.icon {
+  width: var(--control-height);
+  height: var(--control-height);
+  flex-shrink: 0;
+}
+.icon:hover:not(:disabled) {
+  background: #ffffff12;
+}
+p {
+  font-size: var(--size-note);
+  line-height: 1.4;
+}
+dl {
+  margin: var(--space-3) 0;
+  padding-top: var(--space-3);
+  gap: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+dd,
+code,
+.times,
+.event-title {
+  font: var(--size-note) var(--font-mono);
+  color: var(--text);
+}
+code {
+  font-size: var(--size-axis);
+  color: #c7c9d1;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.event-title {
+  font-size: var(--size-title);
+  margin: 7px 0;
+}
+.back {
+  color: var(--mint);
+  min-height: 28px;
+}
+.fields {
+  gap: var(--space-3);
+  align-items: start;
+}
+label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+.timeline {
+  border-top: 1px solid var(--line);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+}
+.timeline-title span {
+  margin-right: auto;
+  color: var(--text);
+}
+.chart {
+  position: relative;
+  width: 100%;
+  height: 43px;
+  margin-block: var(--space-2);
+  border-radius: 0;
+  border-block: 1px solid #ffffff1c;
+  background: repeating-linear-gradient(90deg, #ffffff0c 0 1px, transparent 1px calc(100% / 12));
+}
+.chart i,
+.chart span {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: #85e5da80;
+}
+.chart i.past {
+  background: var(--mint);
+}
+.chart span {
+  background: var(--accent);
+  height: 105%;
+}
+.chart span::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.times {
+  font-size: var(--size-axis);
+  color: var(--muted);
+}
+.inspect,
+.pager,
+.empty {
+  border-radius: 10px;
+  width: 100%;
+  margin-top: var(--space-2);
+  background: var(--selected);
+  color: var(--mint);
+  min-height: var(--target);
+}
+.pager {
+  padding-inline: 7px;
+}
+.inspect:hover:not(:disabled) {
+  background: #68ddcb26;
+}
+.empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.source {
+  font-size: var(--size-axis);
+  padding: 12px 0 14px;
+  text-align: center;
+  color: var(--muted);
+}
+.source a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
+/* Keep the local plot and inspection actions together on a laptop screen. */
+@media (max-height: 870px) {
+  .tabs,
+  .entries-panel :deep(.sky-model) {
+    margin-bottom: var(--space-2);
+  }
+  .discovery {
+    margin-bottom: var(--space-1);
+  }
+  .search-message {
+    margin-bottom: var(--space-1);
+  }
+  dl {
+    margin-block: var(--space-2);
+    padding-top: var(--space-2);
+    row-gap: var(--space-1);
+  }
+  .timeline {
+    margin-top: var(--space-2);
+    padding-top: 0;
+  }
+  .chart {
+    margin-block: var(--space-1);
+  }
+  .source {
+    padding-block: var(--space-2);
+  }
+}
+@media (min-width: 861px) and (max-height: 870px) {
+  .entries-panel {
+    max-height: calc(100% - var(--top) - var(--icon-size) - 128px);
+  }
+}
+@media (min-width: 861px) and (max-height: 760px) {
+  .entries-panel {
+    --control-height: 34px;
+    --size-body: 13px;
+    --panel-pad: 12px;
+  }
+  .expand {
+    height: 40px;
+  }
+  .source {
+    padding-block: var(--space-1);
+  }
+  .tabs,
+  .entries-panel :deep(.sky-model) {
+    margin-bottom: var(--space-1);
+  }
+  .timeline {
+    margin-top: var(--space-1);
+  }
+  .discovery button {
+    min-height: var(--control-height);
+  }
+  .chart {
+    height: 36px;
+  }
+  .choices .inspect {
+    min-height: 40px;
+    padding-block: 2px;
+  }
+  .timeline-title .icon {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+  }
+}
+@media (min-width: 761px) and (max-width: 860px) and (min-height: 501px) {
+  .entries-panel {
+    width: 304px;
+    max-height: calc(100% - var(--top) - var(--icon-size) - 164px);
+  }
+}
+
+@media (pointer: coarse) {
+  .entry-point {
+    width: var(--target);
+    height: var(--target);
+  }
+  .entries-panel
+    :is(
+      .expand,
+      .chart,
+      .inspect,
+      .restore,
+      .back,
+      .switch,
+      .activity summary,
+      .pager button,
+      .icon
+    ) {
+    min-height: var(--target);
+  }
+  .entries-panel .icon {
+    min-width: var(--target);
+  }
+}
+</style>

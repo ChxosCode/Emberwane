@@ -1,0 +1,114 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+async function open(page: Page, thermal = false) {
+  await page.goto('/?demo')
+  await button(page, 'Pause').click()
+  await button(page, 'Sky map settings').click()
+  if (thermal) await page.getByLabel('Sky model').selectOption('thermal')
+  await button(page, 'Open sky map').click()
+}
+
+type JobKind = 'report' | 'local' | 'exposure'
+async function interrupt(page: Page, kind: JobKind, nth = 1, stall = false) {
+  await page.addInitScript(
+    ({ kind, nth, stall }) => {
+      let count = 0
+      Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {
+        apply(send, worker: Worker, args) {
+          const { id, job } = args[0]
+          if (job?.kind === kind && ++count === nth) {
+            if (!stall)
+              setTimeout(
+                () =>
+                  worker.dispatchEvent(
+                    new MessageEvent('message', {
+                      data: { id, error: 'Injected failure' },
+                    }),
+                  ),
+                0,
+              )
+            return
+          }
+          return Reflect.apply(send, worker, args)
+        },
+      })
+    },
+    { kind, nth, stall },
+  )
+}
+
+test.afterEach(async ({ page }) => {
+  expect(await page.pageErrors()).toEqual([])
+})
+
+test('a failed ranking can retry without changing the minute or local entry controls', async ({
+  page,
+}) => {
+  await interrupt(page, 'local')
+  await open(page, true)
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Could not rank local entries' }),
+  ).toBeVisible()
+  await expect(button(page, 'Inspect flight')).toBeEnabled()
+  await button(page, 'Retry ranking').click()
+  await expect(button(page, 'Brightest geometric peak')).toBeEnabled({ timeout: 15000 })
+  await expect(page.getByLabel('Simulation UTC')).toContainText('08:00:00')
+})
+
+for (const allSky of [true, false]) {
+  test(
+    (allSky ? 'All sky' : 'Find a meteor') +
+      ' retries an interrupted search on the exact failed minute',
+    async ({ page }) => {
+      await interrupt(page, 'report', 2)
+      await open(page)
+      if (allSky) {
+        await button(page, 'All sky').click()
+        await button(page, 'Next reference sighting').click()
+      } else await button(page, 'Find a meteor').click()
+      await expect(page.getByText('Search interrupted.')).toBeVisible()
+      await expect(page.getByLabel('Simulation UTC')).toContainText('08:00:00')
+      await button(page, 'Retry search').click()
+      await expect(page.getByLabel('Flight time')).toHaveAttribute(
+        'aria-valuetext',
+        '08:01:27.462 UTC',
+        { timeout: 15000 },
+      )
+    },
+  )
+}
+test('a stalled search remains cancellable and newer navigation retires the command', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await interrupt(page, 'report', 1, true)
+  await open(page)
+  await button(page, 'Find a meteor').click()
+  await page.clock.fastForward(9000)
+  await expect(page.getByText(/search is taking longer/)).toBeVisible()
+  await page.clock.fastForward(22000)
+  await expect(button(page, 'Restart search')).toBeVisible()
+  await expect(button(page, 'Cancel search')).toBeVisible()
+  await button(page, 'Forward 10 seconds').click()
+  await expect(button(page, 'Restart search')).toHaveCount(0)
+  await expect(button(page, 'Find a meteor')).toBeVisible()
+})
+
+test('sky interruption stays actionable when controls are hidden and holds UTC across retry', async ({
+  page,
+}) => {
+  await interrupt(page, 'exposure')
+  await open(page, true)
+  const retry = button(page, 'Retry sky')
+  await expect(retry).toBeVisible()
+  await page.keyboard.press('i')
+  await expect(retry).toBeVisible()
+  await button(page, 'Hide controls').click()
+  await retry.press('Enter')
+  await expect(page.locator('canvas')).toBeFocused()
+  await expect(retry).toHaveCount(0)
+  await expect(page.locator('canvas')).toHaveAttribute('aria-busy', 'false', { timeout: 15000 })
+  await page.keyboard.press('Escape')
+  await expect(page.getByLabel('Simulation UTC')).toContainText('08:00:00')
+})

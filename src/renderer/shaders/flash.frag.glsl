@@ -1,0 +1,24 @@
+varying vec3 ray;
+uniform sampler2D backdrop;
+
+void main() {
+  vec4 base = texelFetch(backdrop, ivec2(gl_FragCoord.xy), 0);
+  vec3 d = normalize(ray);
+  vec4 flash = flashAt(d);
+  if (flash.a <= 0.0 || d.y < 0.0) {
+    gl_FragColor = base;
+    return;
+  }
+  float stops = flashStops(skyAt(d).r, flash.a);
+  // Preserve luminance while pulling signed colors toward neutral. This
+  // is a broadband scattering model, so keep the color contribution mild.
+  vec3 tint = flash.rgb / flash.a;
+  float lo = min(min(tint.r, tint.g), tint.b);
+  tint = mix(vec3(1.0), tint, 0.65 / max(1.0, 1.0 - lo));
+  // The cached sky and stars are display values. Apply a bounded response
+  // to the light increase in linear display space. This raises the sky
+  // floor under the stars while preserving saturated cores and disk detail.
+  vec3 remaining = exp2(-0.021 * stops * tint);
+  vec3 linear = sRGBTransferEOTF(base).rgb;
+  gl_FragColor = sRGBTransferOETF(vec4(1.0 - (1.0 - linear) * remaining, 1.0));
+}
