@@ -50,6 +50,7 @@ test('an independent sky replays its own meteor, reports and experiment across a
   await expect(page.getByText('All sky · 48 candidates')).toBeVisible()
   await click('Explore')
   await click('Watch Geminids')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /14 Dec 2026/ })).toBeVisible()
   await expect(button(page, 'Explore')).toContainText('Geminids')
   await expect(button(page, 'Leave example')).toHaveAccessibleDescription(

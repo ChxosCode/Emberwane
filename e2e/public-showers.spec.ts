@@ -169,6 +169,9 @@ test('guided Perseids use the same Pegasus meteor, park the original sky and kee
   await click(p, 'Jump to thermal peak')
   await expect(flight).toHaveAttribute('aria-valuetext', '08:18:22.207 UTC')
   await click(p, 'View example sky', 'Explore', 'Watch Geminids')
+  // The launch dialog has its own Leave example button for cancellation.
+  // Exercise the ongoing visit's exit once the first frame has appeared.
+  await expect(p.getByRole('dialog')).toHaveCount(0)
   await expect(p.getByTestId('azimuth')).toHaveText('349°')
   await expect(button(p, 'Leave example')).toHaveAccessibleDescription(
     /Geminids.*14 Dec 2026.*Paused/,
@@ -270,6 +273,7 @@ test('protects saved work in both skies, keeps the draft on failure and commits 
   await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
   await expect(clock(p)).toHaveAttribute('datetime', '2026-08-13T08:18:15.000Z')
   await click(p, 'Explore', 'Watch Geminids')
+  await expect(p.getByRole('dialog')).toHaveCount(0)
   await expect(p.getByTestId('azimuth')).toHaveText('349°')
   await expect(button(p, 'Leave example')).toHaveAccessibleDescription(
     /Perseids.*13 Aug 2026.*Paused/,

@@ -81,6 +81,7 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-17 | B.1 corrections      | Stopped the first development run after reproducing a focused cue over the Moonlit meteor. Also reproduced lost guidance after a failed draw. Both regressions passed after correction.                             | Verify the full suite from the beginning.                                                           |
 | 2026-12-17 | B.1 complete         | Passed 1,052 Vitest, 275 development and 29 production browser cases and the offline scientific checks. All 77 images and the CSV matched. [Verification record](gold-b.md#b1-verification).                        | Discuss B.2. Carry 49 guide references to B.5 and development resize notifications to C.            |
 | 2026-12-17 | B.2 started          | Approved a single Explore chooser, a persistent example indicator and origin, grouped exits and one-layer dismissal. Canceling a switch keeps Explore open. Fold compact editors before closing.                    | Verify the actual destination, focus, drafts and timing on all three layouts.                       |
+| 2026-12-17 | B.2 candidate 1      | The standalone production suite passed all 31 cases. In the clean run of `75f6617`, a development test tried to click Leave example on a closing progress dialog.                                                   | Wait for the displayed visit before testing its exit, then verify a fresh commit.                   |
 
 ## Release scope
 

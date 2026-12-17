@@ -130,6 +130,7 @@ test('a partial canvas read is rejected and a transient read error retries the v
   await expect(page.getByRole('alert')).toContainText('Cannot read the horizon')
   await click(page, 'Retry')
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute('datetime', /^2026-08-13/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await click(page, 'Leave example')
   await expect(button(page, 'Play')).toBeVisible()
   expect(requests).toBe(2)
