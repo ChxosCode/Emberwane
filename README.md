@@ -2,9 +2,11 @@
 
 A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite, Three.js, WebGL 2 and GLSL.
 
-The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first hosted release of the current simulator. Start with [Gold A — Engineering quality and reliability](docs/gold/gold-a.md). The [proposed product roadmap](docs/roadmap.md) and [further catalog expansion](docs/milestone-8.md) remain deferred.
+The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first hosted release of the current simulator. Current work focuses on [Gold B — User experience and discoverability](docs/gold/gold-b.md). The [proposed product roadmap](docs/roadmap.md) and [further catalog expansion](docs/milestone-8.md) remain deferred.
 
 Emberwane opens on a **simulated Geminid shower** at 1× over Chicago on December 14, 2026. Keep looking near the center for about seven seconds. The observer starts on **Open Prairie** with illustrative dark rural conditions, independent of actual Chicago sky brightness. Press **H** for an unobstructed view. Press **M** to configure the observation.
+
+After the streak fades, **Watch again** restores the original framing and plays at 1× from three seconds before the meteor lights up. **Inspect** pauses the featured meteor at its Empirical peak. Missed the prompt? Both actions stay in the **Geminids** or **Perseids** panel, even after the minute changes. **Rewind 10 seconds** keeps your current direction. **Last meteor** or **I** can select a fainter meteor that passed through the view more recently.
 
 For a summer sky, choose **Explore → Watch Perseids**. Look high in the south for a bright streak across Pegasus about seven seconds in. **Explore → Inspect a Perseid** opens the same meteor at maximum light. See the [Perseid observing guide](docs/perseids/observing.md) for the exact event and settings.
 
@@ -12,7 +14,7 @@ Open the date panel and choose **Sky conditions** for **Sky appearance**, **Plan
 
 Choose **Explore → View the Milky Way** for a dark July night in northern Chile. The Galactic center is near the middle of the screen. Pause and switch between **Natural** and **Detailed** to compare the same sky. **Leave example** restores your observation. The [Milky Way guide](docs/milky-way.md) explains the source data and display limits.
 
-Choose **Explore → Moonlit Geminids** to see a meteor pass beneath a nearly full Moon and Jupiter. After eight seconds, rewind 10 seconds and compare with **Moonlight** off in Sky conditions. Expand **Astronomical details** in the date panel for planet bearings. The [Moon and atmosphere guide](docs/moon-and-atmosphere.md) and [planet guide](docs/planets.md) cover the calculations, controls and reference observations.
+Choose **Explore → Moonlit Geminids** to see a meteor pass beneath a nearly full Moon and Jupiter. Turn **Moonlight** off in Sky conditions and choose **Watch again** to compare. Expand **Astronomical details** in the date panel for planet bearings. The [Moon and atmosphere guide](docs/moon-and-atmosphere.md) and [planet guide](docs/planets.md) cover the calculations, controls and reference observations.
 
 Press **N** or open the date panel and choose **Find in sky**. Try `Castor`, `α Gem`, `66 Gem`, `HIP 36850` or `Gemini`. **Sky guides → Show shower guide → Frame shower guide** shows the Geminid radiant relative to Castor and Pollux. For a flight comparison choose **Explore → Inspect a Geminid → Overview → Show radiant relationship**. See [navigation and meteor geometry](docs/sky-navigation.md) and the [catalog sources](docs/sky-catalog.md).
 
@@ -45,6 +47,10 @@ Open the local address printed by Vite. The app loads its font, shaders and land
 - For a numeric edit, press Enter or leave the field to apply a valid value. An invalid draft stays visible with its range and last applied value. Escape restores that value.
 
 ## Explore the sky
+
+**Explore** holds the last displayed moment. Closing the menu resumes the same speed or keeps the sky paused. **Help** lets playback continue and updates its snapshot when you choose **Refresh**.
+
+The opening sky and the three Watch experiences offer a featured meteor while flights are on, the Empirical model and original seed are selected, and the mass filter includes the event. Changing the camera, landscape, lighting or display keeps the same meteor available. The **Inspect a Geminid** example uses the opening particle's Thermal peak for comparison.
 
 Open **Explore** from the observation view. The Geminid examples use seed 837294 and a 0.2 mg cutoff. The Moonlit visit uses December 14, 2024. The other Geminids use December 14, 2026. The observation, inspection, fireball, split, erosion and train examples share the particle entering at 08:01:26.533 UTC. The landscape comparison follows a different meteor low in the south.
 

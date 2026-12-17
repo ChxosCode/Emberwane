@@ -46,6 +46,8 @@ import {
   type ObservationStart,
   type ShowerConfiguration,
   exampleEntry,
+  featuredMeteor,
+  type FeaturedMeteor,
   examples,
   exampleObservation,
   landscapeExample,
@@ -126,6 +128,22 @@ export function useObserver(
   )
   const points = shallowRef<(SkyPoint & { entry: Entry })[]>([])
   const inspection = useFlightInspection(resetExperiment, shower)
+  // Pin only on startup or a Watch launch. Applying an otherwise identical
+  // custom sky must not opt the visitor back into the guided experience.
+  const pinned = shallowRef<FeaturedMeteor | null>(null)
+  const featured = computed(() => {
+    const target = pinned.value
+    if (!target || inspection.inspecting || !inspection.flightsEnabled) return null
+    const guide = examples[target.id]
+    if (
+      inspection.skyModel !== guide.model ||
+      showerKey(shower.value) !== showerKey(guide.shower) ||
+      seed.value !== guide.seed ||
+      minimumMg.value > target.entry.massMg
+    )
+      return null
+    return target
+  })
   const configuration = computed<ShowerConfiguration>(() => ({
     shower: shower.value,
     seed: seed.value,
@@ -420,6 +438,7 @@ export function useObserver(
       if (!startInDemo) {
         if (!terrain.value) throw new GraphicsError('horizon')
         installObservation(opening)
+        if (!start) pinned.value = featuredMeteor(null, featuredFlight.value)
       }
       draw(sky)
     },
@@ -489,12 +508,13 @@ export function useObserver(
     }
   }
 
-  function holdSettings(active: boolean) {
+  // These can overlap while the chooser hands off to observation settings.
+  function holdDialog(reason: 'settings' | 'explore', active: boolean) {
     if (active) {
       cancelFocus()
-      clock.hold('settings', performance.now())
+      clock.hold(reason, performance.now())
     } else {
-      clock.release('settings', performance.now())
+      clock.release(reason, performance.now())
       invalidateView()
     }
   }
@@ -851,12 +871,36 @@ export function useObserver(
     schedule()
   }
 
+  function watchAgain(target = featured.value) {
+    if (!skyTime || !target || target !== featured.value) return false
+    // Seek within this observation. Installing a new one would retire drafts,
+    // the saved experiment and the original sky behind a guided visit.
+    nav.restore()
+    inspection.dismiss()
+    hits = []
+    lastViewed.value = null
+    Object.assign(view, examples[target.id].view)
+    rate.value = 1
+    seek(Math.max(skyTime.observation.epochUtcMs, target.onsetMs - 3000), true)
+    return true
+  }
+
+  function inspectFeatured(target = featured.value) {
+    if (!skyTime || !target || target !== featured.value) return false
+    inspectEntry(target.entry, true, target.peakMs)
+    return true
+  }
+
   function seekFlight(utcMs: number, play = false) {
     if (play && inspection.activeBlocked) return
+    if (inspection.inspecting) utcMs = Math.min(inspection.stop, Math.max(inspection.start, utcMs))
+    seek(utcMs, play)
+  }
+
+  function seek(utcMs: number, play: boolean) {
     cancelDeferredNavigation()
     inspection.navigationRevision++
     if (!skyTime) return
-    if (inspection.inspecting) utcMs = Math.min(inspection.stop, Math.max(inspection.start, utcMs))
     const now = performance.now()
     playing.value = play
     clock.setTransport(play, rate.value, now)
@@ -1344,6 +1388,7 @@ export function useObserver(
       ...(skyTime?.bookmark() ?? { observation: null, elapsedSeconds: clock.presentedSeconds }),
       ...configuration.value,
       allSky: allSky.value,
+      featured: pinned.value,
       recent: lastViewed.value,
       spectral: inspection.skySpectral,
       optics: inspection.skyOptics,
@@ -1382,6 +1427,7 @@ export function useObserver(
       inspection.enhanced = saved.enhanced
       inspection.selected = saved.selected
       allSky.value = saved.allSky
+      pinned.value = saved.featured
       lastViewed.value = saved.recent
       history.last.value =
         saved.experiment && history.compatible(saved.experiment) ? saved.experiment : null
@@ -1473,6 +1519,7 @@ export function useObserver(
             playing: previous.playing,
             view: previous.view,
             allSky: false,
+            featured: null,
             selected: null,
             recent: null,
             experiment: null,
@@ -1735,7 +1782,10 @@ export function useObserver(
       failExample('This version of the simulation could not find the example entry.')
       return
     }
-    if (action === 'watch') return
+    if (action === 'watch') {
+      pinned.value = featuredMeteor(id, featuredFlight.value)
+      return
+    }
     inspectEntry(entry, true)
     // A synchronous empirical selection already seeks to its exact peak.
     if (action === 'inspect' && model === 'empirical') {
@@ -1903,6 +1953,9 @@ export function useObserver(
     example,
     exampleStatus,
     exampleError,
+    featured,
+    watchAgain,
+    inspectFeatured,
     launchExample,
     leaveExample,
     retryExample,
@@ -1934,7 +1987,8 @@ export function useObserver(
     retryTerrain: deferred.retry,
     cancelTerrain: deferred.cancel,
     holdWorkspace,
-    holdSettings,
+    holdSettings: (active: boolean) => holdDialog('settings', active),
+    holdExplore: (active: boolean) => holdDialog('explore', active),
     observationSetup,
     observationRevision,
     setupHasSavedWork,

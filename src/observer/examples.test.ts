@@ -9,7 +9,13 @@ import { flightObserver } from '../simulation/flights/observer'
 import { maskFixture } from '../landscapes/maskFixture'
 import { obstructionFor } from '../landscapes/obstruction'
 import type { Calculation, CalculationResult } from './useSolutions'
-import { exampleEntry, exampleObservation, exampleView } from './examples'
+import {
+  exampleEntry,
+  exampleObservation,
+  examples,
+  exampleView,
+  type ObservationStart,
+} from './examples'
 import { useObserver } from './useObserver'
 import { createEntryView, ENTRY_SEED } from './entries'
 import { geminidShower, perseidShower } from '../simulation/showers'
@@ -102,13 +108,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function start(startInDemo = false) {
+async function start(startInDemo = false, initial?: ObservationStart) {
   const surface = Object.assign(new EventTarget() as HTMLCanvasElement, {
     width: 1280,
     clientWidth: 1280,
     clientHeight: 800,
   })
-  const ui = scope.run(() => useObserver(shallowRef(surface), startInDemo))!
+  const ui = scope.run(() => useObserver(shallowRef(surface), startInDemo, initial))!
   vi.advanceTimersByTime(12_000)
   await mount.mock.calls[0]![0]()
   return ui
@@ -365,6 +371,138 @@ it('draws the editable Chicago observation first and starts its clock after star
   expect(ui.snapshot.value?.utcMs).toBe(epoch + 2000)
 })
 
+it.each([
+  ['watch', 7462],
+  ['watchPerseids', 7000],
+  ['moonlit', 7991],
+] as const)(
+  'pins the exact %s event beyond the live timeline and replays in place',
+  async (id, peak) => {
+    const app = await start()
+    const opening = app.featured.value!
+    expect(opening.opening).toBe(true)
+    app.playing.value = false
+    app.skip(120)
+    const original = app.entryWindow.value!.utcMs
+    app.launchExample(id)
+    await settle()
+    const target = app.featured.value!
+    const guide = examples[id]
+    expect(target).toMatchObject({ id, opening: false, entry: guide.target })
+    expect(target).not.toBe(opening)
+    expect(Math.round(target.peakMs - guide.observation.epochUtcMs)).toBe(peak)
+    app.conditions.value = { ...app.conditions.value, moonlight: false, observerSeed: 8 }
+    app.inspection.skySpectral = true
+    app.inspection.enhanced = true
+    app.allSky.value = true
+    app.playing.value = false
+    app.rate.value = 60
+    Object.assign(app.view, { azimuth: 123, altitude: 34, fov: 15 })
+    await nextTick()
+    app.skip(180)
+    const parked = app.entryWindow.value!.utcMs
+    const setup = app.observationSetup()
+    expect(exampleEntry(app.entryWindow.value!.timeline, id)).toBeUndefined()
+    expect(app.inspectFeatured(target)).toBe(true)
+    expect(app.featured.value).toBeNull()
+    expect(app.watchAgain(target)).toBe(false)
+    expect(app.inspection.selected).toMatchObject(guide.target)
+    expect(app.inspection.current).toBe('empirical')
+    expect(app.inspection.utcMs).toBe(app.inspection.active!.peakMs)
+    expect(app.inspection.utcMs).toBe(target.peakMs)
+    expect(app.playing.value).toBe(false)
+    app.exitFlight('return')
+    expect(app.entryWindow.value!.utcMs).toBe(parked)
+    expect(app.view).toEqual({ azimuth: 123, altitude: 34, fov: 15 })
+    expect(app.rate.value).toBe(60)
+    expect(app.playing.value).toBe(false)
+    expect(app.featured.value).toBe(target)
+    const revision = app.observationRevision.value
+    const navigation = app.inspection.navigationRevision
+    expect(app.watchAgain()).toBe(true)
+    expect(app.inspection.navigationRevision).toBeGreaterThan(navigation)
+    expect(app.observationRevision.value).toBe(revision)
+    expect(app.view).toEqual(guide.view)
+    expect(app.rate.value).toBe(1)
+    expect(app.playing.value).toBe(true)
+    expect(app.entryWindow.value!.utcMs).toBe(Math.floor(target.onsetMs - 3000))
+    expect(app.allSky.value).toBe(true)
+    expect(app.observationSetup()).toEqual(setup)
+    await nextTick()
+    vi.advanceTimersByTime(3000)
+    draw()
+    expect(app.entryWindow.value!.utcMs).toBe(Math.floor(target.onsetMs))
+    app.leaveExample()
+    expect(app.entryWindow.value!.utcMs).toBe(original)
+    expect(app.featured.value).toBe(opening)
+    expect(app.inspectFeatured(target)).toBe(false)
+    expect(app.watchAgain(target)).toBe(false)
+  },
+)
+
+it('exposes the pinned event only for compatible sky settings and the current visit', async () => {
+  const app = await start()
+  const opening = app.featured.value!
+  const unavailable = () => {
+    expect(app.featured.value).toBeNull()
+    expect(app.watchAgain(opening)).toBe(false)
+    expect(app.inspectFeatured(opening)).toBe(false)
+  }
+  app.seed.value++
+  unavailable()
+  app.seed.value = ENTRY_SEED
+  app.minimumMg.value = 1000
+  unavailable()
+  app.minimumMg.value = 100
+  expect(app.featured.value).toBe(opening)
+  app.inspection.skyModel = 'thermal'
+  unavailable()
+  app.inspection.skyModel = 'empirical'
+  app.inspection.flightsEnabled = false
+  unavailable()
+  app.inspection.flightsEnabled = true
+  expect(app.featured.value).toBe(opening)
+  app.launchExample('sky')
+  app.inspection.flightsEnabled = true
+  unavailable()
+  app.launchExample('inspectPerseid')
+  await settle()
+  app.exitFlight('return')
+  unavailable()
+  app.leaveExample()
+  expect(app.featured.value).toBe(opening)
+  app.openMap(app.observationSetup())
+  unavailable()
+})
+
+it('leaves an explicitly supplied observation unfeatured even at the opening coordinates', async () => {
+  const app = await start(false, examples.watch)
+  expect(app.featured.value).toBeNull()
+  expect(app.watchAgain()).toBe(false)
+  expect(app.inspectFeatured()).toBe(false)
+})
+
+it('preserves a saved experiment through featured replay and inspection', async () => {
+  const app = await start()
+  const other = app.entryWindow.value!.timeline[0]!
+  app.inspectEntry(other)
+  await settle()
+  app.inspection.editSurface({ tiltDeg: 55 })
+  app.exitFlight('return')
+  expect(app.canRestore.value).toBe(true)
+  expect(app.watchAgain()).toBe(true)
+  expect(app.inspectFeatured()).toBe(true)
+  await settle()
+  expect(app.inspection.selected).toMatchObject(examples.watch.target)
+  app.exitFlight('return')
+  expect(app.confirmation.value).toBeNull()
+  expect(app.canRestore.value).toBe(true)
+  app.restoreExperiment()
+  await settle()
+  expect(app.inspection.selected!.id).toBe(other.id)
+  expect(app.inspection.appearance.surface.tiltDeg).toBe(55)
+})
+
 it('compares a single moonlit Geminid under two skies while preserving the original observation', async () => {
   const ui = await start()
   ui.playing.value = false
@@ -500,6 +638,7 @@ it('centers the Galactic origin from Chile with both meteor layers, Sun and Moon
 
 it('watches the seeded event in real time and returns to the demo after switching examples', async () => {
   const ui = await start(true)
+  expect(ui.featured.value).toBeNull()
   expect(setView.mock.calls[0]![1]).toBeNull()
   ui.playing.value = false
   ui.view.azimuth = 42
@@ -543,6 +682,7 @@ it('watches the seeded event in real time and returns to the demo after switchin
   expect(ui.seconds.value).toBe(12)
   expect(ui.view.azimuth).toBe(42)
   expect(ui.rate.value).toBe(5)
+  expect(ui.featured.value).toBeNull()
   expect(ui.playing.value).toBe(false)
   expect(ui.inspection.inspecting).toBe(false)
 })

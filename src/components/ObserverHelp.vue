@@ -18,6 +18,7 @@ const { inspection, map, example, currentView } = defineProps<{
   inspection: FlightInspection
   map: boolean
   example: ExampleId | null
+  featured: boolean
 }>()
 const shower = useShower()
 const shortcuts = useShortcuts()
@@ -181,15 +182,28 @@ defineExpose({ show })
           </template>
           <template v-else-if="map">
             <h3>Observing the {{ shower.name }}</h3>
-            <p v-if="example === 'watchPerseids'">
-              Look high in the south. A Perseid crosses Pegasus about seven seconds into this
-              example. To replay it, rewind ten seconds. Choose <strong>Inspect a Perseid</strong>
-              in Explore to pause the same particle at peak brightness.
+            <p v-if="featured">
+              <template v-if="example === 'watchPerseids'"
+                >Look high in the south for a Perseid crossing Pegasus.</template
+              >
+              <template v-else-if="example === 'moonlit'"
+                >Look just below the Moon for a Geminid.</template
+              >
+              <template v-else>Watch near the center of the opening view for a Geminid.</template>
+              In <strong>{{ shower.name }}</strong>, choose <strong>Watch again</strong> to restore
+              the framing and play at 1× from three seconds before the meteor.
+              <strong>Inspect</strong> pauses that featured meteor at its Empirical peak.
+              <strong>Rewind 10 seconds</strong> moves back from the current time and keeps your
+              camera direction.
+              <template v-if="!example || example === 'watch'">
+                The separate <strong>Inspect a Geminid</strong> example uses Thermal.
+              </template>
             </p>
             <p>
               Choose <strong>Find a meteor</strong> for the next reference sighting, or select a
-              flight on the timeline. Click a passing meteor or use <strong>Last meteor</strong> to
-              revisit it.
+              flight on the timeline. Click a passing meteor to inspect it.
+              <strong>Last meteor</strong> selects the most recent qualifying meteor in your view,
+              which can be a faint one just after a bright streak.
             </p>
             <p>
               Local entries are crossings within 150 km. All sky counts detectable candidates. The
@@ -219,6 +233,10 @@ defineExpose({ show })
           </p>
           <template v-if="!inspection.inspecting">
             <h3>Choose a shower</h3>
+            <p>
+              Explore holds the sky while you choose. Help lets playback continue. Choose Refresh to
+              update the readings above.
+            </p>
             <p>
               In Explore, choose <strong>Watch Geminids</strong> for December or
               <strong>Watch Perseids</strong> for August. Under <strong>Investigate</strong>, open

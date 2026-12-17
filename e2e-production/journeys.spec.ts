@@ -71,6 +71,8 @@ test('Open Prairie starts at the full Geminid lead-in and selects the rendered h
   await expect(page.getByLabel('Playback speed')).toHaveValue('1')
   await expect(page.getByLabel('Field of view', { exact: true })).toHaveValue('72')
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await expect(button(page, 'Dismiss navigation hint')).toBeVisible()
+  await capture(page, 'opening-guidance')
   expect(assets).toEqual(
     expect.arrayContaining([
       expect.stringMatching(/outfit-latin-.*\.woff2$/),
@@ -82,12 +84,40 @@ test('Open Prairie starts at the full Geminid lead-in and selects the rendered h
   expect(assets.some((url) => url.includes('mountain-valley'))).toBe(false)
   await page.clock.fastForward(7000)
   await page.clock.fastForward(462)
+  await expect(button(page, 'Dismiss navigation hint')).toHaveCount(0)
+  await expect(button(page, 'Watch again')).toHaveCount(0)
   await capture(page, 'opening-geminid')
   // The reference crossing projects near Polaris at 50%, 48% of this view.
   await page.mouse.click(640, 384)
   await page.clock.resume()
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
   await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the featured replay opens the original Empirical Geminid after a neighboring flight', async ({
+  page,
+}) => {
+  await freeze(page)
+  await open(page)
+  // Present both peaks, including the faint arrival that supersedes Last meteor.
+  for (const delta of [7462, 375, 1163]) await page.clock.fastForward(delta)
+  await expect(button(page, 'Geminids')).toHaveAttribute('aria-expanded', 'false')
+  await expect(button(page, 'Watch again')).toBeVisible()
+  await capture(page, 'featured-meteor')
+  await click(page, 'Watch again')
+  await page.clock.fastForward(16)
+  await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:01:24.000Z')
+  await expect(button(page, 'Pause')).toBeVisible()
+  // Sample the replay during the luminous phase, then allow the wake to pass.
+  await page.clock.fastForward(3200)
+  await page.clock.fastForward(1800)
+  await click(page, 'Geminids', 'Inspect featured Geminid')
+  await page.clock.resume()
+  await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
+  await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('received-mag')).toHaveText('+0.82')
+  await click(page, 'Help')
+  await expect(page.getByLabel('Current view', { exact: true })).toContainText(entry)
 })
 
 test('guided Geminid, observer comparison and both contextual downloads', async ({ page }) => {

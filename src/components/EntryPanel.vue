@@ -30,6 +30,8 @@ import { showerKey } from '../simulation/showers'
 import SkyModelSelect from './SkyModelSelect.vue'
 import { useProtection } from '../observer/workProtection'
 import ValidatedNumber from './ValidatedNumber.vue'
+import FeaturedActions from './FeaturedActions.vue'
+import type { FeaturedMeteor } from '../observer/examples'
 
 const shower = useShower()
 const shortcut = useShortcutTitle()
@@ -44,6 +46,7 @@ const props = defineProps<{
   optics: Environment
   fast: boolean
   recent: boolean
+  featured: FeaturedMeteor | null
   canRestore?: boolean
 }>()
 const { replaceSky } = useProtection()
@@ -70,6 +73,8 @@ const emit = defineEmits<{
   dismiss: []
   restore: []
   instant: []
+  replay: [meteor: FeaturedMeteor]
+  inspectFeatured: [meteor: FeaturedMeteor]
   skip: [delta: number]
 }>()
 const expanded = defineModel<boolean>('expanded', { required: true })
@@ -456,6 +461,12 @@ function inspectNearest(event: MouseEvent) {
         </dl>
       </template>
       <template v-else>
+        <FeaturedActions
+          v-if="featured"
+          :meteor="featured"
+          @replay="emit('replay', $event)"
+          @inspect="emit('inspectFeatured', $event)"
+        />
         <div class="discovery" v-if="inspection.flightsEnabled">
           <button
             v-if="!allSky"
@@ -471,6 +482,7 @@ function inspectNearest(event: MouseEvent) {
             class="last ui-button"
             :disabled="!recent"
             aria-label="Inspect last meteor"
+            aria-description="Most recent qualifying meteor in your view. A faint meteor can follow a brighter one."
             :title="shortcut('Inspect the most recent meteor in your view', 'I')"
             @click="emit('instant')"
           >

@@ -2,11 +2,13 @@
 
 ## Find your first meteor
 
+Watch near the center for the first seven seconds. After the streak fades, **Watch again** restores the camera and starts playback at 1× three seconds before light begins. **Inspect** pauses the featured Geminid at its Empirical peak. Both actions remain in the shower panel if you miss the prompt. **Rewind 10 seconds** is a relative step that keeps your current direction.
+
 **Explore → Watch Geminids** starts the Chicago sky at 08:01:20 UTC on December 14, 2026. Face north for the next few seconds. The meteor comes from the same seeded population as a custom observation. **Explore → Inspect a Geminid** opens the same particle using Thermal, while **Explore a fireball** replaces its mass with a hypothetical 1 kg. **Follow a persistent train** models atmospheric emission after erosion. Choose **Leave example** to restore your earlier view.
 
 Use **Explore → Custom observation** or **M** to choose the shower, location and UTC start. Follow the [Perseid guide](perseids/observing.md) for the August sky. The examples below use Geminids. Flights are enabled when entering from the demo. Turn them off for a map-only view. Entry markers indicate modeled crossings at 120 km. **Advanced shower settings** holds seed and mass cutoff. **Sky conditions** and **Display** preview changes for the next observation. **Open sky map** restarts at the chosen time. For adjustments at the current UTC, use the live controls.
 
-From **Geminids → Local entries**, **Find a meteor** searches the current minute and up to ten adjacent minutes for the next all-sky sighting by the simulated reference observer. The search starts from the current simulation time, including when the camera faces another direction. It opens the selected flight paused at the reference instant. **Cancel search** stops the search. **Last meteor** recalls an event recently sampled in your view.
+From **Geminids → Local entries**, **Find a meteor** searches the current minute and up to ten adjacent minutes for the next all-sky sighting by the simulated reference observer. The search starts from the current simulation time, including when the camera faces another direction. It opens the selected flight paused at the reference instant. **Cancel search** stops the search. **Last meteor** recalls the most recent qualifying event in your view, which may be a faint neighbor of the one you noticed.
 
 ## Comparing the same shower
 

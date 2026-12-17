@@ -3,8 +3,8 @@
 ## Watch the same meteor twice
 
 1. In the observation view choose **Explore → Moonlit Geminids**. At 1× look just below and left of the Moon after about eight seconds. The bright point above the meteor is Jupiter.
-2. Pause. Open the date panel, choose **Sky conditions** and clear **Moonlight**. Rewind 10 seconds and play again. This override removes both the disk and scattered moonlight. It leaves the trajectory, atmospheric transmission and observer seed intact.
-3. To check the numbers, select the luminous head during flight, or pause in the first minute and inspect local entry 3 of 19 under **Geminids**. In Flight open **Observing conditions** and toggle **Moonlight**. The reference observer faces 265° throughout. The camera is independent.
+2. Pause. Open the date panel, choose **Sky conditions** and clear **Moonlight**. Close the settings and choose **Geminids → Watch again**. Replay restores the featured framing and keeps Moonlight off. This override removes both the disk and scattered moonlight. It leaves the trajectory, atmospheric transmission and observer seed intact.
+3. Choose **Inspect** beside **Watch again**. Flight opens at the exact Empirical peak, 901.742 ms after entry. The UTC readout shows completed milliseconds (08:06:07.990), while the nearest millisecond is 08:06:07.991. In Flight open **Observing conditions** and toggle **Moonlight**. The reference observer faces 265° throughout. The camera is independent.
 4. **Leave example** restores the parked observation and saved experiment. Switching among examples keeps that same way back.
 
 The example uses Chicago's coordinates (41.8781° N, 87.6298° W, 180 m), Open Prairie, 14 December 2024 at 08:06:00 UTC, the Empirical model, shower seed 837294, cutoff 0.2 mg, observer seed 1, dark rural sky and 0.20 mag per air mass. The opening view is azimuth 261°, elevation 40°, vertical field 42°. These are illustrative observing conditions.

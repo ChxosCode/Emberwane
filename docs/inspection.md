@@ -1,6 +1,8 @@
 # Inspect a meteor
 
-For a quick tour, choose **Explore → Inspect a Geminid**. The Chicago example opens a seeded 110.734 mg Geminid at its Thermal peak on December 14, 2026. Select **Leave example** to recover the observation and saved experiment from before the visit.
+To study the opening meteor, choose **Inspect** just after it crosses the sky. The same action stays beside **Watch again** in the **Geminids** panel, even after the timeline moves on. It opens the 110.734 mg Geminid at its Empirical peak of 08:01:27.462 UTC. **Return** restores the observation you were using. A much fainter flight peaks 375 ms later and can become **Last meteor**.
+
+For a Thermal comparison, choose **Explore → Inspect a Geminid**. This example opens the same particle at its Thermal peak of 08:01:27.711 UTC on December 14, 2026. Select **Leave example** to recover the observation and saved experiment from before the visit.
 
 For the August sky choose **Explore → Inspect a Perseid**. The 112.197 mg [Pegasus meteor](perseids/observing.md) opens at its Empirical maximum. Selecting the model keeps the current instant. Choosing its **Peak** moves the clock.
 

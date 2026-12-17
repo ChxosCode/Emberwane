@@ -215,6 +215,8 @@ The [offline pipeline](panorama-production.md) generates both setup previews fro
 
 The first ordinary observation shares its epoch, site and framing with Watch Geminids. The [graphics lifecycle](../src/observer/useSkyLifecycle.ts) holds the clock until the first successful draw. The fictional hemisphere remains available under Explore and on the `?demo` route. The separate sky-only visit parks the observation using the existing bookmark.
 
+The observer resolves the featured crossing from the first minute by stream ID and entry UTC. A visit retains the entry and the Empirical onset, peak and end through observation bookmarks. The [opening cues](../src/observer/openingHints.ts) follow sampled observation UTC and keep progress per visit. A compatible sky can replay by seeking in place or inspect the exact peak through the normal Flight path after that minute has passed. Custom observations never inherit a featured event. Explore holds the presented instant independently of settings, confirmation, landscape and visibility holds.
+
 The [catalog layer](../src/renderer/stellar.ts) has one entry per HIP identifier, in the original Recovery order. Natural and Detailed share photometric inputs. Their visibility transfer ignores simulated-observer overrides. The [pixel-integrated shader](../src/renderer/shaders/stars.frag.glsl) uses a normalized projection profile independent of the meteor display curve. Optional atmospheric fluctuations depend on stellar identity and UTC. See [numerical and browser validation](stellar-rendering.md).
 
 ## 6B — The Milky Way

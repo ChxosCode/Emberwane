@@ -1,4 +1,5 @@
 import { createFlightQuery } from '../simulation/flights/region'
+import type { Flight } from '../simulation/flights/model'
 import { flightObserver } from '../simulation/flights/observer'
 import { assessFlight, environmentAtPeak } from '../simulation/visibility/sightings'
 import { defaultLandscape, type LandscapeId } from '../landscapes/registry'
@@ -190,6 +191,23 @@ export const examples = {
 
 export type ExampleId = keyof typeof examples
 
+/** The original Empirical event belongs to this visit, even after its
+ * minute scrolls away. Its guide owns the immutable starting view. */
+export interface FeaturedMeteor extends Pick<Flight, 'entry' | 'onsetMs' | 'peakMs' | 'endMs'> {
+  readonly id: 'watch' | 'watchPerseids' | 'moonlit'
+  readonly opening: boolean
+}
+
+export function featuredMeteor(
+  example: ExampleId | null,
+  flight: Flight | null,
+): FeaturedMeteor | null {
+  const id = example ?? 'watch'
+  if (!flight || (id !== 'watch' && id !== 'watchPerseids' && id !== 'moonlit')) return null
+  const { entry, onsetMs, peakMs, endMs } = flight
+  return { id, opening: example === null, entry, onsetMs, peakMs, endMs }
+}
+
 export function isSkyOnlyExample(id: ExampleId | null) {
   return id !== null && examples[id].action === 'sky'
 }
@@ -248,6 +266,7 @@ export type ObservationBookmark = ShowerConfiguration &
   ObservationPosition &
   ObservationControls & {
     allSky: boolean
+    featured: FeaturedMeteor | null
     recent: ViewedFlight | null
     spectral: boolean
     optics: AppearanceSettings['optics']
@@ -288,6 +307,7 @@ function initialize(start: ObservationStart, position: ObservationPosition): Obs
     spectral: false,
     optics: 'refined',
     allSky: false,
+    featured: null,
     selected: null,
     recent: null,
     experiment: null,

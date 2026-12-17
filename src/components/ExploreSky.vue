@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useShower } from '../observer/shower'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import {
   ArrowRight,
   ChartScatter,
@@ -33,6 +33,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   open: []
+  close: []
   launch: [id: ExampleId]
   settings: []
   leave: []
@@ -81,20 +82,33 @@ const shower = useShower()
 const mode = computed(() =>
   !props.map ? 'Demo shower' : props.flights ? shower.value.name : 'Sky map',
 )
+let holding = false
 function show() {
+  if (!chooser.value || chooser.value.open) return
+  chooser.value.showModal()
+  holding = true
   emit('open')
-  chooser.value?.showModal()
-  chooser.value?.scrollTo(0, 0)
+  chooser.value.scrollTo(0, 0)
 }
-function choose(id: ExampleId | 'custom') {
-  chooser.value?.close()
-  if (id === 'custom') emit('settings')
-  else emit('launch', id)
+function release() {
+  if (!holding) return
+  holding = false
+  emit('close')
 }
-function leave() {
-  chooser.value?.close()
-  emit('leave')
+function close(destination?: ExampleId | 'custom' | 'leave') {
+  if (!chooser.value?.open) return
+  chooser.value.close()
+  // Keep this hold until the destination has taken its own hold or bookmarked
+  // the displayed instant. Native close events can arrive after a reopen.
+  try {
+    if (destination === 'custom') emit('settings')
+    else if (destination === 'leave') emit('leave')
+    else if (destination) emit('launch', destination)
+  } finally {
+    release()
+  }
 }
+onBeforeUnmount(release)
 watch(
   () => props.status,
   (status) => {
@@ -123,13 +137,15 @@ watch(
       ref="chooser"
       class="chooser"
       aria-labelledby="explore-title"
-      @click.self="chooser?.close()"
+      @click.self="close()"
+      @cancel.prevent="close()"
+      @close="!chooser?.open && release()"
     >
       <section>
-        <PanelClose class="close" label="Close Explore" @click="chooser?.close()" />
+        <PanelClose class="close" label="Close Explore" @click="close()" />
         <div class="heading">
           <h2 id="explore-title">Explore the sky</h2>
-          <button v-if="example" class="ui-button" @click="leave">Leave example</button>
+          <button v-if="example" class="ui-button" @click="close('leave')">Leave example</button>
         </div>
         <div class="groups">
           <div
@@ -145,7 +161,7 @@ watch(
               :class="{ highlight: id === 'watch' || id === 'watchPerseids' }"
               :aria-label="choices[id].label"
               :aria-describedby="'example-' + id"
-              @click="choose(id)"
+              @click="close(id)"
             >
               <component :is="icons[id]" class="symbol" :size="21" />
               <span

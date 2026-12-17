@@ -1,6 +1,19 @@
 import { expect, it } from 'vitest'
 import { Playback } from './playback'
 
+it('parks the last presented frame while Explore hands off to another hold', () => {
+  const clock = new Playback(0)
+  clock.setTransport(true, 10, 0)
+  clock.present(4.375)
+  clock.hold('explore', 450)
+  expect(clock.seconds(15_450)).toBe(4.375)
+  clock.hold('settings', 15_500)
+  clock.release('explore', 15_510)
+  expect(clock.seconds(20_000)).toBe(4.375)
+  clock.release('settings', 20_000)
+  expect(clock.seconds(20_250)).toBe(6.875)
+})
+
 it('holds the last visible frame throughout setup, including confirmation, loads and tab changes', () => {
   const clock = new Playback(0)
   clock.setTransport(true, 10, 0)

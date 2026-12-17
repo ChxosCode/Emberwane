@@ -5,6 +5,7 @@ type Hold =
   | 'confirmation'
   | 'workspace'
   | 'landscape'
+  | 'explore'
   | 'settings'
   | 'horizon'
   | 'recovery'
@@ -57,6 +58,7 @@ export class Playback {
           reason === 'horizon' ||
           reason === 'recovery' ||
           reason === 'confirmation' ||
+          reason === 'explore' ||
           reason === 'settings')
       this.seek(freeze ? this.presented : this.seconds(nowMs), nowMs)
     }

@@ -1,6 +1,6 @@
 # Watch and inspect the Perseids
 
-Open **Explore → Watch Perseids**. Leave the camera pointed high in the south. A bright streak crosses Pegasus about seven seconds into this simulated August night. Choose **Rewind 10 seconds** just after it passes to watch it again. On a keyboard, **J** rewinds and **H** hides or restores the controls.
+Open **Explore → Watch Perseids**. Leave the camera pointed high in the south. A bright streak crosses Pegasus about seven seconds into this simulated August night. Choose **Watch again** to restore the southward framing and play at 1× from three seconds before the streak. **Inspect** pauses this Perseid at its Empirical peak. Both actions remain in **Perseids** after the short prompt disappears. **Rewind 10 seconds** or **J** keeps your direction. **H** hides or restores the controls.
 
 **Explore → Inspect a Perseid** opens the same meteor paused at the Empirical maximum. Choose **Compare** to see the models together. Selecting a model keeps the current instant. Its **Peak** button moves the clock to that model's predicted maximum.
 

@@ -15,13 +15,21 @@ import { provideShortcuts, shortcutKey, shortcutTitle, nativeKey } from './obser
 import { describeView } from './observer/viewSummary'
 import SkyStatus from './components/SkyStatus.vue'
 import ExploreSky from './components/ExploreSky.vue'
+import ObservationHint from './components/ObservationHint.vue'
+import { createOpeningHints, type OpeningHint } from './observer/openingHints'
 import FlightTools from './components/FlightTools.vue'
 import ObserverHelp from './components/ObserverHelp.vue'
 import { fireballCommand, flightTools, toggleTool } from './observer/flightTools'
-import { exampleHomeView, exampleView, isSkyOnlyExample, type ExampleId } from './observer/examples'
+import {
+  exampleHomeView,
+  exampleView,
+  isSkyOnlyExample,
+  type ExampleId,
+  type FeaturedMeteor,
+  type ObservationStart,
+} from './observer/examples'
 import type { Entry } from './simulation/arrivals'
 import type { ObservationSetup } from './observer/observationSetup'
-import type { ObservationStart } from './observer/examples'
 import { computed, nextTick, provide, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import SkyTimeline from './components/SkyTimeline.vue'
 import {
@@ -30,7 +38,6 @@ import {
   ArrowRightFromLine,
   SlidersHorizontal,
   LogOut,
-  X,
   Orbit,
   Crosshair,
   EyeOff,
@@ -80,8 +87,10 @@ const skyExpanded = ref(false)
 const entriesExpanded = ref(false)
 let savedPanels: { sky: boolean; entries: boolean } | null = null
 let returnLocal = false
-const hint = ref(true)
-let hintTimer = 0
+const hints = createOpeningHints()
+const hint = ref<OpeningHint | null>(null)
+const demoHint = ref(startInDemo)
+let demoTimer = 0
 const message = ref('')
 let messageTimer = 0
 const fullscreen = ref(false)
@@ -113,6 +122,7 @@ const {
   retryTerrain,
   cancelTerrain,
   holdWorkspace,
+  holdExplore,
   holdSettings,
   observationSetup,
   observationRevision,
@@ -142,6 +152,9 @@ const {
   inspection,
   seekFlight,
   inspectEntry,
+  featured,
+  watchAgain,
+  inspectFeatured,
   inspectRecent,
   lastViewed,
   pick,
@@ -283,7 +296,6 @@ watch(
   () => nav.findOpen,
   (open) => {
     if (open) {
-      hint.value = false
       cancelSearch()
       cancelFocus()
     }
@@ -293,7 +305,6 @@ watch(
   [() => nav.selected?.id, () => nav.identifying, () => nav.choices.length],
   ([id, identify, choices]) => {
     if (!id && !identify && !choices) return
-    hint.value = false
     if (compact.value || narrowSky.value) {
       skyExpanded.value = false
       entriesExpanded.value = false
@@ -363,6 +374,10 @@ function finishLeave() {
 function cancelSearch() {
   inspection.navigationRevision++
 }
+function openExplore() {
+  cancelSearch()
+  holdExplore(true)
+}
 function hideControls() {
   cancelSearch()
   hidden.value = true
@@ -411,14 +426,57 @@ function restartSky() {
     (hidden.value ? canvas.value : header.value)?.focus({ preventScroll: true })
   retrySky()
 }
+// The observer samples the displayed UTC at 10 Hz and on each seek. Avoid
+// running a separate timer while the astronomical clock is held.
+watch([featured, entryWindow, view, () => graphics.value.stage], ([event, windowData, , stage]) => {
+  // A draw can fail after sampling. Wait for the recovered frame before
+  // advancing the cue, just as the clock waits for presentation.
+  if (stage === 'ready')
+    hint.value = event && windowData ? hints.sample(event, windowData.utcMs, view) : null
+})
+const showHint = computed(
+  () =>
+    (featured.value || (demoHint.value && !snapshot.value && !example.value)) &&
+    !inspection.inspecting &&
+    !hidden.value &&
+    !entriesEnabled.value &&
+    !skyExpanded.value &&
+    !entriesExpanded.value &&
+    !nav.findOpen &&
+    !nav.identifying &&
+    !nav.selected &&
+    !nav.choices.length &&
+    !scenery.pending &&
+    !scenery.failure &&
+    !message.value &&
+    graphics.value.stage === 'ready' &&
+    (exampleStatus.value === 'idle' || exampleStatus.value === 'ready'),
+)
+const hintRevision = ref(0)
+function dismissHint() {
+  if (featured.value) hints.dismiss(featured.value)
+  hint.value = null
+  demoHint.value = false
+  focusHeader('Explore')
+  hintRevision.value++
+}
+function replayFeatured(event: FeaturedMeteor) {
+  if (!watchAgain(event)) return
+  hints.replay(event)
+  hint.value = null
+  hintRevision.value++
+  skyExpanded.value = entriesExpanded.value = false
+  // Focus the observation itself so Space can pause the replay immediately.
+  header.value?.focus({ preventScroll: true })
+}
 watch(ready, (loaded) => {
-  if (loaded)
-    hintTimer = window.setTimeout(() => {
-      hint.value = false
+  if (loaded && demoHint.value)
+    demoTimer = window.setTimeout(() => {
+      demoHint.value = false
     }, 5500)
 })
 function interact() {
-  hint.value = false
+  demoHint.value = false
   cancelFocus()
 }
 const cameraMinimum = computed(() =>
@@ -701,7 +759,7 @@ onMounted(() => {
   window.addEventListener('keydown', handleShortcut)
 })
 onBeforeUnmount(() => {
-  clearTimeout(hintTimer)
+  clearTimeout(demoTimer)
   clearTimeout(messageTimer)
   document.removeEventListener('fullscreenchange', syncFullscreen)
   window.removeEventListener('keydown', handleShortcut)
@@ -763,7 +821,8 @@ function startPan() {
           :sky-phase="preparation === 'waiting' ? skyTiming : 'idle'"
           @restart="(which) => (which === 'physics' ? inspection.restartCalculation() : retrySky())"
           @settings="showSettings"
-          @open="cancelSearch"
+          @open="openExplore"
+          @close="holdExplore(false)"
           @launch="launch"
           @leave="leave"
           @retry="retryExample"
@@ -891,12 +950,15 @@ function startPan() {
           {{ fullscreenNotice }}
         </p>
       </header>
-      <div v-if="hint && !example && !inspection.inspecting" class="hint glass" role="status">
-        <span>Drag to look around · Scroll or pinch to zoom</span>
-        <button class="ui-icon" aria-label="Dismiss navigation hint" @click="hint = false">
-          <X />
-        </button>
-      </div>
+      <ObservationHint
+        v-if="showHint"
+        :key="hintRevision"
+        :meteor="featured"
+        :phase="featured ? hint : 'camera'"
+        @dismiss="dismissHint"
+        @replay="replayFeatured"
+        @inspect="inspectFeatured"
+      />
       <svg
         v-if="
           snapshot &&
@@ -966,6 +1028,9 @@ function startPan() {
           @sighting="inspectSighting"
           @pause="playing = false"
           :recent="!!lastViewed"
+          :featured="featured"
+          @replay="replayFeatured"
+          @inspect-featured="inspectFeatured"
           @instant="instant"
           @select="inspectEntry"
           @dismiss="inspection.dismiss()"
@@ -1127,6 +1192,7 @@ function startPan() {
     />
     <ObserverHelp
       ref="help"
+      :featured="!!featured"
       :current-view="currentView"
       :inspection="inspection"
       :map="!!snapshot"
@@ -1205,21 +1271,6 @@ header {
 .inspecting .tools button {
   border-color: var(--line-strong);
 }
-.hint {
-  position: absolute;
-  bottom: max(120px, calc(12vh + 40px));
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: calc(100vw - 24px);
-  width: max-content;
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-  border-radius: var(--radius-dialog);
-  font-size: var(--size-note);
-  pointer-events: auto;
-}
 @media (min-width: 761px) and (max-width: 1259px) {
   .inspecting .exits button {
     padding-inline: var(--space-2);
@@ -1235,11 +1286,6 @@ header {
   }
   header:has(.exits) .compass {
     display: none;
-  }
-}
-@media (max-width: 900px) {
-  .hint {
-    bottom: 135px;
   }
 }
 @media (max-width: 760px), (max-height: 600px) {
@@ -1281,31 +1327,6 @@ header {
   .tools .more,
   .exits button {
     padding-inline: var(--space-2);
-  }
-}
-@media (max-height: 500px) {
-  .hint {
-    bottom: 116px;
-  }
-}
-@media (min-width: 560px) and (max-height: 500px) {
-  .hint {
-    bottom: max(76px, calc(68px + env(safe-area-inset-bottom)));
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .hint {
-    animation: hint-fade 5.5s ease-in-out forwards;
-  }
-}
-@keyframes hint-fade {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  8%,
-  85% {
-    opacity: 1;
   }
 }
 .paths {
