@@ -345,6 +345,17 @@ A new observation starts on a supported model. Unavailable models explain why th
 
 ## Development checks
 
+See [candidate verification](docs/gold/verification.md) for clean checkouts, requirements, failure interpretation and the local evidence layout. A release run builds one candidate from a committed revision and leaves the current development server and `dist/` alone.
+
+| Command                     | Purpose                                                                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run check:integration` | Run the complete development browser suite on its own Vite server.                                                                                                             |
+| `npm run check:science`     | Check offline calibration, the material study and both reference showers.                                                                                                      |
+| `npm run check:assets`      | Verify the existing distribution, guides, shader probes, survey and panorama previews.                                                                                         |
+| `npm run check:visual`      | Compare all desktop reference stills and sky controls with pre-Gold.                                                                                                           |
+| `npm run check:production`  | Exercise public journeys and interrupted resources against an isolated copy of the current build.                                                                              |
+| `npm run check:release`     | Verify a clean revision, including two-version recovery and performance evidence. Exit 2 means that engineering passed and the known Gold B guide defects still block release. |
+
 The offline Perseid commands use Python 3.9+ and its standard library.
 
 - `npm run bake:perseids` rebuilds the typed dataset, activity grid, calibration summary and figures from the six pinned source tables.

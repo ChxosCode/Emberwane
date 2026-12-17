@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../tools/release/browser'
 import { waitForSurvey } from './tools'
 
 test.use({ viewport: { width: 1280, height: 800 } })

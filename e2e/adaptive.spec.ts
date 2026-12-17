@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Locator } from '@playwright/test'
+import { expect, test, type Page, type Locator } from '../tools/release/browser'
 import { openTool } from './tools'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 async function click(page: Page, ...labels: string[]) {

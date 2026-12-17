@@ -1,0 +1,286 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { expect, test, type Page } from '../tools/release/browser'
+import { verifyFragmentLimit, waitForSurvey } from '../e2e/tools'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const utc = (page: Page) => page.getByLabel('Simulation UTC')
+const clock = (page: Page) => page.getByLabel('Flight time', { exact: true })
+const entry = 'GEM.1.v1.837294.stream.2z03k8.1.11.0'
+async function click(page: Page, ...names: string[]) {
+  for (const name of names) await button(page, name).click()
+}
+
+async function open(page: Page, path = '/') {
+  await page.goto(path)
+  await expect(page).toHaveURL(path)
+  await expect(page).toHaveTitle('Emberwane · Meteor Shower Simulator')
+  await expect(page.getByLabel('Night sky', { exact: true })).toBeVisible()
+  await expect(button(page, 'Pause')).toBeVisible()
+  await expect(page.locator('vite-error-overlay, script[src*="/@vite/client"]')).toHaveCount(0)
+}
+
+async function freeze(page: Page) {
+  const epoch = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({ time: epoch })
+  await page.clock.pauseAt(new Date(epoch.getTime() + 1000))
+}
+
+async function capture(page: Page, name: string) {
+  const path = test.info().outputPath(name + '.png')
+  await page.screenshot({ path })
+  await test.info().attach(name, { path, contentType: 'image/png' })
+}
+
+async function guide(page: Page, name: string, title: string, context: string) {
+  await click(page, 'Help')
+  const dialog = page.getByRole('dialog', { name: 'Observer controls' })
+  await expect(dialog.getByLabel('Current view', { exact: true })).toContainText(context)
+  await click(page, 'How the model works')
+  const link = dialog.getByRole('link', { name: 'Download this view’s guide (.md)' })
+  const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
+  const file = download.suggestedFilename()
+  expect(file).toMatch(new RegExp('^' + name + '-[\\w-]+\\.md$'))
+  const path = test.info().outputPath(file)
+  await download.saveAs(path)
+  await test.info().attach(file, { path, contentType: 'text/markdown' })
+  const bytes = await readFile(path)
+  expect(bytes.toString('utf8').split('\n')[0]).toBe('# ' + title)
+  const original = await readFile(join(process.env.EMBER_DIST ?? 'dist', 'assets', file))
+  expect(bytes.equals(original)).toBe(true)
+  await click(page, 'Close help')
+  await expect(dialog).toBeHidden()
+  await expect(button(page, 'Help')).toBeFocused()
+}
+
+test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
+
+test('Open Prairie starts at the full Geminid lead-in and selects the rendered head', async ({
+  page,
+}) => {
+  const assets: string[] = []
+  page.on('response', (response) => {
+    if (response.ok()) assets.push(response.url())
+  })
+  await freeze(page)
+  await open(page)
+  await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
+  await expect(button(page, 'Explore')).toContainText('Geminids')
+  await expect(page.getByTestId('azimuth')).toHaveText('349°')
+  await expect(page.getByTestId('altitude')).toHaveText('45°')
+  await expect(page.getByLabel('Playback speed')).toHaveValue('1')
+  await expect(page.getByLabel('Field of view', { exact: true })).toHaveValue('72')
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  expect(assets).toEqual(
+    expect.arrayContaining([
+      expect.stringMatching(/outfit-latin-.*\.woff2$/),
+      expect.stringMatching(/open-prairie-8192-.*\.webp$/),
+      expect.stringMatching(/open-prairie-mask-.*\.png$/),
+      expect.stringMatching(/catalog-hyg41-.*\.csv$/),
+    ]),
+  )
+  expect(assets.some((url) => url.includes('mountain-valley'))).toBe(false)
+  await page.clock.fastForward(7000)
+  await page.clock.fastForward(462)
+  await capture(page, 'opening-geminid')
+  // The reference crossing projects near Polaris at 50%, 48% of this view.
+  await page.mouse.click(640, 384)
+  await page.clock.resume()
+  await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
+  await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('guided Geminid, observer comparison and both contextual downloads', async ({ page }) => {
+  await open(page)
+  await click(page, 'Pause', 'Explore', 'Watch Geminids')
+  await expect(utc(page)).toHaveAttribute('datetime', /^2026-12-14T08:01:/)
+  await expect(button(page, 'Leave example')).toBeVisible()
+  await expect(page.getByTestId('azimuth')).toHaveText('349°')
+  await expect(button(page, 'Pause')).toBeVisible()
+  await click(page, 'Explore', 'Inspect a Geminid')
+  const peak = '08:01:27.711 UTC'
+  await expect(clock(page)).toHaveAttribute('aria-valuetext', peak, { timeout: 15000 })
+  await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
+  await guide(page, 'inspection', 'Inspect a meteor', entry)
+  await click(page, 'After flight', 'Study recovery')
+  await expect(button(page, 'Play recovery')).toBeVisible()
+  await click(page, 'Observer B', '+5s')
+  await expect(page.getByTestId('recovery-age')).toHaveText('+5.000 s')
+  await expect(button(page, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
+  await guide(page, 'recovery', 'Studying recovery after a meteor', '5.000 s after flight end')
+  await capture(page, 'recovery')
+  await click(page, 'Back to flight')
+  await expect(clock(page)).toHaveAttribute('aria-valuetext', peak)
+})
+
+test('a guided train evolves and returns to Flight without losing the selected event', async ({
+  page,
+}) => {
+  await open(page)
+  await click(page, 'Pause', 'Explore', 'Follow a persistent train')
+  const age = page.getByTestId('train-age')
+  await expect(age).toHaveText('+1:00', { timeout: 15000 })
+  await expect(button(page, 'Play train')).toBeVisible()
+  await guide(page, 'trains', 'Following a Geminid train', '60.000 s after flight end')
+  await capture(page, 'train')
+  await click(page, '+2m')
+  await expect(age).toHaveText('+2:00')
+  await click(page, 'Back to flight')
+  await expect(clock(page)).toBeVisible()
+  await click(page, 'Help')
+  await expect(page.getByLabel('Current view', { exact: true })).toContainText(entry)
+})
+
+test('terrain changes visibility without changing the selected flight instant', async ({
+  page,
+}) => {
+  await open(page)
+  await click(page, 'Pause', 'Explore', 'Compare landscapes')
+  const instant = '08:03:48.871 UTC'
+  await expect(clock(page)).toHaveAttribute('aria-valuetext', instant, { timeout: 15000 })
+  await expect(page.getByTestId('reference')).toHaveText('Seen')
+  const panorama = page.waitForResponse((response) =>
+    /mountain-valley-8192-.*\.webp$/.test(response.url()),
+  )
+  const mask = page.waitForResponse((response) =>
+    /mountain-valley-mask-.*\.png$/.test(response.url()),
+  )
+  await click(page, 'Mountain Valley')
+  expect((await panorama).ok()).toBe(true)
+  expect((await mask).ok()).toBe(true)
+  await expect(page.getByTestId('reference')).toHaveText('Obscured')
+  await expect(page.getByTestId('phase')).toHaveText('Occluded')
+  await expect(clock(page)).toHaveAttribute('aria-valuetext', instant)
+  await capture(page, 'mountain-valley')
+  await click(page, 'Open Prairie')
+  await expect(page.getByTestId('reference')).toHaveText('Seen')
+  await expect(clock(page)).toHaveAttribute('aria-valuetext', instant)
+})
+
+test('a custom 08:00 sky produces the pinned report and restores an edited mass', async ({
+  page,
+}) => {
+  const workers: string[] = []
+  page.on('worker', (worker) => workers.push(worker.url()))
+  await open(page)
+  await click(page, 'Pause', 'Sky map settings')
+  await page.getByLabel('Start time (UTC)').fill('08:00:00')
+  await click(page, 'Open sky map', 'All sky')
+  await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:00:00.000Z')
+  await expect(page.getByTestId('sightings')).toContainText('1.28 expected')
+  await expect(page.getByText('All sky · 63 candidates')).toBeVisible()
+  await guide(page, 'numerical-sky', 'Observing a numerical Geminid sky', '2026-12-14 08:00:00.000')
+  await click(page, 'Next reference sighting')
+  await expect(clock(page)).toHaveAttribute('aria-valuetext', /^08:01:27\./)
+  await click(page, 'Entry', 'Edit experiment')
+  const mass = page.getByRole('spinbutton', { name: 'Mass', exact: true })
+  await mass.fill('321')
+  await mass.press('Enter')
+  await expect(button(page, 'Loop experiment')).toBeEnabled()
+  await expect(button(page, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  expect(workers).toEqual(
+    expect.arrayContaining([
+      expect.stringMatching(/visibility\.worker-.*\.js$/),
+      expect.stringMatching(/physics\.worker-.*\.js$/),
+    ]),
+  )
+  await click(page, 'Return to observation', 'Restore last experiment', 'Edit experiment')
+  await expect(mass).toHaveValue('321')
+  await expect(button(page, 'Loop experiment')).toBeEnabled()
+  await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:26.533 UTC')
+  await page.getByLabel('Graph quantity').selectOption('mass')
+  await expect(button(page, 'Experiment')).toContainText('321 mg')
+  await expect(button(page, 'Thermal')).toContainText('110.73 mg')
+})
+
+test('a real solver limit is recoverable with fewer mass bins', async ({ page }) => {
+  await verifyFragmentLimit(page)
+})
+
+test('find Castor, center Gemini and return to the original camera', async ({ page }) => {
+  await open(page)
+  await click(page, 'Pause', 'Rewind 10 seconds')
+  await page.getByRole('button', { name: /14 Dec 2026/ }).click()
+  await click(page, 'Find in sky')
+  await page.getByRole('searchbox', { name: 'Search sky' }).fill('HIP 36850')
+  await click(page, 'Castor', 'Center Castor', 'Show Gemini')
+  await expect(page.getByRole('region', { name: 'Selected object' })).toContainText('Constellation')
+  await click(page, 'Back to view')
+  await expect(page.getByTestId('azimuth')).toHaveText('349°')
+  await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
+})
+
+test('the survey, lunar surface and daylight render in the public sky', async ({ page }) => {
+  await open(page)
+  await click(page, 'Pause')
+  await waitForSurvey(page)
+  const lunar = page.waitForResponse((r) => /lunar-surface-.*\.jpg$/.test(r.url()))
+  await click(page, 'Explore', 'Moonlit Geminids', 'Pause', 'Rewind 10 seconds')
+  expect((await lunar).ok()).toBe(true)
+  await page.getByRole('button', { name: /14 Dec 2024/ }).click()
+  await click(page, 'Observing conditions', 'Center Moon')
+  await page.getByLabel('Field of view', { exact: true }).press('Home')
+  await expect(page.getByText(/Loading lunar surface|Lunar surface unavailable/)).toHaveCount(0)
+  await capture(page, 'moon')
+  await click(page, 'Sky map settings')
+  await page.getByLabel('Start time (UTC)').fill('17:00:00')
+  await click(page, 'Open sky map', 'Observing conditions', 'Center Sun')
+  await expect(utc(page)).toHaveAttribute('datetime', '2024-12-14T17:00:00.000Z')
+  expect(
+    parseFloat((await page.getByTestId('zenith-sky').innerText()).replace('−', '-')),
+  ).toBeLessThan(6)
+})
+
+test.describe('Touch', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  async function tap(page: Page, ...names: string[]) {
+    for (const name of names) await button(page, name).tap()
+  }
+  test('Perseid rewind reproduces the head and tap selects the guided event', async ({ page }) => {
+    await freeze(page)
+    await open(page)
+    await tap(page, 'Pause', 'Explore', 'Watch Perseids')
+    const x = Math.round(195 + 844 * 0.005),
+      y = Math.round(844 * 0.327)
+    async function peak() {
+      await page.clock.fastForward(16)
+      await expect(utc(page)).toHaveAttribute('datetime', '2026-08-13T08:18:15.000Z')
+      await page.clock.fastForward(6984)
+      await expect(utc(page)).toHaveAttribute('datetime', '2026-08-13T08:18:22.000Z')
+      return page.screenshot({ clip: { x: x - 24, y: y - 24, width: 48, height: 48 } })
+    }
+    const first = await peak()
+    await capture(page, 'watch-perseids')
+    await tap(page, 'Rewind 10 seconds')
+    expect((await peak()).equals(first)).toBe(true)
+    await page.touchscreen.tap(x, y)
+    await page.clock.resume()
+    await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
+    await expect(page.getByTestId('received-mag')).toHaveText('−1.24')
+    await tap(page, 'Return to observation', 'Explore', 'Inspect a Perseid')
+    await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
+    await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+    await expect(button(page, 'Jump to thermal peak')).toBeEnabled()
+    await capture(page, 'inspect-perseid')
+  })
+  test('a direct demo can visit the Milky Way and return in short landscape', async ({ page }) => {
+    await open(page, '/?demo')
+    await tap(page, 'Pause', 'Rewind 10 seconds', 'Forward 10 seconds')
+    const elapsed = page.getByLabel('Elapsed time')
+    await expect(elapsed).toHaveText('00:00:10')
+    await expect(page.getByLabel('Night sky', { exact: true })).toHaveAttribute(
+      'data-milky-way',
+      'off',
+    )
+    await tap(page, 'Explore', 'View the Milky Way')
+    await waitForSurvey(page)
+    await expect(utc(page)).toHaveAttribute('datetime', /^2026-07-14T00:00:/)
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(button(page, 'More')).toBeInViewport()
+    await capture(page, 'landscape-milky-way')
+    await tap(page, 'More', 'Leave example')
+    await expect(button(page, 'Explore')).toContainText('Demo shower')
+    await expect(elapsed).toHaveText('00:00:10')
+    await expect(button(page, 'Play')).toBeVisible()
+  })
+})

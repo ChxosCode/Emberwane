@@ -5,10 +5,11 @@ import development from './playwright.config'
 // development transformations or the synthetic shower and capture routes.
 const baseURL = 'http://127.0.0.1:4193'
 export default defineConfig({
+  forbidOnly: true,
   testDir: './e2e-production',
   use: { ...development.use, baseURL },
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4193 --strictPort',
+    command: 'node tools/release/serve.ts',
     url: baseURL,
     reuseExistingServer: false,
   },

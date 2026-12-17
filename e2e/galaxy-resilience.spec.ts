@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { allowFault, expect, test, type Page } from '../tools/release/browser'
 
 const survey = /\/milky-way[^/]*\.bin(?:\?.*)?$/
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -82,6 +82,7 @@ test('a failed survey download leaves a labeled illustration and can retry in pl
   await p.route(survey, (route) => {
     if (route.request().resourceType() !== 'fetch') return route.continue()
     attempts++
+    if (failed) allowFault(p, route.request().url())
     return failed ? route.abort() : route.continue()
   })
   await visit(p)

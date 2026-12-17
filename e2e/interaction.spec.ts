@@ -1,5 +1,5 @@
 import { openTool } from './tools'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const field = (p: Page, name: string) =>

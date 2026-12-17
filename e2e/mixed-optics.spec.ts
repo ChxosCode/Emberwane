@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../tools/release/browser'
 
 for (const enhanced of [false, true]) {
   test(`mixed linear targets keep head and train optics separate at ${enhanced ? 40 : 1}×`, async ({

@@ -12,3 +12,4 @@ visual-baselines/
 *.log
 .DS_Store
 __pycache__/
+release-evidence/

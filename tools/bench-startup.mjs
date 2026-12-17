@@ -6,9 +6,13 @@ import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
 const port = 4194
+// A.2 predates the survey readiness marker. Opt into that comparison only
+// for a known historical distribution, never for a current candidate.
+const legacy = process.argv.includes('--legacy')
+const [dist = 'dist'] = process.argv.slice(2).filter((arg) => arg !== '--legacy')
 const server = await preview({
   configFile: false,
-  build: { outDir: resolve(process.argv[2] ?? 'dist') },
+  build: { outDir: resolve(dist) },
   preview: { host: '127.0.0.1', port, strictPort: true },
 })
 let browser
@@ -66,7 +70,10 @@ try {
     })
     console.log(JSON.stringify({ width, height, mbps, ...sample }))
     assert.equal(sample.firstUtc, '2026-12-14T08:01:20.000Z')
-    assert.ok(['ready', 'legacy'].includes(sample.survey))
+    assert.ok(
+      sample.survey === 'ready' || (legacy && sample.survey === 'legacy'),
+      'Survey did not settle',
+    )
     await page.close()
   }
 } finally {

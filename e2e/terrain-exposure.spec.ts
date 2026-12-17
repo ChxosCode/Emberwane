@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../tools/release/browser'
 import { frames, profiles, scenes } from '../tools/visual/scenes'
 import type { CaptureStage } from '../tools/visual/stage'
 

@@ -1,0 +1,163 @@
+// The bootstrap uses Node built-ins only. All project tools for a release
+// are installed and run in the isolated checkout of the requested commit.
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { parseArgs } from 'node:util'
+import { createRun, pass, type Run } from './record.ts'
+import { sha256 } from './artifact.ts'
+
+const source = process.cwd()
+const modes = ['integration', 'assets', 'production', 'release', 'visual', 'science']
+const previous = '29191c8b6f3d0b169880af71f8a66201d278ece2'
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { ref: { type: 'string' } },
+})
+const [mode] = positionals
+if (
+  !mode ||
+  !modes.includes(mode) ||
+  positionals.length !== 1 ||
+  (mode !== 'release' && values.ref !== undefined)
+)
+  throw Error('Use an unfiltered check command. Only check:release accepts --ref.')
+function tool(bin: string, ...args: string[]) {
+  return execFileSync(bin, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+}
+const revision = (ref: string) =>
+  tool('git', 'rev-parse', '--verify', '--end-of-options', ref + '^{commit}')
+async function checkout(run: Run, folder: string, commit: string, name: string) {
+  const ok = await run.command(
+    name + '-clone',
+    ['git', 'clone', '--no-local', '--quiet', '--no-checkout', source, folder],
+    { prerequisite: true },
+  )
+  if (
+    !ok ||
+    !(await run.command(name + '-checkout', ['git', 'checkout', '--quiet', '--detach', commit], {
+      cwd: folder,
+      prerequisite: true,
+    }))
+  )
+    return false
+  if (
+    !(await run.command(name + '-install', ['npm', 'ci', '--no-audit', '--no-fund'], {
+      cwd: folder,
+      prerequisite: true,
+    }))
+  )
+    return false
+  return true
+}
+
+async function execute(mode: string) {
+  const run = createRun(join(source, 'release-evidence'), mode)
+  const { report, dir } = run
+  console.log('Evidence: ' + dir)
+  let temp: string | undefined
+  try {
+    const full = mode === 'release'
+    const ready = await run.check('environment', () => {
+      try {
+        report.commit = revision(values.ref ?? 'HEAD')
+        report.tree = tool('git', 'rev-parse', report.commit + '^{tree}')
+        const env = report.environment
+        env.runnerRevision = revision('HEAD')
+        env.git = tool('git', '--version')
+        env.npm = tool('npm', '--version')
+        env.workingTree = tool('git', 'status', '--porcelain') ? 'modified' : 'clean'
+        if (mode === 'science' || full) {
+          env.python = tool('python3', '--version')
+          if (!/^Python 3\.(?:9|[1-9]\d+)\./.test(env.python)) throw Error('Python 3.9+ required')
+        }
+        if (full && env.workingTree !== 'clean')
+          throw Error('Commit or set aside changes before release verification.')
+        return pass('Local tools available')
+      } catch (e) {
+        return { status: 'incomplete', detail: String(e) }
+      }
+    })
+    if (!ready) return
+    temp = mkdtempSync(join(tmpdir(), 'emberwane-verify-'))
+    if (full) {
+      const candidate = join(temp, 'source')
+      if (!(await checkout(run, candidate, report.commit!, 'candidate'))) return
+      process.chdir(candidate)
+    }
+    const prerequisites = await run.check('inputs', () => {
+      if (full && (revision('HEAD') !== report.commit || tool('git', 'status', '--porcelain')))
+        throw Error('Unexpected checkout contents')
+      const required = readFileSync('.nvmrc', 'utf8').trim()
+      report.lockSHA256 = sha256(readFileSync('package-lock.json'))
+      if (process.version !== 'v' + required || !report.environment.npm!.startsWith('11.'))
+        return { status: 'incomplete', detail: 'Use Node ' + required + ' and npm 11' }
+      if (full && !existsSync('tools/release/suite.ts'))
+        return { status: 'incomplete', detail: 'This revision predates candidate verification.' }
+      if (!existsSync('node_modules/@playwright/test/package.json'))
+        return { status: 'incomplete', detail: 'Install the locked dependencies with npm ci' }
+      report.environment.playwright = JSON.parse(
+        readFileSync('node_modules/@playwright/test/package.json', 'utf8'),
+      ).version
+      return pass('Toolchain and lockfile recorded')
+    })
+    if (!prerequisites) return
+    const suite: typeof import('./suite.ts') = await import(
+      pathToFileURL(resolve('tools/release/suite.ts')).href
+    )
+    async function buildPrior() {
+      const folder = join(temp!, 'previous')
+      if (
+        !(await run.check('history', () => {
+          try {
+            report.prior = revision(previous)
+            return pass('Gold A.3 · ' + report.prior)
+          } catch {
+            return { status: 'incomplete', detail: 'A.3 revision unavailable in local Git history' }
+          }
+        }))
+      )
+        return
+      if (!(await checkout(run, folder, previous, 'prior'))) return
+      if (await run.command('prior-build', ['npm', 'run', 'build'], { cwd: folder }))
+        return join(folder, 'dist')
+    }
+    await suite.verifyCandidate(run, buildPrior)
+    if (full)
+      await run.check('clean-source', () => {
+        if (revision('HEAD') !== report.commit || tool('git', 'status', '--porcelain'))
+          throw Error('Verification changed the checkout')
+        return pass('Candidate commit and checkout unchanged')
+      })
+  } catch (error) {
+    await run.check('verification-error', () => ({ status: 'incomplete', detail: String(error) }))
+  } finally {
+    await run.check('final-integrity', () => {
+      run.verify()
+      return report.artifact
+        ? pass('Final hashes match the tested distribution')
+        : { status: 'not applicable', detail: 'No candidate bound in this run' }
+    })
+    process.chdir(source)
+    if (temp)
+      await run.check('cleanup', () => {
+        rmSync(temp!, { recursive: true, force: true, maxRetries: 2 })
+        return pass('Temporary checkouts retired')
+      })
+    const result = run.finish()
+    console.log(
+      (mode === 'release' ? 'Engineering' : 'Selected checks') +
+        ' · ' +
+        result.engineering +
+        ' | ' +
+        result.release +
+        ' | exit ' +
+        result.code,
+    )
+    console.log('Report: ' + join(dir, 'summary.md'))
+    process.exitCode = result.code
+  }
+}
+await execute(mode)

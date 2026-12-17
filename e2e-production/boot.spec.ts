@@ -1,17 +1,20 @@
-import { expect, test, type Page } from '@playwright/test'
+import { allowFault, expect, test, type Page, type Route } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const interruption = (page: Page) => page.locator('dialog[data-interruption]')
-const retired = { status: 404, body: 'Missing file' }
+function fault(page: Page, route: Route, contentType?: string) {
+  allowFault(page, route.request().url())
+  return route.fulfill(
+    contentType ? { status: 200, body: '', contentType } : { status: 404, body: 'Missing file' },
+  )
+}
 
 for (const [file, contentType] of [
   ['index-*.js', 'text/javascript'],
   ['index-*.css', 'text/css'],
 ] as const) {
   test('empty ' + file + ' cannot silently open an incomplete application', async ({ page }) => {
-    await page.route('**/assets/' + file, (route) =>
-      route.fulfill({ status: 200, body: '', contentType }),
-    )
+    await page.route('**/assets/' + file, (route) => fault(page, route, contentType))
     await page.goto('/')
     await expect(page.getByRole('alert')).toContainText('could not start')
     await expect(button(page, 'Reload')).toBeVisible()
@@ -22,7 +25,7 @@ for (const [file, contentType] of [
 test('an empty module cannot silently open a blank Flight', async ({ page }) => {
   await opening(page)
   await page.route('**/assets/FlightInspector-*.js', (route) =>
-    route.fulfill({ status: 200, body: '', contentType: 'text/javascript' }),
+    fault(page, route, 'text/javascript'),
   )
   await choose(page, 'Inspect a Geminid')
   await expect(interruption(page)).toContainText('Could not open Flight')
@@ -35,7 +38,7 @@ for (const file of ['index-*.js', 'three-core-*.js', 'index-*.css', 'ConditionsP
   test('startup can recover from a missing ' + file, async ({ page }) => {
     let broken = true
     await page.route('**/assets/' + file, (route) =>
-      broken ? route.fulfill(retired) : route.continue(),
+      broken ? fault(page, route) : route.continue(),
     )
     await page.goto('/')
     await expect(page.getByRole('alert')).toContainText('could not start')
@@ -112,7 +115,7 @@ async function peak(page: Page) {
 test('a temporary loss of a shared stylesheet recovers the selected flight', async ({ page }) => {
   let broken = true
   await page.route('**/assets/ChartReadings-*.css', (route) =>
-    broken ? route.fulfill(retired) : route.continue(),
+    broken ? fault(page, route) : route.continue(),
   )
   await opening(page)
   await choose(page, 'Inspect a Geminid')
@@ -135,7 +138,7 @@ for (const [title, file, destination] of [
     async ({ page }) => {
       await opening(page)
       await page.keyboard.press('ArrowRight')
-      await page.route('**/assets/' + file, (route) => route.fulfill(retired))
+      await page.route('**/assets/' + file, (route) => fault(page, route))
       await choose(page, title)
       const dialog = interruption(page)
       await expect(dialog).toContainText('Could not open ' + destination, { timeout: 15000 })
@@ -166,7 +169,7 @@ for (const [study, action] of [
       await opening(page)
       await choose(page, 'Inspect a Geminid')
       await peak(page)
-      await page.route('**/assets/' + study + 'Inspector-*.css', (route) => route.fulfill(retired))
+      await page.route('**/assets/' + study + 'Inspector-*.css', (route) => fault(page, route))
       await button(page, 'Entry').click()
       const flightTime = page.getByLabel('Flight time')
       await expect(flightTime).toHaveAttribute('aria-valuetext', '08:01:26.533 UTC')
@@ -200,7 +203,7 @@ test('a failed guided train restores a playing observation and its saved trial',
   await expect(button(page, 'Restore last experiment')).toBeVisible()
   await page.getByLabel('Playback speed').selectOption('10')
   await button(page, 'Play').click()
-  await page.route('**/assets/TrainInspector-*.js', (route) => route.fulfill(retired))
+  await page.route('**/assets/TrainInspector-*.js', (route) => fault(page, route))
   await choose(page, 'Follow a persistent train')
   const dialog = interruption(page)
   await expect(dialog).toContainText('Could not open Train', { timeout: 15000 })
@@ -218,7 +221,7 @@ test('an interrupted tab reloads only on the separate destructive action', async
     if (frame === page.mainFrame()) navigations++
   })
   await opening(page)
-  await page.route('**/assets/FlightInspector-*.css', (route) => route.fulfill(retired))
+  await page.route('**/assets/FlightInspector-*.css', (route) => fault(page, route))
   await choose(page, 'Inspect a Geminid')
   const dialog = interruption(page)
   await dialog.getByRole('button', { name: 'Retry' }).click()

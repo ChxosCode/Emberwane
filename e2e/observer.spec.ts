@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '../tools/release/browser'
 import { waitForSurvey } from './tools'
 
 async function skyFrame(page: Page) {

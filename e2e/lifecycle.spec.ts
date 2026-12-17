@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { allowFault, test, expect, type Page } from '../tools/release/browser'
 import { defaultLandscape, landscapes } from '../src/landscapes/registry'
 import { openTool } from './tools'
 
@@ -26,8 +26,10 @@ for (const [asset, message] of [
   test('reports a broken ' + asset + ' and retries in place', async ({ page }) => {
     let broken = true
     await page.route('**/*' + asset + '*', (route) => {
-      if (broken && ['fetch', 'image'].includes(route.request().resourceType()))
+      if (broken && ['fetch', 'image'].includes(route.request().resourceType())) {
+        allowFault(page, route.request().url())
         return route.fulfill({ status: 200, body: 'invalid file' })
+      }
       return route.continue()
     })
     await page.goto('/')
@@ -54,8 +56,10 @@ for (const alpha of ['transparent', 'opaque'] as const) {
     )
     let requests = 0
     await page.route(`**/*${defaultLandscape}-mask*`, (route) => {
-      if (['image', 'fetch'].includes(route.request().resourceType()) && ++requests === 1)
+      if (['image', 'fetch'].includes(route.request().resourceType()) && ++requests === 1) {
+        allowFault(page, route.request().url())
         return route.fulfill({ contentType: 'image/png', body: Buffer.from(png, 'base64') })
+      }
       return route.continue()
     })
     await page.goto('/')
@@ -144,7 +148,10 @@ test('terrain failure preserves the demo and permits retrying setup', async ({ p
 test('workspace load failure is actionable and keeps the selected event', async ({ page }) => {
   let broken = true
   await page.route('**/*FlightInspector*', (route) => {
-    if (broken && route.request().resourceType() === 'script') return route.abort()
+    if (broken && route.request().resourceType() === 'script') {
+      allowFault(page, route.request().url())
+      return route.abort()
+    }
     return route.continue()
   })
   await enter(page)

@@ -48,7 +48,7 @@ Help a visitor witness a meteor, replay it, inspect its flight and return to a f
 
 **High priority for broken guidance and work loss.** Explain the one-experiment, in-memory restore limit before substantial editing. Review empty, loading, warning, failure and success messages. Put recovery actions near the affected controls.
 
-Make the four downloadable guides self-contained or use stable public references. The review found 48 unresolved relative link occurrences. Align Help, tooltips, shortcut descriptions and the [inspection](../inspection.md), [sky](../numerical-sky.md), [Train](../trains.md) and [Recovery](../recovery.md) guides.
+Make the four downloadable guides self-contained or use stable public references. The initial review found 48 unresolved relative link occurrences. The A.5 verifier identifies 49 from A.4, covering 40 distinct destinations. See the [guide findings](verification.md#read-the-evidence) for per-file detail. Remove each dependency on a sibling document or private source file and rerun the checks. Align Help, tooltips, shortcut descriptions and the [inspection](../inspection.md), [sky](../numerical-sky.md), [Train](../trains.md) and [Recovery](../recovery.md) guides.
 
 ## Completion criteria
 

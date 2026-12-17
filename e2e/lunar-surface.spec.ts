@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { allowFault, expect, test, type Page } from '../tools/release/browser'
 
 test.use({ viewport: { width: 1280, height: 800 } })
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -20,6 +20,7 @@ test('the lunar surface loads on demand, retries and survives a graphics interru
   await p.route(/\/lunar-surface[^/]*\.jpg(?:\?.*)?$/, (route) => {
     if (route.request().resourceType() !== 'fetch') return route.continue()
     downloads++
+    if (downloads === 1) allowFault(p, route.request().url())
     return downloads === 1 ? route.abort() : route.continue()
   })
   await p.goto('/')

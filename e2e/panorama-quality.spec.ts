@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { landscapes } from '../src/landscapes/registry'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -186,7 +186,10 @@ test('a failed and retried quality change never holds playback, even after foldi
   })
   let tries = 0
   await p.route(compact, async (r) => {
-    if (++tries === 1) return r.fulfill({ status: 503, body: 'unavailable' })
+    if (++tries === 1) {
+      allowFault(p, r.request().url())
+      return r.fulfill({ status: 503, body: 'unavailable' })
+    }
     await gate
     await r.continue()
   })

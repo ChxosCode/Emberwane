@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md) · [Review findings and reproduction steps](review.md) · [Next phase · Gold B](gold-b.md)
 
-**Gold A.1–A.4 complete · December 16, 2026.** A.5 awaits separate discussion and approval.
+**Gold A.1–A.4 complete · December 16, 2026.** A.5 verification is in progress.
 
 The observer should always be able to tell which meteor is selected, which settings produced a result, what instant the sky represents and what will happen to edited work on exit. Gold A protects those guarantees when resources fail, work overlaps or the user changes direction.
 
@@ -318,19 +318,20 @@ The [current Playwright configuration](../../playwright.config.ts) uses Vite dev
 
 The production suite should cover the default opening, both guided showers, a custom map, the fictional demo, replay, the inspector, a physical edit and restore, Train, Recovery, both landscapes and Help. Include interrupted requests and a tab that spans two builds. Confirm the artifact excludes research archives, local settings and test tools. Check the four guides in their downloaded form, including relative links. Gold B owns content repairs. Record any open guide defects and verify the repairs again before release.
 
-### Command proposal
+### A.5.1–A.5.4 — Verification procedure
 
-Only `npm run check` in the following table is already an aggregate command. The other names are proposed conveniences. Existing commands remain documented in the [development guide](../../README.md#development-checks).
+Use [the verification guide](verification.md) to run individual checks or qualify a committed revision. The [runner](../../tools/release/check.ts) starts from an isolated checkout and saves evidence locally. A diagnostic run never overwrites its predecessor. The [release tests](../../tools/release/verifier.test.ts) cover an invalid inventory, missing stages, unreviewed resources, filtered tests, skipped cases and the difference between failed engineering and known downstream blockers.
 
-| Command                     | Intended responsibility                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `npm run check`             | Keep the routine engineering checks.                                                                   |
-| `npm run check:integration` | Collect the development browser regression suite.                                                      |
-| `npm run check:science`     | Combine the relevant scientific checks, including `npm run check:perseids`, and reference comparisons. |
-| `npm run check:assets`      | Check runtime resources, documentation and distributed download links.                                 |
-| `npm run check:release`     | Verify the candidate and collect evidence for the launch decision.                                     |
+| Original concern                                            | Regression evidence                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A.1 source recovery and hidden inputs                       | Locked install in a fresh clone, exact checkout and lock digests, clean tree after verification and an independently built earlier version.                                                                                                                                                                  |
+| A.2 observation timing, session preservation and navigation | [Earlier history and timing cases](#a2-regression-evidence) plus [public production journeys](../../e2e-production/journeys.spec.ts).                                                                                                                                                                        |
+| A.3 startup, graphics and retired files                     | [Production startup](../../e2e-production/boot.spec.ts), [asset interruption](../../e2e/lifecycle.spec.ts), [graphics recovery](../../e2e/graphics-resources.spec.ts), [terrain replacement](../../e2e/terrain-resources.spec.ts) and [real old-tab checks](../../e2e-upgrade/retired.spec.ts).              |
+| A.4 science, cancellation and resource pressure             | [Worker contracts](../../src/observer/skyIntegrity.test.ts), [search continuation](../../src/observer/useSkyReport.test.ts), [Recovery updates](../../e2e/recovery-updates.spec.ts), [physical limits](../../e2e/solver-limits.spec.ts) and the [runtime benchmark](../../src/observer/skyRuntime.bench.ts). |
+| Unreviewed scientific or rendering drift                    | [Fixed numerical readings](../../src/observer/goldReplay.test.ts), [image comparator](../../tools/release/visual.ts) and [negative controls](../../tools/release/visual.test.ts).                                                                                                                            |
+| Unusable standalone downloads                               | [Guide checks](../../tools/release/guides.ts) and four actual workspace downloads. [Gold B](gold-b.md) owns the 49 known relative references.                                                                                                                                                                |
 
-For each run, retain the source revision, build identifier, commands, test environment, checks passed or skipped, failures and their disposition. Distinguish checks requiring archives or specified hardware. A local workflow comes first. Decide on hosted continuous integration separately once the repository location and verification process are settled.
+The downstream numerical reference was recorded from `65a5f24` for the two original Chicago observations over Open Prairie. It checks received magnitudes and reference probabilities within 1e-8 absolute, with exact seeded decisions. Exposure light, peak flash, train flux after 60 seconds, and Recovery dose and deficit after five seconds use relative tolerance 1e-7. This extends the original six model peak checks. The pre-Gold manifest and measurement CSV remain unchanged.
 
 ### A.5 completion
 

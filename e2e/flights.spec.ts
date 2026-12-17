@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '../tools/release/browser'
 import { openTool, waitForSurvey } from './tools'
 
 async function openMap(page: Page, entries = false) {

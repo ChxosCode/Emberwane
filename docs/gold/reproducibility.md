@@ -2,6 +2,8 @@
 
 [Gold A.1 checklist](gold-a.md#a1-source-control-and-reproducibility) · [Verification status](README.md#progress-tracker) · [Reference manifest](pre-gold/manifest.json) · [Desktop measurements](pre-gold/measurements.csv)
 
+Use [candidate verification](verification.md) for the current release procedure. The steps below describe the historical comparison.
+
 The annotated tag `pre-gold` identifies the simulator through Milestone 8B.5, before stabilization. The follow-up on `main` contains this guide, the reference measurements, one browser test correction and three changes to offline tools. Keep this guide open when checking out the tag.
 
 | Git object    | Full identifier                            |

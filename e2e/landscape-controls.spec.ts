@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '../tools/release/browser'
 import { landscapes, type LandscapeId } from '../src/landscapes/registry'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })

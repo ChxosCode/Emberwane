@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '../tools/release/browser'
 
 const fixture = '/e2e/fixtures/shower.html'
 const shower = 'Southern Test Stream'

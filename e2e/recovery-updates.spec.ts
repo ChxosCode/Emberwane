@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../tools/release/browser'
 import { openTool } from './tools'
 
 test('a complex erosion trial holds the study while gaze edits settle and reopens with the requested settings', async ({

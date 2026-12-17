@@ -1,0 +1,69 @@
+import { test as base, expect, type Page } from '@playwright/test'
+
+export { expect, type Page }
+export type { Locator, BrowserContext, Request, Response, Route } from '@playwright/test'
+
+const intentional = new WeakMap<Page, Set<string>>()
+/** Mark the exact resource only when the test injects a failure. */
+export function allowFault(page: Page, url: string) {
+  intentional.get(page)?.add(url)
+}
+
+export const test = base.extend({
+  page: async ({ page, baseURL, javaScriptEnabled }, use, info) => {
+    const faults = new Set<string>()
+    intentional.set(page, faults)
+    const errors: string[] = []
+    const notes = new Set<string>()
+    const origin = baseURL && new URL(baseURL).origin
+    const note = (kind: string, detail: string) => notes.add(kind + ' ' + detail.slice(0, 500))
+    const report = (message: string, url = '') => {
+      const expected = [...faults].some((f) => f === url || message.includes(f))
+      if (expected) note('Injected failure', message + ' ' + url)
+      else errors.push((message + ' ' + url).trim())
+    }
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('crash', () => report('Page crashed'))
+    page.on('console', (m) => {
+      if (m.type() === 'error') {
+        if (
+          /Failed to load resource|valid digest|integrity|Failed to fetch dynamically imported module|Loading module|Failed to load module script/i.test(
+            m.text(),
+          )
+        )
+          report(m.text(), m.location().url)
+        else errors.push(m.text())
+      } else if (m.type() === 'warning') note('Warning', m.text())
+    })
+    page.on('request', (request) => {
+      const url = new URL(request.url())
+      if (
+        !['data:', 'blob:', 'about:'].includes(url.protocol) &&
+        (origin ? url.origin !== origin : url.hostname !== '127.0.0.1')
+      )
+        errors.push('Unexpected request to ' + url.origin)
+    })
+    page.on('response', (response) => {
+      if (response.status() >= 400) report('HTTP ' + response.status(), response.url())
+    })
+    page.on('requestfailed', (request) => {
+      const detail = request.failure()?.errorText ?? 'Request failed'
+      // Chromium blocks modulepreloads when the test explicitly disables scripting.
+      if (
+        javaScriptEnabled === false &&
+        detail === 'csp' &&
+        new URL(request.url()).pathname.endsWith('.js')
+      )
+        note('Scripting disabled', request.url())
+      else if (detail === 'net::ERR_ABORTED') note('Canceled', request.url())
+      else report(detail, request.url())
+    })
+    await use(page)
+    if (errors.length || notes.size)
+      await info.attach('Browser diagnostics', {
+        contentType: 'application/json',
+        body: Buffer.from(JSON.stringify({ errors, notes: [...notes] }, null, 2)),
+      })
+    expect(errors, 'Unexpected browser or resource errors').toEqual([])
+  },
+})

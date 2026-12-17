@@ -35,8 +35,21 @@ export default defineConfig({
       },
     },
   },
+  server: {
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/release-evidence/**'] },
+    watch: { ignored: ['**/release-evidence/**'] },
+  },
   test: {
+    allowOnly: false,
+    ...(process.env.EMBER_UNIT_REPORT
+      ? { reporters: ['default', 'json'], outputFile: { json: process.env.EMBER_UNIT_REPORT } }
+      : {}),
     environment: 'node',
-    include: ['src/**/*.test.ts', 'tools/visual/**/*.test.ts', 'tools/perseids/**/*.test.ts'],
+    include: [
+      'src/**/*.test.ts',
+      'tools/visual/**/*.test.ts',
+      'tools/perseids/**/*.test.ts',
+      'tools/release/**/*.test.ts',
+    ],
   },
 })

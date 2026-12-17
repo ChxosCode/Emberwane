@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { allowFault, expect, test, type Page } from '../tools/release/browser'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const choice = (p: Page) => p.getByRole('combobox', { name: 'Landscape', exact: true })
 const prairie = 'open-prairie'
@@ -160,7 +160,10 @@ test('a broken mask, cancelled retry and later success do not reset the held fli
   })
   await p.route(/mountain-valley-mask[^/]*\.png/, async (route) => {
     attempts++
-    if (attempts === 1) return route.fulfill({ status: 200, body: 'not an image' })
+    if (attempts === 1) {
+      allowFault(p, route.request().url())
+      return route.fulfill({ status: 200, body: 'not an image' })
+    }
     if (attempts === 2) await wait
     await route.continue()
   })
@@ -183,9 +186,10 @@ test('a failed guided launch keeps the old observation and the download can be r
 }) => {
   await openValley(p)
   let fail = true
-  await p.route(prairieImage, (route) =>
-    fail ? route.fulfill({ status: 503, body: 'unavailable' }) : route.continue(),
-  )
+  await p.route(prairieImage, (route) => {
+    if (fail) allowFault(p, route.request().url())
+    return fail ? route.fulfill({ status: 503, body: 'unavailable' }) : route.continue()
+  })
   const clock = p.getByLabel('Simulation UTC')
   await click(p, 'Forward 10 seconds')
   await expect(clock).toContainText('08:03:10')
@@ -213,7 +217,14 @@ test('a failed guided change holds the 10× sky until cancel or retry and return
   const utc = p.getByLabel('Simulation UTC')
   const speed = p.getByLabel('Playback speed')
   const dialog = p.getByRole('dialog', { name: 'Landscape change' })
-  await p.route(prairieImage, (route) => route.fulfill({ status: 503 }), { times: 2 })
+  await p.route(
+    prairieImage,
+    (route) => {
+      allowFault(p, route.request().url())
+      return route.fulfill({ status: 503 })
+    },
+    { times: 2 },
+  )
   await speed.selectOption('10')
   await click(p, 'Play')
   async function failAt(instant: string) {

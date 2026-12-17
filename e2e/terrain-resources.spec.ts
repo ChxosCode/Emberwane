@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { landscapes, type LandscapeId } from '../src/landscapes/registry'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -20,8 +20,10 @@ async function corruptFirstMask(page: Page, id: LandscapeId, opaque: boolean) {
   )
   let requests = 0
   await page.route('**/*' + id + '-mask*', (route) => {
-    if (['image', 'fetch'].includes(route.request().resourceType()) && ++requests === 1)
+    if (['image', 'fetch'].includes(route.request().resourceType()) && ++requests === 1) {
+      allowFault(page, route.request().url())
       return route.fulfill({ contentType: 'image/png', body: Buffer.from(data, 'base64') })
+    }
     return route.continue()
   })
   return () => requests
@@ -44,6 +46,7 @@ test('a valid but truncated catalog and a plausible single-row substitution bloc
   await page.route('**/*catalog-hyg41*', (route) => {
     if (route.request().resourceType() !== 'fetch') return route.continue()
     const body = samples[attempts++]
+    if (body) allowFault(page, route.request().url())
     return body ? route.fulfill({ body, contentType: 'text/csv' }) : route.continue()
   })
   await page.goto('/')

@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test'
 const baseURL = 'http://127.0.0.1:5173'
 
 export default defineConfig({
+  forbidOnly: true,
   testDir: './e2e',
   use: {
     baseURL,
