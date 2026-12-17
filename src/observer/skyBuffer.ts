@@ -1,6 +1,10 @@
 import { LIGHT_HISTORY_MS } from '../simulation/flights/exposure'
 import { motionSolution, traceBytes, type MotionSolution } from '../simulation/solutions'
-import type { SkyService } from './skyService'
+import type { SkyService, CancelSkyRequest } from './skyService'
+import { validateMotionTrace, validateTimeline } from '../simulation/solutions/validation'
+import { entryOrder } from '../simulation/flights/discovery'
+import type { ExposurePriority } from './skyProtocol'
+import { calculationFailure, type CalculationFailure } from './calculationFailure'
 import { useCalculationTiming } from './calculationTiming'
 
 const SPAN = 1000
@@ -17,8 +21,9 @@ export function createSkyBuffer(
   const windows = new Map<number, Stored[]>()
   let generation = service.generation
   let known = new Map<string, Stored>()
-  let pending: { start: number; cancel: () => void } | null = null
-  let failure: number | null = null
+  let pending: { start: number; priority: ExposurePriority; cancel: CancelSkyRequest } | null = null
+  let failure: { start: number; issue: CalculationFailure } | null = null
+  let threshold: number | undefined
   let current = 0
   let bytes = 0
   let limitedAt: number | null = null
@@ -29,6 +34,7 @@ export function createSkyBuffer(
   }
   function reset() {
     cancel()
+    threshold = undefined
     generation = service.generation
     windows.clear()
     known.clear()
@@ -67,8 +73,11 @@ export function createSkyBuffer(
       for (const item of group) known.set(item.motion.entry.id, item)
     }
   }
+  function priority(start: number): ExposurePriority {
+    return start <= current ? 'current' : start === current + SPAN ? 'next' : 'speculative'
+  }
   function prepare(start: number, minimumMg: number) {
-    if (pending?.start === start || failure === start) return
+    if (pending?.start === start || failure?.start === start) return
     cancel()
     const job = {
       kind: 'exposure' as const,
@@ -76,14 +85,15 @@ export function createSkyBuffer(
       endMs: start + SPAN,
       minimumMg,
       known: [...known.keys()],
+      priority: priority(start),
     }
     timing.begin()
-    const request: NonNullable<typeof pending> = { start, cancel() {} }
+    const request: NonNullable<typeof pending> = { start, priority: job.priority, cancel() {} }
     pending = request
-    const fail = () => {
+    const fail = (issue: CalculationFailure = 'invalid') => {
       if (pending !== request) return
       timing.end()
-      failure = start
+      failure = { start, issue }
       pending = null
       invalidate()
     }
@@ -91,39 +101,84 @@ export function createSkyBuffer(
       job,
       (data) => {
         if (pending !== request) return
-        if (data.kind !== 'exposure' || data.window.startMs !== start) return fail()
-        const { traces, ids } = data.window
-        for (const trace of traces)
-          known.set(trace.entry.id, {
-            motion: motionSolution(trace),
-            bytes: traceBytes(trace),
-          })
-        if (ids.some((id) => !known.has(id))) return fail()
+        // Stage only references and wrappers. A rejected page must not
+        // affect known IDs, budget accounting, or any earlier ready page.
+        let group: Stored[]
+        try {
+          if (
+            data.kind !== 'exposure' ||
+            data.window.startMs !== start ||
+            data.window.endMs !== job.endMs
+          )
+            return fail()
+          const { traces, ids } = data.window
+          const needed = new Set(ids)
+          if (needed.size !== ids.length) return fail()
+          const staged = new Map<string, Stored>()
+          for (const trace of traces) {
+            const id = trace.entry.id
+            if (!needed.has(id) || known.has(id) || staged.has(id)) return fail()
+            validateMotionTrace(trace)
+            const motion = motionSolution(trace)
+            validateTimeline(motion)
+            staged.set(id, { motion, bytes: traceBytes(trace) })
+          }
+          group = []
+          for (const id of ids) {
+            const item = staged.get(id) ?? known.get(id)
+            if (!item) return fail()
+            const { entry, endMs } = item.motion
+            const previous = group.at(-1)
+            if (
+              entry.massMg < minimumMg ||
+              entry.utcMs > job.endMs ||
+              endMs < start - LIGHT_HISTORY_MS ||
+              (previous && entryOrder(previous.motion.entry, entry) >= 0)
+            )
+              return fail()
+            group.push(item)
+          }
+        } catch (error) {
+          const issue = calculationFailure(error)
+          return fail(issue === 'interrupted' ? 'invalid' : issue)
+        }
         pending = null
         timing.end()
-        windows.set(
-          start,
-          ids.map((id) => known.get(id)!),
-        )
+        windows.set(start, group)
         prune()
         invalidate()
       },
       fail,
       timing.progress,
+      timing.begin,
     )
   }
   function read(utcMs: number, minimumMg: number, playing: boolean) {
     // A shower/calibration change can reuse the same UTC and even the
     // same entry IDs. Terrain-only changes keep this generation.
-    if (generation !== service.generation) reset()
+    if (generation !== service.generation || threshold !== minimumMg) reset()
+    threshold = minimumMg
+    const prior = current
     current = Math.floor(utcMs / SPAN) * SPAN
-    if (failure !== null && Math.abs(failure - current) > 3000) failure = null
+    if (failure && Math.abs(failure.start - current) > 3000) failure = null
+    if (pending) {
+      if (pending.start < current || pending.start > current + 3 * SPAN) cancel()
+      else {
+        const next = priority(pending.start)
+        if (pending.priority !== next) {
+          pending.priority = next
+          pending.cancel.promote?.(next)
+        }
+      }
+    }
     const page = windows.get(current)
     if (!page) {
       prepare(current, minimumMg)
       return null
     }
-    if (pending && (pending.start < current || pending.start > current + 3 * SPAN)) cancel()
+    // A paused step into an already cached second may be the last draw for
+    // a long time. Retire oversized history, but keep in-flight known IDs.
+    if (prior !== current && !pending && bytes > budget) prune()
     if (playing && !pending) {
       for (let i = 1; i <= (bytes >= budget || limitedAt === current ? 1 : 3); i++) {
         const next = current + SPAN * i
@@ -144,7 +199,24 @@ export function createSkyBuffer(
     timing: timing.phase,
     reset,
     cancel,
-    failed: () => failure === current,
-    stats: () => ({ bytes, windows: windows.size, entries: known.size }),
+    retry() {
+      cancel()
+      failure = null
+    },
+    failed: () => failure?.start === current,
+    issue: () => (failure?.start === current ? failure.issue : null),
+    stats() {
+      const displayed = windows.get(current) ?? []
+      const active = new Set([...displayed, ...(windows.get(current + SPAN) ?? [])])
+      let workingBytes = 0
+      for (const item of active) workingBytes += item.bytes
+      return {
+        bytes,
+        windows: windows.size,
+        entries: known.size,
+        workingBytes,
+        displayedBytes: displayed.reduce((sum, item) => sum + item.bytes, 0),
+      }
+    },
   }
 }

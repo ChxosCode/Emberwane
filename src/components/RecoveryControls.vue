@@ -28,7 +28,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ switch: [slot: RecoverySlot]; seek: [ms: number]; reset: [] }>()
 const s = props.study
-const settings = computed(() => s.settings)
+const settings = computed(() => s.requested)
 const history = computed(() => s.history!)
 const v = computed(() => s.state!)
 const tabs: Record<RecoveryTab, string> = {
@@ -158,7 +158,7 @@ function resetWithFeedback() {
         {{ title }}
       </button>
     </div>
-    <p v-if="s.settings.mode === 'reference'">
+    <p v-if="settings.mode === 'reference'">
       Original display. Estimates include physical sky contrast only.
     </p>
     <p v-else-if="settings.mode === 'diagnostic'" class="warn">
@@ -191,7 +191,7 @@ function resetWithFeedback() {
         <button aria-label="Use camera direction" @click="gaze(viewDirection(view))">
           <Crosshair />Use camera
         </button>
-        <button aria-label="Center gaze" @click="s.aim(settings.gaze)">
+        <button aria-label="Center gaze" @click="s.aim(s.settings.gaze)">
           <LocateFixed />Center gaze
         </button>
       </div>
@@ -212,7 +212,8 @@ function resetWithFeedback() {
           step=".1"
           :value="settings.gaze[key]"
           :style="{ '--level': (100 * settings.gaze[key]) / max + '%' }"
-          @input="gaze({ ...settings.gaze, [key]: number($event) })"
+          @input="s.adjust({ gaze: { ...settings.gaze, [key]: number($event) } })"
+          @change="s.flush"
         />
         <b class="ui-number">{{ settings.gaze[key].toFixed(1) }}°</b>
       </label>
@@ -239,14 +240,14 @@ function resetWithFeedback() {
       <div class="row group">
         <button
           aria-label="Jump to maximum exposure"
-          :disabled="!inspection.thermal?.light.peak"
+          :disabled="!!s.notice || !inspection.thermal?.light.peak"
           @click="emit('seek', history.peakExposureMs)"
         >
           Peak illuminance
         </button>
         <button
           aria-label="Jump to maximum sensitivity loss"
-          :disabled="!history.peakDeficitMag"
+          :disabled="!!s.notice || !history.peakDeficitMag"
           @click="emit('seek', history.peakDeficitMs)"
         >
           Peak loss
@@ -278,7 +279,8 @@ function resetWithFeedback() {
             :step="step"
             :value="settings[key] * scale"
             :style="{ '--level': (100 * (settings[key] * scale - min)) / (max - min) + '%' }"
-            @input="s.edit({ [key]: number($event) / scale })"
+            @input="s.adjust({ [key]: number($event) / scale })"
+            @change="s.flush"
           />
           <b class="ui-number">{{ Number((settings[key] * scale).toFixed(2)) }}{{ unit }}</b>
         </label>
@@ -301,7 +303,7 @@ function resetWithFeedback() {
       </div>
       <button
         aria-label="Jump to observer recovery"
-        :disabled="history.recoveredMs === null"
+        :disabled="!!s.notice || history.recoveredMs === null"
         @click="emit('seek', history.recoveredMs!)"
       >
         Within 0.05 mag
@@ -393,7 +395,7 @@ function resetWithFeedback() {
           </button>
         </div>
         <button
-          :disabled="crossing === null"
+          :disabled="!!s.notice || crossing === null"
           aria-label="Jump to star recovery"
           @click="emit('seek', crossing!)"
         >

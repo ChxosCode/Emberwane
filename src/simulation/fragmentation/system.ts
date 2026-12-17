@@ -32,6 +32,7 @@ import type {
 // The final column of the uniform-temperature integrator is the accumulated
 // optical energy of *one* body since birth. This is not a core temperature.
 const STRIDE = 10
+export { STRIDE as fragmentStride }
 const JOULES = 9
 const transfers = (t: BranchEnd) => t === 'split' || t === 'release'
 type Markers = Pick<

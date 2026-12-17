@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md) · [Review findings and reproduction steps](review.md) · [Next phase · Gold B](gold-b.md)
 
-**Gold A.1–A.3 complete · December 16, 2026.** A.4 and A.5 await separate discussion and approval.
+**Gold A.1–A.4 complete · December 16, 2026.** A.5 awaits separate discussion and approval.
 
 The observer should always be able to tell which meteor is selected, which settings produced a result, what instant the sky represents and what will happen to edited work on exit. Gold A protects those guarantees when resources fail, work overlaps or the user changes direction.
 
@@ -241,12 +241,65 @@ Use the [versioning rules](../showers.md#versioning-rules) and compare the same 
 | Physical solutions                                     | Compare incoming parameters and empirical, Classical and Thermal trajectories, peaks and termination. Exercise material changes, fragmentation and exposure replay.     |
 | Observer consequences                                  | Compare visibility, terrain obstruction, illumination, persistent trains and recovery before and after seeking, interrupted work and restoration.                       |
 
+### A.4.1–A.4.3 — Calculation and recovery evidence
+
+Both workers retain their original roles. The [ownership guide](../architecture.md#gold-a4--calculation-ownership-and-publication) covers response checks, caches and scheduling. These fault injections exercise the receiving code. They do not establish that the normal solvers produced damaged data.
+
+| A.3 reproduction or stress case                                                                                                            | Verified A.4 behavior                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A 222 mg solution carried the live 333 mg serial. A GMN result replaced a CAMO request. A nonfinite row produced invalid flight times.     | [Flight tests](../../src/observer/useSolutions.test.ts) reject inconsistent data before cache insertion, activation or successful-input updates. A deliberately selected comparison stays selected.                                                                                         |
+| Invalid second trace, duplicate entry, missing trajectory, wrong model or wrong material.                                                  | [Exposure tests](../../src/observer/skyIntegrity.test.ts) leave the previous pages and byte accounting intact. A valid empty page succeeds. Discovery may include a crossing exactly at the right edge for exposure continuity. Each report owns only peaks strictly before the right edge. |
+| Wrong seed or conditions, missing totals, malformed candidate, invalid viewing time or foreign ranking ID.                                 | Reports and rankings fail independently. The local winner resolves against the trusted list. A [failed visit](../../src/observer/useSkyReport.test.ts) can repeat the exact minute and direction.                                                                                           |
+| A repeated 50% progress signal prevented the 30-second stall prompt. A surviving operation resumed with its previous timer and percentage. | Only strictly increasing progress extends the wait. Restart preserves priority, retires the old owner and resets the timer and percentage. Hidden time is excluded.                                                                                                                         |
+| Expensive discovery delayed cancellation and fresh playback.                                                                               | [Discovery parity](../../src/simulation/flights/numericalScheduling.test.ts) and [queue tests](../../src/observer/skyScheduler.test.ts) cover cancellation, interleaving, promotion and fairness.                                                                                           |
+
+The cold Chicago Classical Perseid report at 02:00 UTC on August 13, 2026 used seed 837294, reference material, intact structure, 0.2 mg and a level horizon. In three isolated Node runs before and after discovery checkpoints, the median first worker turn fell from 552.4 ms to 14.35 ms. Total CPU time was about 1.03 seconds in both cases and the five candidates agreed. The longest post-change turn had a median of 26.69 ms. The 14 ms target is cooperative. A solve already in progress can take longer. Run `npm run bench:numerical-sky -- --perseids --classical --minimum=0.2 --seconds=1 --reports` to inspect current numerical work, including the first and longest slices. The benchmark excludes actual worker messaging and rendering.
+
+### A.4.4 — Memory and interaction costs
+
+Run `npm run bench:runtime -- --cycles=3` for the [playback benchmark](../../src/observer/skyRuntime.bench.ts). Each cycle starts at 08:00 UTC in Chicago on the reference date with seed 837294. Thermal uses the reference material, 0.2 mg for Geminids and 0.022 mg for Perseids. The benchmark preserves the worker cache, resets the client buffer between visits and checks identical sampled playback on each pass. It clones only missing trajectories, validates them and counts distinct packed knot data across shared pages. The elapsed time includes 70 simulated seconds of intact playback or 10 seconds of erosion per visit, plus lookahead.
+
+| Shower and breakup | Largest second | Current and next | All playback | Worker + playback | Peak with incoming copy | Combined at end of each of three passes |
+| ------------------ | -------------: | ---------------: | -----------: | ----------------: | ----------------------: | --------------------------------------: |
+| Geminids, intact   |           5.46 |             7.75 |        16.00 |            111.97 |                  114.36 |                                  111.20 |
+| Perseids, intact   |           3.77 |             5.13 |        15.97 |            111.97 |                  113.59 |                                  111.75 |
+| Geminids, erosion  |          30.08 |            41.47 |        41.47 |            137.35 |                  137.35 |                                  134.00 |
+| Perseids, erosion  |          16.38 |            24.76 |        24.76 |            120.45 |                  120.45 |                                  111.76 |
+
+All sizes are MiB. Peaks in different columns can occur at different times. Incoming overlap counts the worker, prior playback data and newly cloned knots before publication. A paused step into cached coverage now releases oversized prior history even when no new page is requested. No mass cutoff, solver, fragment count or material is changed to fit the history budget.
+
+| Additional owner | What remains in memory                                                                                                                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Worker           | Up to 96 MiB of knots or 8,192 traces, plus up to 32,768 timing records, 16 reports, discovery blocks, queued jobs and solver scratch space.                                                                                                                                               |
+| Playback         | A 16 MiB history target. The current and following seconds take priority even above the target. Up to three seconds of lookahead are requested when space allows.                                                                                                                          |
+| Flight           | Up to 16 diagnostic cache entries or 16 MiB of diagnostic knots. Active solutions can outlive eviction. A trial is separate. The diagnostic buffer is transferred to the main thread.                                                                                                      |
+| Recovery         | Applied history and any work in progress for the active observer. The [update controller](../../src/observer/useRecoveryHistory.ts) holds study time, coalesces expensive slider edits for 120 ms and targets 8 ms slices. Session records retain inputs and relative time only.           |
+| Graphics         | The decoded active landscape, replacement candidate, survey and lunar data are separate from numerical memory. The renderer owns textures and viewport-dependent targets. See [A.3](#a3-resource-loading-and-failure-recovery) and the [panorama measurements](../panorama-production.md). |
+
+Run `npm run bench:perception` to separate the cost of history, catalog projection, loss and Star margin charts. The [Recovery browser case](../../e2e/recovery-updates.spec.ts) uses 137 tracks and 27.51 MiB of diagnostic knots at 20 km/s. At 11 km/s the same zero-time continuous erosion rule with 100 kg/MJ, eight release batches and 16 mass bins reaches the existing 384,000-step limit. [Reducing only mass bins to eight](../../e2e/solver-limits.spec.ts) succeeds at the same UTC. Emberwane explains that choice and preserves the previous settings.
+
+Run `npm run bench:runtime -- --sustained` for a continuous 300-second intact observation of each shower. Geminids evicted 7,166 worker traces with a 111.98 MiB combined peak. Perseids evicted 8,053 with a 111.96 MiB peak. The worker stayed within 96 MiB in both runs. Checks count typed array bytes once per owner and assert that any playback excess is explained by the two protected seconds.
+
+With the browser suite stopped, a single Node pass measured p95 validation and publication costs of 1.13 and 0.92 ms for intact Geminids and Perseids, and 7.65 and 4.83 ms for erosion. The full three-pass run shared the machine with browser tests and reached 33.62 ms for Geminid erosion. These figures exclude the initial structured clone. On the 137-track study, median raw history and Star margin work took 170.01 and 56.12 ms separately. The UI spreads those operations over multiple turns. A single turn can exceed its target, especially under contention.
+
+These checks cover owned numerical buffers and specific interactions. They do not measure total browser heap, GPU driver allocations, user-device memory pressure or guaranteed frame latency. Physical devices remain in Gold C.
+
+### A.4.5 — Scientific verification
+
+The [replay regression](../../src/observer/goldReplay.test.ts) reads the A.1 manifest without rewriting it. Both showers retain their seed, exact entry identities, masses, speeds, crossing UTC and six model peaks. Cold, cached, canceled and forcibly evicted numerical exposures recover the same sampled light and order. The diagnostic handoff preserves visibility, physical flash, train flux and observer exposure. An additional local check validated 279 diagnostic trajectories across 38 Geminids and 55 Perseids, covering Classical, two-zone CAMO and fragmented Thermal cases.
+
+The development checks passed lint, formatting, strict TypeScript, the production build and 1,017 Vitest cases across 146 files. The offline Perseid checks verified seven artifacts, the fit from 63,790 trajectories, 23 Python cases and 250 overlapping Vitest tests. Numerical sky, solution, fragmentation and perception benchmarks completed for the applicable models. The star, survey, shader and panorama checks passed.
+
+The isolated Chromium run passed 258 of 260 cases on its first pass. Two new fault injectors ran after the client had consumed the valid reply. The tests now intercept the message before delivery and assert that the corruption occurred. Both passed against the production files and on the isolated development rerun with `--last-failed`. There were no application changes between these passes.
+
+All 18 production failure cases and ten public smoke checks passed. The 41 files served matched the build byte for byte. All 77 reference images and the measurement CSV matched A.1 on the same desktop renderer. The production console showed only screenshot readback warnings. The development server logged 16 ResizeObserver loop notifications. These remain on the Gold C device and layout review.
+
 ### A.4 completion
 
-- [ ] Invalid responses leave no partial state or stranded request. Cancellation, replacement and retry pass across both workers.
-- [ ] Memory owners, budgets and exceptional working sets are documented. Stress runs show bounded retention after warm-up.
-- [ ] Both showers reproduce their reference events, solutions and dependent studies through interruption and replay.
-- [ ] Any scientific mismatch is explained and reviewed before changing expected results.
+- [x] Invalid responses leave no partial state or stranded request. Cancellation, replacement and retry pass across both workers.
+- [x] Memory owners, budgets and exceptional working sets are documented. Stress runs show bounded retention after warm-up.
+- [x] Both showers reproduce their reference events, solutions and dependent studies through interruption and replay.
+- [x] No scientific or visual reference changes were required.
 
 ## A.5 Testing and release verification
 

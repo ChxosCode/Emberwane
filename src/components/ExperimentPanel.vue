@@ -130,7 +130,20 @@ function sliding(e: Event, field: (typeof controls)[number]) {
         <template v-else>Adjust a value to compare with the original.</template>
       </p>
       <div v-if="inspection.trialStatus === 'failed'" class="actions">
-        <button :disabled="!!drafts.size" @click="inspection.retryTrial()">Retry</button>
+        <button
+          v-if="!inspection.atSolverLimit('experiment')"
+          :disabled="!!drafts.size"
+          @click="inspection.retryTrial()"
+        >
+          Retry
+        </button>
+        <button
+          v-else-if="inspection.trialBreakup"
+          :disabled="!!drafts.size"
+          @click="inspection.panel = 'breakup'"
+        >
+          Edit breakup
+        </button>
         <button @click="restorePrevious">Restore previous settings</button>
       </div>
     </template>

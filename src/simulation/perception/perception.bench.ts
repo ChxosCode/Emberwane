@@ -6,9 +6,13 @@ import { DEG, horizontalToEnu, wrapDegrees, type Horizontal } from '../../astron
 import { observeAt } from '../../astronomy/observation'
 import { dot } from '../../astronomy/vector'
 import { parseCatalog } from '../../renderer/catalog'
+import { recoveryChart } from '../../observer/recoveryPlot'
+import { clearHorizon } from '../../landscapes/obstruction'
+import { breakupDefaults } from '../fragmentation/settings'
+import { geminidShower } from '../showers'
 import { createFlashField, defaultFlash, sampleFlash, type SurfaceBeam } from '../illumination'
 import { flights, observer, site, small } from '../illumination/examples'
-import { numericalSolution, solveTrace, type FlightSolution } from '../solutions'
+import { numericalSolution, solveTrace, traceBytes, type FlightSolution } from '../solutions'
 import { directLight, integrateSky } from '../surfaces'
 import { defaultConditions, environment } from '../visibility/environment'
 import { environmentAtPeak } from '../visibility/sightings'
@@ -266,3 +270,70 @@ console.table([
   ),
   time('catalog during recovery', 150, () => study(sky, facing, late, null, [], selected[2]!)),
 ])
+
+// Isolate history compilation, projection and graph generation. No browser
+// scheduling, GPU work or diagnostic solve is included in the timing rows.
+console.log('Recovery edits · Chicago Geminid · peak field and 60-second timeline')
+const erosion = breakupDefaults('erosion')
+for (const workload of ['intact', 'erosion', 'slow entry'] as const) {
+  const slow = workload === 'slow entry'
+  const trace = solveTrace(
+    small,
+    'experiment',
+    {
+      ...flights.trial.experiment!,
+      massMg: small.massMg,
+      speedKmS: slow ? 20 : small.relativeKmS,
+    },
+    workload === 'intact'
+      ? {}
+      : {
+          breakup: slow
+            ? {
+                ...erosion,
+                trigger: 'time',
+                threshold: 0,
+                erosion: 100,
+                batches: 8,
+                bins: 16,
+              }
+            : erosion,
+        },
+  )
+  const flight = numericalSolution(trace)
+  const env = environmentAtPeak(flight, site, defaultConditions)
+  const settings = { ...defaultPerception, gaze: { azimuthDeg: 5, altitudeDeg: 50 } }
+  const h = compile(flight, settings)
+  const state = h.sample(flight.peakMs)
+  const { grid, beams } = incident(flight)
+  const target = selected[2]!
+  const input = {
+    history: h,
+    observer,
+    configured: settings,
+    environment: env,
+    star: target,
+    target,
+  }
+  const timeline = {
+    start: h.startMs - 1000,
+    stop: h.endMs + 60000,
+    thermal: flight,
+    shower: geminidShower,
+    appearance: { illumination: flash },
+  }
+  const tracks = flight.system?.branches.length ?? 1
+  if (slow) assert.equal(tracks, 137)
+  console.log(workload, tracks, 'tracks', round(traceBytes(trace) / 1048576), 'MiB')
+  console.table([
+    time('history after gaze edit', 9, (i) =>
+      compilePerception(flight, observer, env, flash, {
+        ...settings,
+        gaze: { azimuthDeg: i + 8, altitudeDeg: 50 },
+      }),
+    ),
+    time('catalog with peak field', 30, () => study(env, settings, state, grid, beams, target)),
+    time('loss chart', 9, () => recoveryChart(timeline, input, clearHorizon, 'loss')),
+    time('star margin chart', 9, () => recoveryChart(timeline, input, clearHorizon, 'margin')),
+  ])
+}

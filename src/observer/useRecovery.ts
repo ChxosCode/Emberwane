@@ -6,10 +6,10 @@ import { flightObserver } from '../simulation/flights/observer'
 import { showerKey } from '../simulation/showers'
 import { sampleFlash, type SurfaceBeam } from '../simulation/illumination'
 import {
-  compilePerception,
   createStarStudy,
   defaultPerception,
   starDirection,
+  type PerceptionHistory,
   type PerceptionSettings,
   type Star,
   type StarTarget,
@@ -18,8 +18,9 @@ import { environmentAtPeak, FIELD_RADIUS_DEG } from '../simulation/visibility/si
 import type { Conditions, Environment } from '../simulation/visibility/environment'
 import type { FlightInspection } from './useFlightInspection'
 import type { SkyPoint } from './flights'
-import type { EyeMetric } from './recoveryPlot'
+import { recoveryChartSteps, type EyeMetric } from './recoveryPlot'
 import type { RecoveryWindow } from './timelineSteps'
+import { useRecoveryHistory } from './useRecoveryHistory'
 import { wrap, type View } from './view'
 
 export const recoveryRates = [0.01, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 120]
@@ -101,6 +102,7 @@ export function useRecovery(
   conditions: Ref<Conditions>,
   optics: Ref<Environment | null>,
   blocked: MaybeRef<(d: Horizontal) => boolean>,
+  hold?: (held: boolean) => void,
 ) {
   const catalog = shallowRef<readonly Star[]>([])
   const ids = computed(() => new Map(catalog.value.map((s) => [s.hip, s])))
@@ -108,8 +110,7 @@ export function useRecovery(
   const slot = ref<RecoverySlot>('A')
   const a = shallowRef(defaultPerception),
     b = shallowRef(defaultPerception)
-  const settings = computed(() => (slot.value === 'A' ? a.value : b.value))
-  const configured = computed(() => responseSettings(settings.value))
+  const requested = computed(() => (slot.value === 'A' ? a.value : b.value))
   const target = shallowRef<StarTarget>({ hip: null, magnitude: 6 })
   const star = computed(() =>
     target.value.hip === null ? null : (ids.value.get(target.value.hip) ?? null),
@@ -125,7 +126,7 @@ export function useRecovery(
   const ring = ref('')
   const beams = shallowRef<readonly SurfaceBeam[]>([])
   const site = computed(() => optics.value?.sky.site)
-  const observer = computed(() => site.value && flightObserver(site.value))
+  const observer = computed(() => (site.value ? flightObserver(site.value) : null))
   const environment = computed(() =>
     site.value && ui.thermal
       ? environmentAtPeak(ui.thermal, site.value, conditions.value, ui.shower)
@@ -146,18 +147,47 @@ export function useRecovery(
         defaultPerception.gaze,
     )
   })
-  const history = computed(() =>
+  const source = computed(() =>
     ui.recoveryMode && ui.thermal && observer.value && environment.value
-      ? compilePerception(
-          ui.thermal,
-          observer.value,
-          environment.value,
-          ui.appearance.illumination,
-          configured.value,
-          unref(blocked),
-        )
+      ? {
+          slot: slot.value,
+          solution: ui.thermal,
+          observer: observer.value,
+          environment: environment.value,
+          flash: ui.appearance.illumination,
+          blocked: unref(blocked),
+        }
       : null,
   )
+  // Margin sampling follows every branch of the flight at each graph point.
+  // Capture chart-only dependencies separately from the history inputs.
+  const marginPlot = computed(() => {
+    const input = source.value
+    if (!input || metric.value !== 'margin') return null
+    const flight = {
+      start: ui.start,
+      stop: ui.stop,
+      thermal: input.solution,
+      shower: ui.shower,
+      appearance: { illumination: input.flash },
+    }
+    const eye = {
+      observer: input.observer,
+      environment: input.environment,
+      star: star.value,
+      target: target.value,
+    }
+    return (history: PerceptionHistory, configured: PerceptionSettings) =>
+      recoveryChartSteps(flight, { ...eye, history, configured }, input.blocked, 'margin')
+  })
+  const { settings, history, margin, updating, failed, retry, markDrag, flush } =
+    useRecoveryHistory(source, requested, marginPlot, responseSettings, hold)
+  const configured = computed(() => responseSettings(settings.value))
+  const notice = computed(() => {
+    if (!updating.value && !failed.value) return ''
+    const operation = failed.value ? 'Recovery update failed' : 'Updating observer ' + slot.value
+    return operation + (history.value ? ' · Previous readings shown' : ' · Time held')
+  })
   const state = computed(() => history.value?.sample(ui.utcMs) ?? null)
   const readings = computed(() =>
     state.value && optics.value
@@ -185,6 +215,10 @@ export function useRecovery(
   function edit(change: Partial<PerceptionSettings>) {
     const lens = slot.value === 'A' ? a : b
     lens.value = { ...lens.value, ...change }
+  }
+  function adjust(change: Partial<PerceptionSettings>) {
+    markDrag()
+    edit(change)
   }
   function aim(d: Horizontal) {
     view.azimuth = d.azimuthDeg
@@ -222,7 +256,7 @@ export function useRecovery(
   const overwrites = computed(() => {
     const key = other.value === 'A' ? 'a' : 'b'
     const current = key === 'a' ? a.value : b.value
-    return !sameSettings(current, defaults.value[key]) && !sameSettings(current, settings.value)
+    return !sameSettings(current, defaults.value[key]) && !sameSettings(current, requested.value)
   })
   function initialize() {
     ui.recoveryWindow = 60
@@ -318,6 +352,13 @@ export function useRecovery(
     ids,
     slot,
     settings,
+    requested,
+    updating,
+    failed,
+    notice,
+    retry,
+    adjust,
+    flush,
     configured,
     target,
     star,
@@ -335,6 +376,7 @@ export function useRecovery(
     environment,
     face,
     history,
+    margin,
     state,
     readings,
     preview,

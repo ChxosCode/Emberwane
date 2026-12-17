@@ -42,6 +42,7 @@
     "bench:sensitivity": "vite build --ssr src/simulation/physics/sensitivity.bench.ts --outDir node_modules/.cache/emberwane-sensitivity-bench && node node_modules/.cache/emberwane-sensitivity-bench/sensitivity.bench.js",
     "bench:calibration": "vite build --ssr src/simulation/physics/calibration.bench.ts --outDir node_modules/.cache/emberwane-calibration-bench && node node_modules/.cache/emberwane-calibration-bench/calibration.bench.js",
     "bench:population": "vite build --ssr src/simulation/visibility/population.bench.ts --outDir node_modules/.cache/emberwane-population-bench && node node_modules/.cache/emberwane-population-bench/population.bench.js",
+    "bench:runtime": "vite build --ssr src/observer/skyRuntime.bench.ts --outDir node_modules/.cache/emberwane-runtime-bench && node node_modules/.cache/emberwane-runtime-bench/skyRuntime.bench.js",
     "bench:numerical-sky": "vite build --ssr src/simulation/flights/numericalSky.bench.ts --outDir node_modules/.cache/emberwane-sky-bench && node node_modules/.cache/emberwane-sky-bench/numericalSky.bench.js",
     "bake:galaxy": "node tools/milky-way.mjs --bake",
     "check:galaxy": "node tools/milky-way.mjs",

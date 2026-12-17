@@ -59,7 +59,7 @@ class TestWorker {
       ...(job.breakup ? { breakup: job.breakup } : {}),
       surfaceMassFraction: shell ? 0.25 : 1,
     })
-    this.onmessage?.({ data: { serial, trace } })
+    this.onmessage?.({ data: { serial, profile, showerKey: job.showerKey, trace } })
   }
 }
 
@@ -79,6 +79,152 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   workers.length = 0
+})
+
+describe('Physical request and response contracts', () => {
+  it('survives a synchronous construction failure and can retry each comparison', () => {
+    vi.stubGlobal(
+      'Worker',
+      class {
+        constructor() {
+          throw new Error('Unavailable')
+        }
+      },
+    )
+    const ui = useSolutions()
+    ui.load(first, 'thermal')
+    expect(ui.errors.value.thermal).toContain('worker')
+    expect(ui.pending.value).toEqual([])
+    vi.stubGlobal('Worker', TestWorker)
+    ui.request('thermal')
+    workers[0]!.reply()
+    expect(ui.active.value?.model).toBe('thermal')
+  })
+  it.each(['shell', 'breakup', 'profile', 'revision', 'velocity'] as const)(
+    'checks the requested %s before mutating active results',
+    (field) => {
+      const ui = useSolutions()
+      ui.load(first, 'thermal')
+      const worker = workers[0]!
+      const job = worker.jobs[0]!
+      const trace = solveTrace(
+        first,
+        'thermal',
+        undefined,
+        field === 'shell'
+          ? { surfaceMassFraction: 0.25 }
+          : field === 'breakup'
+            ? { breakup: breakupDefaults('dust') }
+            : {},
+      )
+      worker.onmessage!({
+        data: {
+          serial: job.serial,
+          profile: field === 'profile' ? 'mixture' : job.profile,
+          showerKey: field === 'revision' ? 'GEM.1.2' : job.showerKey,
+          trace:
+            field === 'velocity' ? { ...trace, entry: { ...trace.entry, relativeKmS: 0 } } : trace,
+        },
+      })
+      expect(ui.active.value).toBeNull()
+      expect(ui.errors.value.thermal).toContain('read')
+      expect(ui.appliedThermal.value).toBeNull()
+      expect(ui.pending.value).toEqual(['classical'])
+    },
+  )
+  it('distinguishes an actionable step limit from a recoverable interruption', () => {
+    const ui = useSolutions()
+    ui.load(first)
+    const worker = workers[0]!
+    worker.reply()
+    worker.reply()
+    ui.experiment(initialExperiment(first), breakupDefaults('erosion'))
+    vi.advanceTimersByTime(65)
+    worker.onmessage!({
+      data: { serial: worker.jobs.at(-1)!.serial, error: 'Limit', issue: 'step-limit' },
+    })
+    expect(ui.atSolverLimit('experiment')).toBe(true)
+    expect(ui.errors.value.experiment).toMatch(/fewer mass bins/)
+    ui.editBreakup(null)
+    vi.advanceTimersByTime(65)
+    worker.fail()
+    expect(ui.atSolverLimit('experiment')).toBe(false)
+    expect(ui.trialStatus.value).toBe('failed')
+  })
+  it('rejects a complete trajectory for another experiment even with the live serial', () => {
+    const ui = useSolutions()
+    ui.load(first)
+    const worker = workers[0]!
+    worker.reply()
+    worker.reply()
+    const previous = { ...initialExperiment(first), massMg: 222 }
+    ui.experiment(previous)
+    vi.advanceTimersByTime(65)
+    worker.reply()
+    ui.experiment({ ...previous, massMg: 333 })
+    vi.advanceTimersByTime(65)
+    const job = worker.jobs.at(-1)!
+    worker.onmessage!({ data: { ...job, trace: solveTrace(first, 'experiment', previous) } })
+    expect(ui.trialStatus.value).toBe('failed')
+    expect(ui.active.value).toBeNull()
+    expect(ui.lastSuccessfulTrial.value).toEqual(previous)
+    expect(ui.trial.value?.massMg).toBe(333)
+  })
+
+  it('does not label a GMN trace as CAMO or retain it under the CAMO cache key', () => {
+    const ui = useSolutions()
+    ui.load(first, 'thermal')
+    const worker = workers[0]!
+    worker.reply()
+    worker.reply()
+    const old = ui.active.value
+    ui.camo.value = true
+    ui.request('thermal')
+    const job = worker.jobs.at(-1)!
+    worker.onmessage!({ data: { ...job, trace: solveTrace(first, 'thermal') } })
+    expect(ui.active.value).toBe(old)
+    expect(ui.appliedThermal.value?.camo).toBe(false)
+    expect(ui.activeBlocked.value).toBe(true)
+    ui.request('thermal')
+    expect(ui.pending.value).toEqual(['thermal'])
+  })
+
+  it('does not install a nonfinite trajectory or leave a pending calculation', () => {
+    const ui = useSolutions()
+    ui.load(first, 'thermal')
+    const worker = workers[0]!
+    const trace = solveTrace(first, 'thermal')
+    trace.knots[0] = NaN
+    worker.onmessage!({ data: { ...worker.jobs[0]!, trace } })
+    expect(ui.active.value).toBeNull()
+    expect(ui.pending.value).toEqual(['classical'])
+    expect(ui.errors.value.thermal).toContain('read')
+    ui.load(first, 'thermal')
+    expect(ui.pending.value).toContain('thermal')
+  })
+
+  it('retires superseded trials only when the new edit is eligible and honors a later model selection', () => {
+    const ui = useSolutions()
+    ui.load(first)
+    const old = workers[0]!
+    old.reply()
+    old.reply()
+    ui.experiment({ ...initialExperiment(first), massMg: 123 })
+    vi.advanceTimersByTime(65)
+    ui.experiment({ ...initialExperiment(first), massMg: 456 })
+    ui.activate('classical')
+    vi.advanceTimersByTime(64)
+    expect(old.terminated).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(old.terminated).toBe(true)
+    const next = workers[1]!
+    expect(next.jobs[0]?.experiment?.massMg).toBe(456)
+    old.reply()
+    expect(ui.trialStatus.value).toBe('calculating')
+    next.reply()
+    expect(ui.trialStatus.value).toBe('ready')
+    expect(ui.current.value).toBe('classical')
+  })
 })
 
 describe('Restoring the last edited meteor', () => {
@@ -851,7 +997,11 @@ describe('Selected-flight worker queue', () => {
     const worker = workers[0]!
     const { serial } = worker.jobs[0]!
     worker.onmessage!({
-      data: { serial, trace: { ...solveTrace(first, 'thermal'), termination: 'step-limit' } },
+      data: {
+        ...worker.jobs[0]!,
+        serial,
+        trace: { ...solveTrace(first, 'thermal'), termination: 'step-limit' },
+      },
     })
     expect(ui.active.value).toBeNull()
     expect(ui.appliedThermal.value).toBeNull()
@@ -941,7 +1091,9 @@ describe('Selected-flight worker queue', () => {
     next.reply()
     ui.request('thermal')
     const serial = next.jobs.at(-1)!.serial
-    next.onmessage!({ data: { serial, trace: solveTrace(second, 'thermal') } })
+    next.onmessage!({
+      data: { ...next.jobs.at(-1)!, serial, trace: solveTrace(second, 'thermal') },
+    })
     expect(next.terminated).toBe(true)
     expect(ui.pending).toEqual([])
     expect(ui.activeError).toContain('read')
@@ -1069,7 +1221,9 @@ describe('Selected-flight worker queue', () => {
     vi.runAllTimers()
     const { serial } = worker.jobs.at(-1)!
     const trace = solveTrace(first, 'experiment', change)
-    worker.onmessage!({ data: { serial, trace: { ...trace, termination: 'time-limit' } } })
+    worker.onmessage!({
+      data: { ...worker.jobs.at(-1)!, serial, trace: { ...trace, termination: 'time-limit' } },
+    })
     expect(ui.errors.value.experiment).toContain('time limit')
     expect(ui.trialStatus.value).toBe('failed')
     expect(ui.lastSuccessfulTrial.value).toEqual(saved)

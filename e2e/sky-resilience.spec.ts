@@ -112,3 +112,58 @@ test('sky interruption stays actionable when controls are hidden and holds UTC a
   await page.keyboard.press('Escape')
   await expect(page.getByLabel('Simulation UTC')).toContainText('08:00:00')
 })
+
+for (const kind of ['report', 'exposure'] as const) {
+  test(
+    'a malformed ' + kind + ' from the live worker can retry without stale navigation',
+    async ({ page }) => {
+      // Keep the actual request ID, settings and worker-derived stamp. Only
+      // corrupt the returned payload, once, just before the client's listener.
+      await page.addInitScript((kind) => {
+        let armed = true
+        Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {
+          apply(send, worker: Worker, args) {
+            const { id, job } = args[0]
+            if (armed && job?.kind === kind) {
+              armed = false
+              const receive = worker.onmessage!
+              worker.onmessage = (event) => {
+                const { data } = event
+                if (data.id === id && data.kind === kind) {
+                  worker.onmessage = receive
+                  if (kind === 'report') data.report.candidates = [null]
+                  else data.window.traces[1].knots = new Float64Array(1)
+                  document.body.dataset.corruptedReply = kind
+                }
+                receive.call(worker, event)
+              }
+            }
+            return Reflect.apply(send, worker, args)
+          },
+        })
+      }, kind)
+      await open(page, kind === 'exposure')
+      if (kind === 'report') {
+        await button(page, 'Find a meteor').click()
+        await expect(page.locator('body')).toHaveAttribute('data-corrupted-reply', kind)
+        await expect(page.getByText('Search interrupted.')).toBeVisible()
+        await expect(page.getByLabel('Flight time')).toHaveCount(0)
+        await button(page, 'Retry search').click()
+        await expect(page.getByLabel('Flight time')).toHaveAttribute(
+          'aria-valuetext',
+          '08:01:27.462 UTC',
+          { timeout: 15000 },
+        )
+      } else {
+        await expect(page.locator('body')).toHaveAttribute('data-corrupted-reply', kind)
+        await expect(page.getByRole('alert')).toContainText('Could not verify this interval')
+        await button(page, 'Retry sky').click()
+        await expect(page.locator('canvas')).toHaveAttribute('aria-busy', 'false', {
+          timeout: 15000,
+        })
+        await expect(button(page, 'Retry sky')).toBeHidden()
+        await expect(page.getByLabel('Simulation UTC')).toContainText('08:00:00')
+      }
+    },
+  )
+}

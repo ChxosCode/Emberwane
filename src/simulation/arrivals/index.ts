@@ -61,6 +61,7 @@ function generateBlock(
   fromMs: number,
   toMs: number,
   region?: EntryRegion,
+  cellOnly?: { x: number; y: number },
 ) {
   const { startMs, start, end } = block
   const longitude = start.solarLongitudeJ2000Deg
@@ -75,8 +76,9 @@ function generateBlock(
   const y0 = Math.floor(Math.max(-limit, v - margin) / TILE_KM),
     y1 = Math.floor(Math.min(limit, v + margin) / TILE_KM)
 
-  for (let x = x0; x <= x1; x++) {
-    for (let y = y0; y <= y1; y++) {
+  if (cellOnly && (cellOnly.x < x0 || cellOnly.x > x1 || cellOnly.y < y0 || cellOnly.y > y1)) return
+  for (let x = cellOnly?.x ?? x0; x <= (cellOnly?.x ?? x1); x++) {
+    for (let y = cellOnly?.y ?? y0; y <= (cellOnly?.y ?? y1); y++) {
       // Time denotes the shell crossing. Sampling it directly avoids moving
       // events between UTC blocks as a function of their distance to the plane.
       const cell = [prefix, stream.id, startMs, x, y] as const
@@ -116,6 +118,29 @@ function generateBlock(
         })
       }
     }
+  }
+}
+
+// Reproduce a returned crossing from its exact generator cell without
+// searching a region or running the physical solver a second time. Only one
+// block's orientations are retained, even during long playback.
+export function createEntryLookup(seed: number, shower: Shower) {
+  const prefix = [shower.id, shower.version, GENERATOR, seed].join('.')
+  const streams = resolvePopulations(shower)
+  let block: Block | undefined
+  return ({ id, populationId, utcMs }: Entry) => {
+    const stream = streams.find((p) => p.id === populationId)
+    const startMs = Math.floor(utcMs / BLOCK_MS) * BLOCK_MS
+    const cell = [prefix, populationId, (startMs / BLOCK_MS).toString(36), ''].join('.')
+    if (!stream || !Number.isSafeInteger(utcMs) || !id.startsWith(cell)) return
+    const [x, y] = id.slice(cell.length).split('.').map(Number)
+    if (x === undefined || y === undefined || !Number.isSafeInteger(x) || !Number.isSafeInteger(y))
+      return
+    if (block?.startMs !== startMs)
+      block = { startMs, start: ephemerisAt(startMs), end: ephemerisAt(startMs + BLOCK_MS) }
+    const result: Entry[] = []
+    generateBlock(result, shower, stream, prefix, block, utcMs, utcMs + 1, undefined, { x, y })
+    return result.find((entry) => entry.id === id)
   }
 }
 

@@ -74,3 +74,15 @@ These CPU figures exclude trajectory solving, initial sky-path preparation, rend
 Run `npm run test:e2e -- e2e/perception.spec.ts --workers=1` for the Chicago observer flows in Chromium. The tests center HIP 760, hide its annotation and compare a 12 × 12 pixel sample of the star in Adaptation and Reference on both rendering paths. Seeking across the entire stimulus and back to +1 s must reproduce identical pixels. Other checks cover camera independence, copying and switching observer slots, changing glare and starting state, invalid catalog IDs, synthetic test magnitude, time stepping and looping, 120× playback, and returning to the parked observation. The touch flow checks the star margin, conditions and the timeline down to 320 × 568.
 
 On an Apple M5, a production preview in headless Chromium with ANGLE Metal ran the Chicago 1 kg trial in Adaptation mode. Each 18-second run looped the Flash window at 1× with the loss plot and inspector visible. The 1280 × 800 CSS viewport used first 1280 × 800 and then 2560 × 1600 drawing pixels. Both runs averaged approximately 60 animation callbacks per second. The 95th percentile intervals were 16.8 and 16.7 ms with no sky preparation notices. These are callback intervals for this one selected flight. See [isolated rendering measurements](perception-rendering.md) for GPU timings.
+
+## Gold A.4 — Expensive observer updates
+
+The Recovery edits section of `npm run bench:perception` times the Chicago Geminid, seed 837294, with a peak exposure field and 60-second chart. The slow trial uses 20 km/s, continuous erosion starting at zero, 100 kg/MJ, eight release batches and 16 mass bins. It retains 27.51 MiB of diagnostic knots. The table gives raw median CPU time in milliseconds on Node 26.13.1 and Apple silicon with the browser regression suite stopped. History and chart timings cover nine samples each, and catalog timings cover 30.
+
+| Trial           | Tracks | History after gaze edit | Catalog | Loss chart | Star margin |
+| --------------- | -----: | ----------------------: | ------: | ---------: | ----------: |
+| Intact          |      1 |                    1.17 |    0.25 |       0.48 |        1.62 |
+| Default erosion |     13 |                    2.80 |    0.43 |       0.33 |        2.26 |
+| Slow entry      |    137 |                  170.01 |    2.93 |       0.80 |       56.12 |
+
+The [study controller](../src/observer/useRecoveryHistory.ts) uses the same integration order for a continuous calculation and a calculation split over tasks. It targets eight milliseconds per task and merges repeated slider adjustments during expensive trials. Total CPU time includes work across all those turns. Browser input latency and GPU rendering require separate measurements. The [browser regression](../e2e/recovery-updates.spec.ts) checks the held cursor, previous readings, resumed playback and saved gaze.

@@ -10,6 +10,7 @@ import {
 } from './skyReport'
 import { skyServiceKey } from './skyService'
 import { useCalculationTiming } from './calculationTiming'
+import { solverLimit, type CalculationFailure } from './calculationFailure'
 
 interface Request {
   readonly options: SkyRequest
@@ -44,11 +45,17 @@ export function useSkyReport(
     current = operation
     if (timing.phase.value === 'idle') timing.begin()
     else timing.progress()
-    function failure() {
+    function failure(issue?: CalculationFailure) {
       if (current !== operation) return
       abort = undefined
       timing.end()
       searching.value = false
+      if (solverLimit(issue)) {
+        current = null
+        notice.value =
+          'A flight reached its calculation limit. Try a different sky model or breakup setting.'
+        return
+      }
       failed.value = true
       notice.value = search ? 'Search interrupted.' : 'Could not calculate sightings.'
     }
@@ -58,9 +65,17 @@ export function useSkyReport(
         if (current !== operation) return
         if (result.kind !== 'report' || result.report.startMs !== options.startMs) return failure()
         abort = undefined
-        current = null
-        visit(result.report)
-        if (!current) timing.end()
+        // Navigation may start the next minute or cancel this operation.
+        // Retain the exact continuation if interpreting the report fails.
+        try {
+          visit(result.report)
+        } catch {
+          return failure()
+        }
+        if (current === operation) {
+          current = null
+          timing.end()
+        }
       },
       failure,
       (fraction) => {
@@ -68,13 +83,19 @@ export function useSkyReport(
         timing.progress()
         progress.value = Math.floor(fraction * 100)
       },
+      () => {
+        if (current !== operation) return
+        progress.value = 0
+        timing.begin()
+      },
     )
   }
   function retry() {
     if (!current || (!failed.value && timing.phase.value !== 'stalled')) return
     const same = current
+    const stalled = timing.phase.value === 'stalled'
     cancelRequest()
-    service.restart()
+    if (stalled) service.restart()
     request({ ...same })
   }
   function cancelRequest() {

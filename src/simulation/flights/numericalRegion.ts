@@ -219,9 +219,24 @@ export function createNumericalRegion(
     const bound = createBounds(settings.profile, realization, settings.structure)
     return populationQuery(observer, arrivals.forPopulation(id), motion, bound)
   })
-  if (queries.length === 1) return queries[0]!
-  return (fromMs: number, toMs: number, exposureOnly = false): readonly Entry[] =>
-    queries.flatMap((query) => query(fromMs, toMs, exposureOnly)).sort(entryOrder)
+  function* steps(
+    fromMs: number,
+    toMs: number,
+    exposureOnly = false,
+  ): Generator<number, readonly Entry[]> {
+    if (queries.length === 1) return yield* queries[0]!(fromMs, toMs, exposureOnly)
+    const groups: Entry[][] = []
+    for (const query of queries) groups.push(yield* query(fromMs, toMs, exposureOnly))
+    return groups.flat().sort(entryOrder)
+  }
+  // Synchronous scientific queries and the worker use the same algorithm.
+  function discover(fromMs: number, toMs: number, exposureOnly = false) {
+    const iterator = steps(fromMs, toMs, exposureOnly)
+    let result = iterator.next()
+    while (!result.done) result = iterator.next()
+    return result.value
+  }
+  return Object.assign(discover, { steps })
 }
 
 function populationQuery(
@@ -231,7 +246,11 @@ function populationQuery(
   bound: ReturnType<typeof createBounds>,
 ) {
   const blocks = new Map<number, Block | null>()
-  return (fromMs: number, toMs: number, exposureOnly = false): readonly Entry[] => {
+  return function* (
+    fromMs: number,
+    toMs: number,
+    exposureOnly: boolean,
+  ): Generator<number, Entry[]> {
     if (
       !Number.isFinite(fromMs) ||
       !Number.isFinite(toMs) ||
@@ -243,6 +262,9 @@ function populationQuery(
     const result: Entry[] = []
     const first = Math.floor((fromMs - HISTORY_MS) / BLOCK_MS) * BLOCK_MS
     for (let start = first; start <= toMs; start += BLOCK_MS) {
+      // Zero signals a cancellation checkpoint before the denominator is
+      // known. It never counts as new progress on the worker's stall timer.
+      if (start !== first) yield 0
       let block = blocks.get(start)
       if (block === undefined) {
         block = boundBlock(start, observer, stream, arrivals)
@@ -256,14 +278,18 @@ function populationQuery(
         continue
       }
       if (!block.candidates) {
+        // The bound calculation owns scratch arrays until it returns.
+        // Only publish a complete block to other interleaved queries.
         const candidates: Candidate[] = []
         let latestMs = start
+        let count = 0
         for (const entry of arrivals.between(start, start + BLOCK_MS, block.region)) {
           const candidate = bound(entry, observer)
           if (candidate) {
             latestMs = Math.max(latestMs, candidate.latestMs)
             candidates.push(candidate)
           }
+          if (++count % 32 === 0) yield 0
         }
         block.latestMs = Math.min(block.latestMs, latestMs)
         if (latestMs < fromMs - 30_000) continue

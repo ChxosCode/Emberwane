@@ -35,6 +35,12 @@ The [empirical](flight-model.md) head has finished by the [thermal](thermal.md) 
 - `maxDecelerationMs`, `maxMassLossMs`, `maxDissipationMs` and `maxTemperatureMs` identify the first largest accepted samples in UTC milliseconds for models supplying those quantities. A physical maximum can occur at the terminal sample. These jumps are independent of the refined optical maximum.
 - A crossing can miss the empirical onset shell entirely. In that case `empiricalSolution` returns null. A numerical solution can still follow the body to its [physical termination](entry.md#integration-and-termination). Time or step limits identify partial solutions.
 
+## Validating calculations
+
+The [worker handoff](../src/observer/flightCalculation.ts) checks the original event, shower calibration, physical options and independently resolved trial inputs. [Trajectory checks](../src/simulation/solutions/validation.ts) inspect each packed span before constructing samplers. Compact sky tracks have four columns. Diagnostic tracks have eight for Classical, nine for uniform Thermal and ten for either two-zone or fragmented Thermal. The last column means core temperature for two-zone and accumulated optical energy for a fragment.
+
+Time increases within a branch. A parent and daughter may share the transfer time, and an immediate transfer may leave one parent sample. A valid dark trajectory may lack an optical peak. Step and time limits describe incomplete solutions. Neither enters the diagnostic cache or becomes the last successful trial.
+
 ## Solving and sampling
 
 The empirical adapter evaluates the exact analytical head position and pulse. For its optical summary it integrates 256 midpoint intervals on each side of the known peak. The peak action uses the original analytical instant. Numerical trajectories use the [solver's accepted steps](../src/simulation/solutions/trace.ts), including the exact physical endpoint. The classical solution applies a constant 0.7% efficiency to mechanical loss. The thermal solution carries its solver-computed [photometric convention and optical summary](photometry.md). The optional fourth argument to `solveTrace` selects CAMO or a two-zone temperature model, for example `solveTrace(entry, 'thermal', undefined, { camo: true, surfaceMassFraction: 0.25 })`.

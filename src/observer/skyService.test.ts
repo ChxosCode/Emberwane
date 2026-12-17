@@ -1,3 +1,4 @@
+import { skyStamp } from './skyProtocol'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createSkyService } from './skyService'
 import type { Command, Job, Reply } from './skyProtocol'
@@ -34,6 +35,12 @@ class StubWorker {
     if (StubWorker.throws && StubWorker.throws in cmd) throw new Error('Dispatch failed')
     this.commands.push(cmd)
   }
+  stamp(id: number) {
+    const init = this.commands[0]
+    const cmd = this.commands.find((c) => 'id' in c && c.id === id)
+    if (!init || !('init' in init) || !cmd || !('job' in cmd)) throw Error('unknown job')
+    return skyStamp(init.init, cmd.job, init.generation, init.revision)
+  }
   terminate = vi.fn()
 }
 beforeEach(() => vi.stubGlobal('Worker', StubWorker))
@@ -60,7 +67,7 @@ it.each(['init', 'id'] as const)(
     const retry = StubWorker.latest
     expect(retry).not.toBe(failed)
     expect(retry.commands[0]).toMatchObject({ init: settings })
-    const reply = { id: 2, kind: 'local' as const, entry: null }
+    const reply = { id: 2, stamp: retry.stamp(2), kind: 'local' as const, entryId: null }
     failed.onmessage!({ data: reply })
     expect(done).not.toHaveBeenCalled()
     retry.onmessage!({ data: reply })
@@ -113,11 +120,11 @@ it('replays surviving jobs on a fresh owner and ignores all replies of a stalled
   service.restart()
   const retry = StubWorker.latest
   expect(retry.commands).toEqual([
-    { init: settings },
+    { init: expect.objectContaining(settings), generation: service.generation, revision: 0 },
     { id: 2, job: jobs[1] },
     { id: 3, job: jobs[2] },
   ])
-  const reply = { id: 3, kind: 'local' as const, entry: null }
+  const reply = { id: 3, stamp: retry.stamp(3), kind: 'local' as const, entryId: null }
   stalled.onmessage!({ data: reply })
   stalled.onerror!(new Event('error'))
   expect(done).not.toHaveBeenCalled()
@@ -133,11 +140,13 @@ it('rejects a malformed report without installing a partial result', async () =>
   const failed = vi.fn(),
     done = vi.fn()
   service.request(jobs[1]!, done, failed)
-  StubWorker.latest.onmessage!({ data: { id: 1, kind: 'report' } as Reply })
+  StubWorker.latest.onmessage!({
+    data: { id: 1, stamp: StubWorker.latest.stamp(1), kind: 'report' } as Reply,
+  })
   await Promise.resolve()
   expect(failed).toHaveBeenCalledOnce()
   expect(done).not.toHaveBeenCalled()
-  expect(StubWorker.latest.terminate).toHaveBeenCalledOnce()
+  expect(StubWorker.latest.terminate).not.toHaveBeenCalled()
 })
 
 it('replaces only terrain-dependent reports without interrupting exposure or ranking', () => {
@@ -155,15 +164,70 @@ it('replaces only terrain-dependent reports without interrupting exposure or ran
   expect(service.terrainRevision.value).toBe(1)
   expect(owner.commands.at(-1)).toMatchObject({ terrain, revision: 1 })
   expect(owner.terminate).not.toHaveBeenCalled()
-  owner.onmessage!({ data: { id: 1, error: 'retired' } })
   owner.onmessage!({
-    data: { id: 2, kind: 'exposure', window: { startMs: 1000, endMs: 2000, ids: [], traces: [] } },
+    data: { id: 1, stamp: owner.stamp(1), issue: 'interrupted', error: 'retired' },
   })
-  owner.onmessage!({ data: { id: 3, kind: 'local', entry: null } })
+  owner.onmessage!({
+    data: {
+      id: 2,
+      stamp: owner.stamp(2),
+      kind: 'exposure',
+      window: { startMs: 1000, endMs: 2000, ids: [], traces: [] },
+    },
+  })
+  owner.onmessage!({ data: { id: 3, stamp: owner.stamp(3), kind: 'local', entryId: null } })
   expect(report).not.toHaveBeenCalled()
   expect(complete).toHaveBeenCalledTimes(2)
   expect(failed).not.toHaveBeenCalled()
   service.configure({ ...settings, terrain })
   expect(service.terrainRevision.value).toBe(1)
+  service.close()
+})
+
+it('settles a failed worker constructor once and can continue with a new owner', async () => {
+  const service = createSkyService()
+  service.configure(settings)
+  vi.stubGlobal(
+    'Worker',
+    class {
+      constructor() {
+        throw new Error('Unavailable')
+      }
+    },
+  )
+  const fail = vi.fn(),
+    complete = vi.fn()
+  service.request(local, complete, fail)
+  await Promise.resolve()
+  expect(fail).toHaveBeenCalledExactlyOnceWith('unavailable')
+  vi.stubGlobal('Worker', StubWorker)
+  service.request(local, complete, fail)
+  const owner = StubWorker.latest
+  owner.onmessage!({ data: { id: 2, stamp: owner.stamp(2), kind: 'local', entryId: null } })
+  expect(complete).toHaveBeenCalledOnce()
+  service.close()
+})
+
+it('keeps the last promoted exposure priority after a simultaneous report restarts the worker', () => {
+  const service = createSkyService()
+  service.configure(settings)
+  const done = vi.fn(),
+    fail = vi.fn()
+  const original = jobs[0]!
+  if (original.kind !== 'exposure') throw Error()
+  const cancel = service.request({ ...original, priority: 'speculative' }, done, fail)
+  cancel.promote!('next')
+  cancel.promote!('next')
+  cancel.promote!('current')
+  expect(StubWorker.latest.commands.slice(2)).toEqual([
+    { promote: 1, priority: 'next' },
+    { promote: 1, priority: 'current' },
+  ])
+  service.restart()
+  expect(StubWorker.latest.commands[1]).toMatchObject({
+    id: 1,
+    job: { ...original, priority: 'current' },
+  })
+  cancel()
   service.close()
 })

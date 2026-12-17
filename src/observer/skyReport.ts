@@ -6,7 +6,9 @@ import { MINUTE_MS } from './entries'
 
 export type SkyModel = ShowerModel
 export type SkyPeak = Pick<Sighting['flight'], 'entry' | 'peakMs'>
-export type ReportSighting = Omit<Sighting, 'flight'> & { flight: SkyPeak }
+export type ReportSighting = Omit<Sighting, 'flight'> & {
+  flight: SkyPeak & Pick<Sighting['flight'], 'onsetMs' | 'endMs'>
+}
 
 export interface SkyRequest {
   /** Ignore peaks before an explicitly selected pre-start instant. */

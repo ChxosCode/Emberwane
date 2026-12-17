@@ -31,6 +31,7 @@ import {
   type ViewedFlight,
 } from './inspectionView'
 import { createSkyService, skyServiceKey } from './skyService'
+import type { CalculationFailure } from './calculationFailure'
 import { createSkyBuffer } from './skyBuffer'
 import { modelReason, showerKey } from '../simulation/showers'
 import { showerContext } from './shower'
@@ -159,7 +160,13 @@ export function useObserver(
     recoverySession = null
     restoring = null
   }
-  const recovery = useRecovery(inspection, view, conditions, optics, obstruction)
+  const recovery = useRecovery(inspection, view, conditions, optics, obstruction, (active) => {
+    if (active) clock.hold('recovery', performance.now())
+    else {
+      clock.release('recovery', performance.now())
+      invalidateView()
+    }
+  })
   const service = createSkyService()
   provide(skyServiceKey, service)
   const buffer = createSkyBuffer(service, invalidateView)
@@ -174,6 +181,7 @@ export function useObserver(
       rate.value > 1,
   )
   const preparation = ref<'ready' | 'waiting' | 'failed'>('ready')
+  const skyFailure = ref<CalculationFailure | null>(null)
   let focusOnLoad: { entry: Entry; targetMs: number | undefined; from: View | null } | null = null
   const lastViewed = shallowRef<ViewedFlight | null>(null)
   let hits: ViewedFlight[] = []
@@ -590,12 +598,14 @@ export function useObserver(
   // Hold the wall-clock anchor during a missing interval. Waiting for a worker
   // must never advance the requested UTC, including after a seek while playing.
   function resumeClock(now: number) {
+    skyFailure.value = null
     preparation.value = 'ready'
     clock.release('numerical', now)
   }
   function retrySky() {
-    buffer.reset()
-    service.restart()
+    const stalled = buffer.timing.value === 'stalled'
+    buffer.retry()
+    if (stalled) service.restart()
     invalidateView()
   }
 
@@ -625,7 +635,8 @@ export function useObserver(
       motions = buffer.read(skyTime.utc(time), minimumMg.value, playing.value)
       if (!motions) {
         clock.hold('numerical', now)
-        preparation.value = buffer.failed() ? 'failed' : 'waiting'
+        skyFailure.value = buffer.failed() ? buffer.issue() : null
+        preparation.value = skyFailure.value ? 'failed' : 'waiting'
       } else resumeClock(now)
     } else resumeClock(now)
 
@@ -1901,6 +1912,7 @@ export function useObserver(
     seconds,
     skip,
     preparation,
+    skyFailure,
     skyTiming: buffer.timing,
     confirmation,
     resolveConfirmation,

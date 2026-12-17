@@ -35,9 +35,13 @@ const metric = defineModel<EyeMetric>('metric', { required: true })
 const hist = computed(() => eye.history!)
 const span = computed(() => ui.stop - ui.start)
 const age = computed(() => ui.utcMs - hist.value.endMs)
-const graph = computed(() => recoveryChart(ui, eye, props.terrain, metric.value))
+const graph = computed(() =>
+  metric.value === 'margin' ? eye.margin : recoveryChart(ui, eye, props.terrain, metric.value),
+)
 const readingsId = useId()
-const current = computed(() => recoveryReadings(metric.value, graph.value.valuesAt(eye.state!)))
+const current = computed(() =>
+  graph.value ? recoveryReadings(metric.value, graph.value.valuesAt(eye.state!)) : [],
+)
 const heading = computed(() => {
   const target = eye.target.hip === null ? 'Test star' : 'HIP ' + eye.target.hip
   return (
@@ -86,7 +90,7 @@ function scrub(e: Event) {
         :quantity="heading"
         :time="new Date(ui.utcMs).toISOString().slice(11, 23) + ' UTC · ' + ageLabel(age)"
         :readings="current"
-        :note="graph.empty ? 'Target below the visible horizon' : ''"
+        :note="eye.notice || (graph?.empty ? 'Target below the visible horizon' : '')"
       />
       <div class="windows ui-segments" role="group" aria-label="Timeline range">
         <button
@@ -109,13 +113,13 @@ function scrub(e: Event) {
       >
     </div>
     <div class="row key">
-      <span v-for="(line, i) in graph.paths" :key="line.name" :style="{ color: colors[i] }"
+      <span v-for="(line, i) in graph?.paths" :key="line.name" :style="{ color: colors[i] }"
         ><i :class="'dash' + i"></i>{{ line.name }}</span
       >
       <span class="origin">Time from flight end</span>
     </div>
     <div class="plot">
-      <div class="axis">
+      <div v-if="graph" class="axis">
         <span>{{ axisValue(graph.max) }}</span><span>{{ axisValue(graph.min) }}</span>
       </div>
       <div class="track ui-focus">
@@ -138,7 +142,7 @@ function scrub(e: Event) {
             vector-effect="non-scaling-stroke"
           />
           <line
-            v-if="graph.zero > 6 && graph.zero < 94"
+            v-if="graph && graph.zero > 6 && graph.zero < 94"
             x1="0"
             x2="1000"
             :y1="graph.zero"
@@ -156,7 +160,7 @@ function scrub(e: Event) {
             vector-effect="non-scaling-stroke"
           />
           <path
-            v-for="(line, i) in graph.paths"
+            v-for="(line, i) in graph?.paths"
             :key="i"
             :d="line.path"
             :stroke="colors[i]"
@@ -167,7 +171,7 @@ function scrub(e: Event) {
           />
         </svg>
         <div class="cursor" :style="{ left: (100 * (ui.utcMs - ui.start)) / span + '%' }"></div>
-        <span class="empty" v-if="graph.empty">Target below the visible horizon</span>
+        <span class="empty" v-if="graph?.empty">Target below the visible horizon</span>
         <input
           type="range"
           min="0"

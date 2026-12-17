@@ -1,5 +1,6 @@
 import type { ObserverSite } from '../../astronomy/earth'
 import { structuralSettings } from '../fragmentation/settings'
+import { SolverLimitError } from '../physics/solverLimit'
 import type { Entry } from '../arrivals'
 import {
   assertEntryShower,
@@ -73,7 +74,7 @@ export function createNumericalSky(
       structuralSettings(entry, settings.structure, settings.profile, realization),
     )
     if (trace.termination === 'time-limit' || trace.termination === 'step-limit')
-      throw new Error('Incomplete flight ' + id)
+      throw new SolverLimitError(trace.termination, 'Incomplete flight ' + id)
     const motion = motionSolution(trace)
     const item = { motion, trace }
     solves++
@@ -97,7 +98,7 @@ export function createNumericalSky(
     known: ReadonlySet<string> = new Set<string>(),
   ): Generator<number, ExposureWindow> {
     const from = startMs - LIGHT_HISTORY_MS
-    const entries = discover(from, endMs, true)
+    const entries = yield* discover.steps(from, endMs, true)
     const ids: string[] = []
     const traces: MotionTrace[] = []
     for (const [index, entry] of entries.entries()) {
@@ -119,7 +120,7 @@ export function createNumericalSky(
   // Peak ownership is half open. Score the entire trajectory even if the
   // observer sees only a shoulder on the other side of a minute boundary.
   function* peaks({ startMs, endMs, minimumMg }: Window, visit: (motion: MotionSolution) => void) {
-    const entries = discover(startMs, endMs).filter((entry) => {
+    const entries = (yield* discover.steps(startMs, endMs)).filter((entry) => {
       const time = times.get(entry.id)
       return entry.massMg >= minimumMg && (!time || (time.peakMs >= startMs && time.peakMs < endMs))
     })

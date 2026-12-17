@@ -28,14 +28,23 @@ const incident = (v: Stimulus) => v.directLux + v.scatteredLux
 
 /** Compile once in simulation time. Prefix doses and the response at each
  * knot allow a seek to resolve at most one additional integration interval. */
-export function compilePerception(
+export function compilePerception(...args: Parameters<typeof perceptionSteps>): PerceptionHistory {
+  const task = perceptionSteps(...args)
+  let result = task.next()
+  while (!result.done) result = task.next()
+  return result.value
+}
+
+/** Yield at completed integration intervals and peak refinement probes.
+ * The observer chooses when to resume. Timing never changes the quadrature. */
+export function* perceptionSteps(
   solution: FlightSolution,
   observer: FlightObserver,
   env: Environment,
   flash: FlashSettings,
   settings: PerceptionSettings,
   blocked?: (d: Horizontal) => boolean,
-): PerceptionHistory {
+): Generator<void, PerceptionHistory> {
   if (solution.branchId || (solution.model !== 'thermal' && solution.model !== 'experiment'))
     throw new RangeError('Perception requires a whole Thermal flight or thermal experiment')
   if (!(settings.gaze.altitudeDeg >= 0 && settings.gaze.altitudeDeg <= 90))
@@ -79,7 +88,7 @@ export function compilePerception(
       a.scatteredLux + (b.scatteredLux - a.scatteredLux) * f,
     )
   }
-  function interval(end: number, b: Stimulus, depth: number) {
+  function* interval(end: number, b: Stimulus, depth: number): Generator<void> {
     const start = times.at(-1)!
     const mid = start + (end - start) / 2
     if (mid > start && mid < end) {
@@ -88,13 +97,14 @@ export function compilePerception(
       const peak = Math.max(incident(a), incident(m), incident(b))
       const bend = Math.abs(incident(a) - 2 * incident(m) + incident(b))
       if (depth < 7 && bend > 0.005 * Math.max(peak, 1e-12)) {
-        interval(mid, m, depth + 1)
-        interval(end, b, depth + 1)
+        yield* interval(mid, m, depth + 1)
+        yield* interval(end, b, depth + 1)
         return
       }
       append(mid, m)
     }
     append(end, b)
+    yield
   }
   append(startMs, stimulus.at(startMs))
   for (let i = 1; i < points.length; i++) {
@@ -103,7 +113,7 @@ export function compilePerception(
     const count = Math.ceil((hi - lo) / step)
     for (let j = 1; j <= count; j++) {
       const t = j === count ? hi : lo + ((hi - lo) * j) / count
-      interval(t, stimulus.at(t), 0)
+      yield* interval(t, stimulus.at(t), 0)
     }
   }
   const last = times.length - 1
@@ -147,7 +157,7 @@ export function compilePerception(
   }
 
   // Keep exact boundary candidates even if the maximum is discontinuous.
-  function peak(key: (i: number) => number, valueAt: (utcMs: number) => number) {
+  function* peak(key: (i: number) => number, valueAt: (utcMs: number) => number) {
     let index = 0
     for (let i = 1; i < times.length; i++) if (key(i) > key(index)) index = i
     let time = times[index]!,
@@ -170,14 +180,15 @@ export function compilePerception(
       }
       if (a > b) hi = y
       else lo = x
+      yield
     }
     return { time, value }
   }
-  const exposure = peak(
+  const exposure = yield* peak(
     (i) => incident(light[i]!),
     (t) => incident(stimulus.at(t)),
   )
-  const deficit = peak(
+  const deficit = yield* peak(
     (i) => memory[i]!.fastMag + memory[i]!.slowMag,
     (t) => sample(t).deficitMag,
   )

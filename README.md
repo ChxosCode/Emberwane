@@ -38,7 +38,9 @@ Open the local address printed by Vite. The app loads its font, shaders and land
 - Switching tabs or locking the device freezes the sky at the last displayed instant. Returning resumes the previous speed if playback was running. A paused observation stays paused.
 - If you see **Illustrative Milky Way**, open the date panel, choose **Sky conditions** and use **Retry** beside the Milky Way setting. The sky remains usable with an approximate band.
 - If the sky loses its graphics context, wait for the redraw. **Retry** can rebuild the graphics without replacing your open experiment. Reload only if you accept losing this session.
-- Use the retry beside a failed calculation. **Retry sky** keeps the requested UTC. A search retry continues from the interrupted minute. After 30 seconds without progress, a restart option becomes available. There is no automatic timeout.
+- For temporary calculation failures, **Retry sky** keeps the requested UTC. A search retry continues from the interrupted minute. After 30 visible seconds without forward progress, a restart option becomes available. There is no automatic timeout.
+- If an experiment reaches a solver limit, adjust the inputs or choose **Restore previous settings**. For complex erosion, try fewer mass bins or release batches. These settings affect the result, so Emberwane leaves the choice to you.
+- An expensive Recovery edit holds study time and labels the previous readings until the update finishes. The selected observer’s controls show your latest values. Playback resumes if it was running and no other interruption remains.
 - When a changed Thermal model is pending, the label identifies the last applied result. Retry or revert the change before using that result for a dependent action. A replacement physical trial follows the stricter rule in [the inspection guide](docs/inspection.md).
 - For a numeric edit, press Enter or leave the field to apply a valid value. An invalid draft stays visible with its range and last applied value. Escape restores that value.
 
@@ -368,6 +370,7 @@ The offline Perseid commands use Python 3.9+ and its standard library.
 | `npm run bench:materials`     | Compare incoming particles and peak-window reports across the three profiles. Add `-- --seconds=60 --draws=2` for the first Chicago minute.            |
 | `npm run bench:sensitivity`   | Vary density, shape, ablation energy, heating and light conversion on six development meteors.                                                         |
 | `npm run bench:calibration`   | Evaluate the three frozen profiles against two observing nights, including missing samples and repeated material draws.                                |
+| `npm run bench:runtime`       | Measure worker and playback trajectories, message overlap, verification time and reconstruction across repeated visits for both showers.               |
 | `npm run bench:numerical-sky` | Measure cold numerical preparation, sequential playback, exposure, cache size, data volume and exact replay at three sites.                            |
 | `npm run bench:population`    | Compare paired physical properties and reference observer statistics. Add `-- --survey --seconds=5 --seeds=2` for a short multi-site study.            |
 | `npm run bench:flights`       | Benchmark Geminid and Perseid flight retrieval, exposure, cache reuse and seeking.                                                                     |

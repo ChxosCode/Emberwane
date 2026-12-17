@@ -1,7 +1,7 @@
 import type { FragmentSettings } from '../fragmentation/types'
 import { systemTrace } from '../fragmentation/system'
 import type { Entry } from '../arrivals'
-import { resolveMaterial, type MaterialProfileId } from '../materials'
+import { profileKey, resolveMaterial, type MaterialProfileId } from '../materials'
 import { analyzeLight, gmnPhotometry, type LightPoint } from '../photometry'
 import { solveClassicalMotion } from '../physics/solver'
 import { solveThermalMotion } from '../physics/thermalSolver'
@@ -19,6 +19,7 @@ export function solveMotion(
   if (model !== 'classical' && model !== 'thermal') throw new RangeError('Unknown sky solver')
   const material = resolveMaterial(entry, profile, realization)
   const photometry = gmnPhotometry
+  const materialKey = profileKey(material.profileId) + ':' + material.realization
   if (breakup) {
     if (model !== 'thermal') throw new RangeError('Fragmentation requires the thermal model')
     const grouped = systemTrace(
@@ -32,6 +33,7 @@ export function solveMotion(
     return {
       entry,
       model,
+      materialKey,
       photometry,
       knots: grouped.knots,
       layout: grouped.layout,
@@ -56,7 +58,7 @@ export function solveMotion(
 
   if (model === 'thermal') {
     const result = solveThermalMotion(entry, record, material.thermal)
-    return { entry, model, photometry, knots: buffer.slice(0, used), ...result }
+    return { entry, model, materialKey, photometry, knots: buffer.slice(0, used), ...result }
   }
 
   const points: LightPoint[] = []
@@ -80,6 +82,7 @@ export function solveMotion(
   return {
     entry,
     model,
+    materialKey,
     photometry,
     knots: buffer.slice(0, used),
     termination: result.termination,

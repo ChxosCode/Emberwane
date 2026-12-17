@@ -1,36 +1,32 @@
 import { ref, type InjectionKey } from 'vue'
 import { geminidShower, prepareShower, showerKey } from '../simulation/showers'
-import type { Command, Configuration, Job, Reply, Response } from './skyProtocol'
+import {
+  skyStamp,
+  type Command,
+  type Configuration,
+  type ExposurePriority,
+  type Job,
+  type Reply,
+  type Response,
+} from './skyProtocol'
+import {
+  isCalculationFailure,
+  type CalculationFailure,
+  calculationFailure,
+} from './calculationFailure'
+import { validateSkyResponse } from './skyValidation'
 
 interface Request {
   job: Job
+  stamp: string
   complete: (result: Response) => void
-  fail: () => void
+  fail: (issue: CalculationFailure) => void
   progress: ((fraction: number) => void) | undefined
+  restart: (() => void) | undefined
+  last: number
 }
 
-// Check the response envelope before a malformed message can replace a
-// complete page, rank or report with a partial result.
-function matches(job: Job, reply: Response) {
-  if (job.kind === 'report')
-    return (
-      reply.kind === 'report' &&
-      reply.report?.startMs === job.request.startMs &&
-      Array.isArray(reply.report.candidates)
-    )
-  if (job.kind === 'exposure')
-    return (
-      reply.kind === 'exposure' &&
-      reply.window?.startMs === job.startMs &&
-      reply.window.endMs === job.endMs &&
-      Array.isArray(reply.window.ids) &&
-      Array.isArray(reply.window.traces)
-    )
-  return (
-    reply.kind === 'local' &&
-    (reply.entry === null || job.entries.some((entry) => entry.id === reply.entry?.id))
-  )
-}
+export type CancelSkyRequest = (() => void) & { promote?: (priority: ExposurePriority) => void }
 
 // One owner for the life of a Sky Map. The worker is lazy, so empirical
 // playback needs no worker unless a report is requested.
@@ -53,7 +49,12 @@ export function createSkyService() {
     requests.clear()
   }
   function configure(next: Configuration | null) {
-    if (next?.shower) next = { ...next, shower: prepareShower(next.shower) }
+    if (next)
+      next = {
+        ...next,
+        site: { ...next.site },
+        shower: prepareShower(next.shower ?? geminidShower),
+      }
     const a = config?.site,
       b = next?.site
     if (
@@ -90,12 +91,12 @@ export function createSkyService() {
 
   // Dispatch can fail before the caller has installed its cancel function.
   // Detach this batch immediately, then settle each still-live job once.
-  function interrupt() {
+  function interrupt(issue: CalculationFailure = 'interrupted') {
     retire()
     const interrupted = [...requests.values()]
     requests.clear()
     queueMicrotask(() => {
-      for (const current of interrupted) current.fail()
+      for (const current of interrupted) current.fail(issue)
     })
   }
   function start() {
@@ -106,26 +107,55 @@ export function createSkyService() {
     })
     owner = worker
     worker.onmessage = ({ data }: MessageEvent<Reply>) => {
-      if (owner !== worker) return
-      if (!data || !Number.isInteger(data.id)) return interrupt()
+      if (owner !== worker || !config) return
+      if (!data || !Number.isSafeInteger(data.id)) return interrupt('invalid')
       const request = requests.get(data.id)
       if (!request) return
+      // A known job can fail independently. Never let a malformed report
+      // retire a working playback request in the same worker.
+      const reject = (issue: CalculationFailure) => {
+        requests.delete(data.id)
+        if ('progress' in data) {
+          try {
+            worker.postMessage({ cancel: data.id } satisfies Command)
+          } catch {
+            interrupt()
+          }
+        }
+        request.fail(issue)
+      }
+      if (
+        data.stamp !== request.stamp ||
+        Number('progress' in data) + Number('error' in data) + Number('kind' in data) !== 1
+      )
+        return reject('invalid')
       if ('progress' in data) {
         if (!Number.isFinite(data.progress) || data.progress < 0 || data.progress > 1)
-          return interrupt()
-        request.progress?.(data.progress)
+          return reject('invalid')
+        if (data.progress > request.last) {
+          request.last = data.progress
+          request.progress?.(data.progress)
+        }
         return
       }
-      if (!('error' in data) && !matches(request.job, data)) return interrupt()
+      if ('error' in data) return reject(isCalculationFailure(data.issue) ? data.issue : 'invalid')
       requests.delete(data.id)
-      if ('error' in data) request.fail()
-      else request.complete(data)
+      try {
+        validateSkyResponse(config, request.job, data, terrainRevision.value)
+        request.complete(data)
+      } catch (error) {
+        request.fail(calculationFailure(error) === 'resources' ? 'resources' : 'invalid')
+      }
     }
     worker.onerror = worker.onmessageerror = (event: Event) => {
       event?.preventDefault?.()
       if (owner === worker) interrupt()
     }
-    worker.postMessage({ init: config } satisfies Command)
+    worker.postMessage({
+      init: config,
+      generation,
+      revision: terrainRevision.value,
+    } satisfies Command)
     return worker
   }
 
@@ -134,7 +164,11 @@ export function createSkyService() {
   function restart() {
     retire()
     try {
-      for (const [id, { job }] of requests) start().postMessage({ id, job } satisfies Command)
+      for (const [id, request] of requests) {
+        request.last = 0
+        request.restart?.()
+        start().postMessage({ id, job: request.job } satisfies Command)
+      }
     } catch {
       interrupt()
     }
@@ -145,24 +179,40 @@ export function createSkyService() {
     complete: Request['complete'],
     fail: Request['fail'],
     progress?: Request['progress'],
-  ) {
+    onRestart?: Request['restart'],
+  ): CancelSkyRequest {
+    // Preserve the original inputs for a later retry or shared restart.
+    if (job.kind === 'report')
+      job = {
+        kind: 'report',
+        request: {
+          ...job.request,
+          conditions: { ...job.request.conditions },
+          site: { ...job.request.site },
+        },
+      }
+    else if (job.kind === 'local') job = { kind: 'local', entries: [...job.entries] }
+    else job = { ...job, known: [...job.known] }
     const id = ++serial
     const revision = generation
     let canceled = false
     requests.set(id, {
       job,
+      stamp: config ? skyStamp(config, job, generation, terrainRevision.value) : '',
       complete,
       progress,
-      fail: () => {
-        if (!canceled && generation === revision) fail()
+      last: 0,
+      restart: onRestart,
+      fail: (issue) => {
+        if (!canceled && generation === revision) fail(issue)
       },
     })
     try {
       start().postMessage({ id, job } satisfies Command)
     } catch {
-      interrupt()
+      interrupt(owner ? 'interrupted' : 'unavailable')
     }
-    return () => {
+    const cancel: CancelSkyRequest = () => {
       canceled = true
       if (!requests.delete(id)) return
       try {
@@ -171,6 +221,17 @@ export function createSkyService() {
         interrupt()
       }
     }
+    cancel.promote = (priority) => {
+      const active = requests.get(id)
+      if (!active || active.job.kind !== 'exposure' || active.job.priority === priority) return
+      active.job = { ...active.job, priority }
+      try {
+        owner?.postMessage({ promote: id, priority } satisfies Command)
+      } catch {
+        interrupt()
+      }
+    }
+    return cancel
   }
   return {
     configure,

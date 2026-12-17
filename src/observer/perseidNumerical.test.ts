@@ -66,7 +66,7 @@ it('keeps PER worker pages and rankings independent of canceled work and rejects
   expect(finish(fresh(reportJob))).toEqual(first)
   expect(finish(tasks({ kind: 'local', entries: local }))).toEqual({
     kind: 'local',
-    entry: local[0],
+    entryId: local[0]!.id,
   })
 }, 20000)
 

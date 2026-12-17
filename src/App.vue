@@ -95,6 +95,7 @@ const {
   seconds,
   skip,
   preparation,
+  skyFailure,
   skyTiming,
   navigating,
   numerical,
@@ -218,6 +219,7 @@ function currentView() {
   })
   if (!snapshot.value) return rows
   const extras: [string, string][] = [['Center of view', nav.centerRegion]]
+  if (inspection.recoveryMode && recovery.notice) extras.push(['Recovery', recovery.notice])
   if (!inspection.inspecting) {
     const selected = nav.selected
     if (selected)
@@ -1015,12 +1017,7 @@ function startPan() {
       </div>
       <RecoveryInspector
         v-if="
-          RecoveryInspector &&
-          inspection.recoveryMode &&
-          inspection.thermal &&
-          optics &&
-          recovery.history &&
-          terrain
+          RecoveryInspector && inspection.recoveryMode && inspection.thermal && optics && terrain
         "
         :terrain="terrain"
         :inspection="inspection"
@@ -1110,6 +1107,7 @@ function startPan() {
       "
       :model="inspection.skyModel"
       :preparation="preparation"
+      :issue="skyFailure"
       :timing="skyTiming"
       :navigating="navigating"
       :hidden="hidden"

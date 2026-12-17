@@ -1,5 +1,5 @@
 import type { FragmentSettings } from '../fragmentation/types'
-import { systemTrace } from '../fragmentation/system'
+import { fragmentStride, systemTrace } from '../fragmentation/system'
 import type { Entry } from '../arrivals'
 import { resolveMaterial, type MaterialProfileId } from '../materials'
 import {
@@ -36,21 +36,23 @@ export interface TraceOptions {
   readonly surfaceMassFraction?: number
 }
 
-/** Worker-side only. Retain no complete state objects after the solve. */
-export function solveTrace(
+/** Resolve the same physical contract on either side of the worker.
+ * Material draws always use the original particle, before any trial edits. */
+export function resolveTraceInputs(
   source: Entry,
   model: Trace['model'],
   experiment?: Experiment,
   options: TraceOptions = {},
-): Trace {
+) {
   if ((model === 'experiment') !== (experiment !== undefined))
     throw new RangeError('Expected parameters only for a trial')
   // Resolve from the original particle, independently of edits to mass and speed.
   const assigned = resolveMaterial(source, options.profile, options.realization)
   const entry = experiment ? trial(source, experiment) : source
   const surfaceMassFraction = options.surfaceMassFraction ?? 1
-  const stride =
-    model === 'classical'
+  const stride = options.breakup
+    ? fragmentStride
+    : model === 'classical'
       ? field.temperatureK
       : field.coreTemperatureK + Number(surfaceMassFraction < 1)
   const material = experiment
@@ -65,6 +67,22 @@ export function solveTrace(
     : options.camo
       ? camoPhotometry
       : gmnPhotometry
+  return { assigned, entry, surfaceMassFraction, stride, material, photometry }
+}
+
+/** Worker-side only. Retain no complete state objects after the solve. */
+export function solveTrace(
+  source: Entry,
+  model: Trace['model'],
+  experiment?: Experiment,
+  options: TraceOptions = {},
+): Trace {
+  const { assigned, entry, surfaceMassFraction, stride, material, photometry } = resolveTraceInputs(
+    source,
+    model,
+    experiment,
+    options,
+  )
   if (options.breakup) {
     if (
       model === 'classical' ||

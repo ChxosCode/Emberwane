@@ -1,7 +1,16 @@
 import { observeAt } from '../astronomy/observation'
-import { environment } from '../simulation/visibility/environment'
+import { environment, type Environment } from '../simulation/visibility/environment'
+import type { FlightObserver } from '../simulation/flights/observer'
 import { fastScatter, sampleFlash, type SurfaceBeam } from '../simulation/illumination'
-import { readStar, starDirection, type PerceptionState } from '../simulation/perception'
+import {
+  readStar,
+  starDirection,
+  type PerceptionState,
+  type PerceptionHistory,
+  type PerceptionSettings,
+  type Star,
+  type StarTarget,
+} from '../simulation/perception'
 import { terrainBlocks, type Terrain } from './terrain'
 import type { Recovery } from './useRecovery'
 import type { FlightInspection } from './useFlightInspection'
@@ -48,7 +57,19 @@ export function eyeValues(metric: Exclude<EyeMetric, 'margin'>, v: PerceptionSta
 
 // Single-target graph. Compute the sky at the displayed second, independent
 // of pan and zoom. Avoid catalog-wide queries for each point of the chart.
-function marginSampler(ui: FlightInspection, study: Recovery, terrain: Terrain) {
+type PlotFlight = Pick<FlightInspection, 'start' | 'stop' | 'thermal' | 'shower'> & {
+  appearance: Pick<FlightInspection['appearance'], 'illumination'>
+}
+interface PlotStudy {
+  history: PerceptionHistory | null
+  observer: FlightObserver | null
+  configured: PerceptionSettings
+  environment: Environment | null
+  star: Star | null
+  target: StarTarget
+}
+type Blocked = (d: Parameters<typeof terrainBlocks>[1]) => boolean
+function marginSampler(ui: PlotFlight, study: PlotStudy, blocked: Blocked) {
   const observer = study.observer!,
     solution = ui.thermal!,
     setting = study.configured
@@ -58,7 +79,6 @@ function marginSampler(ui: FlightInspection, study: Recovery, terrain: Terrain) 
     { site } = peak.sky
   const star = study.star,
     target = study.target
-  const blocked = (d: Parameters<typeof terrainBlocks>[1]) => terrainBlocks(terrain, d)
   let tick = -Infinity,
     env = peak
   return (v: PerceptionState) => {
@@ -99,9 +119,21 @@ function marginSampler(ui: FlightInspection, study: Recovery, terrain: Terrain) 
 }
 
 export function recoveryChart(
-  ui: FlightInspection,
-  study: Recovery,
+  ui: PlotFlight,
+  study: PlotStudy,
   terrain: Terrain,
+  metric: EyeMetric,
+) {
+  const task = recoveryChartSteps(ui, study, (d) => terrainBlocks(terrain, d), metric)
+  let step = task.next()
+  while (!step.done) step = task.next()
+  return step.value
+}
+
+export function* recoveryChartSteps(
+  ui: PlotFlight,
+  study: PlotStudy,
+  blocked: Blocked,
   metric: EyeMetric,
 ) {
   const history = study.history!
@@ -111,7 +143,7 @@ export function recoveryChart(
   // Reuse this exact sampler for the chart's cursor, including terrain masking.
   const valuesAt =
     metric === 'margin'
-      ? marginSampler(ui, study, terrain)
+      ? marginSampler(ui, study, blocked)
       : (v: PerceptionState) => eyeValues(metric, v)
   // Preserve narrow peaks and discontinuities even on a several-minute axis.
   const times = new Set([
@@ -132,13 +164,15 @@ export function recoveryChart(
   times.add(history.endMs)
   if (history.recoveredMs) times.add(history.recoveredMs)
   for (let i = 0; i <= 240; i++) times.add(history.endMs + (hi - history.endMs) * (i / 240) ** 2)
-  const values = Array.from(times)
+  const ordered = Array.from(times)
     .filter((t) => t >= lo && t <= hi)
     .sort((a, b) => a - b)
-    .map((t) => {
-      const v = history.sample(t)
-      return { x: (t - lo) / span, y: valuesAt(v) }
-    })
+  const values: { x: number; y: number[] }[] = []
+  for (const t of ordered) {
+    const v = history.sample(t)
+    values.push({ x: (t - lo) / span, y: valuesAt(v) })
+    if (metric === 'margin') yield
+  }
   const range = values.flatMap((p) => p.y)
   let min = metric === 'limit' ? Infinity : 0,
     max = metric === 'limit' ? -Infinity : 0
@@ -172,7 +206,7 @@ export function recoveryChart(
  * each stellar snapshot so a step at a UTC second isn't smoothed away. */
 export function targetCrossing(ui: FlightInspection, study: Recovery, terrain: Terrain) {
   const history = study.history!
-  const read = marginSampler(ui, study, terrain)
+  const read = marginSampler(ui, study, (d) => terrainBlocks(terrain, d))
   const at = (ms: number) => read(history.sample(ms))[0]
   const start = history.endMs + 0.001,
     stop = history.endMs + 600_000

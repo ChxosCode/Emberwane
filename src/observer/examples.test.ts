@@ -64,7 +64,14 @@ class Worker {
           ? { serial, error: 'Failed test job' }
           : {
               serial,
-              trace: solveTrace(entry, model, experiment, { profile, ...(breakup && { breakup }) }),
+              profile,
+              showerKey: job.showerKey,
+              trace: solveTrace(entry, model, experiment, {
+                profile,
+                camo: job.camo,
+                surfaceMassFraction: job.shell ? 0.25 : 1,
+                ...(breakup && { breakup }),
+              }),
             }
         this.onmessage?.({ data })
       },

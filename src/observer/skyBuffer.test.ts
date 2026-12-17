@@ -1,3 +1,4 @@
+import { skyStamp } from './skyProtocol'
 import { it, expect, vi, afterEach } from 'vitest'
 import { createSkyBuffer } from './skyBuffer'
 import { createSkyService, type SkyService } from './skyService'
@@ -56,7 +57,7 @@ it.each(['empirical', 'thermal'] as const)(
   },
 )
 
-function setup() {
+function setup(limit?: number) {
   const calls: {
     start: number
     send: (response: Response) => void
@@ -66,12 +67,18 @@ function setup() {
   const request: SkyService['request'] = (job, send, fail) => {
     if (job.kind !== 'exposure') throw new Error()
     const cancel = vi.fn()
-    calls.push({ start: job.startMs, send, fail, cancel })
+    calls.push({ start: job.startMs, send, fail: () => fail('interrupted'), cancel })
     return cancel
   }
   function complete(index: number) {
     const call = calls.at(-1)!
-    const trace = samples[index]!
+    // Budget-only fixtures need a distinct trace overlapping each requested
+    // second. Preserve the actual timestamp in the direct seek case.
+    const sample = samples[index]!
+    const trace =
+      Math.floor(sample.entry.utcMs / 1000) * 1000 === call.start
+        ? sample
+        : { ...sample, entry: { ...sample.entry, utcMs: call.start } }
     call.send({
       kind: 'exposure',
       window: {
@@ -83,7 +90,11 @@ function setup() {
     })
   }
   const budget = samples[0]!.knots.byteLength + samples[1]!.knots.byteLength + 1
-  return { calls, complete, buffer: createSkyBuffer({ request, generation: 0 }, () => {}, budget) }
+  return {
+    calls,
+    complete,
+    buffer: createSkyBuffer({ request, generation: 0 }, () => {}, limit ?? budget),
+  }
 }
 it('cancels stale windows and distinguishes incomplete, interrupted and ready sky', () => {
   const { buffer, calls, complete } = setup()
@@ -124,6 +135,12 @@ class WorkerStub {
   postMessage(command: Command) {
     this.commands.push(command)
   }
+  stamp(id: number) {
+    const init = this.commands[0]
+    const cmd = this.commands.find((c) => 'id' in c && c.id === id)
+    if (!init || !('init' in init) || !cmd || !('job' in cmd)) throw Error('unknown job')
+    return skyStamp(init.init, cmd.job, init.generation, init.revision)
+  }
   terminate = vi.fn()
 }
 afterEach(() => vi.unstubAllGlobals())
@@ -142,7 +159,7 @@ it('drops cached pages, pending replies and known IDs across calibration and sho
     traces: [samples[0]!],
     ids: [samples[0]!.entry.id],
   }
-  owner.onmessage!({ data: { id: 1, kind: 'exposure', window } })
+  owner.onmessage!({ data: { id: 1, stamp: owner.stamp(1), kind: 'exposure', window } })
   expect(buffer.read(t, 0.2, true)?.[0]?.entry.id).toBe(samples[0]!.entry.id)
   const newCalibration = {
     ...geminidShower,
@@ -157,11 +174,16 @@ it('drops cached pages, pending replies and known IDs across calibration and sho
   expect(next.terminate).toHaveBeenCalledOnce()
   expect(buffer.read(t, 0.2, false)).toBeNull()
   // Even a valid response for the exact same page must stay retired.
-  next.onmessage!({ data: { id: 3, kind: 'exposure', window } })
+  next.onmessage!({ data: { id: 3, stamp: next.stamp(3), kind: 'exposure', window } })
   expect(buffer.read(t, 0.2, false)).toBeNull()
   expect(WorkerStub.latest.commands[0]).toMatchObject({ init: { shower: testShower } })
   WorkerStub.latest.onmessage!({
-    data: { id: 4, kind: 'exposure', window: { ...window, traces: [], ids: [] } },
+    data: {
+      id: 4,
+      stamp: WorkerStub.latest.stamp(4),
+      kind: 'exposure',
+      window: { ...window, traces: [], ids: [] },
+    },
   })
   expect(buffer.read(t, 0.2, false)).toEqual([])
   service.configure({ ...config, shower: testShower, terrain: { ...terrain } })
@@ -233,17 +255,19 @@ it('drops old worker replies and canceled progress across a model switch', () =>
   const progress = vi.fn()
   const abort = service.request(request, receive, fail, progress)
   const old = WorkerStub.latest
-  old.onmessage!({ data: { id: 1, progress: 0.3 } })
+  old.onmessage!({ data: { id: 1, stamp: old.stamp(1), progress: 0.3 } })
   abort()
-  old.onmessage!({ data: { id: 1, progress: 0.9 } })
+  old.onmessage!({ data: { id: 1, stamp: old.stamp(1), progress: 0.9 } })
   expect(progress).toHaveBeenCalledTimes(1)
   service.request(request, receive, fail)
   service.configure({ ...config, model: 'classical' })
   service.request({ kind: 'local', entries }, receive, fail)
-  old.onmessage!({ data: { id: 2, error: 'superseded' } })
+  old.onmessage!({ data: { id: 2, stamp: old.stamp(2), issue: 'superseded', error: 'superseded' } })
   expect(old.terminate).toHaveBeenCalledOnce()
   expect(fail).not.toHaveBeenCalled()
-  WorkerStub.latest.onmessage!({ data: { id: 3, kind: 'local', entry: null } })
+  WorkerStub.latest.onmessage!({
+    data: { id: 3, stamp: WorkerStub.latest.stamp(3), kind: 'local', entryId: null },
+  })
   expect(receive).toHaveBeenCalledOnce()
   service.close()
 })
@@ -259,7 +283,9 @@ it('retires pending exposure and ranking work when only the material changes', (
   service.configure({ ...config, profile: 'mixture' })
   service.request(job, done, failed)
   expect(first.terminate).toHaveBeenCalledOnce()
-  first.onmessage!({ data: { id: 1, kind: 'local', entry: entries[0]! } })
+  first.onmessage!({
+    data: { id: 1, stamp: first.stamp(1), kind: 'local', entryId: entries[0]!.id },
+  })
   expect(done).not.toHaveBeenCalled()
   expect(WorkerStub.latest.commands[0]).toMatchObject({ init: { profile: 'mixture' } })
   service.close()
@@ -273,7 +299,7 @@ it('replaces a pending worker on a structure-only change and rejects an inconsis
   const retired = WorkerStub.latest
   const changed = { ...config, structure: 'mixed' as const }
   service.configure(changed)
-  retired.onmessage!({ data: { id: 1, kind: 'local', entry: null } })
+  retired.onmessage!({ data: { id: 1, stamp: retired.stamp(1), kind: 'local', entryId: null } })
   expect(finish).not.toHaveBeenCalled()
   expect(retired.terminate).toHaveBeenCalledOnce()
   const task = createSkyTasks(changed)({
@@ -306,4 +332,18 @@ it('reuses complete reports, returns cloneable peaks and isolates conditions and
   expect(structuredClone(a)).toEqual(a)
   expect(report(99, 6.5).expected).toBe(a.expected)
   expect(report(1, 3).expected).toBeLessThan(a.expected)
+})
+
+it('evicts oversized history on a paused step to the next cached second', () => {
+  const { buffer, complete, calls } = setup(1)
+  buffer.read(start, 0.2, true)
+  complete(0)
+  buffer.read(start, 0.2, true)
+  complete(1)
+  expect(buffer.stats().windows).toBe(2)
+  buffer.read(start + 1000, 0.2, false)
+  expect(buffer.stats().windows).toBe(1)
+  expect(buffer.stats().bytes).toBe(buffer.stats().workingBytes)
+  expect(calls).toHaveLength(2)
+  buffer.reset()
 })

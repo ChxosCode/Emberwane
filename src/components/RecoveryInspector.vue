@@ -95,6 +95,10 @@ watch(
 )
 </script>
 <template>
+  <div v-if="s.notice" class="recovery-update ui-panel" :role="s.failed ? 'alert' : 'status'">
+    {{ s.notice }}
+    <button v-if="s.failed" class="ui-button" @click="s.retry">Retry recovery</button>
+  </div>
   <div
     v-if="s.state && s.readings"
     ref="root"
@@ -201,7 +205,7 @@ watch(
         <span>{{ s.settings.mode }} · {{ eyeValue(s.state.deficitMag) }} mag loss</span>
         <span>{{ decimal(s.readings.visibleCount) }} stars above limit</span>
       </div>
-      <div v-if="diagnostic" class="notice">Diagnostic · 3× displayed loss</div>
+      <div v-if="diagnostic && !s.notice" class="notice">Diagnostic · 3× displayed loss</div>
       <div class="view-tools" :inert="editing">
         <div class="summary" v-if="target">
           <span class="id"
@@ -256,6 +260,22 @@ watch(
   </div>
 </template>
 <style scoped>
+.recovery-update {
+  position: absolute;
+  top: calc(var(--top) + var(--icon-size) + var(--space-3));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92vw;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--size-note);
+  color: var(--action-hover);
+  z-index: 3;
+  pointer-events: none;
+}
+.recovery-update button {
+  pointer-events: auto;
+}
 .panel-close {
   margin-left: auto;
   display: flex;

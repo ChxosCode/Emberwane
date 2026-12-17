@@ -1,4 +1,5 @@
 import { standard1976 } from '../atmosphere'
+import { SolverLimitError } from '../physics/solverLimit'
 import { opticalSample, type Photometry } from '../photometry'
 import type { entryPath } from '../physics/path'
 import { propagate, referenceLimits, type Termination } from '../physics/propagate'
@@ -134,7 +135,7 @@ export function thermalSegment(
         if (current <= elapsedS) throw new RangeError('Fragment interval underflow')
         elapsedS = current
         if (++work.steps > MAX_STEPS)
-          throw new RangeError('Fragment calculation exceeded its step budget')
+          throw new SolverLimitError('step-limit', 'Fragment calculation exceeded its step budget')
         record()
       },
       trigger ? { crossed: (_, next) => trigger(next), snap: (p) => p, halt: true } : undefined,

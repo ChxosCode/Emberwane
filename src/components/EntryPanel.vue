@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useShower } from '../observer/shower'
+import { solverLimit } from '../observer/calculationFailure'
 import PanelClose from './PanelClose.vue'
 import { decimal, significant, standalone } from '../observer/measurements'
 import {
@@ -243,7 +244,7 @@ const choices = computed(() =>
 )
 const service = inject(skyServiceKey)!
 const localBest = shallowRef<Entry | null>(null)
-const ranking = ref<'working' | 'failed' | 'done' | 'canceled'>('done')
+const ranking = ref<'working' | 'failed' | 'done' | 'canceled' | 'limited'>('done')
 const rankTiming = useCalculationTiming()
 const rankPhase = rankTiming.phase
 const rankRevision = ref(0)
@@ -257,7 +258,7 @@ function stopRanking() {
 function rankAgain() {
   if (ranking.value !== 'canceled') {
     cancelRanking?.()
-    service.restart()
+    if (rankStalled.value) service.restart()
   }
   rankRevision.value++
 }
@@ -291,14 +292,16 @@ watch(
       { kind: 'local', entries },
       (data) => {
         rankTiming.end()
-        if (data.kind === 'local') localBest.value = data.entry
+        if (data.kind === 'local')
+          localBest.value = entries.find((e) => e.id === data.entryId) ?? null
         ranking.value = 'done'
       },
-      () => {
+      (issue) => {
         rankTiming.end()
-        ranking.value = 'failed'
+        ranking.value = solverLimit(issue) ? 'limited' : 'failed'
       },
       rankTiming.progress,
+      rankTiming.begin,
     )
     onCleanup(() => {
       cancelRanking?.()
@@ -632,7 +635,7 @@ function inspectNearest(event: MouseEvent) {
           <button
             v-if="
               inspection.flightsEnabled &&
-              (brightest || ranking !== 'done') &&
+              (brightest || (ranking !== 'done' && ranking !== 'limited')) &&
               (!fast || inspection.skyModel === 'empirical')
             "
             :disabled="ranking === 'working' && !rankStalled"
@@ -666,7 +669,11 @@ function inspectNearest(event: MouseEvent) {
           }}
         </p>
         <p v-if="!count" class="search-message">{{ searchAdvice }}</p>
-        <p v-if="ranking === 'failed'" class="search-message" role="status">
+        <p v-if="ranking === 'limited'" class="search-message" role="status">
+          A flight reached its calculation limit. Inspect individual crossings or change the sky
+          model.
+        </p>
+        <p v-else-if="ranking === 'failed'" class="search-message" role="status">
           Could not rank local entries. You can still inspect individual crossings.
         </p>
         <p v-else-if="rankStalled || rankPhase === 'slow'" class="search-message">

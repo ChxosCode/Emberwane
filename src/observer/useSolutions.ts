@@ -6,6 +6,19 @@ import type { FragmentSettings } from '../simulation/fragmentation/types'
 import { STRUCTURE_VERSION } from '../simulation/fragmentation/settings'
 import type { SkyModel } from './skyReport'
 import { useCalculationTiming } from './calculationTiming'
+import {
+  decodeFlight,
+  describeFailure,
+  type Calculation,
+  type CalculationResult,
+  type Numerical,
+} from './flightCalculation'
+import {
+  calculationFailure,
+  isCalculationFailure,
+  solverLimit,
+  type CalculationFailure,
+} from './calculationFailure'
 import type { Entry } from '../simulation/arrivals'
 import {
   assertEntryShower,
@@ -17,15 +30,12 @@ import {
 } from '../simulation/showers'
 import {
   empiricalSolution,
-  numericalSolution,
-  traceBytes,
   type Experiment,
   type Model,
-  type Trace,
   type FlightSolution,
 } from '../simulation/solutions'
 
-export type Numerical = Exclude<Model, 'empirical'>
+export type { Calculation, CalculationResult, Numerical } from './flightCalculation'
 type ThermalOptions = Readonly<Pick<Calculation, 'camo' | 'shell'>>
 export function thermalLabel(options: ThermalOptions) {
   return (options.camo ? 'CAMO' : 'GMN') + ' · ' + (options.shell ? 'two-zone' : 'uniform')
@@ -46,19 +56,6 @@ export interface SolutionRestore {
     readonly trial: TrialInputs | null
   }
 }
-export interface Calculation {
-  serial: number
-  showerKey: string
-  entry: Entry
-  model: Numerical
-  profile: MaterialProfileId
-  experiment?: Experiment
-  breakup?: FragmentSettings
-  camo: boolean
-  shell: boolean
-}
-export type CalculationResult = { serial: number } & ({ trace: Trace } | { error: string })
-
 export function initialExperiment(
   entry: Entry,
   profile: MaterialProfileId = 'reference',
@@ -85,7 +82,19 @@ export function useSolutions(
   const activationRevision = ref(0)
   const active = computed(() => solutions.value.find((s) => s.model === current.value) ?? null)
   const pending = shallowRef<Numerical[]>([])
-  const errors = shallowRef<Partial<Record<Numerical, string | undefined>>>({})
+  type Failure = { issue: CalculationFailure; message: string }
+  const failures = shallowRef<Partial<Record<Numerical, Failure | undefined>>>({})
+  function setFailure(model: Numerical, failure?: Failure) {
+    failures.value = { ...failures.value, [model]: failure }
+  }
+  const errors = computed(() => ({
+    thermal: failures.value.thermal?.message,
+    classical: failures.value.classical?.message,
+    experiment: failures.value.experiment?.message,
+  }))
+  function atSolverLimit(model: Numerical) {
+    return solverLimit(failures.value[model]?.issue)
+  }
   const skyBreakup = shallowRef<FragmentSettings | null>(null)
   const trialBreakup = shallowRef<FragmentSettings | null>(null)
   const originalTrial = shallowRef<Experiment | null>(null)
@@ -151,7 +160,7 @@ export function useSolutions(
   const key = (job: Calculation) =>
     [
       job.showerKey,
-      job.entry.id,
+      JSON.stringify(job.entry),
       profileKey(job.profile),
       job.model,
       job.camo,
@@ -181,38 +190,21 @@ export function useSolutions(
       queue.get(job.model) === job
     ) {
       queue.delete(job.model)
-      if ('error' in reply && typeof reply.error === 'string' && reply.error.trim()) {
-        errors.value = { ...errors.value, [job.model]: reply.error }
+      if (
+        'error' in reply &&
+        !('trace' in reply) &&
+        typeof reply.error === 'string' &&
+        reply.error.trim() &&
+        (reply.issue === undefined || isCalculationFailure(reply.issue))
+      ) {
+        const issue = reply.issue ?? 'interrupted'
+        setFailure(job.model, { issue, message: describeFailure(job, issue, reply.error) })
       } else {
         try {
-          if (!('trace' in reply)) throw new Error('Invalid calculation response')
-          const trace = reply.trace
-          if (
-            trace.entry.id !== job.entry.id ||
-            trace.entry.showerId !== job.entry.showerId ||
-            trace.entry.showerVersion !== job.entry.showerVersion ||
-            trace.entry.populationId !== job.entry.populationId ||
-            trace.model !== job.model ||
-            !(trace.knots instanceof Float64Array) ||
-            !trace.knots.length ||
-            !Number.isInteger(trace.stride) ||
-            trace.stride <= 0 ||
-            trace.knots.length % trace.stride
-          )
-            throw new Error('Unexpected trajectory')
-          if (trace.termination === 'time-limit' || trace.termination === 'step-limit') {
-            const limit = trace.termination === 'time-limit' ? 'time' : 'step'
-            errors.value = {
-              ...errors.value,
-              [job.model]: 'Incomplete flight. The solver reached its ' + limit + ' limit.',
-            }
-            return pump()
-          }
-          const solution = numericalSolution(reply.trace)
+          const { solution, bytes: size } = decodeFlight(job, reply)
           if (job.experiment) {
             lastSuccessful.value = { experiment: job.experiment, breakup: job.breakup ?? null }
           } else {
-            const size = traceBytes(reply.trace)
             cache.set(key(job), { solution, bytes: size })
             bytes += size
             while (cache.size > 16 || bytes > 16 * 1024 * 1024) {
@@ -222,9 +214,11 @@ export function useSolutions(
             }
           }
           install(solution, job)
-        } catch {
-          retire()
-          errors.value = { ...errors.value, [job.model]: 'Could not read the calculated flight.' }
+        } catch (error) {
+          const cause = calculationFailure(error)
+          const issue = solverLimit(cause) || cause === 'resources' ? cause : 'invalid'
+          if (issue === 'invalid') retire()
+          setFailure(job.model, { issue, message: describeFailure(job, issue) })
         }
       }
     }
@@ -236,9 +230,9 @@ export function useSolutions(
     timing.end()
     calculationModel.value = null
   }
-  function failWorker(error: string) {
+  function failWorker(issue: CalculationFailure) {
     retire()
-    if (running) finish({ serial: running.serial, error })
+    if (running) finish({ serial: running.serial, issue, error: describeFailure(running, issue) })
   }
   function abandon(model: Numerical) {
     queue.delete(model)
@@ -250,7 +244,7 @@ export function useSolutions(
   function restartCalculation() {
     if (!running) return
     const latest = queue.get(running.model)
-    if (latest) queue.set(latest.model, { ...latest, serial: ++serial })
+    if (latest) queue.set(latest.model, Object.freeze({ ...latest, serial: ++serial }))
     retire()
     running = null
     pump()
@@ -259,7 +253,7 @@ export function useSolutions(
     if (!running) return
     const model = running.model
     abandon(model)
-    errors.value = { ...errors.value, [model]: 'Calculation canceled.' }
+    setFailure(model, { issue: 'canceled', message: 'Calculation canceled.' })
     pump()
   }
   function revertThermal() {
@@ -269,12 +263,22 @@ export function useSolutions(
     camo.value = last.camo
     shell.value = last.shell
     if (!appliedThermal.value) return request('thermal')
-    errors.value = { ...errors.value, thermal: undefined }
+    setFailure('thermal')
     pump()
   }
   function pump() {
     pending.value = [...queue.keys()]
-    if (running) return
+    if (running) {
+      // Let a rapid edit burst coalesce before interrupting the original
+      // solve. Preserve other queued comparisons and any manual selection.
+      if (
+        queue.get(running.model) === running ||
+        (running.model === 'experiment' && debounce !== undefined)
+      )
+        return
+      retire()
+      running = null
+    }
     const next = queue.values().next().value
     if (!next || (next.model === 'experiment' && debounce !== undefined)) return
     running = next
@@ -286,46 +290,60 @@ export function useSolutions(
         const owner = worker
         worker.onmessage = ({ data }: MessageEvent<CalculationResult>) => {
           if (worker !== owner) return
-          if (!data || !Number.isSafeInteger(data.serial))
-            failWorker('Could not read the calculated flight.')
+          if (!running) return
+          if (
+            !data ||
+            !Number.isSafeInteger(data.serial) ||
+            data.serial < 1 ||
+            data.serial > running.serial
+          )
+            failWorker('invalid')
           else finish(data)
         }
         const failed = (event: Event) => {
           event?.preventDefault()
-          if (worker === owner) failWorker('Could not run the physics worker.')
+          if (worker === owner) failWorker('interrupted')
         }
         worker.onerror = worker.onmessageerror = failed
       }
       worker.postMessage(next)
-    } catch {
+    } catch (error) {
       // Worker creation and structured cloning can fail synchronously.
-      failWorker('Could not run the physics worker.')
+      failWorker(
+        calculationFailure(error) === 'resources'
+          ? 'resources'
+          : worker
+            ? 'interrupted'
+            : 'unavailable',
+      )
     }
   }
   function request(model: Numerical, intent: 'edit' | 'restore' = 'edit') {
     if (!entry || !supported(model)) return
     // The worker solves a single trajectory. Only resolved physical inputs
     // and their revision cross the boundary, never the full shower catalog.
-    const job: Calculation = {
+    const experiment = model === 'experiment' ? trial.value : null
+    if (model === 'experiment' && !experiment) return
+    const breakup =
+      model === 'experiment' ? trialBreakup.value : model === 'thermal' ? skyBreakup.value : null
+    const job: Calculation = Object.freeze({
       entry,
+      ...(experiment ? { experiment } : {}),
+      ...(breakup ? { breakup } : {}),
       showerKey: revision.value,
       model,
       serial: ++serial,
       profile,
       camo: model === 'thermal' && camo.value,
       shell: model === 'thermal' && shell.value,
-    }
+    })
     if (model === 'experiment') {
-      if (!trial.value) return
-      job.experiment = trial.value
-      if (trialBreakup.value) job.breakup = trialBreakup.value
       selectTrial = intent === 'edit'
       if (solutions.value.some((s) => s.model === 'experiment'))
         solutions.value = solutions.value.filter((s) => s.model !== 'experiment')
     }
-    if (model === 'thermal' && skyBreakup.value) job.breakup = skyBreakup.value
     const cached = model === 'experiment' ? undefined : cache.get(key(job))
-    errors.value = { ...errors.value, [model]: undefined }
+    setFailure(model)
     if (cached) {
       abandon(model)
       install(cached.solution, job)
@@ -356,7 +374,7 @@ export function useSolutions(
     trial.value = null
     skyBreakup.value = null
     trialBreakup.value = null
-    errors.value = {}
+    failures.value = {}
     camo.value = shell.value = false
     appliedThermal.value = null
     lastThermal.value = null
@@ -379,7 +397,7 @@ export function useSolutions(
     clear()
     profile = materialProfile ?? resolveDefaults(shower.value, selected.populationId).profile
     skyBreakup.value = breakup ? Object.freeze({ ...breakup }) : null
-    entry = toRaw(selected)
+    entry = structuredClone(toRaw(selected))
     if (supported('thermal')) {
       originalTrial.value = Object.freeze(initialExperiment(entry, profile))
       outsideTrialRange.value = !supportsExperiment(originalTrial.value)
@@ -454,7 +472,7 @@ export function useSolutions(
     trialBreakup.value = null
     if (current.value === 'experiment') current.value = 'thermal'
     solutions.value = solutions.value.filter((s) => s.model !== 'experiment')
-    errors.value = { ...errors.value, experiment: undefined }
+    setFailure('experiment')
     pump()
   }
   function resetTrial() {
@@ -475,6 +493,7 @@ export function useSolutions(
     active,
     pending,
     errors,
+    atSolverLimit,
     appliedThermal,
     successfulInputs,
     canRevertThermal,

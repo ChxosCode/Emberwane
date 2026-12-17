@@ -374,7 +374,15 @@ function showHistoryTab() {
         <p v-if="!editing && ui.current !== 'experiment'" class="status error" role="status">
           {{ status }}
         </p>
-        <button class="wide" :disabled="!!drafts.size" @click="ui.retryTrial">Retry</button>
+        <button
+          v-if="!ui.atSolverLimit('experiment')"
+          class="wide"
+          :disabled="!!drafts.size"
+          @click="ui.retryTrial"
+        >
+          Retry
+        </button>
+        <button v-else-if="!editing" class="wide" @click="editing = true">Edit breakup</button>
         <button class="wide" @click="ui.restorePreviousTrial">Restore previous settings</button>
       </template>
       <div class="bottom">

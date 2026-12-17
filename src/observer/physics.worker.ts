@@ -1,5 +1,6 @@
+import { calculationFailure } from './calculationFailure'
 import { solveTrace, traceTransfers } from '../simulation/solutions/trace'
-import type { Calculation, CalculationResult } from './useSolutions'
+import type { Calculation, CalculationResult } from './flightCalculation'
 
 self.onmessage = ({ data }: MessageEvent<Calculation>) => {
   const { serial, entry, model, experiment, camo, shell, profile } = data
@@ -10,10 +11,13 @@ self.onmessage = ({ data }: MessageEvent<Calculation>) => {
       camo,
       surfaceMassFraction: shell ? 0.25 : 1,
     })
-    postMessage({ serial, trace } satisfies CalculationResult, { transfer: traceTransfers(trace) })
+    postMessage({ serial, trace, profile, showerKey: data.showerKey } satisfies CalculationResult, {
+      transfer: traceTransfers(trace),
+    })
   } catch (error) {
     postMessage({
       serial,
+      issue: calculationFailure(error),
       error: error instanceof Error ? error.message : 'Calculation failed',
     } satisfies CalculationResult)
   }

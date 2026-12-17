@@ -81,7 +81,10 @@ async function act(event: MouseEvent, action: () => void) {
           <button v-if="model === 'experiment'" @click="ui.panel = 'experiment'">
             Open experiment
           </button>
-          <button v-else @click="act($event, () => ui.request(model))">
+          <button
+            v-else-if="!ui.atSolverLimit(model)"
+            @click="act($event, () => ui.request(model))"
+          >
             Retry {{ modelLabels[model] }}
           </button>
         </template>

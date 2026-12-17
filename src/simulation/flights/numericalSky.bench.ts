@@ -164,24 +164,44 @@ function report(window: Window) {
     seen = 0,
     expected = 0
   const before = performance.now()
-  prepare(
-    sky.peaks({ startMs: start, endMs: start + 60000, minimumMg }, (motion) => {
-      const second = Math.floor(motion.peakMs / 1000)
-      let env = environments.get(second)
-      if (!env) {
-        env = environmentAtPeak(motion, site, defaultConditions, shower)
-        environments.set(second, env)
-      }
-      const result = assessSolution(motion, observer, env)
-      peaks++
-      if (result.probability > 0) candidates++
-      if (result.seen) seen++
-      expected += result.referenceProbability
-    }),
-  )
+  const job = sky.peaks({ startMs: start, endMs: start + 60000, minimumMg }, (motion) => {
+    const second = Math.floor(motion.peakMs / 1000)
+    let env = environments.get(second)
+    if (!env) {
+      env = environmentAtPeak(motion, site, defaultConditions, shower)
+      environments.set(second, env)
+    }
+    const result = assessSolution(motion, observer, env)
+    peaks++
+    if (result.probability > 0) candidates++
+    if (result.seen) seen++
+    expected += result.referenceProbability
+  })
+  // Mirror the visibility worker's cooperative 14 ms turns. Measure CPU work
+  // between yields, excluding the event loop and message delivery.
+  let firstSlice = 0,
+    longestSlice = 0,
+    longestStep = 0,
+    sliceStart = before,
+    last = before
+  for (;;) {
+    const { done } = job.next()
+    const now = performance.now()
+    longestStep = Math.max(longestStep, now - last)
+    last = now
+    if (done || now - sliceStart >= 14) {
+      firstSlice ||= now - sliceStart
+      longestSlice = Math.max(longestSlice, now - sliceStart)
+      sliceStart = now
+    }
+    if (done) break
+  }
   return {
     site: label,
-    ms: (performance.now() - before).toFixed(1),
+    ms: (last - before).toFixed(1),
+    'First slice ms': firstSlice.toFixed(1),
+    'Max slice ms': longestSlice.toFixed(1),
+    'Max step ms': longestStep.toFixed(1),
     peaks,
     candidates,
     expected: expected.toFixed(4),

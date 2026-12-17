@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { solverLimit, type CalculationFailure } from '../observer/calculationFailure'
 import type { SkyModel } from '../observer/skyReport'
 import type { CalculationPhase } from '../observer/calculationTiming'
 
 const props = defineProps<{
   model: SkyModel
+  issue: CalculationFailure | null
   preparation: 'ready' | 'waiting' | 'failed'
   timing: CalculationPhase
   navigating: boolean
@@ -20,6 +22,16 @@ const interrupted = computed(
     props.preparation === 'failed' ||
     (props.preparation === 'waiting' && props.timing === 'stalled'),
 )
+const reason = computed(() => {
+  if (props.preparation !== 'failed') return 'No sky calculation progress for 30 seconds.'
+  if (props.issue && solverLimit(props.issue))
+    return 'A flight reached its calculation limit. Try a different sky model or breakup setting.'
+  if (props.issue === 'resources')
+    return 'Insufficient memory for this interval. Close other tabs and retry.'
+  if (props.issue === 'invalid') return 'Could not verify this interval.'
+  if (props.issue === 'unavailable') return 'The sky worker could not start.'
+  return 'Sky calculation interrupted.'
+})
 const waiting = computed(
   () =>
     props.preparation === 'waiting' &&
@@ -34,15 +46,13 @@ const waiting = computed(
     :class="{ interrupted, inspecting }"
   >
     <template v-if="interrupted">
-      <span role="alert"
-        >{{
-          preparation === 'failed'
-            ? 'Sky calculation interrupted.'
-            : 'No sky calculation progress for 30 seconds.'
-        }}
-        Time is held.</span
+      <span role="alert">{{ reason }} Time is held.</span>
+      <button
+        v-if="!issue || !solverLimit(issue)"
+        type="button"
+        class="ui-button"
+        @click="emit('retry')"
       >
-      <button type="button" class="ui-button" @click="emit('retry')">
         {{ preparation === 'failed' ? 'Retry sky' : 'Restart sky' }}
       </button>
     </template>

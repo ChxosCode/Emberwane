@@ -109,9 +109,10 @@ export type MotionTrace = Pick<
   readonly layout?: FragmentLayout
   readonly model: 'classical' | 'thermal'
   readonly terminalMassKg: number
+  readonly materialKey: string
 }
 
-export type MotionSolution = Omit<MotionTrace, 'knots' | 'layout'> & {
+export type MotionSolution = Omit<MotionTrace, 'knots' | 'layout' | 'materialKey'> & {
   readonly system?: FlightSystem
 } & Pick<
     FlightSolution,
