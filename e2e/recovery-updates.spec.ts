@@ -69,5 +69,16 @@ test('a complex erosion trial holds the study while gaze edits settle and reopen
   await expect(gaze).toHaveValue('17', { timeout: 15000 })
   await expect(button('Play recovery')).toBeVisible()
   await expect(page.getByLabel('Recovery graph')).toHaveValue('margin')
+  // A multi-slice observer switch must keep an open readings popover and
+  // its cursor alive even while the old observer's data is unavailable.
+  const readings = page.getByRole('region', { name: 'Chart readings', exact: true })
+  const age = await page.getByTestId('recovery-age').innerText()
+  await button('Chart readings').click()
+  await expect(readings).toContainText('Observer A')
+  await page.keyboard.press('b')
+  await expect(button('Observer B')).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 })
+  await expect(readings).toContainText('Observer B')
+  await expect(readings).toContainText(age)
+  await expect(readings).toContainText('Effective')
   expect(await page.pageErrors()).toEqual([])
 })

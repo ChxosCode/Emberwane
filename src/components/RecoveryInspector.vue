@@ -62,7 +62,6 @@ usePanelFocus(
   'Observer settings',
 )
 const target = computed(() => s.readings?.target)
-const history = computed(() => s.history!)
 const diagnostic = computed(() => s.settings.mode === 'diagnostic')
 const customOpacity = computed(() => {
   const t = target.value
@@ -76,7 +75,7 @@ function close() {
   else open.value = false
 }
 function jump(ms: number, play = false) {
-  if (ms > ui.stop) ui.recoveryWindow = ms <= history.value.endMs + 60000 ? 60 : 600
+  if (ms > ui.stop) ui.recoveryWindow = ms <= ui.thermal!.endMs + 60000 ? 60 : 600
   emit('seek', ms, play)
 }
 function mark() {
@@ -100,14 +99,13 @@ watch(
     <button v-if="s.failed" class="ui-button" @click="s.retry">Retry recovery</button>
   </div>
   <div
-    v-if="s.state && s.readings"
     ref="root"
     :class="layout"
     class="recovery ui-study ui-controls"
     :style="{ '--deck': deckHeight + 'px' }"
   >
     <svg
-      v-if="s.showGaze && s.ring"
+      v-if="s.state && s.showGaze && s.ring"
       class="gaze-ring"
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
@@ -122,7 +120,7 @@ watch(
       />
     </svg>
     <div
-      v-if="s.showGaze && s.gazePoint"
+      v-if="s.state && s.showGaze && s.gazePoint"
       class="reticle"
       :style="{ left: s.gazePoint.x + '%', top: s.gazePoint.y + '%' }"
       aria-label="Fixed gaze direction"
@@ -146,7 +144,7 @@ watch(
         }}</span>
       </div>
     </div>
-    <div class="sky">
+    <div v-if="s.state && s.readings" class="sky">
       <button
         v-if="!open && !context"
         class="reveal ui-panel"

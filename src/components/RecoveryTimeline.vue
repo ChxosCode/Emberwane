@@ -32,15 +32,20 @@ const rate = defineModel<number>('rate', { required: true })
 const playing = defineModel<boolean>('playing', { required: true })
 const metric = defineModel<EyeMetric>('metric', { required: true })
 
-const hist = computed(() => eye.history!)
+// The flight clock survives an observer switch. Keep the timeline and native
+// readings popover mounted while the replacement history is being prepared.
+const flightEnd = computed(() => ui.thermal!.endMs)
 const span = computed(() => ui.stop - ui.start)
-const age = computed(() => ui.utcMs - hist.value.endMs)
-const graph = computed(() =>
-  metric.value === 'margin' ? eye.margin : recoveryChart(ui, eye, props.terrain, metric.value),
-)
+const age = computed(() => ui.utcMs - flightEnd.value)
+const graph = computed(() => {
+  if (!eye.history) return null
+  return metric.value === 'margin'
+    ? eye.margin
+    : recoveryChart(ui, eye, props.terrain, metric.value)
+})
 const readingsId = useId()
 const current = computed(() =>
-  graph.value ? recoveryReadings(metric.value, graph.value.valuesAt(eye.state!)) : [],
+  graph.value && eye.state ? recoveryReadings(metric.value, graph.value.valuesAt(eye.state)) : [],
 )
 const heading = computed(() => {
   const target = eye.target.hip === null ? 'Test star' : 'HIP ' + eye.target.hip
@@ -59,15 +64,15 @@ function axisValue(value: number) {
 }
 const labels = computed(() =>
   Array.from({ length: 6 }, (_, i) => {
-    const t = (ui.start + (i * span.value) / 5 - hist.value.endMs) / 1000
+    const t = (ui.start + (i * span.value) / 5 - flightEnd.value) / 1000
     return (t > 0 ? '+' : '') + Number(t.toFixed(ui.recoveryWindow === 2 ? 2 : 1)) + 's'
   }),
 )
 const jumps = computed(() => [
   { label: 'Before', ms: ui.start },
   { label: 'Peak', ms: ui.thermal!.peakMs },
-  { label: 'End', ms: hist.value.endMs },
-  ...[1, 5, 10, 30, 60].map((t) => ({ label: '+' + t + 's', ms: hist.value.endMs + t * 1000 })),
+  { label: 'End', ms: flightEnd.value },
+  ...[1, 5, 10, 30, 60].map((t) => ({ label: '+' + t + 's', ms: flightEnd.value + t * 1000 })),
 ])
 function setRange(seconds: RecoveryWindow) {
   ui.recoveryWindow = seconds
@@ -78,7 +83,7 @@ function scrub(e: Event) {
 }
 </script>
 <template>
-  <section class="eye-deck ui-deck" aria-label="Recovery timeline">
+  <section class="eye-deck ui-deck" aria-label="Recovery timeline" :aria-busy="eye.updating">
     <div class="row chart-tools">
       <select v-model="metric" aria-label="Recovery graph">
         <option v-for="([name, unit], key) in eyeMetrics" :key="key" :value="key">
@@ -151,8 +156,8 @@ function scrub(e: Event) {
             vector-effect="non-scaling-stroke"
           />
           <line
-            :x1="(1000 * (hist.endMs - ui.start)) / span"
-            :x2="(1000 * (hist.endMs - ui.start)) / span"
+            :x1="(1000 * (flightEnd - ui.start)) / span"
+            :x2="(1000 * (flightEnd - ui.start)) / span"
             y1="0"
             y2="100"
             stroke="#ffb568ad"
