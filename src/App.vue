@@ -104,8 +104,13 @@ const {
   graphics,
   graphicsPhase,
   galaxyFallback,
+  galaxyStatus,
   retryGraphics,
-  readTerrain,
+  prepareTerrain,
+  terrainStatus,
+  terrainPhase,
+  retryTerrain,
+  cancelTerrain,
   holdWorkspace,
   holdSettings,
   observationSetup,
@@ -155,6 +160,7 @@ const {
   toggleTrain,
   beginTrain,
   leaveTrain,
+  cancelStudyLaunch,
   frameFlight,
   centerMeteor,
   exitFlight,
@@ -167,32 +173,16 @@ const {
   TrainInspector,
   RecoveryInspector,
   pending: loadingWorkspace,
-  failed: workspaceFailed,
   phase: workspacePhase,
   retry: retryWorkspace,
-} = useWorkspaceModules(inspection, holdWorkspace)
+} = useWorkspaceModules(inspection, holdWorkspace, () => exampleStatus.value === 'loading')
 
 function leaveWorkspace() {
-  if (exampleStatus.value === 'loading') leave()
-  else if (inspection.recoveryMode) leaveRecovery()
-  else if (inspection.trainMode) leaveTrain()
-  else exitFlight('return')
-}
-
-const terrainRetry = ref<(() => void) | null>(null)
-function prepareTerrain(retry: () => void) {
-  try {
-    readTerrain()
-    return true
-  } catch {
-    terrainRetry.value = retry
-    return false
-  }
-}
-function retryTerrain() {
-  const retry = terrainRetry.value
-  terrainRetry.value = null
-  if (retry) void nextTick(retry)
+  const request = loadingWorkspace.value
+  if (!request) return
+  if (request.from === 'guided') leave()
+  else if (request.from === 'observation') exitFlight('return')
+  else cancelStudyLaunch()
 }
 
 const galaxyNotice = computed(() => {
@@ -334,7 +324,7 @@ watch(hidden, async (hide) => {
     hiddenFocus = null
   }
 })
-watch([workspace, exampleStatus], async ([destination]) => {
+watch([workspace, exampleStatus, loadingWorkspace], async ([destination]) => {
   await nextTick()
   if (hidden.value || document.querySelector('dialog[open]') || workspace.value !== destination)
     return
@@ -345,7 +335,6 @@ watch([workspace, exampleStatus], async ([destination]) => {
 })
 
 function launch(id: ExampleId) {
-  if (!prepareTerrain(() => launch(id))) return
   protectExample(() => {
     launchExample(id, () => {
       savedPanels ??= { sky: skyExpanded.value, entries: entriesExpanded.value }
@@ -731,6 +720,7 @@ function startPan() {
       ref="canvas"
       :key="canvasKey"
       aria-label="Night sky"
+      :data-milky-way="galaxyStatus"
       :aria-busy="preparation === 'waiting'"
       :tabindex="hidden ? 0 : undefined"
       :aria-description="hidden ? 'Tap the sky or press Escape to restore controls.' : undefined"
@@ -1148,14 +1138,15 @@ function startPan() {
       :ready="ready"
       :graphics="graphics"
       :graphics-phase="graphicsPhase"
-      :terrain-failed="!!terrainRetry"
+      :terrain-pending="terrainStatus === 'pending'"
+      :terrain-phase="terrainPhase"
+      :terrain-failed="terrainStatus === 'failed'"
       :workspace="loadingWorkspace"
-      :workspace-failed="workspaceFailed"
       :workspace-phase="workspacePhase"
       :guided="exampleStatus === 'loading'"
       @retry-graphics="retryGraphics"
       @retry-terrain="retryTerrain"
-      @cancel-terrain="terrainRetry = null"
+      @cancel-terrain="cancelTerrain"
       @retry-workspace="retryWorkspace"
       @leave-workspace="leaveWorkspace"
     />

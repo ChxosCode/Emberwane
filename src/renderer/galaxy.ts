@@ -1,3 +1,4 @@
+import { validateUpload } from './graphics'
 import {
   DataTexture,
   LinearFilter,
@@ -23,20 +24,17 @@ export interface GalaxyData {
   readonly color: Uint8Array<ArrayBuffer>
 }
 
-export async function loadGalaxy(
-  parent: AbortSignal,
-  timeoutMs = 8000,
-): Promise<GalaxyData | null> {
+export async function loadGalaxy(parent: AbortSignal, retry = false): Promise<GalaxyData | null> {
   parent.throwIfAborted()
-  // A stalled optional layer must not keep the opening on the loading screen.
+  // Bound the optional request even if the page never receives another chunk.
   const request = new AbortController()
   const cancel = () => request.abort()
-  const timeout = setTimeout(cancel, timeoutMs)
+  const timeout = setTimeout(cancel, retry ? 60000 : 30000)
   parent.addEventListener('abort', cancel, { once: true })
   try {
     const { signal } = request
     const { url, integrity, width, height } = galaxySource
-    const response = await fetch(url, { signal, integrity })
+    const response = await fetch(url, { signal, integrity, cache: retry ? 'reload' : 'default' })
     if (!response.ok || !response.body) return null
     const plane = width * height
     const bytes = new Uint8Array(plane + plane / 8)
@@ -80,9 +78,9 @@ function plane(data: Uint8Array<ArrayBuffer>, divisor: 1 | 4) {
 export function createGalaxy() {
   const surveyLight = { value: null as DataTexture | null }
   const surveyColor = { value: null as DataTexture | null }
-  const surveyReady = { value: false }
+  const surveyBlend = { value: 0 }
   function dispose() {
-    surveyReady.value = false
+    surveyBlend.value = 0
     surveyLight.value?.dispose()
     surveyColor.value?.dispose()
     surveyLight.value = surveyColor.value = null
@@ -99,8 +97,7 @@ export function createGalaxy() {
     try {
       for (const texture of [light, color]) {
         renderer.initTexture(texture)
-        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR)
-          throw new Error('Galactic texture unavailable')
+        validateUpload(gl)
       }
     } catch {
       light.dispose()
@@ -109,8 +106,7 @@ export function createGalaxy() {
     }
     surveyLight.value = light
     surveyColor.value = color
-    surveyReady.value = true
     return true
   }
-  return { uniforms: { surveyLight, surveyColor, surveyReady }, install, dispose }
+  return { uniforms: { surveyLight, surveyColor, surveyBlend }, install, dispose }
 }

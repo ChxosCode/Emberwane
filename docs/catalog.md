@@ -2,6 +2,10 @@
 
 The [local catalog](../src/assets/catalog-hyg41.csv) is an adaptation of the [HYG 4.1 stellar database](https://github.com/astronexus/HYG-Database/tree/main/hyg/CURRENT), compiled by [David Nash (Astronexus)](https://github.com/astronexus). The source and this filtered CSV are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Credit and license links also appear in the CSV header.
 
+## Runtime integrity
+
+The [production loader](../src/renderer/catalog.ts) requires the pinned SHA-256 digest, all 8,870 records and unique HIP identifiers. Retry bypasses a failed cached copy. Keep the source CSV at LF line endings. A deliberate catalog revision requires a reviewed update to the digest, count, identification joins and Recovery references. The standalone parser still accepts smaller scientific fixtures.
+
 ## Selection
 
 Emberwane keeps the 8,870 records that have Hipparcos identifiers and apparent visual magnitude V ≤ +6.5. It retains the Hipparcos identifier, right ascension in hours, declination in degrees, apparent V magnitude and B−V color index. This excludes the Sun and avoids drawing additional non-Hipparcos entries at the positions of unresolved multiple stars. The selection is a brightness reference, with no guarantee of catalog completeness, angular resolution or dark-sky detectability.

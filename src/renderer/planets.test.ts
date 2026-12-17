@@ -67,6 +67,7 @@ it('routes planets through exactly one layer during a flash and Recovery while l
   const { lighting, sky, target, dispose } = setup()
   let planetPasses = 0
   const renderer = {
+    properties: { has: () => true },
     setRenderTarget() {},
     render(scene: Scene) {
       for (const p of scene.children)

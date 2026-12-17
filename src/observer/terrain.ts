@@ -5,6 +5,16 @@ import {
   type Terrain,
 } from '../landscapes/obstruction'
 
+export class InvalidSilhouette extends Error {}
+
+// Source PNG integrity is checked at fetch. Verify the packed result too,
+// since an individual canvas strip can silently read back blank.
+export function packedChecksum(alpha: Uint8Array) {
+  let hash = 0x811c9dc5
+  for (const byte of alpha) hash = Math.imul(hash ^ byte, 0x01000193)
+  return hash >>> 0
+}
+
 export {
   clearHorizon,
   horizonProfile,
@@ -28,8 +38,8 @@ export function terrainMask(
   canvas.width = width > 4096 ? 2048 : width
   canvas.height = height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx || !canvas.width) throw new Error('Cannot read landscape mask')
   try {
+    if (!ctx || !canvas.width) throw new Error('Cannot read landscape mask')
     const alpha = new Uint8Array(width * height)
     for (let x = 0; x < width; x += canvas.width) {
       const count = Math.min(canvas.width, width - x)
@@ -49,7 +59,7 @@ export function terrainMask(
       !terrain.stats.highestDeg ||
       alpha.subarray(0, width).some((a) => a >= obstructionAlphaThreshold)
     )
-      throw new Error('Missing landscape silhouette')
+      throw new InvalidSilhouette('Missing landscape silhouette')
     return terrain
   } finally {
     canvas.width = canvas.height = 0

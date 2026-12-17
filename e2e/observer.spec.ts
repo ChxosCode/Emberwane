@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { waitForSurvey } from './tools'
 
 async function skyFrame(page: Page) {
   // HUD updates precede the WebGL draw. Let the browser present the new frame,
@@ -152,6 +153,7 @@ test('the UTC map locates the radiant, rewinds Earth rotation and restores the p
   expect(position!.x + position!.width / 2).toBeCloseTo(640, 0)
   expect(position!.y + position!.height / 2).toBeCloseTo(360, 0)
   // Compare WebGL pixels only. The map panel also contains a moving clock.
+  await waitForSurvey(page)
   await page.keyboard.press('h')
   const map = await skyFrame(page)
   await page.keyboard.press('l')

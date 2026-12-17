@@ -1,8 +1,9 @@
 import { useCalculationTiming } from './calculationTiming'
 import { inject, onBeforeUnmount, provide, shallowReactive, type InjectionKey } from 'vue'
 import type { Horizontal } from '../astronomy/frames'
-import { defaultLandscape, landscapes, type LandscapeId } from '../landscapes/registry'
+import { defaultLandscape, type LandscapeId } from '../landscapes/registry'
 import {
+  GraphicsError,
   LandscapeAllocationError,
   releaseLandscape,
   loadLandscape,
@@ -13,7 +14,8 @@ import {
   type LandscapeQuality,
   type LandscapeTier,
 } from '../renderer/skyAssets'
-import { terrainMask, type Terrain } from './terrain'
+import type { Terrain } from './terrain'
+import { createTerrainLoader } from './horizon'
 import type { View } from './view'
 
 type Intent = 'navigation' | 'setup' | 'live'
@@ -23,7 +25,6 @@ interface Hooks {
   readonly reducedMotion: () => boolean
   readonly meteor: () => Horizontal | null
   readonly terrain: () => Terrain | null
-  readonly maskImage: () => HTMLImageElement | undefined
   readonly maxSize: () => number
   /** Only a genuine scene switch supplies new observer terrain. */
   readonly apply: (assets: InstalledLandscape, terrain: Terrain | undefined) => void
@@ -36,7 +37,11 @@ const landscapeKey: InjectionKey<LandscapeController> = Symbol('landscape')
 
 // Only the current request may publish. A stale decode, cancellation or load
 // failure leaves the active rendering resources and all observer state intact.
-export function createLandscapeController(hooks: Hooks, load = loadLandscape, mask = terrainMask) {
+export function createLandscapeController(
+  hooks: Hooks,
+  load = loadLandscape,
+  horizon = createTerrainLoader(),
+) {
   const state = shallowReactive({
     id: defaultLandscape as LandscapeId,
     quality: 'auto' as LandscapeQuality,
@@ -46,6 +51,7 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
     grassMotion: false,
     pending: null as LandscapeId | null,
     failure: null as LandscapeId | null,
+    failureHint: '',
     intent: 'live' as Intent,
     selectorVisible: false,
   })
@@ -64,6 +70,7 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
     hooks.hold(required)
   }
   function cancel() {
+    if (loading || state.failure) horizon.discard()
     loading?.abort()
     loading = undefined
     repeat = undefined
@@ -72,13 +79,20 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
     state.pending = state.failure = null
     syncHold()
   }
-  function failed() {
+  function failed(error?: unknown) {
     if (!loading) return
     loading.abort()
     loading = undefined
     timing.end()
     state.requestedQuality = null
     state.failure = state.pending
+    const issue = error instanceof GraphicsError ? error.issue : null
+    state.failureHint =
+      issue === 'horizon'
+        ? 'The horizon could not be verified.'
+        : issue === 'allocation'
+          ? 'Insufficient graphics memory. Close other graphics-intensive tabs and retry.'
+          : ''
     state.pending = null
     syncHold()
   }
@@ -95,6 +109,7 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
       commit?.()
       return
     }
+    if (state.failure && state.failure !== id) horizon.discard()
     loading?.abort()
     const request = (loading = new AbortController())
     state.failure = null
@@ -107,26 +122,25 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
     syncHold()
     async function prepare() {
       let assets: LandscapeAssets | undefined
-      let terrain: Terrain | undefined
-      let maskImage = displayOnly ? hooks.maskImage() : undefined
+      let mask = displayOnly ? hooks.terrain() : horizon.load
       try {
         const limit = hooks.maxSize()
         let source = panoramaSource(id, limit, quality)
         // A preference change may resolve to the installed tier. This also
         // keeps a working Compact texture if an attempted upgrade runs out of memory.
         while (!displayOnly || source.tier !== state.activeQuality) {
-          assets = await load(id, request.signal, source.image, maskImage)
+          assets = await load(id, request.signal, source.image, mask)
           if (request !== loading) {
             releaseLandscape(assets)
             return
           }
-          maskImage = assets.mask
-          if (!displayOnly && !terrain) {
-            const definition = landscapes[id]
-            terrain = mask(maskImage, definition.projection, definition.centerAzimuthDeg)
-          }
+          mask = assets.mask
+          if (!displayOnly && !mask) throw new GraphicsError('horizon')
           try {
-            hooks.apply({ ...assets, tier: source.tier, fallback: source.fallback }, terrain)
+            hooks.apply(
+              { ...assets, tier: source.tier, fallback: source.fallback },
+              displayOnly ? undefined : (mask ?? undefined),
+            )
             break
           } catch (error) {
             if (!(error instanceof LandscapeAllocationError) || source.tier !== 'high') throw error
@@ -137,9 +151,9 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
           }
         }
         installed(source)
-      } catch {
+      } catch (error) {
         if (assets) releaseLandscape(assets)
-        if (request === loading) failed()
+        if (request === loading) failed(error)
         return
       }
       timing.end()
@@ -194,6 +208,9 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
     get failure() {
       return state.failure
     },
+    get failureHint() {
+      return state.failure ? state.failureHint : ''
+    },
     get intent() {
       return state.intent
     },
@@ -226,8 +243,8 @@ export function createLandscapeController(hooks: Hooks, load = loadLandscape, ma
   }
 }
 
-export function provideLandscape(hooks: Hooks) {
-  const controller = createLandscapeController(hooks)
+export function provideLandscape(hooks: Hooks, horizon: ReturnType<typeof createTerrainLoader>) {
+  const controller = createLandscapeController(hooks, loadLandscape, horizon)
   provide(landscapeKey, controller)
   onBeforeUnmount(controller.cancel)
   return controller

@@ -27,6 +27,14 @@ vi.mock('vue', async (original) => ({
 }))
 vi.mock('../renderer/renderer', () => ({
   createRenderer: async () => ({
+    assets: {
+      landscape: {
+        image: {},
+        tier: 'high',
+        fallback: false,
+        mask: { width: 1, height: 1, alpha: Uint8Array.of(0) },
+      },
+    },
     setView,
     setSceneTime() {},
     render() {},
@@ -37,7 +45,6 @@ vi.mock('../renderer/renderer', () => ({
 }))
 vi.mock('./terrain', () => ({
   obstructionFor: () => () => false,
-  terrainMask: () => ({ width: 1, height: 1, alpha: Uint8Array.of(0) }),
   terrainBlocks: () => false,
 }))
 vi.mock('./skyBuffer', () => ({
@@ -147,6 +154,43 @@ it.each(['flight', 'guide'] as const)(
     expect(app.snapshot.value!.utcMs).toBe(presented)
     expect(app.playing.value).toBe(true)
     expect(app.rate.value).toBe(3600)
+  },
+)
+
+it.each(['Train', 'Recovery'] as const)(
+  'rolls back an unopened %s to the exact Flight cursor and controls',
+  async (study) => {
+    const app = await start()
+    app.launchExample('inspect')
+    await settle()
+    const flight = app.inspection
+    flight.panel = 'after'
+    flight.loop = true
+    flight.follow = false
+    flight.trainZoom = true
+    flight.trainTarget = 'brightest'
+    app.rate.value = 0.25
+    app.seekFlight(flight.start + 100, true)
+    const utc = flight.utcMs
+    const view = { ...app.view }
+    if (study === 'Train') app.beginTrain()
+    else app.beginRecovery()
+    app.holdWorkspace(true)
+    expect(flight.utcMs).not.toBe(utc)
+    vi.advanceTimersByTime(8000)
+    app.cancelStudyLaunch()
+    app.holdWorkspace(false)
+    expect(flight.utcMs).toBe(utc)
+    expect(app.playing.value).toBe(true)
+    expect(app.rate.value).toBe(0.25)
+    expect(app.view).toEqual(view)
+    expect(flight.panel).toBe('after')
+    expect(flight.loop).toBe(true)
+    expect(flight.trainMode).toBe(false)
+    expect(flight.recoveryMode).toBe(false)
+    expect(flight.trainEnabled).toBe(false)
+    expect(flight.trainZoom).toBe(true)
+    expect(flight.trainTarget).toBe('brightest')
   },
 )
 

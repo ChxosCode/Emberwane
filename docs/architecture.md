@@ -219,7 +219,7 @@ The [catalog layer](../src/renderer/stellar.ts) has one entry per HIP identifier
 
 ## 6B — The Milky Way
 
-The [offline conversion](../tools/milky-way.mjs) uses NASA SVS's faint-only Galactic map. The [asset loader](../src/renderer/galaxy.ts) keeps both decoded planes in the retained sky assets. Once installed, the [sky shader](../src/renderer/shaders/sky.frag.glsl) samples the planes before the diffuse cache, flash, Recovery and terrain stages. Only the original demo and a labeled resource fallback use the procedural band. No survey values enter the observer model.
+The [offline conversion](../tools/milky-way.mjs) uses NASA SVS's faint-only Galactic map. The [observer](../src/observer/useGalaxy.ts) retains the decoded survey planes separately from the active renderer. Once installed, the [sky shader](../src/renderer/shaders/sky.frag.glsl) samples the planes before the diffuse cache, flash, Recovery and terrain stages. The procedural band also supplies the first astronomical frame during [progressive loading](milky-way.md). No survey values enter the observer model.
 
 The July example uses the same temporary bookmark as the December observations, with separate camera and site presets. Its temporary override of the Milky Way toggle ends on departure. See the [Milky Way guide](milky-way.md) for coordinates, data provenance and validation.
 
@@ -277,3 +277,13 @@ A fading marker or a study can precede the configured start. Selection opens onl
 The [solution controller](../src/observer/useSolutions.ts) accepts the requested Thermal options and physical trial with breakup before dispatching jobs. Each has its own last successful inputs. An available cached result can supply a labeled previous solution. A cold cache retains the settings for recalculation without claiming that a trajectory exists. An invalid field draft stays in its editor.
 
 The saved model is selected immediately. Only a matching result can supply its measurements. Restore success requires the selected model and all saved edits that need calculations. A failed unrelated background comparison does not prevent success. A saved time beyond the current partial interval waits for the remaining comparisons before clamping. A user seek, camera movement, model selection or a new edit cancels deferred positioning. The original sky peak remains the anchor for event navigation.
+
+## Gold A.3 — Startup and resource lifetime
+
+The [initial document](../index.html) owns recovery until the entry and required styles are ready and Vue mounts. The build marks the entry styles so the document can paint while those sheets download. A missing file exposes manual recovery. A delay leaves the mount eligible to complete. An application reload is always a separate user action.
+
+The [graphics lifecycle](../src/observer/useSkyLifecycle.ts) watches the canvas before starting downloads. The [renderer](../src/renderer/renderer.ts) checks the actual WebGL 2 context, selects a compatible panorama, then draws with verified catalog and terrain data. A direct demo defers terrain. A distinct horizon hold covers preparation, interruption, retry and handoff to navigation or settings. Optional detail never holds the observation.
+
+Each renderer owns its materials, textures and render targets. The committed bitmap survives a rebuild. The [graphics checks](../src/renderer/graphics.ts) cap both dimensions and total pixels and verify new framebuffer bindings after allocation, resize or context restoration. Failed candidates are disposed. In-flight loads use cancellation and identity checks so a stale completion cannot reach a replacement renderer.
+
+A [workspace request](../src/observer/useWorkspaceModules.ts) remembers where to return before resolving the import. A guided launch restores the original parked session. A study opened from Flight returns to Flight. Retry keeps that destination and the hold. A late completion cannot replace the current view. A second failure offers an explicit warning and manual reload.

@@ -4,7 +4,7 @@ uniform mat3 worldToGalactic;
 uniform bool mapMode;
 uniform bool milkyWay;
 uniform bool detailed;
-uniform bool surveyReady;
+uniform float surveyBlend;
 uniform sampler2D surveyLight;
 uniform sampler2D surveyColor;
 
@@ -97,7 +97,12 @@ vec3 localSky(vec3 d, float h) {
   if (moonRadius > 0.0)
     background *= smoothstep(moonRadius-.5*pixel,moonRadius+.5*pixel,distance(d,moon));
   if (milkyWay && background > .0001 && d.y > 0.0) {
-    vec3 band = surveyReady ? surveyedGalaxy(d,pixel) : illustrativeGalaxy(d);
+    // Preserve both endpoints. Avoid procedural noise once the survey has
+    // settled, and never sample survey textures before both are installed.
+    vec3 band;
+    if (surveyBlend >= 1.0) band = surveyedGalaxy(d,pixel);
+    else if (surveyBlend <= 0.0) band = illustrativeGalaxy(d);
+    else band = mix(illustrativeGalaxy(d), surveyedGalaxy(d,pixel), smoothstep(0.0,1.0,surveyBlend));
     color += band * background * redden(loss);
   }
   return lunarDisk(color, d, pixel, day, light.r);

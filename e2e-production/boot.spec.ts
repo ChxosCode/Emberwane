@@ -1,0 +1,231 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const interruption = (page: Page) => page.locator('dialog[data-interruption]')
+const retired = { status: 404, body: 'Missing file' }
+
+for (const [file, contentType] of [
+  ['index-*.js', 'text/javascript'],
+  ['index-*.css', 'text/css'],
+] as const) {
+  test('empty ' + file + ' cannot silently open an incomplete application', async ({ page }) => {
+    await page.route('**/assets/' + file, (route) =>
+      route.fulfill({ status: 200, body: '', contentType }),
+    )
+    await page.goto('/')
+    await expect(page.getByRole('alert')).toContainText('could not start')
+    await expect(button(page, 'Reload')).toBeVisible()
+    await expect(page.locator('canvas')).toHaveCount(0)
+  })
+}
+
+test('an empty module cannot silently open a blank Flight', async ({ page }) => {
+  await opening(page)
+  await page.route('**/assets/FlightInspector-*.js', (route) =>
+    route.fulfill({ status: 200, body: '', contentType: 'text/javascript' }),
+  )
+  await choose(page, 'Inspect a Geminid')
+  await expect(interruption(page)).toContainText('Could not open Flight')
+  await interruption(page).getByRole('button', { name: 'Return to observation' }).click()
+  await expect(button(page, 'Play')).toBeVisible()
+})
+
+// Exercise the links emitted by Vite. Development injects styles through JS.
+for (const file of ['index-*.js', 'three-core-*.js', 'index-*.css', 'ConditionsPanel-*.css']) {
+  test('startup can recover from a missing ' + file, async ({ page }) => {
+    let broken = true
+    await page.route('**/assets/' + file, (route) =>
+      broken ? route.fulfill(retired) : route.continue(),
+    )
+    await page.goto('/')
+    await expect(page.getByRole('alert')).toContainText('could not start')
+    await expect(page.locator('canvas')).toHaveCount(0)
+    broken = false
+    await button(page, 'Reload').click()
+    await expect(button(page, 'Pause')).toBeVisible()
+    await expect(button(page, 'Reload')).toHaveCount(0)
+  })
+}
+
+for (const file of ['index-*.js', 'index-*.css']) {
+  test(
+    'a slow ' + file + ' can complete even after manual recovery becomes available',
+    async ({ page }) => {
+      await page.clock.install()
+      let release!: () => void
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      await page.route('**/assets/' + file, async (route) => {
+        await gate
+        await route.continue()
+      })
+      await page.goto('/', { waitUntil: 'commit' })
+      try {
+        await expect(page.getByRole('status')).toContainText('Starting the sky')
+        await page.clock.fastForward(8500)
+        await expect(page.getByRole('status')).toContainText('longer than usual')
+        await expect(button(page, 'Reload')).toBeHidden()
+        await page.clock.fastForward(22000)
+        await expect(button(page, 'Reload')).toBeVisible()
+        await expect(page.locator('canvas')).toHaveCount(0)
+      } finally {
+        release()
+      }
+      await expect(button(page, 'Pause')).toBeVisible()
+      await expect(button(page, 'Reload')).toHaveCount(0)
+    },
+  )
+}
+
+test.describe('without scripting', () => {
+  test.use({ javaScriptEnabled: false })
+  test('explains how to enable the simulator', async ({ page }) => {
+    await page.goto('/')
+    // getByText excludes noscript nodes, including when browsers paint them.
+    await expect(page.locator('noscript')).toBeVisible()
+    await expect(page.locator('#startup')).toHaveText('Enable JavaScript to run the simulator.', {
+      useInnerText: true,
+    })
+  })
+})
+
+async function choose(page: Page, example: string) {
+  await button(page, 'Explore').click()
+  await button(page, example).click()
+}
+async function opening(page: Page) {
+  await page.goto('/')
+  await button(page, 'Pause').click()
+  await button(page, 'Rewind 10 seconds').click()
+  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
+    'datetime',
+    '2026-12-14T08:01:20.000Z',
+  )
+}
+async function peak(page: Page) {
+  await expect(page.getByLabel('Flight time')).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.711 UTC',
+    { timeout: 15000 },
+  )
+}
+
+test('a temporary loss of a shared stylesheet recovers the selected flight', async ({ page }) => {
+  let broken = true
+  await page.route('**/assets/ChartReadings-*.css', (route) =>
+    broken ? route.fulfill(retired) : route.continue(),
+  )
+  await opening(page)
+  await choose(page, 'Inspect a Geminid')
+  const dialog = interruption(page)
+  await expect(dialog).toContainText('Could not open Flight')
+  await expect(button(page, 'Reload and discard work')).toBeHidden()
+  broken = false
+  await dialog.getByRole('button', { name: 'Retry' }).click()
+  await peak(page)
+  await expect(dialog).toBeHidden()
+})
+
+for (const [title, file, destination] of [
+  ['Inspect a Geminid', 'FlightInspector-*.js', 'Flight'],
+  ['Inspect a Geminid', 'ChartReadings-*.js', 'Flight'],
+  ['Follow a persistent train', 'TrainInspector-*.js', 'Train'],
+] as const) {
+  test(
+    'a retired ' + file + ' lets a guided visitor return to their previous sky',
+    async ({ page }) => {
+      await opening(page)
+      await page.keyboard.press('ArrowRight')
+      await page.route('**/assets/' + file, (route) => route.fulfill(retired))
+      await choose(page, title)
+      const dialog = interruption(page)
+      await expect(dialog).toContainText('Could not open ' + destination, { timeout: 15000 })
+      await expect(dialog.getByRole('button', { name: 'Reload and discard work' })).toBeHidden()
+      await dialog.getByRole('button', { name: 'Retry' }).click()
+      await expect(dialog).toContainText('updated')
+      await expect(dialog).toContainText('discards all experiments')
+      await expect(dialog.getByRole('button', { name: 'Reload and discard work' })).toBeVisible()
+      await dialog.getByRole('button', { name: 'Return to observation' }).click()
+      await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
+        'datetime',
+        '2026-12-14T08:01:20.000Z',
+      )
+      await expect(button(page, 'Leave example')).toHaveCount(0)
+      await expect(button(page, 'Play')).toBeVisible()
+      await expect(page.getByTestId('azimuth')).toHaveText('354°')
+    },
+  )
+}
+
+for (const [study, action] of [
+  ['Recovery', 'Study recovery'],
+  ['Train', 'Simulate persistent train'],
+] as const) {
+  test(
+    'missing ' + study + ' opened from an existing Flight goes back to Flight',
+    async ({ page }) => {
+      await opening(page)
+      await choose(page, 'Inspect a Geminid')
+      await peak(page)
+      await page.route('**/assets/' + study + 'Inspector-*.css', (route) => route.fulfill(retired))
+      await button(page, 'Entry').click()
+      const flightTime = page.getByLabel('Flight time')
+      await expect(flightTime).toHaveAttribute('aria-valuetext', '08:01:26.533 UTC')
+      await button(page, 'After flight').click()
+      await button(page, action).click()
+      const dialog = interruption(page)
+      await expect(dialog).toContainText('Could not open ' + study)
+      await dialog.getByRole('button', { name: 'Back to flight' }).click()
+      await expect(flightTime).toHaveAttribute('aria-valuetext', '08:01:26.533 UTC')
+      await expect(button(page, 'Simulate persistent train')).toBeVisible()
+      await expect(button(page, 'Study recovery')).toBeVisible()
+      await expect(button(page, 'Leave example')).toBeVisible()
+    },
+  )
+}
+
+test('a failed guided train restores a playing observation and its saved trial', async ({
+  page,
+}) => {
+  await opening(page)
+  await button(page, 'Sky map settings').click()
+  await page.getByLabel('Start time (UTC)').fill('08:01:26')
+  await button(page, 'Open sky map').click()
+  await button(page, 'Inspect flight').click()
+  await button(page, 'Edit experiment').click()
+  const mass = page.getByLabel('Mass', { exact: true })
+  await mass.fill('321')
+  await mass.press('Enter')
+  await expect(button(page, 'Loop experiment')).toBeEnabled()
+  await button(page, 'Return to observation').click()
+  await expect(button(page, 'Restore last experiment')).toBeVisible()
+  await page.getByLabel('Playback speed').selectOption('10')
+  await button(page, 'Play').click()
+  await page.route('**/assets/TrainInspector-*.js', (route) => route.fulfill(retired))
+  await choose(page, 'Follow a persistent train')
+  const dialog = interruption(page)
+  await expect(dialog).toContainText('Could not open Train', { timeout: 15000 })
+  await dialog.getByRole('button', { name: 'Return to observation' }).click()
+  await button(page, 'Pause').click()
+  await expect(page.getByLabel('Playback speed')).toHaveValue('10')
+  await button(page, 'Restore last experiment').click()
+  await button(page, 'Edit experiment').click()
+  await expect(mass).toHaveValue('321')
+})
+
+test('an interrupted tab reloads only on the separate destructive action', async ({ page }) => {
+  let navigations = 0
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) navigations++
+  })
+  await opening(page)
+  await page.route('**/assets/FlightInspector-*.css', (route) => route.fulfill(retired))
+  await choose(page, 'Inspect a Geminid')
+  const dialog = interruption(page)
+  await dialog.getByRole('button', { name: 'Retry' }).click()
+  const reload = dialog.getByRole('button', { name: 'Reload and discard work' })
+  await expect(reload).toHaveAccessibleDescription(/discards all experiments/)
+  expect(navigations).toBe(1)
+  await reload.click()
+  await expect(button(page, 'Pause')).toBeVisible()
+  expect(navigations).toBe(2)
+})

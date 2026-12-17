@@ -132,6 +132,7 @@ describe('Train and flight composite', () => {
         setClearColor(_: unknown, a: number) {
           alpha = a
         },
+        properties: { has: () => true },
         setRenderTarget(value: WebGLRenderTarget | null) {
           target = value
         },

@@ -58,8 +58,26 @@ export function parseCatalog(csv: string): Catalog {
   return stars
 }
 
+// The browser checks the exact version and order used by guides and Recovery.
+// Keep smaller synthetic catalogs valid for callers of parseCatalog.
+let retryCatalog = false
 export async function loadCatalog(signal?: AbortSignal): Promise<Catalog> {
-  const response = await fetch(catalogUrl, { signal: signal ?? null })
-  if (!response.ok) throw new Error('Could not load the local HYG star catalog')
-  return parseCatalog(await response.text())
+  try {
+    const response = await fetch(catalogUrl, {
+      signal: signal ?? null,
+      integrity: 'sha256-TBwzTkbzZkTIXsCQ65qlZiMOuYRBpa68pt1RaOwKyAI=',
+      cache: retryCatalog ? 'reload' : 'default',
+    })
+    if (!response.ok) throw new Error('Could not load the local HYG star catalog')
+    const text = await response.text()
+    signal?.throwIfAborted()
+    const stars = parseCatalog(text)
+    if (stars.length !== 8870 || new Set(stars.map((star) => star.hip)).size !== stars.length)
+      throw new Error('Incomplete or duplicate HYG records')
+    retryCatalog = false
+    return stars
+  } catch (cause) {
+    if (!signal?.aborted) retryCatalog = true
+    throw cause
+  }
 }

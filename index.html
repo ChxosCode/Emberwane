@@ -6,26 +6,117 @@
     <meta name="theme-color" content="#030612" />
     <link rel="icon" type="image/png" href="/emberwane.png" />
     <title>Emberwane · Meteor Shower Simulator</title>
+    <style>
+      #startup {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        padding: 24px;
+        background: #030612;
+        color: #c0cadb;
+        text-align: center;
+        font: 16px / 1.5 system-ui;
+      }
+      #startup button {
+        margin-top: 16px;
+        padding: 12px 24px;
+        border: none;
+        border-radius: 12px;
+        background: #ffb459;
+        color: #030612;
+        font: inherit;
+        cursor: pointer;
+      }
+      #startup button[hidden] {
+        display: none;
+      }
+    </style>
+    <script>
+      // Run before Vite's generated links and entry. Even a missing static
+      // dependency must leave a usable document without the Vue application.
+      ;(() => {
+        let mount
+        let failed = false
+        function show(text, retry = false) {
+          const message = document.getElementById('startup-message')
+          if (!message) {
+            document.addEventListener('readystatechange', () => show(text, retry), { once: true })
+            return
+          }
+          if (failed) message.setAttribute('role', 'alert')
+          message.textContent = text
+          const button = document.getElementById('startup-reload')
+          button.hidden = !retry
+          button.onclick = () => location.reload()
+        }
+        show('Starting the sky…')
+        const slow = setTimeout(() => show('Starting the sky is taking longer than usual.'), 8000)
+        const stalled = setTimeout(
+          () => show('Still starting. You can wait or reload the page.', true),
+          30000,
+        )
+
+        function finish() {
+          clearTimeout(slow)
+          clearTimeout(stalled)
+          removeEventListener('error', onError, true)
+          document.removeEventListener('load', onLoad, true)
+        }
+        function fail() {
+          failed = true
+          finish()
+          show('Emberwane could not start. Check your connection and reload the page.', true)
+        }
+        function onError(event) {
+          const target = event.target
+          if (
+            event instanceof ErrorEvent ||
+            target instanceof HTMLScriptElement ||
+            (target instanceof HTMLLinkElement && target.rel === 'stylesheet')
+          ) {
+            fail()
+          }
+        }
+        function onLoad(event) {
+          const target = event.target
+          if (
+            target instanceof HTMLScriptElement &&
+            target.hasAttribute('data-startup-entry') &&
+            !mount
+          )
+            return fail()
+          if (target instanceof HTMLLinkElement && target.hasAttribute('data-startup-style')) {
+            if (!target.sheet?.cssRules.length) return fail()
+            target.removeAttribute('data-startup-style')
+            target.removeAttribute('media')
+            tryMount()
+          }
+        }
+        function tryMount() {
+          if (!mount || failed || document.querySelector('[data-startup-style]')) return
+          mount()
+          finish()
+          document.getElementById('startup').remove()
+          delete window.startEmberwane
+        }
+        addEventListener('error', onError, true)
+        document.addEventListener('load', onLoad, true)
+        window.startEmberwane = (callback) => {
+          mount = callback
+          tryMount()
+        }
+      })()
+    </script>
   </head>
   <body>
-    <div id="app">
-      <div
-        role="status"
-        style="
-          position: fixed;
-          inset: 0;
-          display: grid;
-          place-content: center;
-          background: #030612;
-          color: #c0cadb;
-          font: 14px system-ui;
-          text-align: center;
-        "
-      >
-        Starting the sky…
-        <noscript>Enable JavaScript to run the simulator.</noscript>
-      </div>
+    <div id="startup">
+      <div role="status" id="startup-message"></div>
+      <noscript>Enable JavaScript to run the simulator.</noscript>
+      <button type="button" hidden id="startup-reload">Reload</button>
     </div>
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

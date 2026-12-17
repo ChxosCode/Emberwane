@@ -1,4 +1,12 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+
+// Compare astronomical pixels only after the optional survey's final frame.
+export async function waitForSurvey(page: Page) {
+  await expect(page.getByLabel('Night sky', { exact: true })).toHaveAttribute(
+    'data-milky-way',
+    'ready',
+  )
+}
 
 export type ToolName =
   | 'Overview'

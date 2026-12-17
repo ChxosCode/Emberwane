@@ -1,3 +1,4 @@
+import { validateUpload } from './graphics'
 import { RepeatWrapping, Texture, type WebGLRenderer } from 'three'
 import url from '../assets/lunar-surface.jpg?url'
 import type { Illumination } from './illumination'
@@ -11,8 +12,12 @@ export const lunarSource = {
   height: 1024,
 } as const
 
-export async function loadLunarSurface(signal: AbortSignal) {
-  const response = await fetch(lunarSource.url, { signal, integrity: lunarSource.integrity })
+export async function loadLunarSurface(signal: AbortSignal, retry = false) {
+  const response = await fetch(lunarSource.url, {
+    signal,
+    integrity: lunarSource.integrity,
+    cache: retry ? 'reload' : 'default',
+  })
   if (!response.ok) throw new Error('Lunar surface unavailable')
   const blob = await response.blob()
   signal.throwIfAborted()
@@ -50,8 +55,7 @@ export function installLunarSurface(
   const gl = renderer.getContext()
   try {
     renderer.initTexture(surface)
-    if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR)
-      throw new Error('Lunar texture unavailable')
+    validateUpload(gl)
   } catch {
     surface.dispose()
     return false

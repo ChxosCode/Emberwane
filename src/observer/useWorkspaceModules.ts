@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { onBeforeUnmount, shallowRef, watch } from 'vue'
 import type { FlightInspection } from './useFlightInspection'
 import { useCalculationTiming } from './calculationTiming'
 
@@ -12,61 +12,87 @@ const loaders = {
 type Workspace = keyof typeof loaders
 type Inspector<T extends Workspace> = Awaited<ReturnType<(typeof loaders)[T]>>['default']
 
-export function useWorkspaceModules(ui: FlightInspection, hold: (held: boolean) => void) {
+export interface WorkspaceRequest {
+  readonly name: Workspace
+  readonly from: 'guided' | 'observation' | 'flight'
+  readonly failures: number
+  readonly failed: boolean
+}
+
+export function useWorkspaceModules(
+  ui: FlightInspection,
+  hold: (held: boolean) => void,
+  launchingExample: () => boolean,
+) {
   const FlightInspector = shallowRef<Inspector<'Flight'>>()
   const TrainInspector = shallowRef<Inspector<'Train'>>()
   const RecoveryInspector = shallowRef<Inspector<'Recovery'>>()
   const timing = useCalculationTiming()
-  const pending = ref<Workspace | null>(null)
-  const failed = ref(false)
-  let token = 0
+  const pending = shallowRef<WorkspaceRequest | null>(null)
 
-  async function request<T extends Workspace>(name: T, install: (component: Inspector<T>) => void) {
-    const owner = token
-    pending.value = name
+  async function request<T extends Workspace>(
+    name: T,
+    install: (component: Inspector<T>) => void,
+    retry?: WorkspaceRequest,
+  ) {
+    // An example's physical calculations can finish while its module is still
+    // loading. Remember the original destination across every retry.
+    const owner: WorkspaceRequest = {
+      name,
+      from:
+        retry?.from ??
+        (launchingExample() ? 'guided' : name === 'Flight' ? 'observation' : 'flight'),
+      failures: retry?.failures ?? 0,
+      failed: false,
+    }
+    pending.value = owner
     hold(true)
     timing.begin()
     try {
       const result = await loaders[name]()
-      if (owner !== token) return
+      if (pending.value !== owner) return
+      if (!result.default) throw new Error('Missing workspace component')
+      timing.end()
       install(result.default as Inspector<T>)
       pending.value = null
       hold(false)
     } catch {
-      if (owner === token) failed.value = true
-    } finally {
-      if (owner === token) timing.end()
+      if (pending.value !== owner) return
+      timing.end()
+      pending.value = { ...owner, failed: true, failures: owner.failures + 1 }
     }
   }
 
-  function load() {
-    token++
-    failed.value = false
+  function load(retry?: WorkspaceRequest) {
     if (ui.inspecting) {
       if (ui.recoveryMode) {
         if (!RecoveryInspector.value)
-          return request('Recovery', (c) => (RecoveryInspector.value = c))
+          return request('Recovery', (c) => (RecoveryInspector.value = c), retry)
       } else if (ui.trainMode) {
-        if (!TrainInspector.value) return request('Train', (c) => (TrainInspector.value = c))
+        if (!TrainInspector.value) return request('Train', (c) => (TrainInspector.value = c), retry)
       } else if (!FlightInspector.value)
-        return request('Flight', (c) => (FlightInspector.value = c))
+        return request('Flight', (c) => (FlightInspector.value = c), retry)
     }
     timing.end()
     pending.value = null
     hold(false)
   }
 
-  watch(() => [ui.inspecting, ui.trainMode, ui.recoveryMode], load)
+  watch(
+    () => [ui.inspecting, ui.trainMode, ui.recoveryMode],
+    () => load(),
+  )
   onBeforeUnmount(() => {
-    token++
+    pending.value = null
   })
   return {
     FlightInspector,
     TrainInspector,
     RecoveryInspector,
     pending,
-    failed,
     phase: timing.phase,
-    retry: load,
+    retry() {
+      if (pending.value) void load(pending.value)
+    },
   }
 }

@@ -300,7 +300,8 @@ defineExpose({ show })
               just for that example.
             </p>
             <p>
-              <strong>Illustrative Milky Way</strong> means the map didn’t load. Choose
+              The sky opens while the detailed Milky Way loads. If you see
+              <strong>Illustrative Milky Way</strong>, the map is unavailable. Choose
               <strong>Retry</strong> to load it again at the current time and direction.
             </p>
             <p v-if="!inspection.inspecting">
@@ -353,7 +354,11 @@ defineExpose({ show })
           <p>
             Switching tabs or losing graphics pauses the sky. Playback resumes when the view returns
             if it was running. Retry an interrupted calculation to keep your current session.
-            Reloading discards all edits.
+          </p>
+          <p>
+            If Flight, Train or Recovery cannot open, retry or return to the previous view. A failed
+            guided launch can take you back to the observation you left. Reloading discards all
+            edits and the saved experiment.
           </p>
           <p v-if="inspection.inspecting">
             An unapplied Thermal change leaves the last result labeled. Retry or choose

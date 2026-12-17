@@ -34,6 +34,7 @@ it('checks the shipped survey and decodes both planes together', async () => {
   expect(fetch).toHaveBeenCalledWith(galaxySource.url, {
     signal: expect.any(AbortSignal),
     integrity,
+    cache: 'default',
   })
   expect(map?.light.length).toBe(n)
   expect(map?.color.length).toBe(n / 8)
@@ -60,7 +61,7 @@ it('degrades on invalid, cropped, or oversized payloads and respects cancellatio
       }),
   )
   const stalled = loadGalaxy(controller.signal)
-  await vi.advanceTimersByTimeAsync(8000)
+  await vi.advanceTimersByTimeAsync(30000)
   expect(await stalled).toBeNull()
   const cancelled = loadGalaxy(controller.signal)
   controller.abort()
@@ -70,7 +71,7 @@ it('degrades on invalid, cropped, or oversized payloads and respects cancellatio
 
 it('publishes both mapped textures atomically, retries without a download and frees them on context loss', () => {
   const release = vi.fn()
-  const errors = [0, 1285]
+  const errors = [0, 1285, 1282]
   const gl = { isContextLost: () => false, NO_ERROR: 0, getError: () => errors.shift() ?? 0 }
   const gpu = {
     capabilities: { maxTextureSize: 4096 },
@@ -78,9 +79,11 @@ it('publishes both mapped textures atomically, retries without a download and fr
     getContext: () => gl,
   } as unknown as WebGLRenderer
   const map = createGalaxy()
-  const { surveyLight, surveyColor, surveyReady } = map.uniforms
+  const { surveyLight, surveyColor, surveyBlend } = map.uniforms
   expect(map.install(gpu, data)).toBe(false)
-  expect(surveyReady.value).toBe(false)
+  expect(surveyBlend.value).toBe(0)
+  expect(surveyLight.value).toBeNull()
+  expect(surveyColor.value).toBeNull()
   expect(release).toHaveBeenCalledTimes(2)
   expect(map.install(gpu, data)).toBe(true)
   expect(surveyLight.value?.format).toBe(RedFormat)
@@ -97,9 +100,10 @@ it('publishes both mapped textures atomically, retries without a download and fr
     expect(tex?.flipY).toBe(false)
     expect(tex?.colorSpace).toBe(NoColorSpace)
   }
+  surveyBlend.value = 1
   map.dispose()
   expect(release).toHaveBeenCalledTimes(4)
-  expect(surveyReady.value).toBe(false)
+  expect(surveyBlend.value).toBe(0)
   expect(surveyLight.value).toBeNull()
   expect(surveyColor.value).toBeNull()
 })

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { waitForSurvey } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const landscape = (p: Page) => p.getByRole('combobox', { name: 'Landscape', exact: true })
@@ -55,6 +56,7 @@ test('the breeze moves only grass, freezes with the sky and replays at the same 
   const withControls = () => crop(526, 125, 460, 360)
   const stillCenter = await withControls()
   await button(p, 'Hide controls').click()
+  await waitForSurvey(p)
   const sky = await crop(0, 464)
   const still = await grass()
   await p.keyboard.press('h')

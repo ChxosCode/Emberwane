@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { waitForSurvey } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const utc = (p: Page) => p.getByLabel('Simulation UTC')
@@ -169,6 +170,14 @@ test('catalog stars rotate at fractional UTC with both meteor layers off and no 
   expect(second!.phase).not.toEqual(first!.phase)
   await p.keyboard.press('Space')
   await p.clock.fastForward(20)
+  // A paused clock may still finish the survey fade. Advance the browser
+  // until that frame has been submitted, then assert complete inactivity.
+  await expect
+    .poll(async () => {
+      await p.clock.fastForward(650)
+      return p.getByLabel('Night sky', { exact: true }).getAttribute('data-milky-way')
+    })
+    .toBe('ready')
   const paused = await frames()
   await p.clock.fastForward(5000)
   expect(await frames()).toEqual(paused)
@@ -184,6 +193,7 @@ test('star presentation changes the paused sky independently of meteor and obser
   await expect(appearance(p)).toHaveValue('natural')
   await expect(twinkle(p)).toBeChecked()
   await expect(p.getByTestId('zenith-limit')).toHaveText('6.52')
+  await waitForSurvey(p)
   const natural = await frame(p)
   await appearance(p).selectOption('detailed')
   const detailed = await frame(p)

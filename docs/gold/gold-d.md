@@ -18,7 +18,7 @@ Configure [Firebase Hosting](https://firebase.google.com/docs/hosting/full-confi
 
 **High.** Review locked dependencies and current advisories, including build tooling. Record the impact and disposition of each material finding. Inspect the final files for secrets, development artifacts and unintended source exposure.
 
-Test a restrictive [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP) and related response headers in preview. Verify that module workers, local fonts, survey data and blob-backed lunar imagery still load. Check input handling and inspect network requests during startup, settings changes, inspection and error recovery.
+Test a restrictive [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP) and related response headers in preview. Allow the exact production startup script and style hashes or an equivalent restricted policy. Verify that pre-mount recovery, module workers, local fonts, survey data and blob-backed lunar and horizon imagery still load. Check input handling and inspect network requests during startup, settings changes, inspection and error recovery.
 
 Keep calculations local and leave analytics and external monitoring off by default. Explain what happens to location inputs and experimental work, including what reloading discards. Verify disclosures against both the application and hosting configuration.
 

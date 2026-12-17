@@ -1,7 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { LandscapeAllocationError, type LandscapeAssets } from '../renderer/skyAssets'
-import { landscapes } from '../landscapes/registry'
-import { clearHorizon } from './terrain'
+import { clearHorizon, type Terrain } from './terrain'
 import { initialView } from './view'
 import { landscapeView } from './landscape'
 import { createLandscapeController } from './useLandscape'
@@ -13,23 +12,22 @@ function setup(maxTextureSize = 8192, reducedMotion = () => false) {
   const loads: {
     signal: AbortSignal
     width: number
-    mask: HTMLImageElement
+    mask: Terrain
     finish: () => void
     fail: () => void
     close: ReturnType<typeof vi.fn>
   }[] = []
   const hold = vi.fn()
-  let installed: HTMLImageElement | undefined
+  let installed: Terrain | null = clearHorizon
   const apply = vi.fn((assets: LandscapeAssets) => {
     installed = assets.mask
   })
-  const mask = vi.fn(() => clearHorizon)
+  const mask = vi.fn((_id: string, _signal: AbortSignal) => Promise.resolve(clearHorizon))
   const controller = createLandscapeController(
     {
       view: { ...initialView },
       reducedMotion,
-      terrain: () => clearHorizon,
-      maskImage: () => installed,
+      terrain: () => installed,
       meteor: () => null,
       hold,
       apply,
@@ -39,17 +37,25 @@ function setup(maxTextureSize = 8192, reducedMotion = () => false) {
     (id, signal, source, retained) =>
       new Promise<LandscapeAssets>((resolve, reject) => {
         const image = { close: vi.fn() } as unknown as ImageBitmap
-        const mask = retained ?? ({} as HTMLImageElement)
+        const terrain = typeof retained === 'function' ? { ...clearHorizon } : retained!
         loads.push({
           signal,
-          mask,
+          mask: terrain,
           width: source![1],
-          finish: () => resolve({ id, image, mask }),
+          finish() {
+            try {
+              if (typeof retained === 'function') void retained(id, signal)
+              resolve({ id, image, mask: terrain })
+            } catch (error) {
+              image.close()
+              reject(error)
+            }
+          },
           fail: () => reject(new Error('Download')),
           close: vi.mocked(image.close),
         })
       }),
-    mask,
+    { load: mask, discard: vi.fn() },
   )
   return { controller, loads, hold, apply, mask }
 }
@@ -221,6 +227,7 @@ it('does not retry the smaller texture when allocation fails twice', async () =>
   expect(loads).toHaveLength(2)
   expect(loads[1]!.close).toHaveBeenCalledOnce()
   expect(controller.failure).toBe(valley)
+  expect(controller.failureHint).toContain('graphics memory')
   expect(controller.id).toBe(prairie)
   expect(controller.fallback).toBe(false)
   expect(hold.mock.calls).toEqual([[true], [false]])
@@ -281,7 +288,7 @@ it.each(['mask', 'upload'])(
     loads[1]!.finish()
     await Promise.resolve()
     expect(controller.id).toBe(valley)
-    expect(mask).toHaveBeenLastCalledWith({}, landscapes[valley].projection, 0)
+    expect(mask).toHaveBeenLastCalledWith(valley, loads[1]!.signal)
     expect(setupMap).toHaveBeenCalledOnce()
     expect(controller.failure).toBeNull()
   },

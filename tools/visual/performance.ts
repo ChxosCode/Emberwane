@@ -67,7 +67,10 @@ export async function measurePerformance(
     }
     await expect(time).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
     await expect(page.getByLabel('Playback speed')).toHaveValue('1')
-    await expect(page.getByText(/Illustrative Milky Way/)).not.toBeVisible()
+    await expect(page.locator('canvas[aria-label="Night sky"]')).toHaveAttribute(
+      'data-milky-way',
+      'ready',
+    )
     await page.keyboard.press('h')
     await expect(button('Play')).toBeHidden()
     // Very faint Geminids also submit light in the opening seconds. Use

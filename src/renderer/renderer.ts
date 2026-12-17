@@ -28,6 +28,7 @@ import flashFragment from './shaders/flash.frag.glsl?raw'
 import landscapeShader from './shaders/landscape.glsl?raw'
 import terrainFragment from './shaders/terrain.frag.glsl?raw'
 import type { GalaxyData } from './galaxy'
+import { textureLimit, drawingLimits, drawingRatio, validateUpload } from './graphics'
 import { createSky } from './sky'
 import { createGuides, type GuideSettings } from './guides'
 import { meteorStrip } from './meteors'
@@ -39,11 +40,12 @@ import {
   skyAssets,
   releaseLandscape,
   type SkyAssets,
+  type LoadTerrain,
   type LandscapeAssets,
   type InstalledLandscape,
 } from './skyAssets'
 import { landscapes } from '../landscapes/registry'
-import { clearLunarSurface, installLunarSurface } from './lunarSurface'
+import { installLunarSurface } from './lunarSurface'
 import { createIllumination } from './illumination'
 import { createLandscape, type LandscapeLight } from './landscape'
 import { sampleGrassMotion } from './grassMotion'
@@ -55,23 +57,25 @@ export async function createRenderer(
   canvas: HTMLCanvasElement,
   signal: AbortSignal,
   preparing: () => void,
+  openingTerrain: LoadTerrain | null,
   previous?: SkyAssets,
 ) {
   signal.throwIfAborted()
   // Get the actual device limit before requesting the opening panorama.
   // Match Three's WebGL2 attributes so the renderer reuses this context.
   const context = canvas.getContext('webgl2', { alpha: true, antialias: false })
-  const limit: number = context ? context.getParameter(context.MAX_TEXTURE_SIZE) : 4096
-  let assets = previous ?? (await skyAssets(signal, limit))
+  if (!context) throw new GraphicsError('webgl')
+  const limit = textureLimit(context)
+  let assets = previous ?? (await skyAssets(signal, limit, openingTerrain))
   const resources: { dispose(): void }[] = []
   function dispose() {
     while (resources.length) resources.pop()!.dispose()
   }
   try {
     signal.throwIfAborted()
+    if (context.isContextLost()) throw new GraphicsError('lost')
     preparing()
-    if (!context) throw new GraphicsError('webgl')
-    const renderer = new WebGLRenderer({ canvas, antialias: false })
+    const renderer = new WebGLRenderer({ canvas, context, antialias: false })
     resources.push(renderer)
     let texture: Texture
     try {
@@ -115,7 +119,7 @@ async function compactFallback(
 // Both the ordinary image and ImageBitmap paths use top-down UVs.
 function uploadPanorama(renderer: WebGLRenderer, { image }: LandscapeAssets) {
   const gl = renderer.getContext()
-  if (gl.isContextLost()) throw new GraphicsError('landscape')
+  if (gl.isContextLost()) throw new GraphicsError('lost')
   if (image.width > renderer.capabilities.maxTextureSize) throw new LandscapeAllocationError()
   const texture = new Texture(image)
   texture.flipY = false
@@ -123,20 +127,7 @@ function uploadPanorama(renderer: WebGLRenderer, { image }: LandscapeAssets) {
   texture.wrapS = RepeatWrapping
   try {
     renderer.initTexture(texture)
-    // Storage, transfer and mipmap creation can each flag errors after a
-    // failed allocation. Drain them all before attempting a smaller texture.
-    let failed = false
-    let allocationFailed = false
-    for (;;) {
-      const error = gl.getError()
-      if (gl.isContextLost() || error === gl.CONTEXT_LOST_WEBGL)
-        throw new GraphicsError('landscape')
-      if (error === gl.NO_ERROR) break
-      failed = true
-      if (error === gl.OUT_OF_MEMORY) allocationFailed = true
-    }
-    if (allocationFailed) throw new LandscapeAllocationError()
-    if (failed) throw new GraphicsError('landscape')
+    validateUpload(gl, true)
     return texture
   } catch (error) {
     texture.dispose()
@@ -153,7 +144,6 @@ function assemble(
   dispose: () => void,
 ) {
   const { catalog } = assets
-  const maxTextureSize = renderer.capabilities.maxTextureSize
   let definition = landscapes[assets.landscape.id]
   const ridgeline = { value: initialPanorama }
   const centerBearing = { value: 0 }
@@ -173,6 +163,7 @@ function assemble(
     },
   })
 
+  const limits = drawingLimits(renderer.getContext())
   // Upload and check the replacement before touching the uniforms. Only
   // two textures coexist during the commit; the frame loop never polls GL.
   function setLandscape(next: InstalledLandscape) {
@@ -186,24 +177,6 @@ function assemble(
     previous.dispose()
   }
 
-  // Three's first implicit draw after recovery would skip our allocation
-  // checks. Rebind the retained image before allowing the clock to advance.
-  async function restoreLandscape(signal: AbortSignal) {
-    try {
-      setLandscape(assets.landscape)
-      return null
-    } catch (error) {
-      const next = await compactFallback(assets.landscape, signal, maxTextureSize, error, true)
-      try {
-        signal.throwIfAborted()
-        setLandscape(next)
-        return next
-      } catch (cause) {
-        releaseLandscape(next)
-        throw cause
-      }
-    }
-  }
   // Three reports shader link failures through this hook rather than throwing.
   let shaderFailed = false
   renderer.debug.onShaderError = () => {
@@ -216,11 +189,9 @@ function assemble(
   resources.push(illumination)
   const sky = createSky(catalog, illumination.uniforms)
   resources.push(sky)
-  function setGalaxy(data: GalaxyData | null) {
-    assets = { ...assets, galaxy: data }
+  function setGalaxy(data: GalaxyData) {
     return sky.installGalaxy(renderer, data)
   }
-  const galaxyReady = setGalaxy(assets.galaxy)
   // Recompute the cached sky on camera, viewport or sky orientation changes.
   const backdrop = new WebGLRenderTarget(1, 1, { depthBuffer: false })
   resources.push(backdrop)
@@ -306,8 +277,9 @@ function assemble(
     if (!width || !height) return
     cssWidth = width
     cssHeight = height
-    const ratio = Math.min(window.devicePixelRatio, 2, Math.sqrt(5_000_000 / (width * height)))
+    const ratio = drawingRatio(width, height, window.devicePixelRatio, limits)
     if (
+      renderer.getPixelRatio() !== ratio ||
       canvas.width !== Math.floor(width * ratio) ||
       canvas.height !== Math.floor(height * ratio)
     ) {
@@ -431,7 +403,7 @@ function assemble(
     }
     strips.forEach((strip, i) => strip.update(samples[i]))
     renderer.render(scene, camera)
-    if (shaderFailed) throw new GraphicsError('draw')
+    if (shaderFailed) throw new GraphicsError('shader')
   }
 
   return {
@@ -441,9 +413,6 @@ function assemble(
     pickStars,
     get lunarMapped() {
       return illumination.uniforms.lunarMapped.value
-    },
-    invalidateLunarSurface() {
-      clearLunarSurface(illumination.uniforms)
     },
     setLunarSurface(image: HTMLImageElement) {
       return installLunarSurface(renderer, illumination.uniforms, image)
@@ -455,14 +424,14 @@ function assemble(
     get assets() {
       return assets
     },
-    maxTextureSize,
-    setLandscape,
-    invalidateLandscape() {
-      ridgeline.value.dispose()
+    get maxTextureSize() {
+      return renderer.capabilities.maxTextureSize
     },
-    restoreLandscape,
-    galaxyReady,
+    setLandscape,
+    get galaxyReady() {
+      return sky.galaxyReady
+    },
+    setGalaxyBlend: sky.setGalaxyBlend,
     setGalaxy,
-    invalidateGalaxy: sky.invalidateGalaxy,
   }
 }

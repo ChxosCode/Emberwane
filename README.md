@@ -18,7 +18,7 @@ Press **N** or open the date panel and choose **Find in sky**. Try `Castor`, `α
 
 ## Run locally
 
-Use Node 26 and npm. The initial development environment was an Apple silicon MacBook Air running Node 26.13.1 and npm 11.20.0. The browser needs WebGL 2.
+Use Node 26 and npm. The initial development environment was an Apple silicon MacBook Air running Node 26.13.1 and npm 11.20.0. The browser needs WebGL 2 and support for textures at least 4,096 pixels wide.
 
 For a fresh machine or a release comparison, see [reproducing the pre-Gold baseline](docs/gold/reproducibility.md). It covers the source tag, clean installation, scientific cases and visual checks.
 
@@ -31,6 +31,10 @@ Open the local address printed by Vite. The app loads its font, shaders and land
 
 ## Pauses, errors and recovery
 
+- If the application cannot start, check the connection and choose **Reload**. A slow download can finish while the recovery button is visible.
+- Observation starts after the first frame with the verified stellar catalog and horizon. The Milky Way can finish loading while you watch. The fictional demo checks the horizon when you first open astronomical settings or a guided sky.
+- If the horizon check fails, choose **Retry** to check it again or **Stay here** to keep watching the demo. A failed landscape change keeps the current panorama and observation.
+- If Flight, Train or Recovery cannot open, retry or return to your previous view. A failed guided launch can return directly to the observation you parked. After repeated failures, **Reload and discard work** starts a fresh session and removes all edits and saved experiments.
 - Switching tabs or locking the device freezes the sky at the last displayed instant. Returning resumes the previous speed if playback was running. A paused observation stays paused.
 - If you see **Illustrative Milky Way**, open the date panel, choose **Sky conditions** and use **Retry** beside the Milky Way setting. The sky remains usable with an approximate band.
 - If the sky loses its graphics context, wait for the redraw. **Retry** can rebuild the graphics without replacing your open experiment. Reload only if you accept losing this session.
@@ -392,6 +396,8 @@ npm run test:e2e
 ```
 
 Playwright starts Vite at `http://127.0.0.1:5173` or reuses the local app at that address. It checks Observation, Flight, Train and Recovery, including deterministic replay, touch and keyboard navigation, error recovery, chart descriptions, editor sizing and rotation. Pixel comparisons happen within one browser session. These tests do not measure GPU performance.
+
+After `npm run build`, run `npx playwright test -c playwright.production.config.ts` for production startup and workspace failures. Run `node tools/bench-startup.mjs` to measure the three [Gold cold profiles](docs/gold/gold-a.md#a3-resource-loading-and-failure-recovery) against that build. Both commands start their own loopback previews.
 
 For eventual Firebase Hosting, the publish directory is `dist/`. No remote project is linked and no deployment runs during development or builds.
 

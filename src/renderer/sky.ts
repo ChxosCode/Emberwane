@@ -1,3 +1,4 @@
+import { bindTarget } from './graphics'
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -201,14 +202,14 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
     drawingSize.set(backdrop.width, backdrop.height)
     if (dirty || separated !== active || flash || wasExposed) {
       if (active) surroundings.setSize(backdrop.width, backdrop.height)
-      renderer.setRenderTarget(active ? surroundings : backdrop)
+      bindTarget(renderer, active ? surroundings : backdrop)
       renderer.render(scene, camera)
       renderer.setRenderTarget(null)
       dirty = false
       separated = active
     }
     if (active) {
-      renderer.setRenderTarget(backdrop)
+      bindTarget(renderer, backdrop)
       renderer.render(previewScene, camera)
       renderer.setRenderTarget(null)
     } else if (!preview && surroundings.width > 1) {
@@ -228,7 +229,13 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
       dirty = true
       return galaxy.install(renderer, data)
     },
-    invalidateGalaxy: galaxy.dispose,
+    get galaxyReady() {
+      return galaxy.uniforms.surveyLight.value !== null
+    },
+    setGalaxyBlend(fraction: number) {
+      galaxy.uniforms.surveyBlend.value = fraction
+      dirty = true
+    },
     setOrientation(sky: SkySnapshot | null) {
       snapshot = sky
       planetsEnabled = false

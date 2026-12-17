@@ -5,6 +5,14 @@ import './styles/editors.css'
 import { trackKeyboard } from './observer/keyboardViewport'
 import App from './App.vue'
 
-const app = createApp(App)
-app.onUnmount(trackKeyboard())
-app.mount('#app')
+declare global {
+  interface Window {
+    startEmberwane(mount: () => void): void
+  }
+}
+
+window.startEmberwane(() => {
+  const app = createApp(App)
+  app.onUnmount(trackKeyboard())
+  app.mount('#app')
+})

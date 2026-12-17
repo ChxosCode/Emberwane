@@ -49,7 +49,13 @@ The [Galactic axes](../src/astronomy/ephemeris.ts) use [Gaia's ICRS rotation, eq
 
 Natural and Detailed share the same structure and use separate display gains, 0.245 and 0.36. The shader desaturates faint structure, applies atmospheric loss and reddening, then reduces contrast with the existing directional brightness and a smooth fade from 20.4 to 16.9 mag/arcsec². The Moon occults the field even at its unlit limb. The existing cache, flash compositor, Recovery response and terrain operate on the resulting sky. The fictional demo keeps its original procedural band.
 
-The initial download runs alongside the star catalog and terrain and has an eight-second deadline. Corrupt data, unsupported decoding or a failed texture upload leave the sky usable with a labeled illustrative fallback. **Retry** in the live conditions panel allows up to 60 seconds for a new download and preserves the current UTC and camera. A valid CPU copy is reused after a failed GPU upload, a landscape change or graphics recovery.
+The [survey controller](../src/observer/useGalaxy.ts) starts a download after the first astronomical frame with the layer enabled. The fictional demo uses only its procedural band. The automatic download allows 30 seconds. Switching off the layer cancels an unfinished request.
+
+The shader blends from illustration to survey over 600 ms of visible time, even when playback is paused. Reduced motion switches directly at a safe frame. The opening sky and the three Watch visits defer this change around the featured crossing through the prompt wake. The observer checks the remaining blend duration against the current playback rate. A camera move, a new landscape or a completed download cannot move the simulation clock.
+
+The canvas reports `data-milky-way` as `off`, `loading`, `ready` or `fallback`. Visual references wait for a settled presentation before sampling. Horizontal pointing, site, UTC and sighting thresholds are independent of these states.
+
+Corrupt data, unsupported decoding or a failed texture upload leave the sky usable with a labeled illustrative fallback. **Retry** in the live conditions panel allows up to 60 seconds for a new download and preserves the current UTC and camera. A valid CPU copy is reused after a failed GPU upload, a landscape change or graphics recovery.
 
 ## Verification
 

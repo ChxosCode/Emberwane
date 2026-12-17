@@ -1,5 +1,6 @@
 # Preserve the published bytes on every platform for the SHA-256 checks.
 tools/perseids/sources/*.csv -text
+src/assets/catalog-hyg41.csv -text
 
 # The offline generator verifies these outputs byte for byte.
 src/simulation/showers/perseidActivity.ts text eol=lf

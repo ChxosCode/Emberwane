@@ -43,7 +43,7 @@ watch(
         {{ scene.failure ? 'Could not load ' + name : 'Opening ' + name + '…' }}
       </h2>
       <p v-if="scene.failure" role="alert">
-        Your previous landscape and observation are still available.
+        {{ scene.failureHint }} Your previous landscape and observation are still available.
       </p>
       <p v-else role="status">
         {{

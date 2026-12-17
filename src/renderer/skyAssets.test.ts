@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { landscapeSources, loadLandscape, panoramaSource, releaseLandscape } from './skyAssets'
+import { maskFixture } from '../landscapes/maskFixture'
+import type { LandscapeId } from '../landscapes/registry'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -15,13 +17,8 @@ function fakeImages() {
       set src(url: string) {
         urls.push(url)
         const valley = url.includes('mountain-valley')
-        if (url.includes('mask')) {
-          this.naturalWidth = 8192
-          this.naturalHeight = valley ? 816 : 364
-        } else {
-          this.naturalWidth = url.includes('8192') ? 8192 : 4096
-          this.naturalHeight = (valley ? 1020 : 819) * (this.naturalWidth / 4096)
-        }
+        this.naturalWidth = url.includes('8192') ? 8192 : 4096
+        this.naturalHeight = (valley ? 1020 : 819) * (this.naturalWidth / 4096)
         queueMicrotask(() => this.onload())
       }
     },
@@ -40,7 +37,7 @@ it('selects the supported tier and reports the reason for a smaller texture', ()
     tier: 'compact',
     fallback: false,
   })
-  expect(() => panoramaSource('open-prairie', 2048, 'auto')).toThrow('landscape')
+  expect(() => panoramaSource('open-prairie', 2048, 'auto')).toThrow('texture-limit')
 })
 
 it('resolves Auto using drawing size independent of device orientation', () => {
@@ -66,36 +63,39 @@ it('keeps the compact panorama separate from the canonical scientific mask', asy
   const urls = fakeImages()
   vi.stubGlobal('createImageBitmap', undefined)
   const signal = new AbortController().signal
-  const mountain = await loadLandscape('mountain-valley', signal)
+  const loadTerrain = vi.fn(async (id: LandscapeId) => maskFixture(id))
+  const mountain = await loadLandscape('mountain-valley', signal, undefined, loadTerrain)
   expect(mountain.image).toMatchObject({ naturalWidth: 8192, naturalHeight: 2040 })
-  expect(mountain.mask).toMatchObject({ naturalWidth: 8192, naturalHeight: 816 })
-  expect(urls).toHaveLength(2)
+  expect(mountain.mask).toMatchObject({ width: 8192, height: 816 })
+  expect(urls).toHaveLength(1)
   const compact = await loadLandscape(
     'open-prairie',
     signal,
     panoramaSource('open-prairie', 4096, 'high').image,
+    loadTerrain,
   )
   expect(compact.image).toMatchObject({ naturalWidth: 4096, naturalHeight: 819 })
-  expect(compact.mask).toMatchObject({ naturalWidth: 8192, naturalHeight: 364 })
-  expect(urls).toHaveLength(4)
+  expect(compact.mask).toMatchObject({ width: 8192, height: 364 })
+  expect(urls).toHaveLength(2)
+  expect(loadTerrain).toHaveBeenCalledTimes(2)
 })
 
 it('decodes each Open Prairie tier without downloading another mask', async () => {
   const urls = fakeImages()
   vi.stubGlobal('createImageBitmap', undefined)
   const signal = new AbortController().signal
-  const full = await loadLandscape('open-prairie', signal)
+  const full = await loadLandscape('open-prairie', signal, undefined, maskFixture('open-prairie'))
   const compact = await loadLandscape(
     'open-prairie',
     signal,
     landscapeSources['open-prairie'].compact,
     full.mask,
   )
-  expect(full.mask).toMatchObject({ naturalWidth: 8192, naturalHeight: 364 })
+  expect(full.mask).toMatchObject({ width: 8192, height: 364 })
   expect(compact.mask).toBe(full.mask)
   expect(full.image).toMatchObject({ naturalWidth: 8192, naturalHeight: 1638 })
   expect(compact.image).toMatchObject({ naturalWidth: 4096, naturalHeight: 819 })
-  expect(urls).toHaveLength(3)
+  expect(urls).toHaveLength(2)
 })
 
 it('closes decoded panoramas that failed validation or were superseded', async () => {
@@ -103,7 +103,8 @@ it('closes decoded panoramas that failed validation or were superseded', async (
   const controller = new AbortController()
   const close = vi.fn()
   const valid = { width: 8192, height: 1638, close }
-  vi.stubGlobal('fetch', async () => new Response(new Blob()))
+  const request = vi.fn(async (_url: string, _options: RequestInit) => new Response(new Blob()))
+  vi.stubGlobal('fetch', request)
   vi.stubGlobal('createImageBitmap', async () => valid)
   const selected = await loadLandscape('open-prairie', controller.signal)
   expect(close).not.toHaveBeenCalled()
@@ -122,4 +123,5 @@ it('closes decoded panoramas that failed validation or were superseded', async (
     name: 'AbortError',
   })
   expect(close).toHaveBeenCalledTimes(3)
+  expect(request.mock.calls[2]![1].cache).toBe('reload')
 })

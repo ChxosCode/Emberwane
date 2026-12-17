@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openTool } from './tools'
+import { openTool, waitForSurvey } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 async function open(p: Page, time = '08:00:00') {
@@ -52,6 +52,7 @@ test('switches real solutions at fixed UTC, then explicitly jumps between peaks 
   await expect(button(page, 'Thermal')).toContainText('308 W')
   await expect(button(page, 'Classical')).toContainText('182 W')
   await click('Flight paths')
+  await waitForSurvey(page)
   const before = await exposure(page)
   await page.keyboard.press('3')
   await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')

@@ -29,7 +29,11 @@ it('pins the shipped north-up 2K map and releases its temporary URL after decode
   )
   const { signal } = new AbortController()
   await loadLunarSurface(signal)
-  expect(fetch).toHaveBeenCalledWith(lunarSource.url, { signal, integrity: lunarSource.integrity })
+  expect(fetch).toHaveBeenCalledWith(lunarSource.url, {
+    signal,
+    integrity: lunarSource.integrity,
+    cache: 'default',
+  })
   expect(decode).toHaveBeenCalledOnce()
   expect(revoke).toHaveBeenCalledOnce()
   vi.stubGlobal(

@@ -1,3 +1,4 @@
+import { bindTarget } from './graphics'
 import {
   AddEquation,
   BufferAttribute,
@@ -299,7 +300,7 @@ export function flightLayer(
         renderer.setClearColor(0, 0)
         if (hasMeteor.value) {
           target.setSize(resolution.x, resolution.y)
-          renderer.setRenderTarget(target)
+          bindTarget(renderer, target)
           renderer.render(batch, camera)
         }
         if (hasTrain) trainFactor.value = trains.render(camera)

@@ -14,6 +14,7 @@ const key: InjectionKey<Control> = Symbol('lunarSurface')
  * into a live renderer from the draw loop, including a paused redraw. */
 export function provideLunarSurface(invalidate: () => void) {
   const status = ref<State>('idle')
+  let retrying = false
   let image: HTMLImageElement | undefined
   let pending: AbortController | undefined
   async function load() {
@@ -22,7 +23,8 @@ export function provideLunarSurface(invalidate: () => void) {
     status.value = 'loading'
     const timer = setTimeout(() => request.abort(), 30000)
     try {
-      image = await loadLunarSurface(request.signal)
+      const loaded = await loadLunarSurface(request.signal, retrying)
+      if (pending === request) image = loaded
     } catch {
       if (pending === request) status.value = 'fallback'
     } finally {
@@ -58,6 +60,7 @@ export function provideLunarSurface(invalidate: () => void) {
     status,
     retry() {
       if (status.value !== 'fallback') return
+      retrying = !image
       status.value = 'idle'
       invalidate()
     },

@@ -13,7 +13,13 @@ Emberwane ships [Mountain Valley](../tools/generate-valley.mjs) and [Open Prairi
 
 Both equirectangular bands cover one full turn with true north at the center and the texture join at south. **Landscape details → Landscape quality** offers Auto, Compact and High for both sites. At activation Auto counts viewport pixels, multiplying by device pixel ratio squared with the ratio capped at 2. The Compact threshold is 700,000 pixels on a fine pointer or two million on a coarse pointer. Rotating a device does not start a transfer.
 
-High needs an 8192-pixel texture limit. A smaller limit or a failed GPU allocation for High allows a Compact fallback. The canonical mask stays fixed at either quality. Loading or validation errors preserve the previous scene. The [controller](../src/observer/useLandscape.ts) keeps the selected quality in memory for the session.
+High needs an 8192-pixel texture limit. Devices supporting textures from 4,096 to 8,191 pixels use Compact. A failed High allocation can also fall back once to Compact. The canonical mask stays fixed at either quality. Loading or validation errors preserve the previous scene. The [controller](../src/observer/useLandscape.ts) keeps the selected quality in memory for the session.
+
+## Horizon integrity
+
+The [horizon loader](../src/observer/horizon.ts) verifies the PNG digest and dimensions from the [landscape registry](../src/landscapes/registry.ts). After the canvas reads the alpha channel in strips, an FNV-1a checksum of the packed binary obstruction catches incomplete readback. The [independent PNG fixture](../src/landscapes/maskFixture.ts) verifies the packed reference in tests. Update both values when changing a silhouette and review the obstruction revision.
+
+A read exception retains one verified image for Retry. Invalid images and damaged silhouettes require a fresh request. Cancel releases the candidate. The committed bitmap remains available for graphics recovery. The direct fictional demo prepares its first horizon on entry to astronomical settings or an astronomical example.
 
 ## Mountain Valley · 7G.2
 

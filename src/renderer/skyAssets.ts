@@ -7,10 +7,20 @@ import prairieMask from '../assets/landscapes/open-prairie-mask.png'
 import valleyPreview from '../assets/landscapes/valley-preview.png'
 import prairiePreview from '../assets/landscapes/prairie-preview.png'
 import { defaultLandscape, landscapes, type LandscapeId } from '../landscapes/registry'
-import { loadGalaxy, type GalaxyData } from './galaxy'
+import type { Terrain } from '../landscapes/obstruction'
 import { loadCatalog, type Catalog } from './catalog'
 
-export type GraphicsIssue = 'catalog' | 'landscape' | 'webgl' | 'renderer' | 'draw'
+export type GraphicsIssue =
+  | 'catalog'
+  | 'landscape'
+  | 'webgl'
+  | 'renderer'
+  | 'draw'
+  | 'horizon'
+  | 'texture-limit'
+  | 'allocation'
+  | 'shader'
+  | 'lost'
 
 export class GraphicsError extends Error {
   constructor(
@@ -25,7 +35,7 @@ export class GraphicsError extends Error {
  * Keep transport, validation and lost-context failures visible to the caller. */
 export class LandscapeAllocationError extends GraphicsError {
   constructor() {
-    super('landscape')
+    super('allocation')
   }
 }
 
@@ -35,7 +45,7 @@ export type ActiveQuality = Exclude<LandscapeQuality, 'auto'>
 export interface LandscapeAssets {
   readonly id: LandscapeId
   readonly image: HTMLImageElement | ImageBitmap
-  readonly mask: HTMLImageElement
+  readonly mask: Terrain | null
 }
 
 export interface LandscapeTier {
@@ -53,7 +63,6 @@ export function releaseLandscape({ image }: LandscapeAssets) {
 
 export interface SkyAssets {
   readonly catalog: Catalog
-  readonly galaxy: GalaxyData | null
   readonly landscape: InstalledLandscape
 }
 
@@ -86,20 +95,11 @@ export const landscapeSources: Readonly<Record<LandscapeId, LandscapeSources>> =
   },
 }
 
-// A dimensionally valid PNG can fail silhouette validation after decoding.
-// The browser can then serve the same unusable image from its document cache.
-// Keep the replacement URL for subsequent visits to this landscape as well.
-const replacementMasks: Partial<Record<LandscapeId, ImageSource>> = {}
-export function discardInvalidLandscape(assets: LandscapeAssets) {
-  const url = new URL(assets.mask.src)
-  url.searchParams.set('mask-retry', String(Date.now()))
-  replacementMasks[assets.id] = canonical(assets.id, url.href)
-  assets.mask.removeAttribute('src')
-  releaseLandscape(assets)
-}
+// Remember only the failed source names. Retry skips cached error responses
+// and invalid decodes while healthy visits still reuse immutable assets.
+const failedSources = new Set<string>()
 
-// Validate angular registration before the renderer or a worker can use a
-// downloaded image. Cancelling a switch also interrupts the browser load.
+// The HTML image fallback has no cache mode. Give its retry a fresh URL.
 function loadImage(
   [url, width, height]: ImageSource,
   signal: AbortSignal,
@@ -114,15 +114,21 @@ function loadImage(
     signal.addEventListener('abort', abort, { once: true })
     const fail = () => {
       signal.removeEventListener('abort', abort)
+      if (!signal.aborted) failedSources.add(url)
       reject(new GraphicsError('landscape'))
     }
     image.onerror = fail
     image.onload = () => {
       if (image.naturalWidth !== width || image.naturalHeight !== height) return fail()
       signal.removeEventListener('abort', abort)
+      failedSources.delete(url)
       resolve(image)
     }
-    image.src = url
+    if (failedSources.has(url)) {
+      const fresh = new URL(url, document.baseURI)
+      fresh.searchParams.set('retry', String(Date.now()))
+      image.src = fresh.href
+    } else image.src = url
   })
 }
 
@@ -144,27 +150,38 @@ export function panoramaSource(
   const fits = ([, width, height]: ImageSource) => Math.max(width, height) <= maxTextureSize
   const compact = quality === 'compact' || (quality === 'auto' && preferCompact())
   if (compact || !fits(files.panorama)) {
-    if (!fits(files.compact)) throw new GraphicsError('landscape')
+    if (!fits(files.compact)) throw new GraphicsError('texture-limit')
     return { image: files.compact, tier: 'compact', fallback: !compact }
   }
   return { image: files.panorama, tier: 'high', fallback: false }
 }
 
 async function fetchImage(url: string, signal: AbortSignal) {
-  const response = await fetch(url, { signal })
-  if (!response.ok) throw new GraphicsError('landscape')
-  return response.blob()
+  try {
+    const response = await fetch(url, {
+      signal,
+      cache: failedSources.has(url) ? 'reload' : 'default',
+    })
+    if (!response.ok) throw new GraphicsError('landscape')
+    return await response.blob()
+  } catch (cause) {
+    if (!signal.aborted) failedSources.add(url)
+    throw cause
+  }
 }
+
+export type LoadTerrain = (id: LandscapeId, signal: AbortSignal) => Promise<Terrain>
 
 export async function loadLandscape(
   id: LandscapeId,
   signal: AbortSignal,
   source = landscapeSources[id].panorama,
-  retainedMask?: HTMLImageElement,
+  terrain: LoadTerrain | Terrain | null = null,
 ): Promise<LandscapeAssets> {
   signal.throwIfAborted()
-  const files = landscapeSources[id]
-  const canonicalMask = retainedMask ?? loadImage(replacementMasks[id] ?? files.mask, signal)
+  // A new scene loads its mask alongside the panorama. Display-only
+  // changes retain the validated terrain, including a demo's deferred null.
+  const canonicalMask = typeof terrain === 'function' ? terrain(id, signal) : terrain
   if (typeof createImageBitmap !== 'function') {
     const [image, mask] = await Promise.all([loadImage(source, signal), canonicalMask])
     return { id, image, mask }
@@ -173,34 +190,46 @@ export async function loadLandscape(
   // synchronous decode at GPU upload. Decode the blob before the commit.
   const [blob, mask] = await Promise.all([fetchImage(source[0], signal), canonicalMask])
   signal.throwIfAborted()
-  const image = await createImageBitmap(blob, {
-    premultiplyAlpha: 'none',
-    colorSpaceConversion: 'none',
-  })
-  if (signal.aborted || image.width !== source[1] || image.height !== source[2]) {
-    image.close()
-    signal.throwIfAborted()
-    throw new GraphicsError('landscape')
+  try {
+    const image = await createImageBitmap(blob, {
+      premultiplyAlpha: 'none',
+      colorSpaceConversion: 'none',
+    })
+    if (signal.aborted || image.width !== source[1] || image.height !== source[2]) {
+      image.close()
+      signal.throwIfAborted()
+      throw new GraphicsError('landscape')
+    }
+    failedSources.delete(source[0])
+    return { id, image, mask }
+  } catch (cause) {
+    if (!signal.aborted) failedSources.add(source[0])
+    throw cause
   }
-  return { id, image, mask }
 }
 
-export async function skyAssets(signal: AbortSignal, maxTextureSize: number): Promise<SkyAssets> {
+export async function skyAssets(
+  signal: AbortSignal,
+  maxTextureSize: number,
+  openingTerrain: LoadTerrain | null,
+): Promise<SkyAssets> {
   signal.throwIfAborted()
   const { image, tier, fallback } = panoramaSource(defaultLandscape, maxTextureSize, 'auto')
-  const loading = loadLandscape(defaultLandscape, signal, image).catch((cause: unknown) => {
-    signal.throwIfAborted()
-    throw new GraphicsError('landscape', cause)
-  })
+  const loading = loadLandscape(defaultLandscape, signal, image, openingTerrain).catch(
+    (cause: unknown) => {
+      signal.throwIfAborted()
+      if (cause instanceof GraphicsError) throw cause
+      throw new GraphicsError('landscape', cause)
+    },
+  )
   try {
-    const [landscape, galaxy, catalog] = await Promise.all([
+    const [landscape, catalog] = await Promise.all([
       loading,
-      loadGalaxy(signal),
       loadCatalog(signal).catch((cause: unknown) => {
         throw new GraphicsError('catalog', cause)
       }),
     ])
-    return { landscape: { ...landscape, tier, fallback }, galaxy, catalog }
+    return { landscape: { ...landscape, tier, fallback }, catalog }
   } catch (error) {
     // A failed catalog can race either side of the bitmap decode.
     void loading.then(releaseLandscape, () => {})

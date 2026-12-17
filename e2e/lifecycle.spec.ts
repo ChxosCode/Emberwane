@@ -20,7 +20,7 @@ test.afterEach(async ({ page }) => {
 
 for (const [asset, message] of [
   ['catalog-hyg41', 'Star catalog unavailable'],
-  [`${defaultLandscape}-mask`, 'Landscape unavailable'],
+  [`${defaultLandscape}-mask`, 'Cannot read the horizon'],
   [`${defaultLandscape}-8192`, 'Landscape unavailable'],
 ] as const) {
   test('reports a broken ' + asset + ' and retries in place', async ({ page }) => {
@@ -54,12 +54,12 @@ for (const alpha of ['transparent', 'opaque'] as const) {
     )
     let requests = 0
     await page.route(`**/*${defaultLandscape}-mask*`, (route) => {
-      if (route.request().resourceType() === 'image' && ++requests === 1)
+      if (['image', 'fetch'].includes(route.request().resourceType()) && ++requests === 1)
         return route.fulfill({ contentType: 'image/png', body: Buffer.from(png, 'base64') })
       return route.continue()
     })
     await page.goto('/')
-    await expect(page.getByRole('alert')).toContainText('Landscape unavailable')
+    await expect(page.getByRole('alert')).toContainText('Cannot read the horizon')
     await button(page, 'Retry').click()
     await expect(button(page, 'Pause')).toBeVisible()
     expect(requests).toBe(2)
@@ -91,10 +91,17 @@ test('holds the starting clock until the first frame and reports WebGL support s
     if (route.request().resourceType() === 'fetch') await delayed
     await route.continue()
   })
+  const heavy: string[] = []
+  page.on('request', (request) => {
+    if (
+      ['fetch', 'image'].includes(request.resourceType()) &&
+      /catalog-hyg41|open-prairie-|milky-way/.test(request.url())
+    )
+      heavy.push(request.url())
+  })
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('status')).toContainText('Loading stars')
-  release()
   await expect(page.getByRole('alert')).toContainText('WebGL 2 unavailable')
+  expect(heavy).toEqual([])
   const firstTime = page.evaluate(
     () =>
       new Promise<string | null>((resolve) => {
@@ -108,6 +115,8 @@ test('holds the starting clock until the first frame and reports WebGL support s
       }),
   )
   await button(page, 'Retry').click()
+  await expect(page.getByRole('status')).toContainText('Loading stars')
+  release()
   await expect(button(page, 'Pause')).toBeVisible()
   expect(await firstTime).toBe('2026-12-14T08:01:20.000Z')
 })

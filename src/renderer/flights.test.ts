@@ -56,6 +56,7 @@ describe('Meteor color batch', () => {
         getClearColor: () => new Color(0),
         getClearAlpha: () => 1,
         setClearColor: () => {},
+        properties: { has: () => true },
         setRenderTarget: () => {},
         render(value: Scene) {
           batch = value
@@ -141,6 +142,7 @@ describe('Meteor color batch', () => {
           clear.set(value)
           alpha = a
         },
+        properties: { has: () => true },
         setRenderTarget(value: WebGLRenderTarget | null) {
           target = value
         },

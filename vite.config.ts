@@ -2,7 +2,21 @@ import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    {
+      name: 'emberwane-startup',
+      apply: 'build',
+      transformIndexHtml(html, context) {
+        if (context.path !== '/index.html') return
+        // Let the independent startup message paint during a slow CSS request.
+        // The guard activates each sheet on load and mounts only after the last.
+        return html
+          .replace('<script type="module"', '<script data-startup-entry type="module"')
+          .replaceAll('rel="stylesheet"', 'rel="stylesheet" data-startup-style media="not all"')
+      },
+    },
+  ],
   build: {
     rolldownOptions: {
       output: {

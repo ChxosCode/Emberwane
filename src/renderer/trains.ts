@@ -1,3 +1,4 @@
+import { bindTarget } from './graphics'
 import {
   DynamicDrawUsage,
   BufferAttribute,
@@ -213,7 +214,7 @@ export function trainLayer(
     target,
     prepare,
     render(camera: PerspectiveCamera) {
-      renderer.setRenderTarget(target)
+      bindTarget(renderer, target)
       renderer.render(scene, camera)
       return 1 / storeScale.value
     },

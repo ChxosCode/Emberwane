@@ -19,6 +19,10 @@ try {
   }
   await p.goto(url)
   await click('Pause', 'Rewind 10 seconds')
+  await expect(p.locator('canvas[aria-label="Night sky"]')).toHaveAttribute(
+    'data-milky-way',
+    'ready',
+  )
   const device = await p.evaluate(() => {
     const gl = document.querySelector('canvas').getContext('webgl2')
     const debug = gl.getExtension('WEBGL_debug_renderer_info')

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { waitForSurvey } from './tools'
 
 test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -31,6 +32,7 @@ test('the opening sky shows Mars and Jupiter at the predicted directions on an i
       control: await crop(715, 417),
     }
   }
+  await waitForSurvey(page)
   const visible = await sky()
   await planets.uncheck()
   const hidden = await sky()

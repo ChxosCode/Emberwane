@@ -24,6 +24,7 @@ defineEmits<{ cancel: []; retry: [] }>()
         >Could not load {{ landscapes[target].name }}. {{ landscapes[landscape.id].name }} is still
         active.</template
       >
+      {{ landscape.failureHint }}
     </p>
     <p v-else role="status">
       {{

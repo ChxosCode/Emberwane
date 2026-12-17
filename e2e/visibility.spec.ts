@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openTool } from './tools'
+import { openTool, waitForSurvey } from './tools'
 
 function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true })
@@ -16,6 +16,7 @@ async function sky(page: Page, date = '2026-12-14', time = '08:00:00') {
 }
 
 async function centerPixels(page: Page) {
+  await waitForSurvey(page)
   await page.evaluate(
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),

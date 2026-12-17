@@ -1,6 +1,10 @@
-import { defaultLandscape, landscapes } from '../landscapes/registry'
+import { defaultLandscape } from '../landscapes/registry'
 import { provideLandscape } from './useLandscape'
+import { createTerrainLoader } from './horizon'
+import { useDeferredHorizon } from './useDeferredHorizon'
 import { provideLunarSurface } from './useLunarSurface'
+import { provideGalaxy, protectsCrossing } from './useGalaxy'
+import { createFlight } from '../simulation/flights/model'
 import { provideCelestial, type SavedNavigation } from './useCelestial'
 import { provideRadiantStudy } from './useRadiantStudy'
 import { skyTurn, separation } from './celestialGeometry'
@@ -67,7 +71,7 @@ import {
   environment,
   type Conditions,
 } from '../simulation/visibility/environment'
-import { obstructionFor, terrainMask, terrainBlocks, type Terrain } from './terrain'
+import { obstructionFor, terrainBlocks, type Terrain } from './terrain'
 
 type InspectionBookmark = SkyPosition & ObservationControls
 type InspectionExit = 'return' | 'continue'
@@ -83,6 +87,7 @@ export function useObserver(
   const reducedMotion = useReducedMotion()
   const stars = provideStars(reducedMotion)
   const lunarSurface = provideLunarSurface(invalidateView)
+  const galaxy = provideGalaxy(invalidateView)
   watch(stars, invalidateView)
   const view = reactive({ ...initialView })
   const seconds = ref(0)
@@ -108,6 +113,16 @@ export function useObserver(
   const seed = ref(opening.seed)
   const minimumMg = ref(opening.minimumMg)
   const entryWindow = shallowRef<EntryWindow | null>(null)
+  // The opening sky uses the same pinned crossing as Watch Geminids. Resolve
+  // it from the displayed timeline, including the actual shower and seed.
+  const featuredEntry = computed(() => {
+    const id = example.value ?? 'watch'
+    if (examples[id].action === 'watch' && entryWindow.value)
+      return exampleEntry(entryWindow.value.timeline, id)
+  })
+  const featuredFlight = computed(() =>
+    featuredEntry.value ? createFlight(featuredEntry.value, shower.value) : null,
+  )
   const points = shallowRef<(SkyPoint & { entry: Entry })[]>([])
   const inspection = useFlightInspection(resetExperiment, shower)
   const configuration = computed<ShowerConfiguration>(() => ({
@@ -292,11 +307,9 @@ export function useObserver(
     history.forgetCurrent()
     seekFlight(time)
   }
-  let ridge: HTMLImageElement | undefined
   let heldDirectionAt: number | null = null
   let dirty = true
   let focusFrame = 0
-  let currentRenderer: Awaited<ReturnType<typeof createRenderer>> | undefined
   const nav = provideCelestial({
     canvas,
     env: optics,
@@ -361,31 +374,43 @@ export function useObserver(
     advance(start)
   }
 
+  const horizons = createTerrainLoader()
+  const deferred = useDeferredHorizon(
+    horizons,
+    (mask) => (terrain.value = mask),
+    (active) => {
+      if (active) {
+        cancelFocus()
+        clock.hold('horizon', performance.now())
+      } else {
+        clock.release('horizon', performance.now())
+        invalidateView()
+      }
+    },
+  )
+
   const {
     ready,
     schedule,
     flushFrame,
+    activeRenderer,
     graphics,
     graphicsPhase,
-    galaxyStatus,
     retryGraphics,
     canvasKey,
     maxTextureSize,
     publishLandscape,
   } = useSkyLifecycle(canvas, clock, {
+    openingTerrain: startInDemo ? null : horizons.load,
     landscapeReady(assets) {
       scenery.installed(assets)
     },
     firstFrame(sky) {
-      ridge = sky.assets?.landscape.mask
+      terrain.value = sky.assets.landscape.mask
       recovery.catalog = sky.catalog
       nav.attach(sky.catalog)
       if (!startInDemo) {
-        try {
-          readTerrain()
-        } catch (error) {
-          throw new GraphicsError('landscape', error)
-        }
+        if (!terrain.value) throw new GraphicsError('horizon')
         installObservation(opening)
       }
       draw(sky)
@@ -394,7 +419,9 @@ export function useObserver(
     draw,
     suspend(graphicsLost) {
       cancelFocus()
+      galaxy.interrupt(graphicsLost)
       if (graphicsLost) {
+        deferred.interrupt()
         scenery.interrupt()
         lunarSurface.interrupt()
       }
@@ -402,46 +429,47 @@ export function useObserver(
     },
   })
 
-  const scenery = provideLandscape({
-    view,
-    reducedMotion: () => reducedMotion.value,
-    terrain: () => terrain.value,
-    maskImage: () => ridge,
-    meteor: () =>
-      inspection.inspecting && !inspection.recoveryMode && !inspection.trainMode
-        ? inspection.reading
-        : null,
-    aim(azimuth) {
-      userNavigation()
-      inspection.follow = false
-      view.azimuth = wrap(azimuth)
-    },
-    maxSize: () => maxTextureSize() ?? 4096,
-    hold(active) {
-      if (active) {
+  const scenery = provideLandscape(
+    {
+      view,
+      reducedMotion: () => reducedMotion.value,
+      terrain: () => terrain.value,
+      meteor: () =>
+        inspection.inspecting && !inspection.recoveryMode && !inspection.trainMode
+          ? inspection.reading
+          : null,
+      aim(azimuth) {
         userNavigation()
-        clock.hold('landscape', performance.now())
-      } else {
-        clock.release('landscape', performance.now())
-        invalidateView()
-      }
+        inspection.follow = false
+        view.azimuth = wrap(azimuth)
+      },
+      maxSize: () => maxTextureSize() ?? 4096,
+      hold(active) {
+        if (active) {
+          userNavigation()
+          clock.hold('landscape', performance.now())
+        } else {
+          clock.release('landscape', performance.now())
+          invalidateView()
+        }
+      },
+      apply(assets, mask) {
+        publishLandscape(assets)
+        // Replacing display pixels alone leaves every sighting, search,
+        // observer history and camera tracking target intact.
+        if (!mask) return invalidateView()
+        terrain.value = mask
+        hits = []
+        lastViewed.value = null
+        inspection.navigationRevision++
+        heldDirectionAt = inspection.inspecting ? inspection.utcMs : null
+        // A setup or navigation commit installs its own sky and terrain together.
+        if (scenery.intent === 'live') configureSky()
+        dirty = true
+      },
     },
-    apply(assets, mask) {
-      publishLandscape(assets)
-      ridge = assets.mask
-      // Replacing display pixels alone leaves every sighting, search,
-      // observer history and camera tracking target intact.
-      if (!mask) return invalidateView()
-      terrain.value = mask
-      hits = []
-      lastViewed.value = null
-      inspection.navigationRevision++
-      heldDirectionAt = inspection.inspecting ? inspection.utcMs : null
-      // A setup or navigation commit installs its own sky and terrain together.
-      if (scenery.intent === 'live') configureSky()
-      dirty = true
-    },
-  })
+    horizons,
+  )
   // A paused sky with the meteor layers off otherwise reuses the current
   // pixels when the rate changes. Update its fast-forward attenuation too.
   watch(() => (scenery.grassMotion ? rate.value : null), invalidateView)
@@ -463,12 +491,10 @@ export function useObserver(
     }
   }
 
-  // Resolve the mask before leaving a working demo or committing setup.
-  function readTerrain() {
-    if (!terrain.value) {
-      const definition = landscapes[scenery.id]
-      terrain.value = terrainMask(ridge!, definition.projection, definition.centerAzimuthDeg)
-    }
+  function prepareTerrain(next: () => void) {
+    if (terrain.value) return true
+    void deferred.prepare(scenery.id, next)
+    return false
   }
 
   function invalidateView() {
@@ -574,7 +600,6 @@ export function useObserver(
   }
 
   function draw(renderer: Awaited<ReturnType<typeof createRenderer>>) {
-    currentRenderer = renderer
     const now = performance.now()
     let time = clock.seconds(now)
     if (skyTime && inspection.inspecting && playing.value) {
@@ -607,6 +632,18 @@ export function useObserver(
     const previous = entryWindow.value
     if (skyTime) sampleMap(time)
     else seconds.value = Math.floor(time)
+    const surveyEnabled = !!skyTime && stars.milkyWay
+    // An interrupted or hidden observation may still be held for this first
+    // draw. Use the intended transport to protect the resumed crossing too.
+    const protect =
+      !!skyTime &&
+      galaxy.status.value === 'loading' &&
+      playing.value &&
+      inspection.flightsEnabled &&
+      !inspection.inspecting &&
+      !!featuredFlight.value &&
+      protectsCrossing(featuredFlight.value, skyTime.utc(time), rate.value, galaxy.remainingMs)
+    const surveyChanged = galaxy.prepare(renderer, now, surveyEnabled, protect, reducedMotion.value)
     if (dirty) {
       renderer.setView(
         view,
@@ -769,7 +806,7 @@ export function useObserver(
         landscape.value,
         recovery.preview,
       )
-    } else if (!skyTime || dirty || clock.running) {
+    } else if (!skyTime || dirty || clock.running || surveyChanged) {
       nav.render(renderer, [], null)
       renderer.render(skyTime ? [] : sampleMeteors(time))
     }
@@ -781,7 +818,8 @@ export function useObserver(
       }
     }
     dirty = false
-    if (clock.running) schedule()
+    const blending = galaxy.presented(surveyEnabled, surveyChanged)
+    if (clock.running || blending) schedule()
     return time
   }
 
@@ -994,10 +1032,12 @@ export function useObserver(
   }
 
   function pick(x: number, y: number, touch = false) {
-    if (!canvas.value || inspection.inspecting || !skyTime || !currentRenderer) return
+    if (!canvas.value || inspection.inspecting || !skyTime) return
     // A return from inspection or a new bearing can precede its scheduled
     // draw. Resolve that frame before testing the projected sky positions.
     if (dirty) flushFrame()
+    const currentRenderer = activeRenderer()
+    if (!currentRenderer) return
     const { clientWidth: w, clientHeight: h } = canvas.value
     const hit = hits.find((p) => Math.hypot(x - (p.x * w) / 100, y - (p.y * h) / 100) < 20)
     if (hit && inspection.flightsEnabled && !nav.identifying) {
@@ -1119,6 +1159,12 @@ export function useObserver(
     utcMs: number
     view: View
     rate: number
+    playing: boolean
+    trainEnabled: boolean
+    trainZoom: boolean
+    trainTarget: typeof inspection.trainTarget
+    trainOffset: number
+    recoveryWindow: typeof inspection.recoveryWindow
     paths: boolean
     components: boolean
     follow: boolean
@@ -1127,25 +1173,32 @@ export function useObserver(
   }
   let flightBookmark: FlightBookmark | null = null
   let trainOffset = 60_000
-  function bookmarkFlight(panel: typeof inspection.panel) {
+  function bookmarkFlight() {
     cancelFocus()
     flightBookmark = {
       utcMs: inspection.utcMs,
       view: { ...view },
       rate: rate.value,
+      playing: playing.value,
+      trainEnabled: inspection.trainEnabled,
+      trainZoom: inspection.trainZoom,
+      trainTarget: inspection.trainTarget,
+      trainOffset,
+      recoveryWindow: inspection.recoveryWindow,
       paths: inspection.paths,
       components: inspection.showComponents,
       follow: inspection.follow,
       loop: inspection.loop,
-      panel,
+      panel: inspection.panel,
     }
   }
 
   // A study can extend either side of the short Flight timeline. Keep its
   // cursor only inside the flight's interval, otherwise resume the parked one.
-  function resumeFlight(saved: FlightBookmark) {
+  function resumeFlight(saved: FlightBookmark, source: 'train' | 'recovery' | 'cancel') {
     flightBookmark = null
-    inspection.panel = saved.panel
+    inspection.panel =
+      source === 'train' || (source === 'recovery' && saved.panel === 'after') ? null : saved.panel
     inspection.follow = saved.follow
     inspection.paths = saved.paths
     inspection.showComponents = saved.components
@@ -1153,13 +1206,29 @@ export function useObserver(
     rate.value = saved.rate
     Object.assign(view, saved.view)
     const at = inspection.utcMs
-    seekFlight(at >= inspection.start && at <= inspection.flightStop ? at : saved.utcMs)
+    const useCursor = source !== 'cancel' && at >= inspection.start && at <= inspection.flightStop
+    seekFlight(useCursor ? at : saved.utcMs, source === 'cancel' && saved.playing)
+  }
+
+  // A failed or cancelled import never opened a usable study. Roll back its
+  // preparation without saving a new Recovery session or retaining a new train.
+  function cancelStudyLaunch() {
+    const saved = flightBookmark
+    if (!saved) return
+    inspection.trainMode = inspection.recoveryMode = false
+    inspection.trainEnabled = saved.trainEnabled
+    inspection.trainZoom = saved.trainZoom
+    inspection.trainTarget = saved.trainTarget
+    trainOffset = saved.trainOffset
+    inspection.recoveryWindow = saved.recoveryWindow
+    recovery.beams = noBeams
+    resumeFlight(saved, 'cancel')
   }
 
   function beginTrain() {
     if (!inspection.canStudy) return
     if (!inspection.thermal || inspection.trainMode || inspection.recoveryMode) return
-    bookmarkFlight(null)
+    bookmarkFlight()
     if (!inspection.trainEnabled) {
       trainOffset = 60_000
       inspection.trainZoom = false
@@ -1191,12 +1260,12 @@ export function useObserver(
     trainOffset = inspection.utcMs - inspection.thermal!.endMs
     inspection.trainMode = false
     if (remove) inspection.clearTrain()
-    resumeFlight(saved)
+    resumeFlight(saved, 'train')
   }
   function beginRecovery() {
     if (!inspection.canStudy) return
     if (!skyTime || inspection.recoveryMode || inspection.trainMode || !inspection.thermal) return
-    bookmarkFlight(inspection.panel === 'after' ? null : inspection.panel)
+    bookmarkFlight()
     inspection.recoveryMode = true
     buffer.cancel()
     inspection.panel = null
@@ -1222,7 +1291,7 @@ export function useObserver(
     recoverySession = recovery.save(rate.value)
     inspection.recoveryMode = false
     recovery.beams = noBeams
-    resumeFlight(saved)
+    resumeFlight(saved, 'recovery')
   }
   function switchObserver(slot: RecoverySlot) {
     seekFlight(inspection.utcMs)
@@ -1357,6 +1426,7 @@ export function useObserver(
     () => !!history.last.value || !!priorObservation.value?.experiment || edited(),
   )
   function openMap(settings: ObservationSetup, committed?: () => void) {
+    if (!prepareTerrain(() => openMap(settings, committed))) return
     const unsupported = modelReason(settings.shower, settings.model)
     if (unsupported) throw new RangeError(unsupported)
     if (!settings.shower.massThresholds.includes(settings.minimumMg))
@@ -1380,7 +1450,6 @@ export function useObserver(
         action: 'Open ' + next,
       },
       () => {
-        readTerrain()
         const previous = bookmarkObservation()
         const original = priorObservation.value ?? previous
         scenery.switchTo(settings.landscapeId, () => {
@@ -1608,7 +1677,7 @@ export function useObserver(
 
   function launchExample(id: ExampleId, onStart?: () => void) {
     if (!ready.value || (inspection.inspecting && !priorObservation.value)) return
-    readTerrain()
+    if (id !== 'demo' && !prepareTerrain(() => launchExample(id, onStart))) return
     const saved = priorObservation.value ?? bookmarkObservation()
     const settings = initialObservation(id)
     scenery.navigate(settings.landscapeId, () => {
@@ -1810,6 +1879,7 @@ export function useObserver(
 
   onBeforeUnmount(() => {
     cancelFocus()
+    horizons.discard()
     buffer.reset()
     service.close()
   })
@@ -1843,9 +1913,14 @@ export function useObserver(
     canvasKey,
     graphics,
     graphicsPhase,
-    galaxyFallback: computed(() => stars.milkyWay && galaxyStatus.value === 'fallback'),
+    galaxyStatus: computed(() => (snapshot.value && stars.milkyWay ? galaxy.status.value : 'off')),
+    galaxyFallback: computed(() => stars.milkyWay && galaxy.status.value === 'fallback'),
     retryGraphics,
-    readTerrain,
+    prepareTerrain,
+    terrainStatus: deferred.status,
+    terrainPhase: deferred.phase,
+    retryTerrain: deferred.retry,
+    cancelTerrain: deferred.cancel,
     holdWorkspace,
     holdSettings,
     observationSetup,
@@ -1881,6 +1956,7 @@ export function useObserver(
     switchObserver,
     toggleTrain,
     beginTrain,
+    cancelStudyLaunch,
     leaveTrain,
     frameFlight,
     centerMeteor,

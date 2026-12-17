@@ -1,5 +1,12 @@
 type Hold =
-  'graphics' | 'hidden' | 'numerical' | 'confirmation' | 'workspace' | 'landscape' | 'settings'
+  | 'graphics'
+  | 'hidden'
+  | 'numerical'
+  | 'confirmation'
+  | 'workspace'
+  | 'landscape'
+  | 'settings'
+  | 'horizon'
 // Anchor only when the transport changes. A frame is a read, never a time step.
 export class Playback {
   private epochMs: number
@@ -46,6 +53,7 @@ export class Playback {
         (reason === 'graphics' ||
           reason === 'hidden' ||
           reason === 'landscape' ||
+          reason === 'horizon' ||
           reason === 'confirmation' ||
           reason === 'settings')
       this.seek(freeze ? this.presented : this.seconds(nowMs), nowMs)

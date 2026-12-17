@@ -1,10 +1,8 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, type Ref } from 'vue'
-import { loadGalaxy } from '../renderer/galaxy'
-import { provideGalaxy } from './useGalaxy'
 import { createRenderer } from '../renderer/renderer'
 import {
   GraphicsError,
-  discardInvalidLandscape,
+  type LoadTerrain,
   releaseLandscape,
   type GraphicsIssue,
   type SkyAssets,
@@ -19,6 +17,7 @@ export type GraphicsStatus =
   | { stage: 'failure'; issue: GraphicsIssue }
 
 interface SkyCallbacks {
+  readonly openingTerrain: LoadTerrain | null
   readonly landscapeReady: (assets: InstalledLandscape) => void
   readonly firstFrame: (renderer: Renderer) => void
   readonly draw: (renderer: Renderer) => number
@@ -38,7 +37,6 @@ export function useSkyLifecycle(
   const ready = ref(false)
   const timing = useCalculationTiming()
   let attempt: AbortController | undefined
-  let restoration: AbortController | undefined
   let renderer: Renderer | undefined
   let assets: SkyAssets | undefined
   let hidden = false
@@ -46,72 +44,39 @@ export function useSkyLifecycle(
   let frame = 0
   let surface: HTMLCanvasElement | undefined
 
-  let retryingGalaxy = false
-  const galaxyStatus = provideGalaxy(async () => {
-    const run = attempt
-    if (!run || !renderer || !ready.value || galaxyStatus.value !== 'fallback') return
-    retryingGalaxy = true
-    galaxyStatus.value = 'loading'
-    // An allocation failure retains both CPU planes. Retry those without
-    // re-downloading. A network failure needs a fresh request.
-    const data = assets?.galaxy ?? (await loadGalaxy(run.signal, 60000).catch(() => null))
-    if (run.signal.aborted || !renderer) return
-    retryingGalaxy = false
-    if (graphics.value.stage === 'lost') {
-      assets = { ...renderer.assets, galaxy: data }
-      return
-    }
-    galaxyStatus.value = renderer.setGalaxy(data) ? 'ready' : 'fallback'
-    assets = renderer.assets
-    ui.invalidate()
-  })
-
   function suspend(graphicsLost: boolean) {
     clock.hold(graphicsLost ? 'graphics' : 'hidden', performance.now())
     cancelAnimationFrame(frame)
     frame = 0
     ui.suspend(graphicsLost)
   }
-  function lost(event: Event) {
-    event.preventDefault()
-    restoration?.abort()
+  function lost(event?: Event) {
+    event?.preventDefault()
     if (graphics.value.stage === 'lost') return
-    // Retire texture handles against the old context. Three will have
-    // different GL objects by the time the restored event reaches us.
-    renderer?.invalidateGalaxy()
-    renderer?.invalidateLunarSurface()
-    renderer?.invalidateLandscape()
+    // Retire all listeners, geometries, render targets and texture handles
+    // before Three can create a second set of bindings on these same objects.
+    // The catalog, committed panorama, survey and lunar map live outside GL.
+    attempt?.abort()
     suspend(true)
+    renderer?.dispose()
+    renderer = undefined
     graphics.value = { stage: 'lost' }
     timing.begin()
   }
-  async function restored() {
-    if (graphics.value.stage !== 'lost' || disposed || !renderer) return
-    const request = (restoration = new AbortController())
-    try {
-      const fallback = await renderer.restoreLandscape(request.signal)
-      if (request.signal.aborted) return
-      if (fallback) ui.landscapeReady(fallback)
-    } catch (error) {
-      if (!request.signal.aborted) fail(error, 'landscape')
-      return
-    } finally {
-      if (restoration === request) restoration = undefined
-    }
-    if (!retryingGalaxy)
-      galaxyStatus.value = renderer.setGalaxy(assets?.galaxy ?? null) ? 'ready' : 'fallback'
-    assets = renderer.assets
-    // Three has recreated its internals. Invalidate the cached sky, camera,
-    // projected markers and render targets before releasing the time hold.
-    graphics.value = { stage: 'drawing' }
-    timing.progress()
-    ui.invalidate()
+  function restored() {
+    // Reprobe the restored device and re-upload the retained CPU assets on
+    // the original canvas. Only an explicit Retry replaces that element.
+    if (graphics.value.stage === 'lost' && !disposed) void initialize(false)
   }
 
   function fail(cause: unknown, fallback: GraphicsIssue) {
+    if (cause instanceof GraphicsError && cause.issue === 'lost') {
+      lost()
+      return
+    }
     suspend(true)
     timing.end()
-    if (renderer) detach()
+    detach()
     graphics.value = {
       stage: 'failure',
       issue: cause instanceof GraphicsError ? cause.issue : fallback,
@@ -132,12 +97,6 @@ export function useSkyLifecycle(
       } else clock.present(ui.draw(renderer))
     } catch (cause) {
       fail(cause, 'draw')
-      // A decoded image can have valid dimensions but no usable silhouette.
-      // Retry must reacquire it. Later draw faults reuse the committed assets.
-      if (!ready.value && cause instanceof GraphicsError && cause.issue === 'landscape' && assets) {
-        discardInvalidLandscape(assets.landscape)
-        assets = undefined
-      }
       return
     }
     if (recovering && graphics.value.stage === 'drawing') {
@@ -158,29 +117,28 @@ export function useSkyLifecycle(
       frame = requestAnimationFrame(draw)
   }
   function detach() {
-    restoration?.abort()
     surface?.removeEventListener('webglcontextlost', lost)
     surface?.removeEventListener('webglcontextrestored', restored)
     surface = undefined
     renderer?.dispose()
     renderer = undefined
   }
-  async function initialize() {
-    retryingGalaxy = false
-    const replacing = !!attempt
+  async function initialize(replaceCanvas = false) {
     attempt?.abort()
     const run = new AbortController()
     attempt = run
     graphics.value = { stage: assets ? 'renderer' : 'assets' }
     timing.begin()
-    if (replacing) {
-      detach()
+    detach()
+    if (replaceCanvas) {
       canvasKey.value++
       await nextTick()
     }
     if (run.signal.aborted || !canvas.value) return
     const current = canvas.value
     surface = current
+    current.addEventListener('webglcontextlost', lost)
+    current.addEventListener('webglcontextrestored', restored)
     try {
       const built = await createRenderer(
         current,
@@ -189,6 +147,7 @@ export function useSkyLifecycle(
           graphics.value = { stage: 'renderer' }
           timing.progress()
         },
+        ui.openingTerrain,
         assets,
       )
       if (run.signal.aborted) {
@@ -204,9 +163,6 @@ export function useSkyLifecycle(
         ui.landscapeReady(built.assets.landscape)
       }
       assets = built.assets
-      galaxyStatus.value = built.galaxyReady ? 'ready' : 'fallback'
-      current.addEventListener('webglcontextlost', lost)
-      current.addEventListener('webglcontextrestored', restored)
       graphics.value = { stage: 'drawing' }
       timing.progress()
       if (ready.value) ui.invalidate()
@@ -267,7 +223,7 @@ export function useSkyLifecycle(
     flushFrame,
     graphics,
     graphicsPhase: timing.phase,
-    galaxyStatus,
-    retryGraphics: initialize,
+    activeRenderer: () => (graphics.value.stage === 'ready' ? renderer : undefined),
+    retryGraphics: () => initialize(true),
   }
 }

@@ -21,6 +21,7 @@
     "src/**/*.ts",
     "src/**/*.vue",
     "e2e/**/*.ts",
+    "e2e-production/**/*.ts",
     "tools/visual/**/*.ts",
     "tools/perseids/**/*.ts",
     "*.config.ts"

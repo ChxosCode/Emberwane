@@ -25,6 +25,8 @@ export interface LandscapeDefinition {
     readonly width: number
     readonly height: number
     readonly sha256: string
+    /** FNV-1a of the binary obstruction bits after browser canvas readback. */
+    readonly packedChecksum: number
   }
   readonly lighting: {
     readonly material: 'mountain' | 'prairie'
@@ -56,6 +58,7 @@ export const landscapes: Readonly<Record<LandscapeId, LandscapeDefinition>> = {
       width: 8192,
       height: 816,
       sha256: 'aea8eddaf72e83e3a2781c1dce1c1b39f71871e38d6d4f15c82dc259fbc1976c',
+      packedChecksum: 0xd0c23628,
     },
     lighting: { material: 'mountain', ambientLux: 0.001 },
     framing: { azimuth: 120, altitude: 4, fov: 36 },
@@ -77,6 +80,7 @@ export const landscapes: Readonly<Record<LandscapeId, LandscapeDefinition>> = {
       width: 8192,
       height: 364,
       sha256: '5979ef3c3728f359d73ae950f86fc93a30f2f99dd3fa1320c21794e51750d241',
+      packedChecksum: 0x9fdbc165,
     },
     lighting: { material: 'prairie', ambientLux: 0.0014 },
     framing: { azimuth: 180, altitude: 3, fov: 40 },

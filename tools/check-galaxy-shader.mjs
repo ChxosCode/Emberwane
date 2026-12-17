@@ -82,6 +82,7 @@ try {
   )
   assert(results.suburban > results.urban && results.urban < 1)
   assert.equal(results.moon, 0)
+  assert(Math.abs(results.midpoint - (results.illustration + readings[0]) / 2) < 1.5)
   assert.equal(results.day, 0)
   console.log(atmosphere)
   assert(atmosphere.largestStep <= 6, 'Abrupt transition in 30-second dawn sequence')
@@ -163,7 +164,7 @@ async function run({ fragment, bytes, directions, dawn }) {
   gl.uniform3f(u('centerRay'), 0, 1, 0)
   gl.uniform1f(u('radius'), 0.00001)
   gl.uniform1i(u('mapMode'), 1)
-  gl.uniform1i(u('surveyReady'), 1)
+  gl.uniform1f(u('surveyBlend'), 1)
   gl.uniform3f(u('sun'), 0, -1, 0)
   gl.uniform3f(u('moon'), 0, 1, 0)
   gl.uniform3f(u('lunarSun'), 0, -1, 0)
@@ -201,7 +202,14 @@ async function run({ fragment, bytes, directions, dawn }) {
   }
   const core = directions[0]
   const readings = directions.map((dir) => contribution(dir))
+  gl.uniform1f(u('surveyBlend'), 0)
+  const illustration = contribution(core)
+  gl.uniform1f(u('surveyBlend'), 0.5)
+  const midpoint = contribution(core)
+  gl.uniform1f(u('surveyBlend'), 1)
   const results = {
+    illustration,
+    midpoint,
     detailed: contribution(core, 21.7, 0, true),
     hazy: contribution(core, 21.7, 1.2),
     suburban: contribution(core, 19),

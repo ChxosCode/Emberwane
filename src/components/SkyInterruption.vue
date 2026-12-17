@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, useId, useTemplateRef, watch } from 'vue'
 import { LoaderCircle, RotateCcw, TriangleAlert } from '@lucide/vue'
 import type { GraphicsStatus } from '../observer/useSkyLifecycle'
 import type { GraphicsIssue } from '../renderer/skyAssets'
 import type { CalculationPhase } from '../observer/calculationTiming'
+import type { WorkspaceRequest } from '../observer/useWorkspaceModules'
 
 const props = defineProps<{
   ready: boolean
   graphics: GraphicsStatus
   graphicsPhase: CalculationPhase
+  terrainPending: boolean
   terrainFailed: boolean
-  workspace: 'Flight' | 'Train' | 'Recovery' | null
-  workspaceFailed: boolean
+  terrainPhase: CalculationPhase
+  workspace: WorkspaceRequest | null
   workspacePhase: CalculationPhase
   guided: boolean
 }>()
@@ -23,6 +25,23 @@ const emit = defineEmits<{
   leaveWorkspace: []
 }>()
 const diagnoses: Record<GraphicsIssue, readonly [string, string]> = {
+  'texture-limit': [
+    'Landscape resolution unsupported',
+    'This sky needs graphics hardware that supports textures at least 4,096 pixels wide. Try another device or browser.',
+  ],
+  allocation: [
+    'Insufficient graphics memory',
+    'Close other graphics-intensive tabs or reduce the window size, then retry.',
+  ],
+  shader: [
+    'Sky shader failed',
+    'This graphics device could not prepare the sky. Retry, or try another browser.',
+  ],
+  lost: ['Graphics interrupted', 'The graphics connection was lost. Try rebuilding the sky.'],
+  horizon: [
+    'Cannot read the horizon',
+    'The landscape could not be verified for astronomical observation. Retry to check it again.',
+  ],
   catalog: [
     'Star catalog unavailable',
     'The star catalog could not be loaded or read. Check your connection and try again.',
@@ -48,22 +67,32 @@ const stages = {
   lost: 'Graphics interrupted',
 }
 const graphicsBusy = computed(() => props.graphics.stage !== 'ready')
+const terrainActive = computed(() => props.terrainPending || props.terrainFailed)
 const show = computed(
   () =>
     graphicsBusy.value ||
-    props.terrainFailed ||
+    terrainActive.value ||
     (props.workspace &&
-      (props.workspaceFailed ||
+      (props.workspace.failed ||
         props.workspacePhase === 'stalled' ||
         (!props.guided &&
           (props.workspacePhase === 'slow' || props.workspacePhase === 'working')))),
 )
-const phase = computed(() => (graphicsBusy.value ? props.graphicsPhase : props.workspacePhase))
+const phase = computed(() =>
+  graphicsBusy.value
+    ? props.graphicsPhase
+    : terrainActive.value
+      ? props.terrainPhase
+      : props.workspacePhase,
+)
 const failure = computed(() =>
   graphicsBusy.value
     ? props.graphics.stage === 'failure'
-    : props.terrainFailed || props.workspaceFailed,
+    : terrainActive.value
+      ? props.terrainFailed
+      : props.workspace?.failed,
 )
+const repeated = computed(() => props.workspace?.failed && props.workspace.failures >= 2)
 const message = computed(() => {
   const status = props.graphics
   if (status.stage === 'failure') return diagnoses[status.issue]
@@ -75,14 +104,23 @@ const message = computed(() => {
       'Cannot read the horizon',
       'The landscape could not be checked for blocked views. Your current sky is unchanged.',
     ]
-  return props.workspaceFailed
+  if (props.terrainPending) return ['Preparing the horizon…']
+  if (!props.workspace) return []
+  return props.workspace.failed
     ? [
-        'Could not open ' + props.workspace,
-        'Check your connection, then retry or return to your previous view.',
+        'Could not open ' + props.workspace.name,
+        repeated.value
+          ? 'Your connection may be interrupted, or Emberwane may have been updated. Retry or return to your previous view.'
+          : 'Check your connection, then retry or return to your previous view.',
       ]
-    : ['Opening ' + props.workspace + '…']
+    : ['Opening ' + props.workspace.name + '…']
 })
 const canRetry = computed(() => failure.value || phase.value === 'stalled')
+const warnReload = computed(
+  () =>
+    props.ready && (graphicsBusy.value ? canRetry.value : !terrainActive.value && repeated.value),
+)
+const warning = useId()
 const modal = useTemplateRef('modal')
 watch(
   [show, modal],
@@ -94,12 +132,12 @@ watch(
 )
 function retry() {
   if (graphicsBusy.value) emit('retryGraphics')
-  else if (props.terrainFailed) emit('retryTerrain')
+  else if (terrainActive.value) emit('retryTerrain')
   else emit('retryWorkspace')
 }
 function back() {
   if (graphicsBusy.value) return
-  if (props.terrainFailed) emit('cancelTerrain')
+  if (terrainActive.value) emit('cancelTerrain')
   else emit('leaveWorkspace')
 }
 function reload() {
@@ -132,17 +170,21 @@ function reload() {
       </button>
       <button v-if="!graphicsBusy" @click="back">
         {{
-          terrainFailed
+          terrainActive
             ? 'Stay here'
-            : workspace === 'Flight'
-              ? 'Return to observation'
-              : 'Back to flight'
+            : workspace?.from === 'flight'
+              ? 'Back to flight'
+              : 'Return to observation'
         }}
       </button>
     </div>
-    <div class="reload" v-if="ready && graphicsBusy && canRetry">
-      <p>Reloading the page discards all experiments, settings and saved work in this session.</p>
-      <button class="ui-danger" @click="reload">Reload and discard work</button>
+    <div class="reload" v-if="warnReload">
+      <p :id="warning">
+        Reloading the page discards all experiments, settings and saved work in this session.
+      </p>
+      <button class="ui-danger" :aria-describedby="warning" @click="reload">
+        Reload and discard work
+      </button>
     </div>
   </dialog>
 </template>

@@ -1,10 +1,32 @@
-import { describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import catalogText from '../assets/catalog-hyg41.csv?raw'
 import { equatorialToEci } from '../astronomy/frames'
 import { magnitude } from '../astronomy/vector'
-import { displayPower, parseCatalog } from './catalog'
+import { displayPower, loadCatalog, parseCatalog } from './catalog'
 
 const stars = parseCatalog(catalogText)
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('loads the pinned catalog and rejects incomplete or duplicated scientific data', async () => {
+  const rows = catalogText.trimEnd().split('\n')
+  const truncated = rows.slice(0, 105).join('\n')
+  expect(parseCatalog(truncated)).toHaveLength(100)
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(truncated))
+    .mockResolvedValueOnce(new Response([...rows.slice(0, -1), rows[5]].join('\n')))
+    .mockResolvedValueOnce(new Response(catalogText))
+  vi.stubGlobal('fetch', request)
+  await expect(loadCatalog()).rejects.toThrow()
+  await expect(loadCatalog()).rejects.toThrow()
+  await expect(loadCatalog()).resolves.toHaveLength(8870)
+  expect(request.mock.calls[2]![1]).toMatchObject({
+    cache: 'reload',
+    integrity: 'sha256-' + createHash('sha256').update(catalogText).digest('base64'),
+  })
+})
 
 describe('HYG 4.1 Hipparcos selection', () => {
   it('covers both hemispheres with distinct identifiers and directions through V +6.5', () => {

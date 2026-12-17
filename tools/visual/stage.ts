@@ -57,6 +57,7 @@ function stage(sky: ReturnType<typeof useObserver>, canvas: Ref<HTMLCanvasElemen
       !condition() ||
       scenery.pending ||
       moon.value === 'loading' ||
+      sky.galaxyStatus.value === 'loading' ||
       sky.preparation.value !== 'ready' ||
       inspection.pending.length
     )

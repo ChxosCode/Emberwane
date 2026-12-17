@@ -74,6 +74,7 @@ describe('Perception preview', () => {
     let target: WebGLRenderTarget | null = null
     const passes: { target: WebGLRenderTarget | null; count: number }[] = []
     const renderer = {
+      properties: { has: () => true },
       setRenderTarget(t: WebGLRenderTarget | null) {
         target = t
       },

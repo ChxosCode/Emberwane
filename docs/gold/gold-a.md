@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md) · [Review findings and reproduction steps](review.md) · [Next phase · Gold B](gold-b.md)
 
-**Gold A.1 and A.2 complete · December 16, 2026.** A.3–A.5 remain proposals pending separate discussion and approval.
+**Gold A.1–A.3 complete · December 16, 2026.** A.4 and A.5 await separate discussion and approval.
 
 The observer should always be able to tell which meteor is selected, which settings produced a result, what instant the sky represents and what will happen to edited work on exit. Gold A protects those guarantees when resources fail, work overlaps or the user changes direction.
 
@@ -24,7 +24,7 @@ For each confirmed defect, first capture the smallest failing behavior in a test
 
 - **Baseline verified.** The local and private GitHub copies share the annotated `pre-gold` tag. See [setup and recovery](reproducibility.md).
 - **Restoration implemented.** The single edited-meteor slot retains the original comparison baseline, requested settings and independent successful Thermal and physical trial inputs. [Restore behavior](../inspection.md#restore-last-experiment).
-- **First frame.** Let the existing fallback sky appear while optional detail loads. Check that installing the survey does not distract from the opening meteor or change scientific readings.
+- **First frame implemented.** The survey follows the first usable sky. Featured crossings have a protected interval, and the settled image is compared with A.1.
 - **Verification.** Separate public production checks from development fixtures. Keep research re-derivation and hardware-dependent comparisons reproducible without requiring all of them for every edit.
 
 ## A.1 Source control and reproducibility
@@ -144,40 +144,57 @@ Both [reference events](reproducibility.md#scientific-references) matched their 
 
 **Objective.** Give every essential failure an actionable recovery path and keep optional detail off the critical path to the first usable sky.
 
-### Startup order
+### A.3.1 — Getting to the first frame
 
-1. Provide immediate status and a bounded failure path in the [initial document](../../index.html) that works even if the [main module](../../src/main.ts) never mounts. Distinguish a delay, disabled scripting and an unavailable file. Offer manual recovery without reload loops.
-2. Check WebGL 2, texture limits and required capabilities before downloading heavy imagery. Distinguish unsupported hardware, allocation failures, lost contexts, shader failures, draw failures and bad network responses.
-3. Load the catalog, required landscape and valid horizon data for astronomical observation. Preserve the demo's independent path.
-4. Draw a usable frame, then start observation at the configured UTC. Preserve the full lead-in to the first meteor even on a slow connection.
-5. Install optional detail only into the current renderer and scene. Check for an abrupt visual change during the crossing, after a retry and on a paused sky.
-6. Continue loading scientific workspaces on demand.
+The [initial page](../../index.html) handles missing startup files before Vue mounts. The production build marks its entry and required styles, and the guard waits for those styles to load before starting. At eight seconds it acknowledges a delay. At 30 seconds it offers a manual reload while a slow response can still succeed. A missing file offers recovery immediately. The [production tests](../../e2e-production/boot.spec.ts) also exercise empty files and disabled scripting.
 
-### Resource and recovery policy
+The real canvas must support WebGL 2 and textures at least 4,096 pixels wide before heavy assets are requested. High can fall back to Compact once on allocation failure. The [graphics checks](../../src/renderer/graphics.ts) use separate texture, viewport, renderbuffer and area limits. Newly allocated framebuffers must be bound and complete. The application explains shader, memory, compatibility and draw failures separately.
 
-| Resource                           | Proposed behavior                                                                                                                                               |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Startup scripts and styles         | Give a useful failure state before Vue mounts. Test a missing entry file and a missing static dependency.                                                       |
-| WebGL 2 and graphics resources     | Explain capability limits. Try the supported Compact tier after high-resolution allocation failure. Preserve the last valid state through context recovery.     |
-| Star catalog and required panorama | Explain missing, corrupt or unsupported inputs. Offer a retry for recoverable errors.                                                                           |
-| Horizon mask                       | Reject invalid dimensions and unusable silhouettes. Evict bad data and fetch a fresh copy on retry. Preserve the working environment until validation succeeds. |
-| Milky Way survey and Moon texture  | Use the existing illustrative or simplified fallback while unavailable. Permit later recovery without shifting the clock or camera.                             |
-| Flight, Train and Recovery modules | Allow retry or return to the prior usable view. Detect persistent failure after an update and warn before any refresh that loses session work.                  |
-| Calculation workers                | Preserve matching applied results, show the interruption and offer recovery under A.4.                                                                          |
+### A.3.2 — Validating the sky
 
-Use consistent acquisition, validation, replacement and cleanup rules across [startup and restoration](../../src/observer/useSkyLifecycle.ts), [asset loading](../../src/renderer/skyAssets.ts), demo entry, settings and live landscape changes. Distinguish temporary image-read errors from corrupt images. Exercise both fully transparent and fully opaque masks.
+The [catalog](../catalog.md#runtime-integrity) requires the exact 8,870-star revision. The [horizon](../panorama-production.md#horizon-integrity) requires both a verified PNG and the registered packed obstruction checksum. A.2 accepted a plausible 100-star catalog and a partial blank strip in the horizon. Both now prevent astronomical observation. A temporary read exception can reuse one verified image. Invalid content is reacquired. A failed replacement leaves the prior scene and settings intact.
 
-Review ownership of textures, render targets, image bitmaps, shader materials, workers, event listeners, timers, pending downloads and cached trajectories. Verify disposal on success, cancellation, replacement, failure and unmount.
+The direct demo uses the shared catalog and panorama. It defers the horizon until the first astronomical destination and skips the survey. A.2 advanced 13 simulated seconds during a 1.25-second wait at 10× behind the horizon error. The [new regression](../../e2e/terrain-resources.spec.ts) checks the independent clock hold, retry, cancellation and the handoff to settings.
 
-Simulate an older tab requesting a retired [workspace file](../../src/observer/useWorkspaceModules.ts). A temporary failure should recover in place. A persistent missing version should give the visitor a way back and a clearly explained refresh option. Gold D will verify this across actual hosted versions.
+### A.3.3 — Cold opening measurements
+
+Each row compares one fresh local Chromium context on A.2 (`c2df6ee`) and one on A.3. Build the candidate, then run `node tools/bench-startup.mjs`. The optional argument is a separate production build directory. The [probe](../../tools/bench-startup.mjs) samples the first UTC and the first laid-out Pause control after the scene draw. Encoded subresource bytes include completed requests by that point and exclude HTML and headers. The final column is the time of the settled survey draw, including its transition. All times are relative to navigation.
+
+| Viewport and connection | A.2 controls | A.3 controls | A.2 transfer | A.3 transfer | A.3 survey settled |
+| ----------------------- | -----------: | -----------: | -----------: | -----------: | -----------------: |
+| 1280 × 800 local        |      0.277 s |      0.290 s |      4.07 MB |      2.14 MB |            1.905 s |
+| 1280 × 800 at 10 Mbps   |      3.736 s |      2.234 s |      4.07 MB |      2.14 MB |            4.526 s |
+| 390 × 844 at 4 Mbps     |      6.702 s |      2.778 s |      3.12 MB |      1.18 MB |            7.361 s |
+
+Both throttled profiles used 80 ms latency. All six openings first reported 08:01:20.000 UTC. The 1,937,691-byte survey still arrives when enabled. The local sample was 13 ms slower to show controls. The two throttled samples reached controls earlier and completed full detail later. This comparison uses the same in-page measurement on both builds. The [earlier review](review.md#performance-evidence) used separate browser timings. These samples establish neither physical device performance nor timing budgets.
+
+The [600 ms blend](../milky-way.md) uses visible time. Tests cover the default Geminid, both shower guides, Moonlit Geminids, a deferred survey near the crossing, reduced motion, paused redraws with meteor layers off, transport failure and GPU recovery. The settled desktop capture matched all 42 scenes, 35 sky controls and the [measurement CSV](pre-gold/measurements.csv) byte for byte. Both scientific references and all six model peak instants matched [the manifest](pre-gold/manifest.json).
+
+### A.3.4 — Interruption and return
+
+A workspace request owns its destination and return action through retries. A failed guided launch restores the parked observation and saved experiment. An unopened Train or Recovery study returns to the exact Flight cursor, settings, panel and prior playback intent. Successful study exits keep the A.2 behavior. After a second failure the visitor can explicitly reload and discard session work. Retry never refreshes the page.
+
+The [production suite](../../e2e-production/boot.spec.ts) passed 18 cases against hashed files, including repeated missing modules, shared styles, preservation of a 321 mg experiment, restoration of a playing 10× sky and deliberate refresh. The ten public production checks passed on desktop and phone layouts. They verified 39 delivered files, both showers, selection and replay, terrain obstruction, workers, Train and Recovery. The production console logged only screenshot-related WebGL readback warnings. Actual hosted updates remain a Gold D rehearsal.
+
+### A.3.5 — Ownership and repeatability
+
+[Lifecycle tests](../../src/observer/useSkyLifecycle.test.ts) exercise unmount during construction and repeated context replacement. The [graphics probes](../../e2e/graphics-resources.spec.ts) cover a context lost during catalog loading and three restorations on a 2× canvas followed by resize and a landscape change. Rebuilding the renderer releases the previous Three.js listeners and objects while retaining the committed bitmap and CPU data. Three cycles of failed uploads, successful retries and returns left exactly one live panorama bitmap and one panorama texture after each settled operation. This check counts the owned resources. Longer-running worker and whole-process memory measurements belong to A.4.
 
 ### A.3 completion
 
-- [ ] Blocking startup scripts produces a useful recovery state. Unsupported graphics produce an accurate diagnosis before unnecessary asset requests.
-- [ ] Delayed or missing optional detail allows the sky to open. The featured event retains its lead-in.
-- [ ] Startup, demo, settings, live switches and context recovery can replace bad resources. Cancellation preserves the prior session.
-- [ ] Missing workspace files offer a tested way back. Reloading never silently discards work as part of an in-app retry.
-- [ ] Resource ownership and disposal have been verified through repeated failures and successful replacements.
+- [x] Missing scripts and styles have an independent recovery path. Unsupported graphics stop before heavy downloads.
+- [x] Optional detail leaves the entire opening lead-in available.
+- [x] Invalid resources can be replaced across startup, demo, settings, live switching and graphics recovery.
+- [x] Missing workspaces offer a tested route back. Reload is a separate informed choice.
+- [x] Resource disposal and all regression checks passed on the isolated candidate.
+
+### A.3 verification
+
+On December 16, 2026, `npm run check` passed lint, formatting, 957 Vitest tests in 139 files, strict type checking and the production build. The rebuilt files matched all 39 hashes from the production smoke check. The Perseid checks verified the offline data, 23 Python cases and 239 overlapping Vitest tests. The stellar, survey, survey shader and panorama checks passed.
+
+The first full development pass caught a focus regression after the demo horizon dialog. The application now rechecks focus after the destination module settles. All 256 Playwright cases then passed together in the isolated checkout using `CI=1 npm run test:e2e -- --workers=3`. Run `npx playwright test -c playwright.production.config.ts` after building to reproduce the 18 production failure checks. The [architecture notes](../architecture.md#gold-a3--startup-and-resource-lifetime) cover ownership across retries.
+
+The development server recorded ten ResizeObserver loop notifications. These remain for Gold C alongside real device and browser testing. The local retired-file tests simulate an interrupted update. Gold D still needs two hosted versions and verification of the startup policy.
 
 ## A.4 Computational and runtime reliability
 

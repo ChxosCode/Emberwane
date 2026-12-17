@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { landscapeSources } from '../renderer/skyAssets'
 import { landscapes } from './registry'
+import { packedChecksum } from '../observer/terrain'
 import { maskFixture } from './maskFixture'
 import { horizonProfile, obstructionFor } from './obstruction'
 import { band, bearingU, elevationAt, maskV } from './projection'
@@ -16,6 +17,7 @@ it.each(Object.values(landscapes))(
     expect(scene.previewVisiblePercent).toBe(Number((mask.stats.openFraction * 100).toFixed(1)))
     expect(scene.previewHighestDeg).toBe(Number(mask.stats.highestDeg.toFixed(2)))
     expect(mask.alpha.byteLength).toBeLessThanOrEqual(1024 * 1024)
+    expect(packedChecksum(mask.alpha)).toBe(scene.mask.packedChecksum)
     const { projection, centerAzimuthDeg } = scene
     const { mask: canonical, panorama, compact } = landscapeSources[scene.id]
     const [url, width, height] = canonical

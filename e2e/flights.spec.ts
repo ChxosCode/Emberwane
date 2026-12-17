@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openTool } from './tools'
+import { openTool, waitForSurvey } from './tools'
 
 async function openMap(page: Page, entries = false) {
   await page.goto('/?demo')
@@ -13,6 +13,7 @@ async function openMap(page: Page, entries = false) {
 
 const aimedY = new WeakMap<Page, number>()
 async function head(page: Page) {
+  await waitForSurvey(page)
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>
