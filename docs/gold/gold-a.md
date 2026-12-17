@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md) · [Review findings and reproduction steps](review.md) · [Next phase · Gold B](gold-b.md)
 
-**Ready for owner review · Implementation has not started.** The sequence, technical decisions and acceptance checks below are proposals. The next decision is whether to start A.1.
+**Gold A.1 complete · December 16, 2026.** A.2–A.5 remain proposals pending separate discussion and approval.
 
 The observer should always be able to tell which meteor is selected, which settings produced a result, what instant the sky represents and what will happen to edited work on exit. Gold A protects those guarantees when resources fail, work overlaps or the user changes direction.
 
@@ -22,12 +22,14 @@ For each confirmed defect, first capture the smallest failing behavior in a test
 
 ### Decisions to review
 
-- **Baseline.** Create a reviewed local Git revision and tag it `pre-gold`. Decide separately whether and where to create a remote backup.
+- **Baseline verified.** The local and private GitHub copies share the annotated `pre-gold` tag. See [setup and recovery](reproducibility.md).
 - **Restoration.** Preserve valid requested experiment settings even when calculation is pending or failed. Recalculate on restore. Keep the last successful result clearly identified while recovering.
 - **First frame.** Let the existing fallback sky appear while optional detail loads. Check that installing the survey does not distract from the opening meteor or change scientific readings.
 - **Verification.** Separate public production checks from development fixtures. Keep research re-derivation and hardware-dependent comparisons reproducible without requiring all of them for every edit.
 
 ## A.1 Source control and reproducibility
+
+[Setup and recovery guide](reproducibility.md) · [Pre-Gold reference manifest](pre-gold/manifest.json) · [Desktop measurements](pre-gold/measurements.csv)
 
 **Objective.** Make today's working simulator recoverable before touching application behavior. At review time the local repository had no tracked files, commit or remote. The [lockfile](../../package-lock.json), [ignore rules](../../.gitignore) and [line-ending rules](../../.gitattributes) already exist.
 
@@ -40,14 +42,14 @@ For each confirmed defect, first capture the smallest failing behavior in a test
 
 ### Prove a clean checkout
 
-Run the following existing commands from a disposable clean checkout during A.1. Record actual tool versions, outputs and any platform-specific requirements.
+Run these commands from a clean checkout. Use `CI=1` so Playwright starts its own server. See the [verification record](reproducibility.md#verification-record) for the known daylight test difference between the tag and `main`.
 
 ```sh
 npm ci
 npx playwright install chromium --only-shell
 npm run check
 npm run check:perseids
-npm run test:e2e
+CI=1 npm run test:e2e -- --workers=3
 ```
 
 Serve the resulting `dist/` in isolation and exercise the public opening and both guided showers. Keep the [raw trajectory reproduction](../perseids/flights.md#reproduce) and [Milky Way source processing](../milky-way.md) documented separately. A normal release should build using the reviewed local inputs without reacquiring research archives or original astronomical imagery.
@@ -60,11 +62,11 @@ Record source revision, browser, renderer, viewport, pixel density, quality tier
 
 ### A.1 completion
 
-- [ ] A reviewed local revision and recoverable baseline tag identify the working source.
-- [ ] A clean checkout installs from the lockfile, builds and runs with no hidden local inputs.
-- [ ] Engineering, scientific and development browser checks pass. Both public presets open from the isolated build.
-- [ ] Scientific reference cases and the current visual manifest are recorded alongside the reproduction procedure.
-- [ ] Setup and recovery instructions have been followed independently. Record any remaining backup decision.
+- [x] A reviewed local revision and recoverable baseline tag identify the working source. The independent clone resolved `pre-gold` to `560c5de0124eb2e6c029cdfa90f7d0b4754b16d6`.
+- [x] A clean checkout installs from the lockfile, builds and runs with no hidden local inputs.
+- [x] Engineering and scientific checks passed in both independent clones. Both public presets opened from the isolated production build. The corrected follow-up passed all 229 browser tests. See the [original test result and correction](reproducibility.md#install-and-verify).
+- [x] Scientific reference cases and the current visual manifest are recorded alongside the reproduction procedure. All 77 images and the measurement CSV matched the 8B.5 capture.
+- [x] Recovered the [private backup](https://github.com/ChxosCode/Emberwane) independently and verified the annotated tag, commit, tree, locked install and production build.
 
 ## A.2 Architecture and state integrity
 

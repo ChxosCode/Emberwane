@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
-import { chromium } from 'playwright'
+import { chromium } from '@playwright/test'
 import { runnerImport } from 'vite'
 
 // Carry the actual sky model through morning twilight at Chicago. Keep the

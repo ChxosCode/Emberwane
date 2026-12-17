@@ -1,0 +1,547 @@
+{
+  "tag": "pre-gold",
+  "commit": "560c5de0124eb2e6c029cdfa90f7d0b4754b16d6",
+  "tree": "a5da1d2a180fb948bb6fa148cb244e151625da0f",
+  "toolchain": {
+    "node": "v26.13.1",
+    "npm": "11.20.0",
+    "python": "3.9.6",
+    "git": "2.54.0",
+    "playwright": "1.66.0",
+    "lockfileSha256": "66c9457db1ffeebd3d369a496049f5290f5b1f4e67c8df2effaffcdf3977e7c4"
+  },
+  "guidedObservations": {
+    "site": {
+      "latitudeDeg": 41.8781,
+      "longitudeDeg": -87.6298,
+      "elevationM": 180
+    },
+    "seed": 837294,
+    "events": [
+      {
+        "shower": "GEM.1.1",
+        "watchStartUtc": "2026-12-14T08:01:20.000Z",
+        "minimumMg": 0.2,
+        "id": "GEM.1.v1.837294.stream.2z03k8.1.11.0",
+        "crossingUtc": "2026-12-14T08:01:26.533Z",
+        "massMg": 110.73383286231851,
+        "airRelativeKmS": 35.218985908998185,
+        "peakUtc": {
+          "empirical": "2026-12-14T08:01:27.462Z",
+          "classical": "2026-12-14T08:01:27.919Z",
+          "thermal": "2026-12-14T08:01:27.711Z"
+        }
+      },
+      {
+        "shower": "PER.1.2",
+        "watchStartUtc": "2026-08-13T08:18:15.000Z",
+        "minimumMg": 0.022,
+        "id": "PER.1.v1.837294.stream.2ydbn2.-38.-4.1",
+        "crossingUtc": "2026-08-13T08:18:21.488Z",
+        "massMg": 112.19740709296676,
+        "airRelativeKmS": 58.91304032406058,
+        "peakUtc": {
+          "empirical": "2026-08-13T08:18:22.000Z",
+          "classical": "2026-08-13T08:18:22.357Z",
+          "thermal": "2026-08-13T08:18:22.207Z"
+        }
+      }
+    ]
+  },
+  "capture": {
+    "createdUtc": "2026-12-17T01:26:18.723Z",
+    "platform": "darwin",
+    "arch": "arm64",
+    "browser": "Chromium 160.0.8195.19",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+    "floatBuffer": true,
+    "profile": "desktop",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "dpr": 1,
+    "command": "npm run baseline -- --stills --profile desktop",
+    "localDirectory": "visual-baselines/pre-gold-560c5de0124e",
+    "measurements": "measurements.csv",
+    "measurementsSha256": "9456da9979d4d6f7fa84fee95eb86e57c1f6238cdf1be6768dc27e1ff00da682",
+    "stills": 42,
+    "skyControls": 35,
+    "defaultSettings": {
+      "seed": 837294,
+      "minimumMg": 0.2,
+      "stars": {
+        "appearance": "natural",
+        "milkyWay": true,
+        "planets": true,
+        "twinkling": true
+      },
+      "profile": "reference",
+      "spectral": false,
+      "appearanceVersion": 4,
+      "trainOptics": {
+        "corePx": 0.72,
+        "envelope": 0.1,
+        "glare": 0.035
+      },
+      "site": {
+        "latitudeDeg": 41.8781,
+        "longitudeDeg": -87.6298,
+        "elevationM": 180
+      },
+      "conditions": {
+        "skyMag": 21.7,
+        "extinction": 0.2,
+        "moonlight": true,
+        "sunlight": true,
+        "sensitivity": 0,
+        "limit": null,
+        "azimuthDeg": 0,
+        "observerSeed": 1
+      },
+      "lens": {
+        "illumination": {
+          "mode": "off",
+          "aerosolShare": 0.457,
+          "directionality": 0.7,
+          "scaleHeightKm": 1.2,
+          "visualOffsetMag": 0,
+          "gain": 100
+        },
+        "surface": {
+          "mode": "sky",
+          "material": "gray",
+          "reflectance": 0.18,
+          "tiltDeg": 0,
+          "azimuthDeg": 0,
+          "skyExposure": 1
+        },
+        "optics": "refined",
+        "corePx": 0.72,
+        "envelope": 0.1,
+        "glare": 0.01,
+        "exposure": {
+          "shutterMs": 50,
+          "taper": true,
+          "wake": 0.12,
+          "decayMs": 32,
+          "tracking": false
+        }
+      }
+    },
+    "scenes": {
+      "V01": {
+        "name": "Quiet winter sky",
+        "stills": 1,
+        "settings": {
+          "model": null,
+          "targetMs": 1797235287462,
+          "trial": null,
+          "breakup": null,
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V02": {
+        "name": "Opening Geminid",
+        "stills": 14,
+        "settings": {
+          "model": "empirical",
+          "event": {
+            "id": "GEM.1.v1.837294.stream.2z03k8.1.11.0",
+            "entryMs": 1797235286533,
+            "massMg": 110.73383286231851,
+            "onsetMs": 1797235287238.7312,
+            "peakMs": 1797235287462.1323,
+            "endMs": 1797235287538.3225
+          },
+          "targetMs": 1797235287462,
+          "trial": null,
+          "breakup": null,
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V03": {
+        "name": "Faint Geminid",
+        "stills": 1,
+        "settings": {
+          "model": "empirical",
+          "event": {
+            "id": "GEM.1.v1.837294.stream.2z03k6.1.11.0",
+            "entryMs": 1797235263522,
+            "massMg": 1.9224006077037354,
+            "onsetMs": 1797235264094.835,
+            "peakMs": 1797235264195.235,
+            "endMs": 1797235264343.2893
+          },
+          "targetMs": 1797235264196,
+          "trial": null,
+          "breakup": null,
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V04": {
+        "name": "Fast transverse Geminid",
+        "stills": 3,
+        "settings": {
+          "model": "empirical",
+          "event": {
+            "id": "GEM.1.v1.837294.stream.2z041m.23.13.0",
+            "entryMs": 1797241548010,
+            "massMg": 130.56562586197396,
+            "onsetMs": 1797241548717.522,
+            "peakMs": 1797241549032.3496,
+            "endMs": 1797241549280.8296
+          },
+          "targetMs": 1797241549035,
+          "trial": null,
+          "breakup": null,
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V05": {
+        "name": "Near the radiant",
+        "stills": 1,
+        "settings": {
+          "model": "empirical",
+          "event": {
+            "id": "GEM.1.v1.837294.stream.2z03ki.1.10.1",
+            "entryMs": 1797235383455,
+            "massMg": 0.8146576253661353,
+            "onsetMs": 1797235384087.9395,
+            "peakMs": 1797235384292.4531,
+            "endMs": 1797235384419.9033
+          },
+          "targetMs": 1797235384293,
+          "trial": null,
+          "breakup": null,
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V06": {
+        "name": "Moonlit Geminid",
+        "stills": 2,
+        "settings": {
+          "conditions": {
+            "skyMag": 21.7,
+            "extinction": 0.2,
+            "moonlight": true,
+            "sunlight": true,
+            "sensitivity": 0,
+            "limit": null,
+            "azimuthDeg": 265,
+            "observerSeed": 1
+          },
+          "model": "empirical",
+          "event": {
+            "id": "GEM.1.v1.837294.stream.2v8wx0.1.10.0",
+            "entryMs": 1734163567089,
+            "massMg": 52.55453210258826,
+            "onsetMs": 1734163567630.355,
+            "peakMs": 1734163567990.7424,
+            "endMs": 1734163568157.9502
+          },
+          "targetMs": 1734163567991,
+          "trial": null,
+          "breakup": null,
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V07": {
+        "name": "Low southern Geminid",
+        "stills": 2,
+        "settings": {
+          "conditions": {
+            "skyMag": 21.7,
+            "extinction": 0.2,
+            "moonlight": true,
+            "sunlight": true,
+            "sensitivity": 0,
+            "limit": null,
+            "azimuthDeg": 180,
+            "observerSeed": 1
+          },
+          "model": "empirical",
+          "event": {
+            "id": "GEM.1.v1.837294.stream.2z03km.2.7.1",
+            "entryMs": 1797235427933,
+            "massMg": 10808.002488910646,
+            "onsetMs": 1797235428404.8186,
+            "peakMs": 1797235428876.9954,
+            "endMs": 1797235429135.941
+          },
+          "targetMs": 1797235428871,
+          "trial": null,
+          "breakup": null,
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V08": {
+        "name": "1 kg fireball",
+        "stills": 3,
+        "settings": {
+          "model": "experiment",
+          "event": {
+            "id": "GEM.1.v1.837294.stream.2z03k8.1.11.0",
+            "entryMs": 1797235286533,
+            "massMg": 1000000,
+            "onsetMs": 1797235286533,
+            "peakMs": 1797235288297.2683,
+            "endMs": 1797235288634.4685
+          },
+          "targetMs": 1797235288297.2683,
+          "trial": {
+            "massMg": 1000000,
+            "speedKmS": 35.218985908998185,
+            "densityKgM3": 2000,
+            "heatMJkg": 6,
+            "efficiencyPercent": 0.7
+          },
+          "breakup": null,
+          "train": null,
+          "enhanced": false,
+          "lens": {
+            "illumination": {
+              "mode": "physical",
+              "aerosolShare": 0.457,
+              "directionality": 0.7,
+              "scaleHeightKm": 1.2,
+              "visualOffsetMag": 0,
+              "gain": 100
+            },
+            "surface": {
+              "mode": "both",
+              "material": "gray",
+              "reflectance": 0.18,
+              "tiltDeg": 0,
+              "azimuthDeg": 0,
+              "skyExposure": 1
+            },
+            "optics": "refined",
+            "corePx": 0.72,
+            "envelope": 0.1,
+            "glare": 0.01,
+            "exposure": {
+              "shutterMs": 50,
+              "taper": true,
+              "wake": 0.12,
+              "decayMs": 32,
+              "tracking": false
+            }
+          }
+        }
+      },
+      "V09": {
+        "name": "Timed eight-way split",
+        "stills": 3,
+        "settings": {
+          "model": "experiment",
+          "event": {
+            "id": "GEM.1.v1.837294.stream.2z03k8.1.11.0",
+            "entryMs": 1797235286533,
+            "massMg": 110.73383286231851,
+            "onsetMs": 1797235286533,
+            "peakMs": 1797235287683.9316,
+            "endMs": 1797235287872.033
+          },
+          "targetMs": 1797235287683.9316,
+          "trial": {
+            "massMg": 110.73383286231851,
+            "speedKmS": 35.218985908998185,
+            "densityKgM3": 2000,
+            "heatMJkg": 6,
+            "efficiencyPercent": 0.7
+          },
+          "breakup": {
+            "mode": "split",
+            "trigger": "time",
+            "threshold": 1.15,
+            "count": 8,
+            "fraction": 1,
+            "dustFraction": 0.5,
+            "minDiameterUm": 20,
+            "maxDiameterUm": 90,
+            "index": 2,
+            "bins": 3,
+            "batches": 3,
+            "erosion": 0.1
+          },
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V10": {
+        "name": "Persistent train at one minute",
+        "stills": 3,
+        "settings": {
+          "model": "thermal",
+          "event": {
+            "id": "GEM.1.v1.837294.stream.2z03k8.1.11.0",
+            "entryMs": 1797235286533,
+            "massMg": 110.73383286231851,
+            "onsetMs": 1797235286533,
+            "peakMs": 1797235287444.1824,
+            "endMs": 1797235287932.7424
+          },
+          "targetMs": 1797235347932.7424,
+          "trial": null,
+          "breakup": {
+            "mode": "erosion",
+            "trigger": "pressure",
+            "threshold": 2.5,
+            "count": 8,
+            "fraction": 0.45,
+            "dustFraction": 0.5,
+            "minDiameterUm": 150,
+            "maxDiameterUm": 350,
+            "index": 2,
+            "bins": 2,
+            "batches": 4,
+            "erosion": 0.2
+          },
+          "train": {
+            "centerKm": 90,
+            "spreadKm": 3.5,
+            "ozone": 1,
+            "wind": [
+              {
+                "eastMS": -20,
+                "northMS": 5
+              },
+              {
+                "eastMS": 30,
+                "northMS": -10
+              },
+              {
+                "eastMS": -15,
+                "northMS": 12
+              }
+            ],
+            "radiusM": 15,
+            "diffusivity": 60,
+            "afterglow": 1,
+            "afterglowS": 2,
+            "persistent": 1,
+            "riseS": 6,
+            "decayS": 140
+          },
+          "enhanced": true
+        }
+      },
+      "V11": {
+        "name": "Open Prairie",
+        "stills": 1,
+        "settings": {
+          "model": null,
+          "targetMs": 1797235428871,
+          "trial": null,
+          "breakup": null,
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V12": {
+        "name": "Mountain Valley",
+        "stills": 1,
+        "settings": {
+          "model": null,
+          "targetMs": 1797235428871,
+          "trial": null,
+          "breakup": null,
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V13": {
+        "name": "Dawn over the valley",
+        "stills": 3,
+        "settings": {
+          "model": null,
+          "targetMs": 1797252840000,
+          "trial": null,
+          "breakup": null,
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V14": {
+        "name": "Galactic center",
+        "stills": 1,
+        "settings": {
+          "site": {
+            "latitudeDeg": -30,
+            "longitudeDeg": -70,
+            "elevationM": 1800
+          },
+          "model": null,
+          "targetMs": 1783987200000,
+          "trial": null,
+          "breakup": null,
+          "train": null,
+          "enhanced": false
+        }
+      },
+      "V15": {
+        "name": "Fireball behind the observer",
+        "stills": 3,
+        "settings": {
+          "model": "experiment",
+          "event": {
+            "id": "GEM.1.v1.837294.stream.2z03k8.1.11.0",
+            "entryMs": 1797235286533,
+            "massMg": 1000000,
+            "onsetMs": 1797235286533,
+            "peakMs": 1797235288297.2683,
+            "endMs": 1797235288634.4685
+          },
+          "targetMs": 1797235288297.2683,
+          "trial": {
+            "massMg": 1000000,
+            "speedKmS": 35.218985908998185,
+            "densityKgM3": 2000,
+            "heatMJkg": 6,
+            "efficiencyPercent": 0.7
+          },
+          "breakup": null,
+          "train": null,
+          "enhanced": false,
+          "lens": {
+            "illumination": {
+              "mode": "physical",
+              "aerosolShare": 0.457,
+              "directionality": 0.7,
+              "scaleHeightKm": 1.2,
+              "visualOffsetMag": 0,
+              "gain": 100
+            },
+            "surface": {
+              "mode": "both",
+              "material": "gray",
+              "reflectance": 0.18,
+              "tiltDeg": 0,
+              "azimuthDeg": 0,
+              "skyExposure": 1
+            },
+            "optics": "refined",
+            "corePx": 0.72,
+            "envelope": 0.1,
+            "glare": 0.01,
+            "exposure": {
+              "shutterMs": 50,
+              "taper": true,
+              "wake": 0.12,
+              "decayMs": 32,
+              "tracking": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

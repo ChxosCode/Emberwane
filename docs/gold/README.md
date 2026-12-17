@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 16, 2026.** The initial review and Gold A analysis are complete. [Gold A.1–A.5](gold-a.md) are ready for the project owner to read. **Implementation is on hold until the owner gives the go-ahead.** There is no release date or authorization to publish.
+**Current decision · December 16, 2026.** Gold A.1 is complete. The [recovery guide](reproducibility.md) records the verified baseline and private backup. Gold A.2 awaits discussion and separate approval. No app deployment has been authorized.
 
 The goal is a first hosted release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -19,18 +19,18 @@ Discuss and refine each phase before implementing it. Test changes as they land.
 
 This table is the current status record. The linked plans contain the detailed acceptance checklists. An unchecked item describes proposed work. Earlier review results are evidence for planning and do not close a Gold task.
 
-| Work                                                                                              | Status              | Next decision or evidence                                         |
-| ------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------- |
-| [Initial review](review.md)                                                                       | Complete            | Findings recorded for follow-up.                                  |
-| [A.1 — Source control and reproducibility](gold-a.md#a1-source-control-and-reproducibility)       | Awaiting approval   | Review the baseline and clean-checkout proposal before starting.  |
-| [A.2 — Architecture and state integrity](gold-a.md#a2-architecture-and-state-integrity)           | Proposed            | Agree on restoration semantics and transition tests.              |
-| [A.3 — Resource loading and failure recovery](gold-a.md#a3-resource-loading-and-failure-recovery) | Proposed            | Review essential resources, fallback behavior and recovery paths. |
-| [A.4 — Computational and runtime reliability](gold-a.md#a4-computational-and-runtime-reliability) | Proposed            | Review worker guarantees, stress cases and scientific references. |
-| [A.5 — Testing and release verification](gold-a.md#a5-testing-and-release-verification)           | Proposed            | Agree on verification levels and retain a clean run.              |
-| [Gold B](gold-b.md)                                                                               | Awaiting discussion | Review first use, navigation, science explanations and Help.      |
-| [Gold C](gold-c.md)                                                                               | Awaiting discussion | Agree on devices, accessibility criteria and performance targets. |
-| [Gold D](gold-d.md)                                                                               | Awaiting discussion | Review the candidate, hosting, security and distribution plan.    |
-| Initial public release                                                                            | On hold             | Explicit owner approval of the verified candidate.                |
+| Work                                                                                              | Status              | Next decision or evidence                                                   |
+| ------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------- |
+| [Initial review](review.md)                                                                       | Complete            | Findings recorded for follow-up.                                            |
+| [A.1 — Source control and reproducibility](gold-a.md#a1-source-control-and-reproducibility)       | Complete            | [Recovery and verification record](reproducibility.md#verification-record). |
+| [A.2 — Architecture and state integrity](gold-a.md#a2-architecture-and-state-integrity)           | Awaiting discussion | Agree on restoration semantics and transition tests.                        |
+| [A.3 — Resource loading and failure recovery](gold-a.md#a3-resource-loading-and-failure-recovery) | Proposed            | Review essential resources, fallback behavior and recovery paths.           |
+| [A.4 — Computational and runtime reliability](gold-a.md#a4-computational-and-runtime-reliability) | Proposed            | Review worker guarantees, stress cases and scientific references.           |
+| [A.5 — Testing and release verification](gold-a.md#a5-testing-and-release-verification)           | Proposed            | Agree on verification levels and retain a clean run.                        |
+| [Gold B](gold-b.md)                                                                               | Awaiting discussion | Review first use, navigation, science explanations and Help.                |
+| [Gold C](gold-c.md)                                                                               | Awaiting discussion | Agree on devices, accessibility criteria and performance targets.           |
+| [Gold D](gold-d.md)                                                                               | Awaiting discussion | Review the candidate, hosting, security and distribution plan.              |
+| Initial public release                                                                            | On hold             | Explicit owner approval of the verified candidate.                          |
 
 ### Keeping progress current
 
@@ -40,10 +40,14 @@ Add a dated entry below for each material change. Include the phase, decision or
 
 ### Progress log
 
-| Date       | Work           | Outcome and evidence                                                                                                                                         | Next step                                                |
-| ---------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| 2026-12-16 | Release review | Reviewed the current build, source, scientific checks, user journeys and failure cases. [Baseline evidence and limitations](review.md).                      | Prioritize release readiness ahead of feature expansion. |
-| 2026-12-16 | Planning       | Documented A–D and the Gold A findings. Verified formatting, local links, section anchors, reference event IDs and command names. No implementation started. | Owner reads Gold A and decides when to begin.            |
+| Date       | Work           | Outcome and evidence                                                                                                                                                                                            | Next step                                                       |
+| ---------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| 2026-12-16 | Release review | Reviewed the current build, source, scientific checks, user journeys and failure cases. [Baseline evidence and limitations](review.md).                                                                         | Prioritize release readiness ahead of feature expansion.        |
+| 2026-12-16 | Planning       | Documented A–D and the Gold A findings. Verified formatting, local links, section anchors, reference event IDs and command names. No implementation started.                                                    | Owner reads Gold A and decides when to begin.                   |
+| 2026-12-16 | A.1 baseline   | Reviewed 740 files and verified staged bytes. Tagged `560c5de` as `pre-gold`. Clean local clone passed the locked install, engineering and Perseid checks.                                                      | Verify browser workflows, visual references and private backup. |
+| 2026-12-16 | A.1 recovery   | Verified private [ChxosCode/Emberwane](https://github.com/ChxosCode/Emberwane) and restored the tag from GitHub. Both clones matched all 39 built files and 77 images. Each passed 10 production checks.        | Address the daylight test setup in a follow-up.                 |
+| 2026-12-16 | A.1 browser    | Both clones of the original tag passed 228 of 229. The daylight test tried to center the Sun with the conditions panel closed. Reopening it after verifying the new UTC passed three consecutive targeted runs. | Rerun all browser tests without changing the tag.               |
+| 2026-12-16 | A.1 complete   | The isolated follow-up passed all 229 browser tests, 923 unit tests, the Perseid checks and all three asset checks. All 39 production files matched the baseline. [Guide and measurements](reproducibility.md). | Discuss Gold A.2 before implementation.                         |
 
 ## Release scope
 

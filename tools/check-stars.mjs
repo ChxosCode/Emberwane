@@ -2,7 +2,7 @@
 // visual adaptation and meteors. Sweep 100 positions per physical pixel.
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
-import { chromium } from 'playwright'
+import { chromium } from '@playwright/test'
 import { runnerImport } from 'vite'
 
 const {

@@ -1,5 +1,7 @@
 # Milestone 7A.1 · Visual baselines
 
+For the first hosted release, use the [pre-Gold comparison procedure](gold/reproducibility.md#visual-comparison) and [desktop measurements](gold/pre-gold/measurements.csv). They include the corrected Mountain Valley trees. The 7-series captures and example comparison commands below document earlier stages of development.
+
 Use this set to compare the same sky before and after changes to meteor optics, landscapes or lighting. The [scene definitions](../tools/visual/scenes.ts) fix the subjects and camera. The [desktop reference](visual-7a1.csv) preserves the first measurements and SHA-256 hashes in the repository. A capture run produces lossless images, short real-time videos and machine-readable settings locally.
 
 The [7G.2 desktop baseline](visual-7g2.csv) covers the painted panoramas. The optional `--landscapes` set adds two daylight checks to the landscape review without changing the 15 reference scenes.

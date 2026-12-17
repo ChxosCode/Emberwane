@@ -20,6 +20,8 @@ Press **N** or open the date panel and choose **Find in sky**. Try `Castor`, `α
 
 Use Node 26 and npm. The initial development environment was an Apple silicon MacBook Air running Node 26.13.1 and npm 11.20.0. The browser needs WebGL 2.
 
+For a fresh machine or a release comparison, see [reproducing the pre-Gold baseline](docs/gold/reproducibility.md). It covers the source tag, clean installation, scientific cases and visual checks.
+
 ```sh
 npm ci
 npm run dev

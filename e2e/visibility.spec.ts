@@ -122,6 +122,11 @@ test('moonlight and daylight overrides restore the same astronomical sky', async
   await page.keyboard.press('m')
   await page.getByLabel('Start time (UTC)').fill('17:00:00')
   await button(page, 'Open sky map').click()
+  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
+    'datetime',
+    '2024-12-14T17:00:00.000Z',
+  )
+  await button(page, 'Observing conditions').click()
   await button(page, 'Center Sun').click()
   expect(parseFloat((await skyMag.innerText()).replace('−', '-'))).toBeLessThan(6)
   const day = await centerPixels(page)

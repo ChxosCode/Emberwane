@@ -10,3 +10,6 @@ docs/perseids/physical-*.json text eol=lf
 docs/perseids/activity.csv text eol=lf
 docs/perseids/summary.json text eol=lf
 docs/perseids/*.svg text eol=lf
+
+# Preserve the SHA-256 of the pre-Gold desktop measurements on checkout.
+docs/gold/pre-gold/measurements.csv text eol=lf

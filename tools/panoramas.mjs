@@ -6,7 +6,7 @@ import { createReadStream } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename } from 'node:path'
 import { runnerImport } from 'vite'
-import { chromium } from 'playwright'
+import { chromium } from '@playwright/test'
 
 const dir = 'src/assets/landscapes/'
 const bake = process.argv.includes('--bake')
