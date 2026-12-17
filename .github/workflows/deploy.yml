@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Generate and validate license notices
+        run: node tools/generate-license-notices.mjs --strict
+
       - name: Build Emberwane
         run: npm run build
         env:
