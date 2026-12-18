@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.3.2 in verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.3.2 engineering complete · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -150,6 +150,22 @@ Local reports are in `release-evidence/2026-12-18T17-57-00.934Z-release-9305ff3d
 - **Hidden controls.** Space toggles playback on the sky. Tab reaches Show controls, which appears on keyboard focus only. Enter and Space on the button restore the interface. Escape and tapping the sky remain direct routes. A graphics retry can replace the canvas, so return focus to the new one if the interface is still hidden.
 
 The [camera checks](../../e2e/camera.spec.ts) exercise normal and guided layouts, tracking, drafts, orientation and a simulated keyboard. The [plot checks](../../e2e/plot.spec.ts) compare cursor, time range and graph bounds across zoom and rotation. [Keyboard checks](../../e2e/a11y.spec.ts) and [timeline selection](../../e2e/timeline-selection.spec.ts) cover keyboard focus, disabled shortcuts and minute rollover. Keep these browser checks separate from the canvas comparisons. Physical-device and VoiceOver review remain open.
+
+### C.3.2 verification
+
+The clean candidate `a0a8a4e` passed `npm run check:release` and the separate `/Emberwane/` build passed `npm run check:pages`. Both returned exit 0. The [candidate GitHub run](https://github.com/ChxosCode/Emberwane/actions/runs/50377277231) reproduced the Pages digest and skipped upload and deployment. All 53 public files matched the C.2 inventory on deployment `8669314482`. The `pre-gold` and `gold-a-complete` tag IDs were unchanged.
+
+| Check               | Result                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering         | Lint, formatting, strict typing, licensing, build and 1,162 Vitest cases across 167 files passed.                                                                                                             |
+| Browser             | 351 development, 35 production, five upgrade and four Pages cases passed. Development logged 17 ResizeObserver notifications, the same count as C.3.1. Production logged none. C.4 retains the investigation. |
+| Science and visuals | Both showers, 23 Python tests, material comparisons, numerical, fragmentation, perception and runtime checks passed. The existing 42 stills, 35 sky controls and three clips matched.                         |
+| Root                | 53 files, 8,876,824 bytes, SHA-256 `ee41c7b6a5920b1994cc326d6952f75fe6593b2075e8331ae9567bab4a31ef18`                                                                                                         |
+| Pages               | 53 files, 8,877,144 bytes, SHA-256 `057c5f4c183ad94c61ee58af550433b473e98689a7313302f461389e8331f14c`                                                                                                         |
+
+The compact graph checks caught overflow at 320 px and a focus handoff during rotation. The corrected rotation case passed three consecutive trials before the release run. At 08:01:27.711 UTC in the guided Geminid, three Zoom in actions narrowed the graph to 811 ms while preserving the cursor. Browser checks used Chromium and simulated viewport and keyboard changes. Actual VoiceOver speech and physical-device review remain open.
+
+Local verification reports are in `release-evidence/2026-12-18T19-40-27.083Z-release-f811115e/` and `release-evidence/2026-12-18T19-59-59.430Z-pages-d669d222/`.
 
 ## C.4 Responsive layouts and physical devices
 
