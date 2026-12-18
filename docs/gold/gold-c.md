@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.3.1 engineering verification in progress · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.3.1 engineering complete · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -124,6 +124,22 @@ The C.2 [tester deployment](https://chxoscode.github.io/Emberwane/) is `86693144
 - **Calculation feedback.** Preserve visible status and previous-result labels. Announce each outcome from one place per workspace. Allow 250 ms for rapid edits to settle, cancel obsolete notices, and keep failures and recovery actions available. Flight retains its visible-time progress, slow and stalled thresholds. Playback ticks and chart updates stay quiet.
 
 Browser checks assert the accessible name, description, value, focus and changes to live regions. Actual speech and complete VoiceOver journeys remain open for C.3.5. C.3.2 covers keyboard and alternative input, C.3.3 covers nonvisual sky and chart interpretation, and C.3.4 covers contrast and magnification.
+
+### C.3.1 verification
+
+The first candidate `747493d` exposed a test ambiguity in both development and production. The solver-limit check matched the visible message and the new announcement together. [The shared check](../../e2e/tools.ts) now verifies both independently, including recovery after reducing the number of mass bins. The corrected candidate `c463abf` produced the same distribution and passed both `npm run check:release` and `npm run check:pages` with exit 0.
+
+| Check               | Result                                                                                                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering         | Lint, formatting, strict typing, licensing, build and all 1,149 Vitest cases across 164 files passed.                                                                                                                 |
+| Browser             | 335 development, 35 production, five upgrade and four Pages cases passed. Development recorded 17 ResizeObserver notifications versus 15 in the C.2 run. Production recorded none. C.4 retains the investigation.     |
+| Science and visuals | Both shower references, 23 Python tests, material comparisons, numerical, fragmentation, perception and runtime checks passed. All 42 stills, 35 sky controls and three clips passed against the existing references. |
+| Root                | 53 files, 8,860,359 bytes, SHA-256 `7af7b72bc86521db648d0d8f7cd2a5faf6d52d093a2fa6a6defb2a954ef75ddd`                                                                                                                 |
+| Pages               | 53 files, 8,860,679 bytes, SHA-256 `ae747cc3113b5adfabab6299ddc7c03a07350ad924ce91302b20900f3dd354ee`                                                                                                                 |
+
+Vite now names the shared Flight and Recovery module `calculationNotice`. The reviewed inventory and [production interruption checks](../../e2e-production/boot.spec.ts) cover it. [The candidate GitHub check](https://github.com/ChxosCode/Emberwane/actions/runs/50358498192) reproduced the Pages digest and skipped both upload and deployment. All 53 public files matched the C.2 inventory. Both `pre-gold` and `gold-a-complete` retained their original tag objects.
+
+Local reports are in `release-evidence/2026-12-18T17-57-00.934Z-release-9305ff3d/` and `release-evidence/2026-12-18T18-15-30.887Z-pages-c75f6ebb/`. The initial failed run remains in `release-evidence/2026-12-18T17-39-58.582Z-release-2668cddf/`. Screen-reader speech and real-device input checks remain open.
 
 ## C.4 Responsive layouts and physical devices
 
