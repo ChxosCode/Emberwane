@@ -113,6 +113,29 @@ test('enabling reduced motion or suspending the page finishes a turn at its dest
   await expect(button(p, 'Play')).toBeVisible()
 })
 
+test('opening Appearance during the Flight entrance protects the new camera setting', async ({
+  page: p,
+}) => {
+  const epoch = new Date('2026-01-01T00:00:00Z')
+  await p.clock.install({ time: epoch })
+  await p.clock.pauseAt(new Date(+epoch + 1000))
+  await p.goto('/')
+  await expect(button(p, 'Pause')).toBeVisible()
+  await p.clock.fastForward(16)
+  await p.clock.fastForward(9000)
+  await button(p, 'Inspect featured Geminid').click()
+  const time = p.getByLabel('Flight time', { exact: true })
+  await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
+  await p.clock.runFor(64)
+  await p.keyboard.press('a')
+  const fov = p.getByLabel('Inspection field of view', { exact: true })
+  await expect(fov).toHaveValue('30')
+  await fov.press('Home')
+  await p.clock.runFor(320)
+  await expect(fov).toHaveValue('1')
+  await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
+})
+
 test('holding a toggle acts once while continuous steps and zoom repeat', async ({ page: p }) => {
   await openMap(p)
   const repeat = async (key: string) => {

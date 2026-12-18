@@ -1023,6 +1023,15 @@ export function useObserver(
   }
   watch(() => inspection.pending, finishRestoration)
   watch(() => inspection.activationRevision, cancelDeferredNavigation, { flush: 'sync' })
+  // A newly opened Flight tool can immediately write the lens or bookmark
+  // the pointing. Give it the final view before accepting either action.
+  watch(
+    () => inspection.panel,
+    (panel) => {
+      if (panel && inspection.inspecting) camera.finish()
+    },
+    { flush: 'sync' },
+  )
   watch(
     [
       () => inspection.panel,
