@@ -70,11 +70,22 @@ test('canceling a switch or restart keeps the scrolled chooser, its focus and it
   await expect(button(page, 'Play')).toBeVisible()
 })
 
+async function openFeaturedFlight(page: Page) {
+  await page.goto('/')
+  await click(page, 'Pause', 'Rewind 10 seconds', 'Geminids activity', 'Inspect featured Geminid')
+  // The loading dialog has a rollback action with the same name as Flight's
+  // exit. Measure the actual workspace only once the dialog has closed.
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.462 UTC',
+  )
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
 test('discarding visit edits switches examples, leaving restores the original saved meteor', async ({
   page,
 }) => {
-  await page.goto('/')
-  await click(page, 'Pause', 'Rewind 10 seconds', 'Geminids activity', 'Inspect featured Geminid')
+  await openFeaturedFlight(page)
   await edit(page, '125')
   await click(page, 'Back to observation', 'Explore', 'Inspect a Geminid')
   await edit(page, '322')
@@ -100,8 +111,7 @@ test('discarding visit edits switches examples, leaving restores the original sa
 test('Flight and study exits stay accessible across the intermediate and compact layouts', async ({
   page,
 }) => {
-  await page.goto('/')
-  await click(page, 'Pause', 'Rewind 10 seconds', 'Geminids activity', 'Inspect featured Geminid')
+  await openFeaturedFlight(page)
   async function checkHeader() {
     await expect
       .poll(() =>
@@ -124,6 +134,7 @@ test('Flight and study exits stay accessible across the intermediate and compact
   await click(page, 'Study recovery')
   // The launch dialog has its own rollback action until the study is ready.
   await expect(button(page, 'Play recovery')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(button(page, 'Back to flight')).toHaveAccessibleDescription(/in this example/)
   for (const [width, height] of [
     [320, 568],
