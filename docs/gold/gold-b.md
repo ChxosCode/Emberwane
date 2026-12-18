@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**B.1, B.2 and B.2.1 complete.** B.3 observation configuration is in progress.
+**B.1 through B.3 complete.** Discuss B.4 scientific clarity before implementation.
 
 Help a visitor witness a meteor, replay it, inspect its flight and return to a familiar sky. Start with first use and work protection. The browser review identified risks. Newcomer testing is still outstanding.
 
@@ -118,7 +118,7 @@ Gold C will review 15 development resize notifications and the reference machine
 
 ## B.3 Observation configuration
 
-**In progress · December 17, 2026.** Use the telescope, **M** or **Explore → Custom observation** to edit the visible sky. The clock holds until you leave settings. Closing returns to that sky. An explicit restart creates a new observation even when the fields are unchanged.
+**Complete · December 17, 2026.** Use the telescope, **M** or **Explore → Custom observation** to edit the visible sky. The clock holds until you leave settings. Closing returns to that sky. An explicit restart creates a new observation even when the fields are unchanged.
 
 | Action                       | Effect                                                                                                                                                                                       |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -133,10 +133,27 @@ Each shower keeps its model, material, breakup and minimum mass for the current 
 
 The preview distinguishes incoming activity relative to the modeled peak from observing conditions and enabled layers. It explains the primary limitation and shows additional ones. Valid inactive skies, daylight, low radiants and skies without flights remain selectable. On short screens, **Details** expands the readings while the action, UTC start, main issue and saved-work warning remain visible.
 
-- [ ] Exercise calendar, coordinate and seed corrections across disclosure changes, rotation and compact keyboard layouts.
-- [ ] Verify both showers, presets, unfavorable skies, overrides, entry markers and disabled flights.
-- [ ] Confirm restart consequences and protect active and suspended work through cancellation, failure and retry.
-- [ ] Verify the clean candidate and Pages build, the validation workflow and unchanged tester deployment.
+- [x] Exercise calendar, coordinate and seed corrections across disclosure changes, rotation and compact keyboard layouts.
+- [x] Verify both showers, presets, unfavorable skies, overrides, entry markers and disabled flights.
+- [x] Confirm restart consequences and protect active and suspended work through cancellation, failure and retry.
+- [x] Verify the clean candidate and Pages build, the validation workflow and unchanged tester deployment.
+
+### B.3 verification
+
+Candidate `ef0d4583aa6e0fa23f7e52790a5c9b24228b20e9` passed engineering in one clean [release run](verification.md#verify-a-committed-revision). The only failed stage was guide portability. Exit 2 keeps production blocked for 49 reviewed references and zero new defects. B.5 owns those repairs.
+
+| Check                            | Result                                                                                                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering and browser coverage | 1,082 Vitest cases, 298 development journeys, 31 production journeys, five upgrade cases and three Pages journeys passed.                                            |
+| Reference checks                 | 23 Python tests, the Perseid studies, asset and shader checks, all 77 reference images, the measurements, three automated clip checks and runtime benchmarks passed. |
+| Root                             | 52 files, 8,832,735 bytes, SHA-256 `0028076b35aa0ee8edf7fd0821ed9a27563b688de7e3d05c079f4e3f4377ae04`                                                                |
+| Pages                            | 52 files, 8,833,045 bytes, SHA-256 `9c59a8922b3564a0acff96d2f0e6651cb205f36bbf59968d7b7b53bf04894311`                                                                |
+
+Chromium checks covered 1280 × 800, 390 × 844, 320 × 568, 844 × 390 and 568 × 320. In a short landscape view the expanded preview could hide the focused input when the keyboard appeared. Returning to a field now collapses the extra readings. With only 174 pixels available, the edited elevation and restart control remained visible even with flights off. Tests also covered the invalid observer seed across location correction, numerical Enter and Escape, simultaneous limitations, the Chicago and peak-date shortcuts and protection of two experiments during a canceled restart and a failed landscape change.
+
+The [GitHub push check](https://github.com/ChxosCode/Emberwane/actions/runs/50218377060) matched the local Pages digest. GitHub skipped upload and deployment. The live tester deployment `8648969701` at `a915761` retained all 52 file hashes. Both annotated tags were unchanged. Local evidence is under `release-evidence/` in `2026-12-18T03-20-44.455Z-release-2d4244be`, `2026-12-18T03-20-51.317Z-pages-9831d729` and `2026-12-18T03-09-53Z-b3-site-71mefR`.
+
+Gold C retains physical device and assistive technology checks, human motion review and 16 development resize notifications. The production suite logged no resize errors. Cold startup took 293 ms locally, 2,253 ms at 10 Mbps and 2,853 ms at 4 Mbps. Newcomer testing remains open for B.5.
 
 ## B.4 Scientific clarity
 
@@ -156,7 +173,7 @@ Make the four downloadable guides self-contained or use stable public references
 
 - [ ] Visitors can identify the simulated observation and witness or replay the opening event.
 - [x] All existing tools remain reachable. Automated journeys verify that exit labels and actual destinations agree across workspaces. Newcomer discoverability remains part of the study below.
-- [ ] Switching showers, correcting inputs and canceling preserve the intended settings and work.
+- [x] Switching showers, correcting inputs and canceling preserve the intended settings and work. See the [B.3 verification](#b3-verification).
 - [ ] Scientific labels, limitations and feedback agree with the applied result.
 - [ ] Every download is usable outside the repository. All public links resolve.
 - [ ] Proposed usability study with five newcomers reaches at least four unaided completions per task. Test witnessing a meteor, replaying it, changing showers, inspecting a flight and returning to the original observation. Record where people hesitate and retest changes.
