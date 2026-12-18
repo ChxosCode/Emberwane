@@ -224,6 +224,11 @@ export function useRecovery(
     view.azimuth = d.azimuthDeg
     view.altitude = Math.max(0, d.altitudeDeg)
   }
+  // Point once at the direction shown in the controls. The applied gaze,
+  // reticle and readings still belong to the last finished history.
+  function centerGaze() {
+    aim(requested.value.gaze)
+  }
   function setTarget(hip: number | null) {
     if (hip !== null && !ids.value.has(hip)) return false
     target.value = { hip, magnitude: target.value.magnitude }
@@ -382,6 +387,7 @@ export function useRecovery(
     preview,
     edit,
     aim,
+    centerGaze,
     setTarget,
     copy,
     reset,

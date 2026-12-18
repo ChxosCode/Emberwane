@@ -43,7 +43,13 @@ it.each([
         display: { planets: true, milkyWay: true, appearance: 'natural', twinkling: false },
         inspecting: () => false,
         obstruction: shallowRef(() => false),
-        move: (next) => Object.assign(view, next),
+        move: (next, arrived) => {
+          const origin = { ...view }
+          Object.assign(view, next)
+          arrived?.()
+          return origin
+        },
+        cancelMove() {},
         invalidate: () => {},
         identifyCenter: () => {},
       }),

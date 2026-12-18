@@ -23,7 +23,7 @@ The **gaze** is the direction the simulated observer looks throughout the flight
 
 - Choose **Face meteor**. At **+5s**, note **Accumulated exposure**.
 - Choose **Look away**. Emberwane recalculates as if the observer had faced the opposite azimuth all along. Compare the new exposure at the same time.
-- **Center gaze** moves the camera to the observer’s direction. **Use camera** does the reverse and changes the entire study for this observer.
+- **Center gaze** points the camera at the direction shown on the sliders. During an update, the reticle and previous readings reflect the last completed calculation. **Use camera** does the reverse and changes the entire study for this observer.
 
 The **reference observer** used in the all-sky meteor report has a separate fixed field. Editing gaze in Recovery leaves those sightings unchanged.
 
@@ -31,7 +31,7 @@ The **reference observer** used in the all-sky meteor report has a separate fixe
 
 The time display measures from the physical end of the last branch of the flight. **End** is zero. **Before** takes you to the second before entry. Negative times are earlier than flight end.
 
-Choose **Flash** for the incoming flight and the first two seconds afterward. Choose **60 s** or **10 min** for a longer view. Drag the graph to pause and seek. **Chart readings** lists the series, units and observer at the cursor.
+Choose **Flash** for the incoming flight and the first two seconds afterward. Choose **60 s** or **10 min** for a longer view. If you shorten the range and the cursor is beyond its end, it returns to the emission peak. Drag the graph to pause and seek. **Chart readings** lists the series, units and observer at the cursor.
 
 With the sky focused, Space plays or pauses. **J** and **L** step backward and forward by 10 milliseconds in Flash, one second in the 60-second view and ten seconds in the longest view. Hold Alt for 10 milliseconds or Shift for ten seconds. **R** centers the gaze and **P** jumps to emission peak. On a phone, fold the panel by its heading to reveal the timeline.
 

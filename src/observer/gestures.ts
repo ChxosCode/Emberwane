@@ -1,3 +1,4 @@
+import { createPointerGesture } from './pointerGesture'
 import { minFov, pan, zoom, stepZoom, type FieldMinimum, type PreviewRect, type View } from './view'
 
 export function skyGestures(
@@ -5,55 +6,53 @@ export function skyGestures(
   tap: (x: number, y: number, touch?: boolean) => void,
   preview: () => PreviewRect | null = () => null,
   minimum: () => FieldMinimum = () => minFov,
+  navigate?: (intent: 'pan' | 'zoom') => void,
 ) {
-  const pointers = new Map<number, { x: number; y: number }>()
-  let moved = 0
-  function span() {
-    const [a, b] = pointers.values()
-    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
-  }
+  const gesture = createPointerGesture()
+  let zooming = false
+
   function pointerdown(event: PointerEvent) {
     if (event.button !== 0) return
-    const canvas = event.currentTarget as HTMLCanvasElement
-    canvas.setPointerCapture(event.pointerId)
-    moved = pointers.size ? Infinity : 0
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    const kind = gesture.down(event)
+    if (kind === 'tap') zooming = false
+    ;(event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId)
   }
   function pointermove(event: PointerEvent) {
-    const drag = pointers.get(event.pointerId)
-    if (!drag) return
-    const oldSpan = span()
-    const dx = event.clientX - drag.x,
-      dy = event.clientY - drag.y
-    drag.x = event.clientX
-    drag.y = event.clientY
-    if (pointers.size > 1) {
-      const length = span()
-      if (oldSpan && length)
-        zoom(
-          view,
-          (2 * Math.atan((Math.tan((view.fov * Math.PI) / 360) * oldSpan) / length) * 180) /
-            Math.PI,
-          minimum(),
-        )
+    const move = gesture.move(event)
+    if (!move) return
+    if (move.kind === 'pinch') {
+      if (!zooming) navigate?.('zoom')
+      zooming = true
+      zoom(
+        view,
+        (2 * Math.atan((Math.tan((view.fov * Math.PI) / 360) * move.before) / move.after) * 180) /
+          Math.PI,
+        minimum(),
+      )
       return
     }
+    if (move.first) navigate?.('pan')
     const canvas = event.currentTarget as HTMLCanvasElement
-    moved += Math.hypot(dx, dy)
-    pan(view, dx, dy, preview()?.height ?? canvas.clientHeight)
+    pan(view, move.dx, move.dy, preview()?.height ?? canvas.clientHeight)
   }
   function pointerup(event: PointerEvent) {
-    if (pointers.delete(event.pointerId) && moved < 4)
+    if (gesture.up(event) === 'tap')
       tap(event.clientX, event.clientY, event.pointerType === 'touch')
   }
-  function lostpointercapture(event: PointerEvent) {
-    pointers.delete(event.pointerId)
-  }
   function wheel(event: WheelEvent) {
-    if (event.ctrlKey || event.metaKey) return
+    if (event.ctrlKey || event.metaKey || !event.deltaY) return
     event.preventDefault()
+    navigate?.('zoom')
     const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1
     stepZoom(view, event.deltaY * pixels * 0.055, minimum())
   }
-  return { pointerdown, pointermove, pointerup, lostpointercapture, wheel }
+  return {
+    pointerdown,
+    pointermove,
+    pointerup,
+    pointercancel: gesture.cancel,
+    lostpointercapture: gesture.cancel,
+    wheel,
+    reset: gesture.reset,
+  }
 }

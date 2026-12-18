@@ -44,7 +44,11 @@ Use [PanelClose](../src/components/PanelClose.vue) for dismiss and collapse acti
 
 Reuse [ValidatedNumber](../src/components/ValidatedNumber.vue) when an editable number needs draft validation. Keep field values numeric, with an associated label, units and inline error. Preserve native select and range keyboard operation. [Panel focus](../src/observer/usePanelFocus.ts) moves into an opened drawer and returns to the launcher. Mark covered controls `inert` while keeping visible controls operable.
 
-Use a subtle 2 px underline for keyboard focus on controls. Leave panels and the sky free of focus outlines. Keep system indicators in forced-color mode. Press feedback lasts 80 ms, hover and selection 140 ms, drawer entry 180 ms and dialog entry 200 ms. Camera recentering lasts 240 ms. Respect reduced motion and update the simulation clock, chart cursor and readings immediately.
+Use a subtle 2 px underline for keyboard focus on controls. Leave panels and the sky free of focus outlines. Keep system indicators in forced-color mode. Press feedback lasts 80 ms, hover and selection 140 ms, drawer entry 180 ms and dialog entry 200 ms. The side editor enters 4 px from the left and other drawers enter 4 px from below. Dismiss immediately and restore focus without waiting for an exit effect. Keep hover, pressed and selection feedback separate from the exact slider, cursor and scientific values.
+
+The [camera controller](../src/observer/cameraMotion.ts) uses 240 ms for entering Flight from playback and 300–700 ms for a celestial turn, depending on angular separation. Manual gestures and exact replay framing apply immediately. A new celestial destination takes over from the displayed direction and retains the last settled view for Back. Finish pending travel when reduced motion turns on, before parking a view or when the page is suspended.
+
+The [sky and Flight chart](../src/observer/pointerGesture.ts) measure travel from the first contact. Movement under 4 CSS px is a tap. Once a pinch starts, wait for every finger to lift. On [drawer handles](../src/observer/useGrip.ts) a short drag between tap and snap distances changes nothing. Show a directional cue when a 24 px drag on the dominant axis can change the size. Commit once on release. Cancel on capture loss, focus loss or rotation. A second finger cancels a grip drag.
 
 ## Formatting measurements
 

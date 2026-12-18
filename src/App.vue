@@ -18,6 +18,7 @@ import { timelineIncrement } from './observer/timelineSteps'
 import {
   modelKeys,
   provideShortcuts,
+  repeatableShortcut,
   shortcutKey,
   shortcutTitle,
   nativeKey,
@@ -184,7 +185,6 @@ const {
   frameFlight,
   centerMeteor,
   exitFlight,
-  cancelFocus,
 } = useObserver(canvas, startInDemo, props.start)
 provide(fireballCommand, tryFireball)
 
@@ -311,10 +311,7 @@ function focusHeader(label: string) {
 watch(
   () => nav.findOpen,
   (open) => {
-    if (open) {
-      cancelSearch()
-      cancelFocus()
-    }
+    if (open) cancelSearch()
   },
 )
 watch(
@@ -508,13 +505,12 @@ watch(ready, (loaded) => {
 })
 function interact() {
   demoHint.value = false
-  cancelFocus()
 }
 const cameraMinimum = computed(() =>
   inspection.inspecting ? minInspectionFov : snapshot.value ? minFov : wideFov,
 )
 const fieldOfView = computed(() => Number(view.fov.toFixed(view.fov < 10 ? 1 : 0)))
-const gestures = skyGestures(
+const { reset: resetGestures, ...gestures } = skyGestures(
   view,
   (x, y, touch) => {
     if (hidden.value) hidden.value = false
@@ -522,7 +518,12 @@ const gestures = skyGestures(
   },
   () => inspection.preview,
   () => cameraMinimum.value,
+  (intent) => {
+    if (intent === 'pan') inspection.follow = false
+    userNavigation()
+  },
 )
+watch([canvas, workspace], resetGestures)
 
 function instant() {
   if (inspection.inspecting) {
@@ -540,6 +541,7 @@ function instant() {
   }
 }
 function look(az: number, alt: number) {
+  userNavigation()
   inspection.follow = false
   view.azimuth = az
   view.altitude = alt
@@ -561,6 +563,7 @@ const resetDescription = computed(() => {
   )
 })
 function resetView() {
+  userNavigation()
   inspection.follow = false
   nav.centeredRadiant = false
   Object.assign(view, defaultView.value)
@@ -615,6 +618,10 @@ function handleShortcut(event: KeyboardEvent) {
     document.querySelector('dialog[open]')
   )
     return
+  if (event.repeat && !repeatableShortcut(key)) {
+    if (key === ' ') event.preventDefault()
+    return
+  }
   if (
     key === 'escape' &&
     'showPopover' in HTMLElement.prototype &&
@@ -648,7 +655,7 @@ function handleShortcut(event: KeyboardEvent) {
           hidden.value = false
           leaveRecovery()
         } else if (key === 'b') switchObserver(recovery.slot === 'A' ? 'B' : 'A')
-        else if (key === 'r') recovery.aim(recovery.settings.gaze)
+        else if (key === 'r') recovery.centerGaze()
         else if (key === 'p') seekFlight(inspection.thermal!.peakMs)
         else
           skip(
@@ -792,21 +799,25 @@ function handleShortcut(event: KeyboardEvent) {
 }
 
 onMounted(() => {
+  window.addEventListener('blur', resetGestures)
+  window.addEventListener('resize', resetGestures)
+  window.addEventListener('pagehide', resetGestures)
+  document.addEventListener('visibilitychange', resetGestures)
   document.addEventListener('fullscreenchange', syncFullscreen)
   window.addEventListener('keydown', suppressRepeatedEscape, true)
   window.addEventListener('keydown', handleShortcut)
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('blur', resetGestures)
+  window.removeEventListener('resize', resetGestures)
+  window.removeEventListener('pagehide', resetGestures)
+  document.removeEventListener('visibilitychange', resetGestures)
   clearTimeout(demoTimer)
   clearTimeout(messageTimer)
   document.removeEventListener('fullscreenchange', syncFullscreen)
   window.removeEventListener('keydown', suppressRepeatedEscape, true)
   window.removeEventListener('keydown', handleShortcut)
 })
-function startPan() {
-  inspection.follow = false
-  userNavigation()
-}
 </script>
 
 <template>
@@ -823,8 +834,6 @@ function startPan() {
       :aria-busy="preparation === 'waiting'"
       :tabindex="hidden ? 0 : undefined"
       :aria-description="hidden ? 'Tap the sky or press Escape to restore controls.' : undefined"
-      @pointerdown="startPan"
-      @wheel.passive="!$event.ctrlKey && !$event.metaKey && userNavigation()"
       v-on="gestures"
     ></canvas>
     <CelestialOverlay v-if="!hidden && nav.overlay" :frame="nav.overlay" />
@@ -1076,6 +1085,7 @@ function startPan() {
             <span>FOV</span>
             <input
               v-model.number="view.fov"
+              @input="userNavigation"
               type="range"
               aria-label="Field of view"
               :min="cameraMinimum"

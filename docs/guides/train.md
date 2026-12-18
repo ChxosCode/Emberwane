@@ -22,14 +22,14 @@ The train needs the vapor released by a Thermal flight or a modified Thermal tri
 
 Time is measured from the end of the last physical branch. **End** takes you to zero. Negative times fall during the incoming flight. **Emission peak** jumps to the meteor’s maximum emitted power. Each part of the train starts aging as its own material is released.
 
-Drag across the graph to pause and seek. Choose **First 30 s** to examine the two curves just after the flight. From +2 minutes this returns the cursor to zero. **All 15 min** shows the full study. Choose **Chart readings** to read both values at the cursor.
+Drag across the graph to pause and seek. Choose **First 30 s** to examine the two curves just after the flight. From +2 minutes this returns the cursor to zero and a brief message identifies the jump. **All 15 min** shows the full study. Choose **Chart readings** to read both values at the cursor.
 
 - **Afterglow** is the fast channel. It follows energy lost by the meteor.
 - **Persistent** is the slower channel. It depends on the metals released and the assumed availability of ozone.
 - **Source light · relative** shows how much light the train produces. The curves share a scale that adjusts to the larger peak in the visible interval. Compare numerical readings when changing the window.
 - **Received light · relative** in Data also accounts for distance, atmospheric loss and terrain. To see the difference, pause, note the source values, increase **Extinction** in **Observing conditions** and check again. Less light reaches the site from the same source.
 
-For a closer look, scroll or pinch over the sky to zoom. **Centroid** follows the center of received light. **Brightest** follows the brightest estimated patch. Dragging the sky releases tracking.
+For a closer look, scroll or pinch over the sky to zoom. **Centroid** follows the center of received light. **Brightest** follows the brightest estimated patch. Zooming keeps tracking on. Dragging the sky releases it.
 
 ## Change one setting at a time
 

@@ -101,6 +101,32 @@ it('coalesces expensive observer edits, retaining applied results and playback i
   expect(clock.seconds(9700)).toBe(3.7)
 })
 
+it('centers the requested gaze once while readings wait for the applied history', async () => {
+  const { study, view, flight } = await slowStudy()
+  const applied = study.settings
+  const cursor = flight.utcMs
+  const fov = view.fov
+  for (const azimuthDeg of [43, 13, 17]) {
+    study.adjust({ gaze: { azimuthDeg, altitudeDeg: 26 } })
+  }
+  await nextTick()
+  expect(study.notice).toContain('Previous readings shown')
+  study.centerGaze()
+  expect(view).toEqual({ azimuth: 17, altitude: 26, fov })
+  expect(study.settings).toEqual(applied)
+  expect(flight.utcMs).toBe(cursor)
+
+  view.azimuth = 25
+  await vi.runAllTimersAsync()
+  expect(study.settings.gaze.azimuthDeg).toBe(17)
+  expect(view.azimuth).toBe(25)
+  study.slot = 'B'
+  study.centerGaze()
+  expect(view.azimuth).toBe(study.requested.gaze.azimuthDeg)
+  await vi.runAllTimersAsync()
+  expect(view.azimuth).toBe(study.settings.gaze.azimuthDeg)
+})
+
 it('flushes the final value immediately and keeps canceled work out of other slots, restores, and resets', async () => {
   const { study, flight, clock } = await slowStudy()
   clock.setTransport(false, 1, 0)
@@ -199,7 +225,7 @@ it('publishes the latest observer and margin graph together without restarting h
 })
 
 it('holds an interrupted preparation, retries its latest inputs and drops the wait on exit', async () => {
-  const { study, mask, clock, flight } = await slowStudy()
+  const { study, mask, clock, flight, view } = await slowStudy()
   let broken = true
   mask.value = () => {
     if (broken) throw new Error('Temporary failure')
@@ -217,11 +243,24 @@ it('holds an interrupted preparation, retries its latest inputs and drops the wa
   expect(study.history).not.toBeNull()
   expect(clock.running).toBe(true)
   broken = true
-  study.edit({ strength: 2 })
+  study.edit({ strength: 2, gaze: { azimuthDeg: 123, altitudeDeg: 45 } })
   await nextTick()
   expect(study.notice).toContain('Previous readings')
   expect(study.settings.strength).toBe(1)
   expect(study.requested.strength).toBe(2)
+  study.centerGaze()
+  expect(view.azimuth).toBe(123)
+  expect(study.settings.gaze.azimuthDeg).not.toBe(123)
+  view.azimuth = 90
+  broken = false
+  study.retry()
+  await vi.runAllTimersAsync()
+  expect(study.settings.gaze.azimuthDeg).toBe(123)
+  expect(view.azimuth).toBe(90)
+  broken = true
+  study.edit({ strength: 3 })
+  await nextTick()
+  expect(study.failed).toBe(true)
   flight.recoveryMode = false
   await nextTick()
   expect(study.failed).toBe(false)

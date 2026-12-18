@@ -38,7 +38,8 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
   </label>
   <p id="shortcut-description">
     Turn off letter, number and symbol shortcuts for this session. Reloading restores them. Close
-    Help before using shortcuts. Focused controls keep their native keys.
+    Help before using shortcuts. Focused controls keep their native keys. Hold a step, turn or zoom
+    key to repeat it. Toggles act once per press.
   </p>
   <dl>
     <template v-if="shortcuts">

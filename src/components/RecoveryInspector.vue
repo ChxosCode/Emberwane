@@ -255,7 +255,7 @@ watch(
             <button
               aria-label="Center gaze direction"
               :title="shortcut('Center gaze', 'R')"
-              @click="s.aim(s.settings.gaze)"
+              @click="s.centerGaze"
             >
               <LocateFixed />Gaze
             </button>

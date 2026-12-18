@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { shortcutKey, shortcutTitle } from './shortcuts'
+import { repeatableShortcut, shortcutKey, shortcutTitle } from './shortcuts'
 import { describeView } from './viewSummary'
 import { defaultPerception } from '../simulation/perception/types'
 import { geminidShower } from '../simulation/showers'
@@ -13,6 +13,12 @@ const key = {
   code: 'KeyJ',
   key: 'j',
 }
+test('only continuous sky commands and timeline steps repeat', () => {
+  for (const key of ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'j', 'l', '+', '=', '-'])
+    expect(repeatableShortcut(key)).toBe(true)
+  for (const key of ['h', 'b', 'c', 'd', 'o', 'g', 'v', 'r', 'p', '1', ' ', 'escape'])
+    expect(repeatableShortcut(key)).toBe(false)
+})
 test('modified browser commands, consumed keys and input composition are left alone', () => {
   for (const property of ['ctrlKey', 'metaKey', 'defaultPrevented', 'isComposing', 'altKey']) {
     expect(shortcutKey({ ...key, [property]: true }, true, false)).toBeNull()

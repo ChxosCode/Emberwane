@@ -153,7 +153,8 @@ defineExpose({ show })
             <summary>Gaze, sensitivity and target stars</summary>
             <p>
               Open <strong>Gaze → Use camera</strong> to set the simulated gaze for this flight.
-              Moving the camera alone leaves it fixed.
+              <strong>Center gaze</strong> points the camera where the sliders indicate. While the
+              study updates, the reticle and readings still reflect the last calculation.
             </p>
             <p>
               Times are relative to flight end. A target can return above its visibility threshold
@@ -320,8 +321,9 @@ defineExpose({ show })
               </p>
               <p>
                 Center turns once at the current zoom. Frame fits a constellation.
-                <strong>Back to view</strong> restores the last direction and zoom without moving
-                the clock.
+                <strong>Back to view</strong> restores the last settled direction and zoom without
+                moving the clock. If you interrupt the return by dragging or zooming, choose
+                <strong>Back to view</strong> again to finish it.
               </p>
               <p>
                 Tap a visible object to identify it. Meteors take priority. Use
@@ -464,8 +466,9 @@ defineExpose({ show })
               a time. In a phone editor it folds the panel before closing it.
             </p>
             <p>
-              Pinch the sky or Flight graph to zoom. To magnify the page, pinch elsewhere or hold
-              Ctrl or Command while scrolling.
+              Pinch the sky or Flight graph to zoom. Lift both fingers before dragging again.
+              Zooming keeps Follow on. Drag the sky to release it. To magnify the page, pinch
+              elsewhere or hold Ctrl or Command while scrolling.
             </p>
           </details>
         </template>

@@ -21,12 +21,12 @@ Choose **Leave example** to recover your original sky, camera and playback state
 
 ## Look around
 
-- Drag the sky with a mouse or finger. Your position stays fixed as you turn. Scroll or pinch the sky to zoom. A smaller field of view shows less sky in greater detail.
+- Drag the sky with a mouse or finger. Your position stays fixed as you turn. Scroll or pinch the sky to zoom. A smaller field of view shows less sky in greater detail. After pinching, lift both fingers before dragging again.
 - Use **Play** or **Pause** and the two 10-second buttons. With the sky focused, Space plays or pauses, **J** goes back and **L** goes forward. The arrow keys turn the camera. **R** resets the view without moving the clock.
 - Press **H** to hide or show controls. Tap the sky to bring hidden controls back. Press **?** for Help. You can disable single-key shortcuts under **Help → Keyboard shortcuts**.
 - Open the date panel for the **Sky map**. Choose **Sky conditions** to adjust the landscape, light pollution, clarity and moonlight in the current observation.
 
-For a sky without meteors, choose **Explore → Explore the night sky**. Open **Find in sky** or press **N**, search for Castor and select the result. Try **Explore → View the Milky Way** for a dark sky in Chile.
+For a sky without meteors, choose **Explore → Explore the night sky**. Open **Find in sky** or press **N**, search for Castor and select the result. **Back to view** returns to your last settled direction and zoom. If you start to return and then drag or zoom, you can still choose **Back to view** again. Try **Explore → View the Milky Way** for a dark sky in Chile.
 
 **Explore → Fictional demo** shows frequent streaks in a synthetic sky with an elapsed clock. Practice turning and rewinding here. Choose a real shower in Explore for dated observations and Flight measurements. If you opened the demo directly with `?demo` and started an astronomical observation, **Return to demo** in the date panel restores that demo session.
 

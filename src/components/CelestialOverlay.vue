@@ -81,6 +81,16 @@ function fonts() {
   widths.clear()
   measureHUD()
 }
+// Only the translated drawer can finish at a different position. A hover,
+// slider, disclosure or focus cue never changes the label obstacles.
+function drawerSettled(event: AnimationEvent) {
+  if (
+    event.animationName === 'ui-enter' &&
+    event.target instanceof Element &&
+    event.target.matches('.ui-drawer')
+  )
+    measureHUD()
+}
 onMounted(() => {
   context = document.createElement('canvas').getContext('2d')
   fonts()
@@ -102,7 +112,8 @@ onMounted(() => {
         refresh()
     })
     changes.observe(main, { subtree: true, childList: true })
-    main.addEventListener('transitionend', measureHUD)
+    main.addEventListener('animationend', drawerSettled)
+    main.addEventListener('animationcancel', drawerSettled)
   }
   refresh()
 })
@@ -110,7 +121,9 @@ onBeforeUnmount(() => {
   resize?.disconnect()
   changes?.disconnect()
   cardPosition?.disconnect()
-  root.value?.closest('main')?.removeEventListener('transitionend', measureHUD)
+  const main = root.value?.closest('main')
+  main?.removeEventListener('animationend', drawerSettled)
+  main?.removeEventListener('animationcancel', drawerSettled)
 })
 function markerStyle(a: GuideAnchor) {
   const diameter = Math.max(22, a.radius * 2 + 8)

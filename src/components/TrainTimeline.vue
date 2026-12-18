@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, toRef, useId, watch } from 'vue'
+import { computed, toRef, useId, useTemplateRef, watch } from 'vue'
 import { Pause, Play, Repeat2, RotateCcw, StepBack, StepForward } from '@lucide/vue'
 import ChartReadings from './ChartReadings.vue'
+import TimelineAge from './TimelineAge.vue'
 import { significant } from '../observer/measurements'
 import { trainHistory, type TrainRecord } from '../simulation/trains'
 import { trainAge, trainRates, trainDurationS } from '../observer/useTrain'
@@ -23,12 +24,16 @@ const age = computed(() => ui.utcMs - props.record.endMs)
 const span = computed(() => (zoom.value ? 30 : trainDurationS) * 1000)
 const progress = computed(() => Math.max(0, Math.min(1, age.value / span.value)))
 const times = [2, 10, 30, 60, 120, 300, 600, 900]
+const stamp = useTemplateRef('stamp')
 function seek(s: number) {
   emit('seek', props.record.endMs + 1000 * s)
 }
 function toggle() {
   zoom.value = !zoom.value
-  if (zoom.value && (age.value < 0 || age.value > span.value)) seek(0)
+  if (zoom.value && (age.value < 0 || age.value > span.value)) {
+    seek(0)
+    stamp.value?.moved(props.record.endMs, 'Moved to end')
+  } else stamp.value?.clearFeedback()
 }
 watch(age, (ms) => {
   if (ms > 30000) zoom.value = false
@@ -90,10 +95,9 @@ const current = computed(() => {
       <span class="stamp ui-number study-utc"
         >{{ new Date(ui.utcMs).toISOString().slice(11, 23) }} UTC</span
       >
-      <span class="age">
-        <small>From flight end</small>
+      <TimelineAge ref="stamp" :utc-ms="ui.utcMs" :editing="editing">
         <strong class="study-age ui-number" data-testid="train-age">{{ trainAge(age) }}</strong>
-      </span>
+      </TimelineAge>
     </div>
     <div class="graph ui-focus" :style="{ '--x': progress * 100 + '%' }">
       <svg
@@ -216,15 +220,6 @@ const current = computed(() => {
   color: var(--text);
 }
 .caption span {
-  color: var(--muted);
-}
-.age {
-  display: grid;
-  justify-items: end;
-  line-height: 1.08;
-}
-.age small {
-  font-size: var(--size-axis);
   color: var(--muted);
 }
 .line {

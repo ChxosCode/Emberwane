@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, useId, useTemplateRef } from 'vue'
 import { Play, Pause, Repeat2, RotateCcw, StepBack, StepForward } from '@lucide/vue'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import type { RecoveryWindow } from '../observer/timelineSteps'
 import { recoveryRates, type Recovery } from '../observer/useRecovery'
 import ChartReadings from './ChartReadings.vue'
+import TimelineAge from './TimelineAge.vue'
 import {
   recoveryReadings,
   recoveryColors as colors,
@@ -74,9 +75,14 @@ const jumps = computed(() => [
   { label: 'End', ms: flightEnd.value },
   ...[1, 5, 10, 30, 60].map((t) => ({ label: '+' + t + 's', ms: flightEnd.value + t * 1000 })),
 ])
+const stamp = useTemplateRef('stamp')
 function setRange(seconds: RecoveryWindow) {
   ui.recoveryWindow = seconds
-  if (ui.utcMs > ui.stop) emit('seek', ui.thermal!.peakMs)
+  if (ui.utcMs > ui.stop) {
+    const peak = ui.thermal!.peakMs
+    emit('seek', peak)
+    stamp.value?.moved(peak, 'Moved to peak')
+  } else stamp.value?.clearFeedback()
 }
 function scrub(e: Event) {
   emit('seek', ui.start + (e.target as HTMLInputElement).valueAsNumber)
@@ -120,10 +126,9 @@ function scrub(e: Event) {
       <span class="utc ui-number study-utc"
         >{{ new Date(ui.utcMs).toISOString().slice(11, 23) }} UTC</span
       >
-      <span class="age">
-        <small>From flight end</small>
+      <TimelineAge ref="stamp" :utc-ms="ui.utcMs" :editing="editing">
         <strong class="study-age ui-number" data-testid="recovery-age">{{ ageLabel(age) }}</strong>
-      </span>
+      </TimelineAge>
     </div>
     <div class="row key">
       <span v-for="(line, i) in graph?.paths" :key="line.name" :style="{ color: colors[i] }"
@@ -262,15 +267,6 @@ function scrub(e: Event) {
 }
 .windows button {
   flex: auto;
-}
-.age {
-  display: grid;
-  justify-items: end;
-  line-height: 1.08;
-}
-.age small {
-  color: var(--muted);
-  font-size: var(--size-axis);
 }
 .key {
   gap: var(--space-4);

@@ -208,9 +208,7 @@ function resetWithFeedback() {
         <button aria-label="Use camera direction" @click="gaze(viewDirection(view))">
           <Crosshair />Use camera
         </button>
-        <button aria-label="Center gaze" @click="s.aim(s.settings.gaze)">
-          <LocateFixed />Center gaze
-        </button>
+        <button aria-label="Center gaze" @click="s.centerGaze"><LocateFixed />Center gaze</button>
       </div>
       <label
         v-for="[key, name, max] in [

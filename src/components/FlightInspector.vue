@@ -6,6 +6,7 @@ import { sameSettings } from '../observer/workProtection'
 import { landscapes } from '../landscapes/registry'
 import EditorHandle from './EditorHandle.vue'
 import { useInspectorLayout } from '../observer/useInspectorLayout'
+import { useGrip } from '../observer/useGrip'
 import { useFlightReadout } from '../observer/useFlightReadout'
 import { editorPeakSide } from '../observer/flightReadout'
 import { useShortcutTitle } from '../observer/shortcuts'
@@ -438,17 +439,14 @@ watch(
     collapsed.value = false
   },
 )
-let dragY = 0
-let didDrag = false
-function grip(e: PointerEvent) {
-  dragY = e.clientY
-  didDrag = false
-  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-}
-function release(e: PointerEvent) {
-  didDrag = Math.abs(e.clientY - dragY) > 16
-  if (didDrag) collapsed.value = e.clientY > dragY
-}
+const { cue, events: gripEvents } = useGrip(
+  () => false,
+  (delta) => {
+    const fold = delta === 'tap' ? !collapsed.value : delta > 0
+    return fold === collapsed.value ? null : fold
+  },
+  (fold) => (collapsed.value = fold),
+)
 function loopTrial() {
   if (ui.trialStatus !== 'ready') return
   ui.componentId = ''
@@ -702,9 +700,8 @@ const rise = computed(() =>
           :aria-label="ui.shower.name"
           :aria-expanded="!collapsed"
           class="grip"
-          @pointerdown="grip"
-          @pointerup="release"
-          @click="(!didDrag || !$event.detail) && (collapsed = !collapsed)"
+          :data-grip-direction="cue"
+          v-on="gripEvents"
         >
           <component :is="collapsed ? ChevronUp : ChevronDown" />{{
             collapsed ? modelLabels[ui.current] : ui.shower.name

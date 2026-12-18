@@ -10,13 +10,22 @@
   cursor: pointer;
   color: inherit;
 }
-:where(button, select, input:not([type='range']), .ui-field) {
+:where(button, select, summary, input:not([type='range']), .ui-field) {
   transition-property: background-color, border-color, color, box-shadow, filter;
   transition-duration: var(--state-time);
+  transition-timing-function: ease-out;
 }
-:where(button:enabled:active) {
+:where(button:enabled, summary):active {
   transition-duration: var(--press-time);
   filter: brightness(0.86);
+}
+/* Make the choice legible immediately, even during a rapid comparison. */
+:where(button[aria-pressed], button[aria-selected]) {
+  transition-property: background-color, box-shadow, filter;
+}
+summary::after,
+:is(summary, summary > span, button[aria-expanded]) > svg {
+  transition: transform var(--state-time) ease-out;
 }
 :where(button, select, input):disabled {
   cursor: default;
@@ -67,6 +76,30 @@ select {
 input[type='checkbox'] {
   accent-color: var(--mint);
   cursor: pointer;
+}
+/* Only the ring fades. The thumb and filled track always follow the input. */
+input[type='range']:enabled {
+  --thumb-ring: 0px;
+  --thumb-shadow:
+    0 1px 6px #0006, 0 0 0 var(--thumb-ring) color-mix(in srgb, var(--accent) 24%, transparent);
+  --thumb-time: var(--state-time);
+}
+@media (hover: hover) {
+  input[type='range']:enabled:hover {
+    --thumb-ring: 3px;
+  }
+}
+input[type='range']:enabled:active {
+  --thumb-ring: 5px;
+  --thumb-time: var(--press-time);
+}
+input[type='range']:enabled::-webkit-slider-thumb {
+  box-shadow: var(--thumb-shadow);
+  transition: box-shadow var(--thumb-time) ease-out;
+}
+input[type='range']:enabled::-moz-range-thumb {
+  box-shadow: var(--thumb-shadow);
+  transition: box-shadow var(--thumb-time) ease-out;
 }
 .ui-field[aria-invalid='true'] {
   border-color: var(--error);
@@ -129,6 +162,9 @@ input[type='checkbox'] {
   :where(select, .ui-field):hover:not(:disabled, [aria-invalid='true']) {
     border-color: #ffffff60;
   }
+  :where(summary:hover) {
+    color: var(--mint);
+  }
 }
 .ui-panel {
   background: color-mix(in srgb, var(--panel) 96%, transparent);
@@ -184,8 +220,8 @@ dialog[open] {
 }
 @keyframes ui-enter {
   from {
-    opacity: 0;
-    translate: 0 4px;
+    opacity: 0.72;
+    translate: var(--enter-offset, 0 4px);
   }
   to {
     opacity: 1;
@@ -193,6 +229,11 @@ dialog[open] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  :where(button, select, input, .ui-field, summary),
+  summary::after,
+  :is(summary, summary > span, button[aria-expanded]) > svg {
+    transition-property: none;
+  }
   .ui-drawer,
   dialog[open] {
     animation: none;

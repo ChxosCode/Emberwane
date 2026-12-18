@@ -104,7 +104,10 @@ for (const subset of ['latin', 'latin-ext']) {
 }
 const styles = [
   'index',
-  'ConditionsPanel',
+  // Vite names the shared startup chunk for the gesture module. The two
+  // deferred studies share the elapsed-time display and its controls.
+  'pointerGesture',
+  'TimelineAge',
   'ChartReadings',
   'FlightInspector',
   'TrainInspector',
@@ -120,7 +123,6 @@ const modules = [
   'chartReadings',
   'optics',
   'recoveryPlot',
-  'repeat-2',
 ]
 const required = new Set([
   'index.html',

@@ -7,7 +7,7 @@ import { provideGalaxy, protectsCrossing } from './useGalaxy'
 import { createFlight } from '../simulation/flights/model'
 import { provideCelestial, type SavedNavigation } from './useCelestial'
 import { provideRadiantStudy } from './useRadiantStudy'
-import { skyTurn, separation } from './celestialGeometry'
+import { createCameraMotion } from './cameraMotion'
 import { provideStars } from './useStars'
 import { useReducedMotion } from './useReducedMotion'
 import { provideProtection, sameSettings, useFeedback } from './workProtection'
@@ -94,6 +94,14 @@ export function useObserver(
   const galaxy = provideGalaxy(invalidateView)
   watch(stars, invalidateView)
   const view = reactive({ ...initialView })
+  const camera = createCameraMotion(view, () => reducedMotion.value)
+  watch(
+    reducedMotion,
+    (reduced) => {
+      if (reduced) camera.finish()
+    },
+    { flush: 'sync' },
+  )
   const seconds = ref(0)
   const playing = ref(true)
   const rate = ref(1)
@@ -275,7 +283,7 @@ export function useObserver(
   const { confirmation, resolveConfirmation, ask } = provideProtection(
     (holding) => {
       if (holding) {
-        cancelFocus()
+        camera.finish()
         clock.hold('confirmation', performance.now())
       } else {
         clock.release('confirmation', performance.now())
@@ -318,12 +326,16 @@ export function useObserver(
   function cancelDeferredNavigation() {
     focusOnLoad = null
     restoring = null
-    cancelFocus()
   }
-  function userNavigation() {
+  // Invalidating a late search or restoration is independent of camera motion.
+  function supersedeNavigation() {
     cancelDeferredNavigation()
     inspection.navigationRevision++
     if (exampleStatus.value !== 'loading') cancelAction()
+  }
+  function userNavigation() {
+    camera.cancel()
+    supersedeNavigation()
   }
   function resetExperiment() {
     clearRestored()
@@ -344,7 +356,6 @@ export function useObserver(
   }
   let heldDirectionAt: number | null = null
   let dirty = true
-  let focusFrame = 0
   const nav = provideCelestial({
     canvas,
     env: optics,
@@ -353,7 +364,11 @@ export function useObserver(
     display: stars,
     obstruction,
     inspecting: () => inspection.inspecting,
-    move: aimSky,
+    move(to, arrived) {
+      supersedeNavigation()
+      return camera.point(to, arrived)
+    },
+    cancelMove: camera.cancel,
     invalidate: invalidateView,
     identifyCenter() {
       if (canvas.value) pick(canvas.value.clientWidth / 2, canvas.value.clientHeight / 2)
@@ -369,53 +384,13 @@ export function useObserver(
     invalidate: invalidateView,
   })
   let parkedNavigation: SavedNavigation | undefined
-  function aimSky(to: View) {
-    userNavigation()
-    const from = { ...view }
-    const angle = separation(
-      { azimuthDeg: from.azimuth, altitudeDeg: from.altitude },
-      { azimuthDeg: to.azimuth, altitudeDeg: to.altitude },
-    )
-    if (reducedMotion.value) {
-      Object.assign(view, to)
-      return
-    }
-    const duration = 300 + (400 * angle) / 180
-    const start = performance.now()
-    function turnTo(now: number) {
-      const t = Math.min(1, Math.max(0, (now - start) / duration))
-      Object.assign(view, skyTurn(from, to, t))
-      focusFrame = t === 1 ? 0 : requestAnimationFrame(turnTo)
-    }
-    turnTo(start)
-  }
-  function cancelFocus() {
-    cancelAnimationFrame(focusFrame)
-    focusFrame = 0
-  }
-  function focusFrom(origin: View) {
-    if (reducedMotion.value) return
-    const target = { ...view }
-    const dx = wrap(target.azimuth - origin.azimuth + 180) - 180
-    const start = performance.now()
-    function advance(now: number) {
-      const t = Math.min(1, Math.max(0, (now - start) / 240))
-      const fraction = t * t * (3 - 2 * t)
-      view.azimuth = wrap(origin.azimuth + dx * fraction)
-      view.altitude = origin.altitude + (target.altitude - origin.altitude) * fraction
-      view.fov = origin.fov + (target.fov - origin.fov) * fraction
-      focusFrame = t === 1 ? 0 : requestAnimationFrame(advance)
-    }
-    advance(start)
-  }
-
   const horizons = createTerrainLoader()
   const deferred = useDeferredHorizon(
     horizons,
     (mask) => (terrain.value = mask),
     (active) => {
       if (active) {
-        cancelFocus()
+        camera.finish()
         clock.hold('horizon', performance.now())
       } else {
         clock.release('horizon', performance.now())
@@ -454,7 +429,7 @@ export function useObserver(
     invalidate: invalidateView,
     draw,
     suspend(graphicsLost) {
-      cancelFocus()
+      camera.finish()
       galaxy.interrupt(graphicsLost)
       if (graphicsLost) {
         deferred.interrupt()
@@ -482,7 +457,8 @@ export function useObserver(
       maxSize: () => maxTextureSize() ?? 4096,
       hold(active) {
         if (active) {
-          userNavigation()
+          camera.finish()
+          supersedeNavigation()
           clock.hold('landscape', performance.now())
         } else {
           clock.release('landscape', performance.now())
@@ -520,7 +496,7 @@ export function useObserver(
   // These can overlap while the chooser hands off to observation settings.
   function holdDialog(reason: 'settings' | 'explore', active: boolean) {
     if (active) {
-      cancelFocus()
+      camera.finish()
       clock.hold(reason, performance.now())
     } else {
       clock.release(reason, performance.now())
@@ -884,6 +860,7 @@ export function useObserver(
     if (!skyTime || !target || target !== featured.value) return false
     // Seek within this observation. Installing a new one would retire drafts,
     // the saved experiment and the original sky behind a guided visit.
+    camera.cancel()
     nav.restore()
     inspection.dismiss()
     hits = []
@@ -965,7 +942,7 @@ export function useObserver(
   ) {
     if (!skyTime) return
     cancelAction()
-    cancelFocus()
+    camera.finish()
     const from = asFlight && !parked && playing.value ? { ...view } : null
     if (asFlight && !parked) {
       parked = { ...observationControls(), ...skyTime.bookmark() }
@@ -1076,7 +1053,7 @@ export function useObserver(
     const direction = visible ?? inspection.reading ?? directionOf(entry, skyTime.observation.site)
     view.azimuth = direction.azimuthDeg
     view.altitude = Math.max(0, direction.altitudeDeg)
-    if (from) focusFrom(from)
+    if (from) camera.enterFlight(from)
   }
 
   watch(
@@ -1131,7 +1108,7 @@ export function useObserver(
     const cursor = inspection.utcMs
     cancelAction()
     focusOnLoad = null
-    cancelFocus()
+    camera.finish()
     parked = null
     rememberExperiment()
     restoring = recoverySession = flightBookmark = null
@@ -1182,7 +1159,7 @@ export function useObserver(
   }
 
   function centerMeteor() {
-    cancelDeferredNavigation()
+    userNavigation()
     const reading = trackingDirection()
     if (reading)
       Object.assign(view, {
@@ -1192,7 +1169,7 @@ export function useObserver(
   }
 
   function frameFlight() {
-    cancelDeferredNavigation()
+    userNavigation()
     if (!flightView || !canvas.value) return
     const h = inspection.preview?.height ?? canvas.value.clientHeight
     const w = inspection.preview?.width ?? canvas.value.clientWidth
@@ -1238,7 +1215,7 @@ export function useObserver(
   let flightBookmark: FlightBookmark | null = null
   let trainOffset = 60_000
   function bookmarkFlight() {
-    cancelFocus()
+    camera.finish()
     flightBookmark = {
       utcMs: inspection.utcMs,
       view: { ...view },
@@ -1370,6 +1347,7 @@ export function useObserver(
   function centerRadiant() {
     const radiant = snapshot.value?.radiant
     if (!radiant || radiant.altitudeDeg < 0) return
+    userNavigation()
     inspection.follow = false
     nav.centeredRadiant = true
     view.azimuth = radiant.azimuthDeg
@@ -1392,6 +1370,7 @@ export function useObserver(
   }
 
   function bookmarkObservation(): ObservationBookmark {
+    camera.finish()
     return {
       ...observationControls(),
       ...(skyTime?.bookmark() ?? { observation: null, elapsedSeconds: clock.presentedSeconds }),
@@ -1410,7 +1389,7 @@ export function useObserver(
   function installObservation(saved: ObservationBookmark) {
     const unsupported = modelReason(saved.shower, saved.model)
     if (unsupported) throw new RangeError(unsupported)
-    cancelFocus()
+    camera.cancel()
     nav.restore()
     pendingAction = null
     parked = focusOnLoad = flightBookmark = null
@@ -1624,7 +1603,7 @@ export function useObserver(
       inspection.recoveryMode
     )
       return
-    cancelFocus()
+    camera.finish()
     seekFlight(inspection.utcMs)
     inspection.experiment({ ...initialExperiment(entry, inspection.resolvedProfile), massMg: 1e6 })
     whenSolved('trial', entry)
@@ -1845,6 +1824,13 @@ export function useObserver(
       heldDirectionAt = null
     },
   )
+  watch(
+    () => inspection.follow,
+    (follow) => {
+      if (follow) camera.cancel()
+    },
+    { flush: 'sync' },
+  )
   watch(view, invalidateView)
   watch(conditions, invalidateView)
   // Reuse the cached sky and projected guides when only the meteor light changes.
@@ -1956,7 +1942,7 @@ export function useObserver(
   })
 
   onBeforeUnmount(() => {
-    cancelFocus()
+    camera.cancel()
     horizons.discard()
     buffer.reset()
     service.close()
@@ -2046,7 +2032,7 @@ export function useObserver(
     frameFlight,
     centerMeteor,
     exitFlight,
-    cancelFocus,
+    cancelFocus: camera.cancel,
     seekFlight,
   }
 }

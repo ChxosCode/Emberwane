@@ -4,6 +4,7 @@ import { previewRect } from './view'
 import { useCompactPanel } from './usePanelFocus'
 import { compactQuery } from './compactLayout'
 import { useNavigationSurface } from './navigationSurfaces'
+import { gripDistance } from './useGrip'
 
 type Workspace = 'flight' | 'train' | 'recovery'
 type Panel = Readonly<Ref<HTMLElement | null>>
@@ -14,7 +15,7 @@ const sizes: Record<Workspace, Exclude<SheetSize, 'collapsed'>> = {
   recovery: 'intermediate',
 }
 export function draggedSize(start: SheetSize, delta: number): SheetSize {
-  if (Math.abs(delta) < 24) return start
+  if (Math.abs(delta) < gripDistance) return start
   if (delta < 0) return start === 'collapsed' ? 'intermediate' : 'expanded'
   return start === 'expanded' ? 'intermediate' : 'collapsed'
 }

@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.1.2 complete · December 18, 2026.** All six [approved proposals](visual-assessment.md) are implemented. Review the [comparison and verification record](#c12-verification) before discussing C.2. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.2 in progress · December 18, 2026.** Review the motion gallery separately from engineering verification. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -58,8 +58,18 @@ The local `qa/` folder also contains the control-state checks for both landscape
 
 Review hover and press feedback, drawers, workspace changes, camera gestures, chart scrubbing, sliders, model switching, loading, successful edits and resets. Keep feedback near the affected control. A transition should never hide the meteor or delay an updated reading.
 
-- [ ] Confirm controls, cursor, graph and applied model agree during rapid input and interrupted transitions.
-- [ ] Verify reduced motion suppresses unnecessary animation while preserving timing and replay.
+- [ ] **C.2.1 Input.** Check tap tolerance, primary drag, pinch, full release, pointer cancellation, both drawer grips and keyboard repeat. Preserve Follow through a tap to reveal controls and through zoom.
+- [ ] **C.2.2 Camera.** Redirect from the visible frame and keep one settled return point. Verify Back after a manual interruption, UI hiding, Help, suspension and a mid-turn change to reduced motion.
+- [ ] **C.2.3 Feedback.** Check hover, pressed, selected and drag cues without delaying dismissal, trapping focus or moving the camera preview during a grip drag.
+- [ ] **C.2.4 Scientific controls.** Verify timeline jumps, gesture cancellation and the difference between requested direction and applied Recovery results. Retain the existing worker cancellation and clock holds.
+- [ ] **C.2.5 Engineering.** Verify the release build, Pages build and offline motion gallery. Keep automated evidence separate from subjective assessment.
+- [ ] **Human motion approval.** Review the ten interaction pairs, reduced-motion examples and three astronomical reference clips. Record the owner's decision and any follow-up before closing C.2.
+
+### Reproduction and expected behavior
+
+With default motion and the opening paused, center Jupiter from **Find in sky**. Choose **Back to view** and press H about 128 ms into the turn. In a controlled C.1.2 run the camera stopped at 111° azimuth and 60° altitude. It should reach 349° and 45° at 72° FOV without changing UTC. A deliberate pan stops the move and keeps Back available. Choosing another object before arrival preserves the last settled origin.
+
+In **Inspect a Perseid**, enable Follow, hide controls and tap the sky. Tracking should remain active, as it should through zoom. Dragging releases it. In a complex Recovery trial, set gaze azimuth to 43°, 13° and 17° in quick succession. Center gaze should point to 17° immediately while the clock holds and the previous readings stay labeled. A later pan takes precedence over the final calculation.
 
 ## C.3 Accessibility
 

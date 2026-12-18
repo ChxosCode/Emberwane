@@ -34,7 +34,7 @@ test('an empty module cannot silently open a blank Flight', async ({ page }) => 
 })
 
 // Exercise the links emitted by Vite. Development injects styles through JS.
-for (const file of ['index-*.js', 'three-core-*.js', 'index-*.css', 'ConditionsPanel-*.css']) {
+for (const file of ['index-*.js', 'three-core-*.js', 'index-*.css', 'pointerGesture-*.css']) {
   test('startup can recover from a missing ' + file, async ({ page }) => {
     let broken = true
     await page.route('**/assets/' + file, (route) =>
@@ -159,17 +159,18 @@ for (const [title, file, destination] of [
   )
 }
 
-for (const [study, action] of [
-  ['Recovery', 'Study recovery'],
-  ['Train', 'Simulate persistent train'],
+for (const [study, action, stylesheet] of [
+  ['Recovery', 'Study recovery', 'RecoveryInspector'],
+  ['Train', 'Simulate persistent train', 'TrainInspector'],
+  ['Train', 'Simulate persistent train', 'TimelineAge'],
 ] as const) {
   test(
-    'missing ' + study + ' opened from an existing Flight goes back to Flight',
+    'missing ' + stylesheet + ' styles when opening ' + study + ' goes back to Flight',
     async ({ page }) => {
       await opening(page)
       await choose(page, 'Inspect a Geminid')
       await peak(page)
-      await page.route('**/assets/' + study + 'Inspector-*.css', (route) => fault(page, route))
+      await page.route('**/assets/' + stylesheet + '-*.css', (route) => fault(page, route))
       await button(page, 'Entry').click()
       const flightTime = page.getByLabel('Flight time')
       await expect(flightTime).toHaveAttribute('aria-valuetext', '08:01:26.533 UTC')

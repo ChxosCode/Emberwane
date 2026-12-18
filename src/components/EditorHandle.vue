@@ -8,6 +8,7 @@ import {
   Minimize2,
 } from '@lucide/vue'
 import { draggedSize, type SheetSize } from '../observer/useInspectorLayout'
+import { useGrip } from '../observer/useGrip'
 import PanelClose from './PanelClose.vue'
 const props = defineProps<{
   title: string
@@ -18,25 +19,20 @@ const props = defineProps<{
   gripTitle?: string
 }>()
 const emit = defineEmits<{ resize: [size: SheetSize | 'reopen']; close: [] }>()
-let start: number | null = null
-let dragged = false
-function down(event: PointerEvent) {
-  if (!event.isPrimary || event.button !== 0) return
-  dragged = false
-  start = props.rail ? event.clientX : event.clientY
-  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-}
-function up(event: PointerEvent) {
-  if (!event.isPrimary || start === null) return
-  const delta = (props.rail ? event.clientX : event.clientY) - start
-  start = null
-  if (Math.abs(delta) < 24) return
-  dragged = true
-  emit('resize', props.rail ? (delta < 0 ? 'collapsed' : 'reopen') : draggedSize(props.size, delta))
-}
-function toggle(e: MouseEvent) {
-  if (!dragged || !e.detail) emit('resize', props.size === 'collapsed' ? 'reopen' : 'collapsed')
-}
+const { cue, events } = useGrip<SheetSize | 'reopen'>(
+  () => props.rail,
+  (delta) => {
+    const collapsed = props.size === 'collapsed'
+    if (delta === 'tap') return collapsed ? 'reopen' : 'collapsed'
+    if (props.rail) {
+      if (delta < 0) return collapsed ? null : 'collapsed'
+      return collapsed ? 'reopen' : null
+    }
+    const next = draggedSize(props.size, delta)
+    return next === props.size ? null : next
+  },
+  (size) => emit('resize', size),
+)
 </script>
 <template>
   <div :class="{ 'editor-handle': !desktop }">
@@ -48,10 +44,8 @@ function toggle(e: MouseEvent) {
       :aria-label="(size === 'collapsed' ? 'Reopen ' : 'Collapse ') + title"
       :aria-description="size === 'collapsed' && gripTitle !== title ? gripTitle : undefined"
       :aria-expanded="size !== 'collapsed'"
-      @pointerdown="down"
-      @pointercancel="start = null"
-      @pointerup="up"
-      @click="toggle"
+      :data-grip-direction="cue"
+      v-on="events"
     >
       <component
         :is="

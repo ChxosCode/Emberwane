@@ -25,6 +25,7 @@
   height: var(--room);
 }
 .hud .compact-inspector.side-editor .ui-drawer {
+  --enter-offset: -4px 0;
   inset: var(--editor-top) auto var(--keyboard-inset, 0px) 0;
   max-height: none;
   height: auto;
@@ -106,6 +107,25 @@
 }
 .side-editor .handle-grip::before {
   display: none;
+}
+/* Mark the edge that will move when the grip is released. Neither preview
+   nor cancellation changes the panel dimensions or the camera projection. */
+:is(.editor-handle, .sheet) button[data-grip-direction] {
+  background-color: var(--selected);
+  filter: none;
+  transition: none;
+}
+button[data-grip-direction='up'] {
+  border-top-color: var(--mint);
+}
+button[data-grip-direction='down'] {
+  border-bottom-color: var(--mint);
+}
+button[data-grip-direction='left'] {
+  border-left-color: var(--mint);
+}
+button[data-grip-direction='right'] {
+  border-right-color: var(--mint);
 }
 .hud
   .compact-inspector.editor-open

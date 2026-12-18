@@ -30,7 +30,8 @@ type Bridge = {
   inspecting: () => boolean
   env: Ref<Environment | null>
   obstruction: Ref<(point: Horizontal) => boolean>
-  move: (to: View) => void
+  move: (to: View, arrived?: () => void) => View
+  cancelMove: () => void
   invalidate: () => void
   identifyCenter: () => void
 }
@@ -137,8 +138,7 @@ function navigation(bridge: Bridge) {
   }
   function jump(t: Target, to: View) {
     select(t.id)
-    previous.value = { ...view }
-    move(to)
+    previous.value = move(to)
   }
   function center(id: string) {
     const t = targets.value?.resolve(id)
@@ -175,13 +175,17 @@ function navigation(bridge: Bridge) {
     }
   }
   function forgetBack() {
+    bridge.cancelMove()
     previous.value = null
   }
   function back() {
     if (!previous.value) return
-    move(previous.value)
-    forgetBack()
     clear()
+    // A deliberate pan cancels this arrival callback. The single Back
+    // destination stays available until the return succeeds or is dismissed.
+    move(previous.value, () => {
+      previous.value = null
+    })
   }
   function save(): SavedNavigation {
     return {

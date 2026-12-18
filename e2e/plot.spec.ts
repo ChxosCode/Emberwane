@@ -119,6 +119,22 @@ test.describe('phone inspection timeline', () => {
       { x: at(left), y, id: 1 },
       { x: at(right), y, id: 2 },
     ]
+    // A canceled tap must not seek. The first contact of a staggered
+    // pinch can move slightly before the second finger arrives.
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: at(0.12), y, id: 1 }],
+    })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    await expect(time).toHaveValue(String(after))
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: at(0.3) - 3, y, id: 1 }],
+    })
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: at(0.3), y, id: 1 }],
+    })
     await touch.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
       touchPoints: fingers(0.3, 0.7),
@@ -134,5 +150,24 @@ test.describe('phone inspection timeline', () => {
       )
       .toBeLessThan(full)
     expect(Number(await time.inputValue())).toBeCloseTo(after, 2)
+    // A fresh touch after all fingers lift can scrub again.
+    await page.touchscreen.tap(at(0.78), y)
+    await expect.poll(async () => Number(await time.inputValue())).toBeGreaterThan(after)
+  })
+  test('rotation abandons the old touch coordinates without moving the clock', async ({ page }) => {
+    const { time } = await referenceFlight(page, true)
+    const before = await time.inputValue()
+    const r = (await time.boundingBox())!
+    const touch = await page.context().newCDPSession(page)
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: r.x + 10, y: r.y + 10, id: 1 }],
+    })
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect.poll(async () => (await time.boundingBox())!.width).toBeGreaterThan(r.width)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(time).toHaveValue(before)
+    await time.press('ArrowRight')
+    expect(Number(await time.inputValue()) - Number(before)).toBeCloseTo(1, 2)
   })
 })

@@ -59,3 +59,7 @@ export function nativeKey(target: EventTarget | null, key: string) {
 }
 
 export const modelKeys = ['empirical', 'classical', 'thermal', 'experiment'] as const
+
+export function repeatableShortcut(key: string) {
+  return ['j', 'l', '-', '+', '=', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key)
+}

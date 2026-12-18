@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useShortcuts } from '../observer/shortcuts'
+import { createPointerGesture } from '../observer/pointerGesture'
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import ChartReadings from './ChartReadings.vue'
 import { flightReadings } from '../observer/chartReadings'
@@ -151,8 +152,14 @@ onMounted(() => {
     height.value = entry.contentRect.height
   })
   resize.observe(wrap.value!)
+  window.addEventListener('blur', resetGesture)
+  window.addEventListener('resize', resetGesture)
 })
-onBeforeUnmount(() => resize?.disconnect())
+onBeforeUnmount(() => {
+  resize?.disconnect()
+  window.removeEventListener('blur', resetGesture)
+  window.removeEventListener('resize', resetGesture)
+})
 
 const entryMs = computed(() => props.solutions[0]?.entry.utcMs ?? props.fromMs)
 const span = computed(() => Math.max(0.001, props.toMs - props.fromMs))
@@ -358,9 +365,11 @@ const note = computed(() => {
   if (logarithmic.value) return 'Logarithmic scale shows positive values only.'
   return ''
 })
-const tracking = new Map<number, { x: number; y: number }>()
-let pinch = false,
-  moved = false
+const gesture = createPointerGesture()
+function resetGesture() {
+  gesture.reset()
+  hover.value = null
+}
 function ratio(clientX: number) {
   const rect = scrubber.value!.getBoundingClientRect()
   return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
@@ -375,35 +384,25 @@ function down(e: PointerEvent) {
   // playback shortcuts work again as soon as the gesture ends.
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   scrubber.value!.setPointerCapture(e.pointerId)
-  tracking.set(e.pointerId, { x: e.clientX, y: e.clientY })
-  pinch = tracking.size > 1
-  moved = false
+  const intent = gesture.down(e)
   // Wait for a finger drag or release so a two-finger zoom never seeks
   // to the first touch. Mouse and pen selections pause immediately.
-  if (!pinch && e.pointerType !== 'touch') emit('seek', at(e.clientX))
+  if (intent === 'tap' && e.pointerType !== 'touch') emit('seek', at(e.clientX))
 }
 function move(e: PointerEvent) {
-  const last = tracking.get(e.pointerId)
-  if (!last) {
-    if (!tracking.size && e.pointerType === 'mouse') hover.value = ratio(e.clientX)
-    return
-  }
-  if (pinch) {
-    if (tracking.size !== 2) return
-    const other = Array.from(tracking.values()).find((p) => p !== last)!
-    const before = Math.hypot(last.x - other.x, last.y - other.y)
-    const after = Math.hypot(e.clientX - other.x, e.clientY - other.y)
-    if (Math.min(before, after) > 4) emit('zoom', before / after, at((e.clientX + other.x) / 2))
-    tracking.set(e.pointerId, { x: e.clientX, y: e.clientY })
-  } else if (moved || Math.abs(e.clientX - last.x) > 2) {
-    moved = true
-    emit('seek', at(e.clientX))
-  }
+  const motion = gesture.move(e)
+  if (motion?.kind === 'pinch') {
+    const { before, after, centerX } = motion
+    if (Math.min(before, after) > 4) emit('zoom', before / after, at(centerX))
+  } else if (motion?.kind === 'drag') emit('seek', at(e.clientX))
+  else if (!gesture.active && e.pointerType === 'mouse') hover.value = ratio(e.clientX)
 }
 function up(e: PointerEvent) {
-  if (!pinch && tracking.has(e.pointerId) && e.pointerType === 'touch' && !moved)
-    emit('seek', at(e.clientX))
-  tracking.delete(e.pointerId)
+  const intent = gesture.up(e)
+  if (intent === 'drag' || (intent === 'tap' && e.pointerType === 'touch')) {
+    const destination = at(e.clientX)
+    if (intent === 'tap' || destination !== props.utcMs) emit('seek', destination)
+  }
 }
 function wheel(e: WheelEvent) {
   if (e.ctrlKey || e.metaKey) return
@@ -690,8 +689,8 @@ function key(e: KeyboardEvent) {
         @pointermove.stop="move"
         @pointerup.stop="up"
         @pointerleave="hover = null"
-        @pointercancel="tracking.delete($event.pointerId)"
-        @lostpointercapture="tracking.delete($event.pointerId)"
+        @pointercancel="gesture.cancel"
+        @lostpointercapture="gesture.cancel"
         @input="emit('seek', entryMs + ($event.target as HTMLInputElement).valueAsNumber)"
         @keydown="key"
       />
