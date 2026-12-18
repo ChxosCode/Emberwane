@@ -97,7 +97,7 @@ test('specialized graphs identify their emitted-power comparison and preserve th
   await quantity.selectOption('mass')
   await expect(card).toHaveText(mass, { useInnerText: true })
   await click(p, 'Enhanced', 'Help')
-  await p.getByText('Current view', { exact: true }).click()
+  await p.getByRole('dialog', { name: 'Help' }).getByText('Current view', { exact: true }).click()
   const view = p.getByLabel('Current view', { exact: true })
   await expect(view).toContainText('Enhanced · 40×')
   await expect(view).toContainText('Thermal · Comparison')

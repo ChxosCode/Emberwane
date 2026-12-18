@@ -2,10 +2,10 @@
 import { magnitudeGuide } from '../observer/flightReadings'
 import { enhancementDetail } from '../observer/measurements'
 import { useShower } from '../observer/shower'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useShortcuts } from '../observer/shortcuts'
-import type { ViewSummary } from '../observer/viewSummary'
-import { RefreshCw } from '@lucide/vue'
+import type { ViewSnapshot } from '../observer/readingSummary'
+import CurrentView from './CurrentView.vue'
 import PanelClose from './PanelClose.vue'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import type { ExampleId } from '../observer/examples'
@@ -16,7 +16,7 @@ import HelpShortcuts from './HelpShortcuts.vue'
 import type { VisitorGuide } from '../observer/visitorGuides'
 
 const { inspection, map, example, currentView } = defineProps<{
-  currentView: () => ViewSummary
+  currentView: () => ViewSnapshot
   inspection: FlightInspection
   map: boolean
   playing: boolean
@@ -27,7 +27,8 @@ const { inspection, map, example, currentView } = defineProps<{
 }>()
 const shower = useShower()
 const shortcuts = useShortcuts()
-const summary = ref<ViewSummary>([])
+const snapshot = shallowRef<ViewSnapshot | null>(null)
+const disclosure = useTemplateRef('disclosure')
 const opened = ref(false)
 const dialog = ref<HTMLDialogElement | null>(null)
 const tabs = ['Using this view', 'Keyboard shortcuts', 'How the model works'] as const
@@ -73,11 +74,20 @@ const terms = [
     'Glowing material left behind after a flight. The preview uses synthetic winds and relative brightness.',
   ],
 ]
-function show() {
-  summary.value = currentView()
+watch(tab, (value) => {
+  if (value !== tabs[0]) snapshot.value = null
+})
+
+function show(direct = false) {
+  snapshot.value = direct ? currentView() : null
   tab.value = tabs[0]
   opened.value = true
   dialog.value?.showModal()
+  if (direct)
+    void nextTick(() => {
+      disclosure.value?.focus({ preventScroll: true })
+      disclosure.value?.scrollIntoView({ block: 'start' })
+    })
 }
 function close() {
   opened.value = false
@@ -116,20 +126,12 @@ defineExpose({ show })
             :actions="actions"
           />
           <GuideDownloads :current="guide" />
-          <details>
-            <summary><span id="current-view">Current view</span></summary>
-            <div class="summary-head">
-              <span>Snapshot from when you opened Help or last refreshed.</span>
-              <button class="ui-button" @click="summary = currentView()">
-                <RefreshCw :size="14" aria-hidden="true" /> Refresh
-              </button>
-            </div>
-            <dl class="snapshot" aria-labelledby="current-view">
-              <template v-for="[label, value] in summary" :key="label">
-                <dt>{{ label }}</dt>
-                <dd>{{ value }}</dd>
-              </template>
-            </dl>
+          <details :open="!!snapshot">
+            <summary ref="disclosure" @click.prevent="snapshot = snapshot ? null : currentView()">
+              <span id="current-view">Current view</span>
+              <kbd v-if="shortcuts" aria-hidden="true">S</kbd>
+            </summary>
+            <CurrentView v-if="snapshot" :snapshot="snapshot" @refresh="snapshot = currentView()" />
           </details>
           <details>
             <summary>Camera and keyboard navigation</summary>
@@ -672,23 +674,13 @@ dl {
   margin: 0;
   gap: var(--space-3);
 }
-.summary-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--size-note);
+summary kbd {
+  margin-left: auto;
   color: var(--secondary);
-}
-.snapshot {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: var(--space-2);
-  padding: var(--space-3) 0 var(--space-1);
-}
-.snapshot dd {
-  color: var(--mint);
-  overflow-wrap: anywhere;
-  user-select: text;
+  font: 500 var(--size-note) var(--font-mono);
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
 }
 details {
   border-top: 1px solid var(--line);
@@ -733,7 +725,6 @@ details[open] {
   margin-bottom: 0;
 }
 @media (pointer: coarse) {
-  .summary-head button,
   .ui-segments button,
   .close {
     min-height: var(--target);

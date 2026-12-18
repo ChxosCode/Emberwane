@@ -2,17 +2,107 @@ import type { SkySnapshot } from '../astronomy/observation'
 import { elapsedTime } from './playback'
 import { wrap, type View } from './view'
 import type { FlightInspection } from './useFlightInspection'
-import { fieldDirection } from './activityReadings'
+import { compassDirection, fieldDirection } from './activityReadings'
 import { flightSource, flightSubject } from './flightReadings'
 import type { Recovery } from './useRecovery'
+import type { Environment } from '../simulation/visibility/environment'
+import type { SkyChoice } from './celestialTargets'
+import type { ReadingRow, ReadingSection } from './readingSummary'
+import { decimal, magnitude } from './measurements'
 
-export type ViewSummary = readonly (readonly [label: string, value: string])[]
+type SkyContext = {
+  camera: Readonly<View>
+  center: string
+  selected: Pick<SkyChoice, 'name' | 'kind' | 'azimuthDeg' | 'altitudeDeg' | 'status'> | null
+  sky: Pick<SkySnapshot, 'shower' | 'radiant' | 'sun'> | null
+  optics: Pick<Environment, 'zenith' | 'moon' | 'conditions'> | null
+  flights: boolean
+  entries: boolean
+}
+
+const angles = (azimuth: number, altitude: number) =>
+  wrap(Number(azimuth.toFixed(1))).toFixed(1) + '° azimuth · ' + altitude.toFixed(1) + '° altitude'
+
+/** Read the camera direction and selection independently. Selecting a result
+ * in Find in sky leaves the pointing alone until Center or Frame is used. */
+export function describeSky({
+  camera,
+  center,
+  selected,
+  sky,
+  optics,
+  flights,
+  entries,
+}: SkyContext): ReadingSection {
+  const direction = compassDirection(wrap(camera.azimuth)).toLowerCase()
+  const region = sky && center ? ' toward ' + center : ''
+  const pointing =
+    camera.altitude === 90
+      ? 'Looking straight up' + region + '.'
+      : 'Facing ' +
+        direction +
+        region +
+        (camera.altitude === 0
+          ? ' at the horizon.'
+          : ', ' + Number(camera.altitude.toFixed(2)) + '° above the horizon.')
+  if (!sky) return { title: 'Fictional demo shower', summary: pointing, rows: [] }
+  const { shower, radiant } = sky
+  const enabled = flights || entries
+  const layer = !enabled
+    ? 'Meteor layers are off.'
+    : !radiant
+      ? shower.name + ' are out of season.'
+      : shower.singular + (flights ? ' flights are on.' : ' entry markers are on.')
+  const rows: ReadingRow[] = []
+  if (selected) {
+    const status =
+      selected.status === 'Above horizon' && selected.kind !== 'constellation'
+        ? 'Above horizon · Outside the camera view'
+        : selected.status
+    rows.push(['Selected object', selected.name + ' · ' + status])
+    if (selected.azimuthDeg !== null && selected.altitudeDeg !== null)
+      rows.push(['Object position', angles(selected.azimuthDeg, selected.altitudeDeg)])
+  }
+  if (enabled)
+    rows.push([
+      shower.singular + ' radiant',
+      radiant
+        ? angles(radiant.azimuthDeg, radiant.altitudeDeg) +
+          (radiant.altitudeDeg < 0 ? ' · Below horizon' : '')
+        : 'Out of season',
+    ])
+  if (optics) {
+    const { zenith, moon, conditions } = optics
+    rows.push(
+      ['Sky at zenith', decimal(zenith.skyMag, 1, true) + ' mag/arcsec²'],
+      [
+        'Stellar limit',
+        magnitude(zenith.limit, 1) + ' mag' + (conditions.limit !== null ? ' · Manual' : ''),
+      ],
+      ['Extinction', decimal(conditions.extinction, 2, true) + ' mag/airmass'],
+      [
+        'Sun altitude',
+        sky.sun.altitudeDeg.toFixed(1) + '°' + (conditions.sunlight ? '' : ' · Forced night'),
+      ],
+      [
+        'Moon altitude',
+        moon.altitudeDeg.toFixed(1) +
+          '° · ' +
+          Math.round(moon.fraction * 100) +
+          '% lit' +
+          (conditions.moonlight ? '' : ' · Moonlight off'),
+      ],
+    )
+  }
+  return { title: 'Sky orientation', summary: pointing + ' ' + layer, rows }
+}
 
 interface ObserverState {
   landscapeName?: string
   sky: Pick<SkySnapshot, 'site' | 'utcMs' | 'shower'> | null
   camera: Readonly<View>
   playing: boolean
+  held?: boolean
   speed: number
   elapsed: number
   entriesEnabled: boolean
@@ -45,6 +135,7 @@ export function describeView({
   landscapeName,
   camera,
   playing,
+  held,
   speed,
   elapsed,
   entriesEnabled,
@@ -52,18 +143,19 @@ export function describeView({
   inspection: ui,
   endMs,
   recovery,
-}: ObserverState): ViewSummary {
-  const rows: [string, string][] = []
+}: ObserverState) {
+  const rows: ReadingRow[] = []
+  let stamp: string
   const degrees = (v: number) => Number(v.toFixed(2)) + '°'
   const name = (id: string) => id.charAt(0).toUpperCase() + id.slice(1)
   if (sky) {
     const utc = new Date(ui.inspecting ? ui.utcMs : sky.utcMs).toISOString()
+    stamp = utc.slice(0, 10) + ' ' + utc.slice(11, 23) + ' UTC'
     const layers = []
     if (entriesEnabled && !ui.inspecting) layers.push('entry markers')
     if (ui.flightsEnabled) layers.push('flights')
     if (ui.flightsEnabled && ui.paths && !ui.recoveryMode) layers.push('flight paths')
     rows.push(
-      ['UTC', utc.slice(0, 10) + ' ' + utc.slice(11, 23)],
       [
         'Site',
         degrees(sky.site.latitudeDeg) +
@@ -93,10 +185,15 @@ export function describeView({
         ['Experiment calculation', name(ui.trialStatus)],
       )
       if (endMs !== null && (ui.trainMode || ui.recoveryMode)) {
-        const offset = (ui.utcMs - endMs) / 1000
+        const offset = Math.round(ui.utcMs - endMs) / 1000
         rows.push([
           ui.trainMode ? 'Train age' : 'Recovery time',
-          Math.abs(offset).toFixed(3) + ' s ' + (offset < 0 ? 'before' : 'after') + ' flight end',
+          offset === 0
+            ? 'At flight end'
+            : Math.abs(offset).toFixed(3) +
+              ' s ' +
+              (offset < 0 ? 'before' : 'after') +
+              ' flight end',
         ])
       }
       if (ui.recoveryMode) {
@@ -117,12 +214,15 @@ export function describeView({
         )
       }
     }
-  } else rows.push(['Sky', 'Fictional demo shower'], ['Elapsed time', elapsedTime(elapsed)])
+  } else {
+    stamp = elapsedTime(elapsed) + ' elapsed'
+    rows.push(['Sky', 'Fictional demo shower'])
+  }
   rows.push(
-    ['Playback', (playing ? 'Playing' : 'Paused') + ' · ' + speed + '×'],
+    ['Playback', (held ? 'Time held' : playing ? 'Playing' : 'Paused') + ' · ' + speed + '×'],
     ['Azimuth', degrees(wrap(Number(camera.azimuth.toFixed(2))))],
     ['Altitude', degrees(camera.altitude)],
     ['Field of view', degrees(camera.fov)],
   )
-  return rows
+  return { stamp, context: rows }
 }

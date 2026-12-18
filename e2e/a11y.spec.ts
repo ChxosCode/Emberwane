@@ -86,7 +86,10 @@ test('Help samples on demand while playback continues and single-key shortcuts a
 }) => {
   await page.goto('/?demo')
   await button(page, 'Help').click()
-  await page.getByText('Current view', { exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Help' })
+    .getByText('Current view', { exact: true })
+    .click()
   await expect(summary(page)).toContainText('Playing')
   const elapsed = page.getByLabel('Elapsed time')
   const clock = await elapsed.innerText()
@@ -156,7 +159,10 @@ test('Space operates native disclosures, and browser magnification leaves the sk
   await expect(description.locator('..')).toHaveAttribute('open', '')
   await expect(button(page, 'Play')).toBeVisible()
   await button(page, 'Help').click()
-  await page.getByText('Current view', { exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Help' })
+    .getByText('Current view', { exact: true })
+    .click()
   await expect(summary(page)).toContainText('08:01:27.711')
   await expect(summary(page)).toContainText('Thermal')
   await expect(summary(page)).toContainText('GEM.1.v1.')
@@ -181,7 +187,10 @@ test.describe('compact controls', () => {
     await expect(more).toBeFocused()
     await more.press('Enter')
     await button(page, 'Help').press('Enter')
-    await page.getByText('Current view', { exact: true }).click()
+    await page
+      .getByRole('dialog', { name: 'Help' })
+      .getByText('Current view', { exact: true })
+      .click()
     await expect(summary(page)).toContainText('Fictional demo shower')
     await page.keyboard.press('Escape')
     await expect(more).toBeFocused()

@@ -5,7 +5,7 @@ import { graphZoomStep, minimumSpanMs } from '../observer/flightZoom'
 import { useNavigationSurface } from '../observer/navigationSurfaces'
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import ChartReadings from './ChartReadings.vue'
-import { flightReadings } from '../observer/chartReadings'
+import { flightInterpretation, flightReadings, selectedFirst } from '../observer/chartReadings'
 import type { FlightSystem } from '../simulation/fragmentation/types'
 import { releaseName } from '../observer/breakup'
 import { ChevronDown } from '@lucide/vue'
@@ -63,6 +63,7 @@ const props = defineProps<{
   thermal: boolean
   failed: boolean
   preview: string
+  modelState: string
 }>()
 const metric = defineModel<Metric>('metric', { required: true })
 const emit = defineEmits<{
@@ -355,6 +356,15 @@ function readingsAt(ms: number) {
   )
 }
 const current = computed(() => readingsAt(props.utcMs))
+const displayed = computed(() => selectedFirst(current.value, props.active))
+function interpret() {
+  return flightInterpretation(displayed.value, metric.value, props)
+}
+const status = computed(() => {
+  const previous =
+    props.active !== 'thermal' && !props.flash && !props.elements ? props.preview : ''
+  return [props.modelState, previous].filter(Boolean).join(' ')
+})
 const dots = computed(() => {
   const points: { model: Model | Metal; y: number }[] = []
   for (const { model, value } of current.value) {
@@ -387,8 +397,11 @@ const readings = computed(() => (hoverMs.value === null ? [] : readingsAt(hoverM
 const note = computed(() => {
   if (props.utcMs < props.fromMs || props.utcMs > props.toMs)
     return 'Current time outside the visible range'
-  if (!current.value.length) return empty.value
-  if (logarithmic.value) return 'Logarithmic scale shows positive values only.'
+  if (!current.value.length) return props.modelState ? '' : empty.value
+  if (logarithmic.value)
+    return current.value.some((row) => row.value === 0)
+      ? 'Zero is not shown on the logarithmic scale.'
+      : 'Logarithmic scale shows positive values only.'
   return ''
 })
 const gesture = createPointerGesture()
@@ -537,8 +550,11 @@ function key(e: KeyboardEvent) {
         :description-id="readingsId"
         :quantity="heading"
         :time="formatTime(utcMs) + ' UTC · ' + formatElapsed(utcMs)"
-        :readings="current"
-        :note="[preview, note, explanation].filter(Boolean).join(' · ')"
+        :readings="displayed"
+        :interpret="interpret"
+        :status="status"
+        :scale-note="note"
+        :note="explanation"
         :releases="releases.length"
         @history="emit('history')"
       />

@@ -28,6 +28,12 @@ Choose **Explore → Compare landscapes** to inspect the same southern Geminid o
 
 Look under **Other exits** when there are three or more destinations. On a phone the extra choices lead **More**. Switching or restarting an edited example asks before discarding work. Canceling returns to your place in Explore.
 
+## Capture a reading
+
+**Help → Current view**, **More → Current view** on compact displays and **S** with the sky focused capture the displayed instant. The reading stays fixed until refreshed or reopened. It identifies the applied flight, selected component and current phase. Height, speed and emission describe the cursor. The reference observer result and best-path chance describe the whole event. Obstruction can prevent received light even when power at the source is high.
+
+**Chart readings** follows the time slider. Its explanation uses the visible series at the cursor. A zero hidden on a logarithmic axis remains a measured zero, and a missing measurement remains unavailable.
+
 ## Inspect with touch or a keyboard
 
 Use **Camera** or **More → Camera** to aim or zoom without dragging. The clock holds the displayed instant while you enter angles or use the step buttons. Closing Camera returns to the prior playback state. Azimuth wraps at north. Altitude runs from 0° to 90°. Zoom alone keeps Follow active.

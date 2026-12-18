@@ -12,6 +12,7 @@ import { recoveryRates, type Recovery } from '../observer/useRecovery'
 import ChartReadings from './ChartReadings.vue'
 import TimelineAge from './TimelineAge.vue'
 import {
+  recoveryInterpretation,
   recoveryReadings,
   recoveryColors as colors,
   recoveryDashes,
@@ -50,9 +51,21 @@ const graph = computed(() => {
     : recoveryChart(ui, eye, props.terrain, metric.value)
 })
 const readingsId = useId()
-const current = computed(() =>
-  graph.value && eye.state ? recoveryReadings(metric.value, graph.value.valuesAt(eye.state)) : [],
-)
+const values = computed(() => (graph.value && eye.state ? graph.value.valuesAt(eye.state) : null))
+const current = computed(() => (values.value ? recoveryReadings(metric.value, values.value) : []))
+const status = computed(() => {
+  if (values.value) return eye.notice
+  if (eye.failed) return 'Recovery update failed. No reading is available.'
+  if (eye.updating) return 'Updating observer ' + eye.slot + '. No reading is available yet.'
+  return 'Recovery readings are unavailable.'
+})
+function interpret() {
+  return recoveryInterpretation(
+    metric.value,
+    values.value ?? [],
+    eye.readings?.target?.inField ?? false,
+  )
+}
 const heading = computed(() => {
   const target = eye.target.hip === null ? 'Test star' : 'HIP ' + eye.target.hip
   return (
@@ -111,11 +124,14 @@ function scrub(e: Event) {
           ' from flight end'
         "
         :readings="current"
+        :interpret="interpret"
+        :status="status"
         :note="
-          eye.notice ||
-          (graph?.empty
-            ? 'Target obscured throughout this window'
-            : 'Illustrative fixed-gaze model')
+          status
+            ? ''
+            : graph?.empty
+              ? 'Target obscured throughout this window'
+              : 'Illustrative fixed-gaze model'
         "
       />
       <div class="windows ui-segments" role="group" aria-label="Timeline range">

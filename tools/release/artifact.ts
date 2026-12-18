@@ -108,7 +108,8 @@ const styles = [
   // deferred studies share the elapsed-time display and its controls.
   'pointerGesture',
   'TimelineAge',
-  'ChartReadings',
+  // Shared chart presentation and study interpretations load with inspection.
+  'studyInterpretation',
   'FlightInspector',
   'TrainInspector',
   'RecoveryInspector',

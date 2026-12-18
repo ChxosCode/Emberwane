@@ -4,6 +4,8 @@ import { useInspectorLayout } from '../observer/useInspectorLayout'
 import { useShortcutTitle } from '../observer/shortcuts'
 import PanelClose from './PanelClose.vue'
 import { decimal } from '../observer/measurements'
+import type { ReadingSection } from '../observer/readingSummary'
+import { recoverySnapshot } from '../observer/studyInterpretation'
 import { useCalculationNotice } from '../observer/calculationNotice'
 import { computed, useTemplateRef, watch } from 'vue'
 import { Eye, LocateFixed, Star, Minus, Plus } from '@lucide/vue'
@@ -76,6 +78,10 @@ usePanelFocus(
   () => observerLauncher.value,
 )
 const target = computed(() => s.readings?.target)
+function readSnapshot(): readonly ReadingSection[] {
+  return [recoverySnapshot(s.slot, target.value ?? null, s.state?.deficitMag, s.notice)]
+}
+defineExpose({ readSnapshot })
 const diagnostic = computed(() => s.settings.mode === 'diagnostic')
 const compactLoss = computed(() => {
   const loss = s.state?.deficitMag ?? 0

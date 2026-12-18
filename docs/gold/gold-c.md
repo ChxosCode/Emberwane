@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.3.2 engineering complete · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.3.3 in verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -166,6 +166,14 @@ The clean candidate `a0a8a4e` passed `npm run check:release` and the separate `/
 The compact graph checks caught overflow at 320 px and a focus handoff during rotation. The corrected rotation case passed three consecutive trials before the release run. At 08:01:27.711 UTC in the guided Geminid, three Zoom in actions narrowed the graph to 811 ms while preserving the cursor. Browser checks used Chromium and simulated viewport and keyboard changes. Actual VoiceOver speech and physical-device review remain open.
 
 Local verification reports are in `release-evidence/2026-12-18T19-40-27.083Z-release-f811115e/` and `release-evidence/2026-12-18T19-59-59.430Z-pages-d669d222/`.
+
+### C.3.3 Nonvisual observation and scientific interpretation
+
+- **Capture on request.** Expand Current view inside Help, press S with the sky focused or use More → Current view in compact layouts. The [snapshot](../../src/components/CurrentView.vue) holds text and values at the displayed UTC or demo elapsed time. Playback continues independently. Refresh replaces all sections together and acknowledges the action once. Opening Help alone leaves its normal task guidance first.
+- **Sky orientation.** Distinguish the center constellation and camera angles from a selected object and the mean shower radiant. Leave object discovery in Find in sky. Describe a sky with disabled layers and keep the fictional demo independent of catalog positions and UTC.
+- **Applied measurements.** The active inspector supplies readings on request. Flight separates the [cursor and whole-event visibility](../../src/observer/flightSnapshot.ts). [Train and Recovery](../../src/observer/studyInterpretation.ts) distinguish source and received light, missing geometry, and the selected observer’s effective margin. No second observer history is computed. A previous result stays labeled with its source.
+- **Chart access.** [Chart readings](../../src/components/ChartReadings.vue) explains visible series at the cursor. The slider has a separate quiet description with expanded symbols, signs and units. Stepping preserves exact time and omits the explanatory sentence. Results at one instant cannot establish a trend across the graph.
+- **Checks.** The [snapshot journeys](../../e2e/current-view.spec.ts) cover delayed expansion, shortcuts, selection, obstruction, tiny signals, A/B switching, drafts and rotation. The [chart checks](../../e2e/chart-readings.spec.ts) include a 1 ms step and keyboard scrolling at 568 × 320. Actual VoiceOver speech and physical devices remain separate checks.
 
 ## C.4 Responsive layouts and physical devices
 

@@ -17,7 +17,13 @@ Open **Explore → Watch Perseids**. The example takes you to August in Chicago.
 
 Choose **Leave example** to recover your original sky, camera and playback state. You can find this action in **Explore** or, on a phone, **More**. If you inspected the Perseid, **View example sky** takes you back to August. **Leave example** takes you all the way back to your original observation. Look under **Other exits** if you see several ways back.
 
-**Explore** holds the sky while you choose. **Help** lets playback continue. For a reading at one instant, pause first. In Help, expand **Current view** and choose **Refresh** to update the snapshot.
+**Explore** holds the sky while you choose. **Help** lets playback continue.
+
+## Read the current sky
+
+Expand **Current view** in Help, choose **More → Current view** on a phone or press **S** when the sky has focus. The snapshot records the instant you open it. Read the camera direction, shower and selected object at your own pace. **Refresh** captures a new instant. Pause first if you want the sky to stay at the same time too.
+
+Selecting an object in **Find in sky** leaves the camera pointing where it was. A star can be above the horizon and outside the camera view. Choose **Center** for that star to turn toward it.
 
 On the Local entries or All sky timeline, press Enter or Space to inspect the tick nearest the time cursor. Local ticks mark atmospheric crossings. All sky ticks mark emission peaks. The selected candidate opens when its contrast against the sky is best.
 

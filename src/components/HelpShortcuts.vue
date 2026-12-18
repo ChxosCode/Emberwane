@@ -127,6 +127,8 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
       >
       <dt>Open Help</dt>
       <dd>?</dd>
+      <dt>Current view snapshot</dt>
+      <dd>S</dd>
       <dt>Hide or show controls</dt>
       <dd>H</dd>
       <template v-if="supportsFullscreen"

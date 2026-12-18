@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { onBeforeUnmount, useId, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, useTemplateRef } from 'vue'
 import { TableProperties } from '@lucide/vue'
 import PanelClose from './PanelClose.vue'
+import ReadingValue from './ReadingValue.vue'
 import type { ChartReading } from '../observer/chartReadings'
+import { spokenMeasurement } from '../observer/readingSummary'
 
-defineProps<{
+const props = defineProps<{
   descriptionId: string
   quantity: string
   time: string
   readings: readonly ChartReading[]
+  interpret: () => string
+  status?: string
+  scaleNote?: string
   note?: string
   releases?: number
 }>()
@@ -16,6 +21,17 @@ const emit = defineEmits<{ history: [] }>()
 const panelId = useId()
 const trigger = useTemplateRef('trigger')
 const panel = useTemplateRef('panel')
+const opened = ref(false)
+// Sliders already expose their exact time as the value. Keep this description
+// separate from the on-demand explanation and never announce playback ticks.
+const description = computed(() => {
+  const rows = props.readings.map(({ name, label }) => name + ' ' + label)
+  const heading = props.quantity.replace(/ \([^()]+\)/, '')
+  return spokenMeasurement(
+    [props.status, heading, ...rows, props.scaleNote].filter(Boolean).join(' · '),
+  )
+})
+const interpretation = computed(() => props.status || props.interpret())
 function showHistory() {
   panel.value?.hidePopover()
   emit('history')
@@ -36,7 +52,8 @@ function position() {
 const resize = new ResizeObserver(position)
 function toggle(event: ToggleEvent) {
   resize.disconnect()
-  if (event.newState !== 'open' || !trigger.value) return
+  opened.value = event.newState === 'open'
+  if (!opened.value || !trigger.value) return
   position()
   resize.observe(trigger.value)
   resize.observe(document.documentElement)
@@ -63,6 +80,7 @@ onBeforeUnmount(() => resize.disconnect())
     aria-label="Chart readings"
     class="readings-panel ui-panel"
     @beforetoggle="toggle"
+    @toggle="panel?.scrollTo(0, 0)"
   >
     <div class="heading">
       <strong>Chart readings</strong>
@@ -72,10 +90,10 @@ onBeforeUnmount(() => resize.disconnect())
         popovertargetaction="hide"
       />
     </div>
-    <p class="moment ui-number">{{ time }}</p>
-    <!-- The slider references the actual values even when the popover is closed. -->
-    <div :id="descriptionId" aria-live="off">
-      <p>{{ quantity }}</p>
+    <template v-if="opened">
+      <p class="interpretation"><ReadingValue :text="interpretation" /></p>
+      <p class="moment ui-number">{{ time }}</p>
+      <p><ReadingValue :text="quantity" /></p>
       <dl class="ui-readings" v-if="readings.length">
         <template v-for="item in readings" :key="item.name">
           <dt>
@@ -87,17 +105,19 @@ onBeforeUnmount(() => resize.disconnect())
                 stroke-width="2"
               />
             </svg>
-            {{ item.name }}
+            <ReadingValue :text="item.name" />
           </dt>
-          <dd>{{ item.label }}</dd>
+          <dd><ReadingValue :text="item.label" /></dd>
         </template>
       </dl>
+      <p class="note" v-if="scaleNote">{{ scaleNote }}</p>
       <p class="note" v-if="note">{{ note }}</p>
-    </div>
+    </template>
     <button v-if="releases" class="history" @click="showHistory">
       Open breakup history ({{ releases }})
     </button>
   </section>
+  <span hidden :id="descriptionId" aria-live="off">{{ description }}</span>
 </template>
 
 <style scoped>
@@ -122,6 +142,8 @@ onBeforeUnmount(() => resize.disconnect())
   width: var(--width);
   max-height: clamp(88px, var(--space) - var(--space-3), 100dvh - 2 * var(--space-3));
   overflow: auto;
+  scroll-padding-top: calc(var(--target) + var(--space-1));
+  overflow-wrap: anywhere;
   padding: 0 var(--panel-pad) var(--panel-pad);
   pointer-events: auto;
   font: 400 var(--size-body)/1.35 var(--font-ui);
@@ -146,6 +168,7 @@ onBeforeUnmount(() => resize.disconnect())
   font-size: var(--size-note);
   color: var(--muted);
 }
+.interpretation,
 .moment {
   margin: 0 0 var(--space-2);
 }

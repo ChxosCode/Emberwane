@@ -7,7 +7,13 @@ import { compileMaterialEmission } from '../simulation/emission/composition'
 import { defaultFlash } from '../simulation/illumination'
 import { flights, observer, site, small } from '../simulation/illumination/examples'
 import { createFlashGraph } from './flashPlot'
-import { flightReadings, recoveryReadings } from './chartReadings'
+import {
+  flightInterpretation,
+  flightReadings,
+  recoveryInterpretation,
+  recoveryReadings,
+  selectedFirst,
+} from './chartReadings'
 
 const empirical = empiricalSolution(small)!
 const thermal = flights.reference
@@ -45,7 +51,8 @@ describe('Accessible chart values', () => {
     const context = { ...series, visible: [branch], total, componentLabel: 'Fragment 1' }
     const [before, whole] = flightReadings(context, first.startMs - 1)
     expect(before?.name).toContain('Fragment 1')
-    expect(before?.label).toBe('Not started')
+    expect(before?.label).toBe('Before release')
+    expect(flightInterpretation([before!, whole!], 'power', context)).toContain('not been released')
     expect(whole?.name).toBe('Event total')
     expect(whole?.value).toBe(total.sample(first.startMs - 1)?.opticalW)
   })
@@ -112,5 +119,54 @@ describe('Accessible chart values', () => {
       'Blocked',
     ])
     expect(recoveryReadings('loss', [0.00002, 0, 0.00002])[0]?.label).toBe('2.000e-5 mag')
+  })
+
+  it('prioritizes the active model and compares only current, available readings of the same scope', () => {
+    const cursor = thermal.peakMs
+    const values = flightReadings(series, cursor)
+    const shown = selectedFirst(values, 'thermal')
+    expect(values[0]?.name).toBe('Empirical')
+    expect(shown[0]?.name).toBe('Thermal')
+    expect(flightInterpretation(shown, 'power', series)).toBe(
+      'Thermal predicts light emission at this instant.',
+    )
+    const simulated = [
+      shown[0]!,
+      { ...shown[0]!, model: 'classical' as const, name: 'Classical', value: 609, label: '609 W' },
+    ]
+    expect(flightInterpretation(simulated, 'power', series)).toContain(
+      'Thermal emits more optical power than Classical',
+    )
+    expect(
+      flightInterpretation(simulated, 'power', { ...series, componentLabel: 'Fragment 1' }),
+    ).toContain('Fragment 1')
+    expect(flightInterpretation(values, 'power', { ...series, active: 'empirical' })).toBe(
+      'Empirical has ended.',
+    )
+    const magnitude = [
+      { ...shown[0]!, value: -2, label: '−2.00 mag' },
+      { ...simulated[1]!, value: -1, label: '−1.00 mag' },
+    ]
+    expect(flightInterpretation(magnitude, 'received', series)).toContain('Thermal is brighter')
+    expect(
+      flightInterpretation(
+        [{ ...magnitude[0]!, value: -1.001, label: '−1.00 mag' }, magnitude[1]!],
+        'received',
+        series,
+      ),
+    ).toContain('match at the displayed precision')
+  })
+
+  it('separates a threshold from the gaze field and compares like measures only', () => {
+    expect(recoveryInterpretation('margin', [0], true)).toContain(
+      'at the modeled visibility threshold',
+    )
+    expect(recoveryInterpretation('margin', [-1e-7], true)).toContain('below')
+    expect(recoveryInterpretation('margin', [0.1], false)).toContain('outside the gaze field')
+    expect(recoveryInterpretation('margin', [], true)).toContain('obscured')
+    expect(recoveryInterpretation('loss', [0, 0, 0], true)).toContain('no loss')
+    expect(recoveryInterpretation('loss', [1, 0.3, 0.7], true)).toContain('slow')
+    expect(recoveryInterpretation('light', [0, 0.1], true)).toContain('Scattered')
+    expect(recoveryInterpretation('dose', [3, 2, 1], true)).toContain('Direct')
   })
 })

@@ -15,6 +15,7 @@ import { stepDuration } from '../observer/timelineSteps'
 import PanelClose from './PanelClose.vue'
 import { decimal, enhancementDetail, magnitude as mag } from '../observer/measurements'
 import { flightVisibility } from '../observer/flightVisibility'
+import { flightModelState, flightSnapshot } from '../observer/flightSnapshot'
 import { flightToolFor } from '../observer/flightTools'
 import { usePanelFocus } from '../observer/usePanelFocus'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
@@ -263,7 +264,7 @@ const phase = computed(() => {
   if (
     ui.reading &&
     (ui.reading.occluded || terrainBlocks(props.terrain, ui.reading)) &&
-    (!f.system || received.value === '—')
+    !Number.isFinite(receivedMag.value)
   )
     return 'Occluded'
   if (f.model === 'empirical') {
@@ -280,19 +281,32 @@ const phase = computed(() => {
   if (f.system?.events.length) return 'In flight'
   return t < f.peakMs ? 'Brightening' : 'Fading'
 })
-const received = computed(() =>
+const receivedMag = computed(() =>
   active.value
-    ? mag(
-        receivedMagnitude(
-          observer.value,
-          active.value,
-          ui.utcMs,
-          conditions.value.extinction,
-          (d) => terrainBlocks(props.terrain, d),
-        ),
+    ? receivedMagnitude(observer.value, active.value, ui.utcMs, conditions.value.extinction, (d) =>
+        terrainBlocks(props.terrain, d),
       )
-    : '—',
+    : null,
 )
+const received = computed(() => mag(receivedMag.value))
+const modelState = computed(() => flightModelState(ui))
+
+// The compact editor can hide the facts panel without changing the cursor.
+// Read the same model and assessment here, without a second calculation.
+function readSnapshot() {
+  return flightSnapshot({
+    model: ui.current,
+    state: modelState.value,
+    scope: scopeLabel.value,
+    phase: phase.value,
+    elapsedMs: ui.utcMs - props.entry.utcMs,
+    sample: sample.value ?? null,
+    receivedMag: receivedMag.value,
+    visibility: visibility.value,
+  })
+}
+defineExpose({ readSnapshot })
+
 const models = computed<Model[]>(() =>
   ui.trial
     ? ['empirical', 'classical', 'thermal', 'experiment']
@@ -787,6 +801,7 @@ const rise = computed(() =>
         :full-range="!windowRange"
         @close-zoom="closeZoom(true)"
         :preview="ui.current === 'thermal' || ui.compare ? ui.thermalPreview : ''"
+        :model-state="modelState"
         :failed="!!ui.activeError"
         :thermal="!!ui.thermal"
         :elements="ui.elementGraph"

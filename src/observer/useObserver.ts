@@ -2005,6 +2005,9 @@ export function useObserver(
     holdExplore: (active: boolean) => holdControls('explore', active),
     holdCamera: (active: boolean) => holdControls('camera', active),
     holdGraphZoom: (active: boolean) => holdControls('graphZoom', active),
+    // Read the same cached projection the renderer will use. A settings edit
+    // can land between frames while the study is paused at the same UTC.
+    currentTrainSample: () => train.value,
     observationSetup,
     observationRevision,
     setupHasSavedWork,

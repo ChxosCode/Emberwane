@@ -33,7 +33,10 @@ async function capture(page: Page, name: string) {
 
 async function guide(page: Page, name: GuideName, context: string) {
   await click(page, 'Help')
-  await page.getByText('Current view', { exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Help' })
+    .getByText('Current view', { exact: true })
+    .click()
   const dialog = page.getByRole('dialog', { name: 'Help' })
   await expect(dialog.getByLabel('Current view', { exact: true })).toContainText(context)
   await checkGuideDownload(page, name)
@@ -110,7 +113,10 @@ test('the featured replay opens the original Empirical Geminid after a neighbori
   await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('received-mag')).toHaveText('+0.82')
   await click(page, 'Help')
-  await page.getByText('Current view', { exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Help' })
+    .getByText('Current view', { exact: true })
+    .click()
   await expect(page.getByLabel('Current view', { exact: true })).toContainText(entry)
 })
 
@@ -163,7 +169,10 @@ test('a guided train evolves and returns to Flight without losing the selected e
   await click(page, 'Back to flight')
   await expect(clock(page)).toBeVisible()
   await click(page, 'Help')
-  await page.getByText('Current view', { exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Help' })
+    .getByText('Current view', { exact: true })
+    .click()
   await expect(page.getByLabel('Current view', { exact: true })).toContainText(entry)
 })
 

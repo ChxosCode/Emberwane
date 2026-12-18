@@ -18,6 +18,12 @@ Tap a passing meteor or use **Inspect** beside a featured meteor. In Flight, cho
 
 The train needs the vapor released by a Thermal flight or a modified Thermal trial. You can inspect a Thermal prediction while the surrounding observation keeps its original sky model. Selecting a single fragment in Flight still leaves every branch contributing to the train.
 
+## Read the train at one instant
+
+Choose **Help → Current view** or **More → Current view** on a phone. With the sky focused, **S** opens the same snapshot. It gives the dominant source of light, separate source and received measurements, and mean drift. The snapshot stays fixed until **Refresh**.
+
+A train can produce light while the modeled signal at the site is zero. This can happen with a blocked view or extremely faint light. When the model cannot locate a luminous patch, drift is unavailable. A measured drift of zero means the luminous material has stayed in place.
+
 ## Read the clock and the curves
 
 Time is measured from the end of the last physical branch. **End** takes you to zero. Negative times fall during the incoming flight. **Emission peak** jumps to the meteor’s maximum emitted power. Each part of the train starts aging as its own material is released.

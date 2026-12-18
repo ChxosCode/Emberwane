@@ -3,6 +3,8 @@ import EditorHandle from './EditorHandle.vue'
 import { useInspectorLayout } from '../observer/useInspectorLayout'
 import { useShortcutTitle } from '../observer/shortcuts'
 import { enhancementDetail } from '../observer/measurements'
+import type { ReadingSection } from '../observer/readingSummary'
+import { trainLightStatus, trainSnapshot } from '../observer/studyInterpretation'
 import { usePanelFocus } from '../observer/usePanelFocus'
 import { ref, computed, useTemplateRef, watch, onMounted } from 'vue'
 import { Wind, Scan, Sun, Spline, Crosshair, Plus, Minus } from '@lucide/vue'
@@ -13,13 +15,14 @@ import ConditionsPanel from './ConditionsPanel.vue'
 import type { TrainTab } from '../observer/useTrain'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import { minInspectionFov, stepZoom, type View } from '../observer/view'
-import type { TrainRecord } from '../simulation/trains'
+import type { TrainRecord, TrainSample } from '../simulation/trains'
 import type { Conditions, Environment } from '../simulation/visibility/environment'
 const shortcut = useShortcutTitle()
 const root = useTemplateRef('root')
 const props = defineProps<{
   inspection: FlightInspection
   record: TrainRecord
+  currentTrainSample: () => TrainSample | null
   optics: Environment
   view: View
 }>()
@@ -47,6 +50,15 @@ onMounted(() => {
   emit('frame')
 })
 const sample = computed(() => ui.trainSample)
+const timeline = useTemplateRef('timeline')
+function readSnapshot(): readonly ReadingSection[] {
+  const current = props.currentTrainSample()
+  const matches = current?.entryId === props.record.entryId && current.utcMs === ui.utcMs
+  return [
+    trainSnapshot(matches ? current : null, timeline.value?.sourceLight(), props.record.partial),
+  ]
+}
+defineExpose({ readSnapshot })
 // Angular ruler at the optical axis, rounded to a convenient scale.
 const ruler = computed(() => {
   const degrees = [10, 5, 2, 1, 0.5, 0.2, 0.1].find((d) => d <= props.view.fov * 0.18) ?? 0.1
@@ -165,11 +177,7 @@ function choose(e: Event) {
       <div v-if="sample && (ui.trainTab !== 'measure' || !open || inConditions)" class="readout">
         <TrainMetrics :sample="sample" />
       </div>
-      <div v-if="!sample?.centroid" class="dark">
-        {{
-          sample?.intrinsic ? 'Train below the horizon or blocked' : 'No train light at this time'
-        }}
-      </div>
+      <div v-if="!sample?.centroid" class="dark">{{ trainLightStatus(sample) }}</div>
       <div
         class="ruler"
         :style="{ width: ruler.pixels + 'px' }"
@@ -231,6 +239,7 @@ function choose(e: Event) {
       <div v-if="playing && rate > 1" class="solo">Selected meteor only</div>
     </div>
     <TrainTimeline
+      ref="timeline"
       :compact="compact"
       :editing="editing"
       :inspection="ui"

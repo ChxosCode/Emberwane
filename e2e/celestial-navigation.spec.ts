@@ -168,7 +168,7 @@ test('the framed shower survives graphics loss and Help respects disabled single
   await expect(overlay).toContainText('0.47° from Castor')
   expect((await frame()).equals(before)).toBe(true)
   await click(p, 'Help')
-  await p.getByText('Current view', { exact: true }).click()
+  await p.getByRole('dialog', { name: 'Help' }).getByText('Current view', { exact: true }).click()
   const summary = p.getByLabel('Current view', { exact: true })
   await expect(summary).toContainText('Selected object')
   await expect(summary).toContainText('Gemini')

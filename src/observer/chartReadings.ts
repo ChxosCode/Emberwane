@@ -17,12 +17,14 @@ import { flashMetrics, type FlashGraph } from './flashPlot'
 import {
   formatMetric,
   metricValue,
+  metrics,
   modelColors,
   modelDashes,
   modelLabels,
   type Metric,
 } from './plot'
 import { eyeMetrics, eyeValue, signed, type EyeMetric } from './recoveryPlot'
+import { starMargin } from './studyInterpretation'
 
 export interface ChartReading {
   name: string
@@ -51,8 +53,116 @@ interface FlightSeries {
 }
 
 function absent(solution: FlightSolution, utcMs: number) {
-  if (utcMs < solution.onsetMs) return 'Not started'
+  if (utcMs < solution.onsetMs) return solution.branchId ? 'Before release' : 'Not started'
   return utcMs >= solution.endMs ? 'Ended' : 'Unavailable'
+}
+
+// Keep the plotted traces and pointer preview in their established order.
+// On a short screen the active reading should be the first row reached.
+export function selectedFirst(rows: readonly FlightReading[], active: Model) {
+  const index = rows.findIndex((row) => row.model === active)
+  if (index <= 0) return rows
+  return [rows[index]!, ...rows.slice(0, index), ...rows.slice(index + 1)]
+}
+
+/** Interpret the displayed samples only. A single instant cannot establish a
+ * trend, a peak, or whether the observer detected the meteor. */
+export function flightInterpretation(
+  rows: readonly FlightReading[],
+  metric: Metric,
+  {
+    active,
+    componentLabel,
+    elements,
+    flash,
+  }: Pick<FlightSeries, 'active' | 'componentLabel' | 'elements' | 'flash'>,
+): string {
+  const selected = elements
+    ? (rows.find((row) => row.value !== null) ?? rows[0])
+    : rows.find((row) => row.model === active)
+  if (!selected) return modelLabels[active] + ' has no reading at this instant.'
+  if (selected.value === null) {
+    switch (selected.label) {
+      case 'Not started':
+        return 'This flight has not started at the cursor.'
+      case 'Before release':
+        return 'The selected component has not been released yet.'
+      case 'Ended':
+        return componentLabel
+          ? 'The selected component has ended.'
+          : modelLabels[active] + ' has ended.'
+      case 'Obscured':
+        return 'The meteor emits light, but the view is obstructed.'
+      case 'No light':
+        return 'There is no emitted light at this instant.'
+      case 'No Mg signal':
+        return 'The ratio needs a measurable magnesium signal.'
+      case 'No probe':
+        return 'Select a sky probe for this reading.'
+      case 'Blocked by terrain':
+        return 'The landscape blocks the sky probe.'
+      case 'Outside flight':
+        return 'The cursor is outside the physical flight.'
+      default:
+        return 'This quantity is unavailable at the cursor.'
+    }
+  }
+  if (flash)
+    return flash.surface
+      ? 'Illumination is measured on the reference surface for the whole event.'
+      : 'This reading includes the whole event, independent of display gain.'
+  if (elements) {
+    const valid = rows.filter((row) => row.value !== null)
+    if (valid.length === 1)
+      return 'Only ' + selected.name + ' has a value among the displayed curves.'
+    const largest = valid.reduce((a, b) => (a.value! > b.value! ? a : b))
+    if (valid.some((row) => row !== largest && row.label === largest.label))
+      return 'The highest readings match at the displayed precision.'
+    return largest.name + ' has the highest value among the displayed curves.'
+  }
+  if (componentLabel) return 'The selected reading is for ' + componentLabel + '.'
+  const other = rows.find((row) => row !== selected && row.model !== 'total' && row.value !== null)
+  if (other && other.value !== null) {
+    const cases = selected.name + ' and ' + other.name
+    if (selected.value === other.value) return cases + ' have equal values at this instant.'
+    if (selected.label === other.label) return cases + ' match at the displayed precision.'
+    const higher = selected.value > other.value
+    if (metric === 'power')
+      return (
+        selected.name +
+        ' emits ' +
+        (higher ? 'more' : 'less') +
+        ' optical power than ' +
+        other.name +
+        ' at this instant.'
+      )
+    if (metric === 'absolute' || metric === 'received')
+      return (
+        selected.name +
+        ' is ' +
+        (higher ? 'fainter' : 'brighter') +
+        ' than ' +
+        other.name +
+        ' at this instant.'
+      )
+    return (
+      metrics[metric][1] +
+      ' is ' +
+      (higher ? 'higher' : 'lower') +
+      ' in ' +
+      selected.name +
+      ' than in ' +
+      other.name +
+      '.'
+    )
+  }
+  if (metric === 'power')
+    return selected.value === 0
+      ? 'The meteor emits no optical power at this instant.'
+      : selected.name + ' predicts light emission at this instant.'
+  if (metric === 'absolute') return 'This brightness is standardized to a distance of 100 km.'
+  if (metric === 'received') return 'This brightness accounts for distance and atmospheric loss.'
+  return metrics[metric][1] + ' is shown for ' + selected.name + ' at this instant.'
 }
 
 /** Cursor dots, information for the time slider and the pointer preview
@@ -150,4 +260,42 @@ export function recoveryReadings(metric: EyeMetric, values: readonly number[]): 
       dash: recoveryDashes[i]!,
     }
   })
+}
+
+export function recoveryInterpretation(
+  metric: EyeMetric,
+  values: readonly number[],
+  inField: boolean,
+) {
+  const [first, second, third] = values
+  if (metric === 'margin')
+    return starMargin({ blocked: first === undefined, inField, marginMag: first ?? 0 })
+  if (first === undefined || second === undefined) return 'No reading is available at this instant.'
+  switch (metric) {
+    case 'loss':
+      if (first === 0) return 'The model shows no loss of sensitivity at this instant.'
+      if (second === third)
+        return 'The fast and slow responses contribute equally to sensitivity loss.'
+      return (
+        (second > third! ? 'The fast' : 'The slow') +
+        ' response accounts for more of the sensitivity loss.'
+      )
+    case 'limit':
+      return first < third!
+        ? 'The observer needs a brighter star than at baseline.'
+        : 'The effective limit matches the baseline.'
+    case 'light':
+    case 'dose': {
+      const [direct, sky] = metric === 'light' ? [first, second] : [second, third!]
+      const what = metric === 'light' ? 'illuminance at the eye' : 'accumulated exposure'
+      if (direct === 0 && sky === 0) return 'The model shows zero ' + what + '.'
+      if (direct === sky) return 'Direct and scattered light contribute equally to ' + what + '.'
+      return (direct > sky ? 'Direct' : 'Scattered') + ' light contributes more to ' + what + '.'
+    }
+    case 'glare':
+      if (first === second) return 'The glare veil and sky flash have equal luminance.'
+      return first > second
+        ? 'The glare veil is brighter than the sky flash.'
+        : 'The sky flash is brighter than the glare veil.'
+  }
 }

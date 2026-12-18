@@ -4,6 +4,7 @@ import { Pause, Play, Repeat2, RotateCcw, StepBack, StepForward } from '@lucide/
 import ChartReadings from './ChartReadings.vue'
 import TimelineAge from './TimelineAge.vue'
 import { significant } from '../observer/measurements'
+import { dominantLight } from '../observer/studyInterpretation'
 import { stepDuration, timeFromFlightEnd } from '../observer/timelineSteps'
 import { trainHistory, type TrainRecord } from '../simulation/trains'
 import { trainAge, trainRates, trainDurationS } from '../observer/useTrain'
@@ -60,9 +61,14 @@ const chart = computed(() => {
   return { afterglow: points('afterglow'), persistent: points('persistent'), at }
 })
 const readingsId = useId()
+// The chart, slider and snapshot use one cursor sample, before observer losses.
+const source = computed(() => chart.value.at(ui.utcMs))
+defineExpose({ sourceLight: () => source.value })
+function interpret() {
+  return dominantLight(source.value.afterglow, source.value.persistent)
+}
 const current = computed(() => {
-  // The same two intrinsic channels as the chart, before distance and extinction.
-  const light = chart.value.at(ui.utcMs)
+  const light = source.value
   return [
     { name: 'Afterglow', label: significant(light.afterglow), color: '#7be6d7', dash: 'none' },
     { name: 'Persistent', label: significant(light.persistent), color: '#ffb567', dash: '6 3' },
@@ -101,7 +107,8 @@ const current = computed(() => {
           ' from flight end'
         "
         :readings="current"
-        :note="age < 0 ? 'During flight, before the chart begins.' : ''"
+        :interpret="interpret"
+        :scale-note="age < 0 ? 'During flight, before the chart begins.' : ''"
       />
       <span class="stamp ui-number study-utc"
         >{{ new Date(ui.utcMs).toISOString().slice(11, 23) }} UTC</span

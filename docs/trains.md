@@ -10,6 +10,8 @@ Enter whole eastward and northward speeds from −100 to 100 m/s. Invalid drafts
 
 Tap **Train settings** to edit wind, deposits and light. Fold the heading to see the timeline or reopen it to resume the same tab. **More** offers age jumps, replay, speed and loop controls on small screens. **Back to flight** leaves the train study.
 
+Use **Help → Current view** to capture both light measurements and mean drift. If no measured position is available, drift is unavailable. Even a source above zero can be too faint to contribute to the received signal.
+
 Open **Chart readings** for the afterglow and persistent source values at the cursor. The solid line shows afterglow and the dashed line shows persistent light. **Source light · relative** describes the light produced by the train. **Received light · relative** in **Data** accounts for distance, atmospheric extinction and terrain. Try increasing extinction while paused. The received light dims while the source readings stay fixed.
 
 ## Reproduce the Chicago example

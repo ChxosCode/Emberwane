@@ -76,10 +76,10 @@ test('view summaries freeze the selected cursor, layers, signed offset and recov
       target: { hip: 760, magnitude: 6 },
     },
   }
-  const sample = Object.fromEntries(describeView(state))
+  const sample = describeView(state)
   state.inspection.utcMs = 15_000
-  expect(sample).toMatchObject({
-    UTC: '1970-01-01 00:00:11.250',
+  expect(sample.stamp).toBe('1970-01-01 00:00:11.250 UTC')
+  expect(Object.fromEntries(sample.context)).toMatchObject({
     Geminids: 'flights',
     Azimuth: '270°',
     'Experiment calculation': 'Failed',
@@ -92,8 +92,14 @@ test('view summaries freeze the selected cursor, layers, signed offset and recov
   })
   state.inspection.recoveryMode = false
   state.inspection.trainMode = true
-  expect(Object.fromEntries(describeView(state))).toMatchObject({
+  expect(Object.fromEntries(describeView(state).context)).toMatchObject({
     Geminids: 'flights, flight paths',
     'Train age': '2.500 s after flight end',
+  })
+  state.endMs = state.inspection.utcMs
+  state.held = true
+  expect(Object.fromEntries(describeView(state).context)).toMatchObject({
+    'Train age': 'At flight end',
+    Playback: 'Time held · 0.1×',
   })
 })

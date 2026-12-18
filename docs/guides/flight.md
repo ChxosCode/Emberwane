@@ -16,6 +16,12 @@ The difference is useful. Two models can agree on the incoming particle and disa
 
 For the August crossing through Pegasus, try **Explore → Inspect a Perseid** from the observation screen. To study a streak you just watched, tap it as it passes or choose **Last meteor**. The featured **Inspect** button always selects the featured crossing while that example is available.
 
+## Read the meteor at one instant
+
+Open **Help → Current view**, **More → Current view** on a phone, or press **S** with the sky focused. The first section describes the applied model and the meteor or fragment at the cursor. The second describes detection across the entire flight. The fixed field’s chance goes with its simulated outcome. Watching the best part of the path can give a different chance.
+
+Use **Refresh** for a new snapshot. **Chart readings** follows the cursor instead. It explains the current quantity and lists the displayed series with their values. With the time slider focused, use the arrow keys to step through the measurements.
+
 ## Move through a flight
 
 - Drag the graph to pause and seek. The horizontal scale measures seconds from the original atmospheric crossing at 120 km. The UTC clock gives the corresponding instant in the sky.

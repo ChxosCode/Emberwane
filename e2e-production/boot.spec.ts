@@ -114,7 +114,7 @@ async function peak(page: Page) {
 
 test('a temporary loss of a shared stylesheet recovers the selected flight', async ({ page }) => {
   let broken = true
-  await page.route('**/assets/ChartReadings-*.css', (route) =>
+  await page.route('**/assets/studyInterpretation-*.css', (route) =>
     broken ? fault(page, route) : route.continue(),
   )
   await opening(page)
@@ -130,7 +130,7 @@ test('a temporary loss of a shared stylesheet recovers the selected flight', asy
 
 for (const [title, file, destination] of [
   ['Inspect a Geminid', 'FlightInspector-*.js', 'Flight'],
-  ['Inspect a Geminid', 'ChartReadings-*.js', 'Flight'],
+  ['Inspect a Geminid', 'studyInterpretation-*.js', 'Flight'],
   ['Inspect a Geminid', 'calculationNotice-*.js', 'Flight'],
   ['Follow a persistent train', 'TrainInspector-*.js', 'Train'],
 ] as const) {

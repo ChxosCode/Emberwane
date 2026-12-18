@@ -10,7 +10,7 @@ Copying an observer confirms before overwriting distinct edits in the destinatio
 
 Select **Observer** to open settings. Fold the heading to inspect the graph without losing the comparison. On compact displays choose **More** for time jumps and playback settings. **Back to flight** keeps the study.
 
-Open **Chart readings** to inspect the named series, units, observer and time relative to flight end. For the star margin, check the selected target and whether terrain blocks it. Use **Help → Current view** for a separate snapshot of the camera and study.
+Open **Chart readings** to inspect the named series, units, observer and time relative to flight end. For the star margin, check the selected target and whether terrain blocks it. Use **Help → Current view** for a snapshot of the camera and selected observer. Pause to compare A and B at the same time. An update or failed calculation is labeled before any previous values. **Refresh** replaces the snapshot when the result is ready.
 
 ## Try a bright Chicago fireball
 

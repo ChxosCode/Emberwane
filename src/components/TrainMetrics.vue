@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { decimal, significant as number, standalone } from '../observer/measurements'
+import { trainLightStatus } from '../observer/studyInterpretation'
 import { sumInventory } from '../simulation/composition'
 import type { TrainSample } from '../simulation/trains'
 defineProps<{ sample: TrainSample }>()
@@ -43,10 +44,11 @@ defineProps<{ sample: TrainSample }>()
       <p>Layer, length and span use the central 98% of light. Centroid is azimuth / altitude.</p>
     </template>
     <p v-else>
+      {{ trainLightStatus(sample) }}
       {{
         sample.intrinsic > 0
-          ? 'The train is below the horizon or behind terrain. Check a different time.'
-          : 'No light from the deposits at this time. Check the Light settings or jump to flight end.'
+          ? 'Check a different time.'
+          : 'Check the Light settings or jump to flight end.'
       }}
     </p>
   </div>

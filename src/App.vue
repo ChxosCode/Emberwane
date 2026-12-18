@@ -25,7 +25,8 @@ import {
   shortcutTitle,
   nativeKey,
 } from './observer/shortcuts'
-import { describeView } from './observer/viewSummary'
+import { describeSky, describeView } from './observer/viewSummary'
+import type { SnapshotReader, ViewSnapshot } from './observer/readingSummary'
 import SkyStatus from './components/SkyStatus.vue'
 import ExploreSky from './components/ExploreSky.vue'
 import ObservationHint from './components/ObservationHint.vue'
@@ -43,13 +44,23 @@ import {
 } from './observer/examples'
 import type { Entry } from './simulation/arrivals'
 import type { ObservationSetup } from './observer/observationSetup'
-import { computed, nextTick, provide, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  provide,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import SkyTimeline from './components/SkyTimeline.vue'
 import {
   Ellipsis,
   SlidersHorizontal,
   Crosshair,
   EyeOff,
+  NotebookText,
   Move,
   Maximize,
   Minimize,
@@ -137,6 +148,7 @@ const {
   holdSettings,
   holdCamera,
   holdGraphZoom,
+  currentTrainSample,
   observationSetup,
   observationRevision,
   setupHasSavedWork,
@@ -231,12 +243,19 @@ const workspace = computed(() =>
         : 'Observation',
 )
 
-function currentView() {
-  const rows = describeView({
+// Only the active inspector is mounted. Pull its existing readings on demand
+// without loading another workspace or subscribing Help to the frame clock.
+const reader = useTemplateRef<SnapshotReader>('reader')
+function currentView(): ViewSnapshot {
+  const { stamp, context } = describeView({
     sky: snapshot.value,
     landscapeName: landscapes[scenery.id].name,
     camera: view,
     playing: playing.value,
+    held:
+      preparation.value !== 'ready' ||
+      !!loadingWorkspace.value ||
+      (inspection.recoveryMode && !!recovery.notice),
     speed: rate.value,
     elapsed: seconds.value,
     entriesEnabled: entriesEnabled.value,
@@ -245,36 +264,48 @@ function currentView() {
     endMs: inspection.thermal?.endMs ?? null,
     recovery,
   })
-  if (!snapshot.value) return rows
-  const extras: [string, string][] = [['Center of view', nav.centerRegion]]
+  if (snapshot.value) context.push(['Center of view', nav.centerRegion])
   if (restoreLabel.value) {
     const route = restoreRoute(
       inspection,
       entriesEnabled.value,
       window.matchMedia(flightToolsQuery).matches,
     )
-    extras.push(['Restorable in this tab', restoreLabel.value + '. ' + route + '.'])
+    context.push(['Restorable in this tab', restoreLabel.value + '. ' + route + '.'])
   }
-  if (inspection.recoveryMode && recovery.notice) extras.push(['Recovery', recovery.notice])
-  if (!inspection.inspecting) {
-    const selected = nav.selected
-    if (selected)
-      extras.push(
-        ['Selected object', selected.name + ' · ' + selected.status],
-        [
-          'Position',
-          selected.azimuthDeg === null
-            ? 'Unavailable'
-            : selected.azimuthDeg.toFixed(1) +
-              '° azimuth · ' +
-              selected.altitudeDeg?.toFixed(1) +
-              '° altitude',
-        ],
-      )
-    if (nav.guides.mode !== 'off' || nav.guides.shower)
-      extras.push(['Sky guides', nav.guides.shower ? 'Shower guide' : nav.guides.mode])
+  if (
+    snapshot.value &&
+    !inspection.inspecting &&
+    (nav.guides.mode !== 'off' || nav.guides.shower)
+  ) {
+    context.push(['Sky guides', nav.guides.shower ? 'Shower guide' : nav.guides.mode])
   }
-  return [...rows, ...extras]
+  const sections = inspection.inspecting
+    ? (reader.value?.readSnapshot() ?? [])
+    : [
+        describeSky({
+          camera: view,
+          center: nav.centerRegion,
+          selected: nav.selected,
+          sky: snapshot.value,
+          optics: optics.value,
+          flights: inspection.flightsEnabled,
+          entries: entriesEnabled.value,
+        }),
+      ]
+  let status = ''
+  if (preparation.value === 'failed')
+    status = 'Sky calculation failed. Time held at the previous sky.'
+  else if (preparation.value === 'waiting') status = 'Preparing the sky. Time held.'
+  else if (!sections.length) status = 'Preparing measurements. Time held.'
+  else if (navigating.value) status = 'Time navigation. Pause to observe meteors.'
+  else if (inspection.inspecting && inspection.current !== 'experiment') {
+    if (inspection.trialStatus === 'failed')
+      status = 'Experiment failed. Readings describe the applied flight.'
+    if (inspection.trialStatus === 'calculating')
+      status = 'Experiment calculating. Readings describe the applied flight.'
+  }
+  return { stamp, status, sections, context }
 }
 
 function showMore() {
@@ -452,9 +483,9 @@ function hideControls() {
   cancelSearch()
   hidden.value = true
 }
-function showHelp() {
+function showHelp(direct = false) {
   cancelSearch()
-  help.value?.show()
+  help.value?.show(direct)
 }
 function showCamera() {
   if (!cameraPanel.value || cameraPanel.value.isOpen()) return
@@ -868,6 +899,9 @@ function handleShortcut(event: KeyboardEvent) {
     case '?':
       showHelp()
       break
+    case 's':
+      showHelp(true)
+      break
     default:
       return
   }
@@ -1014,6 +1048,15 @@ onBeforeUnmount(() => {
           </button>
           <Teleport defer to="#more-display" :disabled="!compact">
             <button
+              v-if="compact"
+              type="button"
+              aria-haspopup="dialog"
+              :aria-keyshortcuts="shortcuts ? 'S' : undefined"
+              @click="showHelp(true)"
+            >
+              <NotebookText aria-hidden="true" />Current view
+            </button>
+            <button
               type="button"
               :class="{ glass: !compact }"
               aria-label="Camera"
@@ -1027,7 +1070,7 @@ onBeforeUnmount(() => {
               :class="{ glass: !compact }"
               :title="shortcut('Help', '?')"
               aria-label="Help"
-              @click="showHelp"
+              @click="showHelp()"
             >
               <QuestionMark /><span v-if="compact">Help</span>
             </button>
@@ -1194,6 +1237,7 @@ onBeforeUnmount(() => {
         </footer>
       </div>
       <RecoveryInspector
+        ref="reader"
         v-if="
           RecoveryInspector && inspection.recoveryMode && inspection.thermal && optics && terrain
         "
@@ -1211,6 +1255,8 @@ onBeforeUnmount(() => {
         @reset="resetStudy"
       />
       <TrainInspector
+        ref="reader"
+        :current-train-sample="currentTrainSample"
         v-else-if="TrainInspector && inspection.trainMode && inspection.trainRecord && optics"
         :inspection="inspection"
         :record="inspection.trainRecord"
@@ -1225,6 +1271,7 @@ onBeforeUnmount(() => {
         @remove="leaveTrain(true)"
       />
       <FlightInspector
+        ref="reader"
         v-else-if="
           FlightInspector &&
           !inStudy &&

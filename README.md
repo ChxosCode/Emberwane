@@ -48,7 +48,7 @@ Open the local address printed by Vite. The app loads its font, shaders and land
 
 ## Help and visitor guides
 
-Open **Help** with the question mark, **More → Help** on a phone or the `?` shortcut. **Using this view** starts with tasks for your current workspace. Expand a topic for instructions. Playback continues if the sky is playing. **Current view** shows a snapshot from when you opened Help. Choose **Refresh** for a new reading. **Keyboard shortcuts** reflects the active view and available models. **How the model works** includes scientific terms and credits.
+Open **Help** with the question mark, **More → Help** on a phone or the `?` shortcut. **Using this view** starts with tasks for your current workspace. Expand a topic for instructions. Playback continues if the sky is playing. Expand **Current view** to capture the sky or open it directly with **More → Current view** on a phone or `S` when the sky has focus. The reading stays fixed while the clock runs. Choose **Refresh** for a new snapshot. **Keyboard shortcuts** reflects the active view and available models. **How the model works** includes scientific terms and credits.
 
 Download the current Markdown guide from **Using this view**, or expand **All guides**. Each file includes the essential instructions and can be read offline in a text editor. The simulator itself still needs its normal resources.
 
@@ -146,7 +146,8 @@ The flight tool strip becomes **Tools** below 1180 px. Choose **Overview** for v
 - In Flight, Train or Recovery, tap the editor heading to fold the panel and reveal the timeline. Tap again to resume editing. In portrait, drag the handle up or down or use the expand button. Short landscape displays have a collapsible side panel.
 - Use **More** for additional navigation, playback speed, replay, looping and time jumps. **Tools** opens the scientific editors. Reselect a folded tool to return to its section, draft and scroll position. Escape folds an expanded editor, then closes the folded panel on a second press. **Back to flight** leaves Train or Recovery.
 - Choose an individual entry or candidate by UTC below the minute chart and select **Inspect**. Use **Chart readings** beside a scientific graph to read the values at the cursor. The table icon opens it on narrow screens.
-- **Help → Using this view → Current view** captures the time, camera and active observation. Select **Refresh** for another snapshot. Playback continues. In **Keyboard shortcuts**, turn off **Single-key shortcuts** for this session if they interfere with assistive software.
+- **Current view** starts with a short explanation followed by the captured time and measurements. In Observation, check the camera direction, shower and selected object. In Flight, compare the selected body at the cursor with the visibility of the whole meteor. Train separates source light from received light and reports mean drift. Recovery describes the selected observer at the target star.
+- **Chart readings** follows the cursor as you step. The focused slider gives the precise time, names, values and units without repeating the interpretation. In **Keyboard shortcuts**, turn off **Single-key shortcuts** for this session if they interfere with assistive software.
 - Pinch on the sky or Flight graph to adjust its zoom. Pinch elsewhere for page magnification. Ctrl or Command plus the mouse wheel is reserved for the browser. With single-key shortcuts enabled, use `+` or `-` on a focused Flight timeline to zoom the graph.
 
 ### Camera and playback
