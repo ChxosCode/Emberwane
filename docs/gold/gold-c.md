@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.3.5 in progress · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.3.5 engineering complete · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -110,10 +110,10 @@ Use applicable [WCAG 2.2 AA criteria](https://www.w3.org/TR/WCAG22/) as the prop
 
 [Gold B.5](gold-b.md#b5-engineering-verification) added **Restore value** for invalid drafts. Verify that someone can hear the field's units, correct an error or restore the applied value and keep their place.
 
-- [ ] Verify complete keyboard journeys with shortcuts disabled and check exposed control names, relationships and status messages.
-- [ ] Verify touch-only correction in Camera, Experiment and settings with a simulated keyboard.
+- [x] Verify complete keyboard journeys with shortcuts disabled and check exposed control names, relationships and status messages.
+- [x] Verify touch-only correction in Camera, Experiment and settings with a simulated keyboard.
 - VoiceOver was skipped for C.3.5 by owner decision. This supersedes the earlier listening assignments. Browser accessibility tree evidence does not verify speech.
-- [ ] Verify zoom and system contrast in a native browser. Correct invalid inputs by touch on a physical phone with its software keyboard visible.
+- [x] Verify production controls and run the development-only scanner on the root and Pages builds. Carry [device checks](accessibility.md#decision-record) into C.4.
 
 ### C.3.1 Accessible controls and scientific semantics
 
@@ -234,7 +234,29 @@ The [verification guide](accessibility.md) separates repeatable browser checks f
 - Scan the full document with the pinned axe-core development tool. Match the name of each Flight peak button to its displayed time. Keep the two observation clocks labeled as quiet timers. Measure unresolved contrast on the three known sky overlays separately.
 - Check names and relationships after loading each scientific workspace. Expose conditions, spectral samples, elemental curves and Train measurements as named groups. Recover from a missing catalog by keyboard in the packaged app.
 
+### C.3.5 verification
+
+Candidate `025cb83` passed `npm run check:release` and the separate `/Emberwane/` build with `npm run check:pages`. Both returned exit 0. [The focused command](accessibility.md#repeat-the-automated-checks) passed 48 development and three production tests. These cases are part of the full totals below.
+
+| Check               | Result                                                                                                                                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering         | Lint, formatting, strict typing, licensing, production build and 1,194 Vitest cases across 170 files passed.                                                                                              |
+| Browser             | 390 development, 38 production, five upgrade and four Pages cases passed. Development logged 18 ResizeObserver notifications, up from 17 in C.3.4. Production logged none. C.4 retains the investigation. |
+| Science and visuals | Both showers, 23 Python tests, material comparisons, numerical, fragmentation, perception and runtime checks passed. The existing 42 stills, 35 sky controls and three clips matched.                     |
+| Root                | 53 files, 8,909,818 bytes, SHA-256 `8ef8b382bacae2fe2b3dbe4833b8be1a981f20e374596a8a27e9b3680179aba7`                                                                                                     |
+| Pages               | 53 files, 8,910,138 bytes, SHA-256 `290494363a0edfd29eabd42c3c17582a24b29ada6e38f53d34013a844a6d0343`                                                                                                     |
+
+- **Input.** On desktop and compact layouts, keyboard-only routes restored the parked observation with shortcuts disabled. In touch emulation a single tap after scrolling restored 110.7338 mg, 349° azimuth and 41.8781° latitude. The Flight cursor stayed at 08:01:27.711 UTC.
+- **Accessible output.** The Chromium 160 tree exposed the selected observer’s signed margin, separate best-path and fixed-field chances, the frozen Train snapshot and its refresh acknowledgement. During a delayed import only the modal’s exit was exposed. Focus returned to Flight when the import completed. VoiceOver was skipped as requested. No speech or conformance claim follows from these results.
+- **Scanner.** Axe-core 4.14.1 reported zero violations across 24 root states and two Pages states. All 15 incomplete findings involved sky label contrast. The [rendered checks](accessibility.md#scanner-results) measured a minimum of 6.14 to 1 over white. The development license inventory includes both scanner notices. The 31-package public notices are unchanged.
+- **Delivery.** The [GitHub check](https://github.com/ChxosCode/Emberwane/actions/runs/50413179168) reproduced the Pages digest and skipped upload and deployment. All 53 hosted files still matched deployment `8669314482` from `49e8c4e`. Both annotated tags were unchanged.
+
+Local reports are in `release-evidence/2026-12-18T23-24-10.156Z-release-ed4d843a/` and `release-evidence/2026-12-18T23-48-00.009Z-pages-69896ea6/`. The initial pre-scanner run was superseded. The next run at `dc11751` caught a [dismissal check](../../e2e/dismissal.spec.ts) that could match the underlying header before the loading dialog closed. The corrected test forces a delayed download and checks each state separately. It passed three times before the complete clean run. Both earlier attempts were interrupted and remain in `release-evidence/2026-12-18T23-06-23.267Z-release-08dba5a9/` and `release-evidence/2026-12-18T23-18-06.406Z-release-424819a0/`.
+
 ## C.4 Responsive layouts and physical devices
+
+- [ ] Check native browser zoom and system contrast using the [device review](accessibility.md#device-follow-up-in-c4). Repeat touch-only input correction in portrait and landscape on a phone with its software keyboard visible.
+- [ ] Investigate the 18 development ResizeObserver notifications and verify the production result independently.
 
 The [compact Flight tests](../../e2e/scientific-clarity.spec.ts) check that camera controls clear the visibility reading in portrait and short landscape. Repeat those checks on hardware with browser controls visible. Reflow secondary facts before shrinking controls. Keep time, stepping, playback and a labeled way back visible.
 
