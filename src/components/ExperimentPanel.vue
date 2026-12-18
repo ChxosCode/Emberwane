@@ -3,6 +3,7 @@ import { draftHint, retentionHint, useFeedback, useProtection } from '../observe
 
 import { decimal } from '../observer/measurements'
 import { quantity, unitName } from '../observer/controlSemantics'
+import { trackEditorFocus } from '../observer/keyboardViewport'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RotateCcw, Repeat } from '@lucide/vue'
 import type { Entry } from '../simulation/arrivals'
@@ -61,14 +62,7 @@ watch(panel, (root, _, onCleanup) => {
     if (target.top < top + inset) drawer.scrollTop += target.top - top - inset
     else if (target.bottom > bottom - inset) drawer.scrollTop += target.bottom - bottom + inset
   }
-  const resize = new ResizeObserver(reveal)
-  resize.observe(root)
-  resize.observe(drawer)
-  root.addEventListener('focusin', reveal)
-  onCleanup(() => {
-    resize.disconnect()
-    root.removeEventListener('focusin', reveal)
-  })
+  onCleanup(trackEditorFocus(root, reveal, drawer))
 })
 
 function setDraft(key: keyof Experiment, editing: boolean) {

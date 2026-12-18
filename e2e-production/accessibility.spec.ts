@@ -1,0 +1,178 @@
+import { allowFault, expect, test, type Page } from '../tools/release/browser'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const group = (page: Page, name: string) => page.getByRole('group', { name, exact: true })
+const namedRoles = new Set([
+  'button',
+  'checkbox',
+  'combobox',
+  'dialog',
+  'DisclosureTriangle',
+  'image',
+  'Canvas',
+  'link',
+  'radio',
+  'searchbox',
+  'slider',
+  'spinbutton',
+  'switch',
+  'textbox',
+])
+
+// Check what the packaged page actually exposes after each lazy import.
+// Scope DOM relationships to the active surface. Ignore stored, hidden
+// templates and controls excluded from navigation by the native modal.
+async function verifySurface(page: Page, state: string) {
+  await test.step(state, async () => {
+    const session = await page.context().newCDPSession(page)
+    const tree = await session.send('Accessibility.getFullAXTree')
+    await session.detach()
+    const controls = tree.nodes.filter((node) => !node.ignored && namedRoles.has(node.role?.value))
+    expect(controls.length, state + ' has no controls').toBeGreaterThan(0)
+    expect(
+      controls.filter((node) => !node.name?.value?.trim()),
+      state + ' has unnamed controls',
+    ).toEqual([])
+
+    const issues = await page.evaluate(() => {
+      const problems: string[] = []
+      const ids = new Set<string>()
+      for (const element of document.querySelectorAll('[id]')) {
+        if (ids.has(element.id)) problems.push('Duplicate id ' + element.id)
+        ids.add(element.id)
+      }
+      const active = document.querySelector('dialog[open]') ?? document.body
+      const references = [
+        'aria-describedby',
+        'aria-labelledby',
+        'aria-controls',
+        'aria-owns',
+        'aria-details',
+        'popovertarget',
+        'for',
+      ]
+      for (const el of active.querySelectorAll(
+        references.map((attr) => '[' + attr + ']').join(','),
+      )) {
+        if (el.closest('[inert]') || !el.checkVisibility() || !el.getClientRects().length) continue
+        for (const attr of references) {
+          const value = el.getAttribute(attr)
+          if (value == null) continue
+          for (const id of value.trim().split(/\s+/))
+            if (!ids.has(id)) problems.push(el.localName + ' ' + attr + ' → ' + id)
+        }
+      }
+      return problems
+    })
+    expect(issues, state + ' label and control relationships').toEqual([])
+  })
+}
+
+test.use({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
+
+test('packaged controls keep names and label references across observation, inspection and studies', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await button(page, 'Pause').click()
+  await verifySurface(page, 'Opening')
+  await button(page, 'Sky map 14 Dec 2026').click()
+  await button(page, 'Sky conditions').click()
+  await expect(group(page, 'Sky conditions')).toBeVisible()
+  await verifySurface(page, 'Sky conditions')
+  await button(page, 'Observation settings').click()
+  await verifySurface(page, 'Observation settings')
+  await button(page, 'Close observation settings').click()
+  await button(page, 'Explore').click()
+  await verifySurface(page, 'Explore')
+  await button(page, 'Inspect a Geminid').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.711 UTC',
+  )
+  await verifySurface(page, 'Flight')
+  for (const tool of [
+    'Overview',
+    'Models',
+    'Edit experiment',
+    'Emission',
+    'Appearance',
+    'Illumination',
+    'After flight',
+  ]) {
+    await button(page, tool).click()
+    await expect(button(page, 'Close panel')).toBeVisible()
+    await verifySurface(page, tool)
+    if (tool === 'Emission') {
+      await expect(group(page, 'Normalized spectral colors')).toBeVisible()
+      await button(page, 'Composition').click()
+      await page.getByLabel('Graph quantity').selectOption('ratios')
+      await expect(group(page, 'Element curves')).toBeVisible()
+      await verifySurface(page, 'Composition and ratio curves')
+    }
+    if (tool !== 'After flight') await button(page, 'Close panel').click()
+  }
+  await button(page, 'Study recovery').click()
+  await expect(button(page, 'Play recovery')).toBeVisible()
+  await verifySurface(page, 'Recovery')
+  await button(page, 'Back to flight').click()
+  await button(page, 'After flight').click()
+  await button(page, 'Simulate persistent train').click()
+  await expect(group(page, 'Train measurements')).toBeVisible()
+  await verifySurface(page, 'Train')
+})
+
+test('compact navigation keeps names and label references when controls move into More', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/?demo')
+  await button(page, 'Pause').click()
+  await verifySurface(page, 'Fictional demo')
+  await button(page, 'More').click()
+  await expect(page.getByRole('dialog', { name: 'More actions' })).toBeVisible()
+  await verifySurface(page, 'More actions')
+  await button(page, 'Current view').click()
+  await expect(page.getByRole('region', { name: 'Current view' })).toContainText('Fictional demo')
+  await verifySurface(page, 'Current view')
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'More')).toBeFocused()
+  await button(page, 'More').click()
+  await button(page, 'Camera').click()
+  const azimuth = page.getByRole('spinbutton', { name: 'Azimuth' })
+  await azimuth.fill('400')
+  await azimuth.press('Tab')
+  await expect(button(page, 'Restore value')).toBeFocused()
+  await verifySurface(page, 'Camera correction')
+  await page.keyboard.press('Enter')
+  await expect(azimuth).toHaveValue('0')
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'More')).toBeFocused()
+})
+
+test('the packaged app can recover the sky using only the keyboard after a catalog failure', async ({
+  page,
+}) => {
+  let blocked = true
+  await page.route('**/assets/catalog-hyg41-*.csv', (route) => {
+    if (!blocked) return route.continue()
+    allowFault(page, route.request().url())
+    return route.fulfill({ status: 404, body: 'Missing file' })
+  })
+  await page.goto('/')
+  const dialog = page.getByRole('dialog', { name: 'Star catalog unavailable' })
+  await expect(dialog.getByRole('alert')).toContainText('Check your connection')
+  await verifySurface(page, 'Missing catalog')
+  const retry = button(page, 'Retry')
+  if (!(await retry.evaluate((el) => el === document.activeElement)))
+    await page.keyboard.press('Tab')
+  await expect(retry).toBeFocused()
+  blocked = false
+  await page.keyboard.press('Enter')
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, 'Pause')).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(button(page, 'Play')).toBeVisible()
+  await verifySurface(page, 'Recovered observation')
+})

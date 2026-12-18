@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { Minus, Plus } from '@lucide/vue'
 import { cameraNudge } from '../observer/cameraControls'
 import { quantity } from '../observer/controlSemantics'
+import { trackEditorFocus } from '../observer/keyboardViewport'
 import { maxFov, type FieldMinimum, type View } from '../observer/view'
 import PanelClose from './PanelClose.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
@@ -39,13 +40,7 @@ watch(controls, (root, _, onCleanup) => {
     else if (target.bottom > bounds.bottom - gap)
       root.scrollTop += target.bottom - bounds.bottom + gap
   }
-  const resize = new ResizeObserver(reveal)
-  resize.observe(root)
-  root.addEventListener('focusin', reveal)
-  onCleanup(() => {
-    resize.disconnect()
-    root.removeEventListener('focusin', reveal)
-  })
+  onCleanup(trackEditorFocus(root, reveal))
 })
 
 // An in-progress camera return can still finish while the clock is held.

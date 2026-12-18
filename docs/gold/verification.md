@@ -15,17 +15,22 @@ The release command starts with Node built-ins, installs dependencies from the l
 
 ## Choose a check
 
-| Command                     | Use                                                                                                                                               |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run check`             | Routine lint, formatting, Vitest, strict TypeScript and production build.                                                                         |
-| `npm run check:integration` | Development Chromium suite on a dedicated server with three workers.                                                                              |
-| `npm run check:science`     | Offline Perseid data and fit, Python tests, focused Vitest cases, both guided reference events and the checked-in material study.                 |
-| `npm run check:assets`      | After building, check distribution files, delivery, guide links, source documents, survey, regenerated landscape previews and shaders.            |
-| `npm run check:visual`      | Capture and compare the 15 desktop scenes and 77 images.                                                                                          |
-| `npm run check:production`  | After building, exercise public journeys, actual guide downloads and resource interruptions on an isolated copy of the current distribution.      |
-| `npm run check:release`     | Verify one committed revision, including the above coverage, the two-version rehearsal, motion clips, timing, memory and computational workloads. |
+| Command                      | Use                                                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`              | Routine lint, formatting, Vitest, strict TypeScript and production build.                                                                         |
+| `npm run test:accessibility` | Repeat the [accessibility checks](accessibility.md). Use the production suite for the packaged app.                                               |
+| `npm run check:integration`  | Development Chromium suite on a dedicated server with three workers.                                                                              |
+| `npm run check:science`      | Offline Perseid data and fit, Python tests, focused Vitest cases, both guided reference events and the checked-in material study.                 |
+| `npm run check:assets`       | After building, check distribution files, delivery, guide links, source documents, survey, regenerated landscape previews and shaders.            |
+| `npm run check:visual`       | Capture and compare the 15 desktop scenes and 77 images.                                                                                          |
+| `npm run check:production`   | After building, exercise public journeys, actual guide downloads and resource interruptions on an isolated copy of the current distribution.      |
+| `npm run check:release`      | Verify one committed revision, including the above coverage, the two-version rehearsal, motion clips, timing, memory and computational workloads. |
 
 Standalone commands help investigate a working directory. For a targeted browser test use `npm run test:e2e -- e2e/sky-resilience.spec.ts`. A filtered run or diagnostic retry cannot qualify a release.
+
+### Accessibility evidence
+
+Keep the [manual review record](accessibility.md#decision-record) with the identified build. The development and production suites cover complementary journeys. In the release evidence directory, check `integration.log` for the keyboard, touch and accessibility tree cases and `production.log` for the packaged app. The corresponding Playwright JSON reports include individual steps. Use the release artifact for the listening pass. A green automated report still leaves manual sign-off open.
 
 ## GitHub Pages testing
 

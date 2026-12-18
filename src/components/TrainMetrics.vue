@@ -7,7 +7,7 @@ defineProps<{ sample: TrainSample }>()
 </script>
 
 <template>
-  <div class="metrics study-data" aria-label="Train measurements">
+  <div class="metrics study-data" role="group" aria-label="Train measurements">
     <div class="kicker study-label">Received light · relative</div>
     <div data-testid="train-flux" class="value study-value ui-number">
       {{ number(sample.flux) }}

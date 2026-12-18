@@ -559,7 +559,7 @@ function key(e: KeyboardEvent) {
         @history="emit('history')"
       />
       <slot />
-      <div v-if="elements" class="metals" aria-label="Element curves">
+      <div v-if="elements" class="metals" role="group" aria-label="Element curves">
         <button
           v-for="key in graphMetals(elements.metric)"
           :key="key"

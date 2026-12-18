@@ -1,3 +1,22 @@
+// Touch browsers can focus a button on mousedown and hit-test the same
+// coordinates again on mouseup. Scrolling to reveal its row in between loses
+// the tap. Keep repositioning for keyboard focus, text edits and resizes.
+export function trackEditorFocus(root: HTMLElement, reveal: () => void, drawer?: HTMLElement) {
+  const onFocus = (event: FocusEvent) => {
+    if (event.target instanceof Element && event.target.matches('button:not(:focus-visible)'))
+      return
+    reveal()
+  }
+  const resize = new ResizeObserver(reveal)
+  resize.observe(root)
+  if (drawer) resize.observe(drawer)
+  root.addEventListener('focusin', onFocus)
+  return () => {
+    resize.disconnect()
+    root.removeEventListener('focusin', onFocus)
+  }
+}
+
 // A zoom or rotation can move focus into a different scroll area. Test both
 // ends against sticky headers and let scroll-padding provide the clearance.
 function revealAfterResize(field: Element) {

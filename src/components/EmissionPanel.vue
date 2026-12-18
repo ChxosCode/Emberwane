@@ -187,6 +187,7 @@ function resetWithFeedback() {
       </div>
       <div
         class="swatches"
+        role="group"
         :class="{ compact: ui.emissionTab !== 'spectrum' }"
         aria-label="Normalized spectral colors"
       >

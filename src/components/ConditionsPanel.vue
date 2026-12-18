@@ -70,7 +70,11 @@ const track = (value: number, min: number, max: number) => ({
 </script>
 
 <template>
-  <div class="conditions" :aria-label="map || staged ? 'Sky conditions' : 'Observing conditions'">
+  <div
+    class="conditions"
+    role="group"
+    :aria-label="map || staged ? 'Sky conditions' : 'Observing conditions'"
+  >
     <LandscapeSelect v-if="!staged && !map" :radiant="optics?.sky.radiant ?? null" />
     <div class="heading">
       <span v-if="staged">At the selected start time</span>

@@ -414,14 +414,15 @@ A new observation starts on a supported model. Unavailable models explain why th
 
 See [candidate verification](docs/gold/verification.md) for clean checkouts, requirements, failure interpretation and the local evidence layout. A release run builds one candidate from a committed revision and leaves the current development server and `dist/` alone.
 
-| Command                     | Purpose                                                                                                                                                                                        |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run check:integration` | Run the complete development browser suite on its own Vite server.                                                                                                                             |
-| `npm run check:science`     | Check offline calibration, the material study and both reference showers.                                                                                                                      |
-| `npm run check:assets`      | Verify the existing distribution, guides, shader probes, survey and panorama previews.                                                                                                         |
-| `npm run check:visual`      | Compare all desktop reference stills and sky controls with pre-Gold.                                                                                                                           |
-| `npm run check:production`  | Exercise public journeys and interrupted resources against an isolated copy of the current build.                                                                                              |
-| `npm run check:release`     | Verify a clean revision, including two-version recovery and performance evidence. Current builds require zero guide defects. Historical reports can still return exit 2 for reviewed blockers. |
+| Command                      | Purpose                                                                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run test:accessibility` | Run [focused keyboard, touch, browser accessibility tree, contrast and reflow checks](docs/gold/accessibility.md).                                                                             |
+| `npm run check:integration`  | Run the complete development browser suite on its own Vite server.                                                                                                                             |
+| `npm run check:science`      | Check offline calibration, the material study and both reference showers.                                                                                                                      |
+| `npm run check:assets`       | Verify the existing distribution, guides, shader probes, survey and panorama previews.                                                                                                         |
+| `npm run check:visual`       | Compare all desktop reference stills and sky controls with pre-Gold.                                                                                                                           |
+| `npm run check:production`   | Exercise public journeys and interrupted resources against an isolated copy of the current build.                                                                                              |
+| `npm run check:release`      | Verify a clean revision, including two-version recovery and performance evidence. Current builds require zero guide defects. Historical reports can still return exit 2 for reviewed blockers. |
 
 The offline Perseid commands use Python 3.9+ and its standard library.
 
