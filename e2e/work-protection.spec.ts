@@ -167,6 +167,25 @@ test.describe('phone experiment protection', () => {
     await button(p, 'Close panel').tap()
     await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
   })
+  test('restored brightness returns when the short-screen notice expires', async ({ page: p }) => {
+    await enter(p)
+    await edit(p, '316')
+    await click(p, 'Close panel', 'Next entry')
+    await openTool(p, 'Edit experiment')
+    await p.setViewportSize({ width: 568, height: 320 })
+    await click(p, 'Restore last experiment')
+    const message = p.getByText('Experiment restored', { exact: true })
+    await expect(message).toBeVisible()
+    await expect(message).toBeHidden()
+    await expect(p.getByTestId('received-mag')).toBeInViewport({ ratio: 1 })
+    await expect(p.getByRole('group', { name: 'Whole flight visibility' })).toBeInViewport({
+      ratio: 1,
+    })
+    await expect(p.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+      'aria-valuetext',
+      '08:01:27.711 UTC',
+    )
+  })
   test('touch can revert invalid setup and seed edits without submitting the form', async ({
     page: p,
   }) => {

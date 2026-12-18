@@ -155,10 +155,13 @@ test('scientific controls and measured timelines fit at compact boundaries', asy
     await insideViewport(
       p.locator('.ui-study .ui-deck, .study-transport, .ui-study .ui-deck button'),
     )
-    await expect(p.locator('.study-heading .ui-heading')).toHaveCSS(
-      'font-size',
-      w <= 760 || h <= 600 ? '16px' : '18px',
-    )
+    const compact = w <= 760 || h <= 600
+    const header = p.locator(compact ? '.observer-panel .editor-handle' : '.study-heading')
+    const title = header.locator(compact ? '.handle-grip' : '.ui-heading')
+    await expect(title).toHaveCSS('font-size', compact ? '16px' : '18px')
+    await expect(header.getByRole('group', { name: 'Observer comparison' })).toBeVisible()
+    await insideViewport(header.locator('button'))
+    await expect(button(p, 'Observer A')).toHaveCount(1)
   }
   await p.keyboard.press('o')
   await button(p, 'After flight').click()

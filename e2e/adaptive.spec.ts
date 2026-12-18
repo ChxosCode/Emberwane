@@ -127,6 +127,83 @@ test('touch grip snaps without scrubbing and persists size for each workspace', 
   await expect(button(p, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(p, 'HIP 104756')).toHaveAttribute('aria-pressed', 'true')
 })
+test('the Train rail shows both signed wind inputs and preserves its model context', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 844, height: 390 })
+  await enter(p, 'Follow a persistent train')
+  await click(p, 'Train settings')
+  const header = p.locator('.train-panel .editor-handle')
+  await expect(header).toContainText('Thermal · Geminids')
+  const panel = p.getByRole('region', { name: 'Atmospheric experiment' })
+  await expect(panel).toContainText('Synthetic winds')
+  await expect(panel).toContainText('relative source light')
+  await expect(panel).toContainText('received light at your site')
+  await expect(panel).toContainText('Reloading clears edits')
+  for (const [direction, value] of [
+    ['East', '-15'],
+    ['North', '12'],
+  ] as const) {
+    const input = p.getByLabel(direction + ' wind at 95 km')
+    await expect(input).toHaveValue(value)
+    await hit(input)
+    expect((await box(input)).height).toBeGreaterThanOrEqual(40)
+  }
+  expect(await panel.evaluate((el) => el.scrollTop)).toBe(0)
+  await click(p, 'Observing conditions')
+  await expect(header).not.toContainText('Thermal')
+  await click(p, 'Close train panel')
+  await expect(header).toContainText('Thermal · Geminids')
+  await expect(button(p, 'Wind')).toHaveAttribute('aria-pressed', 'true')
+})
+test('the compact observer switch is independent of the grip and leaves all gaze actions visible', async ({
+  page: p,
+}) => {
+  await enter(p)
+  await openTool(p, 'After flight')
+  await click(p, 'Study recovery', 'More', '+5s', 'Observer settings')
+  const header = p.locator('.observer-panel .editor-handle')
+  const pair = header.getByRole('group', { name: 'Observer comparison' })
+  await expect(pair).toBeVisible()
+  await expect(p.getByRole('group', { name: 'Observer response' })).toBeVisible()
+  await expect(button(p, 'Gaze')).toHaveCSS('border-bottom-color', 'rgb(137, 235, 220)')
+  for (const name of [
+    'Observer A',
+    'Observer B',
+    'Face meteor',
+    'Look away',
+    'Use camera direction',
+    'Center gaze',
+  ]) {
+    await hit(button(p, name))
+  }
+  await button(p, 'Observer B').tap()
+  await expect(button(p, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(p, 'Collapse Observer settings')).toHaveAttribute('aria-expanded', 'true')
+  await expect(button(p, 'Reference')).toHaveAttribute('aria-pressed', 'true')
+  await button(p, 'Observer B').focus()
+  for (const [width, height] of [
+    [768, 1024],
+    [320, 568],
+    [390, 844],
+  ] as const) {
+    await p.setViewportSize({ width, height })
+    await expect(pair).toHaveCount(width <= 760 ? 1 : 0)
+    await expect(button(p, 'Observer B')).toBeFocused()
+    await expect(button(p, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
+    await hit(button(p, 'Gaze'))
+  }
+  await click(p, 'Stars', 'HIP 104756', 'Collapse Observer settings')
+  await expect(pair).toHaveCount(0)
+  await expect(header).toContainText('Observer B')
+  await expect(button(p, 'Reopen Observer settings')).toHaveAccessibleDescription('Observer B')
+  await click(p, 'Reopen Observer settings', 'Observing conditions')
+  await expect(pair).toHaveCount(0)
+  await click(p, 'Close observer panel')
+  await expect(button(p, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(p, 'HIP 104756')).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.getByTestId('recovery-age')).toHaveText('+5.000 s')
+})
 test('train and conditions editors leave playback reachable on short and magnified displays', async ({
   page: p,
 }) => {

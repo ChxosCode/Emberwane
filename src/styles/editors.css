@@ -47,8 +47,7 @@
 .compact-inspector .drawer-head > #flight-drawer-title {
   display: none;
 }
-.compact-inspector .drawer-head:has(.color-mode),
-.compact-inspector .study-panel .study-heading {
+.compact-inspector .drawer-head:has(.color-mode) {
   position: static;
   justify-content: space-between;
   padding-block: var(--space-1);
@@ -70,7 +69,7 @@
   z-index: 6;
   border-bottom: 1px solid var(--line);
 }
-.editor-handle button {
+.editor-handle > button {
   min-width: var(--target);
   min-height: var(--target);
   background: transparent;
@@ -95,6 +94,7 @@
 }
 .editor-handle .handle-grip::before {
   position: absolute;
+  pointer-events: none;
   top: 4px;
   left: 50%;
   width: 34px;
@@ -390,7 +390,7 @@
   }
 }
 @media (max-height: 380px) and (orientation: landscape) {
-  .hud .compact-inspector .upper .facts dl {
+  .hud .compact-inspector .upper .facts:not([data-readout='magnitude']) dl {
     display: none;
   }
 }

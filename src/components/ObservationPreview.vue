@@ -250,6 +250,18 @@ b {
     flex-wrap: wrap;
   }
 }
+@container settings (min-width: 700px) and (min-height: 280px) {
+  .apply {
+    width: 195px;
+    max-width: none;
+  }
+  .start {
+    column-gap: var(--space-3);
+  }
+  .headline strong {
+    font-size: var(--size-body);
+  }
+}
 @container settings ((max-height: 540px) and (max-width: 380px)) or (max-height: 240px) {
   .toggle {
     width: var(--target);

@@ -14,6 +14,8 @@ const props = defineProps<{
   closeLabel: string
   size: SheetSize
   rail: boolean
+  desktop?: boolean
+  gripTitle?: string
 }>()
 const emit = defineEmits<{ resize: [size: SheetSize | 'reopen']; close: [] }>()
 let start: number | null = null
@@ -37,11 +39,14 @@ function toggle(e: MouseEvent) {
 }
 </script>
 <template>
-  <div class="editor-handle">
+  <div :class="{ 'editor-handle': !desktop }">
+    <slot v-if="desktop" name="heading" />
     <button
+      v-else
       data-resize-editor
       class="handle-grip"
       :aria-label="(size === 'collapsed' ? 'Reopen ' : 'Collapse ') + title"
+      :aria-description="size === 'collapsed' && gripTitle !== title ? gripTitle : undefined"
       :aria-expanded="size !== 'collapsed'"
       @pointerdown="down"
       @pointercancel="start = null"
@@ -59,10 +64,12 @@ function toggle(e: MouseEvent) {
               : ChevronDown
         "
       />
-      <span>{{ title }}</span>
+      <span>{{ gripTitle ?? title }}</span>
     </button>
+    <!-- Sibling controls retain focus across breakpoints and never start a drag. -->
+    <slot v-if="desktop || size !== 'collapsed'" name="context" />
     <button
-      v-if="!rail && size !== 'collapsed'"
+      v-if="!desktop && !rail && size !== 'collapsed'"
       data-resize-editor
       class="ui-icon"
       :aria-label="size === 'expanded' ? 'Use half-height editor' : 'Expand editor'"

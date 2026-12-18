@@ -303,6 +303,8 @@ function describe(card: Card, peak = false) {
   }
   .model .at {
     min-width: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 var(--radius-control) var(--radius-control);
     font-size: var(--size-note);
     line-height: 1.1;
     gap: 0;

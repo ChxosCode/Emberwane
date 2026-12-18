@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { retentionHint, useFeedback, useProtection } from '../observer/workProtection'
+import {
+  compactRetentionHint,
+  retentionHint,
+  useFeedback,
+  useProtection,
+} from '../observer/workProtection'
 
 import { decimal, standalone } from '../observer/measurements'
 import { chanceLabel } from '../observer/flightVisibility'
 import { computed, ref, useId, watch } from 'vue'
-import { Copy, Crosshair, Eye, RotateCcw, LocateFixed, Orbit } from '@lucide/vue'
+import { Copy, Crosshair, RotateCcw, LocateFixed, Orbit } from '@lucide/vue'
 import type { Horizontal } from '../astronomy/frames'
 import type { View } from '../observer/view'
 import { viewDirection } from '../observer/flashPlot'
@@ -13,7 +18,6 @@ import {
   oppositeDirection,
   suggestedStars,
   type Recovery,
-  type RecoverySlot,
   type RecoveryTab,
 } from '../observer/useRecovery'
 import { ageLabel, eyeValue, signed, targetCrossing } from '../observer/recoveryPlot'
@@ -26,8 +30,9 @@ const props = defineProps<{
   study: Recovery
   view: View
   terrain: Terrain
+  compact: boolean
 }>()
-const emit = defineEmits<{ switch: [slot: RecoverySlot]; seek: [ms: number]; reset: [] }>()
+const emit = defineEmits<{ seek: [ms: number]; reset: [] }>()
 const s = props.study
 const settings = computed(() => s.requested)
 const history = computed(() => s.history!)
@@ -78,7 +83,6 @@ function resetStudy() {
     },
   )
 }
-const slots = ['A', 'B'] as const
 const parameters = [
   ['initialMag', 'Initial loss', 0, 5, 0.05, ' mag', 1],
   ['strength', 'Response', 0, 3, 0.05, '×', 1],
@@ -156,23 +160,13 @@ function resetWithFeedback() {
 </script>
 <template>
   <div class="eye-controls">
-    <div class="slots study-heading">
-      <strong class="ui-heading"><Eye />Observer</strong>
-      <div class="pair ui-segments" role="group" aria-label="Observer comparison">
-        <button
-          v-for="key in slots"
-          :key="key"
-          :aria-label="'Observer ' + key"
-          :aria-pressed="s.slot === key"
-          @click="emit('switch', key)"
-        >
-          {{ key }}
-        </button>
-      </div>
-      <slot />
-    </div>
-    <p>{{ retentionHint }}</p>
-    <div class="modes ui-segments" role="group" aria-label="Observer mode">
+    <p>{{ compact ? compactRetentionHint : retentionHint }}</p>
+    <strong v-if="compact" class="response-title">Observer response</strong>
+    <div
+      class="modes ui-segments"
+      role="group"
+      :aria-label="compact ? 'Observer response' : 'Observer mode'"
+    >
       <button
         v-for="(title, key) in modes"
         :key="key"
@@ -515,7 +509,6 @@ function resetWithFeedback() {
   gap: var(--space-2);
   color: var(--secondary);
 }
-.slots strong,
 .heading,
 .check {
   display: flex;
@@ -525,22 +518,13 @@ function resetWithFeedback() {
 .heading {
   justify-content: space-between;
 }
-.slots strong,
 .slider b {
   color: var(--mint);
-}
-.slots svg {
-  width: 18px;
-  height: 18px;
 }
 .heading strong {
   font-size: var(--size-section);
   font-weight: 500;
   color: var(--text);
-}
-.slots .pair {
-  width: 96px;
-  margin-left: var(--space-2);
 }
 .group button {
   flex: 1;
@@ -606,23 +590,52 @@ p[role='status'] {
     padding-inline: 3px;
     font-size: var(--size-note);
   }
-  .row,
-  .pair {
+  .row {
     gap: var(--space-1);
   }
   .slider {
     grid-template-columns: 94px minmax(0, 1fr) 62px;
   }
 }
+.compact-inspector .eye-controls {
+  gap: 6px;
+}
+.response-title {
+  font-size: var(--size-body);
+  font-weight: 550;
+  margin-top: var(--space-1);
+}
+.compact-inspector .tabs {
+  margin-block: var(--space-1);
+  padding: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+.compact-inspector .tabs button {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+}
+.compact-inspector .tabs button[aria-pressed='true'] {
+  border-color: var(--mint);
+  background: transparent;
+}
 @media (pointer: coarse) and (min-height: 601px) {
   .ui-segments button {
     min-height: var(--control-height);
   }
 }
-@media (max-height: 540px) {
-  .eye-controls {
+@media (max-height: 540px), (max-width: 365px) {
+  .compact-inspector .eye-controls {
     gap: var(--space-1);
   }
+  .compact-inspector .tabs,
+  .response-title {
+    margin-block: 0;
+  }
+}
+@media (max-height: 540px) {
   .heading button,
   .group button {
     min-height: calc(var(--control-height) - var(--space-1));

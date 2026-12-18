@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue'
 import { ChevronRight, Telescope } from '@lucide/vue'
 import { useLandscape } from '../observer/useLandscape'
 import { showerContext, useShower } from '../observer/shower'
@@ -37,6 +37,8 @@ const emit = defineEmits<{
 }>()
 const dialog = useTemplateRef('dialog')
 const fields = useTemplateRef('fields')
+const start = useTemplateRef('start')
+const showScrollHint = shallowRef(false)
 const footer = useTemplateRef('footer')
 const locationEditor = useTemplateRef('locationEditor')
 const flightToggle = useTemplateRef('flightToggle')
@@ -51,6 +53,20 @@ const draft = shallowRef<SetupDraft>()
 const active = useShower()
 const shower = computed(() => draft.value?.current.shower ?? active.value)
 provide(showerContext, shower)
+
+// The wide layout can fill the entire scroll window with the starting
+// conditions. Retire its cue when the visitor reaches the lower sections.
+watch([fields, start], ([root, group], _, cleanup) => {
+  if (!root || !group) return
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      showScrollHint.value = !!entry?.isIntersecting && root.scrollHeight > root.clientHeight
+    },
+    { root },
+  )
+  observer.observe(group)
+  cleanup(() => observer.disconnect())
+})
 
 const preview = computed(() => (draft.value ? previewSetup(draft.value) : null))
 const guide = computed(() => shower.value.guide)
@@ -162,6 +178,9 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
       <div class="title-row">
         <PanelClose class="close" label="Close observation settings" @click="dismiss" />
         <h2 id="map-title"><Telescope :size="23" />Observation settings</h2>
+        <small v-if="showScrollHint && !activating" class="scroll-hint"
+          >Scroll for meteor activity and display</small
+        >
       </div>
       <div
         v-if="draft"
@@ -170,103 +189,110 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
         :inert="activating"
         @focusin="footer?.collapse()"
       >
-        <label class="picker">
-          Meteor shower
-          <select
-            class="ui-field"
-            ref="selector"
-            aria-label="Meteor shower"
-            aria-describedby="season"
-            :value="shower.id"
-            @change="choose"
-          >
-            <option
-              v-for="choice in draft.choices"
-              :key="choice.shower.id"
-              :value="choice.shower.id"
+        <div ref="start" class="start-settings">
+          <div>
+            <label class="picker">
+              Meteor shower
+              <select
+                class="ui-field"
+                ref="selector"
+                aria-label="Meteor shower"
+                aria-describedby="season"
+                :value="shower.id"
+                @change="choose"
+              >
+                <option
+                  v-for="choice in draft.choices"
+                  :key="choice.shower.id"
+                  :value="choice.shower.id"
+                >
+                  {{ choice.shower.name }}
+                </option>
+              </select>
+            </label>
+            <details class="about">
+              <summary aria-label="About this shower">
+                <span>{{ shower.parentBody ?? shower.source.label }}</span>
+                <span>About this shower <ChevronRight :size="15" /></span>
+              </summary>
+              <dl class="ui-readings">
+                <template v-if="shower.parentBody"
+                  ><dt>Parent body</dt>
+                  <dd>{{ shower.parentBody }}</dd></template
+                >
+                <dt>{{ shower.classification === 'annual' ? 'IAU code' : 'Code' }}</dt>
+                <dd>{{ shower.id }}</dd>
+                <template v-if="shower.nominalZhr !== undefined"
+                  ><dt>Nominal peak ZHR</dt>
+                  <dd>{{ shower.nominalZhr }}</dd></template
+                >
+                <template v-if="guide.speedKmS"
+                  ><dt>Typical speed</dt>
+                  <dd>{{ guide.speedKmS }} km/s</dd></template
+                >
+                <dt>Radiant region</dt>
+                <dd>{{ guide.radiantRegion ?? guide.constellation }}</dd>
+                <template v-for="model in models" :key="model"
+                  ><dt>{{ modelLabels[model] }}</dt>
+                  <dd class="confidence">{{ confidence(model) }}</dd></template
+                >
+              </dl>
+              <p v-if="shower.nominalZhr">
+                Activity compares the incoming stream with its modeled peak. ZHR is the hourly rate
+                under ideal conditions with the radiant overhead. Local sightings depend on the sky
+                and observer.
+              </p>
+            </details>
+            <p class="season" id="season">
+              <template v-if="guide.seasonLabel"
+                >{{ guide.seasonLabel }}
+                <span>Typical peak {{ guide.peakDatesLabel }}</span></template
+              >
+              <template v-else>{{
+                shower.classification === 'synthetic' ? 'Synthetic shower' : 'Annual shower'
+              }}</template>
+            </p>
+            <div class="shortcut" :class="{ inactive: preview?.assessment.season === 'inactive' }">
+              <button
+                type="button"
+                class="ui-button"
+                aria-label="Use peak date"
+                aria-describedby="peak-help"
+                :disabled="!peakDate"
+                @click="usePeakDate"
+              >
+                Use peak date
+              </button>
+              <small id="peak-help">
+                <template v-if="peakDate">
+                  <b v-if="preview?.assessment.season === 'inactive'">Out of season · </b>
+                  <strong>Peak {{ setupDate(Date.parse(peakDate)) }}</strong>
+                  <span>Keeps your UTC time and location.</span>
+                </template>
+                <template v-else
+                  >Choose a valid date from 1900 through 2100 to find the peak.</template
+                >
+              </small>
+            </div>
+          </div>
+          <ObservationFields ref="locationEditor" :location="draft.location" />
+          <div class="shortcut" v-if="guide.chicagoUtcMs !== undefined">
+            <button
+              class="ui-button"
+              type="button"
+              aria-describedby="chicago-help"
+              @click="useChicago"
             >
-              {{ choice.shower.name }}
-            </option>
-          </select>
-        </label>
-        <details class="about">
-          <summary aria-label="About this shower">
-            <span>{{ shower.parentBody ?? shower.source.label }}</span>
-            <span>About this shower <ChevronRight :size="15" /></span>
-          </summary>
-          <dl class="ui-readings">
-            <template v-if="shower.parentBody"
-              ><dt>Parent body</dt>
-              <dd>{{ shower.parentBody }}</dd></template
-            >
-            <dt>{{ shower.classification === 'annual' ? 'IAU code' : 'Code' }}</dt>
-            <dd>{{ shower.id }}</dd>
-            <template v-if="shower.nominalZhr !== undefined"
-              ><dt>Nominal peak ZHR</dt>
-              <dd>{{ shower.nominalZhr }}</dd></template
-            >
-            <template v-if="guide.speedKmS"
-              ><dt>Typical speed</dt>
-              <dd>{{ guide.speedKmS }} km/s</dd></template
-            >
-            <dt>Radiant region</dt>
-            <dd>{{ guide.radiantRegion ?? guide.constellation }}</dd>
-            <template v-for="model in models" :key="model"
-              ><dt>{{ modelLabels[model] }}</dt>
-              <dd class="confidence">{{ confidence(model) }}</dd></template
-            >
-          </dl>
-          <p v-if="shower.nominalZhr">
-            Activity compares the incoming stream with its modeled peak. ZHR is the hourly rate
-            under ideal conditions with the radiant overhead. Local sightings depend on the sky and
-            observer.
-          </p>
-        </details>
-        <p class="season" id="season">
-          <template v-if="guide.seasonLabel"
-            >{{ guide.seasonLabel }} <span>Typical peak {{ guide.peakDatesLabel }}</span></template
-          >
-          <template v-else>{{
-            shower.classification === 'synthetic' ? 'Synthetic shower' : 'Annual shower'
-          }}</template>
-        </p>
-        <div class="shortcut" :class="{ inactive: preview?.assessment.season === 'inactive' }">
-          <button
-            type="button"
-            class="ui-button"
-            aria-label="Use peak date"
-            aria-describedby="peak-help"
-            :disabled="!peakDate"
-            @click="usePeakDate"
-          >
-            Use peak date
-          </button>
-          <small id="peak-help">
-            <template v-if="peakDate">
-              <b v-if="preview?.assessment.season === 'inactive'">Out of season · </b>
-              <strong>Peak {{ setupDate(Date.parse(peakDate)) }}</strong>
-              <span>Keeps your UTC time and location.</span>
-            </template>
-            <template v-else>Choose a valid date from 1900 through 2100 to find the peak.</template>
-          </small>
-        </div>
-        <ObservationFields ref="locationEditor" :location="draft.location" />
-        <div class="shortcut" v-if="guide.chicagoUtcMs !== undefined">
-          <button
-            class="ui-button"
-            type="button"
-            aria-describedby="chicago-help"
-            @click="useChicago"
-          >
-            Use Chicago preset
-          </button>
-          <small id="chicago-help">
-            <strong
-              >{{ setupDate(guide.chicagoUtcMs) }} ·
-              {{ new Date(guide.chicagoUtcMs).toISOString().slice(11, 16) }} UTC</strong
-            >
-            <span>Replaces location, date and time.</span>
-          </small>
+              Use Chicago preset
+            </button>
+            <small id="chicago-help">
+              <strong
+                >{{ setupDate(guide.chicagoUtcMs) }} ·
+                {{ new Date(guide.chicagoUtcMs).toISOString().slice(11, 16) }} UTC</strong
+              >
+              <span>Replaces location, date and time.</span>
+            </small>
+          </div>
         </div>
         <h3 class="section-heading">Meteor activity</h3>
         <label class="entries">
@@ -393,6 +419,7 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
 
 <style scoped>
 dialog {
+  --dialog-width: 496px;
   --dialog-height: min(
     94dvh,
     var(--available-height, 100dvh) - max(8px, env(safe-area-inset-top)) -
@@ -400,7 +427,11 @@ dialog {
   );
   inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   inset-block: env(safe-area-inset-top) max(var(--keyboard-inset, 0px), env(safe-area-inset-bottom));
-  width: min(496px, 94vw, 100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);
+  width: min(
+    var(--dialog-width),
+    94vw,
+    100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px
+  );
   height: var(--dialog-height);
   max-height: none;
   container: settings / size;
@@ -414,6 +445,9 @@ form {
 }
 .title-row {
   padding: var(--inset) var(--inset) var(--space-3);
+}
+.scroll-hint {
+  display: none;
 }
 .settings-body {
   min-width: 0;
@@ -655,6 +689,49 @@ details[open] summary {
   }
   .settings-body {
     scroll-padding-block: var(--space-1);
+  }
+}
+@media (orientation: landscape) and (min-width: 760px) and (max-height: 540px) {
+  dialog {
+    --dialog-width: 792px;
+  }
+}
+/* The container includes the safe area and keyboard deductions. Keep the
+   same inputs and tab order as the single column when the device rotates. */
+@container settings (min-width: 700px) and (min-height: 280px) {
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline-end: calc(var(--inset) + var(--target));
+  }
+  .scroll-hint {
+    display: block;
+    color: var(--secondary);
+  }
+  .start-settings {
+    display: grid;
+    grid-template-columns: 292px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--space-4);
+    padding-block: var(--space-1) 18px;
+  }
+  .start-settings > .shortcut {
+    align-self: start;
+  }
+  .picker select {
+    width: 152px;
+  }
+  .season {
+    margin-top: 6px;
+  }
+  .shortcut {
+    grid-template-columns: 124px minmax(0, 1fr);
+    gap: 10px;
+    margin: 14px 0 0;
+  }
+  .section-heading {
+    padding-top: var(--space-4);
   }
 }
 </style>

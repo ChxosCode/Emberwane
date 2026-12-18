@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { significant } from '../observer/measurements'
 import ValidatedNumber from './ValidatedNumber.vue'
-import { retentionHint, useFeedback } from '../observer/workProtection'
+import { compactRetentionHint, retentionHint, useFeedback } from '../observer/workProtection'
 import { computed, ref, watch } from 'vue'
 import { ArrowUp, RotateCcw } from '@lucide/vue'
 import {
@@ -14,7 +14,7 @@ import {
 } from '../simulation/trains'
 import { elements, sumInventory } from '../simulation/composition'
 import type { FlightInspection } from '../observer/useFlightInspection'
-const props = defineProps<{ inspection: FlightInspection; record: TrainRecord }>()
+const props = defineProps<{ inspection: FlightInspection; record: TrainRecord; compact: boolean }>()
 const ui = props.inspection
 const s = computed(() => ui.trainSettings)
 const windNames = { still: 'Still', east: 'East', shear: 'Shear' }
@@ -87,7 +87,7 @@ function angle(v: WindVector) {
 </script>
 <template>
   <div class="controls">
-    <p v-if="ui.trainTab !== 'measure'">{{ retentionHint }}</p>
+    <p class="retention">{{ compact ? compactRetentionHint : retentionHint }}</p>
     <template v-if="ui.trainTab === 'formation'">
       <div class="label">
         Vapor by altitude <span>{{ format(sumInventory(record.depositedMg)) }} mg total</span>
@@ -207,6 +207,18 @@ function angle(v: WindVector) {
 <style scoped>
 .controls {
   color: var(--secondary);
+}
+.compact-inspector .retention {
+  margin: 6px 0 var(--space-2);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.33;
+}
+.compact-inspector .retention + .label {
+  margin-block: 0 var(--space-1);
+}
+.compact-inspector .winds {
+  margin-top: 6px;
 }
 .label,
 .control-foot,

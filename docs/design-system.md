@@ -66,6 +66,12 @@ Use the shared [editor handle](../src/components/EditorHandle.vue) and [adaptive
 
 Use one measured preview for the camera and overlays. Check framing, cursor alignment, scrubbing and hit targets after resizing or opening a drawer. Verify that a partially edited number survives rotation and folding without starting a calculation. Check the pinned actions, validation hints and focused controls with the software keyboard open.
 
+The [Flight readout](../src/observer/useFlightReadout.ts) can use a horizontal strip below the track in portrait. Check both projected endpoints, the peak label, the actual text width and the camera row. Keep at least 8 px of vertical clearance. Use the side arrangement for clipped trajectories or crowded states. The overlay must never resize the camera preview. On short landscape screens, allow just the signed received magnitude above the whole-flight reference result when both fit.
+
+Compact Experiment editors distinguish the marker's peak from the cursor time. Keep an invalid number, its permitted range, the applied value and **Restore value** between the sticky edges. If the keyboard leaves too little room, let the status scroll and prioritize the focused control.
+
+In wide, short Observation settings, place shower shortcuts beside the five time and location fields. Keep a single scrolling form with the preview pinned. In compact study headers, use the context slot for Train model information or the observer switch. Keep independent actions outside the drag handle and retain their focus on resize.
+
 At 1280 × 720 the two map panels share the edges with the bearing and zoom controls. Use the shorter 34 px field height and 13 px labels in these panels. Keep **Inspect flight** fully visible with the default Thermal settings. Check that an entry marker just above the Geminids heading still receives clicks. On narrow screens the drawers have an opaque backing to keep covered controls from showing through.
 
 The [design system checks](../e2e/design-system.spec.ts) exercise keyboard focus on transparent selects, draft errors, reduced motion and the space available for transport controls at 15 viewport sizes. The [observer checks](../e2e/observer.spec.ts) cover entry marker selection, the original observing position and deterministic replay.

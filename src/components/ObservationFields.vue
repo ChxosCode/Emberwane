@@ -116,8 +116,10 @@ defineExpose({ resetDraft })
 
 <template>
   <section>
-    <h3>Location &amp; time</h3>
-    <small :id="id + '-utc'">All dates and times are UTC.</small>
+    <div class="location-heading">
+      <h3>Location &amp; time</h3>
+      <small :id="id + '-utc'">All dates and times are UTC.</small>
+    </div>
     <div class="fields">
       <div v-for="field in rows" :key="field.key" class="field">
         <label :for="id + field.key">{{ field.label }}</label>
@@ -212,6 +214,43 @@ small {
   }
   input[type='number'] {
     font-size: 16px;
+  }
+}
+@container settings (min-width: 700px) and (min-height: 280px) {
+  section {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    border-top: 0;
+    border-inline-start: 1px solid var(--line);
+    margin: 0;
+    padding: 0;
+    padding-inline-start: var(--space-5);
+  }
+  .location-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .fields {
+    column-gap: var(--space-3);
+  }
+  .field {
+    gap: var(--space-1);
+  }
+  input {
+    height: var(--target);
+  }
+}
+/* The software keyboard can leave only one field's height in view. Use
+   the single-column fallback's spare width to keep its label visible. */
+@container settings (min-width: 700px) and (height < 280px) {
+  .field {
+    grid-template-columns: 108px minmax(0, 1fr);
+    align-items: center;
+  }
+  .field :is(small, button) {
+    grid-column: 1 / -1;
   }
 }
 </style>

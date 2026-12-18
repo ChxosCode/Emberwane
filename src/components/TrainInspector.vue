@@ -2,7 +2,6 @@
 import EditorHandle from './EditorHandle.vue'
 import { useInspectorLayout } from '../observer/useInspectorLayout'
 import { useShortcutTitle } from '../observer/shortcuts'
-import PanelClose from './PanelClose.vue'
 import { enhancementDetail } from '../observer/measurements'
 import { usePanelFocus } from '../observer/usePanelFocus'
 import { ref, computed, useTemplateRef, watch, onMounted } from 'vue'
@@ -34,6 +33,7 @@ const playing = defineModel<boolean>('playing', { required: true })
 const rate = defineModel<number>('rate', { required: true })
 const conditions = defineModel<Conditions>('conditions', { required: true })
 const ui = props.inspection
+const model = computed(() => (ui.current === 'experiment' ? 'Experiment' : 'Thermal'))
 const tabs: Record<TrainTab, string> = {
   atmosphere: 'Wind',
   formation: 'Deposits',
@@ -108,19 +108,20 @@ function choose(e: Event) {
         aria-label="Atmospheric experiment"
       >
         <EditorHandle
-          v-if="compact"
+          :desktop="!compact"
+          :class="{ 'study-heading ui-heading': !compact }"
           :title="inConditions ? 'Observing conditions' : 'Train settings'"
           close-label="Close train panel"
           :size="size"
           :rail="rail"
           @resize="resize"
           @close="close"
-        />
-        <div class="heading study-heading ui-heading">
-          <Wind /> {{ ui.current === 'experiment' ? 'Experiment' : 'Thermal' }} ·
-          {{ ui.shower.name }}
-          <PanelClose v-if="!compact" label="Close train panel" @click="close" />
-        </div>
+        >
+          <template #heading><Wind /> {{ model }} · {{ ui.shower.name }}</template>
+          <template v-if="compact && !inConditions" #context>
+            <span class="train-context">{{ model }} · {{ ui.shower.name }}</span>
+          </template>
+        </EditorHandle>
         <ConditionsPanel
           v-if="inConditions"
           v-model="conditions"
@@ -140,7 +141,11 @@ function choose(e: Event) {
             </button>
           </div>
           <p v-if="record.partial" class="warning">Partial flight · Solution limit reached</p>
-          <p class="meta">
+          <p v-if="compact" class="meta">
+            Illustrative train · Synthetic winds. Chart shows relative source light. Data shows
+            received light at your site.
+          </p>
+          <p v-else class="meta">
             Illustrative train · Synthetic winds. The timeline shows relative source light. Data
             includes distance, atmospheric extinction and terrain.
           </p>
@@ -152,7 +157,7 @@ function choose(e: Event) {
               {{ (record.energyJ / 1000).toPrecision(4) }} kJ dissipated
             </p>
           </div>
-          <TrainControls v-else :inspection="ui" :record="record">
+          <TrainControls v-else :inspection="ui" :record="record" :compact="compact">
             <button class="ui-danger" @click="emit('remove')">End experiment</button>
           </TrainControls>
         </template>
@@ -237,8 +242,25 @@ function choose(e: Event) {
   </div>
 </template>
 <style scoped>
-.heading > svg {
+.study-heading > svg {
   width: 18px;
+}
+.train-panel :deep(.handle-grip:has(+ .train-context)) {
+  flex-basis: auto;
+  flex-shrink: 0;
+}
+.train-context {
+  color: var(--secondary);
+  font-size: var(--size-note);
+  text-align: right;
+  text-wrap: balance;
+}
+.compact-inspector .meta {
+  line-height: 1.33;
+  margin-block: 6px;
+}
+.compact-inspector .tabs {
+  margin-bottom: 6px;
 }
 .tabs {
   margin-bottom: var(--space-3);

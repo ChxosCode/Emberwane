@@ -4,6 +4,15 @@ const button = (p: Page, name: string) => p.getByRole('button', { name, exact: t
 const field = (p: Page, name: string) =>
   p.getByLabel(name, { exact: true }).filter({ visible: true })
 
+// Emulate a keyboard that shrinks the visual viewport without resizing the page.
+async function raiseKeyboard(p: Page) {
+  await p.evaluate(() => {
+    const viewport = window.visualViewport!
+    Object.defineProperty(viewport, 'height', { value: 174 })
+    viewport.dispatchEvent(new Event('resize'))
+  })
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await button(page, 'Pause').click()
@@ -145,6 +154,96 @@ test('individual local crossings are keyboard accessible and survive switching m
   await expect(picker).toHaveValue('')
 })
 
+test.describe('landscape observation settings', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true })
+
+  test('the initial form fits the site, time and shortcuts alongside each other', async ({
+    page: p,
+  }) => {
+    await button(p, 'Close observation settings').tap()
+    await button(p, 'Observation settings').tap()
+    const dialog = p.getByRole('dialog', { name: 'Observation settings', exact: true })
+    const shower = field(p, 'Meteor shower')
+    const date = field(p, 'Start date (UTC)')
+    const preset = button(p, 'Use Chicago preset')
+    const cue = dialog.getByText('Scroll for meteor activity and display')
+    const submit = button(p, 'Restart observation')
+    await expect(shower).toBeFocused()
+    await expect(cue).toBeInViewport({ ratio: 1 })
+    await expect(
+      dialog.getByRole('heading', { name: 'Location & time', exact: true }),
+    ).toBeVisible()
+    await expect(date).toHaveAccessibleDescription('All dates and times are UTC.')
+    for (const control of [
+      shower,
+      button(p, 'Use peak date'),
+      preset,
+      date,
+      field(p, 'Start time (UTC)'),
+      field(p, 'Latitude (°)'),
+      field(p, 'Longitude (°)'),
+      field(p, 'Elevation (m)'),
+      button(p, 'Preview details'),
+      submit,
+    ])
+      await expect(control).toBeInViewport({ ratio: 1 })
+    const left = (await shower.boundingBox())!
+    expect((await date.boundingBox())!.x).toBeGreaterThan(left.x + left.width)
+    await button(p, 'Use peak date').press('Tab')
+    await expect(date).toBeFocused()
+    await field(p, 'Elevation (m)').press('Tab')
+    await expect(preset).toBeFocused()
+    await dialog.getByText('Display', { exact: true }).scrollIntoViewIfNeeded()
+    await expect(cue).toBeHidden()
+    await expect(submit).toBeInViewport({ ratio: 1 })
+    await shower.focus()
+    await expect(cue).toBeVisible()
+  })
+
+  test('reflow preserves the same draft and exposes the first invalid control', async ({
+    page: p,
+  }) => {
+    const latitude = field(p, 'Latitude (°)')
+    const details = button(p, 'Preview details')
+    const submit = button(p, 'Restart observation')
+    await latitude.fill('95')
+    await expect(button(p, 'Restore value')).toBeInViewport({ ratio: 1 })
+    await p.setViewportSize({ width: 390, height: 844 })
+    await expect(latitude).toBeFocused()
+    await expect(latitude).toHaveValue('95')
+    await expect(details).toBeHidden()
+    await p.setViewportSize({ width: 844, height: 390 })
+    await details.tap()
+    await expect(details).toHaveAttribute('aria-expanded', 'true')
+    await expect(submit).toBeInViewport({ ratio: 1 })
+    await submit.tap()
+    await expect(latitude).toBeFocused()
+    await expect(latitude).toHaveValue('95')
+    await expect(details).toHaveAttribute('aria-expanded', 'false')
+    await button(p, 'Restore value').tap()
+    await expect(latitude).toHaveValue('41.8781')
+    await expect(submit).toHaveAccessibleDescription(/08:00:00 UTC/)
+  })
+
+  test('a raised keyboard keeps the active field and label above the pinned action', async ({
+    page: p,
+  }) => {
+    const elevation = field(p, 'Elevation (m)')
+    await elevation.fill('328')
+    await raiseKeyboard(p)
+    const submit = button(p, 'Restart observation')
+    await expect
+      .poll(() => submit.evaluate((el) => el.getBoundingClientRect().bottom))
+      .toBeLessThanOrEqual(174)
+    await expect(elevation).toBeFocused()
+    await expect(elevation).toHaveValue('328')
+    await expect(elevation).toBeInViewport({ ratio: 1 })
+    await expect(p.getByText('Elevation (m)', { exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(button(p, 'Preview details')).toBeInViewport({ ratio: 1 })
+    await expect(p.getByText('Scroll for meteor activity and display')).toBeHidden()
+  })
+})
+
 test.describe('touch observation', () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true })
   test('a short screen keeps the primary issue and start visible with on-demand readings', async ({
@@ -218,12 +317,7 @@ test.describe('touch observation', () => {
     await expect(confirm).not.toHaveAccessibleDescription(/Clears saved experiments/i)
     const field = p.getByLabel('Elevation (m)')
     await field.focus()
-    // Emulate a keyboard that only shrinks the visual viewport.
-    await p.evaluate(() => {
-      const viewport = window.visualViewport!
-      Object.defineProperty(viewport, 'height', { value: 174 })
-      viewport.dispatchEvent(new Event('resize'))
-    })
+    await raiseKeyboard(p)
     await expect
       .poll(() => confirm.evaluate((el) => el.getBoundingClientRect().bottom))
       .toBeLessThanOrEqual(174)
@@ -239,11 +333,7 @@ test.describe('touch observation', () => {
     await expect(details).toHaveAttribute('aria-expanded', 'true')
     const elevation = field(p, 'Elevation (m)')
     await elevation.focus()
-    await p.evaluate(() => {
-      const viewport = window.visualViewport!
-      Object.defineProperty(viewport, 'height', { value: 174 })
-      viewport.dispatchEvent(new Event('resize'))
-    })
+    await raiseKeyboard(p)
     const submit = button(p, 'Restart observation')
     await expect
       .poll(() => submit.evaluate((el) => el.getBoundingClientRect().bottom))

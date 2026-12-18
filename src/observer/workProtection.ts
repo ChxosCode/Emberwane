@@ -2,6 +2,7 @@ import { inject, onBeforeUnmount, provide, ref, shallowRef, type InjectionKey } 
 
 export const retentionHint =
   'This tab can restore one previous edited meteor per observation. Reloading clears edits.'
+export const compactRetentionHint = 'One edited meteor per sky in this tab. Reloading clears edits.'
 
 export const draftHint =
   'Unapplied edits. Leave a valid field or press Enter to apply. Escape reverts.'

@@ -166,14 +166,45 @@ watch(
         aria-label="Observer settings panel"
       >
         <EditorHandle
-          v-if="compact"
+          v-if="compact || !context"
+          :class="{ 'slots study-heading': !compact }"
+          :desktop="!compact"
           :title="context ? 'Observing conditions' : 'Observer settings'"
+          :grip-title="
+            context
+              ? 'Observing conditions'
+              : size === 'collapsed'
+                ? 'Observer ' + s.slot
+                : 'Observer'
+          "
           close-label="Close observer panel"
           :size="size"
           :rail="rail"
           @resize="resize"
           @close="close"
-        />
+        >
+          <template #heading>
+            <strong class="ui-heading"><Eye />Observer</strong>
+          </template>
+          <template #context>
+            <div
+              v-if="!context"
+              class="observer-switch ui-segments"
+              role="group"
+              aria-label="Observer comparison"
+            >
+              <button
+                v-for="key in ['A', 'B'] as const"
+                :key="key"
+                :aria-label="'Observer ' + key"
+                :aria-pressed="s.slot === key"
+                @click="emit('switch', key)"
+              >
+                {{ key }}
+              </button>
+            </div>
+          </template>
+        </EditorHandle>
         <template v-if="context">
           <PanelClose
             v-if="!compact"
@@ -194,12 +225,10 @@ watch(
           :study="s"
           :view="view"
           :terrain="terrain"
+          :compact="compact"
           @reset="resetStudy"
-          @switch="(id) => emit('switch', id)"
           @seek="jump"
-        >
-          <PanelClose v-if="!compact" label="Close observer panel" @click="close" />
-        </RecoveryControls>
+        />
       </section>
       <div class="readout">
         <RecoveryReadings :study="s" />
@@ -284,6 +313,31 @@ watch(
 .panel-close {
   margin-left: auto;
   display: flex;
+}
+.slots {
+  margin-bottom: var(--space-2);
+}
+.slots strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.slots svg {
+  width: 18px;
+  height: 18px;
+}
+.observer-switch {
+  width: 96px;
+  margin-left: var(--space-2);
+}
+.editor-handle .observer-switch {
+  flex: none;
+  width: calc(2 * var(--target) + var(--space-3));
+  margin-left: 0;
+  padding-block: 2px;
+}
+.compact-inspector:not(.side-editor) .editor-handle:has(.observer-switch) {
+  padding-top: 6px;
 }
 .compact {
   position: absolute;

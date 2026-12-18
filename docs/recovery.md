@@ -26,6 +26,8 @@ Choose **Explore → Explore a fireball**, then **After flight → Study recover
 
 **O** is also a shortcut to enter recovery from a selected Thermal flight. The **After flight** tool has the same entry point. From other flight models, first choose **Use Thermal**. The sky model outside inspection stays unchanged. Narrow displays start with the panel collapsed. Use **Observer A** or **Observer B** to open it, and **Data** for the detailed readout.
 
+On a phone, use **A** and **B** beside the Observer heading to switch observers. Tap the heading to fold the editor. **Observer response** chooses how the eye responds, while the underlined tool determines which settings you see.
+
 ## Resume a study
 
 The pre-flight second can reach before the configured observation start. **Continue from here** keeps that exact earlier instant, paused. For example, continuing at 07:59:59.700 in an 08:00:00 sky keeps Sky Map set to 08:00:00. Once playback reaches the configured start, ordinary rewind and search stop there again. **Back to observation** restores the parked observation.

@@ -82,6 +82,10 @@ The observer stays fixed in space. **Compare** starts off. Enable it for seconda
 
 On phones, tap or drag the **Geminids** handle to fold or expand the inspector. Use **Tools → Overview** for measurements and the sliders button for conditions. The detail sheet scrolls. In an especially short landscape viewport the controls are compact. Use the graph to seek precisely and pinch on the sky to zoom the camera.
 
+On a tall phone the measurements can sit below a fully visible track. When the track extends too low, Flight keeps the readings at the side. In landscape, **Received mag** is the brightness at the cursor. **Reference field** reports a chance and outcome for the whole flight. Select **Received magnitude → Chart readings** for detail if the overlay has too little room.
+
+When you edit a trial, **Peak** marks the time of maximum emission and **Cursor** shows the selected instant. Both count from entry. Changing mass can move the peak while the cursor stays put. A short marker replaces the peak label in the smallest views.
+
 ### Read the measurements
 
 Hover for a preview. Click or drag to pause and set the common UTC. The horizontal axis is seconds since the original 120 km crossing. The graph quantities use the same playhead, including velocity, mass loss, temperature, optical power, distance lag, ambient density and observer measurements. Lag uses the indefinite constant-entry-speed extrapolation. Magnitudes increase in brightness upward. Density defaults to logarithmic display. Mass, mass loss, density and deceleration offer a log toggle. Unavailable data and undefined magnitudes appear as gaps.

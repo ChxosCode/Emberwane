@@ -6,6 +6,8 @@ import { sameSettings } from '../observer/workProtection'
 import { landscapes } from '../landscapes/registry'
 import EditorHandle from './EditorHandle.vue'
 import { useInspectorLayout } from '../observer/useInspectorLayout'
+import { useFlightReadout } from '../observer/useFlightReadout'
+import { editorPeakSide } from '../observer/flightReadout'
 import { useShortcutTitle } from '../observer/shortcuts'
 import PanelClose from './PanelClose.vue'
 import { decimal, enhancementDetail, magnitude as mag } from '../observer/measurements'
@@ -97,6 +99,7 @@ const playing = defineModel<boolean>('playing', { required: true })
 const rate = defineModel<number>('rate', { required: true })
 const conditions = defineModel<Conditions>('conditions', { required: true })
 const ui = props.inspection
+const facts = useTemplateRef('facts')
 const metric = ref<Metric>('power')
 function graphElements(name: ElementMetric | null) {
   if (name) ui.chooseElements(name)
@@ -217,6 +220,12 @@ const active = computed(() => ui.subject)
 const scopeLabel = computed(() => flightSubject(ui))
 const sourceLabel = computed(() => flightSource(ui))
 const sample = computed(() => active.value?.sample(ui.utcMs))
+useFlightReadout(
+  ui,
+  facts,
+  playing,
+  () => !!(props.restorationFeedback || sample.value?.extrapolated || ui.thermalPreview),
+)
 const date = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
   day: 'numeric',
@@ -334,15 +343,32 @@ const marks = computed(() => {
       (w > 760 || (w >= 440 && w > h)))
   const guides = ui.peakPoints
     .filter((p) => ui.compare || p.model === ui.current)
-    .map((point, i) => ({ ...point, left: rightOnly ? point.x > 77 : i % 2 === 1, offset: 0 }))
+    .map((point, i) => {
+      const labelPeak = editing.value && showingExperiment.value
+      const side = labelPeak ? editorPeakSide((point.x * w) / 100, ui.preview) : null
+      const left = side ? side === 'left' : rightOnly ? point.x > 77 : i % 2 === 1
+      return { ...point, left, offset: 0, named: !!side, markerOnly: labelPeak && !side }
+    })
   const order = [...guides].sort((a, b) => a.y - b.y)
   const spacing = 26
   // Compare the final, displaced positions too. Up to four peaks can
   // coincide, and independent pairwise nudges can move two labels together.
   for (const [i, mark] of order.entries()) {
     for (const above of order.slice(0, i)) {
-      if (mark.left !== above.left || (Math.abs(mark.x - above.x) * w) / 100 > 80) continue
+      if (
+        mark.left !== above.left ||
+        (Math.abs(mark.x - above.x) * w) / 100 > (mark.named ? 110 : 80)
+      )
+        continue
       mark.offset = Math.max(mark.offset, above.offset + spacing - ((mark.y - above.y) * h) / 100)
+    }
+    if (mark.named && ui.preview) {
+      const y = (mark.y * h) / 100 + mark.offset
+      if (y < ui.preview.top + 12 || y > ui.preview.top + ui.preview.height - 12) {
+        mark.offset = 0
+        mark.named = false
+        mark.markerOnly = true
+      }
     }
   }
   return guides
@@ -458,12 +484,13 @@ const rise = computed(() =>
     <div class="upper" :inert="editing">
       <div
         v-if="!ui.panel || folded"
+        ref="facts"
         class="facts"
         :class="{ 'landscape-example': comparingLandscapes || fireballGuide }"
       >
         <div class="shower">
           <span role="status" v-if="restorationFeedback">{{ restorationFeedback }}</span>
-          <template v-else>{{ ui.shower.name }}</template>
+          <span v-else class="stream-name">{{ ui.shower.name }}</span>
           <i /> <span data-testid="phase">{{ phase }}</span>
         </div>
         <h2 :aria-description="sourceLabel">
@@ -529,7 +556,7 @@ const rise = computed(() =>
           <dd v-show="ui.compare" class="extra" data-testid="apparent-mag">
             {{ mag(ui.reading?.apparentMag) }}
           </dd>
-          <dt>Received mag</dt>
+          <dt class="received">Received mag</dt>
           <dd data-testid="received-mag">{{ received }}</dd>
         </dl>
         <div v-if="visibility" class="visibility" aria-label="Whole flight visibility" role="group">
@@ -538,7 +565,7 @@ const rise = computed(() =>
             <strong class="ui-number" data-testid="detect">{{ visibility.chance }}</strong>
           </div>
           <div class="outcome">
-            <span>Reference field</span>
+            <span>Reference field<span class="whole"> · whole flight</span></span>
             <span class="field-result"
               ><strong class="ui-number" data-testid="field-chance">{{
                 compact ? visibility.compactField : visibility.fieldChance
@@ -656,16 +683,17 @@ const rise = computed(() =>
         class="peak-guide"
         :disabled="p.model === 'thermal' && ui.thermalUnapplied"
         :inert="editing"
-        :class="{ left: p.left }"
+        :class="{ left: p.left, named: p.named, 'marker-only': p.markerOnly }"
         :style="{
           left: p.x + '%',
           top: 'calc(' + p.y + '% + ' + p.offset + 'px)',
           '--series': modelColors[p.model],
         }"
         :aria-label="'Show ' + modelLabels[p.model] + ' emission peak position'"
+        :aria-description="((p.utcMs - ui.start) / 1000).toFixed(3) + ' s after entry'"
         @click="emit('peak', p.model)"
       >
-        {{ ((p.utcMs - ui.start) / 1000).toFixed(3) }} s
+        <span v-if="p.named">Peak</span>{{ ((p.utcMs - ui.start) / 1000).toFixed(3) }} s
       </button>
     </template>
     <div class="deck ui-deck">
@@ -737,7 +765,10 @@ const rise = computed(() =>
             {{ step }} ms<StepForward />
           </button>
           <strong v-if="editing" class="edit-stamp ui-number"
-            >+{{ ((ui.utcMs - ui.start) / 1000).toFixed(3) }} s</strong
+            ><span v-if="showingExperiment">Cursor</span>+{{
+              ((ui.utcMs - ui.start) / 1000).toFixed(3)
+            }}
+            s</strong
           >
           <Teleport to="#more-playback" :disabled="!compact" defer>
             <button
@@ -1207,7 +1238,7 @@ const rise = computed(() =>
   background: #a5afc4;
   border-radius: 50%;
 }
-.shower span {
+.shower span:not(.stream-name) {
   font-size: var(--size-note);
   letter-spacing: 0;
   text-transform: none;
@@ -1218,6 +1249,9 @@ h2 {
   margin: 5px 0;
   font-size: var(--size-value);
   font-weight: 550;
+}
+.whole {
+  display: none;
 }
 .place {
   font-size: var(--size-body);
@@ -1336,6 +1370,31 @@ dd {
 .workspace .peak-guide.left {
   transform: translate(calc(-100% - 11px), -50%);
   flex-direction: row-reverse;
+}
+.edit-stamp span {
+  display: block;
+  color: var(--secondary);
+  font: 500 var(--size-axis)/1.2 var(--font-ui);
+}
+.workspace .peak-guide.named {
+  flex-direction: row;
+  background: #0c1424d9;
+  border-radius: 6px;
+  padding-inline: 6px;
+  font-size: var(--size-note);
+  white-space: nowrap;
+}
+.peak-guide.named::before {
+  display: none;
+}
+.peak-guide.named span {
+  color: var(--secondary);
+  font: 500 var(--size-note) var(--font-ui);
+}
+.workspace .peak-guide.marker-only {
+  font-size: 0;
+  padding: 0;
+  width: 24px;
 }
 .models,
 .drawer {
@@ -1947,14 +2006,19 @@ dd {
   .workspace .neighbors {
     bottom: 2px;
   }
-  .workspace .peak-guide {
+  .workspace .peak-guide,
+  .workspace .peak-guide.named {
     font-size: 0;
     gap: 0;
     padding: 0;
     width: 24px;
     min-height: 24px;
   }
+  .peak-guide.named span {
+    display: none;
+  }
   .workspace .peak-guide:before {
+    display: block;
     height: 2px;
   }
 }
@@ -2094,6 +2158,15 @@ dd {
 }
 /* Size the readout to the actual gap between the header and measured deck.
    A trial, folded editor or multi-line model name can change that gap. */
+@container flight-sky (max-height: 272px) and (min-height: 256px) {
+  .upper .facts dl {
+    margin-block: var(--space-1);
+    row-gap: 2px;
+  }
+  .upper .facts .visibility {
+    padding-top: var(--space-1);
+  }
+}
 @container flight-sky (max-height: 255px) {
   .upper .facts {
     top: 5px;
@@ -2134,6 +2207,119 @@ dd {
   }
   .facts .shower i {
     display: none;
+  }
+}
+
+/* When there is only space for one cursor quantity, keep site brightness
+   distinct from the whole-flight reference result. */
+.upper .facts[data-readout='magnitude'] {
+  width: min(33vw, 200px);
+}
+.upper .facts[data-readout='magnitude'] h2 {
+  font-size: var(--size-section);
+  margin: 1px 0 3px;
+}
+.upper .facts[data-readout='magnitude'] dl {
+  display: grid;
+  margin: 0 0 4px;
+  font-size: var(--size-note);
+  grid-template-columns: 1fr auto;
+}
+.facts[data-readout='magnitude'] dl > :not(.received, .received + dd) {
+  display: none;
+}
+.facts[data-readout='magnitude'] .received + dd {
+  font-size: var(--size-section);
+  font-weight: 600;
+}
+@media (orientation: portrait) and (min-width: 382px) and (max-width: 760px) {
+  .upper .facts[data-readout='strip'] {
+    display: grid;
+    grid-template-columns: max-content max-content 1fr max-content;
+    align-items: baseline;
+    width: 100%;
+    top: auto;
+    bottom: 50px;
+    transform: none;
+    border-radius: 12px;
+    background: #101521ed;
+    border: 1px solid var(--line);
+    padding: 8px 10px 7px;
+    text-shadow: none;
+    white-space: nowrap;
+    font-size: var(--size-note);
+  }
+  .facts[data-readout='strip']::before,
+  .facts[data-readout='strip'] .shower i {
+    display: none;
+  }
+  .facts[data-readout='strip'] .shower {
+    display: contents;
+  }
+  .facts[data-readout='strip'] .stream-name,
+  .facts[data-readout='strip'] h2 {
+    font: 600 var(--size-body) var(--font-ui);
+    margin: 0;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--text);
+  }
+  .facts[data-readout='strip'] .stream-name::after {
+    content: ' · ';
+    white-space: pre;
+  }
+  .facts[data-readout='strip'] .shower span:last-child {
+    grid-area: 1 / 3;
+    justify-self: center;
+    padding-inline: 6px;
+    font-size: var(--size-note);
+    font-weight: 500;
+  }
+  .facts[data-readout='strip'] .place {
+    display: block;
+    font-size: var(--size-note);
+  }
+  .upper .facts[data-readout='strip'] dl {
+    grid-column: 1/-1;
+    margin: 7px 0 6px;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(4, max-content);
+    grid-template-rows: auto 16px;
+    justify-content: space-between;
+    gap: 2px 8px;
+    line-height: 1.2;
+  }
+  .facts[data-readout='strip'] dd {
+    font-size: var(--size-note);
+    font-weight: 600;
+    text-align: left;
+  }
+  .facts[data-readout='strip'] dd:last-child {
+    font-size: 15px;
+    text-align: right;
+  }
+  .facts[data-readout='strip'] .visibility {
+    grid-column: 1/-1;
+    font-size: var(--size-note);
+    padding-top: 5px;
+  }
+  .facts[data-readout='strip'] .outcome {
+    flex-wrap: nowrap;
+  }
+  .facts[data-readout='strip'] .whole {
+    display: inline;
+  }
+  .facts[data-readout='strip'] .field-result {
+    width: auto;
+    flex-wrap: nowrap;
+  }
+  .upper:has([data-readout='strip']) .sky-actions {
+    max-width: none;
+    gap: var(--space-1);
+  }
+  .upper:has([data-readout='strip']) :is(.sky-actions, .neighbors) > button {
+    width: 39px;
+    height: 40px;
   }
 }
 </style>

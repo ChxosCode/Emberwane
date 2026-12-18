@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**B.1 through B.5.5 complete.** Gold B remains open for the five-person newcomer study. Publishing the tested version requires separate approval.
+**B.1 through B.5.5 complete.** Gold B stays open. The [newcomer study](#b56-newcomer-study) is deferred until five first-time participants are available.
 
 Help a visitor witness a meteor, replay it, inspect its flight and return to a familiar sky. Start with first use and work protection. The browser review identified risks. Newcomer testing is still outstanding.
 
@@ -201,7 +201,7 @@ Gold C retains physical-device, assistive technology and human motion review. Th
 - [x] **B.5.3 Feedback.** Separate completed searches from interrupted calculations and solver limits. Keep recovery beside the affected control. Match shortcuts to available actions and focused controls.
 - [x] **B.5.4 Visitor guides.** Deliver standalone [Observation](../guides/observation.md), [Flight](../guides/flight.md), [Train](../guides/train.md) and [Recovery](../guides/recovery.md) guides with stable filenames. Offer Retry and independent access to the current site when a guide has expired.
 - [x] **B.5.5 Verification.** Retire the exception for 49 known issues across 40 destinations. Require both checks to exit 0. Preserve historical evidence, both tags and the existing deployment.
-- [ ] **B.5.6 Newcomer study.** Use the [study protocol](newcomer-study.md) after a separate deployment approval. Keep individual observations private and publish only aggregate results and follow-up decisions. Each task requires four of five unaided completions. Retest significant changes.
+- [ ] **B.5.6 Newcomer study.** Wait for all five newcomers before starting the [study protocol](newcomer-study.md). Keep individual observations private and publish only aggregate results and follow-up decisions. Each task requires four of five unaided completions. Retest significant changes.
 
 ### B.5 engineering verification
 
@@ -224,7 +224,9 @@ Gold C retains physical device, assistive technology and human motion review. De
 
 ### B.5.6 Newcomer study
 
-**Awaiting separate deployment approval.** Review the candidate before publishing. Check the intended main revision and the Pages build reported by GitHub against the digest above. If the build has changed, verify it again. After approval, confirm the published files match before inviting participants. Follow the [five-task study protocol](newcomer-study.md). Keep the scoring sheets private. The study has no results yet and Gold B remains open.
+**Deferred · December 18, 2026.** Wait until five first-time participants are available before running any sessions. There are no results yet. Leave the tester site unchanged. [Gold C](gold-c.md) can proceed independently, and the study remains a requirement for closing Gold B.
+
+When five newcomers are available, review the [five tasks](newcomer-study.md#five-tasks) against the current interface. Check the intended main revision and Pages digest against the verified candidate. If the build changed, verify it again. Obtain separate approval to update Pages and confirm the hosted files match before inviting participants. Use the same build, prompts and scoring rules for all five sessions.
 
 ## Completion criteria
 

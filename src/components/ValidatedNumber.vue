@@ -11,6 +11,7 @@ const props = defineProps<{
   max: number
   embedded?: boolean
   inline?: boolean
+  compactRange?: boolean
   integer?: boolean
   exact?: boolean
   unit?: string
@@ -27,6 +28,13 @@ const invalid = ref(false)
 watch(invalid, (value) => emit('invalidChange', value))
 const format = (n: number) => String(props.integer || props.exact ? n : Number(n.toPrecision(7)))
 const text = computed(() => draft.value ?? format(props.value))
+const limit = (value: number) =>
+  Number.isInteger(value) ? value.toLocaleString('en-US') : String(value)
+const range = computed(() =>
+  props.compactRange && !props.integer
+    ? `${limit(props.min)}–${limit(props.max)}`
+    : `${props.integer ? 'a whole number' : 'a value'} from ${props.min} to ${props.max}`,
+)
 
 function edit(e: Event) {
   const input = e.target as HTMLInputElement
@@ -123,8 +131,7 @@ watch(
     </div>
     <div v-if="invalid" class="correction">
       <span :id="id + '-error'" role="alert">
-        Enter {{ integer ? 'a whole number' : 'a value' }} from {{ min }} to {{ max
-        }}{{ unit ? ' ' + unit : '' }}. Last applied {{ format(applied ?? value)
+        Enter {{ range }}{{ unit ? ' ' + unit : '' }}. Last applied {{ format(applied ?? value)
         }}{{ unit ? ' ' + unit : '' }}.
       </span>
       <button

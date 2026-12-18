@@ -2,7 +2,7 @@
 import { draftHint, retentionHint, useFeedback, useProtection } from '../observer/workProtection'
 
 import { decimal } from '../observer/measurements'
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RotateCcw, Repeat } from '@lucide/vue'
 import type { Entry } from '../simulation/arrivals'
 import type { Experiment } from '../simulation/solutions'
@@ -25,6 +25,50 @@ const values = computed(() => props.inspection.trial ?? original.value)
 const applied = computed(() => props.inspection.lastSuccessfulTrial ?? original.value)
 const drafts = ref(new Set<keyof Experiment>())
 const resetVersion = ref(0)
+const panel = useTemplateRef('panel')
+const scrollStatus = ref(false)
+
+// The fixed scroll padding cannot account for wrapping in the sticky status
+// or for a keyboard resizing the drawer. Recheck the focused correction only
+// when focus or layout changes, and leave manually scrolled content alone.
+watch(panel, (root, _, onCleanup) => {
+  const drawer = root?.closest<HTMLElement>('.ui-drawer')
+  if (!root || !drawer) return
+  const reveal = () => {
+    const focus = document.activeElement
+    const row = focus?.closest('.number-field')
+    const remedy = row?.querySelector('.correction')
+    const handle = drawer.querySelector('.editor-handle')
+    if (!focus || !row || !remedy || !handle || !root.contains(row)) {
+      scrollStatus.value = false
+      return
+    }
+    const status = root.querySelector('[role="status"]')
+    const top = handle.getBoundingClientRect().bottom
+    const edge = drawer.getBoundingClientRect().bottom
+    const start = row.getBoundingClientRect().top
+    const end = remedy.getBoundingClientRect().bottom
+    // Let the status scroll away before sacrificing space for an error.
+    const gap = 8
+    const statusHeight = status?.getBoundingClientRect().height ?? 0
+    scrollStatus.value = end - start + statusHeight + 2 * gap > edge - top
+    const bottom = scrollStatus.value ? edge : edge - statusHeight
+    const target =
+      end - start <= bottom - top ? { top: start, bottom: end } : focus.getBoundingClientRect()
+    const inset = Math.min(gap, Math.max(0, (bottom - top - (target.bottom - target.top)) / 2))
+    if (target.top < top + inset) drawer.scrollTop += target.top - top - inset
+    else if (target.bottom > bottom - inset) drawer.scrollTop += target.bottom - bottom + inset
+  }
+  const resize = new ResizeObserver(reveal)
+  resize.observe(root)
+  resize.observe(drawer)
+  root.addEventListener('focusin', reveal)
+  onCleanup(() => {
+    resize.disconnect()
+    root.removeEventListener('focusin', reveal)
+  })
+})
+
 function setDraft(key: keyof Experiment, editing: boolean) {
   if (editing) drafts.value.add(key)
   else drafts.value.delete(key)
@@ -63,7 +107,7 @@ function sliding(e: Event, field: (typeof controls)[number]) {
 </script>
 
 <template>
-  <div class="experiment">
+  <div ref="panel" class="experiment">
     <template v-if="inspection.experimentReason">
       <p>
         {{ inspection.experimentReason }}
@@ -86,6 +130,7 @@ function sliding(e: Event, field: (typeof controls)[number]) {
       <div v-for="field in controls" :key="field[0]" class="field">
         <ValidatedNumber
           :key="resetVersion"
+          compact-range
           :name="field[1]"
           :unit="field[2]"
           :min="field[3]"
@@ -113,6 +158,7 @@ function sliding(e: Event, field: (typeof controls)[number]) {
       </button>
       <p
         role="status"
+        :style="{ position: scrollStatus ? 'static' : undefined }"
         :class="{
           failed: inspection.trialStatus === 'failed',
           idle: !drafts.size && inspection.trialStatus === 'idle',

@@ -75,7 +75,7 @@ test('rapid edits use the latest physical inputs and reset restores the thermal 
   await edit(page, 'Bulk density', '9000')
   await expect(field(page, 'Bulk density')).toHaveValue('9000')
   await expect(field(page, 'Bulk density')).toHaveAccessibleDescription(
-    /100 to 8000 kg\/m³.*Last applied 8000/,
+    /100–8,000 kg\/m³.*Last applied 8000/,
   )
   await expect(button(page, 'Loop experiment')).toBeDisabled()
   await button(page, 'Reset entire experiment').click()
@@ -101,7 +101,7 @@ test('experiment drafts survive blur, reject invalid input and support correctio
   await mass.press('Tab')
   await expect(mass).toHaveValue('0.009')
   await expect(mass).toHaveAttribute('aria-invalid', 'true')
-  await expect(mass).toHaveAccessibleDescription(/0\.01 to 1000000 mg.*Last applied 110\./)
+  await expect(mass).toHaveAccessibleDescription(/0\.01–1,000,000 mg.*Last applied 110\./)
   await expect(trial(page)).toHaveCount(0)
   await edit(page, 'Mass', '100')
   await ready(page)
@@ -145,7 +145,7 @@ test('the smallest mass and density support precise edits and adjacent keyboard 
   await expect(density).toHaveValue('100')
   await ready(page)
   await edit(page, 'Bulk density', '99')
-  await expect(density).toHaveAccessibleDescription(/100 to 8000 kg\/m³.*Last applied 100 kg/)
+  await expect(density).toHaveAccessibleDescription(/100–8,000 kg\/m³.*Last applied 100 kg/)
   await density.press('Escape')
   await expect(density).toHaveValue('100')
   await edit(page, 'Mass', '0.0223456789')
@@ -216,6 +216,83 @@ test('looping a trial and returning to observation preserves the original event 
 
 test.describe('touch experiment controls', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  test('an invalid trial stays between the sticky edges as focus and orientation change', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto('/')
+    for (const action of ['Pause', 'Explore', 'Inspect a Geminid']) await button(page, action).tap()
+    const time = page.getByLabel('Flight time', { exact: true })
+    await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+    await openTool(page, 'Edit experiment')
+    const mass = field(page, 'Mass')
+    const restore = button(page, 'Restore value')
+    const loop = button(page, 'Loop experiment')
+    const panel = page.getByRole('region', { name: 'Experiment', exact: true })
+    const verifyTimes = async () => {
+      await expect(page.locator('.peak-guide.named')).toHaveText(/Peak\s*1\.240 s/)
+      await expect(page.locator('.edit-stamp')).toHaveText(/Cursor\s*\+1\.178 s/)
+    }
+    const clear = async () => {
+      await expect
+        .poll(() =>
+          panel.evaluate((el) => {
+            const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect()
+            return Math.min(
+              box('[aria-label="Mass"]').top - box('.editor-handle').bottom,
+              Math.min(el.getBoundingClientRect().bottom, box('.experiment [role=status]').top) -
+                box('.correction').bottom,
+            )
+          }),
+        )
+        .toBeGreaterThanOrEqual(7)
+    }
+    await edit(page, 'Mass', '316')
+    await expect(loop).toBeEnabled()
+    await mass.fill('-1')
+    await expect(mass).toHaveAccessibleDescription('Enter 0.01–1,000,000 mg. Last applied 316 mg.')
+    await clear()
+
+    // A keyboard can cover the lower part of the sheet without resizing the page.
+    const keyboard = (height: number) =>
+      page.evaluate((height) => {
+        const viewport = window.visualViewport!
+        Object.defineProperty(viewport, 'height', { configurable: true, value: height })
+        viewport.dispatchEvent(new Event('resize'))
+      }, height)
+    await keyboard(450)
+    await expect(panel.getByRole('status')).toHaveCSS('position', 'static')
+    await clear()
+    await keyboard(320)
+    await expect
+      .poll(() => panel.evaluate((el) => el.getBoundingClientRect().bottom))
+      .toBeLessThan(320)
+    await expect(mass).toBeFocused()
+    await expect(mass).toBeInViewport({ ratio: 1 })
+    await keyboard(568)
+    await expect(panel.getByRole('status')).toHaveCSS('position', 'sticky')
+    await mass.press('Tab')
+    await expect(restore).toBeFocused()
+    await clear()
+    await verifyTimes()
+    for (const [width, height] of [
+      [568, 320],
+      [320, 568],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await clear()
+      await expect(restore).toBeFocused()
+      await expect(mass).toHaveValue('-1')
+      await expect(loop).toBeDisabled()
+    }
+    await restore.tap()
+    await expect(mass).toBeFocused()
+    await expect(mass).toHaveValue('316')
+    await expect(loop).toBeEnabled()
+    await verifyTimes()
+    await button(page, 'Close panel').tap()
+    await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  })
   test('edits log mass, selects the trial peak and switches back to the unmodified flight', async ({
     page,
   }) => {
