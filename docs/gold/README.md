@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 17, 2026.** Gold A, B.1 and [B.2](gold-b.md#b2-verification) are complete. B.2.1 is stabilizing the existing [public tester site](https://chxoscode.github.io/Emberwane/) and licensing checks. The current deployment stays in place. Production remains blocked by 49 known guide references.
+**Current decision · December 17, 2026.** Gold A and Gold B through [B.2.1](gold-b.md#b21-verification) are complete. The [public tester site](https://chxoscode.github.io/Emberwane/) remains at `a915761`. Discuss B.3 before implementation. Production remains blocked by 49 known guide references.
 
 The goal is a first production release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -29,7 +29,7 @@ This table is the current status record. The linked plans contain the detailed a
 | [A.5 — Testing and release verification](gold-a.md#a5-testing-and-release-verification)               | Complete            | [Verified candidate and evidence](gold-a.md#verified-gold-a-candidate).                                               |
 | [B.1 — First use and replay](gold-b.md#b1-first-time-experience-and-meteor-replay)                    | Complete            | [Opening, exact replay and Explore verification](gold-b.md#b1-verification). Newcomer study remains open for B.5.     |
 | [B.2 — Navigation and information architecture](gold-b.md#b2-navigation-and-information-architecture) | Complete            | [Verified candidate and navigation checks](gold-b.md#b2-verification).                                                |
-| [B.2.1 — Hosted testing and licensing](gold-b.md#b21-hosted-testing-and-licensing-stabilization)      | In progress         | Verify both build paths, confirm push checks and compare the unchanged tester site.                                   |
+| [B.2.1 — Hosted testing and licensing](gold-b.md#b21-hosted-testing-and-licensing-stabilization)      | Complete            | [Candidate and hosted checks](gold-b.md#b21-verification). Manual publication only.                                   |
 | [B.3–B.5 — Settings, science and guidance](gold-b.md#b3-observation-configuration)                    | Awaiting discussion | Discuss B.3 observation configuration.                                                                                |
 | [Gold C](gold-c.md)                                                                                   | Awaiting discussion | Agree on devices, accessibility criteria and performance targets.                                                     |
 | [Gold D](gold-d.md)                                                                                   | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
@@ -86,6 +86,7 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-17 | B.2 interruption     | Repeated system sleep interrupted the first full attempt on `b68c75a`. Retained the report. The distribution digest still matched `75f6617`.                                                                        | Rerun the same revision while awake with the original tests and timeouts.                           |
 | 2026-12-17 | B.2 complete         | Clean run of `b68c75a` passed 1,057 Vitest, 291 development, 31 production and 5 upgrade cases, 23 Python tests and visual and science checks. [Verification](gold-b.md#b2-verification).                           | Discuss B.3. Exit 2 for 49 existing guide links. Review resize notifications in C.                  |
 | 2026-12-17 | B.2.1 started        | The repository is now public. Recorded the Pages deployment at `a915761` and hashed its 52 files. Approved checks on push, manual updates only and separate public and developer notices.                           | Verify the candidate and leave Pages unchanged.                                                     |
+| 2026-12-17 | B.2.1 complete       | [Verified `9f9af21`](gold-b.md#b21-verification) on both paths. GitHub validation matched the Mac Pages build. Upload and deployment were skipped. All 52 live file hashes and both tags stayed unchanged.          | Discuss B.3. Keep 49 guide links with B.5, resize review with C and remaining attribution with D.   |
 
 ## Release scope
 

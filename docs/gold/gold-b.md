@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**B.1 and B.2 complete.** B.2.1 is in verification. Discuss B.3 observation configuration separately.
+**B.1, B.2 and B.2.1 complete.** Discuss B.3 observation configuration before implementation.
 
 Help a visitor witness a meteor, replay it, inspect its flight and return to a familiar sky. Start with first use and work protection. The browser review identified risks. Newcomer testing is still outstanding.
 
@@ -90,13 +90,31 @@ Local evidence is under `release-evidence/2026-12-17T13-37-36.972Z-release-51527
 
 ## B.2.1 Hosted testing and licensing stabilization
 
-**In progress · December 17, 2026.** The repository and [tester build](https://chxoscode.github.io/Emberwane/) became public after B.2. Preserve the deployed version while preparing a safer path for future updates. Keep the production host decision and remaining attribution review with [Gold D](gold-d.md).
+**Complete · December 17, 2026.** The repository and [tester build](https://chxoscode.github.io/Emberwane/) became public after B.2. The existing deployment remains live. [Gold D](gold-d.md) owns the production host decision and remaining attribution review.
 
 - [x] Restore root builds by default and support the explicit Pages base. Restrict distributed public files to the reviewed set.
 - [x] Check every push to main. Require a manual run from main for upload and deployment of the exact [tested artifact](verification.md#github-pages-testing).
 - [x] Warn testers only for reviewed guide defects and keep new defects blocking. Keep formal verification strict.
 - [x] Distinguish original work from [third-party materials](../../THIRD_PARTY_NOTICES.md). Link credits from Help, verify the public notices for 28 non-development packages and three build helpers and [audit installed development packages](../../INSTALL-LICENSING.md) separately.
-- [ ] Verify the root candidate and prefixed build, then check GitHub validation and confirm the existing deployment and both tags remain unchanged.
+- [x] Verify the root candidate and prefixed build, then check GitHub validation and confirm the existing deployment and both tags remain unchanged.
+
+### B.2.1 verification
+
+The clean candidate `9f9af219581b1bc7fa32d6e679a3478027a1115d` passed the engineering checks in `release-evidence/2026-12-18T02-36-06.698Z-release-eba87c7a`. The formal result was exit 2 for 49 reviewed guide references and zero new ones. B.5 owns the repairs.
+
+| Check                    | Result                                                                                                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root build               | 52 files, 8,820,090 bytes, SHA-256 `8b2b396860ea16da90572f26be7806b47664ed5ea7e72389b46bd429566aabe0`                                                                        |
+| Pages build              | 52 files, 8,820,400 bytes, SHA-256 `46890304569e79c6531c19388822813dcc6657b2f0f7981ecb0b83b72d96a18b`                                                                        |
+| Engineering              | 1,076 Vitest cases, 291 development, 31 production and five upgrade cases passed.                                                                                            |
+| Science and presentation | 23 Python tests, the material study, shader and asset checks, all 77 reference images, measurements, three clip checks and runtime benchmarks passed.                        |
+| Pages                    | Two Chromium journeys passed at `/Emberwane/`. All 62 invalid paths returned 404. When deliberately given a root build, the verifier stopped before exposing an upload path. |
+
+The prefix run is in `release-evidence/2026-12-18T02-51-50.821Z-pages-9a051757`. Both builds have identical public files. GitHub’s Linux runner reproduced the Mac Pages digest across all 52 files. Local and Linux installs verified the same 31-package public notice. The Mac audit covered 90 installed packages and 44 absent optional development packages. Linux covered 89 and 45 respectively.
+
+The [candidate push](https://github.com/ChxosCode/Emberwane/actions/runs/50212739608) passed validation. GitHub skipped the upload step and deploy job. The Pages deployment remained `8648969701` at `a915761` with identical hashes for all 52 hosted files. Both annotated tags retained their object IDs. The new Help links and updated notices will reach testers only with an approved manual update.
+
+Gold C will review 15 development resize notifications and the reference machine’s cold startup measurements. Controls appeared after 292 ms locally, 2,243 ms at 10 Mbps and 2,845 ms at 4 Mbps. No resize errors appeared in the production suite. Gold D retains the [remaining attribution review](../../INSTALL-LICENSING.md#remaining-review-for-gold-d).
 
 ## B.3 Observation configuration
 
