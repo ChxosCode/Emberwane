@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.3.3 in verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.3.3 engineering complete · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -174,6 +174,24 @@ Local verification reports are in `release-evidence/2026-12-18T19-40-27.083Z-rel
 - **Applied measurements.** The active inspector supplies readings on request. Flight separates the [cursor and whole-event visibility](../../src/observer/flightSnapshot.ts). [Train and Recovery](../../src/observer/studyInterpretation.ts) distinguish source and received light, missing geometry, and the selected observer’s effective margin. No second observer history is computed. A previous result stays labeled with its source.
 - **Chart access.** [Chart readings](../../src/components/ChartReadings.vue) explains visible series at the cursor. The slider has a separate quiet description with expanded symbols, signs and units. Stepping preserves exact time and omits the explanatory sentence. Results at one instant cannot establish a trend across the graph.
 - **Checks.** The [snapshot journeys](../../e2e/current-view.spec.ts) cover delayed expansion, shortcuts, selection, obstruction, tiny signals, A/B switching, drafts and rotation. The [chart checks](../../e2e/chart-readings.spec.ts) include a 1 ms step and keyboard scrolling at 568 × 320. Actual VoiceOver speech and physical devices remain separate checks.
+
+### C.3.3 verification
+
+The first candidate `cb374f0` lost focus when a slow Recovery update temporarily removed the selected observer button. The [inspector](../../src/components/RecoveryInspector.vue) now keeps the observer controls mounted and withholds readings until the replacement history is available. The test forces a calculation to yield and checks that the original button keeps focus. It passed three consecutive forced delays and the full clean run. Both `npm run check:release` and the separate `/Emberwane/` build with `npm run check:pages` returned exit 0 for `82cb285`.
+
+| Check               | Result                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering         | Lint, formatting, strict typing, notices, production build and 1,194 Vitest cases across 170 files passed.                                                                                                    |
+| Browser             | 362 development, 35 production, five upgrade and four Pages cases passed. Development logged 17 ResizeObserver notifications, the same count as C.3.2. Production logged none. C.4 retains the investigation. |
+| Science and visuals | Both showers, 23 Python tests, material comparisons, numerical, fragmentation, perception and runtime checks passed. All 42 stills, 35 sky controls and three clips matched.                                  |
+| Root                | 53 files, 8,896,088 bytes, SHA-256 `5ed1b94ea3c5f9af4ef26be7ac6a06fe246c2273feda8c67129b8a41e265bf00`                                                                                                         |
+| Pages               | 53 files, 8,896,408 bytes, SHA-256 `0ebb0890c3340b6acc0ef544e4fd03b871a6879bad0ceec142d6fe8a1b1a359b`                                                                                                         |
+
+The shared chart script and stylesheet now use the `studyInterpretation` bundle name. The reviewed inventory and [interruption checks](../../e2e-production/boot.spec.ts) cover both files. The [candidate GitHub run](https://github.com/ChxosCode/Emberwane/actions/runs/50393390963) reproduced the Pages digest and skipped upload and deployment. All 53 live files matched C.2 on deployment `8669314482`. Both historical tag IDs were unchanged.
+
+The Chromium accessibility tree distinguished Observer A’s negative 0.052 magnitude margin from Observer B’s positive 0.064 at the same instant. Keyboard and touch checks covered narrow screens and a 1 ms step. Actual VoiceOver speech and physical-device behavior remain open.
+
+Local reports are in `release-evidence/2026-12-18T21-15-28.715Z-release-fe59799e/` and `release-evidence/2026-12-18T21-35-56.593Z-pages-83357170/`. The first attempt remains in `release-evidence/2026-12-18T20-53-19.848Z-release-96d55656/`.
 
 ## C.4 Responsive layouts and physical devices
 
