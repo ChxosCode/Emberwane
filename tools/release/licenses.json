@@ -60,6 +60,7 @@
     "@vue/language-core@3.4.1": "MIT",
     "alien-signals@3.2.1": "MIT",
     "assertion-error@2.0.1": "MIT",
+    "axe-core@4.14.1": "MPL-2.0",
     "chai@6.3.0": "MIT",
     "detect-libc@2.1.2": "Apache-2.0",
     "es-module-lexer@2.3.2": "MIT",
@@ -143,6 +144,7 @@
   },
   "requiredFiles": {
     "@playwright/test": ["LICENSE", "NOTICE"],
+    "axe-core": ["LICENSE", "LICENSE-3RD-PARTY.txt"],
     "playwright": ["LICENSE", "NOTICE", "ThirdPartyNotices.txt"],
     "playwright-core": ["LICENSE", "NOTICE", "ThirdPartyNotices.txt"],
     "prettier": ["LICENSE", "THIRD-PARTY-NOTICES.md"],

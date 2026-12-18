@@ -1,4 +1,5 @@
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
+import { scanAccessibility } from '../tools/release/accessibility'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const group = (page: Page, name: string) => page.getByRole('group', { name, exact: true })
@@ -51,10 +52,16 @@ async function verifySurface(page: Page, state: string) {
         'popovertarget',
         'for',
       ]
-      for (const el of active.querySelectorAll(
+      const descendants = active.querySelectorAll(
         references.map((attr) => '[' + attr + ']').join(','),
-      )) {
-        if (el.closest('[inert]') || !el.checkVisibility() || !el.getClientRects().length) continue
+      )
+      for (const el of [active, ...descendants]) {
+        if (
+          el.closest('[inert]') ||
+          !el.checkVisibility({ visibilityProperty: true }) ||
+          !el.getClientRects().length
+        )
+          continue
         for (const attr of references) {
           const value = el.getAttribute(attr)
           if (value == null) continue
@@ -65,6 +72,7 @@ async function verifySurface(page: Page, state: string) {
       return problems
     })
     expect(issues, state + ' label and control relationships').toEqual([])
+    await scanAccessibility(page, state)
   })
 }
 
@@ -73,9 +81,13 @@ test.use({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
 test('packaged controls keep names and label references across observation, inspection and studies', async ({
   page,
 }) => {
+  test.setTimeout(90000)
   await page.goto('/')
   await button(page, 'Pause').click()
   await verifySurface(page, 'Opening')
+  await button(page, 'Geminids activity').click()
+  await verifySurface(page, 'Local entries')
+  await button(page, 'Collapse Geminids panel').click()
   await button(page, 'Sky map 14 Dec 2026').click()
   await button(page, 'Sky conditions').click()
   await expect(group(page, 'Sky conditions')).toBeVisible()
@@ -92,6 +104,10 @@ test('packaged controls keep names and label references across observation, insp
     '08:01:27.711 UTC',
   )
   await verifySurface(page, 'Flight')
+  await button(page, 'Compare').click()
+  await expect(button(page, 'Show Thermal emission peak position · 1.178 s')).toBeVisible()
+  await verifySurface(page, 'Model comparison')
+  await button(page, 'Compare').click()
   for (const tool of [
     'Overview',
     'Models',
@@ -104,6 +120,15 @@ test('packaged controls keep names and label references across observation, insp
     await button(page, tool).click()
     await expect(button(page, 'Close panel')).toBeVisible()
     await verifySurface(page, tool)
+    if (tool === 'Edit experiment') {
+      const mass = page.getByRole('spinbutton', { name: 'Mass', exact: true })
+      await mass.fill('-1')
+      await mass.press('Tab')
+      await expect(button(page, 'Restore value')).toBeFocused()
+      await verifySurface(page, 'Invalid mass')
+      await page.keyboard.press('Enter')
+      await expect(mass).toHaveValue('110.7338')
+    }
     if (tool === 'Emission') {
       await expect(group(page, 'Normalized spectral colors')).toBeVisible()
       await button(page, 'Composition').click()

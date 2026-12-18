@@ -15,6 +15,8 @@ The check compares the installed tree with the lockfile and [reviewed license ma
 
 Each audit writes `inventory.json` and `development-notices.txt` under a new ignored `release-evidence/` folder. The inventory records installed packages and skipped optional development packages. The development text includes build helpers and installed platform-specific tools. Expect differences between Linux and macOS in that audit. The public notices should be identical.
 
+The development audit includes axe-core 4.14.1 (MPL-2.0) with both `LICENSE` and `LICENSE-3RD-PARTY.txt`. The latter includes MIT and ISC notices. Its unmodified script runs only in the accessibility test browser. Keep it outside the visitor bundle and check both required notices on upgrade.
+
 ## Update dependencies or credits
 
 1. Review added, changed and removed entries in `package-lock.json`. Compare names, versions, license identifiers, copyright notices and any bundled third-party material against the upstream packages. Check nested files and code copied into a bundle separately.

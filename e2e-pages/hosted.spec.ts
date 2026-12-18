@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
+import { scanAccessibility } from '../tools/release/accessibility'
 import { checkGuideRecovery } from '../tools/release/guideRecovery'
 import { checkCredits, checkGuideDownload } from '../tools/release/downloads'
 import { waitForSurvey } from '../e2e/tools'
@@ -23,11 +24,13 @@ test('the mounted Geminids load both workers, credits, guides and all science wo
   test.setTimeout(90000)
   await start(page)
   await waitForSurvey(page)
+  await scanAccessibility(page, 'Pages opening')
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
     'datetime',
     '2026-12-14T08:01:20.000Z',
   )
   await click(page, 'Help')
+  await scanAccessibility(page, 'Pages Help')
   await checkGuideDownload(page, 'observation')
   await click(page, 'How the model works')
   await checkCredits(page)

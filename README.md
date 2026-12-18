@@ -416,7 +416,7 @@ See [candidate verification](docs/gold/verification.md) for clean checkouts, req
 
 | Command                      | Purpose                                                                                                                                                                                        |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run test:accessibility` | Run [focused keyboard, touch, browser accessibility tree, contrast and reflow checks](docs/gold/accessibility.md).                                                                             |
+| `npm run test:accessibility` | Build the root client, run [keyboard, touch, accessibility tree and reflow checks](docs/gold/accessibility.md) and scan production states with axe-core.                                       |
 | `npm run check:integration`  | Run the complete development browser suite on its own Vite server.                                                                                                                             |
 | `npm run check:science`      | Check offline calibration, the material study and both reference showers.                                                                                                                      |
 | `npm run check:assets`       | Verify the existing distribution, guides, shader probes, survey and panorama previews.                                                                                                         |

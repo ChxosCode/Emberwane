@@ -48,6 +48,7 @@ async function restore(p: Page, field: Locator, container: Locator, error: strin
   await expect(message).toHaveText(error)
   await expect.poll(() => exposed(field)).toBe(true)
   const touch = await p.context().newCDPSession(p)
+  const initialScroll = await container.evaluate((el) => el.scrollTop)
   const bounds = (await container.boundingBox())!
   const x = bounds.x + bounds.width / 4
   const y = bounds.y + bounds.height - 18
@@ -70,7 +71,7 @@ async function restore(p: Page, field: Locator, container: Locator, error: strin
     touchPoints: [],
   })
   await touch.detach()
-  await expect.poll(() => exposed(field)).toBe(false)
+  await expect.poll(() => container.evaluate((el) => el.scrollTop)).toBeGreaterThan(initialScroll)
   await expect.poll(() => exposed(message)).toBe(true)
   const action = button(p, 'Restore value')
   await expect.poll(() => exposed(action)).toBe(true)

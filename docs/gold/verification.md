@@ -18,7 +18,7 @@ The release command starts with Node built-ins, installs dependencies from the l
 | Command                      | Use                                                                                                                                               |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run check`              | Routine lint, formatting, Vitest, strict TypeScript and production build.                                                                         |
-| `npm run test:accessibility` | Repeat the [accessibility checks](accessibility.md). Use the production suite for the packaged app.                                               |
+| `npm run test:accessibility` | Build the root client, run the [focused accessibility checks](accessibility.md) and scan packaged screens with axe-core.                          |
 | `npm run check:integration`  | Development Chromium suite on a dedicated server with three workers.                                                                              |
 | `npm run check:science`      | Offline Perseid data and fit, Python tests, focused Vitest cases, both guided reference events and the checked-in material study.                 |
 | `npm run check:assets`       | After building, check distribution files, delivery, guide links, source documents, survey, regenerated landscape previews and shaders.            |
@@ -30,7 +30,7 @@ Standalone commands help investigate a working directory. For a targeted browser
 
 ### Accessibility evidence
 
-Keep the [manual review record](accessibility.md#decision-record) with the identified build. The development and production suites cover complementary journeys. In the release evidence directory, check `integration.log` for the keyboard, touch and accessibility tree cases and `production.log` for the packaged app. The corresponding Playwright JSON reports include individual steps. Use the release artifact for the listening pass. A green automated report still leaves manual sign-off open.
+Keep the [manual review record](accessibility.md#decision-record) with the identified build. The development and production suites cover complementary journeys. In the release evidence directory, check `integration.log` for the keyboard, touch and accessibility tree cases and `production.log` for the packaged app. The corresponding Playwright JSON reports include individual steps. Review the [scanner evidence](accessibility.md#scanner-results) in the production and Pages reports. Device checks remain separate. VoiceOver was skipped for C.3.5.
 
 ## GitHub Pages testing
 

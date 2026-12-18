@@ -112,7 +112,7 @@ Use applicable [WCAG 2.2 AA criteria](https://www.w3.org/TR/WCAG22/) as the prop
 
 - [ ] Verify complete keyboard journeys with shortcuts disabled and check exposed control names, relationships and status messages.
 - [ ] Verify touch-only correction in Camera, Experiment and settings with a simulated keyboard.
-- [ ] Complete essential flows with VoiceOver and check actual speech, including signs and units.
+- VoiceOver was skipped for C.3.5 by owner decision. This supersedes the earlier listening assignments. Browser accessibility tree evidence does not verify speech.
 - [ ] Verify zoom and system contrast in a native browser. Correct invalid inputs by touch on a physical phone with its software keyboard visible.
 
 ### C.3.1 Accessible controls and scientific semantics
@@ -226,11 +226,12 @@ Local reports are in `release-evidence/2026-12-18T22-09-41.611Z-release-fb5258fe
 
 ### C.3.5 Accessibility verification
 
-The [verification guide](accessibility.md) separates repeatable browser checks from the listening and physical-device review. The focused command is `npm run test:accessibility`. The complete release suite also exercises the packaged client.
+The [verification guide](accessibility.md) separates repeatable browser checks from physical-device review. The focused command `npm run test:accessibility` builds the root client and runs development and production tests. VoiceOver was deliberately skipped.
 
 - With single-key shortcuts off, navigate through Observation, Flight, Experiment, Train and Recovery. Return to the same paused UTC. Use sequential keyboard input and check that the focused control is reachable.
 - Check the Chromium accessibility tree for modal exclusion, active observer and signed readings, restoration, hidden controls and quiet playback. Test the actual DOM time text separately.
 - Swipe above an emulated software keyboard, then tap Restore value once. In Camera and Experiment an automatic scroll on button focus could move the target between press and release. The [shared focus handler](../../src/observer/keyboardViewport.ts) leaves pointer-focused buttons in place while retaining keyboard and resize handling.
+- Scan the full document with the pinned axe-core development tool. Match the name of each Flight peak button to its displayed time. Keep the two observation clocks labeled as quiet timers. Measure unresolved contrast on the three known sky overlays separately.
 - Check names and relationships after loading each scientific workspace. Expose conditions, spectral samples, elemental curves and Train measurements as named groups. Recover from a missing catalog by keyboard in the packaged app.
 
 ## C.4 Responsive layouts and physical devices

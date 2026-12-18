@@ -368,7 +368,8 @@ const marks = computed(() => {
       const labelPeak = editing.value && showingExperiment.value
       const side = labelPeak ? editorPeakSide((point.x * w) / 100, ui.preview) : null
       const left = side ? side === 'left' : rightOnly ? point.x > 77 : i % 2 === 1
-      return { ...point, left, offset: 0, named: !!side, markerOnly: labelPeak && !side }
+      const elapsed = ((point.utcMs - ui.start) / 1000).toFixed(3)
+      return { ...point, elapsed, left, offset: 0, named: !!side, markerOnly: labelPeak && !side }
     })
   const order = [...guides].sort((a, b) => a.y - b.y)
   const spacing = 26
@@ -754,11 +755,18 @@ const rise = computed(() =>
           top: 'calc(' + p.y + '% + ' + p.offset + 'px)',
           '--series': modelColors[p.model],
         }"
-        :aria-label="'Show ' + modelLabels[p.model] + ' emission peak position'"
-        :aria-description="((p.utcMs - ui.start) / 1000).toFixed(3) + ' s after entry'"
+        :aria-label="
+          'Show ' +
+          modelLabels[p.model] +
+          ' emission peak position · ' +
+          (p.named ? 'Peak ' : '') +
+          p.elapsed +
+          ' s'
+        "
+        aria-description="Time in seconds after entry"
         @click="emit('peak', p.model)"
       >
-        <span v-if="p.named">Peak</span>{{ ((p.utcMs - ui.start) / 1000).toFixed(3) }} s
+        <span v-if="p.named">Peak </span>{{ p.elapsed }} s
       </button>
     </template>
     <div class="deck ui-deck">

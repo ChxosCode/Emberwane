@@ -61,11 +61,15 @@ defineEmits<{ skip: [delta: number] }>()
     <span class="divider"></span>
     <time
       v-if="utcMs !== null"
+      role="timer"
+      aria-live="off"
       aria-label="Simulation UTC"
       :datetime="new Date(utcMs).toISOString()"
       >{{ new Date(utcMs).toISOString().slice(11, 19) }}<small>UTC</small></time
     >
-    <time v-else aria-label="Elapsed time">{{ elapsedTime(seconds) }}</time>
+    <time v-else role="timer" aria-live="off" aria-label="Elapsed time">{{
+      elapsedTime(seconds)
+    }}</time>
     <label class="rate ui-focus" title="Playback speed">
       {{ rate }}× <ChevronDown :size="19" :stroke-width="2" />
       <select v-model.number="rate" aria-label="Playback speed">

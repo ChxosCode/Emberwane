@@ -97,10 +97,15 @@ test('inspection step sizes, compare and camera shortcuts stay contextual', asyn
   await page.keyboard.press('t')
   await expect(page.getByLabel('Projected luminous paths')).toBeHidden()
   await page.keyboard.press('t')
-  await expect(button(page, 'Show Thermal emission peak position')).toHaveCount(0)
+  const thermalPeak = page.getByRole('button', { name: /^Show Thermal emission peak position/ })
+  await expect(thermalPeak).toHaveCount(0)
   await page.keyboard.press('c')
-  await expect(button(page, 'Show Thermal emission peak position')).toBeVisible()
-  await button(page, 'Show Thermal emission peak position').click()
+  await expect(thermalPeak).toBeVisible()
+  await expect(thermalPeak).toHaveAccessibleName(
+    'Show Thermal emission peak position · ' + (await thermalPeak.innerText()).trim(),
+  )
+  await expect(thermalPeak).toHaveAccessibleDescription('Time in seconds after entry')
+  await thermalPeak.click()
   await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('h')
   await expect(time).toBeHidden()
