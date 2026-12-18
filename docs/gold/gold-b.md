@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**B.1 through B.4 complete.** B.5 engineering is in verification. The newcomer study is awaiting separate tester deployment approval.
+**B.1 through B.5.5 complete.** Gold B remains open for the five-person newcomer study. Publishing the tested version requires separate approval.
 
 Help a visitor witness a meteor, replay it, inspect its flight and return to a familiar sky. Start with first use and work protection. The browser review identified risks. Newcomer testing is still outstanding.
 
@@ -194,14 +194,37 @@ Gold C retains physical-device, assistive technology and human motion review. Th
 
 ## B.5 Help, feedback and documentation
 
-**In progress · December 17, 2026.** Keep engineering verification and newcomer usability separate. Updating the public tester site requires explicit approval after review.
+**Engineering complete · December 18, 2026.** Keep engineering verification and newcomer usability separate. Updating the public tester site requires explicit approval after review.
 
-- [ ] **B.5.1 Help in context.** Open with the current task at the top. Preserve live playback, snapshots, keyboard preferences and credits across desktop and compact screens.
-- [ ] **B.5.2 Protect work.** Explain the temporary restore slot before editing. Name the meteor and its entry time. Offer touch correction and a route back to retained work with the layers off.
-- [ ] **B.5.3 Feedback.** Separate completed searches from interrupted calculations and solver limits. Keep recovery beside the affected control. Match shortcuts to available actions and focused controls.
-- [ ] **B.5.4 Visitor guides.** Deliver standalone [Observation](../guides/observation.md), [Flight](../guides/flight.md), [Train](../guides/train.md) and [Recovery](../guides/recovery.md) guides with stable filenames. Offer Retry and independent access to the current site when a guide has expired.
-- [ ] **B.5.5 Verification.** Retire the exception for 49 known issues across 40 destinations. Require both checks to exit 0. Preserve historical evidence, both tags and the existing deployment.
+- [x] **B.5.1 Help in context.** Open with the current task at the top. Preserve live playback, snapshots, keyboard preferences and credits across desktop and compact screens.
+- [x] **B.5.2 Protect work.** Explain the temporary restore slot before editing. Name the meteor and its entry time. Offer touch correction and a route back to retained work with the layers off.
+- [x] **B.5.3 Feedback.** Separate completed searches from interrupted calculations and solver limits. Keep recovery beside the affected control. Match shortcuts to available actions and focused controls.
+- [x] **B.5.4 Visitor guides.** Deliver standalone [Observation](../guides/observation.md), [Flight](../guides/flight.md), [Train](../guides/train.md) and [Recovery](../guides/recovery.md) guides with stable filenames. Offer Retry and independent access to the current site when a guide has expired.
+- [x] **B.5.5 Verification.** Retire the exception for 49 known issues across 40 destinations. Require both checks to exit 0. Preserve historical evidence, both tags and the existing deployment.
 - [ ] **B.5.6 Newcomer study.** Use the [study protocol](newcomer-study.md) after a separate deployment approval. Keep individual observations private and publish only aggregate results and follow-up decisions. Each task requires four of five unaided completions. Retest significant changes.
+
+### B.5 engineering verification
+
+The clean candidate `970ce421760376b8c1a891ffb275fcbbb07a2818` returned **exit 0** from both `npm run check:release` and `npm run check:pages`. The first run on `f2db6da` exposed a test that could select the loading dialog’s rollback action instead of the Flight exit. The corrected test waits for the exact flight time and dismissal of the dialog. The full suite passed on the corrected revision with no retries. Both distributions matched the first attempt byte for byte.
+
+| Check            | Result                                                                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering      | 1,116 Vitest cases across 157 files and 23 Python tests passed.                                                                                                                 |
+| Browser journeys | 310 development, 33 production, five upgrades and four Pages cases passed.                                                                                                      |
+| Guides           | All four documents were independently usable. All eight browser downloads matched their respective source bytes across both mounts. The 49 former defects have been eliminated. |
+| References       | 42 stills, 35 sky controls, measurements and three automated motion checks passed, along with the scientific, asset and runtime checks.                                         |
+| Root             | 52 files, 8,831,899 bytes, SHA-256 `beeeae5cbe7abf89234ad5f26f5b5e4516613ccb1756aa9ca79e896bbd45a7c5`                                                                           |
+| Pages            | 52 files, 8,832,219 bytes, SHA-256 `9fed9b542b711a6a46cb8694377efd2251e2a61e79250b04043e8eb1f7c3a523`                                                                           |
+
+Tests covered Help across desktop, portrait, short landscape and narrow screens, including the fictional demo, refresh during live playback and an edited meteor with both layers off. A delayed request was canceled when the visitor left the Help section. A temporary outage, a missing guide and an HTML fallback preserved a 316 mg trial and its cursor. A new tab started a separate session. Retry retrieved the requested Flight guide.
+
+The [GitHub candidate check](https://github.com/ChxosCode/Emberwane/actions/runs/50240985542) reproduced the Pages build and skipped upload and deployment. Both annotated tags retained their original IDs. Deployment `8648969701` at `a915761` and all 52 hosted hashes stayed unchanged. Local run evidence is under `release-evidence/` in `2026-12-18T06-15-34.893Z-release-59f0b060`, `2026-12-18T06-12-57.858Z-pages-718fb923` and `2026-12-18T05-38-47Z-b5-site-5hpKZL`.
+
+Gold C retains physical device, assistive technology and human motion review. Development logged 16 resize notifications and the production suite logged none. Startup took 291 ms locally, 2,245 ms at 10 Mbps and 2,870 ms at 4 Mbps.
+
+### B.5.6 Newcomer study
+
+**Awaiting separate deployment approval.** Review the candidate before publishing. Check the intended main revision and the Pages build reported by GitHub against the digest above. If the build has changed, verify it again. After approval, confirm the published files match before inviting participants. Follow the [five-task study protocol](newcomer-study.md). Keep the scoring sheets private. The study has no results yet and Gold B remains open.
 
 ## Completion criteria
 
@@ -209,7 +232,7 @@ Gold C retains physical-device, assistive technology and human motion review. Th
 - [x] All existing tools remain reachable. Automated journeys verify that exit labels and actual destinations agree across workspaces. Newcomer discoverability remains part of the study below.
 - [x] Switching showers, correcting inputs and canceling preserve the intended settings and work. See the [B.3 verification](#b3-verification).
 - [x] Scientific labels, limitations and feedback agree with the applied result. See the [B.4 verification](#b4-verification).
-- [ ] Every download is usable outside the repository. All public links resolve.
-- [ ] Proposed usability study with five newcomers reaches at least four unaided completions per task. Test witnessing a meteor, replaying it, changing showers, inspecting a flight and returning to the original observation. Record where people hesitate and retest changes.
+- [x] Every visitor download is usable on its own. No download requires another file or external link. See the [engineering verification](#b5-engineering-verification).
+- [ ] The [newcomer study](newcomer-study.md) reaches at least four unaided completions per task. Test witnessing a meteor, replaying it, changing showers, inspecting a flight and returning to the original observation. Record where people hesitate and retest changes.
 
 Gold A owns recovery behavior and automated guide checks. Gold B owns wording, flow and guide content. Gold C verifies touch, focus, accessibility and device layouts. Gold D confirms public delivery on the hosted candidate.
