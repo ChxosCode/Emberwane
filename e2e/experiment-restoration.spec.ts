@@ -14,7 +14,7 @@ async function open(p: Page) {
   await p.goto('/')
   await click(p, 'Pause', 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
-  await click(p, 'Open sky map', 'Inspect flight')
+  await click(p, 'Restart observation', 'Inspect flight')
   await expect(time(p)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
   await expect(button(p, 'Jump to thermal peak')).toBeEnabled()
 }

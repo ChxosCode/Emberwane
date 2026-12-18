@@ -15,7 +15,7 @@ async function open(page: Page, phone = false, ref = false) {
   await label(page, 'Start time (UTC)').fill('08:01:26')
   await label(page, 'Show Geminid flights').check()
   await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')
-  await run('Open sky map')
+  await run('Restart observation')
   if (phone) await run('Geminids activity')
   else {
     await expect(label(page, 'Sky optics')).toHaveValue('refined')

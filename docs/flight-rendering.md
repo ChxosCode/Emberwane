@@ -2,7 +2,7 @@
 
 ## Inspecting a flight
 
-Open Sky Map with **M**, choose the Chicago example, check **Show Geminid flights**, and open the map. Use **V** to toggle flights and **G** to toggle teal entry markers. Both use the measured GMN radiant and seed. The **T** shortcut toggles the projected paths of the active flights. During inspection it isolates the selected path. Hiding the interface removes the annotations and keeps the luminous layer.
+From the opening sky, press **M** for **Observation settings**. Select **Geminids → Use Chicago preset**, enable **Show Geminid flights** and choose **Restart observation**. Use **V** to toggle flights and **G** to toggle teal entry markers. Both use the measured GMN radiant and seed. The **T** shortcut toggles the projected paths of the active flights. During inspection it isolates the selected path. Hiding the interface removes the annotations and keeps the luminous layer.
 
 The **Local entries** timeline covers **entries** in a 150 km sample. Its ticks encode mass. **Inspect flight** selects the next local entry, wrapping to the first when the minute has no later entry. **Brightest geometric peak** compares geometric intensities at each local flight's intrinsic peak. The **All sky** timeline uses the complete [empirical](flight-region.md) or [numerical](numerical-region.md) regional query, including earlier crossings, and ranks **Brightest received** after extinction and foreground masking. See the [sighting definitions and calibration](sightings.md).
 

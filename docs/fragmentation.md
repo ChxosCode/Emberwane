@@ -6,8 +6,8 @@ The editor checks whole fragment and batch counts, trigger bounds and the order 
 
 ## First experiment
 
-1. Pause playback and press **M**. Choose **Chicago example**, set the UTC start to **08:01:26** on December 14, 2026, and enable Geminid flights. Keep seed 837294, **Thermal**, **3D reference** and breakup **Disabled**.
-2. Open the sky map, expand **Geminids** if needed and choose **Local entries → Inspect flight**. The first arrival is a 110.734 mg particle at 08:01:26.533 UTC.
+1. Pause playback and press **M**, then select **Geminids → Use Chicago preset**, set the UTC start to **08:01:26** on December 14, 2026, and enable Geminid flights. Keep seed 837294, **Thermal**, **3D reference** and breakup **Disabled**.
+2. Choose **Restart observation**. Expand **Geminids** if needed and select **Local entries → Inspect flight**. The first arrival is a 110.734 mg particle at 08:01:26.533 UTC.
 3. Choose **Experiment → Breakup → Try 8 fragments at +1.15 s → Inspect trial peak**. The trial uses the selected material, a uniform temperature, fixed efficiency and the incident trajectory. The original sky remains intact. **Enhanced** increases display gain without changing measurements.
 4. Choose **History**. The light curve marks the transfer with an amber line. Select the history row to pause at the release. The triangular marker on the plot also seeks to the event. Closely spaced transfers share the available marker space. Each remains accessible from History.
 5. Switch **Inspect** from **Entire event** to the original body or a fragment group. Selecting a track jumps to its own peak. The selected model's curve and readouts now describe that group. With comparison on, the extra pale dashed curve retains the event total. The sky still renders all siblings. Changing model resets component selection.

@@ -14,7 +14,7 @@ async function open(page: Page) {
   await field(page, 'Start time (UTC)').fill('08:01:26')
   await field(page, 'Show Geminid flights').check()
   await field(page, 'Sky model').selectOption('thermal')
-  await run('Open sky map')
+  await run('Restart observation')
   const panel = button(page, 'Geminids activity')
   if ((await panel.getAttribute('aria-expanded')) === 'false') await run('Geminids activity')
   await run('Inspect flight', 'Jump to thermal peak')

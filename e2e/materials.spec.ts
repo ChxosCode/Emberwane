@@ -17,7 +17,7 @@ async function open(page: Page) {
   await model(page).selectOption('thermal')
   await expect(profile(page)).toHaveValue('reference')
   await profile(page).selectOption('mixture')
-  await button(page, 'Open sky map').click()
+  await button(page, 'Restart observation').click()
 }
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])

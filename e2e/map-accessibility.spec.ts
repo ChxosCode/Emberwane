@@ -16,12 +16,103 @@ test.afterEach(async ({ page }) => {
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
 })
 
+test('numeric Enter edits only one field and Escape reverts to its last committed draft', async ({
+  page: p,
+}) => {
+  const settings = p.getByRole('dialog', { name: 'Observation settings' })
+  const preview = settings.getByRole('region', { name: 'Observation preview' })
+  const latitude = field(p, 'Latitude (°)')
+  await latitude.fill('42.75')
+  await latitude.press('Enter')
+  await expect(settings).toBeVisible()
+  await expect(latitude).toHaveValue('42.75')
+  await latitude.fill('43')
+  await latitude.press('Escape')
+  await expect(latitude).toHaveValue('42.75')
+  for (const [name, value, range] of [
+    ['Latitude (°)', '-91', /90°/],
+    ['Longitude (°)', '181', /180°/],
+    ['Elevation (m)', '10001', /10,000/],
+  ] as const) {
+    const input = field(p, name)
+    await input.fill(value)
+    await input.press('Enter')
+    await expect(input).toHaveAttribute('aria-invalid', 'true')
+    await expect(input).toHaveAccessibleDescription(range)
+    await expect(preview).not.toContainText('% of peak')
+    await input.blur()
+    await expect(input).toHaveValue(value)
+    await button(p, 'Restart observation').click()
+    await expect(input).toBeFocused()
+    await input.press('Escape')
+    await expect(input).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(preview).toContainText('% of peak')
+  }
+  await expect(latitude).toHaveValue('42.75')
+  await p.keyboard.press('Escape')
+  await expect(settings).toBeHidden()
+})
+
+test('an invalid site never discards the observer draft or displays stale sky calculations', async ({
+  page: p,
+}) => {
+  const settings = p.getByRole('dialog', { name: 'Observation settings' })
+  const conditions = settings.getByText('Sky conditions', { exact: true })
+  const latitude = field(p, 'Latitude (°)')
+  const observer = settings.getByLabel('Observer seed', { exact: true })
+  await conditions.click()
+  await observer.fill('-3')
+  await observer.blur()
+  await expect(observer).toHaveAttribute('aria-invalid', 'true')
+  await latitude.fill('')
+  await expect(settings.getByTestId('zenith-sky')).not.toBeVisible()
+  await latitude.fill('41.8781')
+  await expect(observer).toHaveValue('-3')
+  await expect(observer).toHaveAccessibleDescription(/Last applied 1/)
+  await conditions.click()
+  await expect(settings.locator('summary').filter({ hasText: 'Sky conditions' })).toContainText(
+    'Check observer seed',
+  )
+  await button(p, 'Restart observation').click()
+  await expect(observer).toBeFocused()
+  await expect(observer).toHaveValue('-3')
+  await observer.press('Escape')
+  await expect(observer).toHaveValue('1')
+  await expect(settings.getByTestId('zenith-sky')).toBeVisible()
+})
+
+test('correcting the calendar and time restores preview without resetting the location', async ({
+  page: p,
+}) => {
+  const date = field(p, 'Start date (UTC)')
+  const time = field(p, 'Start time (UTC)')
+  const elevation = field(p, 'Elevation (m)')
+  const peak = button(p, 'Use peak date')
+  const preview = p.getByRole('region', { name: 'Observation preview' })
+  await elevation.fill('328')
+  await date.fill('1899-12-14')
+  await date.blur()
+  await expect(date).toHaveAccessibleDescription(/1900.*2100/)
+  await expect(peak).toBeDisabled()
+  await expect(preview).not.toContainText('% of peak')
+  await date.fill('2026-12-14')
+  await expect(peak).toBeEnabled()
+  await time.fill('')
+  await time.blur()
+  await expect(time).toHaveAccessibleDescription(/valid UTC time/i)
+  await expect(preview).not.toContainText('% of peak')
+  await time.fill('07:39:11')
+  await expect(preview).toContainText('% of peak')
+  await expect(elevation).toHaveValue('328')
+  await expect(button(p, 'Restart observation')).toHaveAccessibleDescription(/07:39:11 UTC/)
+})
+
 test('individual local crossings are keyboard accessible and survive switching map panels', async ({
   page: p,
 }) => {
   await field(p, 'Show Geminid flights').uncheck()
   await field(p, 'Show Geminid entries').check()
-  await button(p, 'Open sky map').click()
+  await button(p, 'Restart observation').click()
   const picker = field(p, 'Local entry by UTC')
   const inspect = button(p, 'Inspect chosen entry')
   await expect(inspect).toBeDisabled()
@@ -56,17 +147,44 @@ test('individual local crossings are keyboard accessible and survive switching m
 
 test.describe('touch observation', () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true })
+  test('a short screen keeps the primary issue and start visible with on-demand readings', async ({
+    page: p,
+  }) => {
+    const settings = p.getByRole('dialog', { name: 'Observation settings' })
+    const preview = settings.getByRole('region', { name: 'Observation preview' })
+    const details = button(p, 'Preview details')
+    const submit = button(p, 'Restart observation')
+    await field(p, 'Meteor shower').selectOption('PER')
+    await expect(preview.getByText(/Out of season/i)).toBeInViewport({ ratio: 1 })
+    await expect(submit).toBeInViewport({ ratio: 1 })
+    await expect(details).toBeInViewport({ ratio: 1 })
+    await expect(details).toHaveAttribute('aria-expanded', 'false')
+    await details.tap()
+    await expect(details).toHaveAttribute('aria-expanded', 'true')
+    await expect(settings.getByText(/0\.0% of peak/)).toBeVisible()
+    await expect(submit).toBeInViewport({ ratio: 1 })
+    await details.tap()
+    await button(p, 'Use peak date').tap()
+    await expect(submit).toHaveAccessibleDescription(/13 Aug 2026.*08:00:00 UTC/)
+    await p.setViewportSize({ width: 390, height: 844 })
+    await expect(details).toBeHidden()
+    await expect(preview.getByText(/96\.1% of peak/)).toBeInViewport({ ratio: 1 })
+    await expect(submit).toBeInViewport({ ratio: 1 })
+  })
   test('setup actions remain visible and invalid fields can be reached across rotation', async ({
     page: p,
   }) => {
     const settings = p.getByRole('dialog', { name: 'Observation settings' })
     const advanced = settings.getByText('Advanced shower settings', { exact: true })
-    const submit = button(p, 'Open sky map')
+    const submit = button(p, 'Restart observation')
     const seed = field(p, 'Simulation seed')
     await advanced.tap()
     await seed.fill('-1')
     await expect(settings.getByRole('alert')).toBeInViewport({ ratio: 1 })
     await advanced.tap()
+    await expect(
+      settings.locator('summary').filter({ hasText: 'Advanced shower settings' }),
+    ).toContainText('Check simulation seed')
     await expect(submit).toBeInViewport({ ratio: 1 })
     await submit.tap()
     await expect(seed).toBeFocused()
@@ -93,11 +211,11 @@ test.describe('touch observation', () => {
   test('reopened setup keeps the edited field and confirmation above the keyboard', async ({
     page: p,
   }) => {
-    await button(p, 'Open sky map').tap()
+    await button(p, 'Restart observation').tap()
     await button(p, 'Observation settings').tap()
-    const confirm = button(p, 'Open sky map')
-    await expect(confirm).toHaveAccessibleDescription(/Opening the map restarts at/)
-    await expect(confirm).not.toHaveAccessibleDescription(/clears saved experimental work/)
+    const confirm = button(p, 'Restart observation')
+    await expect(confirm).toHaveAccessibleDescription(/08:00:00 UTC/)
+    await expect(confirm).not.toHaveAccessibleDescription(/Clears saved experiments/i)
     const field = p.getByLabel('Elevation (m)')
     await field.focus()
     // Emulate a keyboard that only shrinks the visual viewport.
@@ -112,10 +230,37 @@ test.describe('touch observation', () => {
     await expect(field).toBeFocused()
     await expect(field).toBeInViewport({ ratio: 1 })
   })
+  test('returning to a field from an expanded sky-only preview still leaves space to edit', async ({
+    page: p,
+  }) => {
+    const details = button(p, 'Preview details')
+    await field(p, 'Show Geminid flights').uncheck()
+    await details.tap()
+    await expect(details).toHaveAttribute('aria-expanded', 'true')
+    const elevation = field(p, 'Elevation (m)')
+    await elevation.focus()
+    await p.evaluate(() => {
+      const viewport = window.visualViewport!
+      Object.defineProperty(viewport, 'height', { value: 174 })
+      viewport.dispatchEvent(new Event('resize'))
+    })
+    const submit = button(p, 'Restart observation')
+    await expect
+      .poll(() => submit.evaluate((el) => el.getBoundingClientRect().bottom))
+      .toBeLessThanOrEqual(174)
+    await expect(details).toHaveAttribute('aria-expanded', 'false')
+    await expect(elevation).toBeFocused()
+    await expect(elevation).toBeInViewport({ ratio: 1 })
+    await expect(p.getByRole('status').filter({ hasText: 'Meteor flights off' })).toBeInViewport({
+      ratio: 1,
+    })
+    await expect(button(p, 'Enable flights')).toBeInViewport({ ratio: 1 })
+    await expect(submit).toBeInViewport({ ratio: 1 })
+  })
   test('all-sky picker opens a specific candidate at the displayed best contrast time', async ({
     page: p,
   }) => {
-    await button(p, 'Open sky map').tap()
+    await button(p, 'Restart observation').tap()
     await button(p, 'Geminids activity').tap()
     await button(p, 'All sky').tap()
     const picker = field(p, 'Candidate by best contrast UTC')

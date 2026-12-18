@@ -120,7 +120,7 @@ test.describe('compact controls', () => {
     await page.goto('/')
     await button(page, 'Pause').tap()
     await button(page, 'Observation settings').tap()
-    await button(page, 'Open sky map').tap()
+    await button(page, 'Restart observation').tap()
     await page.getByLabel('Playback speed').selectOption('3600')
     for (const [width, height] of [
       [320, 568],

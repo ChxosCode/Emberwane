@@ -96,7 +96,7 @@ test('the alternate sky keeps its site, date and model on a compact display', as
   await button(page, 'Observation settings').click()
   await expect(page.getByLabel('Show Southern Test flights')).toBeChecked()
   await expect(page.getByLabel('Start time (UTC)')).toHaveValue('00:00:00')
-  await button(page, 'Open sky map').click()
+  await button(page, 'Restart observation').click()
   await expect(page.getByRole('button', { name: /20 Mar 2026/ })).toBeVisible()
   await button(page, shower + ' activity').click()
   await button(page, 'Inspect flight').click()

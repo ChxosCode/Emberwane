@@ -99,7 +99,7 @@ test('a missing initial solution reports failure and can be retried from the sam
   await page.getByLabel('Start time (UTC)').fill('08:01:26')
   await page.getByLabel('Show Geminid flights').check()
   await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')
-  await click(page, 'Open sky map', 'Inspect flight')
+  await click(page, 'Restart observation', 'Inspect flight')
   await expect(status(page)).toContainText('Thermal calculation in progress')
   await page.evaluate(() => window.dispatchEvent(new Event('reject-thermal')))
   await expect(page.getByTestId('phase')).toHaveText('Calculation failed')

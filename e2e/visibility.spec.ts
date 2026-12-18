@@ -12,7 +12,7 @@ async function sky(page: Page, date = '2026-12-14', time = '08:00:00') {
   await page.getByLabel('Start date (UTC)').fill(date)
   await page.getByLabel('Start time (UTC)').fill(time)
   await page.getByLabel('Show Geminid flights').check()
-  await button(page, 'Open sky map').click()
+  await button(page, 'Restart observation').click()
 }
 
 async function centerPixels(page: Page) {
@@ -122,7 +122,7 @@ test('moonlight and daylight overrides restore the same astronomical sky', async
   expect((await centerPixels(page)).equals(moon)).toBe(true)
   await page.keyboard.press('m')
   await page.getByLabel('Start time (UTC)').fill('17:00:00')
-  await button(page, 'Open sky map').click()
+  await button(page, 'Restart observation').click()
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
     'datetime',
     '2024-12-14T17:00:00.000Z',

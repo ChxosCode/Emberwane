@@ -141,7 +141,7 @@ test('terrain failure preserves the demo and permits retrying setup', async ({ p
   await expect(page.getByRole('alert')).toContainText('Cannot read the horizon')
   await click(page, 'Stay here')
   await expect(page.getByLabel('Elapsed time')).toHaveText('00:00:10')
-  await click(page, 'Observation settings', 'Retry', 'Open sky map')
+  await click(page, 'Observation settings', 'Retry', 'Start observation')
   await expect(page.getByLabel('Simulation UTC')).toBeVisible()
 })
 
@@ -308,7 +308,7 @@ test('a canceled workspace download cannot open over the previous sky', async ({
     await route.continue()
   })
   await enter(p)
-  await click(p, 'Observation settings', 'Open sky map', 'Inspect flight')
+  await click(p, 'Observation settings', 'Restart observation', 'Inspect flight')
   await expect(graphics(p)).toContainText('Opening Flight')
   await graphics(p).getByRole('button', { name: 'Back to observation' }).click()
   const downloaded = p.waitForResponse(

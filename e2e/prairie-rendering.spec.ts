@@ -16,7 +16,7 @@ test('GPU upload failure retains the valley and repeated swaps release old panor
   await p.getByLabel('Show Geminid flights').uncheck()
   const choice = p.getByRole('combobox', { name: 'Landscape', exact: true })
   await choice.selectOption('mountain-valley')
-  await button(p, 'Open sky map').click()
+  await button(p, 'Restart observation').click()
   await button(p, 'Reset view').click()
   await button(p, 'Sky conditions').click()
   const sky = p.getByTestId('landscape-visible')

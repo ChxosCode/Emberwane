@@ -8,7 +8,7 @@ async function open(p: Page, time = '08:00:00') {
   await p.keyboard.press('m')
   await p.getByLabel('Start time (UTC)').fill(time)
   await p.getByLabel('Show Geminid flights').check()
-  await button(p, 'Open sky map').click()
+  await button(p, 'Restart observation').click()
 }
 async function reference(p: Page) {
   await open(p)

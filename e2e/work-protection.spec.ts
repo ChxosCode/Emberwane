@@ -30,7 +30,7 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
   await click(p, 'Pause', 'Observation settings')
   const setup = dialog(p, 'Observation settings')
   await setup.getByLabel('Start time (UTC)').fill('08:01:26')
-  await click(p, 'Open sky map', 'Inspect flight')
+  await click(p, 'Restart observation', 'Inspect flight')
   await edit(p, '412')
   await click(p, 'Back to observation')
   await expect(button(p, 'Restore last experiment')).toBeVisible()
@@ -44,10 +44,19 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
   await expect(p.getByLabel('Sky model', { exact: true })).toHaveValue('empirical')
   await click(p, 'Observation settings')
   await setup.getByLabel('Start time (UTC)').fill('12:34:56')
-  await click(p, 'Open sky map')
+  const viewport = p.viewportSize()!
+  await p.setViewportSize({ width: 568, height: 320 })
+  await expect(
+    setup.getByText(/Clears saved experiments/).filter({ visible: true }),
+  ).toBeInViewport({
+    ratio: 1,
+  })
+  await expect(button(p, 'Restart observation')).toBeInViewport({ ratio: 1 })
+  await click(p, 'Restart observation')
   await expect(prompt).toBeVisible()
   await p.keyboard.press('Escape')
   await expect(setup.getByLabel('Start time (UTC)')).toHaveValue('12:34:56')
+  await p.setViewportSize(viewport)
   await click(p, 'Close observation settings', 'Restore last experiment')
   await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
   await expect(p.getByText('Experiment restored', { exact: true })).toBeVisible()

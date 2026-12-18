@@ -13,7 +13,7 @@ async function open(p: Page, model = 'thermal', mobile = false) {
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
   await p.getByLabel('Show Geminid flights').check()
   await menu(p, 'Sky model').selectOption(model)
-  await button(p, 'Open sky map').click()
+  await button(p, 'Restart observation').click()
   if (mobile) await button(p, 'Geminids activity').tap()
   await button(p, 'Inspect flight').click()
   await expect(button(p, 'Jump to thermal peak')).toBeEnabled()

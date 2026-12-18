@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**B.1, B.2 and B.2.1 complete.** Discuss B.3 observation configuration before implementation.
+**B.1, B.2 and B.2.1 complete.** B.3 observation configuration is in progress.
 
 Help a visitor witness a meteor, replay it, inspect its flight and return to a familiar sky. Start with first use and work protection. The browser review identified risks. Newcomer testing is still outstanding.
 
@@ -118,11 +118,25 @@ Gold C will review 15 development resize notifications and the reference machine
 
 ## B.3 Observation configuration
 
-**High priority.** Choosing Perseids in December correctly retains the date. The out-of-season warning appears far from the action that resolves it.
+**In progress · December 17, 2026.** Use the telescope, **M** or **Explore → Custom observation** to edit the visible sky. The clock holds until you leave settings. Closing returns to that sky. An explicit restart creates a new observation even when the fields are unchanged.
 
-- Pair the warning with **Use peak date**. Explain that it changes only the date in the selected year, while **Chicago example** sets the site, date and time. Keep inactive dates selectable.
-- Explain daylight and low-radiant conditions near the preview. Make further settings discoverable below the fold.
-- Keep the [visible example as the starting point](../architecture.md#8b5--choosing-a-shower). Show restart time and consequences for saved work beside the action. Preserve drafts through correction and canceled confirmation. Canceling settings resumes the prior view.
+| Action                       | Effect                                                                                                                                                                                       |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Use peak date**            | Change only the UTC date in the selected year. The peak hour and the best local conditions may differ from the selected time.                                                                |
+| **Use Chicago preset**       | Replace latitude, longitude, elevation and UTC start with the selected shower’s Chicago preset at 08:00 UTC in 2026. Keep the other settings.                                                |
+| **Enable flights**           | Add meteor streaks to the draft, retaining any entry markers.                                                                                                                                |
+| **Start observation**        | Open an astronomical observation from the direct fictional demo.                                                                                                                             |
+| **Restart observation**      | Start the configured sky at the chosen UTC, preserving play or pause and zoom. Reset speed to 1×, clear prior selections and featured replay, and center an available above-horizon radiant. |
+| **Start custom observation** | Begin from the settings of the [visible example](../architecture.md#8b5--choosing-a-shower), ending the visit. Identify the previous observation before replacing it.                        |
+
+Each shower keeps its model, material, breakup and minimum mass for the current visit. Coordinates, UTC, conditions, seed and display choices are shared. Input errors block submission and retain their drafts. Enter commits a numerical field and Escape restores an outstanding field edit before dismissing the dialog. A canceled work-loss warning returns to the intact draft. A failed landscape load preserves both observations until a successful retry.
+
+The preview distinguishes incoming activity relative to the modeled peak from observing conditions and enabled layers. It explains the primary limitation and shows additional ones. Valid inactive skies, daylight, low radiants and skies without flights remain selectable. On short screens, **Details** expands the readings while the action, UTC start, main issue and saved-work warning remain visible.
+
+- [ ] Exercise calendar, coordinate and seed corrections across disclosure changes, rotation and compact keyboard layouts.
+- [ ] Verify both showers, presets, unfavorable skies, overrides, entry markers and disabled flights.
+- [ ] Confirm restart consequences and protect active and suspended work through cancellation, failure and retry.
+- [ ] Verify the clean candidate and Pages build, the validation workflow and unchanged tester deployment.
 
 ## B.4 Scientific clarity
 

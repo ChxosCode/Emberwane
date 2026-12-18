@@ -7,10 +7,16 @@ import { exampleObservation } from '../observer/examples'
 import {
   locationFields,
   previewSetup,
+  setupConsequences,
+  setupDate,
+  type SetupContext,
   setupDraft,
   snapshotSetup,
   type SetupDraft,
 } from '../observer/setupDraft'
+import { conditionsSummary } from '../observer/conditionPresets'
+import ObservationFields from './ObservationFields.vue'
+import ObservationPreview from './ObservationPreview.vue'
 import type { ObservationSetup } from '../observer/observationSetup'
 import { modelReason, peakDateUtc, type ShowerModel } from '../simulation/showers'
 import { modelLabels } from '../observer/plot'
@@ -22,19 +28,18 @@ import ConditionsPanel from './ConditionsPanel.vue'
 import SkyDisplay from './SkyDisplay.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
 
-const props = defineProps<{
-  hasObservation: boolean
-  currentUtcMs?: number | undefined
-  example: boolean
-  hasSavedWork: boolean
-}>()
+const props = defineProps<SetupContext>()
 const emit = defineEmits<{
   apply: [setup: ObservationSetup]
   dismiss: []
 }>()
 const dialog = useTemplateRef('dialog')
 const fields = useTemplateRef('fields')
-const submit = useTemplateRef('submit')
+const footer = useTemplateRef('footer')
+const locationEditor = useTemplateRef('locationEditor')
+const flightToggle = useTemplateRef('flightToggle')
+const observerInvalid = shallowRef(false)
+const simulationInvalid = shallowRef(false)
 const selector = useTemplateRef('selector')
 const landscape = useLandscape()
 const activating = computed(
@@ -45,12 +50,31 @@ const active = useShower()
 const shower = computed(() => draft.value?.current.shower ?? active.value)
 provide(showerContext, shower)
 
-const preview = computed(() => draft.value && previewSetup(draft.value))
+const preview = computed(() => (draft.value ? previewSetup(draft.value) : null))
 const guide = computed(() => shower.value.guide)
 const year = computed(() => Number(draft.value?.location.date.slice(0, 4)))
-const percent = computed(() => {
-  const fraction = preview.value?.activity ?? 0
-  return fraction > 0 && fraction < 0.0005 ? '<0.1' : (100 * fraction).toFixed(1)
+const peakDate = computed(() =>
+  year.value >= 1900 && year.value <= 2100 ? peakDateUtc(shower.value, year.value) : null,
+)
+const consequences = computed(() => setupConsequences(props, preview.value))
+const seedError = computed(() =>
+  observerInvalid.value
+    ? 'Check observer seed'
+    : simulationInvalid.value
+      ? 'Check simulation seed'
+      : '',
+)
+const displaySummary = computed(() => {
+  const options = draft.value?.options
+  if (!options?.flights) return 'Flights off'
+  return [
+    options.enhanced ? 'Enhanced' : 'Natural',
+    options.spectral ? 'Spectral' : 'Classic',
+    options.optics === 'refined' ? 'Refined' : 'Reference',
+    options.paths && 'Paths on',
+  ]
+    .filter(Boolean)
+    .join(' · ')
 })
 const models: ShowerModel[] = ['empirical', 'classical', 'thermal']
 function confidence(model: ShowerModel) {
@@ -61,11 +85,8 @@ function confidence(model: ShowerModel) {
   )
   return [...levels].join(' / ')
 }
-function utc(ms: number) {
-  return new Date(ms).toISOString().slice(0, 19).replace('T', ' ')
-}
-
 function show(setup: ObservationSetup) {
+  observerInvalid.value = simulationInvalid.value = false
   draft.value = setupDraft(setup)
   dialog.value?.showModal()
   void nextTick(() => {
@@ -76,7 +97,7 @@ function show(setup: ObservationSetup) {
 function cancelLandscape() {
   if (!activating.value) return
   landscape.cancel()
-  void nextTick(() => submit.value?.focus())
+  void nextTick(() => footer.value?.focus())
 }
 function dismiss() {
   if (!draft.value) return
@@ -85,11 +106,6 @@ function dismiss() {
   draft.value = undefined
   emit('dismiss')
 }
-function revealInvalid(event: Event) {
-  if (!(event.target instanceof HTMLInputElement)) return
-  const section = event.target.closest('details')
-  if (section) section.open = true
-}
 function choose(event: Event) {
   const choice = draft.value?.choices.find(
     (c) => c.shower.id === (event.target as HTMLSelectElement).value,
@@ -97,19 +113,41 @@ function choose(event: Event) {
   if (draft.value && choice) draft.value.current = choice
 }
 function usePeakDate() {
-  if (draft.value) draft.value.location.date = peakDateUtc(shower.value, year.value)
+  if (!draft.value || !peakDate.value) return
+  draft.value.location.date = peakDate.value
+  locationEditor.value?.resetDraft('date')
 }
 function useChicago() {
   const epochUtcMs = guide.value.chicagoUtcMs
-  if (draft.value && epochUtcMs !== undefined)
-    Object.assign(
-      draft.value.location,
-      locationFields({ site: exampleObservation('watch').site, epochUtcMs }),
-    )
+  if (!draft.value || epochUtcMs === undefined) return
+  Object.assign(
+    draft.value.location,
+    locationFields({ site: exampleObservation('watch').site, epochUtcMs }),
+  )
+  locationEditor.value?.resetDraft('all')
 }
-function apply() {
-  if (!draft.value || !preview.value || !dialog.value?.open || activating.value) return
-  emit('apply', snapshotSetup(draft.value, preview.value.observation))
+function enableFlights() {
+  if (!draft.value) return
+  draft.value.options.flights = true
+  void nextTick(() => flightToggle.value?.focus())
+}
+function apply(event: SubmitEvent) {
+  if (!draft.value || !dialog.value?.open || activating.value) return
+  // Native constraints still apply inside closed disclosures. Reveal the
+  // first invalid editor and keep our inline explanation above the keyboard.
+  const form = event.currentTarget as HTMLFormElement
+  if (!form.checkValidity()) {
+    const field = form.querySelector<HTMLInputElement>('input:invalid')
+    const section = field?.closest('details')
+    if (section) section.open = true
+    void nextTick(() => {
+      field?.focus()
+      field?.scrollIntoView({ block: 'nearest' })
+    })
+    return
+  }
+  if (preview.value && !seedError.value)
+    emit('apply', snapshotSetup(draft.value, preview.value.observation))
 }
 
 defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
@@ -123,12 +161,18 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
     @close="!dialog?.open && dismiss()"
     @click.self="dismiss"
   >
-    <form @invalid.capture="revealInvalid" @submit.prevent="apply">
+    <form novalidate @submit.prevent="apply">
       <div class="title-row">
         <PanelClose class="close" label="Close observation settings" @click="dismiss" />
         <h2 id="map-title"><Telescope :size="23" />Observation settings</h2>
       </div>
-      <div v-if="draft" ref="fields" class="settings-body" :inert="activating">
+      <div
+        v-if="draft"
+        ref="fields"
+        class="settings-body"
+        :inert="activating"
+        @focusin="footer?.collapse()"
+      >
         <label class="picker">
           Meteor shower
           <select
@@ -176,8 +220,9 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
             >
           </dl>
           <p v-if="shower.nominalZhr">
-            ZHR is the hourly rate under ideal conditions with the radiant overhead. Local sightings
-            depend on the sky and observer.
+            Activity compares the incoming stream with its modeled peak. ZHR is the hourly rate
+            under ideal conditions with the radiant overhead. Local sightings depend on the sky and
+            observer.
           </p>
         </details>
         <p class="season" id="season">
@@ -188,81 +233,48 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
             shower.classification === 'synthetic' ? 'Synthetic shower' : 'Annual shower'
           }}</template>
         </p>
-        <div class="shortcuts">
+        <div class="shortcut" :class="{ inactive: preview?.assessment.season === 'inactive' }">
           <button
-            class="ui-button"
             type="button"
-            :disabled="!(year >= 1900 && year <= 2100)"
-            title="Set the peak date in the selected year and keep your UTC time and location"
+            class="ui-button"
+            aria-label="Use peak date"
+            aria-describedby="peak-help"
+            :disabled="!peakDate"
             @click="usePeakDate"
           >
             Use peak date
           </button>
+          <small id="peak-help">
+            <template v-if="peakDate">
+              <b v-if="preview?.assessment.season === 'inactive'">Out of season · </b>
+              <strong>Peak {{ setupDate(Date.parse(peakDate)) }}</strong>
+              <span>Keeps your UTC time and location.</span>
+            </template>
+            <template v-else>Choose a valid date from 1900 through 2100 to find the peak.</template>
+          </small>
+        </div>
+        <ObservationFields ref="locationEditor" :location="draft.location" />
+        <div class="shortcut" v-if="guide.chicagoUtcMs !== undefined">
           <button
-            v-if="guide.chicagoUtcMs !== undefined"
             class="ui-button"
             type="button"
-            title="Use Chicago at 08:00 UTC on the 2026 observation date"
+            aria-describedby="chicago-help"
             @click="useChicago"
           >
-            Chicago example
+            Use Chicago preset
           </button>
+          <small id="chicago-help">
+            <strong
+              >{{ setupDate(guide.chicagoUtcMs) }} ·
+              {{ new Date(guide.chicagoUtcMs).toISOString().slice(11, 16) }} UTC</strong
+            >
+            <span>Replaces location, date and time.</span>
+          </small>
         </div>
-        <h3 class="section-heading">Location &amp; time</h3>
-        <div class="fields">
-          <label
-            >Start date (UTC)<input
-              class="ui-field"
-              v-model="draft.location.date"
-              type="date"
-              min="1900-01-01"
-              max="2100-12-31"
-              required
-          /></label>
-          <label
-            >Start time (UTC)<input
-              class="ui-field"
-              v-model="draft.location.time"
-              type="time"
-              step="1"
-              required
-          /></label>
-          <label
-            >Latitude (°)<input
-              class="ui-field"
-              v-model.number="draft.location.latitudeDeg"
-              type="number"
-              step="any"
-              min="-90"
-              max="90"
-              required
-          /></label>
-          <label
-            >Longitude (°)<input
-              class="ui-field"
-              v-model.number="draft.location.longitudeDeg"
-              type="number"
-              step="any"
-              min="-180"
-              max="180"
-              required
-          /></label>
-          <label
-            >Elevation (m)<input
-              class="ui-field"
-              v-model.number="draft.location.elevationM"
-              type="number"
-              step="any"
-              min="-500"
-              max="10000"
-              required
-          /></label>
-          <small>Use negative coordinates for south and west.</small>
-        </div>
-        <LandscapeSelect v-model="draft.options.landscapeId" />
-        <h3>Meteor activity</h3>
+        <h3 class="section-heading">Meteor activity</h3>
         <label class="entries">
           <input
+            ref="flightToggle"
             v-model="draft.options.flights"
             type="checkbox"
             :aria-label="'Show ' + shower.singular + ' flights'"
@@ -290,9 +302,33 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
           />
           <span>Show entry markers<small>Diagnostic crossings at 120 km altitude.</small></span>
         </label>
+        <LandscapeSelect v-model="draft.options.landscapeId" />
         <div class="options">
           <details>
-            <summary>Advanced shower settings</summary>
+            <summary>
+              <span>Sky conditions</span>
+              <small :class="{ error: observerInvalid }">{{
+                observerInvalid
+                  ? 'Check observer seed'
+                  : conditionsSummary(draft.options.conditions)
+              }}</small>
+            </summary>
+            <ConditionsPanel
+              v-model="draft.options.conditions"
+              :optics="preview?.optics ?? null"
+              staged
+              @seed-invalid="observerInvalid = $event"
+            />
+          </details>
+          <details>
+            <summary>
+              <span>Advanced shower settings</span>
+              <small :class="{ error: simulationInvalid }">{{
+                simulationInvalid
+                  ? 'Check simulation seed'
+                  : draft.current.minimumMg + ' mg · Seed ' + draft.options.seed
+              }}</small>
+            </summary>
             <div class="fields">
               <label
                 >Min. mass<select
@@ -312,22 +348,15 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
                 :min="0"
                 :max="4294967295"
                 :value="draft.options.seed"
+                @invalid-change="simulationInvalid = $event"
                 @commit="draft.options.seed = $event"
               />
             </div>
           </details>
           <details>
-            <summary>Sky conditions</summary>
-            <ConditionsPanel
-              v-if="preview"
-              v-model="draft.options.conditions"
-              :optics="preview.optics"
-              staged
-            />
-            <p v-else>Enter a valid site and start time to preview conditions.</p>
-          </details>
-          <details>
-            <summary>Display</summary>
+            <summary>
+              <span>Display</span><small>{{ displaySummary }}</small>
+            </summary>
             <SkyDisplay
               v-if="draft.options.flights"
               v-model:enhanced="draft.options.enhanced"
@@ -338,21 +367,6 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
             <p v-else>Enable flights to adjust meteor appearance.</p>
           </details>
         </div>
-        <p
-          v-if="(hasObservation || example) && preview"
-          id="map-restart"
-          class="restart"
-          :class="{ warning: hasSavedWork }"
-        >
-          <template v-if="hasObservation && currentUtcMs != null"
-            >Now {{ utc(currentUtcMs) }} UTC.
-          </template>
-          Opening the map restarts at {{ utc(preview.observation.epochUtcMs) }} UTC.
-          <template v-if="example">
-            This ends the example and replaces your previous observation.</template
-          >
-          <template v-if="hasSavedWork"> This clears saved experimental work.</template>
-        </p>
       </div>
       <div v-if="draft" class="submit-area">
         <LandscapeStatus
@@ -360,66 +374,21 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
           @cancel="cancelLandscape"
           @retry="landscape.retry"
         />
-        <template v-else>
-          <div
-            role="region"
-            aria-label="Observation preview"
-            class="preview"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            <template v-if="preview">
-              <div class="radiant">
-                <span
-                  >{{
-                    draft.options.entries || draft.options.flights
-                      ? guide.streamLabel
-                      : guide.calendarLabel
-                  }}
-                  radiant</span
-                >
-                <strong v-if="!draft.options.entries && !draft.options.flights && !guide.calendar"
-                  >Calendar guide unavailable</strong
-                >
-                <strong v-else-if="!preview.radiant">{{
-                  preview.activity ? 'Calendar guide unavailable' : '—'
-                }}</strong>
-                <strong v-else-if="preview.radiant.altitudeDeg < 0"
-                  >Below horizon · {{ preview.radiant.altitudeDeg.toFixed(1) }}° ALT</strong
-                >
-                <strong v-else
-                  >{{ preview.radiant.azimuthDeg.toFixed(1) }}° AZ ·
-                  {{ preview.radiant.altitudeDeg.toFixed(1) }}° ALT</strong
-                >
-              </div>
-              <div class="readings">
-                <span
-                  ><span class="activity-label">Activity </span
-                  ><strong>{{ percent }}% of peak</strong></span
-                >
-                <span
-                  >Sun <strong>{{ preview.optics.sky.sun.altitudeDeg.toFixed(1) }}°</strong></span
-                >
-                <span
-                  >Moon <strong>{{ preview.optics.moon.altitudeDeg.toFixed(1) }}°</strong></span
-                >
-              </div>
-              <small v-if="preview.advice" class="advice" :class="{ warning: preview.caution }">{{
-                preview.advice
-              }}</small>
-            </template>
-            <span v-else>Check your inputs</span>
-          </div>
-          <button
-            ref="submit"
-            class="apply ui-primary"
-            :disabled="activating"
-            type="submit"
-            :aria-describedby="(hasObservation || example) && preview ? 'map-restart' : undefined"
-          >
-            Open sky map
-          </button>
-        </template>
+        <ObservationPreview
+          v-else
+          ref="footer"
+          :preview="preview"
+          :result="consequences"
+          :seed-error="seedError"
+          :radiant-label="
+            draft.options.entries || draft.options.flights ? guide.streamLabel : guide.calendarLabel
+          "
+          :calendar-unavailable="
+            !draft.options.entries && !draft.options.flights && !guide.calendar
+          "
+          :busy="activating"
+          @enable="enableFlights"
+        />
       </div>
     </form>
   </dialog>
@@ -434,15 +403,17 @@ dialog {
   );
   inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   inset-block: env(safe-area-inset-top) max(var(--keyboard-inset, 0px), env(safe-area-inset-bottom));
-  width: min(464px, 94vw, 100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);
-  max-height: var(--dialog-height);
+  width: min(496px, 94vw, 100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);
+  height: var(--dialog-height);
+  max-height: none;
+  container: settings / size;
   overflow: hidden;
 }
 form {
   --inset: var(--space-6);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  max-height: calc(var(--dialog-height) - 2px);
+  height: 100%;
 }
 .title-row {
   padding: var(--inset) var(--inset) var(--space-3);
@@ -454,6 +425,10 @@ form {
   padding-inline: var(--inset);
   scroll-padding-block: var(--space-2);
   scrollbar-width: thin;
+  /* The local cover hides the shadow when the last setting scrolls into view. */
+  background:
+    linear-gradient(var(--panel), var(--panel)) bottom / 100% 22px no-repeat local,
+    linear-gradient(transparent, #030612bf) bottom / 100% 16px no-repeat scroll;
 }
 .settings-body summary {
   min-height: var(--control-height);
@@ -462,8 +437,6 @@ h2,
 .picker,
 .about summary,
 .about summary span:last-child,
-.radiant,
-.readings,
 .entries {
   display: flex;
   align-items: center;
@@ -482,9 +455,7 @@ h3,
   font-weight: 550;
 }
 .picker,
-.about summary,
-.radiant,
-.readings {
+.about summary {
   justify-content: space-between;
   flex-wrap: wrap;
 }
@@ -540,17 +511,36 @@ h3,
   content: '·';
   margin-inline: var(--space-1) var(--space-2);
 }
-.shortcuts {
+.shortcut {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  grid-template-columns: minmax(118px, 38%) 1fr;
   gap: var(--space-2);
   margin-block: var(--space-2) var(--space-3);
 }
-.shortcuts button {
+.shortcut button {
+  color: var(--mint);
   border-color: var(--line);
+  min-height: var(--target);
+  font-size: var(--size-note);
+  padding-inline: var(--space-1);
+}
+.shortcut.inactive button {
+  border-color: var(--action);
   color: var(--action);
-  min-height: var(--control-height);
+  background: #ffa3490d;
+}
+.shortcut strong {
+  display: inline-block;
+  font-weight: 500;
+  color: var(--text);
+}
+.shortcut b {
+  color: var(--action);
+  font-weight: 500;
+}
+.shortcut span {
+  display: block;
 }
 .section-heading {
   padding-top: var(--space-3);
@@ -571,39 +561,10 @@ h3,
   min-width: 0;
   font-size: var(--size-body);
 }
-.fields input {
-  width: 100%;
-  height: var(--target);
-}
-small,
-.restart {
+small {
   color: var(--muted);
   font-size: var(--size-note);
-  line-height: 1.4;
-}
-.preview {
-  display: grid;
-  gap: var(--space-1);
-  font-size: var(--size-note);
-  color: var(--secondary);
-  padding-bottom: var(--space-2);
-}
-.radiant {
-  font-size: var(--size-body);
-}
-.readings {
-  gap: var(--space-1) var(--space-2);
-}
-.preview strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-}
-.advice {
-  color: var(--mint);
-}
-.warning {
-  color: var(--action);
+  line-height: 1.35;
 }
 .entries {
   gap: var(--space-3);
@@ -635,32 +596,28 @@ details[open] summary {
 .options .fields {
   align-items: start;
 }
+.options {
+  padding-bottom: var(--space-4);
+}
+.options details:first-child {
+  border-top: 0;
+}
+.options summary small {
+  display: block;
+  margin: 2px 0 0 15px;
+  font-weight: 400;
+}
+.error {
+  color: var(--error);
+}
 .submit-area {
   background: var(--panel);
   border-top: 1px solid var(--line);
   padding: var(--space-3) var(--inset) var(--space-4);
 }
-.restart {
-  margin-top: 0;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--line);
-  margin-bottom: var(--space-2);
-}
-.apply {
-  width: 100%;
-  min-height: var(--target);
-}
-@media (max-height: 840px), (max-width: 440px) {
+@container settings (max-height:800px) or (max-width:440px) {
   form {
     --inset: var(--space-4);
-  }
-  .fields {
-    margin-bottom: var(--space-3);
-    column-gap: var(--space-2);
-  }
-  .fields input {
-    padding-inline: 6px;
-    height: 40px;
   }
   .close {
     top: var(--space-2);
@@ -673,33 +630,23 @@ details[open] summary {
     padding-block: var(--space-2) var(--space-3);
   }
 }
-@media (max-width: 360px) {
+@container settings (max-width:360px) {
   .fields {
     grid-template-columns: minmax(0, 1fr);
   }
-  .activity-label {
-    display: none;
-  }
-  .shortcuts button {
-    font-size: var(--size-note);
-    padding-inline: 4px;
+  .shortcut {
+    grid-template-columns: minmax(98px, 38%) 1fr;
   }
 }
 @media (pointer: coarse) {
   form {
     --control-height: var(--target);
   }
-  .fields input,
-  .picker select,
-  .settings-body :deep(.ui-segments button) {
-    min-height: var(--target);
-  }
-  .fields input[type='number'],
   .settings-body :deep(.number-field input) {
     font-size: 16px;
   }
 }
-@media (max-height: 540px) {
+@container settings (max-height:540px) {
   .title-row {
     padding-block: 10px;
   }
@@ -707,26 +654,10 @@ details[open] summary {
     top: 0;
   }
   .submit-area {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2);
     padding-block: var(--space-1);
   }
   .settings-body {
     scroll-padding-block: var(--space-1);
-  }
-  .preview {
-    padding-bottom: 0;
-    flex: 1;
-    gap: 0;
-    font-size: var(--size-note);
-  }
-  .radiant {
-    font-size: var(--size-note);
-  }
-  .apply {
-    width: auto;
   }
 }
 </style>

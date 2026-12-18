@@ -1186,6 +1186,9 @@ function startPan() {
       :current-utc-ms="snapshot?.utcMs"
       :example="!!example"
       :has-saved-work="setupHasSavedWork"
+      :origin="visitOrigin"
+      :playing="playing"
+      :featured="!!featured"
       @apply="configure"
       @dismiss="holdSettings(false)"
     />

@@ -6,7 +6,9 @@ For a Thermal comparison, choose **Explore → Inspect a Geminid**. This example
 
 For the August sky choose **Explore → Inspect a Perseid**. The 112.197 mg [Pegasus meteor](perseids/observing.md) opens at its Empirical maximum. Selecting the model keeps the current instant. Choosing its **Peak** moves the clock.
 
-To inspect your own sky, press **M**, choose the shower, set your location and time, enable flights and choose **Open sky map**. On compact screens, expand the shower panel. Choose **Find a meteor** under **Local entries**. This searches the current minute and up to ten additional minutes for the next simulated reference sighting. It centers the flight at its best contrast in the reference field. Choose **Cancel search** to interrupt.
+To inspect your own sky, press **M**, choose the shower and set your location and UTC start. **Use peak date** keeps your time and site. If the preview shows that flights are off, choose **Enable flights**. A high activity percentage can still coincide with daylight or a low radiant.
+
+Choose **Restart observation** from the opening sky, **Start custom observation** during an example or **Start observation** from the direct demo. Check the start time and any saved-work warning first. Closing settings keeps your current observation. On compact screens, expand the shower panel after starting. Choose **Find a meteor** under **Local entries**. This searches the current minute and up to ten additional minutes for the next simulated reference sighting. It centers the flight at its best contrast in the reference field. Choose **Cancel search** to interrupt.
 
 **Local entries** counts 120 km atmospheric crossings within 150 km of the site. Taller ticks indicate greater mass. **All sky** ranks the [sky model](numerical-sky.md) across the geometric horizon. Taller ticks mean greater detection probability. Gold marks reference sightings. Use **Sighting** to seek the next one. For a crossing marker, first open its entry details and then **View flight**.
 

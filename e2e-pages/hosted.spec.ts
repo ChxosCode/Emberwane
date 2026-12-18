@@ -52,6 +52,28 @@ test('the mounted Geminids load both workers, credits, guides and all science wo
 
 test.describe('mobile Pages navigation', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('a custom Perseid sky starts at the selected year’s peak under the project path', async ({
+    page,
+  }) => {
+    await start(page)
+    await button(page, 'Observation settings').tap()
+    const settings = page.getByRole('dialog', { name: 'Observation settings' })
+    await settings.getByLabel('Meteor shower', { exact: true }).selectOption('PER')
+    await expect(settings).toContainText('Out of season')
+    await button(page, 'Use peak date').tap()
+    await expect(settings.getByLabel('Start date (UTC)')).toHaveValue('2026-08-13')
+    await expect(settings.getByLabel('Start time (UTC)')).toHaveValue('08:01:20')
+    await button(page, 'Restart observation').tap()
+    await expect(settings).toBeHidden()
+    await expect(button(page, 'Explore')).toContainText('Perseids')
+    await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
+      'datetime',
+      '2026-08-13T08:01:20.000Z',
+    )
+    await expect(button(page, 'Play')).toBeVisible()
+    expect(new URL(page.url()).pathname).toBe('/Emberwane/')
+  })
+
   test('a direct demo can inspect a Perseid and restore the paused demo', async ({ page }) => {
     test.setTimeout(60000)
     await start(page, true)

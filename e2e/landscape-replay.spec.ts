@@ -14,7 +14,7 @@ async function openValley(p: Page) {
   await click(p, 'Pause', 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:03:00')
   await choice(p).selectOption(valley)
-  await click(p, 'Open sky map')
+  await click(p, 'Restart observation')
   await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
 }
 async function enter(p: Page) {
@@ -275,7 +275,7 @@ test('a live switch holds running playback until publication and restores the pa
   page: p,
 }) => {
   await p.goto('/?demo')
-  await click(p, 'Pause', 'Observation settings', 'Open sky map', 'Sky conditions')
+  await click(p, 'Pause', 'Observation settings', 'Start observation', 'Sky conditions')
   let resolve!: () => void
   const wait = new Promise<void>((done) => {
     resolve = done

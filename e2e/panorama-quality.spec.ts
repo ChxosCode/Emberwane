@@ -23,7 +23,7 @@ async function stage(p: Page) {
   await expect(landscape(p)).toHaveValue(prairie)
 }
 async function activate(p: Page) {
-  await click(p, 'Open sky map', 'Sky conditions')
+  await click(p, 'Restart observation', 'Sky conditions')
   await details(p).click()
   await expect(quality(p)).toHaveValue('auto')
 }
@@ -303,7 +303,7 @@ test.describe('compact panorama controls', () => {
         images.push(r.url())
     })
     await stage(p)
-    await button(p, 'Open sky map').tap()
+    await button(p, 'Restart observation').tap()
     await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
     await button(p, 'Sky conditions').tap()
     await details(p).tap()

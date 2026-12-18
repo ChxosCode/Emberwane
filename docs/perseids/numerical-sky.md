@@ -4,7 +4,7 @@
 
 ## Inspect the same particle
 
-For this benchmark minute, pause playback and open **Observation settings**. Choose **Perseids → Chicago example → Open sky map**. Keep the original seed 837294, Empirical model, 0.022 mg minimum and Open Prairie. The [guided Pegasus observation](observing.md) starts later. The [development fixture](../../e2e/fixtures/shower.ts) continues to load the 08:00 benchmark directly.
+From the opening sky, pause playback and open **Observation settings**. Choose **Perseids → Use Chicago preset**. Check **Show Perseid flights**, the original seed 837294, Empirical model, 0.022 mg minimum and Open Prairie. Choose **Restart observation**. The [guided Pegasus observation](observing.md) starts later. The [development fixture](../../e2e/fixtures/shower.ts) continues to load the 08:00 benchmark directly.
 
 1. Open **Perseids**. The sky is paused over Chicago on August 13, 2026 at 08:00 UTC, with seed 837294 and a minimum of 0.022 mg. The local minute has 21 crossings.
 2. Choose **Inspect flight**. The first particle enters at 08:00:02.184 UTC with 0.047822 mg of material. Select each model's **Peak**. Selecting the model itself keeps the absolute time fixed.

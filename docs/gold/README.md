@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 17, 2026.** Gold A and Gold B through [B.2.1](gold-b.md#b21-verification) are complete. The [public tester site](https://chxoscode.github.io/Emberwane/) remains at `a915761`. Discuss B.3 before implementation. Production remains blocked by 49 known guide references.
+**Current decision · December 17, 2026.** Gold A and Gold B through [B.2.1](gold-b.md#b21-verification) are complete. The [public tester site](https://chxoscode.github.io/Emberwane/) remains at `a915761`. B.3 observation configuration is in progress. Production remains blocked by 49 known guide references.
 
 The goal is a first production release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -30,7 +30,8 @@ This table is the current status record. The linked plans contain the detailed a
 | [B.1 — First use and replay](gold-b.md#b1-first-time-experience-and-meteor-replay)                    | Complete            | [Opening, exact replay and Explore verification](gold-b.md#b1-verification). Newcomer study remains open for B.5.     |
 | [B.2 — Navigation and information architecture](gold-b.md#b2-navigation-and-information-architecture) | Complete            | [Verified candidate and navigation checks](gold-b.md#b2-verification).                                                |
 | [B.2.1 — Hosted testing and licensing](gold-b.md#b21-hosted-testing-and-licensing-stabilization)      | Complete            | [Candidate and hosted checks](gold-b.md#b21-verification). Manual publication only.                                   |
-| [B.3–B.5 — Settings, science and guidance](gold-b.md#b3-observation-configuration)                    | Awaiting discussion | Discuss B.3 observation configuration.                                                                                |
+| [B.3 — Observation configuration](gold-b.md#b3-observation-configuration)                             | In progress         | Verify drafts, preview, restart and cancellation on desktop and mobile.                                               |
+| [B.4–B.5 — Science and guidance](gold-b.md#b4-scientific-clarity)                                     | Awaiting discussion | Discuss B.4 scientific clarity after B.3.                                                                             |
 | [Gold C](gold-c.md)                                                                                   | Awaiting discussion | Agree on devices, accessibility criteria and performance targets.                                                     |
 | [Gold D](gold-d.md)                                                                                   | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
 | Initial production release                                                                            | On hold             | Explicit owner approval of the verified candidate.                                                                    |
@@ -87,6 +88,7 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-17 | B.2 complete         | Clean run of `b68c75a` passed 1,057 Vitest, 291 development, 31 production and 5 upgrade cases, 23 Python tests and visual and science checks. [Verification](gold-b.md#b2-verification).                           | Discuss B.3. Exit 2 for 49 existing guide links. Review resize notifications in C.                  |
 | 2026-12-17 | B.2.1 started        | The repository is now public. Recorded the Pages deployment at `a915761` and hashed its 52 files. Approved checks on push, manual updates only and separate public and developer notices.                           | Verify the candidate and leave Pages unchanged.                                                     |
 | 2026-12-17 | B.2.1 complete       | [Verified `9f9af21`](gold-b.md#b21-verification) on both paths. GitHub validation matched the Mac Pages build. Upload and deployment were skipped. All 52 live file hashes and both tags stayed unchanged.          | Discuss B.3. Keep 49 guide links with B.5, resize review with C and remaining attribution with D.   |
+| 2026-12-17 | B.3 started          | Reproduced observer seed loss during location correction, numerical Enter submitting the dialog and favorable advice with flights off. Approved explicit restarts and a compact preview.                            | Verify both build paths and keep the tester site unchanged.                                         |
 
 ## Release scope
 

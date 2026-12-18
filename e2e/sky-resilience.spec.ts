@@ -6,7 +6,7 @@ async function open(page: Page, thermal = false) {
   await button(page, 'Pause').click()
   await button(page, 'Observation settings').click()
   if (thermal) await page.getByLabel('Sky model').selectOption('thermal')
-  await button(page, 'Open sky map').click()
+  await button(page, 'Start observation').click()
 }
 
 type JobKind = 'report' | 'local' | 'exposure'

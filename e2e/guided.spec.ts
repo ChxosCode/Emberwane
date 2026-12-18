@@ -60,7 +60,7 @@ test('a guided fireball leaves the custom observation and its saved experiment i
   await expect(field(page, 'Show Geminid flights')).toBeChecked()
   await expect(field(page, 'Show Geminid entries')).not.toBeChecked()
   await field(page, 'Start time (UTC)').fill('08:01:26')
-  await button(page, 'Open sky map').click()
+  await button(page, 'Start observation').click()
   const panel = button(page, 'Geminids activity')
   if ((await panel.getAttribute('aria-expanded')) === 'false') await panel.click()
   const time = await field(page, 'Simulation UTC').getAttribute('datetime')

@@ -14,11 +14,16 @@ const props = defineProps<{
   exact?: boolean
   unit?: string
 }>()
-const emit = defineEmits<{ commit: [value: number]; draft: [editing: boolean] }>()
+const emit = defineEmits<{
+  commit: [value: number]
+  draft: [editing: boolean]
+  invalidChange: [invalid: boolean]
+}>()
 const id = useId()
 const field = useTemplateRef('field')
 const draft = ref<string | null>(null)
 const invalid = ref(false)
+watch(invalid, (value) => emit('invalidChange', value))
 const format = (n: number) => String(props.integer || props.exact ? n : Number(n.toPrecision(7)))
 const text = computed(() => draft.value ?? format(props.value))
 

@@ -117,7 +117,7 @@ test('the first-use hint dismisses and Explore cancels pending discovery', async
   await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')
-  await button(page, 'Open sky map').click()
+  await button(page, 'Restart observation').click()
   await button(page, 'Find a meteor').click()
   await expect(button(page, 'Cancel search')).toBeVisible()
   await button(page, 'Explore').click()

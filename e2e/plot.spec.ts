@@ -8,7 +8,7 @@ async function referenceFlight(page: Page, phone = false) {
   await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   await page.getByLabel('Show Geminid flights').check()
-  await button(page, 'Open sky map').click()
+  await button(page, 'Restart observation').click()
   if (phone) await button(page, 'Geminids activity').tap()
   await button(page, 'All sky').click()
   await button(page, 'Next reference sighting').click()

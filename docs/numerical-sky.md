@@ -6,13 +6,20 @@ Watch near the center for the first seven seconds. After the streak fades, **Wat
 
 **Explore → Watch Geminids** starts the Chicago sky at 08:01:20 UTC on December 14, 2026. Face north for the next few seconds. The meteor comes from the same seeded population as a custom observation. **Explore → Inspect a Geminid** opens the same particle using Thermal, while **Explore a fireball** replaces its mass with a hypothetical 1 kg. **Follow a persistent train** models atmospheric emission after erosion. Choose **Leave example** to restore your earlier view.
 
-Open **Observation settings** with the telescope, **Explore → Custom observation** or **M** to choose the shower, location and UTC start. Follow the [Perseid guide](perseids/observing.md) for the August sky. The examples below use Geminids. Flights are enabled when entering from the demo. Turn them off for a map-only view. Entry markers indicate modeled crossings at 120 km. **Advanced shower settings** holds seed and mass cutoff. **Sky conditions** and **Display** preview changes for the next observation. **Open sky map** restarts at the chosen time. For adjustments at the current UTC, use the live controls.
+Open **Observation settings** with the telescope, **Explore → Custom observation** or **M**. The examples below use Geminids. Follow the [Perseid guide](perseids/observing.md) for the August sky.
+
+- Choose a shower, location and UTC start. **Use peak date** changes only the date in the selected year. **Use Chicago preset** sets the site to Chicago and the draft start to 08:00 UTC on December 14, 2026 for Geminids or August 13, 2026 for Perseids.
+- Check **Meteor activity**. When streaks are off, choose **Enable flights** in the preview. Entry markers indicate modeled crossings at 120 km. Turn both layers off for a sky-only view.
+- Scroll to **Landscape**, **Sky conditions**, **Advanced shower settings** (seed and mass cutoff) and **Display**. These choices apply to the new sky. For live adjustments, use the date and shower panels.
+- Check the preview. Open **Details** if space is limited. Activity compares the unfiltered incoming rate with the modeled peak. Even near the peak, daylight, a low radiant or bright moonlight can limit visibility. A different UTC time or location can help. Out-of-season and daylight observations are valid.
+
+**Restart observation** returns to the configured UTC at 1× even if the fields are unchanged. It preserves zoom and play or pause, and clears featured replay. During an example, **Start custom observation** uses the visible settings and ends the visit. From the direct demo, choose **Start observation**. Cancel a saved-work warning to continue editing, or close settings to return to the previous sky.
 
 From **Geminids → Local entries**, **Find a meteor** searches the current minute and up to ten adjacent minutes for the next all-sky sighting by the simulated reference observer. The search starts from the current simulation time, including when the camera faces another direction. It opens the selected flight paused at the reference instant. **Cancel search** stops the search. **Last meteor** recalls the most recent qualifying event in your view, which may be a faint neighbor of the one you noticed.
 
 ## Comparing the same shower
 
-Pause playback, press **M**, select **Geminids** and choose **Chicago example**. Enable **Show Geminid flights**, choose a **Sky model** and open Sky Map. Changing this selector in the Geminids panel preserves the exact UTC while paused, along with pointing, field of view, incoming particles and observing conditions. The initial model is Empirical.
+Pause playback, press **M**, select **Geminids** and choose **Use Chicago preset**. Enable **Show Geminid flights**, select a **Sky model** and choose **Restart observation**. Changing the model in the Geminids panel preserves the exact UTC while paused, along with pointing, field of view, incoming particles and observing conditions. The initial model is Empirical.
 
 | Sky model                    | Flight behavior                                                                |
 | ---------------------------- | ------------------------------------------------------------------------------ |

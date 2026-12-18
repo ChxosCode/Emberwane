@@ -193,7 +193,7 @@ test('a failed guided train restores a playing observation and its saved trial',
   await opening(page)
   await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:01:26')
-  await button(page, 'Open sky map').click()
+  await button(page, 'Restart observation').click()
   await button(page, 'Inspect flight').click()
   await button(page, 'Edit experiment').click()
   const mass = page.getByLabel('Mass', { exact: true })

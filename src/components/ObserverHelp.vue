@@ -258,11 +258,27 @@ defineExpose({ show })
               <strong>Observation settings</strong>, just like the telescope button. Changing
               <strong>Meteor shower</strong> keeps your location, date and time.
               <strong>Use peak date</strong> changes only the UTC date in your selected year.
-              <strong>Chicago example</strong> sets the location and time for that shower.
+              <strong>Use Chicago preset</strong> replaces the site and sets the shower’s 2026
+              preset date at 08:00 UTC.
             </p>
-            <p v-if="example && map">
-              Settings start from this example. Cancel to resume it. Opening the map replaces the
-              example and the observation saved before your visit.
+            <p>
+              Activity compares the incoming stream with its peak. Check the viewing conditions and
+              enable flights to see streaks. You can still choose an inactive date. On short
+              screens, expand <strong>Details</strong> for the full preview.
+            </p>
+            <p>
+              Enter commits a number. Escape restores an unfinished edit. Close settings to keep
+              your current sky.
+              <template v-if="example">
+                <strong>Start custom observation</strong> ends the example and starts a new sky.
+              </template>
+              <template v-else-if="map">
+                <strong>Restart observation</strong> returns to the configured start at 1×, even
+                without changes. Use Sky conditions for live adjustments.
+              </template>
+              <template v-else
+                ><strong>Start observation</strong> opens the configured sky.</template
+              >
             </p>
           </template>
           <p v-if="!inspection.inspecting && map">

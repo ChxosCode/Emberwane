@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import {
+  brightnessPresets as presets,
+  clarityPresets as clarity,
+} from '../observer/conditionPresets'
 import { decimal } from '../observer/measurements'
 import { computed, ref, useId, useTemplateRef } from 'vue'
 import { useGalaxy } from '../observer/useGalaxy'
@@ -15,7 +19,7 @@ import {
 import { FIELD_ALTITUDE_DEG, FIELD_RADIUS_DEG } from '../simulation/visibility/sightings'
 import { moonPhaseName } from '../astronomy/moonPhase'
 
-const props = defineProps<{ optics: Environment; staged?: boolean; map?: boolean }>()
+const props = defineProps<{ optics: Environment | null; staged?: boolean; map?: boolean }>()
 const settings = defineModel<Conditions>({ required: true })
 const stars = useStars()
 const { status: lunarStatus, retry: retryMoon } = useLunarSurface()
@@ -33,26 +37,18 @@ function retryMilkyWay() {
   galaxyToggle.value?.focus()
   retryGalaxy()
 }
-defineEmits<{ back: []; look: [az: number, alt: number] }>()
+const emit = defineEmits<{
+  back: []
+  look: [az: number, alt: number]
+  seedInvalid: [invalid: boolean]
+}>()
 function set(change: Partial<Conditions>) {
   settings.value = { ...settings.value, ...change }
 }
-const presets = [
-  { name: 'Pristine', skyMag: 22 },
-  { name: 'Dark rural', skyMag: 21.7 },
-  { name: 'Rural', skyMag: 21 },
-  { name: 'Suburban', skyMag: 19 },
-  { name: 'Urban', skyMag: 17 },
-]
-const clarity = [
-  { name: 'Clear', k: 0.12 },
-  { name: 'Typical', k: 0.2 },
-  { name: 'Hazy', k: 0.45 },
-]
-const sun = computed(() => props.optics.sky.sun)
-const moon = computed(() => props.optics.moon)
+const sun = computed(() => props.optics?.sky.sun)
+const moon = computed(() => props.optics?.moon)
 const moonExpanded = ref(false)
-const phase = computed(() => moonPhaseName(props.optics.sky.jdTt))
+const phase = computed(() => props.optics && moonPhaseName(props.optics.sky.jdTt))
 const manual = computed(() => settings.value.limit !== null)
 function numberValue(e: Event) {
   return (e.target as HTMLInputElement).valueAsNumber
@@ -62,6 +58,7 @@ function selectValue(e: Event) {
 }
 const resetVersion = ref(0)
 function reset() {
+  emit('seedInvalid', false)
   resetVersion.value++
   settings.value = { ...defaultConditions }
 }
@@ -72,7 +69,7 @@ const track = (value: number, min: number, max: number) => ({
 
 <template>
   <div class="conditions" :aria-label="map || staged ? 'Sky conditions' : 'Observing conditions'">
-    <LandscapeSelect v-if="!staged && !map" :radiant="optics.sky.radiant" />
+    <LandscapeSelect v-if="!staged && !map" :radiant="optics?.sky.radiant ?? null" />
     <div class="heading">
       <span v-if="staged">At the selected start time</span>
       <strong v-else-if="!map">Observing conditions</strong>
@@ -88,7 +85,7 @@ const track = (value: number, min: number, max: number) => ({
         <RotateCcw :size="15" />Reset
       </button>
     </div>
-    <LandscapeSelect v-if="map" :radiant="optics.sky.radiant" />
+    <LandscapeSelect v-if="map" :radiant="optics?.sky.radiant ?? null" />
     <div v-if="!staged" class="stars">
       <div class="fields">
         <div class="appearance">
@@ -137,12 +134,13 @@ const track = (value: number, min: number, max: number) => ({
         </button>
       </div>
     </div>
-    <dl class="ui-readings">
+    <dl v-if="optics" class="ui-readings">
       <dt>Zenith sky <small>mag/arcsec²</small></dt>
       <dd data-testid="zenith-sky">{{ decimal(optics.zenith.skyMag, 2, true) }}</dd>
       <dt>Stellar limit {{ manual ? '· manual' : '' }}</dt>
       <dd data-testid="zenith-limit">{{ decimal(optics.zenith.limit, 2, true) }}</dd>
     </dl>
+    <small v-else>Enter a valid location and UTC start to see sky readings.</small>
     <div class="fields presets">
       <label
         >Sky brightness preset<select
@@ -204,9 +202,9 @@ const track = (value: number, min: number, max: number) => ({
           @change="set({ moonlight: !settings.moonlight })"
         /><Moon :size="16" />Moonlight</label
       >
-      <span v-if="staged" class="ui-number">{{ moon.altitudeDeg.toFixed(1) }}°</span>
+      <span v-if="staged && moon" class="ui-number">{{ moon.altitudeDeg.toFixed(1) }}°</span>
       <button
-        v-else
+        v-else-if="!staged && moon"
         :disabled="moon.altitudeDeg < 0 || !settings.moonlight"
         aria-label="Center Moon"
         :aria-description="'Altitude ' + moon.altitudeDeg.toFixed(1) + ' degrees'"
@@ -217,6 +215,7 @@ const track = (value: number, min: number, max: number) => ({
       </button>
     </div>
     <details
+      v-if="moon"
       class="moon-details"
       @toggle="moonExpanded = ($event.currentTarget as HTMLDetailsElement).open"
     >
@@ -237,7 +236,7 @@ const track = (value: number, min: number, max: number) => ({
       </dl>
     </details>
     <small v-if="!settings.moonlight">Moonlight disabled</small>
-    <small v-else-if="moon.altitudeDeg < 0">Below horizon</small>
+    <small v-else-if="moon && moon.altitudeDeg < 0">Below horizon</small>
     <div class="galaxy-status" v-else-if="!staged && lunarStatus === 'fallback'">
       <small role="status">Lunar surface unavailable. Phase still shown.</small>
       <button
@@ -260,9 +259,9 @@ const track = (value: number, min: number, max: number) => ({
           @change="set({ sunlight: !settings.sunlight })"
         /><Sun :size="16" />Sunlight</label
       >
-      <span v-if="staged" class="ui-number">{{ sun.altitudeDeg.toFixed(1) }}°</span>
+      <span v-if="staged && sun" class="ui-number">{{ sun.altitudeDeg.toFixed(1) }}°</span>
       <button
-        v-else
+        v-else-if="!staged && sun"
         :disabled="sun.altitudeDeg < 0 || !settings.sunlight"
         aria-label="Center Sun"
         :aria-description="'Altitude ' + sun.altitudeDeg.toFixed(1) + ' degrees'"
@@ -273,18 +272,19 @@ const track = (value: number, min: number, max: number) => ({
       </button>
     </div>
     <small v-if="!settings.sunlight">Forced night</small>
-    <small v-else-if="sun.altitudeDeg > -6">Daylight visibility is experimental.</small>
+    <small v-else-if="sun && sun.altitudeDeg > -6">Daylight visibility is experimental.</small>
     <h3 class="section">Reference observer</h3>
     <small>Sightings use this fixed field, even when you turn the camera.</small>
     <label class="check"
       ><input
         type="checkbox"
+        :disabled="!optics && !manual"
         :checked="manual"
         @change="
           set({
             limit: manual
               ? null
-              : Math.max(-5, Math.min(8, Number(optics.zenith.limit.toFixed(1)))),
+              : optics && Math.max(-5, Math.min(8, Number(optics.zenith.limit.toFixed(1)))),
           })
         "
       />Manual stellar limit</label
@@ -339,6 +339,7 @@ const track = (value: number, min: number, max: number) => ({
         :min="0"
         :max="4294967295"
         :value="settings.observerSeed"
+        @invalid-change="emit('seedInvalid', $event)"
         @commit="set({ observerSeed: $event })"
       />
       <button

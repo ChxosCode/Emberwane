@@ -13,7 +13,7 @@ async function openPrairie(p: Page, touch = false) {
   await p.getByLabel('Show Geminid flights').uncheck()
   await expect(landscape(p)).toHaveValue('open-prairie')
   await expect(motion(p)).toHaveCount(0)
-  await button(p, 'Open sky map').click()
+  await button(p, 'Restart observation').click()
   if (touch) await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
   else await button(p, 'Reset view').click()
   await button(p, 'Sky conditions').click()

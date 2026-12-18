@@ -15,7 +15,7 @@ async function open(p: Page, structure = 'intact', mobile = false) {
   await choose(p, 'Sky model', 'thermal')
   await expect(p.getByRole('combobox', { name: 'Sky fragmentation' })).toHaveValue('intact')
   await choose(p, 'Sky fragmentation', structure)
-  await button(p, 'Open sky map').click()
+  await button(p, 'Restart observation').click()
   if (mobile) await button(p, 'Geminids activity').tap()
 }
 test.afterEach(async ({ page }) => {

@@ -17,7 +17,7 @@ async function open(page: Page, phone = false, thermal = true) {
   await label(page, 'Start time (UTC)').fill('08:01:26')
   await label(page, 'Show Geminid flights').check()
   if (thermal) await label(page, 'Sky model').selectOption('thermal')
-  await run('Open sky map')
+  await run('Restart observation')
   if (phone) await run('Geminids activity')
   await run('Inspect flight')
   if (thermal) await run('Jump to thermal peak')

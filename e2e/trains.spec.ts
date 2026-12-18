@@ -19,7 +19,7 @@ async function open(page: Page, thermal = true, touch = false) {
     await label(page, 'Sky model').selectOption('thermal')
     await label(page, 'Sky fragmentation').selectOption('erosion')
   }
-  await run('Open sky map')
+  await run('Restart observation')
   if (touch) await run('Geminids activity')
   await run('Inspect flight')
   if (thermal) await run('Jump to thermal peak')

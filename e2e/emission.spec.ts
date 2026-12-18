@@ -13,7 +13,7 @@ async function open(page: Page) {
   await page.getByLabel('Start time (UTC)').fill('08:01:26')
   await page.getByLabel('Show Geminid flights').check()
   await page.getByRole('combobox', { name: 'Sky model' }).selectOption('thermal')
-  await button(page, 'Open sky map').click()
+  await button(page, 'Restart observation').click()
 }
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])

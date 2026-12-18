@@ -8,7 +8,7 @@ const sky = (p: Page) => p.getByRole('complementary', { name: 'Sky map details' 
 const clock = (p: Page) => p.getByLabel('Simulation UTC')
 const brightness = (p: Page) => p.getByRole('combobox', { name: 'Sky brightness preset' })
 const openSky = (p: Page) => sky(p).getByTestId('landscape-visible')
-const action = (p: Page) => button(p, 'Open sky map')
+const action = (p: Page) => button(p, 'Restart observation')
 const valley = /mountain-valley-(?:8192|4096)[^/]*\.webp/
 const landscapeNames = ['Mountain Valley', 'Open Prairie']
 const visible = (id: LandscapeId) => landscapes[id].previewVisiblePercent.toFixed(1) + '%'

@@ -6,8 +6,8 @@ Abundances must fit the remaining mixture. The largest permitted percentage for 
 
 ## Follow sodium through an eight-way breakup
 
-1. Pause playback. Press **M**, pick **Chicago example** and set the UTC start to **08:01:26** on December 14, 2026. Enable flights and choose **Thermal**, **3D reference** and breakup **Disabled**. Use seed 837294 and minimum mass 0.2 mg.
-2. Open the sky map and select **Local entries → Inspect flight**. On a phone, first expand **Geminids**. This arrival has a mass of 110.734 mg at 08:01:26.533 UTC.
+1. Pause playback. Press **M**, then select **Geminids → Use Chicago preset** and set the UTC start to **08:01:26** on December 14, 2026. Enable flights and choose **Thermal**, **3D reference** and breakup **Disabled**. Use seed 837294 and minimum mass 0.2 mg.
+2. Choose **Restart observation**, then **Local entries → Inspect flight**. On a phone, first expand **Geminids**. This arrival has a mass of 110.734 mg at 08:01:26.533 UTC.
 3. Choose **Experiment → Breakup → Try 8 fragments at +1.15 s → Inspect trial peak**. You should see the trial peak of 2,915 W. **Enhanced** boosts the displayed light. **Zoom in** narrows the graph around the playhead.
 4. Choose **Fraction remaining** in the main graph, then press **E** and open **Composition**. On a phone, use **Evolution → Element graph → Fraction remaining → View** to expose the graph. For Empirical or Classical, choose **Use Thermal** before selecting an elemental graph. The model switch keeps the current UTC.
 5. Leave **CI chondrite analogue** selected. With **Uniform**, each metal retains the same fraction of its own mass, so all three graph traces coincide. Choose **Na 4×**. This edit enables Spectral color with **Material composition** as the source. The orange sodium curve falls earlier. Switch back and forth while paused. The sky color changes while the physical power and time stay fixed.

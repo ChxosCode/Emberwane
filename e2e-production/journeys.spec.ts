@@ -196,7 +196,7 @@ test('a custom 08:00 sky produces the pinned report and restores an edited mass'
   await open(page)
   await click(page, 'Pause', 'Observation settings')
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
-  await click(page, 'Open sky map', 'All sky')
+  await click(page, 'Restart observation', 'All sky')
   await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:00:00.000Z')
   await expect(page.getByTestId('sightings')).toContainText('1.28 expected')
   await expect(page.getByText('All sky · 63 candidates')).toBeVisible()
@@ -255,7 +255,7 @@ test('the survey, lunar surface and daylight render in the public sky', async ({
   await capture(page, 'moon')
   await click(page, 'Observation settings')
   await page.getByLabel('Start time (UTC)').fill('17:00:00')
-  await click(page, 'Open sky map', 'Sky conditions', 'Center Sun')
+  await click(page, 'Start custom observation', 'Sky conditions', 'Center Sun')
   await expect(utc(page)).toHaveAttribute('datetime', '2024-12-14T17:00:00.000Z')
   expect(
     parseFloat((await page.getByTestId('zenith-sky').innerText()).replace('−', '-')),
