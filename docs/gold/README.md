@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 18, 2026.** All six [C.1.1 proposals](visual-assessment.md) are approved for C.1.2. Verify the implementation against the original screens and proposals. Engineering through [B.5.5](gold-b.md#b5-engineering-verification) is complete. Gold B stays open with the [newcomer study](gold-b.md#b56-newcomer-study) deferred until five first-time participants are available. Leave the [tester site](https://chxoscode.github.io/Emberwane/) at `a915761` pending separate deployment approval.
+**Current decision · December 18, 2026.** All six [C.1.2 refinements](gold-c.md#c12-verification) passed verification. Review the comparison gallery and discuss [C.2](gold-c.md#c2-interaction-polish) separately. Gold B stays open with the [newcomer study](gold-b.md#b56-newcomer-study) deferred until five first-time participants are available. Leave the [tester site](https://chxoscode.github.io/Emberwane/) at `a915761` pending separate deployment approval.
 
 The goal is a first production release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -35,7 +35,7 @@ This table is the current status record. The linked plans contain the detailed a
 | [B.5.1–B.5.5 — Help, feedback and guides](gold-b.md#b5-help-feedback-and-documentation)               | Complete            | [Verification record](gold-b.md#b5-engineering-verification). Both build paths passed with zero guide issues.         |
 | [B.5.6 — Newcomer study](newcomer-study.md)                                                           | Deferred            | Wait for five newcomers, then verify the study build and seek separate Pages approval.                                |
 | [C.1.1 — Visual assessment and direction](visual-assessment.md)                                       | Complete            | All six proposals approved. Preserve the local assessment and original captures.                                      |
-| [C.1.2 — Visual refinements](gold-c.md#c1-visual-consistency)                                         | In progress         | Verify the six approved changes across matched screens and repeat the release checks.                                 |
+| [C.1.2 — Visual refinements](gold-c.md#c1-visual-consistency)                                         | Complete            | [Verified candidate and matched comparisons](gold-c.md#c12-verification). Review before discussing C.2.               |
 | [C.2–C.5 — Interaction, accessibility, devices and performance](gold-c.md#c2-interaction-polish)      | Proposed            | Confirm motion, accessibility, device and performance checks in their respective phases.                              |
 | [Gold D](gold-d.md)                                                                                   | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
 | Initial production release                                                                            | On hold             | Explicit owner approval of the verified candidate.                                                                    |
@@ -101,6 +101,7 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-18 | B.5.6 deferred       | Wait for all five newcomers before the first session. No sessions or deployment took place. Gold B still requires four of five unaided completions on each task.                                                    | Discuss Gold C independently. Recheck the study build and prompts when five people are available.   |
 | 2026-12-18 | C.1.1 review         | [Assessed the interface](visual-assessment.md) at `f711dd9` across 24 matched views and 24 additional cases. Verified six mockups and all original images offline. Application code and Pages are unchanged.        | Review the proposals before C.1.2. Keep motion and hardware checks open.                            |
 | 2026-12-18 | C.1.2 started        | Approved all six visual proposals. Choose Flight placement from the projected path between views and hold it steady during motion. Keep the study deferred.                                                         | Verify the candidate and compare the six implemented screens with their mockups.                    |
+| 2026-12-18 | C.1.2 complete       | [Verified `e649ee8`](gold-c.md#c12-verification). Both checks passed. All 48 views were repeated, including six three-way comparisons. GitHub reproduced the Pages digest and skipped publication.                  | Review C.1.2 and discuss C.2. Keep device checks and 15 development resize notifications open.      |
 
 ## Release scope
 

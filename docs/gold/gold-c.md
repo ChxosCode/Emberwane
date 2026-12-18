@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.1.2 in progress · December 18, 2026.** All six [visual proposals](visual-assessment.md) were approved. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.1.2 complete · December 18, 2026.** All six [approved proposals](visual-assessment.md) are implemented. Review the [comparison and verification record](#c12-verification) before discussing C.2. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -15,8 +15,8 @@ Compare the [design system](../design-system.md) with actual screens. Audit typo
 At 1280 × 800 the opening view kept the sky clear. [Gold B.4](gold-b.md#b4-verification) restored the reference field label in compact Flight. Check that the label, probability and outcome stay legible together across backgrounds and screen sizes.
 
 - [x] **C.1.1 — Visual assessment and direction.** Review eight workspaces at three matched sizes and 24 supplemental states. Record [priorities and evidence](visual-assessment.md#ranked-recommendations). Preserve the [sky references](../visual-baselines.md).
-- [ ] **C.1.2 — Visual refinements.** Verify the six implementations against matched captures and record intentional differences.
-- [ ] Verify selected, disabled, focused and error states remain legible against each background.
+- [x] **C.1.2 — Visual refinements.** Verify the six implementations against matched captures and record intentional differences.
+- [x] Review selected, disabled, focused and error states against sampled night, dawn, daylight and fireball scenes. Formal contrast and physical display checks remain in C.3 and C.4.
 
 ### C.1.2 acceptance cases
 
@@ -30,6 +30,29 @@ At 1280 × 800 the opening view kept the sky clear. [Gold B.4](gold-b.md#b4-veri
 | Recovery, 390 × 844             | Keep A/B independent of the folding handle. Show all four gaze actions and retain the target, time and focused slot across resizing.                      |
 
 The four remaining observations in the [assessment](visual-assessment.md#ranked-recommendations) inform later checks. C.1.2 changes shared controls only where the six approved layouts need them.
+
+### C.1.2 verification
+
+Candidate `e649ee84376ea1380ad68d26b40e983538fcae12` passed `npm run check`, the clean `npm run check:release` and `npm run check:pages` with the project path. Both verification commands returned exit 0. The [GitHub validation](https://github.com/ChxosCode/Emberwane/actions/runs/50326978311) matched the local Pages digest and skipped both upload and deployment. The tester deployment remained `8648969701` at `a915761`. All 52 hosted hashes and both annotated tags matched their previous values.
+
+| Evidence            | Result                                                                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Engineering         | Lint, formatting, strict types, build and 1,119 Vitest cases across 158 files passed.                                                                                                            |
+| Browser checks      | 320 development, 33 production, five upgrade and four Pages cases passed. The development run logged 15 resize notifications, production zero. Investigate the development notifications in C.4. |
+| Science and assets  | 23 Python tests, Perseid activity, calibration and material checks, shaders, panoramas, all four guides and the numerical, fragmentation and perception benchmarks passed.                       |
+| Visual references   | 42 stills, 35 sky controls, measurements and three automated clip checks passed against the existing reference. Human motion review remains in C.2.                                              |
+| Performance samples | Playback controls appeared after 292 ms locally, 2,258 ms at 10 Mbps and 2,865 ms at 4 Mbps. Combined trajectory buffers peaked at 137.35 MiB. C.5 owns hardware measurements.                   |
+| Root distribution   | 52 files, 8,844,791 bytes, SHA-256 `3b78dbe58ec0f3651c29d9174e60b6df74cc747a2b12e8d6b7d9aa7cc7440846`                                                                                            |
+| Pages distribution  | 52 files, 8,845,111 bytes, SHA-256 `bfdd6a0c40755f47c870d9d3fdd462bbc802d7f76419fbadd53b32c2dac3f3dc`                                                                                            |
+
+Open `release-evidence/2026-12-18-c12/index.html` locally. **Refinements** places each original and approved mockup beside the implementation. **Workspaces** and **Extra checks** repeat the [C.1.1 capture routes](visual-assessment.md#reproduce-the-eight-views). All 48 views matched the original routes and dimensions. Thirty PNGs were identical, including all eight primary desktop screens. The offline gallery passed 55 route checks at six sizes. These phone profiles use touch emulation in Chromium.
+
+- **Flight.** The featured portrait Perseid cleared the strip by 16 px. The implementation chooses a side column for a clipped or crowded path. In short landscape the signed magnitude and reference outcome both fit. The [readout tests](../../e2e/flight-readout.spec.ts) verify gesture stability, resizing and graph changes.
+- **Experiment.** The invalid mass input cleared the handle by 11 px. The trial peak stayed at 1.240 s and the cursor at +1.178 s. The [correction tests](../../e2e/experiments.spec.ts) cover keyboard space, rotation and restoring 316 mg. A very short view uses a marker alone.
+- **Observation settings.** The wide opening showed five full fields and both shortcuts. The [layout tests](../../e2e/map-accessibility.spec.ts) also cover the single-column keyboard fallback and focus.
+- **Train and Recovery.** The first wind inputs measured 40 px high. The lower gaze actions cleared the edge by 40 px. The compact A/B targets use 44 px and stay mounted through tablet resizing. [Study checks](../../e2e/adaptive.spec.ts) cover folding, taps and focus.
+
+The local `qa/` folder also contains the control-state checks for both landscapes at 08:01:20, 13:12 and 15:00 UTC on December 14, 2026, plus a 1 kg experiment at its emission peak. Review the selected Local entries control, disabled Last meteor, invalid date, Restore value focus and invalid experiment mass. Screenshot collection logged GPU readback warnings. The clean verification reports remain under `release-evidence/2026-12-18T15-09-18.046Z-release-6fcbee4b/` and `release-evidence/2026-12-18T15-28-49.085Z-pages-a4b99d2f/`.
 
 ## C.2 Interaction polish
 
