@@ -1,39 +1,54 @@
 # Emberwane — third-party notices
 
-Inventory based on the repository reviewed on 2026-12-17. Third-party material remains subject to its own terms. Nothing in this notice grants rights to Emberwane's independently authored code, branding or artwork. No project-wide license is selected here.
+All rights reserved in Emberwane’s original code, artwork and branding. This reservation applies only to rights held by Emberwane’s authors. Third-party works and adaptations covered by the licenses below retain their own terms. No endorsement by any contributor or institution is implied.
+
+In Emberwane, open **Help → How the model works → Credits and licenses** for the full texts. File paths below are relative to the app’s home URL.
 
 ## Software and fonts
 
-Direct runtime dependencies (locked versions): Vue 3.5.47 (MIT), Three.js 0.187.0 (MIT), Astronomy Engine 2.1.19 (MIT), @lucide/vue 1.91.0 (ISC; retain any additional upstream notices), @fontsource-variable/outfit 5.3.1 (OFL-1.1). Development and indirect packages also declare MIT, ISC, Apache-2.0, BSD-2-Clause, BSD-3-Clause and MPL-2.0. These identifiers are metadata, not substitutes for actual copyright notices.
+[Software licenses](https://github.com/ChxosCode/Emberwane/blob/main/public/licenses/npm-dependencies.txt) (`licenses/npm-dependencies.txt`) contains package versions, copyright notices and license texts for the application’s dependency tree and selected build helpers.
 
-See `public/licenses/npm-dependencies.txt` after running the included generator against the installed lockfile dependencies. Preserve all upstream license and NOTICE files, including font-specific copyright and reserved font names. Review embedded third-party notices in bundled packages separately.
+- Vue, Three.js and Astronomy Engine use the MIT license.
+- Lucide Vue uses the ISC license and includes MIT notices for icons derived from Feather by Cole Bemis.
+- Outfit is copyright 2021 [The Outfit Project Authors](https://github.com/Outfitio/Outfit-Fonts). Fontsource distributes the variable font under the SIL Open Font License 1.1 (`licenses/OFL-1.1.txt`).
 
-## Astronomical catalogs — CC BY-SA 4.0
+## Stars and constellations
 
-- **HYG 4.1 stellar database**, David Nash (Astronexus): https://github.com/astronexus/HYG-Database/tree/main/hyg/CURRENT . Emberwane filters and transforms the catalog into 8,870 stars and a HIP-indexed identity table (`src/assets/catalog-hyg41.csv`, `src/assets/stellar-identities.csv`). These adaptations retain CC BY-SA 4.0. See https://github.com/ChxosCode/Emberwane/blob/main/docs/catalog.md .
-- **Stellarium Modern sky culture**, Stellarium contributors: https://github.com/Stellarium/stellarium/blob/b9c6058dcf7d28cf076b70e28a51a0cc9d7bb954/skycultures/modern/index.json . Emberwane extracts names, codes and HIP line sequences, adds Latin genitives and two HYG reference positions, and omits other sky culture material. `src/assets/constellation-figures.json` retains CC BY-SA 4.0 as documented. Verify and retain all named contributors and original notices from https://github.com/Stellarium/stellarium/blob/b9c6058dcf7d28cf076b70e28a51a0cc9d7bb954/skycultures/modern/description.md#license . See https://github.com/ChxosCode/Emberwane/blob/main/docs/sky-catalog.md .
+The following source data and Emberwane adaptations are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (`licenses/CC-BY-SA-4.0.txt`).
 
-License: https://creativecommons.org/licenses/by-sa/4.0/ (full text in public/licenses/CC-BY-SA-4.0.txt). No additional restrictions are imposed on these adapted datasets.
+- **Stars** — David Nash (Astronexus) compiled the [HYG 4.1 stellar database](https://github.com/astronexus/HYG-Database/tree/main/hyg/CURRENT). Emberwane selected 8,870 stars, retained positions, brightness and color information, and created an identity table keyed by Hipparcos number. See the [catalog selection](https://github.com/ChxosCode/Emberwane/blob/main/docs/catalog.md).
+- **Constellation figures** — [Stellarium’s team](https://github.com/Stellarium/stellarium/blob/b9c6058dcf7d28cf076b70e28a51a0cc9d7bb954/skycultures/modern/description.md#authors) created the [Modern sky culture](https://github.com/Stellarium/stellarium/blob/b9c6058dcf7d28cf076b70e28a51a0cc9d7bb954/skycultures/modern/index.json). Emberwane extracted constellation codes, names and line sequences, added Latin genitives and two HYG reference positions, and excluded the separately licensed illustrations. See the [navigation data notes](https://github.com/ChxosCode/Emberwane/blob/main/docs/sky-catalog.md).
 
-## Meteor observations — CC BY 4.0
+## Meteor observations
 
-- **Global Meteor Network (GMN)**: https://globalmeteornetwork.org/flux/ and https://globalmeteornetwork.org/data/ . Geminid flux data (2020–2021) resampled, averaged, normalized and tapered; Perseid flux (2020–2025) and trajectory data summarized and fitted by Emberwane. GMN acknowledges NASA Meteoroid Environment Office and Western Meteor Physics Group support under agreement 80NSSC21M0073. References: https://arxiv.org/abs/2107.12335 and https://doi.org/10.1093/mnras/stac1766 . Exact source manifests: https://github.com/ChxosCode/Emberwane/blob/main/tools/perseids/sources/manifest.json and https://github.com/ChxosCode/Emberwane/blob/main/docs/perseids/flight-sources.json .
-- **Supporting Data for “Geminids are initially cracked by atmospheric thermal stress”**, version 1 (2025), Tomáš Henych, Jiří Borovička, David Čapek, Vlastimil Vojáček, Pavel Spurný, Pavel Koten and Lukáš Shrbený: https://doi.org/10.5281/zenodo.17868508 . Emberwane selects video events, combines station series, changes units and origins, derives widths and adds input parameters. See https://github.com/ChxosCode/Emberwane/blob/main/docs/observed-thermal.md .
+The observational datasets below and Emberwane’s adapted data series are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`licenses/CC-BY-4.0.txt`).
 
-License: https://creativecommons.org/licenses/by/4.0/ (full text in public/licenses/CC-BY-4.0.txt).
+### Global Meteor Network
+
+Emberwane uses the Global Meteor Network’s [annual flux tables](https://globalmeteornetwork.org/flux/) and [trajectory summaries](https://globalmeteornetwork.org/data/).
+
+- **Geminids** — Emberwane resampled, averaged, normalized and tapered the 2020 and 2021 flux profiles. December trajectories from those years supplied the [flight calibration medians](https://github.com/ChxosCode/Emberwane/blob/main/docs/flight-model.md). The 2022 data provided a comparison.
+- **Perseids** — The published 2020 peak sets the flux scale. The 2021 outburst provides a comparison. Emberwane combined and smoothed 2022–2024 observations to derive the annual shape and fitted the flight model to August trajectories from those years. The 2025 data provide an independent check. See the [flux sources](https://github.com/ChxosCode/Emberwane/blob/main/tools/perseids/sources/manifest.json) and [flight sources](https://github.com/ChxosCode/Emberwane/blob/main/docs/perseids/flight-sources.json).
+
+GMN acknowledges support for data collection from NASA’s Meteoroid Environment Office through cooperative agreement 80NSSC21M0073 with the Western Meteor Physics Group. The methodology is described by Vida et al. in the [2021 network paper](https://arxiv.org/abs/2107.12335) and [2022 optical flux paper](https://doi.org/10.1093/mnras/stac1766).
+
+### Geminid light curves
+
+Tomáš Henych, Jiří Borovička, David Čapek, Vlastimil Vojáček, Pavel Spurný, Pavel Koten and Lukáš Shrbený, [Supporting Data for “Geminids are initially cracked by atmospheric thermal stress”](https://doi.org/10.5281/zenodo.17868508), version 1. Copyright (C) 2025 The Authors.
+
+For the [offline thermal comparison](https://github.com/ChxosCode/Emberwane/blob/main/docs/observed-thermal.md), Emberwane selected 14 video events, combined station measurements, changed units and reference origins, calculated widths and added model inputs.
 
 ## Imagery
 
-- **Deep Star Maps 2020**, Ernie Wright (STC), NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2 data from ESA/Gaia/DPAC. https://svs.gsfc.nasa.gov/4851/ . Galactic projection corrected January 2021; Emberwane filters, converts and adjusts contrast for `src/assets/milky-way.bin`. See https://github.com/ChxosCode/Emberwane/blob/main/docs/milky-way.md .
-- **CGI Moon Kit**, Ernie Wright, NASA Scientific Visualization Studio, based on Lunar Reconnaissance Orbiter camera and laser altimeter team data. https://svs.gsfc.nasa.gov/4720/ . Unmodified 2025 2K color mosaic `src/assets/lunar-surface.jpg`.
+- **Milky Way** — Ernie Wright, NASA/Goddard Space Flight Center Scientific Visualization Studio, [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/). The background uses Gaia Data Release 2 from ESA/Gaia/DPAC. Emberwane filtered the January 2021 corrected Galactic projection, converted it to a [local display map](https://github.com/ChxosCode/Emberwane/blob/main/docs/milky-way.md) and adjusted its contrast.
+- **Moon** — [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), NASA Scientific Visualization Studio, Ernie Wright and Noah Petro (NASA/GSFC). The kit draws on Lunar Reconnaissance Orbiter camera and laser altimeter data. Emberwane uses NASA’s unmodified 2025 2K color mosaic, based on the LROC wide-angle camera mosaic from Arizona State University.
 
-NASA media guidance: https://www.nasa.gov/nasa-brand-center/images-and-media/ and https://svs.gsfc.nasa.gov/help/ . Verify asset-specific and ESA/Gaia terms before treating imagery as unrestricted. No endorsement is implied.
+See [NASA’s media guidance](https://www.nasa.gov/nasa-brand-center/images-and-media/) for NASA content and third-party material it incorporates.
 
-## Color science and other references
+## Color science
 
-- Colour 0.4.7: https://github.com/colour-science/colour/tree/v0.4.7 . Existing `public/colour-LICENSE.txt` contains the BSD-3-Clause notice and must be retained. Underlying CIE 018:2019 Table 6 data: https://doi.org/10.25039/CIE.DS.xvudnb9b . Verify the underlying dataset terms separately.
-- International Meteor Organization calendar: https://www.imo.net/files/meteor-shower/cal2026.pdf . NIST spectral tables: https://physics.nist.gov/PhysRefData/Handbook/ . JPL Horizons: https://ssd.jpl.nasa.gov/horizons/ . W3C color matrices: https://www.w3.org/TR/css-color-4/#color-conversion-code . These are references; no blanket license is asserted for copied material.
+The International Commission on Illumination (CIE), Vienna, published the [1931 standard observer color-matching functions](https://doi.org/10.25039/CIE.DS.xvudnb9b) in 2019 (CIE 018:2019, Table 6). Emberwane extracted the 401 XYZ triples from 380 through 780 nm in 1 nm steps, without interpolation, from [Colour 0.4.7](https://github.com/colour-science/colour/blob/v0.4.7/colour/colorimetry/datasets/cmfs.py). The [CIE dataset](https://files.cie.co.at/Publications-datasets/CIE_xyz_1931_2deg.csv_metadata.json) and this subset are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
-## Scope
+Colour is copyright 2013 Colour Developers. The [BSD 3-Clause notice](https://github.com/ChxosCode/Emberwane/blob/main/public/colour-LICENSE.txt) is included separately as `colour-LICENSE.txt`.
 
-This notice is not a certification of compliance. Preserve existing source-level notices and verify upstream terms, original landscape and logo provenance, offline Python dependencies, copied code and production bundle contents. See the installation checklist for outstanding items.
+Additional references include the [International Meteor Organization calendar](https://www.imo.net/files/meteor-shower/cal2026.pdf), [NIST spectral tables](https://physics.nist.gov/PhysRefData/Handbook/), [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) and [W3C color conversion matrices](https://www.w3.org/TR/css-color-4/#color-conversion-code).

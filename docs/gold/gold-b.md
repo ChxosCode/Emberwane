@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**B.1 and B.2 complete.** Discuss B.3 observation configuration before implementation.
+**B.1 and B.2 complete.** B.2.1 is in verification. Discuss B.3 observation configuration separately.
 
 Help a visitor witness a meteor, replay it, inspect its flight and return to a familiar sky. Start with first use and work protection. The browser review identified risks. Newcomer testing is still outstanding.
 
@@ -87,6 +87,16 @@ The first candidate exposed a test selecting the loading dialog’s temporary ex
 | Distribution          | All 41 files passed delivery and final integrity checks. The four downloaded guides retained exactly the 49 known broken references, zero new. The verifier returned exit 2.                                                  |
 
 Local evidence is under `release-evidence/2026-12-17T13-37-36.972Z-release-51527bcf/`, including the production navigation captures and the 8,477,859-byte distribution with SHA-256 `f9207531b63fec63b99ceb839dbad959dbae098e03c3ed0c68b16326ea723523`. Newcomer testing and guide repair remain open for B.5. The 16 development ResizeObserver notifications, human motion review and physical-device qualification remain with Gold C.
+
+## B.2.1 Hosted testing and licensing stabilization
+
+**In progress · December 17, 2026.** The repository and [tester build](https://chxoscode.github.io/Emberwane/) became public after B.2. Preserve the deployed version while preparing a safer path for future updates. Keep the production host decision and remaining attribution review with [Gold D](gold-d.md).
+
+- [x] Restore root builds by default and support the explicit Pages base. Restrict distributed public files to the reviewed set.
+- [x] Check every push to main. Require a manual run from main for upload and deployment of the exact [tested artifact](verification.md#github-pages-testing).
+- [x] Warn testers only for reviewed guide defects and keep new defects blocking. Keep formal verification strict.
+- [x] Distinguish original work from [third-party materials](../../THIRD_PARTY_NOTICES.md). Link credits from Help, verify the public notices for 28 non-development packages and three build helpers and [audit installed development packages](../../INSTALL-LICENSING.md) separately.
+- [ ] Verify the root candidate and prefixed build, then check GitHub validation and confirm the existing deployment and both tags remain unchanged.
 
 ## B.3 Observation configuration
 

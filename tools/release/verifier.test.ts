@@ -59,13 +59,24 @@ it('keeps every attempt separate and leaves an unfinished run blocked after inte
 
 it('keeps known guide blockers distinct from new defects and missing evidence', () => {
   const ok = pass('clean')
-  const issues = (known: boolean) =>
-    guideOutcome({
-      baseline: 'a4',
-      guides: [],
-      issues: [{ guide: 'sky', target: 'dead', known, line: 1, reason: 'missing' }],
-    })
+  const issues = (known: boolean, tester = false) =>
+    guideOutcome(
+      {
+        baseline: 'a4',
+        guides: [],
+        issues: [{ guide: 'sky', target: 'dead', known, line: 1, reason: 'missing' }],
+      },
+      tester,
+    )
   const blocked = issues(true)
+  expect(issues(true, true)).toMatchObject({
+    status: 'pass',
+    detail: expect.stringContaining('Formal release blocked'),
+  })
+  expect(conclusion([ok, issues(false, true)], true).code).toBe(1)
+  expect(
+    conclusion([issues(true, true), { status: 'fail', detail: 'Broken worker' }], true).code,
+  ).toBe(1)
   expect(conclusion([ok], true).code).toBe(0)
   expect(conclusion([ok, blocked], true)).toEqual({
     code: 2,
@@ -79,6 +90,13 @@ it('keeps known guide blockers distinct from new defects and missing evidence', 
   ).toBe(3)
   expect(conclusion([ok, blocked, { status: 'incomplete', detail: 'missing' }], true).code).toBe(3)
   expect(conclusion([], true).code).toBe(3)
+})
+
+it('cannot publish a Pages check with missing stages', async () => {
+  const run = createRun(temporary(), 'pages')
+  await run.check('distribution', () => pass('ready'))
+  expect(run.finish().code).toBe(3)
+  expect(run.report.steps.at(-1)?.detail).toContain('pages')
 })
 
 it('rejects a missing or filtered test file and skipped unit cases', () => {

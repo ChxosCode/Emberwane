@@ -37,16 +37,11 @@ git clone --no-local --single-branch --branch pre-gold . ../Emberwane-pre-gold
 cd ../Emberwane-pre-gold
 ```
 
-For remote recovery, use [ChxosCode/Emberwane](https://github.com/ChxosCode/Emberwane). Access requires an authorized GitHub account. On a new Mac, install [GitHub CLI](https://formulae.brew.sh/formula/gh) if needed. Skip login if `gh auth status` already shows the correct account. If prompted during login, decline global Git configuration to keep the helper local to this repository.
+The [GitHub repository](https://github.com/ChxosCode/Emberwane) was private during the original verification and is now public. A read-only recovery requires no sign-in. Use the tagged sources and their original instructions to reproduce the baseline independently of the current [Pages build](verification.md#github-pages-testing).
 
 ```sh
-brew install gh
-gh auth login --hostname github.com --git-protocol https --web
-gh api user --jq .login
-git -c credential.https://github.com.helper= -c 'credential.https://github.com.helper=!gh auth git-credential' clone https://github.com/ChxosCode/Emberwane.git Emberwane-restore
+git clone https://github.com/ChxosCode/Emberwane.git Emberwane-restore
 cd Emberwane-restore
-git config --local --replace-all credential.https://github.com.helper ''
-git config --local --add credential.https://github.com.helper '!gh auth git-credential'
 git switch --detach pre-gold
 ```
 

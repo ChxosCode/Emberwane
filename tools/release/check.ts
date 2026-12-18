@@ -1,7 +1,7 @@
 // The bootstrap uses Node built-ins only. All project tools for a release
 // are installed and run in the isolated checkout of the requested commit.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -10,7 +10,7 @@ import { createRun, pass, type Run } from './record.ts'
 import { sha256 } from './artifact.ts'
 
 const source = process.cwd()
-const modes = ['integration', 'assets', 'production', 'release', 'visual', 'science']
+const modes = ['integration', 'assets', 'production', 'pages', 'release', 'visual', 'science']
 const previous = '29191c8b6f3d0b169880af71f8a66201d278ece2'
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -60,6 +60,9 @@ async function execute(mode: string) {
   let temp: string | undefined
   try {
     const full = mode === 'release'
+    // A shell's Pages setting must not affect the historical build, fixtures
+    // or root release. The Pages check consumes an already built directory.
+    if (full) process.env.VITE_BASE_PATH = '/'
     const ready = await run.check('environment', () => {
       try {
         report.commit = revision(values.ref ?? 'HEAD')
@@ -147,6 +150,28 @@ async function execute(mode: string) {
         return pass('Temporary checkouts retired')
       })
     const result = run.finish()
+    if (mode === 'pages' && report.artifact) {
+      const summary = [
+        '### Emberwane Pages validation',
+        '',
+        'Commit `' + report.commit + '`',
+        '',
+        'Artifact SHA-256 `' + report.artifact.digest + '`',
+        '',
+        result.code === 0 ? 'Tester checks passed.' : 'Tester checks failed. Deployment blocked.',
+        ...report.warnings.map((warning) => '- ' + warning),
+        '',
+      ]
+      if (process.env.GITHUB_STEP_SUMMARY)
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join('\n') + '\n')
+      // Only the immutable copy that passed the browser and integrity checks
+      // may be uploaded. Never rebuild between validation and publication.
+      if (result.code === 0 && process.env.GITHUB_OUTPUT)
+        appendFileSync(
+          process.env.GITHUB_OUTPUT,
+          'artifact=' + join(dir, 'artifact', 'dist') + '\n',
+        )
+    }
     console.log(
       (mode === 'release' ? 'Engineering' : 'Selected checks') +
         ' · ' +

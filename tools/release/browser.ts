@@ -15,7 +15,7 @@ export const test = base.extend({
     intentional.set(page, faults)
     const errors: string[] = []
     const notes = new Set<string>()
-    const origin = baseURL && new URL(baseURL).origin
+    const base = baseURL && new URL(baseURL)
     const note = (kind: string, detail: string) => notes.add(kind + ' ' + detail.slice(0, 500))
     const report = (message: string, url = '') => {
       const expected = [...faults].some((f) => f === url || message.includes(f))
@@ -37,11 +37,11 @@ export const test = base.extend({
     })
     page.on('request', (request) => {
       const url = new URL(request.url())
-      if (
-        !['data:', 'blob:', 'about:'].includes(url.protocol) &&
-        (origin ? url.origin !== origin : url.hostname !== '127.0.0.1')
-      )
+      if (['data:', 'blob:', 'about:'].includes(url.protocol)) return
+      if (base ? url.origin !== base.origin : url.hostname !== '127.0.0.1')
         errors.push('Unexpected request to ' + url.origin)
+      else if (base && !url.pathname.startsWith(base.pathname))
+        errors.push('Request outside the configured base: ' + url.pathname)
     })
     page.on('response', (response) => {
       if (response.status() >= 400) report('HTTP ' + response.status(), response.url())

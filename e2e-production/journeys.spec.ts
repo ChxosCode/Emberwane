@@ -1,5 +1,4 @@
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { checkCredits, checkGuideDownload } from '../tools/release/downloads'
 import { expect, test, type Page } from '../tools/release/browser'
 import { verifyFragmentLimit, waitForSurvey } from '../e2e/tools'
 
@@ -37,17 +36,8 @@ async function guide(page: Page, name: string, title: string, context: string) {
   const dialog = page.getByRole('dialog', { name: 'Observer controls' })
   await expect(dialog.getByLabel('Current view', { exact: true })).toContainText(context)
   await click(page, 'How the model works')
-  const link = dialog.getByRole('link', { name: 'Download this view’s guide (.md)' })
-  const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
-  const file = download.suggestedFilename()
-  expect(file).toMatch(new RegExp('^' + name + '-[\\w-]+\\.md$'))
-  const path = test.info().outputPath(file)
-  await download.saveAs(path)
-  await test.info().attach(file, { path, contentType: 'text/markdown' })
-  const bytes = await readFile(path)
-  expect(bytes.toString('utf8').split('\n')[0]).toBe('# ' + title)
-  const original = await readFile(join(process.env.EMBER_DIST ?? 'dist', 'assets', file))
-  expect(bytes.equals(original)).toBe(true)
+  if (name === 'inspection') await checkCredits(page)
+  await checkGuideDownload(page, name, title)
   await click(page, 'Close help')
   await expect(dialog).toBeHidden()
   await expect(button(page, 'Help')).toBeFocused()

@@ -52,4 +52,8 @@ const shape = model.spectrum(17.5, 35)
 console.log(model.lineShare(17.5, 35), swatch(color), shape.length) // 0.125, preview, 401
 ```
 
-The [local observer table](../src/simulation/emission/cie.ts) is extracted from the [Colour 0.4.7 color matching functions](https://github.com/colour-science/colour/blob/v0.4.7/colour/colorimetry/datasets/cmfs.py). From the dictionary named `CIE 1931 2 Degree Standard Observer`, retain each XYZ tuple for wavelengths 380 through 780 in ascending order. The values are preserved at double precision without interpolation. Both the source file and [deployed attribution](../public/colour-LICENSE.txt) include the [Colour redistribution notice](https://github.com/colour-science/colour/blob/v0.4.7/LICENSE).
+The [local observer table](../src/simulation/emission/cie.ts) is extracted from the [Colour 0.4.7 color matching functions](https://github.com/colour-science/colour/blob/v0.4.7/colour/colorimetry/datasets/cmfs.py). From the dictionary named `CIE 1931 2 Degree Standard Observer`, retain each XYZ tuple for wavelengths 380 through 780 in ascending order. The values are preserved at double precision without interpolation.
+
+## Attribution
+
+The underlying dataset is the International Commission on Illumination’s [CIE 1931 standard observer color-matching functions](https://doi.org/10.25039/CIE.DS.xvudnb9b), Vienna, 2019, CIE 018:2019 Table 6. The [CIE metadata](https://files.cie.co.at/Publications-datasets/CIE_xyz_1931_2deg.csv_metadata.json) records [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Emberwane’s 401-sample subset retains that license. The source file and [deployed Colour notice](../public/colour-LICENSE.txt) also include the [BSD 3-Clause notice for Colour](https://github.com/colour-science/colour/blob/v0.4.7/LICENSE).

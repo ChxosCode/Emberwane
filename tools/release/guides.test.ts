@@ -15,6 +15,8 @@ function fixture() {
   temporary.push(root)
   mkdirSync(join(root, 'docs/gold'), { recursive: true })
   writeFileSync(join(root, 'README.md'), '# Docs\n\n[Visit](docs/gold/README.md#release-overview)')
+  writeFileSync(join(root, 'THIRD_PARTY_NOTICES.md'), '# Credits')
+  writeFileSync(join(root, 'INSTALL-LICENSING.md'), '# Notices')
   writeFileSync(join(root, 'docs/gold/README.md'), '# Release overview\n\n[Help](../inspection.md)')
   const names = new Map<string, string>()
   for (const name of guides) {
@@ -29,7 +31,7 @@ function fixture() {
 it('reports relative links found in source but missing from a standalone download', () => {
   const { root, names, edit } = fixture()
   edit('inspection', '# Guide\n\n[Other](trains.md#help)\n\n[Here](#guide)')
-  expect(checkDocumentation(root)).toEqual({ files: 6, links: 7, anchors: 6 })
+  expect(checkDocumentation(root)).toEqual({ files: 8, links: 7, anchors: 6 })
   expect(checkGuides(root, names).issues).toEqual([
     {
       guide: 'inspection.md',

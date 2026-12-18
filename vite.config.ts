@@ -1,10 +1,29 @@
 import { defineConfig } from 'vitest/config'
+import { lstatSync, readFileSync } from 'node:fs'
 import vue from '@vitejs/plugin-vue'
+import { publicFiles, validateBase } from './tools/release/artifact.ts'
 
 export default defineConfig({
-  base: '/Emberwane/',
+  base: validateBase(process.env.VITE_BASE_PATH ?? '/'),
   plugins: [
     vue(),
+    {
+      name: 'emberwane-public-files',
+      apply: 'build',
+      generateBundle() {
+        if (this.environment.config.build.ssr) return
+        // Finder metadata and local files in public/ must not travel with a
+        // candidate. The release check independently verifies the final bytes.
+        for (const directory of ['public', 'public/licenses']) {
+          if (!lstatSync(directory).isDirectory()) throw Error('Invalid directory: ' + directory)
+        }
+        for (const fileName of publicFiles) {
+          const path = 'public/' + fileName
+          if (!lstatSync(path).isFile()) throw Error('Invalid public file: ' + path)
+          this.emitFile({ type: 'asset', fileName, source: readFileSync(path) })
+        }
+      },
+    },
     {
       name: 'emberwane-startup',
       apply: 'build',
@@ -19,6 +38,7 @@ export default defineConfig({
     },
   ],
   build: {
+    copyPublicDir: false,
     rolldownOptions: {
       output: {
         // Keep the two large, stable Three modules cacheable across app updates.

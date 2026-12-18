@@ -15,3 +15,11 @@ docs/perseids/*.svg text eol=lf
 # Preserve the SHA-256 chain from the pre-Gold manifest to the measurements.
 docs/gold/pre-gold/manifest.json text eol=lf
 docs/gold/pre-gold/measurements.csv text eol=lf
+
+# Compare the same public notices across Mac and Linux installations.
+THIRD_PARTY_NOTICES.md text eol=lf
+public/THIRD_PARTY_NOTICES.txt text eol=lf
+public/colour-LICENSE.txt text eol=lf
+public/licenses/*.txt text eol=lf
+# Preserve upstream notices verbatim, including original trailing spaces.
+public/licenses/npm-dependencies.txt -whitespace

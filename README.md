@@ -2,7 +2,7 @@
 
 A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite, Three.js, WebGL 2 and GLSL.
 
-The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first hosted release of the current simulator. Current work focuses on [Gold B — User experience and discoverability](docs/gold/gold-b.md). The [proposed product roadmap](docs/roadmap.md) and [further catalog expansion](docs/milestone-8.md) remain deferred.
+[Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. Current work focuses on [Gold B — User experience and discoverability](docs/gold/gold-b.md). The [proposed product roadmap](docs/roadmap.md) and [further catalog expansion](docs/milestone-8.md) remain deferred.
 
 Emberwane opens on a **simulated Geminid shower** at 1× over Chicago on December 14, 2026. Keep looking near the center for about seven seconds. The observer starts on **Open Prairie** with illustrative dark rural conditions, independent of actual Chicago sky brightness. Press **H** for an unobstructed view. Press **M** to configure the observation.
 
@@ -438,6 +438,19 @@ Playwright starts Vite at `http://127.0.0.1:5173` or reuses the local app at tha
 
 After `npm run build`, run `npx playwright test -c playwright.production.config.ts` for production startup and workspace failures. Run `node tools/bench-startup.mjs` to measure the three [Gold cold profiles](docs/gold/gold-a.md#a3-resource-loading-and-failure-recovery) against that build. Both commands start their own loopback previews.
 
-For eventual Firebase Hosting, the publish directory is `dist/`. No remote project is linked and no deployment runs during development or builds.
+## Hosted testing
+
+Development and production builds default to `/`. To reproduce the GitHub Pages checks locally after installing dependencies and Chromium, run both commands in order.
+
+```sh
+VITE_BASE_PATH=/Emberwane/ npm run check
+npm run check:pages
+```
+
+This checks a copy of `dist/` served only at `/Emberwane/`. Run `npm run build` again for the root build. Pushes to `main` run the tester checks. Updating the site requires a separate manual run on `main`. See [testing and publication](docs/gold/verification.md#github-pages-testing) for the workflow and the distinction between tester warnings and release blockers. Gold D will decide the production host.
+
+## Rights and credits
+
+All rights reserved in the original Emberwane code, artwork and branding to the extent owned by its authors. Emberwane has no project-wide open-source license. Third-party materials retain their respective terms. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [maintenance and audit instructions](INSTALL-LICENSING.md). Current builds link to the notices under **Help → How the model works → Credits and licenses**.
 
 See the [architecture decisions](docs/architecture.md) and the [WebGPU evaluation](docs/webgpu.md).

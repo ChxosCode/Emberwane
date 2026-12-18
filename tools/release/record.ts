@@ -313,6 +313,18 @@ export function createRun(base: string, mode: string) {
     'final-integrity',
     'cleanup',
   ]
+  const pagesRequired = [
+    'environment',
+    'inputs',
+    'browser',
+    'licenses',
+    'distribution',
+    'delivery',
+    'download-links',
+    'documentation',
+    'pages',
+    'final-integrity',
+  ]
   persist()
   return {
     dir,
@@ -329,8 +341,8 @@ export function createRun(base: string, mode: string) {
       }
     },
     finish() {
-      if (mode === 'release') {
-        const missing = required.filter(
+      if (mode === 'release' || mode === 'pages') {
+        const missing = (mode === 'pages' ? pagesRequired : required).filter(
           (id) => !report.steps.some((s) => s.id === id && s.status !== 'not applicable'),
         )
         if (missing.length)

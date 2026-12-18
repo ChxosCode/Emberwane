@@ -1,0 +1,79 @@
+import { expect, test, type Page } from '../tools/release/browser'
+import { checkCredits, checkGuideDownload } from '../tools/release/downloads'
+import { waitForSurvey } from '../e2e/tools'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const clock = (page: Page) => page.getByLabel('Flight time', { exact: true })
+async function click(page: Page, ...names: string[]) {
+  for (const name of names) await button(page, name).click()
+}
+async function start(page: Page, demo = false) {
+  await page.goto(demo ? './?demo' : './')
+  expect(new URL(page.url()).pathname).toBe('/Emberwane/')
+  await expect(page).toHaveTitle('Emberwane · Meteor Shower Simulator')
+  await expect(button(page, 'Pause')).toBeVisible({ timeout: 20000 })
+  await click(page, 'Pause', 'Rewind 10 seconds')
+}
+
+test.use({ viewport: { width: 1280, height: 800 } })
+test('the mounted Geminids load both workers, credits, guides and all science workspaces', async ({
+  page,
+}) => {
+  test.setTimeout(90000)
+  await start(page)
+  await waitForSurvey(page)
+  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
+    'datetime',
+    '2026-12-14T08:01:20.000Z',
+  )
+  await click(page, 'Help', 'How the model works')
+  await checkCredits(page)
+  await checkGuideDownload(page, 'numerical-sky')
+  await click(page, 'Close help', 'Geminids activity', 'All sky')
+  await expect(page.getByTestId('sightings')).toContainText('1.42 expected', { timeout: 20000 })
+  await click(page, 'Inspect featured Geminid')
+  await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
+  await expect(button(page, 'Jump to thermal peak')).toBeEnabled({ timeout: 20000 })
+  await click(page, 'Jump to thermal peak')
+  await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  await click(page, 'Help', 'How the model works')
+  await checkGuideDownload(page, 'inspection')
+  await click(page, 'Close help', 'After flight', 'Study recovery')
+  await expect(button(page, 'Play recovery')).toBeVisible({ timeout: 20000 })
+  await click(page, 'Help', 'How the model works')
+  await checkGuideDownload(page, 'recovery')
+  await click(page, 'Close help', 'Back to flight', 'After flight', 'Simulate persistent train')
+  await expect(button(page, 'Play train')).toBeVisible({ timeout: 20000 })
+  await click(page, 'Help', 'How the model works')
+  await checkGuideDownload(page, 'trains')
+  await click(page, 'Close help', 'Back to flight', 'Back to observation')
+  await expect(button(page, 'Play')).toBeVisible()
+})
+
+test.describe('mobile Pages navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('a direct demo can inspect a Perseid and restore the paused demo', async ({ page }) => {
+    test.setTimeout(60000)
+    await start(page, true)
+    const time = page.getByLabel('Elapsed time')
+    await button(page, 'Forward 10 seconds').tap()
+    await expect(time).toHaveText('00:00:10')
+    for (const name of [
+      'Explore',
+      'Watch Perseids',
+      'Pause',
+      'Perseids activity',
+      'Inspect featured Perseid',
+    ])
+      await button(page, name).tap()
+    await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
+    await expect(button(page, 'Jump to thermal peak')).toBeEnabled({ timeout: 20000 })
+    await button(page, 'Jump to thermal peak').tap()
+    await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:18:22.207 UTC')
+    await click(page, 'More', 'Help', 'How the model works')
+    await checkCredits(page)
+    await click(page, 'Close help', 'More', 'Leave example')
+    await expect(time).toHaveText('00:00:10')
+    await expect(button(page, 'Play')).toBeVisible()
+  })
+})

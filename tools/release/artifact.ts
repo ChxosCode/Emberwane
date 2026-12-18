@@ -18,16 +18,42 @@ export interface Inventory {
   files: FileRecord[]
 }
 
+// Match the public directory, including its trailing slash, exactly. URL
+// parsing would otherwise silently normalize dot segments or backslashes.
+export function validateBase(base: string): string {
+  if (!/^\/(?:[\w-]+(?:\.[\w-]+)*\/)*$/.test(base)) throw Error('Invalid public base: ' + base)
+  return base
+}
+
+export const publicFiles: ReadonlySet<string> = new Set([
+  'emberwane.png',
+  'colour-LICENSE.txt',
+  'THIRD_PARTY_NOTICES.txt',
+  'licenses/Apache-2.0.txt',
+  'licenses/CC-BY-4.0.txt',
+  'licenses/CC-BY-SA-4.0.txt',
+  'licenses/MPL-2.0.txt',
+  'licenses/OFL-1.1.txt',
+  'licenses/astronomy-engine-MIT.txt',
+  'licenses/npm-dependencies.txt',
+  'licenses/oxlint-MIT.txt',
+  'licenses/rolldown-MIT.txt',
+  'licenses/rolldown-THIRD-PARTY-LICENSE.txt',
+])
+
 export function inventory(root: string): Inventory {
   if (!lstatSync(root).isDirectory()) throw Error('Expected a real artifact directory')
   const files: FileRecord[] = []
   for (const item of readdirSync(root, { recursive: true, withFileTypes: true })) {
     const file = join(item.parentPath, item.name)
     const path = relative(root, file).split(sep).join('/')
-    if (item.isDirectory() && path === 'assets') continue
+    if (item.isDirectory() && (path === 'assets' || path === 'licenses')) continue
     if (!item.isFile()) throw Error('Unexpected directory, symlink or special file: ' + path)
+    if (path.startsWith('licenses/') && !publicFiles.has(path))
+      throw Error('Unreviewed license file: ' + path)
     const content = readFileSync(file)
-    if (!content.length) throw Error('Empty file: ' + path)
+    if (!content.length || (path.endsWith('.txt') && !content.toString('utf8').trim()))
+      throw Error('Empty file: ' + path)
     files.push({ path, bytes: content.length, type: mediaType(path), sha256: sha256(content) })
   }
   if (!files.length) throw Error('Empty artifact')
@@ -48,10 +74,8 @@ export function unchanged(root: string, expected: Inventory) {
 }
 
 export const guides = ['inspection', 'numerical-sky', 'recovery', 'trains']
-const paths: Record<string, string> = {
-  'emberwane.png': 'public/emberwane.png',
-  'colour-LICENSE.txt': 'public/colour-LICENSE.txt',
-}
+const paths: Record<string, string> = {}
+for (const path of publicFiles) paths[path] = 'public/' + path
 for (const name of guides) paths[name + '.md'] = 'docs/' + name + '.md'
 for (const file of ['catalog-hyg41.csv', 'lunar-surface.jpg', 'milky-way.bin'])
   paths[file] = 'src/assets/' + file
@@ -94,14 +118,25 @@ const required = new Set([
   ...modules.map((x) => x + '.js'),
 ])
 
-export function entryLinks(html: string) {
+function localResource(raw: string, base: string, directory: string) {
+  const path = raw.split(/[?#]/, 1)[0]!
+  // Built filenames are plain ASCII. Reject ambiguous separators, encoded
+  // paths, traversal and external origins before resolving any reference.
+  if (!/^(?:\.?\/)?[\w-][\w.-]*(?:\/[\w-][\w.-]*)*$/.test(path))
+    throw Error('Invalid production resource: ' + raw)
+  if (!path.startsWith('/')) return directory + path.replace(/^\.\//, '')
+  if (!path.startsWith(base)) throw Error('Resource outside public base: ' + raw)
+  return path.slice(base.length)
+}
+
+export function entryLinks(html: string, base = '/') {
+  validateBase(base)
+  if (/<base\b/i.test(html)) throw Error('Unexpected base element in production HTML')
   const resources: string[] = []
   for (const [, raw] of html.matchAll(
     /<(?:script|link)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']+)["']/gi,
   )) {
-    const url = new URL(raw!, 'http://localhost')
-    if (url.origin !== 'http://localhost') throw Error('External startup resource ' + url.origin)
-    resources.push(url.pathname.slice(1))
+    resources.push(localResource(raw!, base, ''))
   }
   if (
     !resources.includes('emberwane.png') ||
@@ -112,8 +147,30 @@ export function entryLinks(html: string) {
   return resources
 }
 
+// Vite emits base-relative preload table entries, module-relative imports,
+// and absolute paths for workers, fonts, guides and astronomical assets.
+export function bundleLinks(body: string, base = '/') {
+  validateBase(base)
+  const resources: string[] = []
+  for (const match of body.matchAll(
+    /\burl\(\s*["']?([^\s"'()]+)["']?\s*\)|["'`]((?:https?:\/\/|\/|\.\.?\/|assets\/)[\w./%:\\-]+\.[a-z0-9]+(?:[?#][^"'`()\s]*)?)["'`]/g,
+  )) {
+    const css = match[1] !== undefined
+    const raw = match[1] ?? match[2]!
+    if (css && /^(?:data:|#)/.test(raw)) continue
+    // Scientific credits in the bundles include ordinary links to source data.
+    if (!css && /^https?:/.test(raw) && !/\/assets\/|\.(?:js|css|woff2?)(?:[?#]|$)/.test(raw))
+      continue
+    const directory = css || raw.startsWith('./') ? 'assets/' : ''
+    resources.push(localResource(raw, base, directory))
+  }
+  return resources
+}
+
 // Review changes to the set of shipped assets separately from changing hashes.
-export function checkDistribution(root: string, reference: Inventory) {
+export function checkDistribution(root: string, reference: Inventory, base = '/') {
+  validateBase(base)
+  unchanged(root, reference)
   const names = new Map<string, string>()
   const sources = new Map<string, string>()
   const checkLinks = new Set<string>()
@@ -122,7 +179,7 @@ export function checkDistribution(root: string, reference: Inventory) {
     if (
       !required.has(key) ||
       names.has(key) ||
-      (key === file.path) !== ['index.html', 'emberwane.png', 'colour-LICENSE.txt'].includes(key)
+      (key === file.path) !== (key === 'index.html' || publicFiles.has(key))
     )
       throw Error('Unreviewed or duplicate production file: ' + file.path)
     names.set(key, file.path)
@@ -155,11 +212,8 @@ export function checkDistribution(root: string, reference: Inventory) {
     checkLinks.add(path)
     const body = sources.get(path)
     if (!body) return
-    if (path === 'index.html') {
-      for (const url of entryLinks(body)) visit(url)
-    }
-    for (const ref of body.matchAll(/["'`(](?:\/?assets\/|\.\/)([\w./-]+\.[a-z0-9]+)["'`)?]/g))
-      visit('assets/' + ref[1])
+    const links = path === 'index.html' ? entryLinks(body, base) : bundleLinks(body, base)
+    for (const url of links) visit(url)
   }
   visit('index.html')
   for (const [logical, path] of names) {

@@ -17,7 +17,7 @@ const bin = (name: string) => resolve('node_modules/.bin', name)
 function tasks(run: Run) {
   const { dir, report, command, check } = run
   async function browser(
-    suite: 'integration' | 'production' | 'upgrade',
+    suite: 'integration' | 'production' | 'upgrade' | 'pages',
     env: NodeJS.ProcessEnv = {},
   ) {
     const file = join(dir, suite + '.json')
@@ -72,7 +72,11 @@ function tasks(run: Run) {
     const file = join(dir, 'unit.json')
     if (
       !(await command('engineering', npm('check'), {
-        env: { EMBER_UNIT_REPORT: file, VITEST_MAX_WORKERS: '4' },
+        env: {
+          EMBER_UNIT_REPORT: file,
+          EMBER_LICENSE_AUDIT_DIR: join(dir, 'licenses'),
+          VITEST_MAX_WORKERS: '4',
+        },
       }))
     )
       return false
@@ -102,11 +106,14 @@ function tasks(run: Run) {
     }
     await command('materials', npm('bench:perseids:materials', '--verify'))
   }
-  async function assets() {
+  async function documentation() {
     await check('documentation', () => {
       const result = checkDocumentation()
       return pass(result.links + ' source links, ' + result.anchors + ' anchors', result)
     })
+  }
+  async function assets() {
+    await documentation()
     await command('survey', npm('check:galaxy'))
     await command('panoramas', npm('check:panoramas', '--verify'))
     await command('stellar-shaders', npm('check:stars'))
@@ -138,13 +145,18 @@ function tasks(run: Run) {
       }
     })
   }
-  return { browser, engineering, science, assets, visual }
+  return { browser, engineering, science, assets, documentation, visual }
 }
 
-export function guideOutcome(data: ReturnType<typeof checkGuides>): Outcome {
+export function guideOutcome(data: ReturnType<typeof checkGuides>, tester = false): Outcome {
   const total = data.issues.length
   const fresh = data.issues.filter((i) => !i.known).length
   if (!total) return pass('All four guides are standalone', data)
+  if (tester && !fresh)
+    return pass(
+      total + ' reviewed guide references remain. Formal release blocked until Gold B.5.',
+      data,
+    )
   return {
     status: 'fail',
     ...(fresh ? {} : { owner: 'Gold B' as const }),
@@ -160,6 +172,9 @@ export function guideOutcome(data: ReturnType<typeof checkGuides>): Outcome {
 
 async function distribution(run: Run) {
   const { dir, report, check } = run
+  const tester = report.mode === 'pages'
+  const base = tester ? '/Emberwane/' : '/'
+  report.environment.base = base
   const folder = join(dir, 'artifact')
   mkdirSync(folder)
   const dist = join(folder, 'dist')
@@ -172,7 +187,7 @@ async function distribution(run: Run) {
         detail: 'Run npm run build before standalone artifact checks.',
       }
     original = inventory('dist')
-    names = checkDistribution('dist', original)
+    names = checkDistribution('dist', original, base)
     cpSync('dist', dist, { recursive: true, errorOnExist: true, force: false })
     unchanged(dist, original)
     run.bind(dist, original)
@@ -183,14 +198,19 @@ async function distribution(run: Run) {
   await check('delivery', async () =>
     pass(
       'Local responses, content types, hashes and missing routes verified',
-      await verifyServed(dist, original),
+      await verifyServed(dist, original, base),
     ),
   )
   if (report.mode !== 'production')
     await check('download-links', () => {
       const result = checkGuides(dist, names)
       save(dir, 'guides.json', JSON.stringify(result, null, 2) + '\n')
-      return guideOutcome(result)
+      const outcome = guideOutcome(result, tester)
+      if (tester && result.issues.length && outcome.status === 'pass') {
+        report.warnings.push(outcome.detail)
+        console.warn('::warning title=Tester guide links::' + outcome.detail)
+      }
+      return outcome
     })
   return dist
 }
@@ -273,7 +293,7 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
   const { report, check } = run
   const { mode } = report
   const full = mode === 'release'
-  const { browser, engineering, science, assets, visual } = tasks(run)
+  const { browser, engineering, science, assets, documentation, visual } = tasks(run)
   if (mode === 'science') return science()
   if (
     !(await check('browser', async () => {
@@ -303,8 +323,22 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
   }
   if (mode === 'visual') return visual()
   if (full && !(await engineering())) return
+  if (
+    !full &&
+    !(await run.command('licenses', [
+      process.execPath,
+      'tools/generate-license-notices.mjs',
+      '--check',
+    ]))
+  )
+    return
   const dist = await distribution(run)
   if (!dist) return
+  if (mode === 'pages') {
+    await documentation()
+    await browser('pages', { EMBER_DIST: dist })
+    return
+  }
   if (full) {
     await browser('integration')
     await science()

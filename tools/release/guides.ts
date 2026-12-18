@@ -167,6 +167,8 @@ export function checkDocumentation(root = process.cwd()) {
   const base = realpathSync(root)
   const files = [
     'README.md',
+    'THIRD_PARTY_NOTICES.md',
+    'INSTALL-LICENSING.md',
     ...guides.map((name) => 'docs/' + name + '.md'),
     ...readdirSync(join(base, 'docs/gold'))
       .filter((f) => f.endsWith('.md'))

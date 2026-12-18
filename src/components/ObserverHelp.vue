@@ -29,6 +29,15 @@ const summary = ref<ViewSummary>([])
 const supportsFullscreen = document.fullscreenEnabled
 const dialog = ref<HTMLDialogElement | null>(null)
 const tabs = ['Using this view', 'Keyboard shortcuts', 'How the model works'] as const
+const licenseTexts = [
+  ['Third-party notices', 'THIRD_PARTY_NOTICES.txt'],
+  ['Software licenses', 'licenses/npm-dependencies.txt'],
+  ['Outfit font license', 'licenses/OFL-1.1.txt'],
+  ['Colour license', 'colour-LICENSE.txt'],
+  ['CC BY 4.0', 'licenses/CC-BY-4.0.txt'],
+  ['CC BY-SA 4.0 license text', 'licenses/CC-BY-SA-4.0.txt'],
+] as const
+const base = import.meta.env.BASE_URL
 const tab = ref<(typeof tabs)[number]>(tabs[0])
 const tool = computed(() => flightToolFor(inspection.panel))
 const guide = computed(() =>
@@ -535,43 +544,67 @@ defineExpose({ show })
             >
           </dl>
           <a :href="guide" download>Download this view’s guide (.md)</a>
-          <p class="credit">
-            Constellation lines adapted from
-            <a
-              href="https://github.com/Stellarium/stellarium/tree/b9c6058dcf7d28cf076b70e28a51a0cc9d7bb954/skycultures/modern"
-              target="_blank"
-              rel="noopener noreferrer"
-              >Stellarium Modern</a
-            >. Stars and names adapted from
-            <a
-              href="https://www.astronexus.com/projects/hyg"
-              target="_blank"
-              rel="noopener noreferrer"
-              >HYG v4.1 by David Nash</a
-            >
-            ·
-            <a
-              href="https://creativecommons.org/licenses/by-sa/4.0/"
-              target="_blank"
-              rel="noopener noreferrer"
-              >CC BY-SA 4.0</a
-            >
-          </p>
-          <p class="credit">
-            Milky Way adapted from
-            <a href="https://svs.gsfc.nasa.gov/4851/" target="_blank" rel="noopener noreferrer"
-              >Deep Star Maps 2020</a
-            >
-            by Ernie Wright, NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia
-            DR2 data from ESA/Gaia/DPAC.
-          </p>
-          <p class="credit">
-            Lunar surface from the
-            <a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noopener noreferrer"
-              >CGI Moon Kit</a
-            >, NASA’s Scientific Visualization Studio, Ernie Wright and the LRO camera and altimeter
-            teams.
-          </p>
+          <div class="credits" role="region" aria-labelledby="credits-title">
+            <h3 id="credits-title">Credits and licenses</h3>
+            <div class="license-links">
+              <a
+                v-for="[label, path] in licenseTexts"
+                :key="path"
+                :href="base + path"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-description="Opens in a new tab"
+                >{{ label }}</a
+              >
+            </div>
+            <p class="credit">
+              Constellation lines adapted from
+              <a
+                href="https://github.com/Stellarium/stellarium/tree/b9c6058dcf7d28cf076b70e28a51a0cc9d7bb954/skycultures/modern"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Stellarium Modern</a
+              >. Stars and names adapted from
+              <a
+                href="https://www.astronexus.com/projects/hyg"
+                target="_blank"
+                rel="noopener noreferrer"
+                >HYG v4.1 by David Nash</a
+              >
+              ·
+              <a
+                href="https://creativecommons.org/licenses/by-sa/4.0/"
+                target="_blank"
+                rel="noopener noreferrer"
+                >CC BY-SA 4.0</a
+              >
+            </p>
+            <p class="credit">
+              Milky Way adapted from
+              <a href="https://svs.gsfc.nasa.gov/4851/" target="_blank" rel="noopener noreferrer"
+                >Deep Star Maps 2020</a
+              >
+              by Ernie Wright, NASA/Goddard Space Flight Center Scientific Visualization Studio.
+              Gaia DR2 data from ESA/Gaia/DPAC.
+            </p>
+            <p class="credit">
+              Lunar surface from the
+              <a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noopener noreferrer"
+                >CGI Moon Kit</a
+              >, NASA’s Scientific Visualization Studio, Ernie Wright and the LRO camera and
+              altimeter teams.
+            </p>
+            <p class="credit">
+              Meteor colors use the
+              <a
+                href="https://doi.org/10.25039/CIE.DS.xvudnb9b"
+                target="_blank"
+                rel="noopener noreferrer"
+                >CIE 1931 standard observer</a
+              >, sampled from 380 to 780 nm via Colour 0.4.7. The data subset is licensed under CC
+              BY-SA 4.0.
+            </p>
+          </div>
         </template>
       </div>
     </section>
@@ -678,6 +711,28 @@ dl {
   dl {
     font-size: var(--size-note);
     gap: var(--space-2);
+  }
+}
+.credits {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.license-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr));
+  gap: var(--space-1) var(--space-3);
+}
+.license-links a {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  font-size: var(--size-note);
+  text-underline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .license-links a {
+    min-height: var(--target);
   }
 }
 .credit {

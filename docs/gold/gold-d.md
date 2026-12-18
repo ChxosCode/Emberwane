@@ -4,15 +4,15 @@
 
 **Proposed · Awaiting phase discussion.**
 
-**Objective.** Publish the reviewed Emberwane build on Firebase Hosting, verify what visitors receive and prepare a way to recover if a release fails.
+**Objective.** Select a production host, publish the reviewed Emberwane build, verify what visitors receive and prepare a way to recover if a release fails.
 
-Emberwane remains unpublished. The [development guide](../../README.md#development-checks) identifies `dist/` as the intended publish directory. No Firebase project is linked. This plan authorizes neither a preview deployment nor a public launch.
+The [public testing build](verification.md#github-pages-testing) runs on GitHub Pages. Gold D will evaluate Firebase Hosting against the required delivery controls, preview isolation and rollback options. No Firebase project is linked. Production deployment requires separate approval.
 
 ## D.1 Production configuration
 
 **Critical.** Use the reproducible build from Gold A. Record the source revision, release version, tool versions and file hashes. Keep build, preview and public promotion separate. Limit the published files to the reviewed contents of `dist/`. Exclude test routes, research archives and local configuration.
 
-Configure [Firebase Hosting](https://firebase.google.com/docs/hosting/full-config) so browsers revalidate entry HTML and can cache fingerprinted assets for longer. Check the actual response headers and content types for scripts, styles, module workers, fonts, catalogs, binary sky data, landscape images and downloadable guides. Verify missing assets return a genuine 404. Exercise both the default opening and `?demo`.
+Configure the selected host (see [Firebase Hosting configuration](https://firebase.google.com/docs/hosting/full-config) if selected) so browsers revalidate entry HTML and can cache fingerprinted assets for longer. Check the actual response headers and content types for scripts, styles, module workers, fonts, catalogs, binary sky data, landscape images and downloadable guides. Verify missing assets return a genuine 404. Exercise both the default opening and `?demo`.
 
 ## D.2 Security and privacy
 
@@ -24,7 +24,7 @@ Keep calculations local and leave analytics and external monitoring off by defau
 
 ## D.3 Licensing and attribution
 
-**High.** Inventory the material distributed with the release. Record each source, version, license, modifications, credit text and where visitors can find the notice. Resolve outstanding redistribution questions before publication.
+**High.** Complete the [outstanding provenance checks](../../INSTALL-LICENSING.md#remaining-review-for-gold-d) and inventory the material distributed with the release. Record each source, version, license, modifications, credit text and where visitors can find the notice. Resolve outstanding redistribution questions before publication.
 
 - Review the [stellar catalog](../catalog.md), [constellation data](../sky-catalog.md), [Milky Way](../milky-way.md), [Moon](../moon-and-atmosphere.md) and [landscapes](../panorama-production.md).
 - Check the observational datasets and calibration sources for [both showers](../showers.md).
@@ -40,7 +40,7 @@ Keep calculations local and leave analytics and external monitoring off by defau
 
 1. Run Gold A's release checks on a clean build. With preview authorization, deploy that exact candidate and record its preview URL and version.
 2. Verify the hosted workflows from Gold B and repeat Gold C's critical device checks. Exercise graphics recovery, downloads and interrupted calculations. Keep an older tab open across an update, then open Flight, Train and Recovery. Confirm users can return safely or make an informed choice about reloading.
-3. Rehearse recovery with two versions in an isolated environment. Before the first public launch, prepare and test a minimal fallback page in case no previous live version exists. For later launches, record the known working live version and follow [Firebase release and rollback guidance](https://firebase.google.com/docs/hosting/manage-hosting-resources).
+3. Rehearse recovery with two versions in an isolated environment. Before the first production launch, prepare and test a minimal fallback page in case no previous live version exists. For later launches, record the known working live version and follow the selected host’s recovery procedure. For Firebase, see [release and rollback guidance](https://firebase.google.com/docs/hosting/manage-hosting-resources).
 4. Present test results, remaining limitations and the recovery procedure to the owner. Wait for explicit approval before promoting the verified version to the public site.
 5. After approval and promotion, check the public URL in a fresh browser. Verify startup, both guided showers and inspection. If a critical workflow fails, follow the rehearsed recovery procedure and repeat the checks.
 

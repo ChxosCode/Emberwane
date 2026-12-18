@@ -1,8 +1,8 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 17, 2026.** Gold A, B.1 and [B.2](gold-b.md#b2-verification) are complete. Discuss B.3 before implementation. Release remains blocked by 49 known guide references. No deployment has been authorized.
+**Current decision · December 17, 2026.** Gold A, B.1 and [B.2](gold-b.md#b2-verification) are complete. B.2.1 is stabilizing the existing [public tester site](https://chxoscode.github.io/Emberwane/) and licensing checks. The current deployment stays in place. Production remains blocked by 49 known guide references.
 
-The goal is a first hosted release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
+The goal is a first production release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
 ## Release sequence
 
@@ -29,10 +29,11 @@ This table is the current status record. The linked plans contain the detailed a
 | [A.5 — Testing and release verification](gold-a.md#a5-testing-and-release-verification)               | Complete            | [Verified candidate and evidence](gold-a.md#verified-gold-a-candidate).                                               |
 | [B.1 — First use and replay](gold-b.md#b1-first-time-experience-and-meteor-replay)                    | Complete            | [Opening, exact replay and Explore verification](gold-b.md#b1-verification). Newcomer study remains open for B.5.     |
 | [B.2 — Navigation and information architecture](gold-b.md#b2-navigation-and-information-architecture) | Complete            | [Verified candidate and navigation checks](gold-b.md#b2-verification).                                                |
+| [B.2.1 — Hosted testing and licensing](gold-b.md#b21-hosted-testing-and-licensing-stabilization)      | In progress         | Verify both build paths, confirm push checks and compare the unchanged tester site.                                   |
 | [B.3–B.5 — Settings, science and guidance](gold-b.md#b3-observation-configuration)                    | Awaiting discussion | Discuss B.3 observation configuration.                                                                                |
 | [Gold C](gold-c.md)                                                                                   | Awaiting discussion | Agree on devices, accessibility criteria and performance targets.                                                     |
 | [Gold D](gold-d.md)                                                                                   | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
-| Initial public release                                                                                | On hold             | Explicit owner approval of the verified candidate.                                                                    |
+| Initial production release                                                                            | On hold             | Explicit owner approval of the verified candidate.                                                                    |
 
 ### Keeping progress current
 
@@ -84,12 +85,13 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-17 | B.2 candidate 1      | The standalone production suite passed all 31 cases. In the clean run of `75f6617`, a development test tried to click Leave example on a closing progress dialog.                                                   | Wait for the displayed visit before testing its exit, then verify a fresh commit.                   |
 | 2026-12-17 | B.2 interruption     | Repeated system sleep interrupted the first full attempt on `b68c75a`. Retained the report. The distribution digest still matched `75f6617`.                                                                        | Rerun the same revision while awake with the original tests and timeouts.                           |
 | 2026-12-17 | B.2 complete         | Clean run of `b68c75a` passed 1,057 Vitest, 291 development, 31 production and 5 upgrade cases, 23 Python tests and visual and science checks. [Verification](gold-b.md#b2-verification).                           | Discuss B.3. Exit 2 for 49 existing guide links. Review resize notifications in C.                  |
+| 2026-12-17 | B.2.1 started        | The repository is now public. Recorded the Pages deployment at `a915761` and hashed its 52 files. Approved checks on push, manual updates only and separate public and developer notices.                           | Verify the candidate and leave Pages unchanged.                                                     |
 
 ## Release scope
 
 Preserve the feature set through [8B.5](../perseids/observing.md). Keep the Geminids over Open Prairie at startup, the Perseids, Mountain Valley, the fictional demo, astronomical navigation, both guided and custom observations, Flight, Train and Recovery. Keep the unobstructed sky and existing amber-and-teal visual language. Preserve scientific calibration, experimental labels and deterministic replay.
 
-The project remains client-side. Retain Vue, strict TypeScript, Vite, Three.js, WebGL 2, GLSL and the worker boundary. Keep local resources and the current account-free workflow. Firebase Hosting is the intended release destination.
+The project remains client-side. Retain Vue, strict TypeScript, Vite, Three.js, WebGL 2, GLSL and the worker boundary. Keep local resources and the current account-free workflow. Use GitHub Pages for public testing. Gold D will evaluate Firebase Hosting and select the production host.
 
 Defer [8C–8E](../milestone-8.md) and [Milestones 9–14](../roadmap.md). Exclude new showers and sporadics, creation tools, new scientific models, environments and atmospheric effects, audio, capture and export, WebGPU migration, accounts, persistent experiments, a backend or a wholesale redesign. Limit structural changes to demonstrated problems. A discovered scientific discrepancy needs its own documented review before changing a reference result.
 

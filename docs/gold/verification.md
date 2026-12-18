@@ -27,6 +27,23 @@ The release command starts with Node built-ins, installs dependencies from the l
 
 Standalone commands help investigate a working directory. For a targeted browser test use `npm run test:e2e -- e2e/sky-resilience.spec.ts`. A filtered run or diagnostic retry cannot qualify a release.
 
+## GitHub Pages testing
+
+The [tester site](https://chxoscode.github.io/Emberwane/) uses the case-sensitive project path `/Emberwane/`. Run the following after setup. The environment override applies only to the first command.
+
+```sh
+VITE_BASE_PATH=/Emberwane/ npm run check
+npm run check:pages
+```
+
+1. The build checks notices against the lockfile and the [reviewed package inventory](../../INSTALL-LICENSING.md). Only `npm run licenses:generate` is intended to update the public notices. Check the generated diff before committing it.
+2. The verifier inspects the existing build, makes a copy in a new evidence directory and serves it at the project path on port 4193. It checks file hashes, content types, missing paths, links and browser requests. Desktop and touch Chromium journeys exercise both showers, the demo, scientific workspaces, credits and all four downloads.
+3. Only the reviewed broken guide references can warn here. New defects block publication even if the total falls. The formal root checks still report the known defects as release blockers. Run `npm run build` without the override before standalone root checks. Full release verification sets its own root base.
+
+The [workflow](../../.github/workflows/deploy.yml) checks every push to `main` without uploading or deploying. To publish **only when a tester update is approved**, confirm the intended revision is at the tip of `main`. Choose **Actions → Validate and publish Emberwane → Run workflow** on `main`. This reruns validation and publishes the verified copy from that run. Only the deploy job has Pages and identity-token write permissions. Keep the `github-pages` environment restricted to `main`.
+
+Record the run URL, commit, artifact digest and deployment ID. Verify both the normal and `?demo` URLs, credits and guide downloads on the host. If a check fails, keep the current deployment and inspect the failing stage before trying another run. Never rerun an old automatic deployment workflow to test a fix. Production approval remains a separate [Gold D decision](gold-d.md).
+
 ## Verify a committed revision
 
 Start with a clean checkout. The optional reference must identify a trusted local commit with the release tooling. By default the source is HEAD.
@@ -38,6 +55,8 @@ npm run check:release
 
 The runner clones locally and checks out the requested commit in isolation. It never fetches a missing revision or modifies the operator's app. The development check builds the candidate once. The harness verifies a copy of those exact files. Its separate visual build adds an instrumented capture entry and never becomes the candidate. The previous build is created exclusively for comparison.
 
+For example, `npm run check:release -- --ref gold-a-complete` uses that commit’s suite and distribution rules. The earlier `pre-gold` tag predates the runner. Follow its [historical instructions](reproducibility.md) instead.
+
 The release run executes Vitest once. Its scientific stage runs the additional offline checks without repeating the focused tests. Research re-derivation from raw archives remains a [separate procedure](reproducibility.md#install-and-verify). The development suite retains synthetic fixtures. Production tests use public controls, including a real custom observation, editing and restoring work, the fictional demo, both showers, both landscapes and all four Help downloads.
 
 Each upgrade case opens the earlier build on one loopback origin, switches the files served under that origin, verifies a real request for a missing retired file and checks recovery. The physics-only case deliberately retains the earlier inspector so its worker can be isolated. The earlier target must have a distinct hash and be cold at the switch. A rehearsal that cannot exercise that transition remains incomplete. Gold D repeats this on the actual host.
@@ -47,6 +66,7 @@ Each upgrade case opens the earlier build on one loopback origin, switches the f
 Each aggregate command prints the path of a fresh `release-evidence/<attempt>/` directory in the invoking checkout. Do not run cleanup commands that discard ignored files if you need to keep these records. The folder stays local and is excluded from the development server, formatting, lint and Git. The verifier preserves earlier attempts, including failures. It removes only its temporary checkouts.
 
 - `summary.md` gives the disposition and links to stage logs. `manifest.json` records the source, tool versions, commands, elapsed times, results and warnings. Interrupted attempts retain their last written status.
+- A current full candidate records the local package inventory and development notices in `licenses/`. Standalone builds write a separate ignored audit directory. Public notice bytes are checked independently of which optional platform tools were installed.
 - `artifact/dist/` contains the candidate. Its sibling `files.json` lists paths, bytes, media types and SHA-256 values. The combined SHA-256 covers the compact JSON encoding of sorted [path, byte length, file SHA-256] tuples. No report is included in this digest.
 - Unit and browser JSON reports accompany the suite logs. Each browser suite owns a separate results directory, including failure screenshots, downloaded files and update journals.
 - `guides.json` identifies each unresolved link by file, line and destination. Only the reviewed 49 occurrences from A.4 are classified as existing Gold B blockers. Replacing one with a different broken link is a new failure.

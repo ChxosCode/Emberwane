@@ -2,6 +2,8 @@
 // XYZ triples from 380 through 780 nm in 1 nm steps, extracted from
 // https://github.com/colour-science/colour/blob/v0.4.7/colour/colorimetry/datasets/cmfs.py
 // "CIE 1931 2 Degree Standard Observer". See docs/emission-science.md.
+// International Commission on Illumination (CIE), Vienna, 2019.
+// Dataset and 401-sample subset: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
 /*!
  * Copyright 2013 Colour Developers
  *

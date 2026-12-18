@@ -23,6 +23,7 @@
     "src/**/*.vue",
     "e2e/**/*.ts",
     "e2e-production/**/*.ts",
+    "e2e-pages/**/*.ts",
     "e2e-upgrade/**/*.ts",
     "tools/release/**/*.ts",
     "tools/visual/**/*.ts",
