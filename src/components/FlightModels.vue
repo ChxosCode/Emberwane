@@ -4,30 +4,73 @@ import { Layers } from '@lucide/vue'
 import type { FlightSolution, Model } from '../simulation/solutions'
 import { modelColors, modelLabels } from '../observer/plot'
 import type { FlightInspection } from '../observer/useFlightInspection'
+import type { cardQuantity } from '../observer/flightModelInfo'
+
+interface Card {
+  model: Model
+  confidence: string
+  scope: string
+  reason: string | null
+  solution: FlightSolution | undefined
+  error: string | false | undefined
+  reading: string
+}
 
 const shortcut = useShortcutTitle()
 const {
   inspection: ui,
   cards,
+  quantity,
   embedded,
 } = defineProps<{
   inspection: FlightInspection
-  cards: readonly {
-    model: Model
-    reason: string | null
-    solution: FlightSolution | undefined
-    error: string | false | undefined
-    reading: string
-  }[]
+  cards: readonly Card[]
+  quantity: ReturnType<typeof cardQuantity>
   embedded?: boolean
 }>()
 const emit = defineEmits<{ peak: [model: Model] }>()
+
+function matchesSky(model: Model) {
+  return (
+    model === ui.skyModel &&
+    !(model === 'thermal' && (ui.appliedThermal?.shell || ui.appliedThermal?.camo))
+  )
+}
+
+function peakTime(card: Card) {
+  return card.solution?.light.peak && !(card.model === 'thermal' && ui.thermalUnapplied)
+    ? ((card.solution.peakMs - ui.start) / 1000).toFixed(3) + ' s'
+    : '—'
+}
+
+function describe(card: Card, peak = false) {
+  if (card.reason) return card.reason
+  if (card.model === 'thermal' && ui.thermalPreview)
+    return ui.thermalPreview + ' · Unapplied change'
+  if (card.error) return card.error
+  const time = peak && peakTime(card)
+  return [
+    card.confidence,
+    matchesSky(card.model) && 'Sky model',
+    card.solution?.photometry.id === 'camo' && 'CAMO',
+    card.scope,
+    !card.solution
+      ? card.reading
+      : time
+        ? time === '—'
+          ? 'No emission peak'
+          : time + ' after entry'
+        : quantity.label + ' · ' + card.reading,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 </script>
 
 <template>
-  <div class="picker" :class="{ embedded, comparing: ui.compare }">
+  <div class="picker" :class="{ embedded, comparing: ui.compare, fallback: quantity.fallback }">
     <div class="model-head">
-      <strong>Flight model</strong>
+      <strong>{{ quantity.fallback ? quantity.label : 'Flight model' }}</strong>
       <button
         :aria-pressed="ui.compare"
         :disabled="!ui.canCompare"
@@ -53,12 +96,7 @@ const emit = defineEmits<{ peak: [model: Model] }>()
           :aria-label="modelLabels[card.model]"
           :aria-pressed="card.model === ui.current"
           :title="card.reason ?? undefined"
-          :aria-description="
-            card.reason ||
-            (card.model === 'thermal' && ui.thermalPreview) ||
-            card.error ||
-            undefined
-          "
+          :aria-description="describe(card)"
           :disabled="
             !!card.reason || !card.solution || (card.model === 'thermal' && ui.thermalUnapplied)
           "
@@ -67,13 +105,7 @@ const emit = defineEmits<{ peak: [model: Model] }>()
           <span class="name"
             >{{ modelLabels[card.model]
             }}<small v-if="card.solution?.photometry.id === 'camo'">CAMO</small
-            ><small
-              v-else-if="
-                card.model === ui.skyModel &&
-                !(card.model === 'thermal' && (ui.appliedThermal?.shell || ui.appliedThermal?.camo))
-              "
-              class="sky-label"
-              title="Observation model"
+            ><small v-else-if="matchesSky(card.model)" class="sky-label" title="Observation model"
               >Sky</small
             ></span
           >
@@ -81,20 +113,16 @@ const emit = defineEmits<{ peak: [model: Model] }>()
         </button>
         <button
           class="at"
-          :aria-label="'Jump to ' + card.model + ' peak'"
+          :aria-label="'Jump to ' + card.model + ' emission peak'"
           :title="card.reason ?? undefined"
-          :aria-description="card.reason ?? undefined"
+          :aria-description="describe(card, true)"
           :disabled="
             !card.solution?.light.peak || (card.model === 'thermal' && ui.thermalUnapplied)
           "
           @click="emit('peak', card.model)"
         >
-          Peak
-          <span>{{
-            card.solution?.light.peak
-              ? ((card.solution.peakMs - ui.start) / 1000).toFixed(3) + ' s'
-              : '—'
-          }}</span>
+          Emission peak
+          <span>{{ peakTime(card) }}</span>
         </button>
       </div>
     </div>
@@ -158,6 +186,7 @@ const emit = defineEmits<{ peak: [model: Model] }>()
 .name {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 7px;
   font-size: var(--size-body);
   font-weight: 500;
@@ -197,10 +226,10 @@ const emit = defineEmits<{ peak: [model: Model] }>()
   flex-direction: column;
   background: #ffffff08;
   color: var(--sub);
-  min-width: 61px;
+  min-width: 92px;
   font-size: var(--size-note);
   gap: 1px;
-  padding: 5px 7px;
+  padding: 5px;
 }
 .at span {
   color: var(--series);
@@ -229,8 +258,13 @@ const emit = defineEmits<{ peak: [model: Model] }>()
   }
 }
 @media (max-width: 760px) and (orientation: portrait), (max-width: 439px) {
-  .picker:not(.embedded) .model-head {
+  .picker:not(.embedded, .fallback) .model-head,
+  .picker:not(.embedded) .model-head button {
     display: none;
+  }
+  .picker.fallback:not(.embedded) .model-head {
+    font-size: var(--size-note);
+    margin-bottom: var(--space-1);
   }
   .embedded .model .at {
     min-height: var(--control-height);
@@ -256,6 +290,7 @@ const emit = defineEmits<{ peak: [model: Model] }>()
   .model .name {
     font-size: var(--size-note);
     gap: var(--space-1);
+    justify-content: center;
   }
   .name:before {
     width: 10px;
@@ -267,28 +302,19 @@ const emit = defineEmits<{ peak: [model: Model] }>()
     overflow-wrap: anywhere;
   }
   .model .at {
-    flex-direction: row;
+    min-width: 0;
     font-size: var(--size-note);
-    gap: var(--space-1);
+    line-height: 1.1;
+    gap: 0;
     min-height: 30px;
-    padding: 4px 0;
+    padding: 1px 0;
   }
   .options.trial .at {
-    font-size: 0;
-    gap: 0;
+    font-size: var(--size-axis);
   }
-  .trial .at span {
-    font-size: var(--size-note);
+  .trial .name {
+    gap: 1px 3px;
   }
-  .trial .name .sky-label {
-    display: inline-block;
-    font-size: 0;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--series);
-  }
-  .trial .name small,
   .trial .name:before {
     display: none;
   }
@@ -321,19 +347,12 @@ const emit = defineEmits<{ peak: [model: Model] }>()
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 2px;
     min-height: 30px;
   }
-  .model .name small {
-    display: none;
-  }
-  .model .name .sky-label,
-  .trial .name .sky-label {
-    display: inline-block;
-    font-size: 0;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--series);
+  .model .name {
+    gap: 3px;
   }
   .model .name,
   .value {
@@ -344,8 +363,10 @@ const emit = defineEmits<{ peak: [model: Model] }>()
     display: none;
   }
   .model .at {
-    min-width: 55px;
-    font-size: 0;
+    min-width: 76px;
+    font-size: var(--size-axis);
+    line-height: 1.05;
+    gap: 0;
     padding: 1px;
   }
   .model .at span {
@@ -390,10 +411,6 @@ const emit = defineEmits<{ peak: [model: Model] }>()
     padding: 1px 3px;
     min-height: 25px;
     gap: 2px;
-  }
-  .model .at {
-    min-width: 46px;
-    padding: 1px;
   }
   .model .at span {
     font-size: var(--size-axis);

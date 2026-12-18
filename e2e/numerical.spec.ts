@@ -32,7 +32,9 @@ test('the whole-sky thermal report selects the reference sighting after empirica
   await open(page)
   const click = (name: string) => button(page, name).click()
   await click('All sky')
-  await expect(page.getByTestId('sightings')).toHaveText('1.36 expected0 seen', { timeout: 30000 })
+  await expect(page.getByTestId('sightings').locator('dd')).toHaveText(['1.36', '0'], {
+    timeout: 30000,
+  })
   await click('Next reference sighting')
   await expect(page.getByText(/Searching nearby minutes/)).toBeVisible()
   await click('Forward 10 seconds')
@@ -45,15 +47,15 @@ test('the whole-sky thermal report selects the reference sighting after empirica
   await expect(button(page, 'Empirical')).toContainText('Ended')
   await click('Classical')
   await expect(flight(page)).toHaveAttribute('aria-valuetext', /^08:01:27\.715/)
-  await click('Jump to thermal peak')
+  await click('Jump to thermal emission peak')
   await expect(flight(page)).toHaveAttribute('aria-valuetext', /^08:01:27\.711/)
   await expect(page.getByTestId('received-mag')).toHaveText('+0.37')
   await click('Back to observation')
   await expect(page.getByLabel('Simulation UTC')).toContainText('08:00:00')
   await expect(model(page)).toHaveValue('thermal')
-  await expect(page.getByTestId('sightings')).toHaveText('1.36 expected0 seen')
+  await expect(page.getByTestId('sightings').locator('dd')).toHaveText(['1.36', '0'])
   await model(page).selectOption('empirical')
-  await expect(page.getByTestId('sightings')).toHaveText('1.28 expected0 seen')
+  await expect(page.getByTestId('sightings').locator('dd')).toHaveText(['1.28', '0'])
 })
 
 test('a paused numerical head survives turning, replay, a model switch and recent recall', async ({
@@ -106,7 +108,9 @@ test('navigation suspends light and the latest request wins across report, model
   await page.getByLabel('Simulation seed').press('Enter')
   await page.getByLabel('Simulation seed').fill('837294')
   await page.getByLabel('Simulation seed').press('Enter')
-  await expect(page.getByText(/Classical flights/)).toBeVisible({ timeout: 10000 })
+  await expect(page.getByText(/Ticks mark Classical emission peaks/)).toBeVisible({
+    timeout: 10000,
+  })
   const before = await page.getByTestId('sightings').innerText()
   await page.getByLabel('Playback speed').selectOption('60')
   await click('Play')
@@ -141,7 +145,9 @@ test('collapsing All sky cancels hidden work and leaves layers, selection, time 
   await expect(page.getByText(/Calculating sightings/)).toHaveCount(0)
   await button(page, 'Geminids activity').click()
   await expect(button(page, 'All sky')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByTestId('sightings')).toHaveText('1.36 expected0 seen', { timeout: 30000 })
+  await expect(page.getByTestId('sightings').locator('dd')).toHaveText(['1.36', '0'], {
+    timeout: 30000,
+  })
   await expect(button(page, 'Brightest received')).toBeEnabled()
   await button(page, 'Next reference sighting').click()
   await expect(page.getByText(/Searching nearby minutes/)).toBeVisible()
@@ -201,7 +207,7 @@ test.describe('narrow sky controls', () => {
     await expect(page.getByLabel('Simulation UTC')).toContainText('08:00:00')
     await button(page, 'Brightest geometric peak').tap()
     await expect(button(page, 'Classical')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByTestId('phase')).toHaveText('Peak')
+    await expect(page.getByTestId('phase')).toHaveText('Emission peak')
     await button(page, 'Back to observation').tap()
     await expect(model(page)).toHaveValue('classical')
   })

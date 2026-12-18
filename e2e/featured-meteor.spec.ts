@@ -314,7 +314,7 @@ test.describe('Touch', () => {
       // Flight formats whole milliseconds. The Moonlit peak at +901.742 ms
       // after entry displays .990 UTC and rounds to .991 in the observing guide.
       if (example === 'Moonlit Geminids') expect(Number(cursor)).toBeCloseTo(901.742, 3)
-      await button(page, 'Jump to empirical peak').tap()
+      await button(page, 'Jump to empirical emission peak').tap()
       await expect(clock(page)).toHaveValue(cursor)
       for (const label of ['View example sky', 'More', 'Leave example'])
         await button(page, label).tap()

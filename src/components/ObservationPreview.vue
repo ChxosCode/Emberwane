@@ -2,6 +2,7 @@
 import { computed, ref, useId, useTemplateRef } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import type { SetupPreview, setupConsequences } from '../observer/setupDraft'
+import { activityLabel } from '../observer/activityReadings'
 
 const props = defineProps<{
   preview: SetupPreview | null
@@ -18,10 +19,6 @@ const expanded = ref(false)
 const assessment = computed(() => props.preview?.assessment)
 const issue = computed(() => (!props.preview ? 'Check your inputs' : props.seedError))
 const headline = computed(() => issue.value || assessment.value?.label || 'Meteor flights on')
-const percent = computed(() => {
-  const fraction = props.preview?.activity ?? 0
-  return fraction > 0 && fraction < 0.0005 ? '<0.1' : (100 * fraction).toFixed(1)
-})
 defineExpose({
   focus: () => submit.value?.focus(),
   collapse: () => {
@@ -74,7 +71,7 @@ defineExpose({
       <template v-if="preview">
         <div class="readings">
           <span
-            >Activity <b>{{ percent }}% of peak</b></span
+            >Activity <b>{{ activityLabel(preview.activity) }} of peak</b></span
           >
           <span
             >Sun <b>{{ preview.optics.sky.sun.altitudeDeg.toFixed(1) }}°</b></span

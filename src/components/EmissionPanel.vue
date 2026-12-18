@@ -281,7 +281,7 @@ function resetWithFeedback() {
           :disabled="ui.activeBlocked || !ui.subject?.light.peak"
           @click="$emit('peak')"
         >
-          Peak
+          Emission peak
         </button>
         <button v-if="playing" aria-label="Pause flight" @click="$emit('pause')">
           <Pause :size="14" /> Pause

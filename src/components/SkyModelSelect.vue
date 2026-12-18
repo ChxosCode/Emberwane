@@ -1,18 +1,14 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { useShower } from '../observer/shower'
-import {
-  initialChoices,
-  modelReason,
-  type ProfileChoice,
-  type StructureChoice,
-} from '../simulation/showers'
+import { initialChoices, type ProfileChoice, type StructureChoice } from '../simulation/showers'
 import { useProtection } from '../observer/workProtection'
 import { ChevronDown } from '@lucide/vue'
 import { structureLabels } from '../simulation/fragmentation/settings'
 import { materialProfiles } from '../simulation/materials'
 import type { SkyModel } from '../observer/skyReport'
 import { modelColors, modelLabels } from '../observer/plot'
+import { modelInfo } from '../observer/flightModelInfo'
 
 const model = defineModel<SkyModel>({ required: true })
 const structure = defineModel<StructureChoice>('structure', { required: true })
@@ -26,34 +22,27 @@ const descriptionId = useId()
 const models = computed(() =>
   (['empirical', 'classical', 'thermal'] as const).map((id) => ({
     id,
-    reason: modelReason(shower.value, id),
+    ...modelInfo(shower.value, id),
   })),
 )
+const selected = computed(() => models.value.find((m) => m.id === model.value)!)
 const reasons = computed(() =>
   models.value
     .map((m) => m.reason)
     .filter(Boolean)
     .join(' '),
 )
-const describedBy = computed(
-  () =>
-    [props.explain && descriptionId, reasons.value && reasonsId].filter(Boolean).join(' ') ||
-    undefined,
+const describedBy = computed(() =>
+  [descriptionId, reasons.value && reasonsId].filter(Boolean).join(' '),
 )
 const description = computed(() => {
-  const unsupported = modelReason(shower.value, model.value)
-  if (unsupported) return unsupported
-  const { populations, models } = shower.value
-  if (model.value === 'empirical' && shower.value.classification === 'annual')
+  if (model.value === 'empirical' && selected.value.confidence === 'Calibrated')
     return (
       'Calibrated to observed ' +
       shower.value.singular +
       ' flights. Recommended for natural observation.'
     )
-  const descriptions = new Set(
-    populations.map((p) => (p.models?.[model.value] ?? models[model.value])?.description),
-  )
-  return [...descriptions].join(' ')
+  return selected.value.description
 })
 const material = computed(() =>
   profile.value === 'population'
@@ -84,8 +73,10 @@ const changeStructure = (event: Event) => select(event, structure)
 </script>
 <template>
   <div class="sky-model" :style="{ '--series': modelColors[model] }">
-    <label
-      >Sky model
+    <label>
+      <span
+        >Sky model<small v-if="live">{{ selected.confidence }}</small></span
+      >
       <span class="choice ui-field ui-focus">
         <i :class="model"></i>{{ modelLabels[model] }}<ChevronDown :size="15" />
         <select
@@ -107,7 +98,7 @@ const changeStructure = (event: Event) => select(event, structure)
         </select>
       </span>
     </label>
-    <p v-if="explain" :id="descriptionId">{{ description }}</p>
+    <p :hidden="!explain" :id="descriptionId">{{ description }}</p>
     <p v-if="reasons" :id="reasonsId">{{ reasons }}</p>
     <template v-if="model !== 'empirical'">
       <label class="material"
@@ -171,6 +162,12 @@ label,
 label {
   font-size: var(--size-body);
   color: var(--text);
+}
+label small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--size-note);
+  line-height: 1.2;
 }
 .choice {
   position: relative;

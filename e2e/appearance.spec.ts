@@ -21,7 +21,7 @@ async function open(page: Page, phone = false, ref = false) {
     await expect(label(page, 'Sky optics')).toHaveValue('refined')
     if (ref) await label(page, 'Sky optics').selectOption('reference')
   }
-  await run('Inspect flight', 'Jump to thermal peak')
+  await run('Inspect flight', 'Jump to thermal emission peak')
   await expect(label(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
 }
 test.afterEach(async ({ page }) => {
@@ -74,7 +74,7 @@ for (const dpr of [1, 2]) {
         'Edit experiment',
         'Breakup',
         'Try 8 fragments at +1.15 s',
-        'Inspect trial peak',
+        'Inspect trial emission peak',
         'Emission',
         'Composition',
         'Na 4×',
@@ -118,7 +118,7 @@ test('late erosion, grain markers and branch measurements survive tracked exposu
   const run = click(page)
   await run('Edit experiment', 'Breakup')
   await label(page, 'Breakup mechanism').selectOption('erosion')
-  await run('Inspect trial peak', 'Appearance', 'Inspect at 2 degrees', 'Clean preview')
+  await run('Inspect trial emission peak', 'Appearance', 'Inspect at 2 degrees', 'Clean preview')
   const time = label(page, 'Flight time')
   await time.press('Home')
   for (let i = 0; i < 10; i++) await time.press('PageUp')
@@ -236,7 +236,7 @@ test('sudden dust and combined breakups keep their calibrated power as the shutt
     await run('Edit experiment', 'Breakup')
     if (await button(page, 'Configure').isVisible()) await run('Configure')
     await label(page, 'Breakup mechanism').selectOption(mode)
-    await run('Inspect trial peak', 'Appearance')
+    await run('Inspect trial emission peak', 'Appearance')
     if ((await button(page, 'Clean preview').getAttribute('aria-pressed')) === 'false')
       await run('Clean preview')
     await run('Inspect at 5 degrees', 'Observation')

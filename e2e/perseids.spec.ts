@@ -32,9 +32,9 @@ test('the same faint Perseid has three distinct peaks and neutral material compa
   const time = page.getByRole('slider', { name: 'Flight time' })
   await click('Inspect flight')
   await expect(time).toHaveAttribute('aria-valuetext', /^08:00:02\.511/)
-  await click('Jump to classical peak')
+  await click('Jump to classical emission peak')
   await expect(time).toHaveAttribute('aria-valuetext', /^08:00:02\.752/)
-  await click('Jump to thermal peak')
+  await click('Jump to thermal emission peak')
   await expect(time).toHaveAttribute('aria-valuetext', /^08:00:02\.607/)
   const at = await time.inputValue()
   await openTool(page, 'Emission')
@@ -75,7 +75,9 @@ test('Perseid sky workers cancel a report and recover the same paused sky after 
   await click('Rewind 10 seconds')
   await model(page).selectOption('classical')
   await ready()
-  await expect(page.getByTestId('sightings')).toContainText('expected', { timeout: 45000 })
+  await expect(page.getByTestId('sightings')).toContainText('Expected detections', {
+    timeout: 45000,
+  })
   const report = await page.getByTestId('sightings').textContent()
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
     'datetime',
@@ -127,7 +129,7 @@ test('Perseid illumination, surface, train and recovery keep the selected trial'
   await open(page)
   const click = (name: string) => button(page, name).click()
   await click('Inspect flight')
-  await click('Jump to thermal peak')
+  await click('Jump to thermal emission peak')
   await openTool(page, 'Illumination')
   await click('Landscape')
   await click('Try 1 kg fireball')

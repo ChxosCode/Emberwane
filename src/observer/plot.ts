@@ -28,7 +28,7 @@ export const modelDashes: Record<Model, string> = {
 // The graph, its hover readings and the model selector all use this catalog.
 // Keep SI conversions here so the solver and detector stay display-independent.
 export const metrics = {
-  power: ['Light', 'Emitted light', 'W', 0],
+  power: ['Light', 'Emitted optical power', 'W', 0],
   absolute: ['Light', 'Absolute magnitude', 'mag', 2],
   received: ['Light', 'Received magnitude', 'mag', 2],
   efficiency: ['Light', 'Luminous efficiency', '%', 3],

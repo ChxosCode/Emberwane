@@ -46,6 +46,18 @@ describe('All-sky minute and reference observer', () => {
     expect(neighborStart(start, 'sighting')).toBe(start + 60000)
     expect(neighborStart(start, 'previous')).toBe(start - 60000)
   })
+  it('separates no peaks, wholly obscured light and received light below threshold', () => {
+    const blocked = createSightings(site, 837294, () => true)
+    const hidden = summarize(start, blocked(start, start + 60000, defaultConditions))
+    expect(hidden).toMatchObject({ candidates: [], brightest: null, obscured: true })
+    expect(summarize(start, [])).toMatchObject({ candidates: [], brightest: null, obscured: false })
+    const dim = summarize(
+      start,
+      query(start, start + 60000, { ...defaultConditions, limit: -5 }, 0.2),
+    )
+    expect(dim).toMatchObject({ candidates: [], easiest: null, obscured: false })
+    expect(dim.brightest?.receivedMag).toBeCloseTo(1.73, 2)
+  })
 })
 it('samples the foreground alpha in local azimuth and elevation independently of the viewport', () => {
   const mask = {

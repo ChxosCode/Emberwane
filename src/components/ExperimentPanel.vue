@@ -72,7 +72,7 @@ function sliding(e: Event, field: (typeof controls)[number]) {
       <p role="status">{{ feedback }}</p>
     </template>
     <template v-else>
-      <p>Thermal trial · Original entry unchanged</p>
+      <p>Thermal trial · The original entry and all-sky statistics stay unchanged.</p>
       <button
         v-if="inspection.material"
         type="button"

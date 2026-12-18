@@ -226,6 +226,7 @@ function currentView() {
     speed: rate.value,
     elapsed: seconds.value,
     entriesEnabled: entriesEnabled.value,
+    referenceAzimuth: conditions.value.azimuthDeg,
     inspection,
     endMs: inspection.thermal?.endMs ?? null,
     recovery,

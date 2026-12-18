@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { shortcutKey, shortcutTitle } from './shortcuts'
 import { describeView } from './viewSummary'
+import { defaultPerception } from '../simulation/perception/types'
 import { geminidShower } from '../simulation/showers'
 
 const key = {
@@ -49,6 +50,11 @@ test('view summaries freeze the selected cursor, layers, signed offset and recov
       recoveryMode: true,
       utcMs: 11_250,
       trialStatus: 'failed',
+      active: null,
+      enhanced: true,
+      thermalPreview: '',
+      appliedThermal: null,
+      selectedBranch: undefined,
     },
     camera: { azimuth: -90, altitude: 30, fov: 1.5 },
     elapsed: 11,
@@ -56,7 +62,13 @@ test('view summaries freeze the selected cursor, layers, signed offset and recov
     speed: 0.1,
     endMs: 12_500,
     entriesEnabled: true,
-    recovery: { slot: 'B', target: { hip: 760, magnitude: 6 } },
+    referenceAzimuth: 180,
+    recovery: {
+      slot: 'B',
+      configured: defaultPerception,
+      history: null,
+      target: { hip: 760, magnitude: 6 },
+    },
   }
   const sample = Object.fromEntries(describeView(state))
   state.inspection.utcMs = 15_000
@@ -65,6 +77,9 @@ test('view summaries freeze the selected cursor, layers, signed offset and recov
     Geminids: 'flights',
     Azimuth: '270°',
     'Experiment calculation': 'Failed',
+    'Applied result': 'No current solution',
+    'Reference field': expect.stringMatching(/South.*180° AZ.*50° ALT.*52.5° radius/),
+    'Meteor display': 'Enhanced · 40× display gain',
     'Recovery time': '1.250 s before flight end',
     Observer: 'B',
     Target: 'HIP 760',

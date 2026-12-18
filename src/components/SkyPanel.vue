@@ -5,7 +5,7 @@ import { useStars } from '../observer/useStars'
 import { useCelestial } from '../observer/useCelestial'
 import { useShortcutTitle } from '../observer/shortcuts'
 import '../styles/mapPanels.css'
-import { decimal } from '../observer/measurements'
+import { decimal, magnitude } from '../observer/measurements'
 import { usePanelFocus } from '../observer/usePanelFocus'
 import { useNavigationSurface } from '../observer/navigationSurfaces'
 import { compactQuery } from '../observer/compactLayout'
@@ -245,7 +245,7 @@ const rangeKm = computed(() => {
             >Sky conditions<small>{{ landscapes[landscape.id].name }}</small
             ><small
               >{{ decimal(optics.zenith.skyMag, 1, true) }} mag/arcsec² · Limit
-              {{ decimal(optics.zenith.limit, 1, true) }}</small
+              {{ magnitude(optics.zenith.limit, 1) }} mag</small
             >
             <small
               v-if="!conditions.sunlight || !conditions.moonlight || conditions.limit !== null"
@@ -308,7 +308,10 @@ const rangeKm = computed(() => {
         <button
           class="entries"
           :aria-pressed="entries"
-          :aria-description="sky.shower.singular + ' crossings at 120 km'"
+          :aria-description="
+            sky.shower.singular +
+            ' atmospheric crossings at 120 km, independent of meteor visibility.'
+          "
           :title="shortcut('Mark crossings at 120 km', 'G')"
           @click="entries = !entries"
         >

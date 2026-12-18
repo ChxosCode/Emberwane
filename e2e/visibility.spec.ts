@@ -30,6 +30,35 @@ test.afterEach(async ({ page }) => {
   ).toEqual([])
 })
 
+test('the opening minute separates local crossings, possible detections and fixed-field reports', async ({
+  page,
+}) => {
+  await page.goto('/')
+  for (const name of ['Pause', 'Rewind 10 seconds', 'Geminids activity'])
+    await button(page, name).click()
+  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
+    'datetime',
+    '2026-12-14T08:01:20.000Z',
+  )
+  await expect(page.getByText('24 entries · 150 km radius')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Inspect nearest timeline entry' }),
+  ).toHaveAccessibleDescription(/atmospheric entries at 120 km altitude/)
+  await button(page, 'All sky').click()
+  const report = page.getByRole('group', { name: 'All sky timeline' })
+  await expect(report.getByText('All sky · 73 candidates')).toBeVisible()
+  await expect(report.getByText('North · 0° AZ · 50° ALT · 52.5° radius')).toBeVisible()
+  const counts = report.getByTestId('sightings')
+  await expect(counts.locator('dt')).toHaveText(['Expected detections', 'Simulated detections'])
+  await expect(counts.locator('dd')).toHaveText(['1.42', '1'])
+  await expect(button(page, 'Inspect nearest candidate')).toHaveAccessibleDescription(
+    /emission peaks.*best contrast/,
+  )
+  await report.getByText('How to read this minute').click()
+  await expect(report.getByText(/observer seed determines/)).toBeVisible()
+  await expect(report.getByText(/Sighting uses best contrast/)).toBeVisible()
+})
+
 test('all-sky candidates include distant flights and reference sightings across minute boundaries', async ({
   page,
 }) => {
@@ -37,8 +66,9 @@ test('all-sky candidates include distant flights and reference sightings across 
   const click = (name: string) => button(page, name).click()
   const status = page.getByTestId('sightings')
   await click('All sky')
-  await expect(status).toHaveText('1.28 expected0 seen')
+  await expect(status.locator('dd')).toHaveText(['1.28', '0'])
   await expect(page.getByText('All sky · 63 candidates')).toBeVisible()
+  await expect(page.getByText(/reference observer reported no meteors/)).toBeVisible()
   await click('Previous candidate')
   await expect(page.getByText('Reached the start of the observation.')).toBeVisible()
   await click('Brightest received')
@@ -59,11 +89,13 @@ test('all-sky candidates include distant flights and reference sightings across 
   await expect(page.getByTestId('reference')).toHaveText('Seen')
   await click('Continue from here')
   await click('Previous minute')
-  await expect(status).toHaveText('1.28 expected0 seen')
+  await expect(status.locator('dd')).toHaveText(['1.28', '0'])
   await page.keyboard.press('ArrowRight')
   await click('Enhanced')
+  await expect(button(page, 'Enhanced')).toHaveAccessibleDescription(/40× display gain/)
+  await expect(button(page, 'Enhanced')).toHaveAttribute('aria-pressed', 'true')
   await page.getByLabel('Field of view').press('ArrowLeft')
-  await expect(status).toHaveText('1.28 expected0 seen')
+  await expect(status.locator('dd')).toHaveText(['1.28', '0'])
   await click('Most detectable')
   await expect(page.getByTestId('detect')).toHaveText(/%/)
 })
@@ -103,7 +135,7 @@ test('changing sky brightness and transmission preserves the selected flight and
   expect((await centerPixels(page)).equals(atPeak)).toBe(true)
   await click('Reset conditions')
   await click('Entry')
-  await click('Peak')
+  await click('Emission peak')
   await expect(page.getByLabel('Flight time')).toHaveAttribute('aria-valuetext', '08:00:17.848 UTC')
   expect((await centerPixels(page)).equals(atPeak)).toBe(true)
 })
@@ -144,23 +176,26 @@ test('a changed seed, mass filter or manual limit refreshes the worker while pau
   await sky(page)
   await button(page, 'All sky').click()
   const summary = page.getByTestId('sightings')
-  await expect(summary).toContainText('1.28 expected')
+  await expect(summary.locator('dd').first()).toHaveText('1.28')
   await page.getByLabel('Simulation seed').fill('0')
   await page.getByLabel('Simulation seed').press('Enter')
-  await expect(summary).not.toContainText('1.28 expected')
+  await expect(summary.locator('dd').first()).not.toHaveText('1.28')
   await page.getByLabel('Simulation seed').fill('837294')
   await page.getByLabel('Simulation seed').press('Enter')
-  await expect(summary).toContainText('1.28 expected')
+  await expect(summary.locator('dd').first()).toHaveText('1.28')
   await page.getByLabel('Minimum entry mass').selectOption('1000')
-  await expect(summary).toContainText('0.03 expected')
+  await expect(summary.locator('dd').first()).toHaveText('0.03')
   await page.getByLabel('Minimum entry mass').selectOption('0.2')
   await button(page, 'Sky conditions').click()
   await page.getByLabel('Manual stellar limit').check()
   await page.getByRole('slider', { name: 'Stellar limit' }).press('Home')
-  await expect(page.getByText('No detectable flights this minute.')).toBeVisible()
+  await expect(
+    page.getByText(/Light reached this site, but no flight cleared the detection threshold/),
+  ).toBeVisible()
+  await expect(button(page, 'Brightest received')).toBeEnabled()
   await expect(button(page, 'Most detectable')).toBeDisabled()
   await button(page, 'Reset conditions').click()
-  await expect(summary).toContainText('1.28 expected')
+  await expect(summary.locator('dd').first()).toHaveText('1.28')
   await page.getByLabel('Playback speed').selectOption('3600')
   await button(page, 'Play').click()
   await expect(page.getByText(/Pause or slow/)).toBeVisible()

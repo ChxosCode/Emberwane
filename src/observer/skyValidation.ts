@@ -72,7 +72,9 @@ function checkReport(request: SkyRequest, report: SkyReport, verify: CheckEntry)
   }
   const summary = summarize(startMs, report.candidates)
   requireValid(
-    summary.seen === report.seen &&
+    typeof report.obscured === 'boolean' &&
+      (!report.obscured || report.brightest === null) &&
+      summary.seen === report.seen &&
       summary.expected === report.expected &&
       sameSettings(summary.easiest, report.easiest),
   )

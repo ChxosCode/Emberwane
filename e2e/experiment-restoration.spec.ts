@@ -16,7 +16,7 @@ async function open(p: Page) {
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
   await click(p, 'Restart observation', 'Inspect flight')
   await expect(time(p)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
-  await expect(button(p, 'Jump to thermal peak')).toBeEnabled()
+  await expect(button(p, 'Jump to thermal emission peak')).toBeEnabled()
 }
 
 async function editMass(p: Page, value: string) {
@@ -82,7 +82,7 @@ for (const state of ['pending', 'failed'] as const) {
       await expect(button(p, 'Loop experiment')).toBeEnabled()
       await click(p, 'Close panel', 'Next entry')
       await expect(time(p)).toHaveAttribute('aria-valuetext', '08:01:29.840 UTC')
-      await expect(button(p, 'Jump to thermal peak')).toBeEnabled()
+      await expect(button(p, 'Jump to thermal emission peak')).toBeEnabled()
       await click(p, 'Models')
       const camo = p.getByLabel('CAMO photometry')
       await camo.check()
@@ -95,7 +95,7 @@ for (const state of ['pending', 'failed'] as const) {
       if (state === 'failed') {
         await expect(calculations(p)).toContainText('Interrupted CAMO request 2')
         await expect(restored(p)).toHaveCount(0)
-        await expect(button(p, 'Jump to thermal peak')).toBeDisabled()
+        await expect(button(p, 'Jump to thermal emission peak')).toBeDisabled()
         await click(p, 'Retry Thermal')
       }
       await expect(button(p, 'Thermal')).toContainText('CAMO')
@@ -163,7 +163,7 @@ test('browsing the scattered-light graph never replaces saved work, while an exp
   await click(p, 'Edit experiment')
   await editMass(p, '316')
   await expect(button(p, 'Loop experiment')).toBeEnabled()
-  await click(p, 'Close panel', 'Next entry', 'Jump to thermal peak')
+  await click(p, 'Close panel', 'Next entry', 'Jump to thermal emission peak')
   const graph = p.getByLabel('Graph quantity')
   await graph.selectOption('scattered')
   await expect(graph).toHaveValue('scattered')
@@ -176,7 +176,7 @@ test('browsing the scattered-light graph never replaces saved work, while an exp
     p,
     'Close panel',
     'Next entry',
-    'Jump to thermal peak',
+    'Jump to thermal emission peak',
     'Illumination',
     'Pin probe',
     'Back to observation',

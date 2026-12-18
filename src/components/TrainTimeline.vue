@@ -67,29 +67,33 @@ const current = computed(() => {
 <template>
   <section class="train-deck ui-deck" aria-label="Train timeline">
     <div class="row legend">
-      <span class="caption">Source light <span>· relative</span></span>
-      <span class="channels"
-        ><span class="line">Afterglow</span><span class="line slow">Persistent</span></span
-      >
+      <div class="source">
+        <span class="caption">Source light <span>· relative</span></span>
+        <span class="line">Afterglow</span>
+        <span class="line slow">Persistent</span>
+      </div>
       <button class="range" :aria-pressed="zoom" aria-label="First 30 seconds" @click="toggle">
         {{ zoom ? 'All 15 min' : 'First 30 s' }}
       </button>
       <ChartReadings
         :description-id="readingsId"
         quantity="Source light · relative"
-        :time="new Date(ui.utcMs).toISOString().slice(11, 23) + ' UTC · ' + trainAge(age)"
+        :time="
+          new Date(ui.utcMs).toISOString().slice(11, 23) +
+          ' UTC · ' +
+          trainAge(age) +
+          ' from flight end'
+        "
         :readings="current"
         :note="age < 0 ? 'During flight, before the chart begins.' : ''"
       />
       <span class="stamp ui-number study-utc"
         >{{ new Date(ui.utcMs).toISOString().slice(11, 23) }} UTC</span
       >
-      <strong
-        class="study-age ui-number"
-        data-testid="train-age"
-        title="Time from the end of this Thermal flight"
-        >{{ trainAge(age) }}</strong
-      >
+      <span class="age">
+        <small>From flight end</small>
+        <strong class="study-age ui-number" data-testid="train-age">{{ trainAge(age) }}</strong>
+      </span>
     </div>
     <div class="graph ui-focus" :style="{ '--x': progress * 100 + '%' }">
       <svg
@@ -132,7 +136,7 @@ const current = computed(() => {
         aria-label="Time after flight"
         :aria-describedby="readingsId"
         type="range"
-        :aria-valuetext="trainAge(age)"
+        :aria-valuetext="trainAge(age) + ' from flight end'"
         min="0"
         :max="span"
         :step="zoom ? 10 : 100"
@@ -185,9 +189,11 @@ const current = computed(() => {
       <Teleport to="#more-playback" :disabled="!compact" defer>
         <div class="row jumps" role="group" aria-label="Jump to train age">
           <button :disabled="!ui.thermal?.light.peak" @click="emit('seek', ui.thermal!.peakMs)">
-            Peak
+            Emission peak
           </button>
-          <button :aria-pressed="age === 0" @click="seek(0)">End</button>
+          <button :aria-pressed="age === 0" aria-description="Physical flight end" @click="seek(0)">
+            End
+          </button>
           <button
             v-for="s in times"
             :key="s"
@@ -210,6 +216,15 @@ const current = computed(() => {
   color: var(--text);
 }
 .caption span {
+  color: var(--muted);
+}
+.age {
+  display: grid;
+  justify-items: end;
+  line-height: 1.08;
+}
+.age small {
+  font-size: var(--size-axis);
   color: var(--muted);
 }
 .line {
@@ -250,17 +265,16 @@ const current = computed(() => {
   .legend {
     gap: var(--space-2);
   }
-  .caption {
-    display: none;
-  }
 }
 @media (max-width: 670px) {
   .line::before {
     width: 9px;
   }
+  .age {
+    margin-left: auto;
+  }
   .study-age {
     font-size: var(--size-section);
-    margin-left: auto;
   }
   .legend .range {
     padding-inline: var(--space-1);
@@ -290,24 +304,25 @@ const current = computed(() => {
 .train-deck .graph input {
   touch-action: pan-y pinch-zoom;
 }
-.channels {
+.source {
   display: flex;
   gap: inherit;
+  align-items: center;
 }
 .slow::before {
   border-top-style: dashed;
 }
-@container (max-width: 355px) {
-  .channels {
-    flex-direction: column;
-    gap: 0;
-    font-size: var(--size-axis);
-  }
-  .line::before {
-    width: 14px;
-  }
+@container (max-width: 510px) {
   .legend {
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+  .source {
+    order: 1;
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    font-size: var(--size-axis);
   }
 }
 @media (pointer: coarse) {

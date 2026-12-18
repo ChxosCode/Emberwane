@@ -134,7 +134,7 @@ test.describe('phone experiment protection', () => {
     await enter(p)
     await openTool(p, 'Edit experiment')
     await click(p, 'Breakup', 'Try 8 fragments at +1.15 s')
-    await expect(button(p, 'Inspect trial peak')).toBeVisible()
+    await expect(button(p, 'Inspect trial emission peak')).toBeVisible()
     const fragments = number(p, 'Equal fragments')
     await fragments.fill('65')
     await fragments.press('Enter')

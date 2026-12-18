@@ -20,7 +20,7 @@ export const eyeMetrics = {
   loss: ['Sensitivity loss', 'mag', 'Combined', 'Fast', 'Slow'],
   limit: ['Gaze limit', 'mag', 'Effective', 'Contrast', 'Baseline'],
   margin: ['Star margin', 'mag', 'Effective', 'Contrast', 'Baseline'],
-  light: ['At the eye', 'µlx', 'Direct', 'Sky'],
+  light: ['Illuminance at eye', 'µlx', 'Direct', 'Sky'],
   dose: ['Exposure', 'µlx·s', 'Combined', 'Direct', 'Sky'],
   glare: ['At gaze', 'µcd/m²', 'Veil', 'Sky flash'],
 } as const
@@ -202,9 +202,16 @@ export function* recoveryChartSteps(
   return { paths, min, max, zero: y(0), empty: !range.length, valuesAt }
 }
 
+export type TargetCrossing =
+  { kind: 'already' | 'recovered'; utcMs: number } | { kind: 'blocked' | 'none'; utcMs: null }
+
 /** First post-flight crossing for this target. Solve separately within
  * each stellar snapshot so a step at a UTC second isn't smoothed away. */
-export function targetCrossing(ui: FlightInspection, study: Recovery, terrain: Terrain) {
+export function targetCrossing(
+  ui: FlightInspection,
+  study: Recovery,
+  terrain: Terrain,
+): TargetCrossing {
   const history = study.history!
   const read = marginSampler(ui, study, (d) => terrainBlocks(terrain, d))
   const at = (ms: number) => read(history.sample(ms))[0]
@@ -213,19 +220,25 @@ export function targetCrossing(ui: FlightInspection, study: Recovery, terrain: T
   let t = start
   while (t < stop) {
     const first = at(t)
-    if (first === undefined) return null
-    if (first >= 0) return t
+    // No direction can be sampled behind terrain, below the horizon or
+    // behind the solar/lunar disk. A later crossing is unknown in that case.
+    if (first === undefined) return { kind: 'blocked', utcMs: null }
+    if (first >= 0) return { kind: t === start ? 'already' : 'recovered', utcMs: t }
     let a = t,
       b = Math.min(stop, Math.floor(t / 1000) * 1000 + 999.999)
-    if (b > a && (at(b) ?? -Infinity) >= 0) {
+    const end = b > a ? at(b) : first
+    if (end === undefined) return { kind: 'blocked', utcMs: null }
+    if (b > a && end >= 0) {
       while (b - a > 0.5) {
         const mid = (a + b) / 2
-        if ((at(mid) ?? -Infinity) >= 0) b = mid
+        const margin = at(mid)
+        if (margin === undefined) return { kind: 'blocked', utcMs: null }
+        if (margin >= 0) b = mid
         else a = mid
       }
-      return b
+      return { kind: 'recovered', utcMs: b }
     }
     t = (Math.floor(t / 1000) + 1) * 1000
   }
-  return null
+  return { kind: 'none', utcMs: null }
 }

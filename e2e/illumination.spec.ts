@@ -20,7 +20,7 @@ async function open(page: Page, phone = false, thermal = true) {
   await run('Restart observation')
   if (phone) await run('Geminids activity')
   await run('Inspect flight')
-  if (thermal) await run('Jump to thermal peak')
+  if (thermal) await run('Jump to thermal emission peak')
   await openTool(page, 'Illumination')
   return run
 }
@@ -108,7 +108,7 @@ test.describe('Offscreen fireball', () => {
         expect(lit.equals(await sky(page))).toBe(true)
         await run('Jump to illumination peak')
         await expect(time).not.toHaveValue(peak)
-        await run('Inspect appearance peak')
+        await run('Inspect emission peak')
         await expect(time).toHaveValue(peak)
         await run('Next entry')
         await expect(button(page, 'Off')).toHaveAttribute('aria-pressed', 'true')
@@ -140,7 +140,7 @@ test.describe('Atmospheric controls on touch', () => {
     page,
   }) => {
     const run = await open(page, true, false)
-    await run('Use Thermal', 'Inspect appearance peak', 'Physical', 'Pin probe')
+    await run('Use Thermal', 'Inspect emission peak', 'Physical', 'Pin probe')
     const normal = page.getByTestId('flash-normal')
     await expect(normal).toHaveText('1.8 µlx')
     await page.getByText('Atmospheric assumptions', { exact: true }).tap()

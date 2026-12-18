@@ -36,7 +36,7 @@ test('an independent sky replays its own meteor, reports and experiment across a
   await expect(flight(page)).toHaveAttribute('aria-valuetext', /^00:00:01\.15/)
   await click('Replay')
   await click('Pause')
-  await click('Jump to empirical peak')
+  await click('Jump to empirical emission peak')
   await expect(flight(page)).toHaveAttribute('aria-valuetext', peak!)
   await click('Edit experiment')
   const mass = page.getByLabel('Mass', { exact: true })
@@ -46,7 +46,7 @@ test('an independent sky replays its own meteor, reports and experiment across a
   await click('Back to observation')
   await click('All sky')
   const report = page.getByTestId('sightings')
-  await expect(report).toHaveText('0.59 expected1 seen')
+  await expect(report.locator('dd')).toHaveText(['0.59', '1'])
   await expect(page.getByText('All sky · 48 candidates')).toBeVisible()
   await click('Explore')
   await click('Watch Geminids')
@@ -58,7 +58,7 @@ test('an independent sky replays its own meteor, reports and experiment across a
   )
   await button(page, 'Leave example').click()
   await expect(button(page, 'Explore')).toContainText(shower)
-  await expect(report).toHaveText('0.59 expected1 seen')
+  await expect(report.locator('dd')).toHaveText(['0.59', '1'])
   await click('Restore last experiment')
   await expect(button(page, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
   await click('Edit experiment')
@@ -86,7 +86,9 @@ test('a numerical-only shower explains the missing calibration and never activat
   await expect(page.locator('g[data-curve]')).toHaveCount(2)
   await button(page, 'Back to observation').click()
   await button(page, 'All sky').click()
-  await expect(page.getByTestId('sightings')).toContainText('expected', { timeout: 30000 })
+  await expect(page.getByTestId('sightings')).toContainText('Expected detections', {
+    timeout: 30000,
+  })
 })
 
 test('the alternate sky keeps its site, date and model on a compact display', async ({ page }) => {
@@ -110,7 +112,7 @@ test('the selected population follows the same solution through Train and Recove
   await start(page)
   const click = (name: string) => button(page, name).click({ timeout: 7000 })
   await click('Inspect flight')
-  await click('Jump to thermal peak')
+  await click('Jump to thermal emission peak')
   const at = await flight(page).inputValue()
   await click('Overview')
   await click('Entry details')

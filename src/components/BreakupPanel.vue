@@ -254,7 +254,7 @@ function showHistoryTab() {
         {{ status }}
       </div>
       <button class="wide focus" v-if="ready" @click="showTrial">
-        Inspect trial peak <ChevronRight :size="14" />
+        Inspect trial emission peak <ChevronRight :size="14" />
       </button>
     </template>
     <p

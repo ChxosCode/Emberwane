@@ -52,8 +52,12 @@ test('all fourteen destinations follow visual and keyboard order and explain the
       )
     }
   }
-  await expect(choice(page, 'Inspect a Geminid')).toHaveAccessibleDescription(/Thermal peak/)
-  await expect(choice(page, 'Inspect a Perseid')).toHaveAccessibleDescription(/Empirical peak/)
+  await expect(choice(page, 'Inspect a Geminid')).toHaveAccessibleDescription(
+    /Thermal emission peak/,
+  )
+  await expect(choice(page, 'Inspect a Perseid')).toHaveAccessibleDescription(
+    /Empirical emission peak/,
+  )
   await choice(page, custom).click()
   await expect(page.getByRole('dialog', { name: 'Observation settings' })).toBeVisible()
   await page.keyboard.press('Escape')

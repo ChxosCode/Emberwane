@@ -8,7 +8,7 @@ import EditorHandle from './EditorHandle.vue'
 import { useInspectorLayout } from '../observer/useInspectorLayout'
 import { useShortcutTitle } from '../observer/shortcuts'
 import PanelClose from './PanelClose.vue'
-import { decimal, magnitude as mag } from '../observer/measurements'
+import { decimal, enhancementDetail, magnitude as mag } from '../observer/measurements'
 import { flightVisibility } from '../observer/flightVisibility'
 import { flightToolFor } from '../observer/flightTools'
 import { usePanelFocus } from '../observer/usePanelFocus'
@@ -33,7 +33,9 @@ import {
 } from '@lucide/vue'
 import type { Entry } from '../simulation/arrivals'
 import type { Model } from '../simulation/solutions'
-import { branchName, lastHead } from '../observer/breakup'
+import { flightSubject, flightSource } from '../observer/flightReadings'
+import FlightDetection from './FlightDetection.vue'
+import { lastHead } from '../observer/breakup'
 import BreakupPanel from './BreakupPanel.vue'
 import EmissionPanel from './EmissionPanel.vue'
 import AppearancePanel from './AppearancePanel.vue'
@@ -43,6 +45,7 @@ import { environmentAtPeak, assessSolution } from '../simulation/visibility/sigh
 import type { Conditions, Environment } from '../simulation/visibility/environment'
 import { obstructionFor, terrainBlocks, type Terrain } from '../observer/terrain'
 import { formatMetric, modelColors, modelLabels, type Metric } from '../observer/plot'
+import { cardQuantity, modelInfo } from '../observer/flightModelInfo'
 import type { ElementMetric } from '../observer/elementPlot'
 import type { FlightInspection, InspectorPanel } from '../observer/useFlightInspection'
 import { wrap, type View } from '../observer/view'
@@ -210,11 +213,8 @@ const visibility = computed(() =>
     : null,
 )
 const active = computed(() => ui.subject)
-const scopeLabel = computed(() =>
-  ui.selectedBranch && ui.active?.system
-    ? branchName(ui.selectedBranch, ui.active.system)
-    : 'Entire event',
-)
+const scopeLabel = computed(() => flightSubject(ui))
+const sourceLabel = computed(() => flightSource(ui))
 const sample = computed(() => active.value?.sample(ui.utcMs))
 const date = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
@@ -255,7 +255,7 @@ const phase = computed(() => {
     if (t === f.endMs) return 'Extinction'
   }
   if (!f.light.peak) return 'Dark'
-  if (t === f.peakMs) return 'Peak'
+  if (t === f.peakMs) return 'Emission peak'
   if (t === f.endMs && (f.termination === 'split' || f.termination === 'release'))
     return 'Transferred'
   if (t === f.endMs) return 'Terminal'
@@ -281,15 +281,23 @@ const models = computed<Model[]>(() =>
     ? ['empirical', 'classical', 'thermal', 'experiment']
     : ['empirical', 'classical', 'thermal'],
 )
+const descriptions = computed(() =>
+  models.value.map((model) => ({
+    model,
+    ...modelInfo(ui.shower, model, props.entry.populationId),
+  })),
+)
+const quantity = computed(() => cardQuantity(metric.value, flashGraph.value, ui.elementGraph))
 const cards = computed(() =>
-  models.value.map((model) => {
+  descriptions.value.map(({ model, reason, confidence }) => {
     const solution = ui.graphSolutions.find((s) => s.model === model)
-    const reason = ui.unsupportedReason(model)
     const pending = model !== 'empirical' && ui.pending.includes(model)
     const error = model !== 'empirical' && ui.errors[model]
     const s = solution?.sample(ui.utcMs)
     return {
       model,
+      confidence,
+      scope: model === ui.current ? scopeLabel.value : 'Entire event',
       reason,
       solution,
       error,
@@ -300,21 +308,13 @@ const cards = computed(() =>
           : model === 'thermal' && ui.thermalUnapplied
             ? 'Last result'
             : s
-              ? formatMetric(
-                  ui.elementGraph ? 'power' : metric.value,
-                  s,
-                  observer.value,
-                  props.optics,
-                  props.terrain,
-                )
+              ? formatMetric(quantity.value.metric, s, observer.value, props.optics, props.terrain)
               : solution
                 ? model === ui.current && ui.selectedBranch && ui.utcMs < ui.selectedBranch.startMs
                   ? 'Not started'
                   : 'Ended'
                 : pending
-                  ? ui.calculationPhase === 'pending'
-                    ? '—'
-                    : 'Calculating…'
+                  ? 'Calculating…'
                   : error
                     ? 'Failed'
                     : 'Unavailable',
@@ -465,7 +465,12 @@ const rise = computed(() =>
           <template v-else>{{ ui.shower.name }}</template>
           <i /> <span data-testid="phase">{{ phase }}</span>
         </div>
-        <h2>{{ modelLabels[ui.current] }}</h2>
+        <h2 :aria-description="sourceLabel">
+          {{ modelLabels[ui.current] }}
+          <small v-if="ui.current === 'experiment' && ui.active">Modified trial</small>
+          <small v-else-if="ui.current !== ui.skyModel">Sky · {{ modelLabels[ui.skyModel] }}</small>
+          <small v-else-if="ui.thermalPreview && ui.current === 'thermal'">Previous result</small>
+        </h2>
         <button v-if="ui.active?.system" class="scope" @click="open('breakup')">
           {{ scopeLabel }}<ChevronDown :size="14" />
         </button>
@@ -508,12 +513,12 @@ const rise = computed(() =>
           <button v-else @click="open('illumination')">Lighting</button>
         </div>
         <div v-else class="place">{{ location }} · {{ date.format(ui.utcMs) }}</div>
-        <dl class="ui-readings">
-          <dt>{{ active?.system ? 'Lead alt.' : 'Height' }}</dt>
-          <dd>{{ sample ? sample.heightKm.toFixed(2) + ' km' : '—' }}</dd>
-          <dt>Speed</dt>
-          <dd>{{ sample ? decimal(sample.speedKmS, 3, true) + ' km/s' : '—' }}</dd>
-          <dt>Light</dt>
+        <dl class="ui-readings" :aria-label="'At cursor · ' + scopeLabel">
+          <dt class="height">{{ active?.system ? 'Lead height' : 'Height' }}</dt>
+          <dd>{{ sample ? sample.heightKm.toFixed(compact ? 1 : 2) + ' km' : '—' }}</dd>
+          <dt class="speed" aria-label="Air-relative speed">Speed</dt>
+          <dd>{{ sample ? decimal(sample.speedKmS, compact ? 1 : 3, true) + ' km/s' : '—' }}</dd>
+          <dt class="power">Emitted power</dt>
           <dd>
             {{
               sample ? formatMetric('power', sample, observer, optics, terrain, 'standalone') : '—'
@@ -523,25 +528,21 @@ const rise = computed(() =>
           <dd v-show="ui.compare" class="extra" data-testid="apparent-mag">
             {{ mag(ui.reading?.apparentMag) }}
           </dd>
-          <dt>Received<span class="extra"> mag</span></dt>
+          <dt>Received mag</dt>
           <dd data-testid="received-mag">{{ received }}</dd>
         </dl>
         <div v-if="visibility" class="visibility" aria-label="Whole flight visibility" role="group">
-          <div class="chance" :title="visibility.summary">
+          <div v-if="!compact" class="chance">
             <span>{{ visibility.summary }}</span>
-            <strong
-              class="ui-number"
-              data-testid="detect"
-              :aria-label="visibility.summary + ' ' + visibility.chance"
-              >{{ visibility.chance }}</strong
-            >
+            <strong class="ui-number" data-testid="detect">{{ visibility.chance }}</strong>
           </div>
           <div class="outcome">
-            <span>Reference observer</span>
-            <strong
-              data-testid="reference"
-              :aria-label="'Reference observer: ' + visibility.reference"
-              >{{ visibility.reference }}</strong
+            <span>Reference field</span>
+            <span class="field-result"
+              ><strong class="ui-number" data-testid="field-chance">{{
+                compact ? visibility.compactField : visibility.fieldChance
+              }}</strong>
+              <strong data-testid="reference">{{ visibility.reference }}</strong></span
             >
           </div>
         </div>
@@ -591,11 +592,12 @@ const rise = computed(() =>
           </button>
           <button
             aria-label="Enhanced"
-            title="40× display boost only. Measurements stay unchanged."
+            :title="enhancementDetail"
+            :aria-description="enhancementDetail"
             :aria-pressed="ui.enhanced"
             @click="ui.enhanced = !ui.enhanced"
           >
-            <Sun /><span>Enhanced</span>
+            <Sun /><span>Enhanced</span><small v-if="ui.enhanced">40×</small>
           </button>
           <span class="camera"
             >{{ wrap(Math.round(view.azimuth)) }}° AZ · {{ view.altitude.toFixed(0) }}° ALT ·
@@ -659,7 +661,7 @@ const rise = computed(() =>
           top: 'calc(' + p.y + '% + ' + p.offset + 'px)',
           '--series': modelColors[p.model],
         }"
-        :aria-label="'Show ' + modelLabels[p.model] + ' peak position'"
+        :aria-label="'Show ' + modelLabels[p.model] + ' emission peak position'"
         @click="emit('peak', p.model)"
       >
         {{ ((p.utcMs - ui.start) / 1000).toFixed(3) }} s
@@ -688,7 +690,12 @@ const rise = computed(() =>
         </button>
       </div>
       <aside class="models ui-panel" :aria-label="ui.shower.singular + ' entry inspector'">
-        <FlightModels :inspection="ui" :cards="cards" @peak="emit('peak', $event)" />
+        <FlightModels
+          :inspection="ui"
+          :cards="cards"
+          :quantity="quantity"
+          @peak="emit('peak', $event)"
+        />
       </aside>
       <FlightCalculationStatus :inspection="ui" :editing="editing" />
       <FlightPlot
@@ -774,7 +781,7 @@ const rise = computed(() =>
               :disabled="ui.activeBlocked || !ui.active?.light.peak"
               @click="emit('peak', ui.current)"
             >
-              Peak
+              Emission peak
             </button>
             <button
               :disabled="ui.activeBlocked"
@@ -862,28 +869,37 @@ const rise = computed(() =>
           v-if="editing"
           :inspection="ui"
           :cards="cards"
+          :quantity="quantity"
           @peak="emit('peak', $event)"
           embedded
         />
         <p class="model-guide">
-          Choose a model to keep the current time, or select Peak to jump to its brightest instant.
-          Compare overlays the available curves and peak markers. The sky uses
-          {{ modelLabels[ui.skyModel] }}.
+          The sky uses {{ modelLabels[ui.skyModel] }}. Switching models here keeps the cursor time
+          and leaves the observation unchanged. Each emission peak marks maximum emitted power in
+          seconds after entry.
         </p>
-        <template v-for="card in cards" :key="card.model">
-          <p v-if="card.reason" class="model-guide">{{ card.reason }}</p>
-        </template>
+        <p class="model-guide">
+          Compare overlays available model curves and peak markers. Element and lighting graphs show
+          one solution, so model cards compare emitted power at the cursor.
+        </p>
+        <p v-for="info in descriptions" :key="info.model" class="model-guide">
+          <strong>{{ modelLabels[info.model] }}</strong> · {{ info.description }}
+        </p>
       </template>
-      <dl class="observed-now ui-readings" v-if="ui.panel === 'conditions'">
-        <dt>Geometric magnitude</dt>
-        <dd data-testid="apparent-mag">{{ mag(ui.reading?.apparentMag) }}</dd>
-        <dt>Received magnitude</dt>
-        <dd data-testid="received-mag">{{ received }}</dd>
-        <dt>Detection if watching</dt>
-        <dd data-testid="detect">
-          {{ visibility?.chance ?? '—' }}
-        </dd>
-      </dl>
+      <template v-if="ui.panel === 'conditions'">
+        <p class="model-guide">{{ sourceLabel }} · {{ scopeLabel }} · At cursor</p>
+        <dl class="observed-now ui-readings">
+          <dt>Geometric magnitude</dt>
+          <dd data-testid="apparent-mag">{{ mag(ui.reading?.apparentMag) }}</dd>
+          <dt>Received magnitude</dt>
+          <dd data-testid="received-mag">{{ received }}</dd>
+        </dl>
+        <FlightDetection
+          v-if="visibility"
+          :visibility="visibility"
+          :azimuth="conditions.azimuthDeg"
+        />
+      </template>
       <ConditionsPanel
         v-if="ui.panel === 'conditions'"
         v-model="conditions"
@@ -1105,27 +1121,35 @@ const rise = computed(() =>
   font-weight: 500;
   color: var(--text);
 }
-.outcome strong {
+.field-result {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--space-2);
+}
+.outcome strong:last-child {
   color: var(--mint);
 }
-@media (max-width: 760px), (max-height: 555px) {
+.facts h2 small {
+  padding-inline-start: var(--space-1);
+  color: var(--secondary);
+  font: 450 var(--size-axis)/1.2 var(--font-ui);
+}
+@media (max-width: 760px), (max-height: 600px) {
   .visibility {
     font-size: var(--size-axis);
     padding-top: var(--space-1);
   }
-}
-@media (max-width: 760px) and (orientation: portrait), (max-height: 555px) {
-  .chance span {
-    display: none;
-  }
-  .visibility {
-    display: flex;
-    gap: var(--space-1);
+  .outcome {
     flex-wrap: wrap;
+  }
+  .field-result {
+    width: 100%;
     justify-content: space-between;
   }
-  .outcome > span {
-    display: none;
+  .facts h2 small {
+    padding: 0;
+    display: block;
   }
 }
 .workspace {
@@ -1141,6 +1165,7 @@ const rise = computed(() =>
   overflow: hidden;
 }
 .upper {
+  container: flight-sky / size;
   position: absolute;
   inset: 60px var(--desk) calc(var(--deck) + 12px);
 }
@@ -1480,6 +1505,9 @@ dd {
   }
 }
 @media (max-width: 880px) {
+  .bar {
+    flex-wrap: wrap;
+  }
   .bar button {
     padding-inline: var(--space-1);
     font-size: var(--size-note);
@@ -1691,8 +1719,7 @@ dd {
   .deck {
     --plot-height: 75px;
   }
-  .facts .place,
-  .facts:has(.scope) .chance {
+  .facts .place {
     display: none;
   }
   .models {
@@ -2052,6 +2079,68 @@ dd {
   }
   .workspace:has(.calculation-panel) .deck {
     --plot-height: 56px;
+  }
+}
+/* Keep the fixed-field result legible above the camera row on short screens. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .facts .field-result {
+    width: auto;
+  }
+
+  .facts h2 small {
+    padding-inline-start: var(--space-1);
+    display: inline;
+  }
+  .upper .facts {
+    top: 4px;
+    transform: none;
+  }
+  .upper .facts::before {
+    inset: -4px -6px;
+  }
+}
+/* Size the readout to the actual gap between the header and measured deck.
+   A trial, folded editor or multi-line model name can change that gap. */
+@container flight-sky (max-height: 255px) {
+  .upper .facts {
+    top: 5px;
+    transform: none;
+  }
+  .upper .facts :is(.speed, .speed + dd, .place) {
+    display: none;
+  }
+  .upper .facts:has(.scope, .landscape-switch, .caution) dl {
+    display: none;
+  }
+}
+@container flight-sky (max-height: 210px) and (max-width: 730px) {
+  .upper .facts :is(.height, .height + dd, .power, .power + dd) {
+    display: none;
+  }
+}
+@container flight-sky (max-height: 145px) {
+  .upper .facts dl {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .facts dl {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .facts dd {
+    overflow-wrap: anywhere;
+  }
+  .facts .shower {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  .facts .shower {
+    display: grid;
+    gap: 0;
+  }
+  .facts .shower i {
+    display: none;
   }
 }
 </style>

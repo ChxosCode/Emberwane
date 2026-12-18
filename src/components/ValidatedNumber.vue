@@ -4,6 +4,7 @@ import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 const props = defineProps<{
   name: string
   label?: string
+  hint?: string
   value: number
   applied?: number
   min: number
@@ -106,7 +107,7 @@ watch(
         :step="integer ? 1 : 'any'"
         :aria-label="name"
         :aria-invalid="invalid"
-        :aria-describedby="invalid ? id + '-error' : undefined"
+        :aria-describedby="invalid ? id + '-error' : hint ? id + '-hint' : undefined"
         :value="text"
         @input="edit"
         @blur="blur"
@@ -120,6 +121,7 @@ watch(
       }}{{ unit ? ' ' + unit : '' }}. Last applied {{ format(applied ?? value)
       }}{{ unit ? ' ' + unit : '' }}.
     </span>
+    <small v-else-if="hint" :id="id + '-hint'">{{ hint }}</small>
   </div>
 </template>
 

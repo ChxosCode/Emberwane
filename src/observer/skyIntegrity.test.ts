@@ -128,6 +128,8 @@ it.each([
     },
   ],
   ['wrong total', () => ({ ...reference, seen: reference.seen + 1 })],
+  ['contradictory obstruction', () => ({ ...reference, obscured: true })],
+  ['missing obstruction', () => ({ ...reference, obscured: undefined })],
   [
     'invalid probability',
     () => ({

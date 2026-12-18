@@ -3,6 +3,7 @@ import EditorHandle from './EditorHandle.vue'
 import { useInspectorLayout } from '../observer/useInspectorLayout'
 import { useShortcutTitle } from '../observer/shortcuts'
 import PanelClose from './PanelClose.vue'
+import { enhancementDetail } from '../observer/measurements'
 import { usePanelFocus } from '../observer/usePanelFocus'
 import { ref, computed, useTemplateRef, watch, onMounted } from 'vue'
 import { Wind, Scan, Sun, Spline, Crosshair, Plus, Minus } from '@lucide/vue'
@@ -139,6 +140,10 @@ function choose(e: Event) {
             </button>
           </div>
           <p v-if="record.partial" class="warning">Partial flight · Solution limit reached</p>
+          <p class="meta">
+            Illustrative train · Synthetic winds. The timeline shows relative source light. Data
+            includes distance, atmospheric extinction and terrain.
+          </p>
           <div v-if="ui.trainTab === 'measure'">
             <TrainMetrics v-if="sample" :sample="sample" />
             <p class="meta">
@@ -209,11 +214,12 @@ function choose(e: Event) {
           </button>
           <button
             aria-label="Enhanced"
-            title="40× display boost only. Measurements stay unchanged."
+            :title="enhancementDetail"
+            :aria-description="enhancementDetail"
             :aria-pressed="ui.enhanced"
             @click="ui.enhanced = !ui.enhanced"
           >
-            <Sun />Enhanced
+            <Sun />Enhanced<span v-if="ui.enhanced">· 40×</span>
           </button>
         </div>
       </Teleport>

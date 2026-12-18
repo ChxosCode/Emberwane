@@ -2,7 +2,8 @@
 import { useFeedback, useProtection } from '../observer/workProtection'
 
 import { decimal, standalone } from '../observer/measurements'
-import { computed, ref, watch } from 'vue'
+import { chanceLabel } from '../observer/flightVisibility'
+import { computed, ref, useId, watch } from 'vue'
 import { Copy, Crosshair, Eye, RotateCcw, LocateFixed, Orbit } from '@lucide/vue'
 import type { Horizontal } from '../astronomy/frames'
 import type { View } from '../observer/view'
@@ -124,6 +125,28 @@ function selectStar(id: number | null) {
   }
 }
 const crossing = computed(() => targetCrossing(props.inspection, s, props.terrain))
+const crossingHint = useId()
+const crossingSummary = computed(() => {
+  const result = crossing.value
+  switch (result.kind) {
+    case 'blocked':
+      return 'Search stopped at an obstruction. Later visibility is unknown.'
+    case 'none':
+      return 'Below threshold throughout the 10 minutes after flight end.'
+    case 'already':
+      return 'Already above threshold at flight end.'
+    case 'recovered':
+      return (
+        'First above threshold at ' +
+        ageLabel(result.utcMs - history.value.endMs) +
+        ' from flight end.'
+      )
+  }
+})
+function seekCrossing() {
+  const { utcMs } = crossing.value
+  if (utcMs !== null) emit('seek', utcMs)
+}
 const chance = computed(() => perceptionProbability(v.value.effectiveLimitMag - s.nextMag))
 const glareRange = computed(() => v.value.separationDeg !== null && v.value.separationDeg < 1)
 function resetWithFeedback() {
@@ -158,13 +181,12 @@ function resetWithFeedback() {
         {{ title }}
       </button>
     </div>
-    <p v-if="settings.mode === 'reference'">
-      Original display. Estimates include physical sky contrast only.
-    </p>
+    <p v-if="settings.mode === 'reference'">Sky contrast only. No delayed loss or eye glare.</p>
     <p v-else-if="settings.mode === 'diagnostic'" class="warn">
-      3× sensitivity loss on screen. Readings keep the modeled values.
+      Only the displayed sensitivity loss is tripled. Readings keep the modeled values.
     </p>
-    <p v-else>Experimental sensitivity and glare · One flight</p>
+    <p v-else>Illustrative sensitivity and glare at a fixed gaze.</p>
+    <p v-if="inspection.trainEnabled">Visible train light is excluded from this flash study.</p>
     <div class="tabs ui-segments" role="group" aria-label="Observer tools">
       <button
         v-for="(title, key) in tabs"
@@ -217,19 +239,22 @@ function resetWithFeedback() {
         />
         <b class="ui-number">{{ settings.gaze[key].toFixed(1) }}°</b>
       </label>
-      <p>Moving the camera leaves gaze fixed. A gaze edit recalculates the whole flight.</p>
+      <p>
+        Moving the camera leaves gaze fixed. A gaze edit recalculates the whole flight. Reference
+        sightings stay unchanged.
+      </p>
       <div class="heading rule">
-        <strong>At the eye</strong
+        <strong>Light at the eye</strong
         ><span>{{
           v.separationDeg === null ? 'No beam' : v.separationDeg.toFixed(1) + '° from gaze'
         }}</span>
       </div>
       <dl class="ui-readings">
-        <dt>Direct</dt>
+        <dt>Direct illuminance</dt>
         <dd data-testid="eye-direct">{{ eyeValue(v.directLux * 1e6) }} µlx</dd>
-        <dt>Scattered</dt>
+        <dt>Scattered illuminance</dt>
         <dd>{{ eyeValue(v.scatteredLux * 1e6) }} µlx</dd>
-        <dt>Total exposure</dt>
+        <dt>Accumulated exposure</dt>
         <dd data-testid="eye-dose">
           {{ standalone(v.exposureLuxS * 1e6, 'µlx·s', { significantDigits: 4 }) }}
         </dd>
@@ -237,22 +262,23 @@ function resetWithFeedback() {
         <dd>{{ eyeValue(v.glareCdM2 * 1e6) }} µcd/m²</dd>
       </dl>
       <label class="check"><input type="checkbox" v-model="s.showGaze" />Show gaze field</label>
-      <div class="row group">
+      <div class="row group peaks">
         <button
-          aria-label="Jump to maximum exposure"
+          aria-label="Jump to peak illuminance"
           :disabled="!!s.notice || !inspection.thermal?.light.peak"
           @click="emit('seek', history.peakExposureMs)"
         >
           Peak illuminance
         </button>
         <button
-          aria-label="Jump to maximum sensitivity loss"
+          aria-label="Jump to peak sensitivity loss"
           :disabled="!!s.notice || !history.peakDeficitMag"
           @click="emit('seek', history.peakDeficitMs)"
         >
-          Peak loss
+          Peak sensitivity loss
         </button>
       </div>
+      <p>Illuminance is instantaneous. Exposure accumulates through the cursor time.</p>
     </template>
     <template v-else-if="s.tab === 'response'">
       <template v-if="settings.mode === 'reference'">
@@ -303,6 +329,7 @@ function resetWithFeedback() {
       </div>
       <button
         aria-label="Jump to observer recovery"
+        aria-description="Return to within 0.05 mag of baseline sensitivity"
         :disabled="!!s.notice || history.recoveredMs === null"
         @click="emit('seek', history.recoveredMs!)"
       >
@@ -313,6 +340,7 @@ function resetWithFeedback() {
             : ageLabel(history.recoveredMs - history.endMs)
         }}
       </button>
+      <p>This measures sensitivity recovery. A particular star can return earlier or later.</p>
     </template>
     <template v-else-if="s.tab === 'target'">
       <div class="heading">
@@ -378,13 +406,13 @@ function resetWithFeedback() {
           <dd>{{ target.blocked ? '—' : signed(target.baselineLimitMag - target.magnitude) }}</dd>
           <dt>Effective limit</dt>
           <dd>{{ target.blocked ? '—' : signed(target.effectiveLimitMag) }}</dd>
-          <dt>Margin now</dt>
+          <dt>Margin at cursor</dt>
           <dd data-testid="target-margin">
             {{ target.blocked ? '—' : signed(target.marginMag) + ' mag' }}
           </dd>
         </dl>
         <p v-if="target.blocked">
-          The target is below the horizon or behind terrain. Choose a different star or time.
+          The target is obscured at this time. Try a different star or time.
         </p>
         <div class="row group">
           <button :disabled="target.blocked" @click="s.aim(target.direction)">
@@ -394,36 +422,31 @@ function resetWithFeedback() {
             Mark star
           </button>
         </div>
+        <p :id="crossingHint">{{ crossingSummary }}</p>
         <button
-          :disabled="!!s.notice || crossing === null"
-          aria-label="Jump to star recovery"
-          @click="emit('seek', crossing!)"
+          :disabled="!!s.notice || crossing.utcMs === null"
+          :aria-describedby="crossingHint"
+          @click="seekCrossing"
         >
-          {{
-            crossing === null
-              ? 'No crossing within 10 min'
-              : crossing - history.endMs < 0.01
-                ? 'Above limit at flight end'
-                : 'Above limit ' + ageLabel(crossing - history.endMs)
-          }}
+          Jump to star recovery
         </button>
         <p>
-          Positive margin clears the model threshold. Custom stars are excluded from the catalog
-          count.
+          A margin of zero or higher meets the model threshold. Custom stars are excluded from the
+          catalog count.
         </p>
       </template>
     </template>
     <template v-else>
       <RecoveryReadings :study="s" class="mobile-data" />
-      <div class="heading"><strong>Exposure at gaze</strong><span>At cursor</span></div>
+      <div class="heading"><strong>Light at fixed gaze</strong><span>At cursor</span></div>
       <dl class="ui-readings">
         <dt>Ambient</dt>
         <dd>{{ eyeValue(v.ambientLux * 1e6) }} µlx</dd>
         <dt>Flash at eye</dt>
         <dd>{{ eyeValue((v.directLux + v.scatteredLux) * 1e6) }} µlx</dd>
-        <dt>From peak light</dt>
+        <dt>From peak illuminance</dt>
         <dd>{{ ageLabel(v.utcMs - history.peakExposureMs) }}</dd>
-        <dt>From peak loss</dt>
+        <dt>From peak sensitivity loss</dt>
         <dd>{{ history.peakDeficitMag ? ageLabel(v.utcMs - history.peakDeficitMs) : '—' }}</dd>
         <dt>Direct exposure</dt>
         <dd>{{ eyeValue(v.accumulatedDirectLuxS * 1e6) }} µlx·s</dd>
@@ -447,14 +470,14 @@ function resetWithFeedback() {
         /><b class="ui-number">{{ signed(s.nextMag) }}</b></label
       >
       <dl class="ui-readings">
-        <dt>Before flash</dt>
-        <dd>{{ (100 * perceptionProbability(v.baselineLimitMag - s.nextMag)).toFixed(2) }}%</dd>
-        <dt>Estimated now</dt>
-        <dd>{{ (100 * chance).toFixed(2) }}%</dd>
+        <dt>Fully adapted baseline</dt>
+        <dd>{{ chanceLabel(perceptionProbability(v.baselineLimitMag - s.nextMag)) }}</dd>
+        <dt>At current time</dt>
+        <dd>{{ chanceLabel(chance) }}</dd>
       </dl>
       <p>
-        Illustrative IMO probability for a test meteor at gaze, using magnitude before extinction.
-        Reference reports stay unchanged.
+        Illustrative detection chance at gaze, using magnitude before extinction. The baseline
+        excludes the flash and any starting loss. Reference sightings stay unchanged.
       </p>
     </template>
     <div class="row group rule">
@@ -524,6 +547,9 @@ function resetWithFeedback() {
 .eye-controls button {
   padding-inline: var(--space-1);
   white-space: nowrap;
+}
+.peaks button {
+  white-space: normal;
 }
 .heading span {
   font-size: var(--size-note);

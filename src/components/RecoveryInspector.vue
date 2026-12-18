@@ -64,6 +64,10 @@ usePanelFocus(
 )
 const target = computed(() => s.readings?.target)
 const diagnostic = computed(() => s.settings.mode === 'diagnostic')
+const compactLoss = computed(() => {
+  const loss = s.state?.deficitMag ?? 0
+  return loss > 0 && loss < 0.001 ? '<0.001' : eyeValue(loss)
+})
 const customOpacity = computed(() => {
   const t = target.value
   if (!t || t.blocked || t.hip) return 0
@@ -201,8 +205,10 @@ watch(
         <RecoveryReadings :study="s" />
       </div>
       <div class="compact" v-if="!open && !context">
-        <span>{{ s.settings.mode }} · {{ eyeValue(s.state.deficitMag) }} mag loss</span>
+        <span>Illustrative · Fixed gaze</span>
+        <span class="loss">{{ s.settings.mode }} · {{ compactLoss }} mag loss</span>
         <span>{{ decimal(s.readings.visibleCount) }} stars above limit</span>
+        <span v-if="diagnostic" class="gain">3× displayed loss</span>
       </div>
       <div v-if="diagnostic && !s.notice" class="notice">Diagnostic · 3× displayed loss</div>
       <div class="view-tools" :inert="editing">
@@ -289,9 +295,13 @@ watch(
   display: grid;
   gap: 2px;
   text-shadow: 0 1px 4px #000;
+  max-width: calc(100% - 126px);
 }
-.compact span:first-child::first-letter {
+.compact .loss::first-letter {
   text-transform: uppercase;
+}
+.compact .gain {
+  color: var(--action-hover);
 }
 .notice {
   position: absolute;
@@ -399,6 +409,7 @@ watch(
   }
 }
 @media (max-width: 959px), (max-height: 714px) {
+  .compact + .notice,
   .readout {
     display: none;
   }

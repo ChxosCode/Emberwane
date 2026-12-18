@@ -24,7 +24,7 @@ test('Flight cursor values follow the playhead independently of hover, chart zoo
   const quantity = page.getByLabel('Graph quantity')
   await button(page, 'Compare').click()
   await expect(time).toHaveAccessibleDescription(
-    /Emitted light.*Empirical.*Ended.*Classical.*609 W.*Thermal.*1,480 W/,
+    /Emitted optical power.*Empirical.*Ended.*Classical.*609 W.*Thermal.*1,480 W/,
   )
   const trigger = button(page, 'Chart readings')
   await trigger.press('Enter')

@@ -111,7 +111,7 @@ const width = ref(680),
 // The native menu keeps the complete names. Compact only the closed picker
 // so the scientific units and synchronized UTC stay visible on phones.
 const compactNames: Partial<Record<Metric, string>> = {
-  power: 'Light',
+  power: 'Power',
   absolute: 'Absolute',
   received: 'Received',
   efficiency: 'Efficiency',
@@ -136,7 +136,7 @@ const quantity = computed(() => {
   if (props.elements) {
     const [label, unit, short] = elementMetrics[props.elements.metric]
     return width.value < 500
-      ? short + (unit === 'relative' || unit === 'to Mg' ? '' : ' · ' + unit)
+      ? short + ' · ' + (unit === 'relative' ? 'rel.' : unit)
       : label + ' (' + unit + ')'
   }
   const [, label, unit] = metrics[metric.value]
@@ -281,11 +281,27 @@ const ordered = computed(() =>
 )
 const readingsId = useId()
 const heading = computed(() => {
-  if (props.flash) return flashMetrics[props.flash.metric][0] + ' · Whole flight'
-  if (!props.elements) return metrics[metric.value][1]
-  return [elementMetrics[props.elements.metric][0], modelLabels[props.active], props.componentLabel]
-    .filter(Boolean)
-    .join(' · ')
+  if (props.flash) {
+    const [label, unit] = flashMetrics[props.flash.metric]
+    return label + ' (' + unit + ') · Whole flight'
+  }
+  if (props.elements) {
+    const [label, unit] = elementMetrics[props.elements.metric]
+    return [
+      label + ' (' + unit + ')',
+      modelLabels[props.active],
+      props.componentLabel || 'Entire event',
+    ].join(' · ')
+  }
+  const [, label, unit] = metrics[metric.value]
+  return label + ' (' + unit + ')'
+})
+const explanation = computed(() => {
+  if (props.flash || props.elements) return 'Model cards show emitted power at the cursor.'
+  if (metric.value === 'absolute') return 'Standardized to 100 km. Lower magnitudes are brighter.'
+  if (metric.value === 'received')
+    return 'Includes distance and atmospheric loss. Lower magnitudes are brighter.'
+  return ''
 })
 function readingsAt(ms: number) {
   return flightReadings(
@@ -320,6 +336,7 @@ const empty = computed(() => {
   if (!visible.value.length)
     return props.failed ? modelLabels[props.active] + ' calculation failed' : 'Preparing flight…'
   if (logarithmic.value) return 'No positive values in this interval'
+  if (props.flash) return 'No illumination samples in this interval'
   if (props.elements)
     return props.elements.metric === 'ratios'
       ? 'No Mg signal in this interval'
@@ -440,7 +457,12 @@ function key(e: KeyboardEvent) {
     <div class="plot-head">
       <label class="picker ui-focus">
         <span aria-hidden="true">{{ quantity }}</span>
-        <select v-model="chosen" aria-label="Graph quantity" @keydown.stop>
+        <select
+          v-model="chosen"
+          aria-label="Graph quantity"
+          :aria-description="explanation || undefined"
+          @keydown.stop
+        >
           <optgroup v-if="thermal" label="Illumination · whole flight">
             <option v-for="([label, unit], key) in skyMetrics" :key="key" :value="key">
               {{ label }} ({{ unit }})
@@ -491,7 +513,7 @@ function key(e: KeyboardEvent) {
         :quantity="heading"
         :time="formatTime(utcMs) + ' UTC · ' + formatElapsed(utcMs)"
         :readings="current"
-        :note="[preview, note].filter(Boolean).join(' · ')"
+        :note="[preview, note, explanation].filter(Boolean).join(' · ')"
         :releases="releases.length"
         @history="emit('history')"
       />
@@ -543,13 +565,7 @@ function key(e: KeyboardEvent) {
         class="graph"
         role="img"
         :aria-description="preview || undefined"
-        :aria-label="
-          (flash
-            ? flashMetrics[flash.metric][0]
-            : elements
-              ? elementMetrics[elements.metric][0]
-              : metrics[metric][1]) + ' by seconds since entry'
-        "
+        :aria-label="heading + ' by seconds since entry'"
       >
         <rect
           v-if="erosion"

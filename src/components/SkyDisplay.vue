@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { useShower } from '../observer/shower'
 import { useShortcutTitle } from '../observer/shortcuts'
+import { enhancementDetail } from '../observer/measurements'
 import { Route } from '@lucide/vue'
 import type { AppearanceSettings } from '../simulation/appearance'
 
@@ -21,13 +22,16 @@ const paths = defineModel<boolean>('paths', { required: true })
       <button type="button" :aria-pressed="!enhanced" @click="enhanced = false">Natural</button>
       <button
         type="button"
+        aria-label="Enhanced"
+        :aria-description="enhancementDetail"
         :aria-pressed="enhanced"
         @click="enhanced = true"
-        title="40× display boost only. Measurements stay unchanged."
+        :title="enhancementDetail"
       >
-        Enhanced
+        Enhanced · 40×
       </button>
     </div>
+    <small v-if="enhanced">Display only. Physical readings and detection stay unchanged.</small>
     <div class="response ui-segments" role="group" aria-label="Meteor color">
       <button
         type="button"

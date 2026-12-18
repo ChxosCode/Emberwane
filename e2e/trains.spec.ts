@@ -22,7 +22,7 @@ async function open(page: Page, thermal = true, touch = false) {
   await run('Restart observation')
   if (touch) await run('Geminids activity')
   await run('Inspect flight')
-  if (thermal) await run('Jump to thermal peak')
+  if (thermal) await run('Jump to thermal emission peak')
   return run
 }
 
@@ -43,6 +43,41 @@ async function frame(page: Page) {
 
 test.describe('Atmospheric replay', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
+  test('source light is independent of extinction and display gain while received light responds to extinction', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    for (const name of ['Pause', 'Explore', 'Follow a persistent train'])
+      await button(page, name).click()
+    await expect(page.getByTestId('train-age')).toHaveText('+1:00', { timeout: 12000 })
+    const enhanced = button(page, 'Enhanced')
+    await expect(enhanced).toHaveAttribute('aria-pressed', 'true')
+    await expect(enhanced).toContainText('40×')
+    await expect(enhanced).toHaveAccessibleDescription(/40×.*detection stay unchanged/)
+    const received = page.getByTestId('train-flux')
+    await expect(received).toBeVisible()
+    await expect(page.getByText('Received light · relative')).toBeVisible()
+    const time = label(page, 'Time after flight')
+    await expect(time).toHaveAccessibleDescription(/Source light.*relative.*Afterglow.*Persistent/)
+    const readings = page.getByRole('region', { name: 'Chart readings' })
+    const sourceLight = async () => {
+      await button(page, 'Chart readings').click()
+      const value = await readings.locator('dl').innerText()
+      await button(page, 'Close chart readings').click()
+      return value
+    }
+    const source = await sourceLight()
+    const flux = await received.innerText()
+    await enhanced.click()
+    await expect(received).toHaveText(flux)
+    expect(await sourceLight()).toBe(source)
+    await button(page, 'Observing conditions').click()
+    await label(page, 'Extinction coefficient').press('End')
+    await expect(received).not.toHaveText(flux)
+    expect(parseFloat(await received.innerText())).toBeLessThan(parseFloat(flux))
+    expect(await sourceLight()).toBe(source)
+    await expect(page.getByTestId('train-age')).toHaveText('+1:00')
+  })
   test('reproduces the same sky after transport edits and nonsequential seeks', async ({
     page,
   }) => {
@@ -131,7 +166,7 @@ test.describe('Atmospheric replay', () => {
     await expect(page.getByText('Selected meteor only')).toBeVisible()
     await expect(age).toHaveText('+15:00')
     await expect(button(page, 'Play train')).toBeVisible()
-    await run('Peak', 'Back to flight')
+    await run('Emission peak', 'Back to flight')
     await expect(label(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
     await run('Next entry')
     await expect(button(page, 'After flight')).toHaveAttribute('aria-pressed', 'false')
@@ -169,6 +204,11 @@ test.describe('Train on a phone', () => {
     await run('Close train panel')
     await page.setViewportSize({ width: 320, height: 568 })
     const timeline = page.getByRole('region', { name: 'Train timeline' })
+    await expect(timeline.locator('.caption')).toHaveText('Source light · relative')
+    await expect(timeline.locator('.caption')).toBeInViewport({ ratio: 1 })
+    await expect(timeline.getByText('From flight end', { exact: true })).toBeInViewport({
+      ratio: 1,
+    })
     for (const control of await timeline.locator('button:visible,select:visible').all()) {
       await expect(control).toBeInViewport({ ratio: 1 })
     }

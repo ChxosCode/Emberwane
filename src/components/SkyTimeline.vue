@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useShower } from '../observer/shower'
-import { computed, watch, useTemplateRef } from 'vue'
+import { computed, watch, useId, useTemplateRef } from 'vue'
 import { ChevronLeft, ChevronRight, Eye, Sparkles, Crosshair } from '@lucide/vue'
 
 import { showerKey, type ProfileChoice, type StructureChoice } from '../simulation/showers'
-import { FIELD_ALTITUDE_DEG } from '../simulation/visibility/sightings'
+import { expectedLabel, fieldDirection, simulationSeedHint } from '../observer/activityReadings'
 import type { Conditions } from '../simulation/visibility/environment'
 import type { ObserverSite } from '../astronomy/earth'
 import type { ReportSighting as Sighting, SkyPeak, SkyModel } from '../observer/skyReport'
@@ -16,6 +16,7 @@ import { chanceLabel } from '../observer/flightVisibility'
 import TimelinePicker from './TimelinePicker.vue'
 
 const shower = useShower()
+const legendId = useId()
 const props = defineProps<{
   conditions: Conditions
   site: ObserverSite
@@ -80,7 +81,7 @@ const choices = computed(() =>
   (report.value?.candidates ?? []).map((s) => ({
     id: s.flight.entry.id,
     utcMs: s.bestMs,
-    detail: chanceLabel(s.probability) + (s.seen ? ' · Seen' : ''),
+    detail: 'Path ' + chanceLabel(s.probability) + (s.seen ? ' · Seen in field' : ''),
     value: s,
   })),
 )
@@ -116,7 +117,10 @@ function search(mode: 'previous' | 'next' | 'sighting') {
     <template v-else-if="report">
       <template v-if="!selected">
         <div class="line">
-          <span>All sky · {{ report.candidates.length }} candidates</span>
+          <span
+            >All sky · {{ report.candidates.length }}
+            {{ report.candidates.length === 1 ? 'candidate' : 'candidates' }}</span
+          >
           <button
             aria-label="Previous minute"
             :disabled="startMs <= windowData.epochUtcMs"
@@ -131,9 +135,10 @@ function search(mode: 'previous' | 'next' | 'sighting') {
         <button
           class="plot"
           aria-label="Inspect nearest candidate"
+          :aria-describedby="legendId"
           :disabled="!report.candidates.length"
           @click="clickTick"
-          title="Taller ticks indicate greater detection probability. Gold marks reference sightings."
+          title="Select an emission peak to inspect the meteor at best contrast."
         >
           <i
             v-for="s in report.candidates"
@@ -149,41 +154,41 @@ function search(mode: 'previous' | 'next' | 'sighting') {
         <div class="times">
           <span>{{ clock(startMs) }}</span> UTC <span>{{ clock(startMs + MINUTE_MS) }}</span>
         </div>
-        <p>
-          {{ modelLabels[model] }} flights. Taller ticks mean higher detection probability. Gold
-          marks reference sightings with a diamond.
+        <p :id="legendId">
+          Ticks mark {{ modelLabels[model] }} emission peaks. Taller ticks mean a higher chance of
+          detection if watching the path. Select one to inspect best contrast.
         </p>
         <div class="ref-field">
-          <div class="line">
-            <Eye :size="15" />Reference field<span
-              >{{ conditions.azimuthDeg }}° AZ · {{ FIELD_ALTITUDE_DEG }}° ALT</span
-            >
-          </div>
-          <div class="result" data-testid="sightings">
-            <span>{{ report.expected.toFixed(2) }} expected</span
-            ><span>{{ report.seen }} seen</span>
-          </div>
+          <div class="line"><Eye :size="15" />Fixed reference field</div>
+          <span class="direction">{{ fieldDirection(conditions.azimuthDeg) }}</span>
+          <dl class="result ui-readings" data-testid="sightings">
+            <dt>Expected detections</dt>
+            <dd>{{ expectedLabel(report.expected) }}</dd>
+            <dt>Simulated detections</dt>
+            <dd>{{ report.seen }}</dd>
+          </dl>
           <p>
-            Expected is the average for this field. Seen counts detections by the simulated observer
-            this minute.
+            The reference observer watches this field independently of your camera. Gold diamonds
+            mark simulated detections.
           </p>
         </div>
-        <template v-if="!report.candidates.length">
-          <p>No detectable flights this minute.</p>
-          <p>
-            {{
-              windowData.activity === 0
-                ? 'Outside the ' +
-                  shower.singular +
-                  ' season. Try a date near the ' +
-                  (shower.guide.peakLabel ?? 'shower peak') +
-                  '.'
-                : 'Try another minute or review Sky conditions.'
-            }}
-          </p>
-        </template>
+        <p v-if="report.obscured">
+          The horizon or landscape blocked every luminous path this minute. Try another minute or
+          site.
+        </p>
+        <p v-else-if="!report.candidates.length && report.brightest">
+          Light reached this site, but no flight cleared the detection threshold. Review Sky
+          conditions.
+        </p>
+        <p v-else-if="!report.candidates.length && !windowData.activity">
+          Outside the {{ shower.singular }} season. Try a date near the
+          {{ shower.guide.peakLabel ?? 'shower peak' }}.
+        </p>
+        <p v-else-if="!report.candidates.length">
+          No luminous flights peaked this minute. Try another minute.
+        </p>
         <p v-else-if="!report.seen">
-          No reference sightings this minute. Use Sighting to search ahead.
+          The reference observer reported no meteors this minute. Use Sighting to search ahead.
         </p>
         <div class="pair" v-if="report.brightest">
           <button
@@ -195,7 +200,8 @@ function search(mode: 'previous' | 'next' | 'sighting') {
           <button
             :disabled="!report.easiest"
             @click="report.easiest && inspect(report.easiest, report.easiest.bestMs)"
-            title="Highest detection probability this minute"
+            aria-description="Highest detection chance when watching the path. Opens at best contrast."
+            title="Highest detection chance when watching the path"
           >
             Most detectable
           </button>
@@ -210,6 +216,7 @@ function search(mode: 'previous' | 'next' | 'sighting') {
         </button>
         <button
           aria-label="Next reference sighting"
+          aria-description="Go to the next simulated detection at best contrast in the fixed reference field."
           title="Next reference sighting"
           :disabled="searching"
           @click="search('sighting')"
@@ -224,6 +231,23 @@ function search(mode: 'previous' | 'next' | 'sighting') {
         :choices="choices"
         @inspect="inspect($event, $event.bestMs)"
       />
+      <details v-if="!selected">
+        <summary>How to read this minute</summary>
+        <p>
+          Each candidate has a nonzero chance of detection somewhere along its path. The whole sky
+          includes meteors beyond the local entry region.
+        </p>
+        <p>
+          Expected detections add up each flight’s probability in the reference field. The observer
+          seed determines which flights that observer reports. {{ simulationSeedHint }}
+        </p>
+        <p>
+          Emission peaks set the reporting minute. The picker, candidate controls and Most
+          detectable open at best contrast along the path. Sighting uses best contrast in the
+          reference field. Brightest received opens at maximum light reaching this site, even below
+          the detection threshold.
+        </p>
+      </details>
     </template>
     <div
       class="cancel"
@@ -262,8 +286,7 @@ button,
 .line,
 .times,
 .pager,
-.pair,
-.result {
+.pair {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -339,20 +362,35 @@ button:hover:enabled {
   border-block: 1px solid #ffffff22;
 }
 .ref-field .line {
-  font-size: var(--size-note);
+  justify-content: flex-start;
+  font-weight: 500;
+  color: var(--text);
   gap: 6px;
 }
-.ref-field .line span {
-  margin-left: auto;
+.direction {
+  display: block;
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+  margin-block: var(--space-1) var(--space-2);
 }
 .result {
-  color: var(--text);
-  font-size: var(--size-title);
-  font-variant-numeric: tabular-nums;
-  margin-top: 6px;
+  row-gap: var(--space-1);
 }
-.result span:last-child {
+.result dd {
+  font-size: var(--size-body);
+}
+.result dd:last-child {
   color: var(--accent);
+}
+summary {
+  cursor: pointer;
+  padding-block: var(--space-2);
+  min-height: var(--control-height);
+  font-size: var(--size-note);
+}
+summary:hover,
+details[open] summary {
+  color: var(--mint);
 }
 p,
 .cancel {

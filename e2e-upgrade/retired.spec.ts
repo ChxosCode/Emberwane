@@ -133,6 +133,6 @@ test('retaining Flight assets isolates a retired physics worker from its empiric
   await page.reload()
   await opening(page)
   await click(page, 'Explore', 'Inspect a Perseid')
-  await expect(button(page, 'Jump to thermal peak')).toBeEnabled({ timeout: 15000 })
+  await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled({ timeout: 15000 })
   visit.expectReopened()
 })

@@ -50,7 +50,9 @@ for (const [width, height, touch] of [
       const flightTime = p.getByLabel('Flight time', { exact: true })
       await expect(flightTime).toHaveAttribute('aria-valuetext', '08:06:07.991 UTC')
       await expect(p.getByTestId('received-mag')).toHaveText('+1.72')
-      await expect(p.getByTestId('detect')).toHaveText('34.54%')
+      await expect(p.getByTestId(touch ? 'field-chance' : 'detect')).toHaveText(
+        touch ? '35%' : '34.54%',
+      )
       await expect(p.getByTestId('reference')).toHaveText('Missed')
       await choose('Observing conditions')
       const moonlight = p.getByRole('checkbox', { name: 'Moonlight', exact: true })
@@ -62,7 +64,9 @@ for (const [width, height, touch] of [
         await p.keyboard.press('Escape')
       }
       await expect(p.getByTestId('received-mag')).toHaveText('+1.72')
-      await expect(p.getByTestId('detect')).toHaveText('71.43%')
+      await expect(p.getByTestId(touch ? 'field-chance' : 'detect')).toHaveText(
+        touch ? '71%' : '71.43%',
+      )
       await expect(p.getByTestId('reference')).toHaveText('Seen')
       await expect(flightTime).toHaveAttribute('aria-valuetext', '08:06:07.991 UTC')
       await choose(touch ? 'More' : 'Other exits')

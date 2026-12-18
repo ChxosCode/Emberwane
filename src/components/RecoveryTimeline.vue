@@ -70,7 +70,7 @@ const labels = computed(() =>
 )
 const jumps = computed(() => [
   { label: 'Before', ms: ui.start },
-  { label: 'Peak', ms: ui.thermal!.peakMs },
+  { label: 'Emission peak', ms: ui.thermal!.peakMs },
   { label: 'End', ms: flightEnd.value },
   ...[1, 5, 10, 30, 60].map((t) => ({ label: '+' + t + 's', ms: flightEnd.value + t * 1000 })),
 ])
@@ -93,9 +93,19 @@ function scrub(e: Event) {
       <ChartReadings
         :description-id="readingsId"
         :quantity="heading"
-        :time="new Date(ui.utcMs).toISOString().slice(11, 23) + ' UTC · ' + ageLabel(age)"
+        :time="
+          new Date(ui.utcMs).toISOString().slice(11, 23) +
+          ' UTC · ' +
+          ageLabel(age) +
+          ' from flight end'
+        "
         :readings="current"
-        :note="eye.notice || (graph?.empty ? 'Target below the visible horizon' : '')"
+        :note="
+          eye.notice ||
+          (graph?.empty
+            ? 'Target obscured throughout this window'
+            : 'Illustrative fixed-gaze model')
+        "
       />
       <div class="windows ui-segments" role="group" aria-label="Timeline range">
         <button
@@ -110,18 +120,16 @@ function scrub(e: Event) {
       <span class="utc ui-number study-utc"
         >{{ new Date(ui.utcMs).toISOString().slice(11, 23) }} UTC</span
       >
-      <strong
-        class="study-age ui-number"
-        data-testid="recovery-age"
-        title="Time from physical flight end"
-        >{{ ageLabel(age) }}</strong
-      >
+      <span class="age">
+        <small>From flight end</small>
+        <strong class="study-age ui-number" data-testid="recovery-age">{{ ageLabel(age) }}</strong>
+      </span>
     </div>
     <div class="row key">
       <span v-for="(line, i) in graph?.paths" :key="line.name" :style="{ color: colors[i] }"
         ><i :class="'dash' + i"></i>{{ line.name }}</span
       >
-      <span class="origin">Time from flight end</span>
+      <span class="origin">Illustrative recovery · Fixed gaze</span>
     </div>
     <div class="plot">
       <div v-if="graph" class="axis">
@@ -176,7 +184,7 @@ function scrub(e: Event) {
           />
         </svg>
         <div class="cursor" :style="{ left: (100 * (ui.utcMs - ui.start)) / span + '%' }"></div>
-        <span class="empty" v-if="graph?.empty">Target below the visible horizon</span>
+        <span class="empty" v-if="graph?.empty">Target obscured in this window</span>
         <input
           type="range"
           min="0"
@@ -237,6 +245,7 @@ function scrub(e: Event) {
           <button
             v-for="jump in jumps"
             :key="jump.label"
+            :aria-description="jump.label === 'End' ? 'Physical flight end' : undefined"
             :aria-pressed="Math.abs(ui.utcMs - jump.ms) < 1"
             @click="emit('seek', jump.ms)"
           >
@@ -253,6 +262,15 @@ function scrub(e: Event) {
 }
 .windows button {
   flex: auto;
+}
+.age {
+  display: grid;
+  justify-items: end;
+  line-height: 1.08;
+}
+.age small {
+  color: var(--muted);
+  font-size: var(--size-axis);
 }
 .key {
   gap: var(--space-4);
@@ -378,9 +396,14 @@ function scrub(e: Event) {
 .eye-deck .track input {
   touch-action: pan-y pinch-zoom;
 }
-@container (max-width: 510px) {
+@container (max-width: 650px) {
   .chart-tools select {
     flex: 1;
+    min-width: 0;
+  }
+}
+@container (max-width: 510px) {
+  .chart-tools select {
     max-width: none;
   }
   .windows {

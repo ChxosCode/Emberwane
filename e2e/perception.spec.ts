@@ -19,7 +19,7 @@ async function open(p: Page, touch = false, trial = true) {
   await label(p, 'Sky model').selectOption('thermal')
   await run('Restart observation')
   if (touch) await run('Geminids activity')
-  await run('Inspect flight', 'Jump to thermal peak')
+  await run('Inspect flight', 'Jump to thermal emission peak')
   if (trial) {
     await openTool(p, 'Illumination')
     await run('Try 1 kg fireball')
@@ -171,17 +171,31 @@ test.describe('Fixed-gaze observer', () => {
     await run('Look away')
     await expect(dose).toHaveText(/221\.8/)
     await expect(page.getByTestId('eye-recovered')).toHaveText('Throughout')
+    await expect(button(page, 'Jump to peak illuminance')).toContainText('Peak illuminance')
+    await expect(button(page, 'Jump to peak sensitivity loss')).toContainText(
+      'Peak sensitivity loss',
+    )
     await run('Copy observer', 'Observer B', 'Face meteor', 'Recovery')
     await label(page, 'Starting state').selectOption('bright')
     await run('Before')
     await expect(loss).toHaveText('3')
+    await run('Data')
+    const chances = page.locator('dl').filter({ hasText: 'Fully adapted baseline' })
+    await expect(chances).toContainText('At current time')
+    const baseline = chances.locator('dd').first()
+    const current = chances.locator('dd').last()
+    const before = await baseline.innerText()
+    expect(parseFloat(before)).toBeGreaterThan(parseFloat(await current.innerText()))
+    await run('Emission peak')
+    await expect(baseline).toHaveText(before)
+    await expect(current).not.toHaveText(before)
     await run('+5s')
     await expect(dose).toHaveCount(0)
     await run('Gaze')
     await expect(dose).toHaveText(at)
     await page.keyboard.press('b')
     await expect(dose).toHaveText(/221\.8/)
-    await run('Face meteor', 'Peak', 'Recovery')
+    await run('Face meteor', 'Emission peak', 'Recovery')
     const glare = await page.getByTestId('eye-limit').innerText()
     await label(page, 'Eye glare').uncheck()
     await expect(page.getByTestId('eye-limit')).not.toHaveText(glare!)
@@ -190,7 +204,18 @@ test.describe('Fixed-gaze observer', () => {
     await expect(loss).toHaveText('0')
     await run('Reset observer', 'Stars', 'Custom at gaze')
     await label(page, 'Test star magnitude').press('End')
-    await expect(button(page, 'Jump to star recovery')).toBeDisabled()
+    const crossing = button(page, 'Jump to star recovery')
+    await expect(crossing).toBeDisabled()
+    await expect(crossing).toHaveAccessibleDescription(/Below threshold throughout the 10 minutes/)
+    await run('HIP 112519')
+    await expect(crossing).toHaveAccessibleDescription(/Already above threshold/)
+    await expect(crossing).toBeEnabled()
+    // Alpha Centauri never rises at the Chicago site.
+    await label(page, 'Hipparcos ID').fill('71683')
+    await run('Find star')
+    await expect(crossing).toHaveAccessibleDescription(/Search stopped at an obstruction/)
+    await expect(crossing).toBeDisabled()
+    await expect(page.getByText(/Below threshold throughout the 10 minutes/)).toHaveCount(0)
     await label(page, 'Hipparcos ID').fill('999999')
     await run('Find star')
     await expect(page.getByText(/No match in the local catalog/)).toBeVisible()
@@ -234,7 +259,7 @@ test.describe('Fixed-gaze observer', () => {
       'Adaptation',
       'Gaze',
       '60 s',
-      'Peak',
+      'Emission peak',
       'Toggle target marker',
     ]) {
       await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')

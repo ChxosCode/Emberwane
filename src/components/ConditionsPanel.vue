@@ -16,7 +16,8 @@ import {
   type Conditions,
   type Environment,
 } from '../simulation/visibility/environment'
-import { FIELD_ALTITUDE_DEG, FIELD_RADIUS_DEG } from '../simulation/visibility/sightings'
+import { FIELD_ALTITUDE_DEG } from '../simulation/visibility/sightings'
+import { fieldDirection, observerSeedHint } from '../observer/activityReadings'
 import { moonPhaseName } from '../astronomy/moonPhase'
 
 const props = defineProps<{ optics: Environment | null; staged?: boolean; map?: boolean }>()
@@ -321,7 +322,7 @@ const track = (value: number, min: number, max: number) => ({
       >Field azimuth <span>{{ settings.azimuthDeg }}°</span>
       <input
         aria-label="Observer azimuth"
-        :aria-valuetext="settings.azimuthDeg + ' degrees'"
+        :aria-valuetext="fieldDirection(settings.azimuthDeg)"
         type="range"
         min="0"
         max="359"
@@ -330,11 +331,12 @@ const track = (value: number, min: number, max: number) => ({
         @input="set({ azimuthDeg: numberValue($event) })"
       />
     </label>
-    <small>{{ FIELD_ALTITUDE_DEG }}° altitude · {{ FIELD_RADIUS_DEG }}° radius</small>
+    <small>{{ fieldDirection(settings.azimuthDeg) }}</small>
     <div class="fields final">
       <ValidatedNumber
         :key="resetVersion"
         name="Observer seed"
+        :hint="observerSeedHint"
         integer
         :min="0"
         :max="4294967295"

@@ -3,6 +3,7 @@ import { useShower } from '../observer/shower'
 import { solverLimit } from '../observer/calculationFailure'
 import PanelClose from './PanelClose.vue'
 import { decimal, significant, standalone } from '../observer/measurements'
+import { activityLabel, simulationSeedHint } from '../observer/activityReadings'
 import {
   Activity,
   ChevronDown,
@@ -141,14 +142,24 @@ async function findMeteor() {
   searchStart.value = props.windowData.startMs
   find('sighting', props.windowData.utcMs, props.windowData.epochUtcMs)
 }
+const seasonAdvice = computed(
+  () => 'Choose a date near the ' + (shower.value.guide.peakLabel ?? 'shower peak') + '.',
+)
+const lowerMassAvailable = computed(() => minimumMg.value > shower.value.massThresholds[0]!)
+// Field of view and ambient light never affect the physical entry count.
+const localAdvice = computed(() => {
+  if (props.windowData.activity === 0) return seasonAdvice.value
+  return lowerMassAvailable.value
+    ? 'Try another minute or a lower minimum mass.'
+    : 'Try another minute.'
+})
 const searchAdvice = computed(() => {
   const { sky } = props.optics
-  if (!sky.radiant || props.windowData.activity === 0)
-    return 'Choose a date near the ' + (shower.value.guide.peakLabel ?? 'shower peak') + '.'
+  if (!sky.radiant || props.windowData.activity === 0) return seasonAdvice.value
   if (sky.radiant.altitudeDeg < 0) return 'The radiant is below the horizon. Try a different time.'
   if (props.conditions.sunlight && sky.sun.altitudeDeg > -6)
     return 'The sky is bright. Try a darker time.'
-  if (minimumMg.value > shower.value.massThresholds[0]!) return 'Try a lower minimum mass.'
+  if (lowerMassAvailable.value) return 'Try a lower minimum mass.'
   return 'Advance the time or adjust the reference field in Sky conditions.'
 })
 
@@ -461,7 +472,7 @@ function inspectNearest(event: MouseEvent) {
           </template>
           <dt>Geocentric speed</dt>
           <dd>{{ selected.geocentricKmS.toFixed(2) }} km/s</dd>
-          <dt>Entry speed</dt>
+          <dt>Earth-centered speed at entry</dt>
           <dd>{{ selected.entryKmS.toFixed(2) }} km/s</dd>
           <dt>Air-relative speed</dt>
           <dd>{{ selected.relativeKmS.toFixed(2) }} km/s</dd>
@@ -484,6 +495,11 @@ function inspectNearest(event: MouseEvent) {
             class="find ui-primary"
             @click="findMeteor"
             :aria-label="searching ? 'Cancel search' : failed ? 'Retry search' : 'Find a meteor'"
+            :aria-description="
+              !searching && !failed
+                ? 'Search ahead for a detection in the fixed reference field.'
+                : undefined
+            "
           >
             <Search :size="15" />{{
               searching ? 'Cancel search' : failed ? 'Retry search' : 'Find a meteor'
@@ -520,7 +536,9 @@ function inspectNearest(event: MouseEvent) {
           <p v-else-if="notice" role="status" class="search-message">
             {{ notice }} {{ failed ? '' : searchAdvice }}
           </p>
-          <p v-else class="search-message">Find the next meteor seen by the simulated observer.</p>
+          <p v-else class="search-message">
+            Find searches the reference field. Last uses your camera view.
+          </p>
         </template>
         <SkyModelSelect
           v-if="inspection.flightsEnabled"
@@ -540,7 +558,7 @@ function inspectNearest(event: MouseEvent) {
         </div>
 
         <p v-if="entriesEnabled">
-          Simulated crossings at {{ ENTRY_KM }} km altitude. Markers last {{ MARKER_MS / 1000 }} s.
+          Markers show crossings at {{ ENTRY_KM }} km for {{ MARKER_MS / 1000 }} s.
         </p>
         <div class="fields">
           <label
@@ -556,7 +574,6 @@ function inspectNearest(event: MouseEvent) {
           </label>
           <ValidatedNumber
             name="Simulation seed"
-            label="Seed"
             integer
             :min="0"
             :max="4294967295"
@@ -584,8 +601,9 @@ function inspectNearest(event: MouseEvent) {
       />
       <template v-else-if="expanded">
         <div class="timeline">
-          <p v-if="!selected" class="legend">
-            Local crossings within {{ REGION_KM }} km. Taller ticks mean greater mass.
+          <p v-if="!selected" id="entry-legend" class="legend">
+            Ticks mark atmospheric entries at {{ ENTRY_KM }} km altitude. Taller ticks mean greater
+            mass.
           </p>
           <div class="timeline-title">
             <span
@@ -606,6 +624,7 @@ function inspectNearest(event: MouseEvent) {
           <button
             class="chart"
             aria-label="Inspect nearest timeline entry"
+            :aria-describedby="selected ? undefined : 'entry-legend'"
             title="Select an entry to inspect. Taller ticks indicate greater mass."
             :disabled="!count"
             @click="inspectNearest"
@@ -664,9 +683,10 @@ function inspectNearest(event: MouseEvent) {
             :disabled="ranking === 'working' && !rankStalled"
             class="ui-button inspect best"
             :aria-busy="ranking === 'working'"
-            :title="
+            :title="brightest ? 'Geometric brightness at emission peak' : undefined"
+            :aria-description="
               brightest
-                ? 'Brightest geometric magnitude at intrinsic peak among the local entries'
+                ? 'Compare local entries by brightness at emission peak, before atmospheric extinction.'
                 : undefined
             "
             @click="brightest ? inspect(brightest) : rankAgain()"
@@ -691,7 +711,7 @@ function inspectNearest(event: MouseEvent) {
               : 'No local entries this minute'
           }}
         </p>
-        <p v-if="!count" class="search-message">{{ searchAdvice }}</p>
+        <p v-if="!count" class="search-message">{{ localAdvice }}</p>
         <p v-if="ranking === 'limited'" class="search-message" role="status">
           A flight reached its calculation limit. Inspect individual crossings or change the sky
           model.
@@ -712,12 +732,24 @@ function inspectNearest(event: MouseEvent) {
           <summary>Activity details</summary>
           <dl class="ui-readings">
             <dt>Activity vs. peak</dt>
-            <dd>{{ (windowData.activity * 100).toFixed(1) }}%</dd>
+            <dd>{{ activityLabel(windowData.activity) }}</dd>
             <dt>Flux / km² / hour</dt>
             <dd>{{ significant(windowData.flux) }}</dd>
             <dt>Mean geocentric speed</dt>
             <dd>{{ windowData.speed === null ? '—' : windowData.speed.toFixed(2) + ' km/s' }}</dd>
           </dl>
+          <p>
+            Activity covers the whole stream. Flux and mean speed use the selected minimum mass.
+            {{ simulationSeedHint }}
+          </p>
+          <p>
+            Entries are grouped by crossing time within {{ REGION_KM }} km of the point directly
+            above this site.
+            <template v-if="inspection.flightsEnabled">
+              Brightest geometric peak compares these flights at their emission peaks, before
+              atmospheric extinction.</template
+            >
+          </p>
         </details>
       </template>
       <div class="source">

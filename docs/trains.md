@@ -8,7 +8,7 @@ Enter whole eastward and northward speeds from −100 to 100 m/s. Invalid drafts
 
 Tap **Train settings** to edit wind, deposits and light. Fold the heading to see the timeline or reopen it to resume the same tab. **More** offers age jumps, replay, speed and loop controls on small screens. **Back to flight** leaves the train study.
 
-Open **Chart readings** for the afterglow and persistent source values at the cursor. The solid line shows afterglow and the dashed line shows persistent light. Both use relative source units. The received light in **Data** also accounts for range and extinction.
+Open **Chart readings** for the afterglow and persistent source values at the cursor. The solid line shows afterglow and the dashed line shows persistent light. **Source light · relative** describes the light produced by the train. **Received light · relative** in **Data** accounts for distance, atmospheric extinction and terrain. Try increasing extinction while paused. The received light dims while the source readings stay fixed.
 
 ## Reproduce the Chicago example
 
@@ -33,13 +33,13 @@ Try the same entry with **Breakup → Disabled**. The intact solution releases a
 | Data                 | Inspect the amount vaporized up to this UTC, received light, estimated peak per square degree, source heights, length, angular span, drift and width. A desktop view also shows the live measures beside the sky.                                                        |
 | Observing conditions | Extinction changes received light. Moonlight, daylight and the local sky change contrast. Terrain can hide part or all of the train. The reference observer continues to count meteor sightings only.                                                                    |
 
-**Enhanced** increases display gain without changing the numbers or the source. The responsive layer, synthetic winds, reaction weights and time constants are experimental. The chart gives relative intrinsic light at a common reference distance, with both curves on one linear scale normalized to the larger peak in the plotted interval. The readout gives relative received light, including range and extinction. Compare numerical values when changing parameters. An extremely faint positive signal can lie below display precision.
+**Enhanced** applies 40× display gain. Source light, received light and reference detection statistics stay unchanged. The responsive layer, synthetic winds, reaction weights and time constants are experimental. The chart gives relative intrinsic light at a common reference distance, with both curves on one linear scale normalized to the larger peak in the plotted interval. Compare numerical values when changing parameters. An extremely faint positive signal can lie below display precision.
 
 The central 98% of the received light along the original ray defines the measured source layer and path length. The angular span is a diameter centered on the light centroid, including a three-σ margin. Mean drift, RMS width and centroid use all received light. The brightest point estimates the peak by sampling overlapping profiles. See the [physics and conventions](train-physics.md) for definitions and limits.
 
 ## Time, camera and scope
 
-- **Peak** jumps back to the selected whole meteor. **End** is its physical end, at zero on the chart. Individual deposits age from their own release times. The head's last shutter samples can remain visible briefly after zero. A negative age is during flight.
+- **Emission peak** jumps to the maximum emitted optical power of the whole meteor. **End** is the physical end of its last branch, at zero on the chart. Individual deposits age from their own release times. The head's last shutter samples can remain visible briefly after zero. Negative times are during flight.
 - Drag the chart to pause and seek. **First 30 s** magnifies the transition from rapid afterglow to slower light. If the cursor is outside this interval, the button takes it to zero. Seeking beyond 30 seconds restores the 15-minute view. The transport buttons and **J / L** move one second in the short view and ten seconds in the full view. **Alt** selects one second and **Shift** one minute.
 - **Play** runs at 1× through 120×. Above 1× the selected event plays against the rotating sky while unrelated meteors are suspended. Pausing or returning to 1× requests the background flights at the new UTC. **Loop** includes the incoming meteor and all 15 minutes after it. The endpoint limits the preview. It has no bearing on the measured lifetimes of real trains.
 - **Centroid** follows the center of received light. **Brightest** tracks the estimated brightest patch. Dragging the sky or using arrow keys releases tracking. **Fit** or **R** reframes the current distribution. Following keeps the magnification fixed as the gas expands, so fit again after a large time jump. The desktop ruler indicates the angular scale near the center.

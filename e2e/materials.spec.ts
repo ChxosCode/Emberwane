@@ -94,7 +94,7 @@ test('changing the material replaces pending sky reports and inspector cache ent
     await expect(page.getByLabel('Simulation UTC')).toContainText('08:01:26')
     await expect(page.getByTestId('sightings')).toBeVisible({ timeout: 12000 })
     await click('Next reference sighting')
-    await click('Jump to thermal peak')
+    await click('Jump to thermal emission peak')
     await expect(flightTime(page)).toHaveAttribute('aria-valuetext', '08:01:27.' + time + ' UTC')
     await openTool(page, 'Edit experiment')
     await click('Material')

@@ -20,7 +20,7 @@ async function open(p: Page, touch = false) {
   await field(p, 'Sky model').selectOption('thermal')
   await run('Restart observation')
   if (touch) await run('Geminids activity')
-  await run('Inspect flight', 'Jump to thermal peak')
+  await run('Inspect flight', 'Jump to thermal emission peak')
   await openTool(p, 'Illumination')
   await run('Landscape')
   await expect(button(p, 'Off')).toHaveAttribute('aria-pressed', 'true')

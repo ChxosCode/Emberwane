@@ -88,3 +88,6 @@ export function standalone(
   }
   return significant(scaled) + ' ' + suffix
 }
+
+export const enhancementDetail =
+  '40× display gain. Physical measurements and detection stay unchanged.'

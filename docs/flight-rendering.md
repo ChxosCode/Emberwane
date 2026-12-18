@@ -30,7 +30,7 @@ if (flight) {
 
 The [observer calculation](../src/simulation/flights/observer.ts) subtracts observer position from the Earth-fixed head position, projects the displacement onto east, north and up, and checks geometric occlusion. It computes instantaneous angular speed from the magnitude of the cross product of displacement and relative velocity divided by range squared. The observer is fixed on the rotating Earth. Negative elevations use the reference surface for occlusion to avoid treating a depression as solid rock.
 
-Geometric light at the observer is intrinsic intensity times (100 km / range)². The equivalent magnitude correction is 5 log₁₀(range / 100 km), following the [GMN 100 km convention](https://globalmeteornetwork.org/data/media/GMN_orbit_data_columns.pdf). An em dash indicates no head light. The plotted maximum and the **Peak** action use intrinsic light. Apparent maximum can occur at a different instant as the range changes.
+Geometric light at the observer is intrinsic intensity times (100 km / range)². The equivalent magnitude correction is 5 log₁₀(range / 100 km), following the [GMN 100 km convention](https://globalmeteornetwork.org/data/media/GMN_orbit_data_columns.pdf). An em dash indicates no head light. The plotted maximum and the **Emission peak** action use intrinsic light. Apparent maximum can occur at a different instant as the range changes.
 
 ## Exposure and display
 

@@ -158,12 +158,19 @@ describe('Observer workspace', () => {
   })
   it('computes target-specific returns and preserves finite curves for dim or obstructed stars', () => {
     const { ui, study } = experiment()
-    const crossing = () => (targetCrossing(ui, study, terrain)! - trial.endMs) / 1000
-    expect(crossing()).toBeCloseTo(13.32, 1)
+    function recoverySeconds() {
+      const result = targetCrossing(ui, study, terrain)
+      expect(result.kind).toBe('recovered')
+      return (result.utcMs! - trial.endMs) / 1000
+    }
+    expect(recoverySeconds()).toBeCloseTo(13.32, 1)
     study.setTarget(760)
-    expect(crossing()).toBeCloseTo(1.98, 1)
+    expect(recoverySeconds()).toBeCloseTo(1.98, 1)
     study.setTarget(112519)
-    expect(crossing()).toBeLessThan(0.01)
+    expect(targetCrossing(ui, study, terrain)).toEqual({
+      kind: 'already',
+      utcMs: trial.endMs + 0.001,
+    })
     expect(study.setTarget(999999)).toBe(false)
     expect(study.star!.hip).toBe(112519)
     for (const key of Object.keys(eyeMetrics) as EyeMetric[]) {
@@ -172,11 +179,11 @@ describe('Observer workspace', () => {
       for (const path of chart.paths) expect(path.path).not.toMatch(/NaN|Infinity/)
     }
     study.target = { hip: null, magnitude: 8 }
-    expect(targetCrossing(ui, study, terrain)).toBeNull()
+    expect(targetCrossing(ui, study, terrain)).toEqual({ kind: 'none', utcMs: null })
     study.edit({ gaze: { azimuthDeg: 0, altitudeDeg: 5 } })
-    expect(
-      recoveryChart(ui, study, { ...terrain, alpha: Uint8Array.of(255) }, 'margin').empty,
-    ).toBe(true)
+    const obstruction = { ...terrain, alpha: Uint8Array.of(255) }
+    expect(targetCrossing(ui, study, obstruction)).toEqual({ kind: 'blocked', utcMs: null })
+    expect(recoveryChart(ui, study, obstruction, 'margin').empty).toBe(true)
   })
   it('draws the counting cone on the sphere and clips gaps without connecting over the horizon', () => {
     const gaze = { altitudeDeg: 25, azimuthDeg: 355 }

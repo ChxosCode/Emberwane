@@ -16,7 +16,7 @@ async function open(p: Page, model = 'thermal', mobile = false) {
   await button(p, 'Restart observation').click()
   if (mobile) await button(p, 'Geminids activity').tap()
   await button(p, 'Inspect flight').click()
-  await expect(button(p, 'Jump to thermal peak')).toBeEnabled()
+  await expect(button(p, 'Jump to thermal emission peak')).toBeEnabled()
 }
 async function edit(p: Page, name: string, value: string) {
   await field(p, name).fill(value)
@@ -40,7 +40,7 @@ test('release preference changes spectral pixels and the timing of gas and light
   await click('Edit experiment')
   await click('Breakup')
   await click('Try 8 fragments at +1.15 s')
-  await click('Inspect trial peak')
+  await click('Inspect trial emission peak')
   await click('Emission')
   await click('Composition')
   await expect(button(p, 'Uniform')).toHaveAttribute('aria-pressed', 'true')

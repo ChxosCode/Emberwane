@@ -257,6 +257,8 @@ test('inspect and replay Geminid entries independently of camera, seed filters a
   await expect(clock).toHaveAttribute('datetime', '2026-12-14T08:00:00.000Z')
   await mass.selectOption('1000')
   await expect(inspector).toContainText('No local entries this minute')
+  await expect(inspector).toContainText('Try another minute or a lower minimum mass.')
+  await expect(inspector).not.toContainText('adjust the reference field')
   await mass.selectOption('0.2')
   await seed.fill('37')
   await seed.press('Enter')

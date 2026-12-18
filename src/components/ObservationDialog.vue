@@ -15,10 +15,12 @@ import {
   type SetupDraft,
 } from '../observer/setupDraft'
 import { conditionsSummary } from '../observer/conditionPresets'
+import { simulationSeedHint } from '../observer/activityReadings'
 import ObservationFields from './ObservationFields.vue'
 import ObservationPreview from './ObservationPreview.vue'
 import type { ObservationSetup } from '../observer/observationSetup'
-import { modelReason, peakDateUtc, type ShowerModel } from '../simulation/showers'
+import { peakDateUtc, type ShowerModel } from '../simulation/showers'
+import { modelInfo } from '../observer/flightModelInfo'
 import { modelLabels } from '../observer/plot'
 import LandscapeSelect from './LandscapeSelect.vue'
 import LandscapeStatus from './LandscapeStatus.vue'
@@ -68,7 +70,7 @@ const displaySummary = computed(() => {
   const options = draft.value?.options
   if (!options?.flights) return 'Flights off'
   return [
-    options.enhanced ? 'Enhanced' : 'Natural',
+    options.enhanced ? 'Enhanced 40×' : 'Natural',
     options.spectral ? 'Spectral' : 'Classic',
     options.optics === 'refined' ? 'Refined' : 'Reference',
     options.paths && 'Paths on',
@@ -78,12 +80,7 @@ const displaySummary = computed(() => {
 })
 const models: ShowerModel[] = ['empirical', 'classical', 'thermal']
 function confidence(model: ShowerModel) {
-  const s = shower.value
-  if (modelReason(s, model)) return 'Unavailable'
-  const levels = new Set(
-    s.populations.map((p) => (p.models?.[model] ?? s.models[model])!.confidence),
-  )
-  return [...levels].join(' / ')
+  return modelInfo(shower.value, model).confidence
 }
 function show(setup: ObservationSetup) {
   observerInvalid.value = simulationInvalid.value = false
@@ -343,7 +340,7 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
               </label>
               <ValidatedNumber
                 name="Simulation seed"
-                label="Seed"
+                :hint="simulationSeedHint"
                 integer
                 :min="0"
                 :max="4294967295"

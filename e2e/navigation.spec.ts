@@ -24,7 +24,7 @@ async function inspect(page: Page) {
   await expect(button(page, 'Continue from here')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(exits).toBeFocused()
-  await expect(button(page, 'Jump to thermal peak')).toBeEnabled()
+  await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled()
 }
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
@@ -94,7 +94,7 @@ test('a compact picker, Escape and contextual help keep focus and comparison sta
   const dialog = page.getByRole('dialog', { name: 'Observer controls' })
   await expect(dialog).toContainText('Continue from here')
   await button(page, 'Keyboard shortcuts').click()
-  await expect(dialog).toContainText('Compare / Jump to peak')
+  await expect(dialog).toContainText('Compare / Jump to emission peak')
   await button(page, 'How the model works').click()
   await expect(dialog).toContainText('Ablation')
   const link = dialog.getByRole('link', { name: /Download/ })

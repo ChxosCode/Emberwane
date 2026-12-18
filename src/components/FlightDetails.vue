@@ -3,7 +3,9 @@ import { useRadiantStudy } from '../observer/useRadiantStudy'
 import { decimal, magnitude as mag, standalone } from '../observer/measurements'
 import { computed } from 'vue'
 import { lastHead } from '../observer/breakup'
-import { chanceLabel, type FlightVisibility } from '../observer/flightVisibility'
+import FlightDetection from './FlightDetection.vue'
+import { flightSource, flightSubject } from '../observer/flightReadings'
+import type { FlightVisibility } from '../observer/flightVisibility'
 import { ArrowUpRight, Crosshair } from '@lucide/vue'
 import { formatMetric, metrics, modelColors, modelLabels, type Metric } from '../observer/plot'
 import { terrainBlocks, type Terrain } from '../observer/terrain'
@@ -145,7 +147,7 @@ function toggle(option: 'shell' | 'camo') {
         <dd>{{ standalone(source.massMg, 'mg', 3) }}</dd>
         <dt>Geocentric speed</dt>
         <dd>{{ source.geocentricKmS.toFixed(2) }} km/s</dd>
-        <dt>Entry speed</dt>
+        <dt>Earth-centered speed at entry</dt>
         <dd>{{ source.entryKmS.toFixed(2) }} km/s</dd>
         <dt>Air-relative speed</dt>
         <dd>{{ source.relativeKmS.toFixed(2) }} km/s</dd>
@@ -154,6 +156,10 @@ function toggle(option: 'shell' | 'camo') {
         <dt>Radiant offset</dt>
         <dd>{{ source.offsetDeg.toFixed(3) }}°</dd>
       </dl>
+      <p>
+        Earth-centered speed includes the pull of gravity up to entry. Air-relative speed also
+        accounts for the atmosphere rotating with Earth.
+      </p>
       <button class="jump" :disabled="inspection.activeBlocked" @click="viewFlight">
         <Crosshair :size="15" />View flight
       </button>
@@ -171,16 +177,16 @@ function toggle(option: 'shell' | 'camo') {
     </p>
     <template v-else>
       <p v-if="inspection.selectedBranch">
-        Selected track · Detection estimates cover the entire event.
+        {{ flightSubject(inspection) }} · Detection estimates cover the entire event.
       </p>
       <p v-else-if="active.system">
         Event totals for light and mass. Geometry, speed and sky conditions refer to the leader.
         Select a track in Breakup for component measurements.
       </p>
       <div class="tag">
-        <span :style="{ color: modelColors[active.model] }">{{ modelLabels[active.model] }}</span>
+        <span :style="{ color: modelColors[active.model] }">{{ flightSource(inspection) }}</span>
         <span v-if="inspection.panel === 'observation' || inspection.panel === 'flight'"
-          >{{ stamp(inspection.utcMs) }} UTC</span
+          >At cursor · {{ stamp(inspection.utcMs) }} UTC</span
         >
       </div>
       <div
@@ -197,7 +203,7 @@ function toggle(option: 'shell' | 'camo') {
             </dd>
           </template>
           <template v-if="relationship.geometry?.peakRegion">
-            <dt>Peak constellation</dt>
+            <dt>Constellation at emission peak</dt>
             <dd>{{ relationship.geometry.peakRegion }}</dd>
           </template>
         </dl>
@@ -253,16 +259,11 @@ function toggle(option: 'shell' | 'camo') {
           </dl>
         </template>
         <template v-if="assessment && visibility">
-          <div class="caption">Whole flight</div>
-          <dl class="ui-readings">
-            <dt>Detection if watching</dt>
-            <dd data-testid="detect">{{ visibility.chance }}</dd>
-            <dt>Reference field chance</dt>
-            <dd>{{ chanceLabel(assessment.referenceProbability) }}</dd>
-            <dt>Reference observer</dt>
-            <dd data-testid="reference">{{ visibility.reference }}</dd>
-          </dl>
-          <p>{{ visibility.description }}</p>
+          <p>
+            Smaller magnitudes mean brighter light. Geometric magnitude includes distance. Received
+            magnitude also accounts for atmosphere and obstructions.
+          </p>
+          <FlightDetection :visibility="visibility" :azimuth="optics.conditions.azimuthDeg" />
           <div class="pair" v-if="Number.isFinite(assessment.receivedMag)">
             <button
               :disabled="inspection.activeBlocked"
@@ -295,10 +296,10 @@ function toggle(option: 'shell' | 'camo') {
             <dd>{{ metric('height') }}</dd>
             <dt>Observer range</dt>
             <dd>{{ reading.rangeKm.toFixed(1) }} km</dd>
-            <dt>Absolute magnitude</dt>
+            <dt>Absolute magnitude at 100 km</dt>
             <dd class="accent">{{ mag(reading.absoluteMag) }}</dd>
             <template v-for="key in telemetry" :key="key">
-              <dt>{{ metrics[key][1] }}</dt>
+              <dt>{{ key === 'velocity' ? 'Air-relative speed' : metrics[key][1] }}</dt>
               <dd>{{ metric(key) }}</dd>
             </template>
           </dl>
@@ -312,15 +313,12 @@ function toggle(option: 'shell' | 'camo') {
       </template>
 
       <template v-else-if="inspection.panel === 'summary'">
-        <template v-if="visibility">
-          <dl class="ui-readings">
-            <dt>{{ visibility.summary }}</dt>
-            <dd data-testid="detect">{{ visibility.chance }}</dd>
-            <dt>Reference observer</dt>
-            <dd data-testid="reference">{{ visibility.reference }}</dd>
-          </dl>
-          <p>{{ visibility.description }}</p>
-        </template>
+        <FlightDetection
+          v-if="visibility"
+          :visibility="visibility"
+          :azimuth="optics.conditions.azimuthDeg"
+        />
+        <div class="caption">{{ flightSubject(inspection) }} · Summary</div>
         <p v-if="clipped" class="notice">
           Partial solution. Measurements cover the calculated interval only.
         </p>
@@ -339,9 +337,9 @@ function toggle(option: 'shell' | 'camo') {
           <dd>{{ metric('velocity', last) }}</dd>
           <dt>Final mass</dt>
           <dd>{{ metric('mass', last) }}</dd>
-          <dt>Peak magnitude</dt>
+          <dt>Peak absolute magnitude at 100 km</dt>
           <dd class="accent">{{ mag(active.peakMagnitude) }}</dd>
-          <dt>Peak power</dt>
+          <dt>Peak optical power</dt>
           <dd>{{ active.light.peak ? metric('power', active.sample(active.peakMs)) : '—' }}</dd>
           <dt>Optical energy</dt>
           <dd>{{ standalone(active.light.opticalJ, 'J') }}</dd>
@@ -372,7 +370,7 @@ function toggle(option: 'shell' | 'camo') {
             :disabled="inspection.activeBlocked"
             @click="emit('seek', active.peakMs)"
           >
-            Optical peak <span>{{ (active.light.peak.altitudeM / 1000).toFixed(2) }} km</span>
+            Emission peak <span>{{ (active.light.peak.altitudeM / 1000).toFixed(2) }} km</span>
           </button>
           <button
             v-if="active.maxTemperatureMs !== null"
@@ -434,7 +432,7 @@ function toggle(option: 'shell' | 'camo') {
         <dl class="ui-readings">
           <dt>Initial mass</dt>
           <dd>{{ standalone(first?.massMg ?? active.entry.massMg, 'mg', 3) }}</dd>
-          <dt>Initial velocity</dt>
+          <dt>Initial air-relative speed</dt>
           <dd>{{ (first?.speedKmS ?? active.entry.relativeKmS).toFixed(3) }} km/s</dd>
           <dt>Bulk density</dt>
           <dd>

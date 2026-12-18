@@ -28,6 +28,8 @@ export interface SkyReport {
   startMs: number
   candidates: ReportSighting[]
   brightest: ReportSighting | null
+  /** The query found luminous flights but none had an unobstructed path. */
+  obscured: boolean
   easiest: ReportSighting | null
   expected: number
   seen: number
@@ -54,7 +56,10 @@ export function summarize(startMs: number, peaks: readonly ReportSighting[]): Sk
     expected += peak.referenceProbability
     if (peak.seen) seen++
   }
-  return { startMs, candidates, brightest, easiest, expected, seen }
+  // Both queries supply only luminous peaks. Preserve the distinction
+  // between all paths blocked and no luminous flights before discarding them.
+  const obscured = peaks.length > 0 && !brightest
+  return { startMs, candidates, brightest, obscured, easiest, expected, seen }
 }
 
 export type Search = 'previous' | 'next' | 'sighting'

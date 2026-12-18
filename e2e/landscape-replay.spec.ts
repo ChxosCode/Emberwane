@@ -77,7 +77,7 @@ test('a paused study recomputes historical exposure and the visible train under 
   page: p,
 }) => {
   await enter(p)
-  await click(p, 'Jump to thermal peak', 'After flight', 'Study recovery', '+5s')
+  await click(p, 'Jump to thermal emission peak', 'After flight', 'Study recovery', '+5s')
   const dose = p.getByTestId('eye-dose'),
     target = p.getByTestId('eye-margin'),
     stars = p.getByTestId('eye-count')

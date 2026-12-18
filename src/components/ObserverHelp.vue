@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { magnitudeGuide } from '../observer/flightReadings'
+import { enhancementDetail } from '../observer/measurements'
 import { useShower } from '../observer/shower'
 import { computed, ref } from 'vue'
 import { useShortcuts } from '../observer/shortcuts'
@@ -56,9 +58,10 @@ const terms = [
     'A modeled particle crossing 120 km altitude. Some entries produce no detectable light.',
   ],
   [
-    'Magnitude',
-    'Brightness on a scale where smaller numbers mean brighter light. Received magnitude includes distance and atmospheric effects.',
+    'Emitted optical power',
+    'Light produced by the meteor at a given instant, in watts. Optical energy sums that power over time, in joules.',
   ],
+  ...magnitudeGuide,
   ['Extinction', 'Light lost along the path to the observer through the atmosphere.'],
   [
     'Detection probability',
@@ -111,14 +114,17 @@ defineExpose({ show })
             </p>
             <p>
               Times are relative to flight end. Back to flight keeps this study. Reset study starts
-              over at the meteor’s peak.
+              over at the meteor’s emission peak. The illustrative response compares a fixed gaze
+              with a selected target. Star recovery and the return to within 0.05 mag of baseline
+              measure different things.
             </p>
           </template>
           <template v-else-if="inspection.trainMode">
             <h3>Persistent train</h3>
             <p>
-              Try changing the wind, then drag the time graph to follow the vapor. Above 1× only the
-              selected meteor plays against the moving sky.
+              The graph shows relative light at the source. Received light also accounts for
+              distance, extinction and terrain. Try changing the synthetic wind, then drag the graph
+              to follow the vapor. Above 1× only the selected meteor plays against the moving sky.
             </p>
             <p>Back to flight keeps the train. End experiment discards its settings.</p>
           </template>
@@ -137,12 +143,20 @@ defineExpose({ show })
               }}
             </p>
             <p>
-              Choose a model to view the same instant. <strong>Peak</strong> seeks to that model’s
-              maximum light. Compare shows the other predictions. Drag the graph to pause and scrub.
+              Choose a model to keep the cursor time. <strong>Emission peak</strong> always jumps to
+              maximum emitted light, even on another chart. Compare shows the other predictions.
+              Drag the graph to pause and scrub.
             </p>
             <p>
-              Experiment changes this meteor only. Open Illumination for the 1 kg trial. After
-              flight opens Train and Recovery.
+              <strong>Overview → Observation</strong> separates readings at the cursor from
+              detection over the whole flight. Received peak finds maximum light at your site. Best
+              contrast accounts for the sky behind the meteor. The fixed field chance determines the
+              simulated result.
+            </p>
+            <p>
+              A trial changes only this inspection. The original sky and its sighting statistics
+              stay unchanged. Open Illumination for the 1 kg trial. After flight opens Train and
+              Recovery.
             </p>
             <p v-if="inspection.panel === 'experiment'">
               Try masses from 0.01 mg to 1 kg and bulk densities from 100 to 8,000 kg/m³. The mass
@@ -204,7 +218,7 @@ defineExpose({ show })
               <template v-else>Watch near the center of the opening view for a Geminid.</template>
               In <strong>{{ shower.name }} activity</strong>, choose <strong>Watch again</strong> to
               restore the framing and play at 1× from three seconds before the meteor.
-              <strong>Inspect</strong> pauses that featured meteor at its Empirical peak.
+              <strong>Inspect</strong> pauses that featured meteor at its Empirical emission peak.
               <strong>Rewind 10 seconds</strong> moves back from the current time and keeps your
               camera direction.
               <template v-if="!example || example === 'watch'">
@@ -219,8 +233,14 @@ defineExpose({ show })
               which can be a faint one just after a bright streak.
             </p>
             <p>
-              Local entries are crossings within 150 km. All sky counts detectable candidates. The
-              reference observer’s field is independent of your camera.
+              Local entries use crossing times at 120 km altitude within a 150 km radius. All sky
+              groups flights by emission peak. A candidate has some chance of detection if you watch
+              the right part of its path.
+            </p>
+            <p>
+              Expected detections sum the chances in the fixed reference field. Simulated detections
+              count what one observer reports. The simulation seed determines the meteors. The
+              observer seed determines the detection draws. Moving the camera changes neither.
             </p>
             <p>
               Collapse {{ shower.name }} to hide its controls. The layer switches turn flights and
@@ -455,7 +475,7 @@ defineExpose({ show })
                 <dd>J / L</dd>
                 <dt>Step 10 ms or 10 s</dt>
                 <dd>Alt or Shift + J / L</dd>
-                <dt>Center gaze / flight peak</dt>
+                <dt>Center gaze / emission peak</dt>
                 <dd>R / P</dd>
               </template>
               <template v-else-if="inspection.trainMode">
@@ -467,7 +487,7 @@ defineExpose({ show })
                 <dd>J / L</dd>
                 <dt>Step 1 s or 1 min</dt>
                 <dd>Alt or Shift + J / L</dd>
-                <dt>Fit train / flight peak</dt>
+                <dt>Fit train / emission peak</dt>
                 <dd>R / P</dd>
               </template>
               <template v-else-if="inspection.inspecting">
@@ -475,7 +495,7 @@ defineExpose({ show })
                 <dd>1 / 2 / 3 / 4</dd>
                 <dt>Zoom a focused Flight graph</dt>
                 <dd>+ / −</dd>
-                <dt>Compare / Jump to peak</dt>
+                <dt>Compare / Jump to emission peak</dt>
                 <dd>C / P</dd>
                 <dt>Step {{ inspection.flightStep }} ms</dt>
                 <dd>J / L</dd>
@@ -550,8 +570,8 @@ defineExpose({ show })
             porous.
           </p>
           <p>
-            Enhanced boosts displayed light 40×. Measurements and detection statistics stay
-            unchanged. Observer recovery is an illustrative estimate for a single event.
+            <strong>Enhanced</strong> · {{ enhancementDetail }} Clipping and display-white readings
+            can change. Observer recovery is an illustrative estimate for one event.
           </p>
           <dl class="terms">
             <template v-for="[name, definition] in terms" :key="name"

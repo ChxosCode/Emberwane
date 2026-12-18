@@ -17,7 +17,7 @@ async function open(page: Page) {
   await run('Restart observation')
   const panel = button(page, 'Geminids activity')
   if ((await panel.getAttribute('aria-expanded')) === 'false') await run('Geminids activity')
-  await run('Inspect flight', 'Jump to thermal peak')
+  await run('Inspect flight', 'Jump to thermal emission peak')
   return run
 }
 
@@ -90,7 +90,7 @@ test('a failed replacement cannot be selected or replayed as the new trial', asy
   await edit('321')
   await expect(button(page, 'Retry')).toBeVisible()
   await expect(button(page, 'Loop experiment')).toBeDisabled()
-  await expect(button(page, 'Jump to experiment peak')).toBeDisabled()
+  await expect(button(page, 'Jump to experiment emission peak')).toBeDisabled()
   await expect(page.locator('g[data-curve]')).toHaveCount(3)
   await run('Restore previous settings')
   await expect(mass).toHaveValue('100')

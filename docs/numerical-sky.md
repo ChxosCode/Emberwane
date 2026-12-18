@@ -2,7 +2,7 @@
 
 ## Find your first meteor
 
-Watch near the center for the first seven seconds. After the streak fades, **Watch again** restores the camera and starts playback at 1× three seconds before light begins. **Inspect** pauses the featured Geminid at its Empirical peak. Both actions remain in the shower panel if you miss the prompt. **Rewind 10 seconds** is a relative step that keeps your current direction.
+Watch near the center for the first seven seconds. After the streak fades, **Watch again** restores the camera and starts playback at 1× three seconds before light begins. **Inspect** pauses the featured Geminid at its Empirical emission peak. Both actions remain in the shower panel if you miss the prompt. **Rewind 10 seconds** is a relative step that keeps your current direction.
 
 **Explore → Watch Geminids** starts the Chicago sky at 08:01:20 UTC on December 14, 2026. Face north for the next few seconds. The meteor comes from the same seeded population as a custom observation. **Explore → Inspect a Geminid** opens the same particle using Thermal, while **Explore a fireball** replaces its mass with a hypothetical 1 kg. **Follow a persistent train** models atmospheric emission after erosion. Choose **Leave example** to restore your earlier view.
 
@@ -15,11 +15,17 @@ Open **Observation settings** with the telescope, **Explore → Custom observati
 
 **Restart observation** returns to the configured UTC at 1× even if the fields are unchanged. It preserves zoom and play or pause, and clears featured replay. During an example, **Start custom observation** uses the visible settings and ends the visit. From the direct demo, choose **Start observation**. Cancel a saved-work warning to continue editing, or close settings to return to the previous sky.
 
-From **Geminids → Local entries**, **Find a meteor** searches the current minute and up to ten adjacent minutes for the next all-sky sighting by the simulated reference observer. The search starts from the current simulation time, including when the camera faces another direction. It opens the selected flight paused at the reference instant. **Cancel search** stops the search. **Last meteor** recalls the most recent qualifying event in your view, which may be a faint neighbor of the one you noticed.
+From **Geminids → Local entries**, **Find a meteor** searches the current minute and up to ten adjacent minutes for the next all-sky sighting by the simulated reference observer. The search starts from the current simulation time, including when the camera faces another direction. It opens the selected flight paused at best contrast in the reference field. **Cancel search** stops the search. **Last meteor** recalls the most recent qualifying event in your view, which may be a faint neighbor of the one you noticed.
+
+In the opening minute, **08:01:20–08:02:20 UTC**, Open Prairie and the original Empirical settings give 24 local atmospheric entries and 73 all-sky candidates. Distant flights count in **All sky** even when they entered outside the local region. The north-facing **Fixed reference field** shows 1.42 **Expected detections** and one **Simulated detection**. These figures describe the same minute from different perspectives.
+
+- Expected detections add the probabilities of noticing each flight within the fixed field. The observer watches 50° above the horizon with a field radius of 52.5°. Turning or zooming the camera leaves that field unchanged.
+- Gold diamonds identify individual detections for one simulated observer. Change the **Observer seed** under **Sky conditions** to repeat the observation with a different set of detection draws. Changing the **Simulation seed** generates a different population of meteors.
+- For comparison, **Use Chicago preset** starts at **08:00 UTC**. With the same Empirical settings its first minute has 63 candidates, 1.28 expected detections and zero simulated detections. **Brightest received** finds a +1.73 mag meteor outside the reference field.
 
 ## Comparing the same shower
 
-Pause playback, press **M**, select **Geminids** and choose **Use Chicago preset**. Enable **Show Geminid flights**, select a **Sky model** and choose **Restart observation**. Changing the model in the Geminids panel preserves the exact UTC while paused, along with pointing, field of view, incoming particles and observing conditions. The initial model is Empirical.
+Pause playback, press **M**, select **Geminids** and choose **Use Chicago preset**. Enable **Show Geminid flights**, select a **Sky model** and choose **Restart observation**. Changing the model in the Geminids panel preserves the exact UTC while paused, along with pointing, field of view, incoming particles and observing conditions. The initial model is Empirical, calibrated against observations. Classical and Thermal are experimental numerical comparisons.
 
 | Sky model                    | Flight behavior                                                                |
 | ---------------------------- | ------------------------------------------------------------------------------ |
@@ -32,8 +38,8 @@ The numerical models use a single shrinking body with the [selected material](ma
 ### Reproduce a bright event
 
 1. Use **Thermal** with **3D reference** at Chicago on December 14, 2026, starting at **08:00:00 UTC**, seed **837294**, minimum mass **0.2 mg** and default observing conditions. On phones, tap **Geminids**.
-2. Choose **All sky**. With Open Prairie the terrain-masked first minute has 61 candidates, 1.36 expected reference reports and zero seen. Select **Sighting**. The simulator searches into the second minute and opens a familiar 110.73 mg entry at 08:01:27.715 UTC, the best contrast in the reference field. The first report and adjacent-minute search can each take several seconds.
-3. Turn on **Compare** and select Thermal's **Peak**. At 08:01:27.711 UTC it emits about 1,480 W at 79.32 km, while Classical emits about 609 W and the Empirical head has already ended. Select **Enhanced** for a brighter image. Switch individual models at fixed UTC. The **Sky** label or colored dot identifies the original observation model. Changed thermal conventions and experiments apply only to the selected flight.
+2. Choose **All sky**. With Open Prairie the terrain-masked first minute has 61 candidates, 1.36 expected detections and zero simulated detections. Select **Sighting**. The simulator searches into the second minute and opens a familiar 110.73 mg entry at 08:01:27.715 UTC, the best contrast in the reference field. The first report and adjacent-minute search can each take several seconds.
+3. Turn on **Compare** and select Thermal’s **Emission peak**. At 08:01:27.711 UTC it emits about 1,480 W at 79.32 km, while Classical emits about 609 W and the Empirical head has already ended. Select **Enhanced** for 40× display gain. Physical readings and detection estimates stay unchanged. Switch individual models at fixed UTC. The **Sky** label identifies the original observation model. Changed thermal conventions and experiments apply only to the selected flight.
 4. **Continue from here** keeps the inspected UTC and direction, restores observation zoom and pauses under the original sky model. Press **I** to inspect the recovered head. **Back to observation** restores the parked observation including its clock and play state. For a quicker route straight to this particle, start at **08:01:26** and choose **Local entries → Inspect flight**.
 
 ### Timing and readiness
@@ -46,9 +52,11 @@ Switching [landscapes](landscapes.md) retires visibility reports and cancels act
 
 ## Two clocks for the same particle
 
-**Local entries** uses 120 km crossing times within 150 km of the site. Its **Brightest geometric peak** button compares geometric intensities at intrinsic peak. **All sky** assigns each particle to the half-open minute containing the selected model's intrinsic peak. Minute boundaries are relative to the Sky Map start. A crossing at 08:00:59.111 in the Chicago example peaks at 08:00:59.889 with Empirical and 08:01:00.026 with Thermal. Its ID is unchanged. The report sorts by peak and entry ID, then scores each complete flight with the [reference observer](sightings.md), including portions outside that minute.
+**Local entries** groups particles by when they cross 120 km altitude, within 150 km of the point directly above your site at that altitude. Taller ticks indicate more mass. **Brightest geometric peak** compares brightness at each local flight’s emission peak, including observer distance and excluding atmospheric extinction. Sky brightness and field direction do not affect entry counts.
 
-All-sky **Brightest received** seeks maximum received light. **Most detectable** and candidate ticks seek maximum contrast. **Sighting** seeks the best contrast in the reference field for the next positive observer draw. Changing the sky model preserves the random draw for each physical entry. Navigation remains anchored to the original sky peak while inspecting an alternate prediction. A manual time jump, a change in search inputs or folding the Geminids panel cancels a pending search. The × folds the panel without disabling flights or entry markers. Reopen it with **Geminids**.
+**All sky** assigns each particle to the half-open minute containing the selected sky model’s emission peak. Minute boundaries are relative to the Sky Map start. A crossing at 08:00:59.111 in the Chicago example peaks at 08:00:59.889 with Empirical and 08:01:00.026 with Thermal. Its ID is unchanged. The report sorts by peak and entry ID, then scores each complete flight with the [reference observer](sightings.md), including portions outside that minute.
+
+Each all-sky candidate has a nonzero detection probability somewhere along its path. Ticks mark emission peaks. The height and picker percentage represent the chance of noticing the flight when watching its best path. Selecting a tick, choosing a candidate or using **Most detectable** opens the flight at best contrast. **Brightest received** seeks maximum light reaching the site. This can work even when all received light is below the modeled detection threshold. **Sighting** seeks the best contrast in the reference field for the next positive observer draw. Changing the sky model preserves the random draw for each physical entry. Navigation remains anchored to the original sky peak while inspecting an alternate prediction. A manual time jump, a change in search inputs or folding the Geminids panel cancels a pending search. The × folds the panel without disabling flights or entry markers. Reopen it with **Geminids**.
 
 ## Execution and memory
 

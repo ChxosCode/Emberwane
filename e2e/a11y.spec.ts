@@ -38,7 +38,7 @@ test('Help samples on demand while playback continues and single-key shortcuts a
   await expect(page.getByTestId('azimuth')).toHaveText('005°')
   await button(page, 'Explore').click()
   await button(page, 'Inspect a Geminid').click()
-  await expect(button(page, 'Jump to thermal peak')).toBeEnabled()
+  await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Flight inspection', exact: true })).toBeFocused()
   await expect(button(page, 'Emission')).not.toHaveAttribute('aria-keyshortcuts')

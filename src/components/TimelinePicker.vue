@@ -17,6 +17,11 @@ const choice = computed(() => choices.find((item) => item.id === selectedId.valu
     <select
       class="ui-field"
       :aria-label="kind === 'entry' ? 'Local entry by UTC' : 'Candidate by best contrast UTC'"
+      :aria-description="
+        kind === 'entry'
+          ? 'Times are atmospheric crossings. Each value is the entry mass.'
+          : 'Times are best contrast. Path chance assumes you watch the best part of the trajectory. Seen indicates a detection in the fixed reference field.'
+      "
       :value="choice?.id ?? ''"
       @change="selectedId = ($event.target as HTMLSelectElement).value"
     >

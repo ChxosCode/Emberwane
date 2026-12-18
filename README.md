@@ -165,7 +165,7 @@ Press **M**, choose **Use Chicago preset**, enable **Show Geminid flights** and 
 
 - **Empirical** is the default calibrated light profile. **Classical** uses effective mass loss. **Thermal** calculates heating and evaporation with optional fragmentation. Both are experimental. Both calculate deceleration and luminosity.
 - Watch at **1×** or slower for fully simulated numerical flights. Faster speeds navigate through time with the meteor layer suspended. Pause or slow down to calculate the sky there. Playback holds UTC when the required interval is unavailable.
-- Select **All sky** and wait for the chosen model's report, then **Sighting**. With the default seed and Thermal, the first Chicago reference sighting opens at 08:01:27.715 UTC. Select **Peak** beside Thermal to jump to 08:01:27.711. The Sky label marks the model in use outside inspection.
+- Select **All sky** and wait for the chosen model's report, then **Sighting**. With the default seed and Thermal, the first Chicago reference sighting opens at 08:01:27.715 UTC. Select **Emission peak** beside Thermal to jump to 08:01:27.711. The Sky label marks the model in use outside inspection.
 
 See [numerical sky operation and performance](docs/numerical-sky.md), [trajectory discovery](docs/numerical-region.md), [motion storage](docs/numerical-motion.md) and [paired population comparisons](docs/population.md).
 
@@ -219,7 +219,7 @@ See the [train guide](docs/trains.md), [physics](docs/train-physics.md), [render
 ### Try differential ablation
 
 1. Pause playback, press **M**, choose **Use Chicago preset**, set **Start time (UTC)** to **08:01:26** and enable **Show Geminid flights**. Choose **Thermal**, **3D reference** and leave breakup disabled.
-2. Choose **Restart observation**, then **Local entries → Inspect flight**. On a phone, expand **Geminids** first. For a breakup comparison, choose **Experiment → Breakup → Try 8 fragments at +1.15 s → Inspect trial peak**.
+2. Choose **Restart observation**, then **Local entries → Inspect flight**. On a phone, expand **Geminids** first. For a breakup comparison, choose **Experiment → Breakup → Try 8 fragments at +1.15 s → Inspect trial emission peak**.
 3. Choose **Fraction remaining** in the flight graph. Press **E** and open **Composition**. Compare **Uniform** with **Na 4×** on the CI chondrite analogue. Watch the sodium curve fall earlier at the same UTC. Try **Loop flight** while editing the abundances or release preferences.
 4. Open **Evolution**. Switch **Time to 50%** between **Vapor** and **Line light**. Click a metal to jump to its half time. In the timed split, select **Fragments × 8** and **Mass balance** to see how much sodium each piece inherited.
 
@@ -238,7 +238,7 @@ The model uses relative emission measurements. The 50% line share and optional s
 
 1. Pause playback, press **M**, choose **Use Chicago preset**, set the UTC start to **08:01:26** and enable **Show Geminid flights**. Choose **Thermal**, **3D reference**, and leave **Breakup** disabled.
 2. Choose **Restart observation**, then **Local entries → Inspect flight**. On a phone, first expand **Geminids**.
-3. Choose **Experiment → Breakup → Try 8 fragments at +1.15 s → Inspect trial peak**. Enable **Compare** to see the 2,915 W experimental maximum alongside the 1,480 W intact maximum. Select a release in **History**, inspect a group or loop the trial.
+3. Choose **Experiment → Breakup → Try 8 fragments at +1.15 s → Inspect trial emission peak**. Enable **Compare** to see the 2,915 W experimental maximum alongside the 1,480 W intact maximum. Select a release in **History**, inspect a group or loop the trial.
 4. For a population experiment, return to the observation and choose **Mixed structures** in the Geminids panel. Other experimental modes apply one rule to every meteor. One incoming meteoroid still counts as a single event, including all its luminous descendants.
 
 See the [fragmentation guide](docs/fragmentation.md), [physics and conservation](docs/fragmentation-physics.md), [trajectory and light sampling](docs/fragmentation-solutions.md), [observation model](docs/fragmentation-observer.md) and [measured comparison](docs/fragmentation-validation.md). All earlier examples assume **Breakup → Disabled**.
@@ -260,7 +260,7 @@ The remaining examples assume **3D reference** for numerical comparisons.
 
 1. Pause, press **M**, choose **Use Chicago preset**, enable **Show Geminid flights** and select **Empirical**. Choose **Restart observation**. On phones, expand **Geminids**.
 2. Choose **All sky** and then **Sighting**. With the original seeds this opens a 110.73 mg Geminid at 08:01:27.462 UTC. Switching flight models in this workspace changes only the selected particle.
-3. Enable **Compare** and click **Thermal** to compare at the same UTC, then its **Peak** button to jump 249 ms later. Switch the graph from emitted light to remaining mass, temperature or distance lag. Drag the graph to pause and scrub, use the wheel or pinch to zoom, and select **Full flight** to see all solutions together.
+3. Enable **Compare** and click **Thermal** to compare at the same UTC, then its **Emission peak** button to jump 249 ms later. Switch the graph from emitted light to remaining mass, temperature or distance lag. Drag the graph to pause and scrub, use the wheel or pinch to zoom, and select **Full flight** to see all solutions together.
 4. Choose **Experiment → Physical** to vary mass (0.01 mg to 1 kg), bulk density (100 to 8,000 kg/m³), air-relative speed at entry, heat of ablation or luminous efficiency. **Reset breakup** in the Breakup panel restores the original breakup rule while preserving those edits. **Reset entire experiment** restores this meteor’s original physical and visual settings, including both appearance slots, Train and Recovery. **Back to observation** restores the original observation. **Continue from here** leaves you paused at the inspected time and direction.
 5. During ordinary Sky Map playback, click a passing meteor or press **I** to inspect the last one sampled in your view. Press **I** again to return.
 
@@ -274,6 +274,15 @@ Restoration tries the latest valid settings once, including any pending or faile
 
 See the [inspection guide](docs/inspection.md), [trajectory sampling and performance](docs/solutions.md) and [selected-flight exposure](docs/observer-solutions.md). The timeline and expected counts use the active sky model, independent of inspector comparisons.
 
+### Read the scientific measurements
+
+- **Local entries** groups atmospheric crossings by the time they pass 120 km altitude within the local 150 km radius. **All sky** uses each flight’s emission peak to assign its minute. The two lists cover different regions and can place the same meteor in different minutes.
+- **Watching best path** estimates detection if you watch the most detectable part of the path. **Reference field** uses a simulated observer looking in a fixed direction. Its probability goes with the simulated result. The camera controls your view. The simulation seed selects the meteors and the observer seed selects the detection draws.
+- **Overview → Observation** shows both probabilities for the whole flight, even with a fragment selected. The compact readout pairs the reference field probability with its result. For example, choose **Explore → Inspect a Perseid**, jump to the Thermal emission peak and change **Observing conditions → Field azimuth** from south to north. The field chance falls from 100% to 1.81% and the result changes to Missed. Watching the best path still gives 100%.
+- **Emission peak** jumps to maximum emitted optical power. **Received peak** finds maximum brightness reaching the site after distance and atmospheric loss. **Best contrast** considers the sky behind the meteor. Lower magnitude is brighter. On the Classical Perseid these instants are 08:18:22.357, 08:18:22.364 and 08:18:22.363 UTC respectively.
+- **Compare** uses the selected measurement at the cursor. When graphing illumination, a surface or elements, the comparison cards show **Emitted power at cursor**. The sky continues to use its own model and settings. An edited trial leaves the original sky and sighting statistics unchanged.
+- **Train** charts relative light at the source. Data shows the portion received at your site. **Recovery** is an illustrative study with a separate fixed gaze for each simulated observer. Its hypothetical meteor comparison uses a fully adapted baseline, even when the selected observer begins with a sensitivity loss. Use **Help → Current view** for a snapshot of the applied settings.
+
 ### Compare the same meteor under different skies
 
 These examples use the default Empirical sky model.
@@ -281,7 +290,7 @@ These examples use the default Empirical sky model.
 1. Pause, press **M**, choose **Use Chicago preset**, check **Show Geminid flights**, then select **Restart observation**. In **Geminids**, choose **All sky**. This tab includes flights from beyond the local 150 km entry sample.
 2. Select **Brightest received**. In the first minute, a meteor reaches its brightest received light near **08:00:51.964 UTC** at an altitude of 15.6°. Its geometric magnitude is +1.00. With the default atmosphere, roughly 51% of the light reaches the observer, giving +1.73.
 3. Open **Observing conditions** with the sliders button. Change **Environment** from Dark rural to Urban. The sky brightens and detection probability falls. The received magnitude stays the same. Now change **Clarity** to Hazy. The meteor dims to about +2.64. Use **Reset** to restore the original conditions. The simulation seed, flight and playhead are unchanged.
-4. Choose **Back to observation** to restore the observation. The bar heights show detection probability if watching each meteor's part of the sky. **Expected** and **seen** apply to the indicated reference field only. Gold ticks mark sightings for one reproducible observer. **Sighting** jumps to the next such event, near 08:01:27 UTC with default settings. **Most detectable** selects the maximum probability in the current minute. The arrows and **Next candidate** step between possible detections. Each search checks the current minute and up to ten adjacent minutes. Pause or use 60× or slower for the live report.
+4. Choose **Back to observation** to restore the observation. The bar heights show detection probability if watching each meteor's part of the sky. **Expected detections** and **Simulated detections** apply to the indicated reference field only. Gold ticks mark sightings for one reproducible observer. **Sighting** jumps to the next such event, near 08:01:27 UTC with default settings. **Most detectable** selects the maximum probability in the current minute. The arrows and **Next candidate** step between possible detections. Each search checks the current minute and up to ten adjacent minutes. Pause or use 60× or slower for the live report.
 5. To compare moonlight, set the date to **December 14, 2024** at 08:00 UTC. In **Sky conditions**, select the altitude next to Moonlight to center the Moon. Toggle Moonlight to compare the same scene. The Sun has equivalent controls. Turning sunlight off forces night. Overrides stay active until reset during this session.
 
 On phones, expand **Geminids** to use the timeline. Use the sliders button while inspecting a flight to adjust conditions. Both panels scroll. The default sky is hypothetical even when the site is a real city. Brightness and transparency are manually configurable and independent of geography. A manual stellar limit or a different observer seed changes the statistics only.
@@ -291,7 +300,7 @@ Read about [atmospheric optics](docs/optics.md), [reference observer calibration
 ### Watch and replay a local flight
 
 1. Pause, press **M**, select **Use Chicago preset**, enable **Show Geminid flights**, then click **Restart observation**. On phones, expand **Geminids**.
-2. Select **Brightest geometric peak** to center the brightest modeled peak in the local minute. Toggle **Enhanced** with the sun button to apply or remove a 40× display boost. The measured values are unchanged.
+2. Select **Brightest geometric peak** to center the brightest modeled peak in the local minute. Toggle **Enhanced** with the sun button to apply or remove a 40× display boost. Physical measurements and detection stay unchanged. Clipping and percent of display white can change.
 3. Click **Replay** or **Loop**. Toggle **Follow** to track the head, or drag the light curve to scrub from entry through the fading wake. Use the milestone buttons and the 1, 10 or 100 ms steps for fine timing.
 4. **Overview → Entry details** shows the original particle. **Back to observation** restores the previous time, speed, view and settings. Toggle luminous flights with **V**, entry markers with **G** and projected flight paths with **T**.
 

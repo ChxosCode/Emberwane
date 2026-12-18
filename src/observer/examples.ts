@@ -142,13 +142,13 @@ export const examples = {
     ...thermal,
     action: 'inspect',
     label: 'Inspect a Geminid',
-    description: 'Compare models at the opening Geminid’s Thermal peak.',
+    description: 'Compare models at the opening Geminid’s Thermal emission peak.',
   },
   inspectPerseid: {
     ...pegasus,
     action: 'inspect',
     label: 'Inspect a Perseid',
-    description: 'Study the featured Perseid at its Empirical peak.',
+    description: 'Study the featured Perseid at its Empirical emission peak.',
   },
   fireball: {
     ...thermal,

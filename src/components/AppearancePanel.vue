@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { enhancementDetail } from '../observer/measurements'
 import { useFeedback, useProtection } from '../observer/workProtection'
 
 import { useShortcutTitle } from '../observer/shortcuts'
@@ -224,13 +225,17 @@ function resetWithFeedback() {
       </button>
       <button
         aria-label="Enhanced"
-        title="40× display boost only. Measurements stay unchanged."
+        :title="enhancementDetail"
+        :aria-description="enhancementDetail"
         :aria-pressed="ui.enhanced"
         @click="ui.enhanced = !ui.enhanced"
       >
-        <Sun :size="14" />Enhanced
+        <Sun :size="14" />{{ ui.enhanced ? 'Enhanced · 40×' : 'Enhanced' }}
       </button>
     </div>
+    <p v-if="ui.enhanced">
+      {{ enhancementDetail }} Clipping and percent of display white reflect this gain.
+    </p>
     <div v-if="tab !== 'illumination'" class="row field">
       <label for="inspect-fov"
         ><span>Field of view</span>
@@ -573,11 +578,11 @@ function resetWithFeedback() {
         <Copy :size="13" />{{ 'To ' + other }}
       </button>
       <button
-        aria-label="Inspect appearance peak"
+        aria-label="Inspect emission peak"
         :disabled="ui.activeBlocked || !ui.subject?.light.peak"
         @click="emit('peak')"
       >
-        Peak
+        Emission peak
       </button>
       <button v-if="playing" aria-label="Pause preview" @click="emit('pause')">
         <Pause :size="13" />Pause

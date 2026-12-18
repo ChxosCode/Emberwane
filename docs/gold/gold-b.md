@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**B.1 through B.3 complete.** Discuss B.4 scientific clarity before implementation.
+**B.1 through B.3 complete.** B.4 scientific clarity is in progress.
 
 Help a visitor witness a meteor, replay it, inspect its flight and return to a familiar sky. Start with first use and work protection. The browser review identified risks. Newcomer testing is still outstanding.
 
@@ -157,11 +157,20 @@ Gold C retains physical device and assistive technology checks, human motion rev
 
 ## B.4 Scientific clarity
 
-**High priority for ambiguous measurements.** Preserve meaning when compact readouts lose their qualifiers.
+**In progress · December 17, 2026.** Keep each reading tied to the event, observer, model and instant that produced it. Preserve the scientific solvers, catalog, camera controls and deterministic replay.
 
-- Distinguish atmospheric entries, visible candidates, expected counts and simulated reference sightings. Explain whose gaze determines detection.
-- Separate physical quantities from apparent measurements, geometric peaks from received brightness, and original flights from experimental replacements.
-- Distinguish Empirical from experimental numerical models. Identify pending changes and illustrative recovery estimates. Explain that **Enhanced** boosts displayed light 40× while measurements remain unchanged.
+| Area         | Interpretation                                                                                                                                                                                                                                                   |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Activity     | [Local entries and all-sky reports](../numerical-sky.md) use different regions and clocks. Expected detections sum the probabilities for one fixed field. Simulated detections use the seeded observer.                                                          |
+| Flight       | [At-cursor readings](../inspection.md) can follow a component. Detection always uses the whole flight. Compact displays pair the reference field probability with the outcome, with both probabilities available in Observation.                                 |
+| Models       | Distinguish the sky model, selected comparison, modified trial and last applied result. Preserve units within a comparison. Source power is the common quantity alongside illumination, surface and elemental graphs.                                            |
+| Display      | Enhanced applies 40× gain. Physical values and detection remain unchanged. Display diagnostics can report clipping.                                                                                                                                              |
+| After flight | [Train](../trains.md) separates relative source and received light. [Recovery](../recovery.md) separates instantaneous illuminance, accumulated exposure, target visibility and adaptation at a fixed gaze. A blocked search ends with an unknown crossing time. |
+
+- [ ] Verify the two Chicago minutes and the north/south reference field comparison with the same Perseid.
+- [ ] Verify distinct peak times, model metadata, changed quantities, fragmentation, unapplied edits and enhancement.
+- [ ] Verify compact layouts, accessible readouts, relative train channels and Recovery baselines and search outcomes.
+- [ ] Qualify the root candidate, Pages artifact and unchanged deployment. Preserve both tags.
 
 ## B.5 Help, feedback and documentation
 

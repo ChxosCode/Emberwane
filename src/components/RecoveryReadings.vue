@@ -20,14 +20,14 @@ const hist = computed(() => s.history!)
       <dd>{{ eyeValue(v.fastMag) }}</dd>
       <dt class="slow">Slow</dt>
       <dd>{{ eyeValue(v.slowMag) }}</dd>
-      <dt>Peak loss</dt>
+      <dt>Peak sensitivity loss</dt>
       <dd>{{ eyeValue(hist.peakDeficitMag, 4) }}</dd>
       <dt>Within 0.05 mag</dt>
       <dd data-testid="eye-recovered">
         {{ hist.recoveredMs === null ? 'Throughout' : ageLabel(hist.recoveredMs - hist.endMs) }}
       </dd>
     </dl>
-    <div class="label study-label">Gaze limit · mag</div>
+    <div class="label study-label">Stellar limit at gaze · mag</div>
     <dl class="ui-readings">
       <dt>Baseline</dt>
       <dd>{{ signed(v.baselineLimitMag) }}</dd>

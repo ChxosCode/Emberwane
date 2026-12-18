@@ -7,7 +7,7 @@
 From the opening sky, pause playback and open **Observation settings**. Choose **Perseids → Use Chicago preset**. Check **Show Perseid flights**, the original seed 837294, Empirical model, 0.022 mg minimum and Open Prairie. Choose **Restart observation**. The [guided Pegasus observation](observing.md) starts later. The [development fixture](../../e2e/fixtures/shower.ts) continues to load the 08:00 benchmark directly.
 
 1. Open **Perseids**. The sky is paused over Chicago on August 13, 2026 at 08:00 UTC, with seed 837294 and a minimum of 0.022 mg. The local minute has 21 crossings.
-2. Choose **Inspect flight**. The first particle enters at 08:00:02.184 UTC with 0.047822 mg of material. Select each model's **Peak**. Selecting the model itself keeps the absolute time fixed.
+2. Choose **Inspect flight**. The first particle enters at 08:00:02.184 UTC with 0.047822 mg of material. Select each model's **Emission peak**. Selecting the model itself keeps the absolute time fixed.
 3. In **Experiment → Physical**, try a mass of 0.01 mg and a density of 100 kg/m³. The trial retains the original trajectory direction, time and entry identity. **Restore last experiment** recalculates the edited flight after a return to observation.
 4. On Thermal, open **Emission → Composition**. The initial line contribution is zero. To compare colors, use **Spectrum → Material composition** and raise **Line limit**. The comparison yields originate in the existing Geminid study. PER has no calibrated elemental spectrum.
 5. Use **Illumination** for the 1 kg trial, then **After flight** for Train and Recovery. These comparisons use the selected physical solution and their own assumptions about the trail, environment and observer.

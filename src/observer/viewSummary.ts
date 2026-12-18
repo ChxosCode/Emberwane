@@ -2,6 +2,8 @@ import type { SkySnapshot } from '../astronomy/observation'
 import { elapsedTime } from './playback'
 import { wrap, type View } from './view'
 import type { FlightInspection } from './useFlightInspection'
+import { fieldDirection } from './activityReadings'
+import { flightSource, flightSubject } from './flightReadings'
 import type { Recovery } from './useRecovery'
 
 export type ViewSummary = readonly (readonly [label: string, value: string])[]
@@ -14,6 +16,7 @@ interface ObserverState {
   speed: number
   elapsed: number
   entriesEnabled: boolean
+  referenceAzimuth: number
   inspection: Pick<
     FlightInspection,
     | 'inspecting'
@@ -26,9 +29,14 @@ interface ObserverState {
     | 'trainMode'
     | 'recoveryMode'
     | 'trialStatus'
+    | 'enhanced'
+    | 'active'
+    | 'selectedBranch'
+    | 'appliedThermal'
+    | 'thermalPreview'
   >
   endMs: number | null
-  recovery: Pick<Recovery, 'slot' | 'target'>
+  recovery: Pick<Recovery, 'slot' | 'target' | 'configured' | 'history'>
 }
 
 /** Take an explicit snapshot for Help. No animation-loop subscriptions or new samples. */
@@ -40,6 +48,7 @@ export function describeView({
   speed,
   elapsed,
   entriesEnabled,
+  referenceAzimuth,
   inspection: ui,
   endMs,
   recovery,
@@ -65,11 +74,22 @@ export function describeView({
       [sky.shower.name, layers.length ? layers.join(', ') : 'Layers off'],
     )
     if (landscapeName) rows.push(['Landscape', landscapeName + ' · illustrative'])
-    if (ui.flightsEnabled) rows.push(['Sky model', name(ui.skyModel)])
+    if (ui.flightsEnabled || ui.inspecting) {
+      rows.push(
+        ['Sky model', name(ui.skyModel)],
+        ['Reference field', fieldDirection(referenceAzimuth)],
+        [
+          'Meteor display',
+          ui.enhanced ? 'Enhanced · 40× display gain' : 'Natural · 1× display gain',
+        ],
+      )
+    }
     if (ui.selected) rows.push(['Entry', ui.selected.id])
     if (ui.inspecting) {
       rows.push(
         ['Flight model', name(ui.current)],
+        ['Applied result', flightSource(ui)],
+        ['Measurement scope', ui.trainMode || ui.recoveryMode ? 'Entire event' : flightSubject(ui)],
         ['Experiment calculation', name(ui.trialStatus)],
       )
       if (endMs !== null && (ui.trainMode || ui.recoveryMode)) {
@@ -81,6 +101,16 @@ export function describeView({
       }
       if (ui.recoveryMode) {
         const { hip, magnitude } = recovery.target
+        if (recovery.history) {
+          const { mode, gaze } = recovery.configured
+          rows.push(
+            ['Applied response', name(mode) + ' · illustrative'],
+            [
+              'Recovery gaze',
+              degrees(gaze.azimuthDeg) + ' AZ · ' + degrees(gaze.altitudeDeg) + ' ALT · fixed',
+            ],
+          )
+        }
         rows.push(
           ['Observer', recovery.slot],
           ['Target', hip === null ? 'Test star, ' + magnitude + ' mag' : 'HIP ' + hip],

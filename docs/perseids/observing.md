@@ -1,8 +1,8 @@
 # Watch and inspect the Perseids
 
-Open **Explore → Watch Perseids**. Leave the camera pointed high in the south. A bright streak crosses Pegasus about seven seconds into this simulated August night. Choose **Watch again** to restore the southward framing and play at 1× from three seconds before the streak. **Inspect** pauses this Perseid at its Empirical peak. Both actions remain in **Perseids** after the short prompt disappears. **Rewind 10 seconds** or **J** keeps your direction. **H** hides or restores the controls.
+Open **Explore → Watch Perseids**. Leave the camera pointed high in the south. A bright streak crosses Pegasus about seven seconds into this simulated August night. Choose **Watch again** to restore the southward framing and play at 1× from three seconds before the streak. **Inspect** pauses this Perseid at its Empirical emission peak. Both actions remain in **Perseids** after the short prompt disappears. **Rewind 10 seconds** or **J** keeps your direction. **H** hides or restores the controls.
 
-**Explore → Inspect a Perseid** opens the same meteor paused at the Empirical maximum. Choose **Compare** to see the models together. Selecting a model keeps the current instant. Its **Peak** button moves the clock to that model's predicted maximum.
+**Explore → Inspect a Perseid** opens the same meteor paused at the Empirical maximum. Choose **Compare** to see the models together. Selecting a model keeps the current instant. Its **Emission peak** button moves the clock to the maximum emitted optical power for that model, regardless of graph selection.
 
 ## The Pegasus event
 
@@ -20,15 +20,19 @@ Open **Explore → Watch Perseids**. Leave the camera pointed high in the south.
 
 The [example definition](../../src/observer/examples.ts) selects an existing crossing by ID and time. It never inserts a meteor or edits its brightness. Watching continues at 1× after the event. Replaying requires the same simulation settings. This particular meteor is a seeded realization of an annual shower, with no claim that it was observed in the real sky.
 
-| Model     | Peak UTC     | Peak height | Absolute magnitude at 100 km |
-| --------- | ------------ | ----------: | ---------------------------: |
-| Empirical | 08:18:22.000 |    95.78 km |                        −1.43 |
-| Classical | 08:18:22.357 |    79.07 km |                        −1.40 |
-| Thermal   | 08:18:22.207 |    86.01 km |                        −1.81 |
+| Model     | Emission peak UTC | Peak height | Absolute magnitude at 100 km |
+| --------- | ----------------- | ----------: | ---------------------------: |
+| Empirical | 08:18:22.000      |    95.78 km |                        −1.43 |
+| Classical | 08:18:22.357      |    79.07 km |                        −1.40 |
+| Thermal   | 08:18:22.207      |    86.01 km |                        −1.81 |
+
+Try **Classical → Emission peak**. The clock reads 08:18:22.357 UTC. In **Overview → Observation**, **Received peak** goes to 08:18:22.364 and **Best contrast** goes to 08:18:22.363. The brightest emission, maximum light reaching the site and best chance of detection can occur at different instants.
 
 At the Empirical peak the received magnitude is about −1.24. The pulse lasts 452 ms and covers about 10.68° of sky. The position of maximum light is about 48° from the mean radiant. This separation lets the observer see a long moving streak. Centering the radiant instead is useful for studying convergence.
 
 The familiar **Watch Geminids** particle weighs 110.734 mg. At its own Empirical peak it moves across the sky at 13.42°/s, compared with this Perseid's 25.74°/s. Their similar masses make a useful starting point for exploration. Geometry, range and individual light curves also differ. The **Inspect a Geminid** guide opens on Thermal, so choose the Empirical peak to compare the same model.
+
+To compare detection estimates, select **Thermal** and jump to its emission peak. Under **Overview → Observation**, the guided south-facing observer has a 100% field chance and reports the meteor. In **Observing conditions**, change **Field azimuth** to 0° (north). With observer seed 1 the fixed-field chance falls to 1.81% and the result becomes **Missed**, while **Watching best path** stays at 100%. The simulated observer samples only the portion of the path inside the fixed field. The camera can look anywhere without changing either probability.
 
 ## Choose your own sky
 
