@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**B.1 through B.3 complete.** B.4 scientific clarity is in progress.
+**B.1 through B.4 complete.** Discuss B.5 Help, feedback and documentation before implementation.
 
 Help a visitor witness a meteor, replay it, inspect its flight and return to a familiar sky. Start with first use and work protection. The browser review identified risks. Newcomer testing is still outstanding.
 
@@ -157,7 +157,7 @@ Gold C retains physical device and assistive technology checks, human motion rev
 
 ## B.4 Scientific clarity
 
-**In progress · December 17, 2026.** Keep each reading tied to the event, observer, model and instant that produced it. Preserve the scientific solvers, catalog, camera controls and deterministic replay.
+**Complete · December 17, 2026.** Keep each reading tied to the event, observer, model and instant that produced it. Preserve the scientific solvers, catalog, camera controls and deterministic replay.
 
 | Area         | Interpretation                                                                                                                                                                                                                                                   |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -167,10 +167,30 @@ Gold C retains physical device and assistive technology checks, human motion rev
 | Display      | Enhanced applies 40× gain. Physical values and detection remain unchanged. Display diagnostics can report clipping.                                                                                                                                              |
 | After flight | [Train](../trains.md) separates relative source and received light. [Recovery](../recovery.md) separates instantaneous illuminance, accumulated exposure, target visibility and adaptation at a fixed gaze. A blocked search ends with an unknown crossing time. |
 
-- [ ] Verify the two Chicago minutes and the north/south reference field comparison with the same Perseid.
-- [ ] Verify distinct peak times, model metadata, changed quantities, fragmentation, unapplied edits and enhancement.
-- [ ] Verify compact layouts, accessible readouts, relative train channels and Recovery baselines and search outcomes.
-- [ ] Qualify the root candidate, Pages artifact and unchanged deployment. Preserve both tags.
+- [x] Verify the two Chicago minutes and the north/south reference field comparison with the same Perseid.
+- [x] Verify distinct peak times, model metadata, changed quantities, fragmentation, unapplied edits and enhancement.
+- [x] Verify compact layouts, accessible readouts, relative train channels and Recovery baselines and search outcomes.
+- [x] Qualify the root candidate, Pages artifact and unchanged deployment. Preserve both tags.
+
+### B.4 verification
+
+Candidate `c3d001e732925c33f72d77f8217794766b09b639` passed engineering in one clean [release run](verification.md#verify-a-committed-revision). The formal result was exit 2 for 49 existing guide references and zero new defects. B.5 owns those repairs. The first attempt on `038d6e8` found a test expecting the old surface chart name. The revised assertion requires the full quantity, unit and whole-flight scope. Root and Pages file hashes matched their respective first builds.
+
+| Check       | Result                                                                                                                                                                  |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering | 1,093 Vitest cases across 156 files and 23 Python tests passed.                                                                                                         |
+| Browsers    | 303 development, 31 production, five upgrade and three Pages journeys passed.                                                                                           |
+| References  | Both shower studies, the survey, landscape and shader checks, all 77 reference images, the measurements, three automated clip checks and the runtime benchmarks passed. |
+| Root        | 52 files, 8,852,172 bytes, SHA-256 `82b208f61bd0ffeab2c548c896e48914e46f2db8979393d9eace034fad220454`                                                                   |
+| Pages       | 52 files, 8,852,482 bytes, SHA-256 `bb7b91998f4ace2a6528b1bf7db45b837fb561bf78e00a90e94a5347bd74bd75`                                                                   |
+
+The opening Geminid minute retained 24 local entries, 73 candidates, 1.42 expected detections and one simulated detection. The 08:00 UTC Chicago preset retained 63 candidates, 1.28 expected and zero simulated detections. For the featured Thermal Perseid, a north-facing reference field gave 1.81% and Missed while the best-path estimate remained 100%. The guided south-facing field gave 100% and Seen. The Classical emission, received and best-contrast jumps retained 08:18:22.357, .364 and .363 UTC respectively.
+
+Chromium checks covered compact portrait down to 320 × 568, short landscape down to 568 × 320, the 760/761 px breakpoint and desktop layouts. They verified that the camera row leaves the field result visible, specialized graphs identify their power comparison, and switching observers or rendering gain preserves the intended measurements. Recovery tests distinguished an obstructed search from a completed search with no crossing.
+
+The [GitHub candidate run](https://github.com/ChxosCode/Emberwane/actions/runs/50228194319) reproduced the local Pages digest and skipped upload and deployment. Deployment `8648969701` at `a915761`, all 52 hosted file hashes and both annotated tags stayed unchanged. Local evidence is under `release-evidence/` in `2026-12-18T04-36-13.583Z-release-6939e793`, `2026-12-18T04-33-16.871Z-pages-a073e90c` and `2026-12-18T04-01-01Z-b4-site-MO7Slk`.
+
+Gold C retains physical-device, assistive technology and human motion review. The development run recorded 15 resize notifications. The production suite logged none. Cold startup measured 316 ms locally, 2,251 ms at 10 Mbps and 2,855 ms at 4 Mbps on the reference Mac.
 
 ## B.5 Help, feedback and documentation
 
@@ -183,7 +203,7 @@ Make the four downloadable guides self-contained or use stable public references
 - [ ] Visitors can identify the simulated observation and witness or replay the opening event.
 - [x] All existing tools remain reachable. Automated journeys verify that exit labels and actual destinations agree across workspaces. Newcomer discoverability remains part of the study below.
 - [x] Switching showers, correcting inputs and canceling preserve the intended settings and work. See the [B.3 verification](#b3-verification).
-- [ ] Scientific labels, limitations and feedback agree with the applied result.
+- [x] Scientific labels, limitations and feedback agree with the applied result. See the [B.4 verification](#b4-verification).
 - [ ] Every download is usable outside the repository. All public links resolve.
 - [ ] Proposed usability study with five newcomers reaches at least four unaided completions per task. Test witnessing a meteor, replaying it, changing showers, inspecting a flight and returning to the original observation. Record where people hesitate and retest changes.
 
