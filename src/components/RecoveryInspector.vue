@@ -171,7 +171,9 @@ watch(
         }}</span>
       </div>
     </div>
-    <div v-if="s.state && s.readings" class="sky">
+    <!-- Switching observers can clear the applied history for several frames.
+         Keep the switch and launcher mounted so focus survives the update. -->
+    <div class="sky">
       <button
         v-if="!open && !context"
         class="reveal ui-panel"
@@ -242,7 +244,7 @@ watch(
           />
         </template>
         <RecoveryControls
-          v-else
+          v-else-if="s.state && s.readings"
           :inspection="ui"
           :study="s"
           :view="view"
@@ -252,16 +254,18 @@ watch(
           @seek="jump"
         />
       </section>
-      <div class="readout">
+      <div v-if="s.state && s.readings" class="readout">
         <RecoveryReadings :study="s" />
       </div>
-      <div class="compact" v-if="!open && !context">
+      <div class="compact" v-if="s.state && s.readings && !open && !context">
         <span>Illustrative · Fixed gaze</span>
         <span class="loss">{{ s.settings.mode }} · {{ compactLoss }} mag loss</span>
         <span>{{ decimal(s.readings.visibleCount) }} stars above limit</span>
         <span v-if="diagnostic" class="gain">3× displayed loss</span>
       </div>
-      <div v-if="diagnostic && !s.notice" class="notice">Diagnostic · 3× displayed loss</div>
+      <div v-if="s.state && diagnostic && !s.notice" class="notice">
+        Diagnostic · 3× displayed loss
+      </div>
       <div class="view-tools" :inert="editing">
         <div class="summary" v-if="target">
           <span class="id"

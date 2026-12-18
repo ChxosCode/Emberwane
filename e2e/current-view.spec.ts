@@ -190,10 +190,33 @@ test('recovery reads only the selected observer at the same instant', async ({ p
     ['A', 'below', 'negative 0.052'],
     ['B', 'above', 'positive 0.064'],
   ] as const) {
-    await click(p, 'Observer ' + slot)
+    const observer = button(p, 'Observer ' + slot)
+    if (slot === 'A') await observer.click()
+    else {
+      // Force one history slice to yield before the next task, independent of
+      // machine speed. Inspect the original node, not a refocused replacement.
+      await observer.focus()
+      const pending = await observer.evaluate(async (el: HTMLButtonElement) => {
+        const original = performance.now
+        let t = performance.now()
+        try {
+          performance.now = () => (t += 10)
+          el.click()
+          await Promise.resolve()
+          return {
+            busy: document.querySelector('.eye-deck')?.getAttribute('aria-busy'),
+            focused: document.activeElement === el,
+          }
+        } finally {
+          performance.now = original
+        }
+      })
+      expect(pending).toEqual({ busy: 'true', focused: true })
+    }
     await expect(field(p, 'Recovery time')).toHaveAccessibleDescription(
       new RegExp('Effective.*' + sign),
     )
+    await expect(observer).toBeFocused()
     await open(p)
     await expect(current).toContainText('Recovery · Observer ' + slot)
     await expect(current).toContainText(
