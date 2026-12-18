@@ -131,6 +131,34 @@ defineExpose({ show })
               </template>
             </dl>
           </details>
+          <details>
+            <summary>Camera and keyboard navigation</summary>
+            <p>
+              Choose <strong>Camera</strong> in the toolbar or <strong>More → Camera</strong> on a
+              small screen. Use the buttons or enter azimuth, altitude and field of view in degrees.
+              The sky holds still while Camera is open and resumes at the same speed if it was
+              playing.
+            </p>
+            <p>
+              Enter or leave a field to apply a value. Escape restores an unfinished edit first.
+              Turning releases Follow. Zooming preserves Follow. The camera moves independently of
+              the reference field and the simulated gaze in Recovery.
+            </p>
+            <p v-if="map">
+              Focus a timeline and press Enter or Space to inspect the tick nearest the time cursor.
+              Local entries use crossing times. All sky shows emission peaks and opens the selected
+              meteor at best contrast. Choose a time from the list to inspect an exact event.
+            </p>
+            <p v-if="inspection.inspecting && !inspection.recoveryMode && !inspection.trainMode">
+              Choose <strong>Zoom</strong> on the Flight graph to adjust the time span around the
+              cursor. Full restores the whole flight. Done or Escape closes the controls. If you
+              changed the span, press Play when you are ready to resume.
+            </p>
+            <p>
+              With controls hidden, press Tab to reveal <strong>Show controls</strong>. Press Enter
+              or Space to restore the interface. You can also tap the sky or press Escape.
+            </p>
+          </details>
           <details v-if="inspection.inspecting">
             <summary>Return to the sky</summary>
             <p v-if="inspection.trainMode || inspection.recoveryMode">
@@ -620,6 +648,15 @@ section {
   overscroll-behavior: contain;
   padding: 0 var(--space-1) var(--space-2);
   scrollbar-width: thin;
+}
+.content:focus-visible {
+  box-shadow: inset 2px 0 var(--focus-cue);
+}
+@media (forced-colors: active) {
+  .content:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 h3 {
   margin: 0 0 var(--space-2);

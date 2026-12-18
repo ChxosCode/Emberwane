@@ -271,6 +271,7 @@ test('a failed frame can rebuild only the graphics and keep the paused clock', a
 }) => {
   await enter(p, '/?demo')
   await click(p, 'Rewind 10 seconds', 'Forward 10 seconds')
+  await button(p, 'Hide controls').press('Enter')
   await p.evaluate(() => {
     // Arm the failure in the turn's input task. A pending frame from the
     // time jump can otherwise open the interruption dialog before ArrowLeft.
@@ -293,6 +294,12 @@ test('a failed frame can rebuild only the graphics and keep the paused clock', a
   // A later draw error should be recoverable using the committed landscape.
   await p.route(`**/*${defaultLandscape}*`, (route) => route.abort())
   await click(p, 'Retry')
+  await expect(graphics(p)).toBeHidden()
+  await expect(p.locator('canvas')).toBeFocused()
+  await p.keyboard.press('Tab')
+  await expect(button(p, 'Show controls')).toBeFocused()
+  await p.keyboard.press('Enter')
+  await expect(button(p, 'Hide controls')).toBeFocused()
   await expect(button(p, 'Play')).toBeVisible()
   await expect(p.getByLabel('Elapsed time')).toHaveText('00:00:10')
   await expect(p.getByTestId('azimuth')).toHaveText('355°')

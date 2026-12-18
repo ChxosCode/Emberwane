@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.3.1 engineering complete · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.3.2 in verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -140,6 +140,16 @@ The first candidate `747493d` exposed a test ambiguity in both development and p
 Vite now names the shared Flight and Recovery module `calculationNotice`. The reviewed inventory and [production interruption checks](../../e2e-production/boot.spec.ts) cover it. [The candidate GitHub check](https://github.com/ChxosCode/Emberwane/actions/runs/50358498192) reproduced the Pages digest and skipped both upload and deployment. All 53 public files matched the C.2 inventory. Both `pre-gold` and `gold-a-complete` retained their original tag objects.
 
 Local reports are in `release-evidence/2026-12-18T17-57-00.934Z-release-9305ff3d/` and `release-evidence/2026-12-18T18-15-30.887Z-pages-c75f6ebb/`. The initial failed run remains in `release-evidence/2026-12-18T17-39-58.582Z-release-2668cddf/`. Screen-reader speech and real-device input checks remain open.
+
+### C.3.2 Keyboard, focus and alternative interaction
+
+- **Camera.** Open the four-arrow button in the desktop toolbar, **More → Camera** in compact layouts, or Camera beside Frame relationship. The [camera controls](../../src/components/CameraPanel.vue) reuse the keyboard turn step and zoom scale. A turn releases tracking. Zoom alone keeps tracking. Recovery gaze and the fixed reference field are independent. Closing restores focus to the current layout’s launcher.
+- **Flight graph.** Zoom temporarily replaces the graph header. The [range calculation](../../src/observer/flightZoom.ts) keeps the cursor anchored through repeated steps, with a 20 ms minimum. The graph keeps its measured bounds while the header changes. Full restores the complete flight. Done and Escape restore the usual controls.
+- **Playback.** Camera and graph zoom hold the last presented instant independently. A hidden tab or graphics interruption can keep time held after either closes. Closing an unchanged tool resumes only if previously playing. A graph adjustment pauses Flight until explicit playback. A camera adjustment preserves playback intent.
+- **Observation timelines.** Enter, Space and assistive activation inspect the closest displayed tick. Local uses crossing UTC, All sky uses peak UTC and opens at best contrast. Pointer taps use their own coordinates. During report changes, keep the focused control available to keyboard navigation and prevent stale selections.
+- **Hidden controls.** Space toggles playback on the sky. Tab reaches Show controls, which appears on keyboard focus only. Enter and Space on the button restore the interface. Escape and tapping the sky remain direct routes. A graphics retry can replace the canvas, so return focus to the new one if the interface is still hidden.
+
+The [camera checks](../../e2e/camera.spec.ts) exercise normal and guided layouts, tracking, drafts, orientation and a simulated keyboard. The [plot checks](../../e2e/plot.spec.ts) compare cursor, time range and graph bounds across zoom and rotation. [Keyboard checks](../../e2e/a11y.spec.ts) and [timeline selection](../../e2e/timeline-selection.spec.ts) cover keyboard focus, disabled shortcuts and minute rollover. Keep these browser checks separate from the canvas comparisons. Physical-device and VoiceOver review remain open.
 
 ## C.4 Responsive layouts and physical devices
 

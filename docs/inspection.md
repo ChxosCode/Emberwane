@@ -30,6 +30,10 @@ Look under **Other exits** when there are three or more destinations. On a phone
 
 ## Inspect with touch or a keyboard
 
+Use **Camera** or **More → Camera** to aim or zoom without dragging. The clock holds the displayed instant while you enter angles or use the step buttons. Closing Camera returns to the prior playback state. Azimuth wraps at north. Altitude runs from 0° to 90°. Zoom alone keeps Follow active.
+
+Select **Zoom** by the playback options or the magnifying glass next to **Chart readings** on compact screens. If an editor covers the plot, fold it first. Repeated **+** and **−** presses adjust the time span by a factor of 1.5 around the cursor, down to 20 ms. **Full** shows the entire flight. **Done** or Escape restores the regular header. The flight stays paused after an adjustment so you can examine the new range. Without an adjustment, playback returns to its prior state.
+
 On a phone, Escape folds an expanded editor before closing it on a second press. Selecting the same tool in **Tools** reopens the folded editor with its section, scroll position and draft text. The × closes the editor directly. A focused numeric draft uses Escape to restore its applied value first.
 
 Choose **Entry time** or **Best contrast** beneath a minute chart, then **Inspect** for precise selection. On a phone, tap the tool heading to expose the graph and tap it again to return to your edits. Drag the handle vertically in portrait or use the expand control. In landscape the panel can fold against the left edge. **More** contains playback options, jumps and additional navigation.
@@ -73,7 +77,7 @@ The observer stays fixed in space. **Compare** starts off. Enable it for seconda
 | Empirical, Classical, Thermal or Experiment                | Choose the source of the rendered meteor and live readings. Preserve time, orientation and zoom unless Follow is active.                                                                   |
 | Emission peak beside a model or the corresponding sky tick | Select that solution and pause at its intrinsic optical maximum.                                                                                                                           |
 | Compare                                                    | Show the other predictions on one graph, with one scale. Amber is empirical, lavender classical, mint thermal and blue the temporary experiment. Different line patterns distinguish them. |
-| Zoom in, wheel or pinch on the plot                        | Narrow the time window while preserving the playhead. Full flight restores the complete range. Seeking outside a zoomed interval returns to that complete range.                           |
+| Zoom, wheel or pinch on the plot                           | Narrow the time window while preserving the playhead. **Full** restores the complete range. Seeking outside a zoomed interval returns to that complete range.                              |
 | Replay and Loop                                            | Restart at entry or repeat the shared time span through the latest endpoint and 180 ms wake. A finished model has no further head positions.                                               |
 | Frame flight, Center meteor, Follow                        | Fit the arc, center the active head once or continuously track it. Panning releases Follow.                                                                                                |
 | Sun button                                                 | Toggle **Enhanced** for a 40× display boost. Physical measurements and sighting probabilities stay fixed.                                                                                  |

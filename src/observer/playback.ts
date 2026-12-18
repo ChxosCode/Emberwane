@@ -7,6 +7,8 @@ type Hold =
   | 'landscape'
   | 'explore'
   | 'settings'
+  | 'camera'
+  | 'graphZoom'
   | 'horizon'
   | 'recovery'
 // Anchor only when the transport changes. A frame is a read, never a time step.
@@ -50,16 +52,9 @@ export class Playback {
 
   hold(reason: Hold, nowMs: number) {
     if (!this.holds.size) {
-      const freeze =
-        this.playing &&
-        (reason === 'graphics' ||
-          reason === 'hidden' ||
-          reason === 'landscape' ||
-          reason === 'horizon' ||
-          reason === 'recovery' ||
-          reason === 'confirmation' ||
-          reason === 'explore' ||
-          reason === 'settings')
+      // Only numerical coverage and workspace loading can be waiting for
+      // the next requested frame. Interactive controls hold the visible one.
+      const freeze = this.playing && reason !== 'numerical' && reason !== 'workspace'
       this.seek(freeze ? this.presented : this.seconds(nowMs), nowMs)
     }
     this.holds.add(reason)

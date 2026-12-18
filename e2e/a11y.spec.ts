@@ -8,6 +8,79 @@ test.afterEach(async ({ page }) => {
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
 })
 
+test('Help and the hidden sky keep a visible keyboard route with single-key shortcuts off', async ({
+  page: p,
+}) => {
+  await p.goto('/')
+  await button(p, 'Pause').click()
+  await button(p, 'Help').press('Enter')
+  const tabs = p.getByRole('group', { name: 'Help sections' }).getByRole('button')
+  await tabs.last().press('Tab')
+  const region = p.getByRole('region', { name: 'Using this view' })
+  await expect(region).toBeFocused()
+  await expect(region).not.toHaveCSS('box-shadow', 'none')
+  await p.keyboard.press('Shift+Tab')
+  await expect(tabs.last()).toBeFocused()
+  await button(p, 'Keyboard shortcuts').press('Enter')
+  await p.getByLabel('Single-key shortcuts').uncheck()
+  await p.keyboard.press('Escape')
+  const hide = button(p, 'Hide controls')
+  await expect(button(p, 'Help')).toBeFocused()
+  await hide.press('Enter')
+  const sky = p.locator('canvas')
+  const show = button(p, 'Show controls')
+  await expect(sky).toBeFocused()
+  await expect(sky).toHaveAccessibleDescription(/Tab to Show controls/)
+  await expect(show).toHaveCSS('clip-path', 'inset(50%)')
+  await p.keyboard.press('h')
+  await expect(sky).toBeFocused()
+  await p.keyboard.press('Tab')
+  await expect(show).toBeFocused()
+  await expect(show).toHaveCSS('clip-path', 'none')
+  await expect(show).toBeInViewport({ ratio: 1 })
+  await p.keyboard.press('Shift+Tab')
+  await expect(sky).toBeFocused()
+  await expect(show).toHaveCSS('clip-path', 'inset(50%)')
+  await p.keyboard.press('Tab')
+  await p.keyboard.press('Space')
+  await expect(hide).toBeFocused()
+  await expect(button(p, 'Play')).toBeVisible()
+  await hide.press('Enter')
+  await p.keyboard.press('Space')
+  await show.dispatchEvent('click', { detail: 0 })
+  await expect(button(p, 'Pause')).toBeVisible()
+  await expect(hide).toBeFocused()
+})
+
+test('shortcuts opening a dialog from the hidden sky return to the right layer', async ({
+  page: p,
+}) => {
+  await p.goto('/')
+  await button(p, 'Pause').click()
+  await button(p, 'Hide controls').click()
+  await p.keyboard.press('Shift+Slash')
+  await expect(p.getByRole('dialog', { name: 'Help' })).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect(p.locator('canvas')).toBeFocused()
+  await p.keyboard.press('m')
+  await expect(p.getByRole('dialog', { name: 'Observation settings' })).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect(button(p, 'Observation settings')).toBeFocused()
+  await expect(button(p, 'Play')).toBeVisible()
+})
+
+test('disabling the last layer from the plot leaves focus on the visible settings button', async ({
+  page: p,
+}) => {
+  await p.goto('/')
+  for (const name of ['Pause', 'Geminids activity', 'All sky']) await button(p, name).click()
+  const plot = button(p, 'Inspect nearest candidate')
+  await expect(plot).toBeEnabled()
+  await plot.press('v')
+  await expect(button(p, 'Geminids activity')).toHaveCount(0)
+  await expect(button(p, 'Observation settings')).toBeFocused()
+})
+
 test('Help samples on demand while playback continues and single-key shortcuts are optional', async ({
   page,
 }) => {

@@ -14,6 +14,7 @@ import { SEARCH_MINUTES } from '../observer/skyReport'
 import { useSkyReport } from '../observer/useSkyReport'
 import { chanceLabel } from '../observer/flightVisibility'
 import TimelinePicker from './TimelinePicker.vue'
+import { nearestTick, retainTimelineFocus } from '../observer/timelineSelection'
 
 const shower = useShower()
 const legendId = useId()
@@ -78,8 +79,15 @@ const {
   cancelSearch,
   retry,
 } = useSkyReport(() => request.value, inspect)
+const plot = useTemplateRef('plot')
+const candidates = computed(() => report.value?.candidates ?? [])
+watch([report, searching], () =>
+  retainTimelineFocus(timeline.value, () =>
+    plot.value?.getClientRects().length ? plot.value : timeline.value,
+  ),
+)
 const choices = computed(() =>
-  (report.value?.candidates ?? []).map((s) => ({
+  candidates.value.map((s) => ({
     id: s.flight.entry.id,
     utcMs: s.bestMs,
     detail: 'Path ' + chanceLabel(s.probability) + (s.seen ? ' · Seen in field' : ''),
@@ -92,14 +100,9 @@ watch([() => props.revision, () => props.selected?.entry.id], () => {
 const clock = (ms: number) => new Date(ms).toISOString().slice(11, 19)
 const fraction = (ms: number) => Math.max(0, Math.min(1, (ms - startMs.value) / MINUTE_MS))
 function clickTick(e: MouseEvent) {
-  const peaks = report.value?.candidates
-  if (!peaks?.length) return
-  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  const target =
-    startMs.value + MINUTE_MS * (e.detail === 0 ? 0 : (e.clientX - rect.left) / rect.width)
-  const diff = (s: Sighting) => Math.abs(s.flight.peakMs - target)
-  const selected = peaks.reduce((a, b) => (diff(a) < diff(b) ? a : b))
-  inspect(selected, selected.bestMs)
+  if (props.fast || report.value?.startMs !== props.windowData.startMs) return
+  const selected = nearestTick(e, props.windowData, candidates.value, (s) => s.flight.peakMs)
+  if (selected) inspect(selected, selected.bestMs)
 }
 function search(mode: 'previous' | 'next' | 'sighting') {
   find(
@@ -112,53 +115,59 @@ function search(mode: 'previous' | 'next' | 'sighting') {
 </script>
 <template>
   <div class="timeline" tabindex="-1" ref="timeline" role="group" aria-label="All sky timeline">
+    <div v-if="!selected" :class="{ unavailable: !report }">
+      <div class="line">
+        <span
+          >All sky<template v-if="report">
+            · {{ candidates.length }}
+            {{ candidates.length === 1 ? 'candidate' : 'candidates' }}</template
+          ></span
+        >
+        <button
+          aria-label="Previous minute"
+          :disabled="startMs <= windowData.epochUtcMs"
+          @click="emit('skip', -60)"
+        >
+          <ChevronLeft :size="16" />
+        </button>
+        <button aria-label="Next minute" @click="emit('skip', 60)">
+          <ChevronRight :size="16" />
+        </button>
+      </div>
+      <button
+        ref="plot"
+        class="plot"
+        aria-label="Inspect nearest candidate"
+        :aria-describedby="legendId"
+        :aria-disabled="!candidates.length"
+        :tabindex="candidates.length ? undefined : -1"
+        @click="clickTick"
+        title="Select an emission peak to inspect the meteor at best contrast."
+      >
+        <i
+          v-for="s in candidates"
+          :key="s.flight.entry.id"
+          :class="{ seen: s.seen }"
+          :style="{
+            left: 100 * fraction(s.flight.peakMs) + '%',
+            height: 12 + 86 * Math.sqrt(s.probability) + '%',
+          }"
+        ></i>
+        <b :style="{ left: 100 * fraction(windowData.utcMs) + '%' }"></b>
+      </button>
+      <div class="times">
+        <span>{{ clock(startMs) }}</span> UTC <span>{{ clock(startMs + MINUTE_MS) }}</span>
+      </div>
+      <p :id="legendId">
+        Ticks mark {{ modelLabels[model] }} emission peaks. Taller ticks mean a higher chance of
+        detection if watching the path. Select one to inspect best contrast.
+      </p>
+    </div>
     <p v-if="fast">
       Pause or slow to {{ model === 'empirical' ? '60' : '1' }}× to calculate sightings.
     </p>
     <template v-else-if="report">
       <template v-if="!selected">
-        <div class="line">
-          <span
-            >All sky · {{ report.candidates.length }}
-            {{ report.candidates.length === 1 ? 'candidate' : 'candidates' }}</span
-          >
-          <button
-            aria-label="Previous minute"
-            :disabled="startMs <= windowData.epochUtcMs"
-            @click="emit('skip', -60)"
-          >
-            <ChevronLeft :size="16" />
-          </button>
-          <button aria-label="Next minute" @click="emit('skip', 60)">
-            <ChevronRight :size="16" />
-          </button>
-        </div>
-        <button
-          class="plot"
-          aria-label="Inspect nearest candidate"
-          :aria-describedby="legendId"
-          :disabled="!report.candidates.length"
-          @click="clickTick"
-          title="Select an emission peak to inspect the meteor at best contrast."
-        >
-          <i
-            v-for="s in report.candidates"
-            :key="s.flight.entry.id"
-            :class="{ seen: s.seen }"
-            :style="{
-              left: 100 * fraction(s.flight.peakMs) + '%',
-              height: 12 + 86 * Math.sqrt(s.probability) + '%',
-            }"
-          ></i>
-          <b :style="{ left: 100 * fraction(windowData.utcMs) + '%' }"></b>
-        </button>
-        <div class="times">
-          <span>{{ clock(startMs) }}</span> UTC <span>{{ clock(startMs + MINUTE_MS) }}</span>
-        </div>
-        <p :id="legendId">
-          Ticks mark {{ modelLabels[model] }} emission peaks. Taller ticks mean a higher chance of
-          detection if watching the path. Select one to inspect best contrast.
-        </p>
         <div class="ref-field">
           <div class="line"><Eye :size="15" />Fixed reference field</div>
           <span class="direction">{{ fieldDirection(conditions.azimuthDeg) }}</span>
@@ -300,9 +309,18 @@ button {
   gap: var(--space-1);
   font-size: var(--size-body);
 }
-button:hover:enabled {
+button:hover:enabled:not([aria-disabled='true']) {
   background: var(--hover);
   color: var(--text);
+}
+/* Keep a focused minute in place across report changes without showing
+   an empty chart to other visitors before a result is available. */
+.unavailable:not(:focus-within) {
+  display: none;
+}
+.plot[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.52;
 }
 .line span:first-child {
   color: var(--text);

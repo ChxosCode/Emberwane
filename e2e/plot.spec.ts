@@ -80,7 +80,9 @@ test('zoom leaves the clock fixed and scrubbing stops playback at the selected t
   await page.mouse.wheel(0, -170)
   await expect.poll(duration).toBeLessThan(full)
   await expect(time).toHaveValue(initial)
+  await button(page, 'Zoom graph').click()
   await button(page, 'Full flight').click()
+  await button(page, 'Done').click()
   await expect.poll(duration).toBe(full)
   await button(page, 'Play').click()
   const r = await time.boundingBox()
@@ -101,8 +103,113 @@ test('zoom leaves the clock fixed and scrubbing stops playback at the selected t
   expect(Number(await time.inputValue())).toBeCloseTo(full, 2)
 })
 
+test('zoom holds a moving flight, resumes on unchanged dismissal and leaves an edit paused', async ({
+  page,
+}) => {
+  const { time } = await referenceFlight(page)
+  const launch = button(page, 'Zoom graph')
+  const controls = page.getByRole('group', { name: 'Graph zoom' })
+  const inside = (name: string) => controls.getByRole('button', { name, exact: true })
+  const speed = page.getByLabel('Playback speed')
+  await speed.selectOption('0.1')
+  await button(page, 'Play').click()
+  await launch.press('Enter')
+  await expect(inside('Zoom in')).toBeFocused()
+  const initial = await time.inputValue()
+  await expect(inside('Zoom out')).toBeDisabled()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Space')
+  await expect(time).toHaveValue(initial)
+  await page.keyboard.press('Escape')
+  await expect(launch).toBeFocused()
+  await expect(button(page, 'Pause')).toBeVisible()
+  await expect(time).not.toHaveValue(initial)
+
+  await launch.press('Space')
+  const held = await time.inputValue()
+  const full = Number(await time.getAttribute('max'))
+  await inside('Zoom in').press('Enter')
+  await inside('Zoom in').press('Space')
+  const span = async () =>
+    Number(await time.getAttribute('max')) - Number(await time.getAttribute('min'))
+  await expect.poll(span).toBeCloseTo(full / 2.25, 2)
+  await inside('Zoom out').click()
+  await expect.poll(span).toBeCloseTo(full / 1.5, 2)
+  await inside('Done').click()
+  await expect(launch).toBeFocused()
+  await expect(button(page, 'Play')).toBeVisible()
+  await expect(time).toHaveValue(held)
+  await expect(speed).toHaveValue('0.1')
+  await launch.click()
+  await inside('Full flight').press('Enter')
+  await expect.poll(span).toBe(full)
+  await button(page, 'Play').click()
+  await expect(controls).toBeHidden()
+  await expect(time).not.toHaveValue(held)
+})
+
 test.describe('phone inspection timeline', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  test('the temporary header preserves the plot, cursor and camera through repeated taps and rotation', async ({
+    page,
+  }) => {
+    test.setTimeout(60000)
+    await page.goto('/')
+    for (const name of ['Pause', 'Explore', 'Inspect a Geminid']) await button(page, name).tap()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const time = page.getByRole('slider', { name: 'Flight time' })
+    await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+    const cursor = await time.inputValue()
+    const launch = button(page, 'Zoom graph')
+    const picker = page.getByLabel('Graph quantity')
+    const plot = page.locator('.flight-plot .graph')
+    const header = page.locator('.plot-head')
+    const group = page.getByRole('group', { name: 'Graph zoom' })
+    const zoomIn = group.getByRole('button', { name: 'Zoom in' })
+    const frame = async () =>
+      page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      )
+    for (const [width, height, metric] of [
+      [390, 844, 'power'],
+      [320, 568, 'solid'],
+      [568, 320, 'density'],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await picker.selectOption(metric)
+      await frame()
+      const before = await plot.boundingBox()
+      const ring = page.locator('.head-ring')
+      await expect(ring).toBeVisible()
+      const head = await ring.boundingBox()
+      const noOverflow = () => header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      expect(await noOverflow()).toBe(true)
+      await launch.tap()
+      await expect(picker).toBeHidden()
+      await expect(zoomIn).toBeFocused()
+      await zoomIn.tap()
+      await frame()
+      expect(await noOverflow()).toBe(true)
+      expect(await plot.boundingBox()).toEqual(before)
+      expect(await ring.boundingBox()).toEqual(head)
+      await button(page, 'Done').tap()
+      await expect(launch).toBeFocused()
+      await expect(picker).toHaveValue(metric)
+      await expect(time).toHaveValue(cursor)
+    }
+    await launch.tap()
+    for (let n = 0; n < 14 && (await zoomIn.isEnabled()); n++) await zoomIn.tap()
+    await expect(zoomIn).toBeDisabled()
+    await expect(group).toContainText('Span 20 ms')
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.keyboard.press('Escape')
+    await expect(launch).toBeFocused()
+    await expect(time).toHaveValue(cursor)
+    expect(Number(await time.getAttribute('max')) - Number(await time.getAttribute('min'))).toBe(20)
+  })
   test('touch scrub and pinch on the graph are separate from camera gestures', async ({ page }) => {
     const { time, quantity } = await referenceFlight(page, true)
     await quantity.selectOption('density')

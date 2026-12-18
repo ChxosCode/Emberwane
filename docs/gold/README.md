@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 18, 2026.** [C.2 engineering verification](gold-c.md#c2-verification) passed. Review the local motion gallery before closing C.2. [C.3.1 engineering verification](gold-c.md#c31-verification) passed. Discuss C.3.2 next. Gold B stays open with the [newcomer study](gold-b.md#b56-newcomer-study) deferred until five first-time participants are available. Keep the [tester site](https://chxoscode.github.io/Emberwane/) on C.2 at `49e8c4e` until the next approved deployment.
+**Current decision · December 18, 2026.** [C.2 engineering verification](gold-c.md#c2-verification) passed. Review the local motion gallery before closing C.2. [C.3.2](gold-c.md#c32-keyboard-focus-and-alternative-interaction) is in verification. Gold B stays open with the [newcomer study](gold-b.md#b56-newcomer-study) deferred until five first-time participants are available. Keep the [tester site](https://chxoscode.github.io/Emberwane/) on C.2 at `49e8c4e` until the next approved deployment.
 
 The goal is a first production release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -38,7 +38,8 @@ This table is the current status record. The linked plans contain the detailed a
 | [C.1.2 — Visual refinements](gold-c.md#c1-visual-consistency)                                                      | Complete            | [Verified candidate and matched comparisons](gold-c.md#c12-verification). Review before discussing C.2.               |
 | [C.2 — Interaction and motion](gold-c.md#c2-interaction-polish)                                                    | Ready for review    | Engineering complete. Review [ten interactions and three sky comparisons](gold-c.md#motion-review).                   |
 | [C.3.1 — Accessible controls and scientific semantics](gold-c.md#c31-accessible-controls-and-scientific-semantics) | Complete            | [Verified controls and feedback](gold-c.md#c31-verification). VoiceOver listening remains in C.3.5.                   |
-| [C.3.2–C.5 — Accessibility, devices and performance](gold-c.md#c3-accessibility)                                   | Proposed            | Confirm device coverage and performance targets in the corresponding phases.                                          |
+| [C.3.2 — Keyboard, focus and alternative interaction](gold-c.md#c32-keyboard-focus-and-alternative-interaction)    | In verification     | Check keyboard and touch routes, layout changes, release and Pages builds.                                            |
+| [C.3.3–C.5 — Accessibility, devices and performance](gold-c.md#c3-accessibility)                                   | Proposed            | Confirm device coverage and performance targets in the corresponding phases.                                          |
 | [Gold D](gold-d.md)                                                                                                | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
 | Initial production release                                                                                         | On hold             | Explicit owner approval of the verified candidate.                                                                    |
 
@@ -109,6 +110,7 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-18 | C.2 tester update    | Approved manual deployment `8669314482` published `49e8c4e`.                                                                                                                                                        | Preserve the deployed site during C.3.1.                                                              |
 | 2026-12-18 | C.3.1 started        | Preserve visible labels and compact clocks. Give changing actions matching names and expose precise measurements and calculation state.                                                                             | Verify locally and on push.                                                                           |
 | 2026-12-18 | C.3.1 complete       | [Verified `c463abf`](gold-c.md#c31-verification) with 1,149 unit tests and 379 browser cases. GitHub reproduced the Pages artifact. The deployed C.2 files and tags are unchanged.                                  | Discuss keyboard, focus and alternative input in C.3.2.                                               |
+| 2026-12-18 | C.3.2 started        | Approved a shared Camera panel, precise graph zoom, selection at the cursor and a keyboard route back to hidden controls.                                                                                           | Verify both builds and preserve the tester deployment.                                                |
 
 ## Release scope
 

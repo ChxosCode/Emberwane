@@ -42,6 +42,36 @@ test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
 })
 
+test('empty and interrupted minutes cannot open an unavailable timeline event', async ({
+  page,
+}) => {
+  await interrupt(page, 'report', 2)
+  await open(page)
+  const minimum = page.getByLabel('Min. mass')
+  await minimum.selectOption('1000')
+  const local = button(page, 'Inspect nearest timeline entry')
+  await expect(local).toBeDisabled()
+  await local.dispatchEvent('click', { detail: 0 })
+  await expect(page.getByLabel('Flight time')).toHaveCount(0)
+  await minimum.selectOption('0.2')
+
+  await button(page, 'All sky').click()
+  const plot = button(page, 'Inspect nearest candidate')
+  await expect(plot).toBeEnabled()
+  await plot.focus()
+  for (let i = 0; i < 6; i++) await page.keyboard.press('l')
+  const retry = button(page, 'Retry sightings')
+  await expect(retry).toBeVisible()
+  await expect(plot).toBeFocused()
+  await expect(plot).toBeDisabled()
+  await page.keyboard.press('Space')
+  await expect(page.getByLabel('Flight time')).toHaveCount(0)
+  await expect(button(page, 'Play')).toBeVisible()
+  await retry.press('Enter')
+  await expect(plot).toBeEnabled()
+  await expect(page.getByLabel('Simulation UTC')).toContainText('08:01:00')
+})
+
 test('a solver limit offers a model correction without claiming an empty sky', async ({ page }) => {
   await page.addInitScript(() => {
     Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {

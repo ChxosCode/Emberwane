@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useShortcuts } from '../observer/shortcuts'
 import { createPointerGesture } from '../observer/pointerGesture'
+import { graphZoomStep, minimumSpanMs } from '../observer/flightZoom'
+import { useNavigationSurface } from '../observer/navigationSurfaces'
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import ChartReadings from './ChartReadings.vue'
 import { flightReadings } from '../observer/chartReadings'
@@ -52,6 +54,8 @@ const props = defineProps<{
   utcMs: number
   fromMs: number
   toMs: number
+  zooming: boolean
+  fullRange: boolean
   optics: Environment
   terrain: Terrain
   elements: ElementGraph | null
@@ -64,7 +68,8 @@ const metric = defineModel<Metric>('metric', { required: true })
 const emit = defineEmits<{
   history: []
   seek: [utcMs: number]
-  zoom: [factor: number, anchorMs: number]
+  zoom: [factor: number | 'full', anchorMs: number]
+  closeZoom: []
   elements: [metric: ElementMetric | null]
   flash: [metric: FlashMetric | null]
 }>()
@@ -163,6 +168,27 @@ onBeforeUnmount(() => {
 
 const entryMs = computed(() => props.solutions[0]?.entry.utcMs ?? props.fromMs)
 const span = computed(() => Math.max(0.001, props.toMs - props.fromMs))
+const atMinimum = computed(() => span.value <= minimumSpanMs)
+const zoomRow = useTemplateRef('zoomRow')
+const zoomIn = useTemplateRef('zoomIn')
+const zoomOut = useTemplateRef('zoomOut')
+useNavigationSurface(() => zoomRow.value, {
+  overlay: true,
+  dismiss: () => emit('closeZoom'),
+})
+watch(
+  zoomRow,
+  (row) => {
+    if (row) (atMinimum.value ? zoomOut.value : zoomIn.value)?.focus({ preventScroll: true })
+  },
+  { flush: 'post' },
+)
+function zoomKey(e: KeyboardEvent) {
+  // Keep arrows in the graph instead of steering the camera. Enter and
+  // Space still activate native buttons even with letter shortcuts off.
+  if (e.key.startsWith('Arrow')) e.stopPropagation()
+  if (['+', '=', '-'].includes(e.key)) key(e)
+}
 const left = computed(() => (width.value < 500 ? 42 : 52))
 const right = computed(() =>
   props.toMs - entryMs.value >= 10000 ? 32 : width.value < 500 ? 21 : 27,
@@ -416,7 +442,7 @@ function key(e: KeyboardEvent) {
   if (e.metaKey || e.ctrlKey || e.altKey) return
   if (shortcuts.value && ['+', '=', '-'].includes(e.key)) {
     e.preventDefault()
-    emit('zoom', e.key === '-' ? 1.5 : 1 / 1.5, props.utcMs)
+    emit('zoom', e.key === '-' ? graphZoomStep : 1 / graphZoomStep, props.utcMs)
     return
   }
   let ms = props.utcMs
@@ -453,7 +479,7 @@ function key(e: KeyboardEvent) {
 
 <template>
   <div class="flight-plot">
-    <div class="plot-head">
+    <div class="plot-head" :class="{ zooming }">
       <label class="picker ui-focus">
         <span aria-hidden="true">{{ quantity }}</span>
         <select
@@ -516,6 +542,7 @@ function key(e: KeyboardEvent) {
         :releases="releases.length"
         @history="emit('history')"
       />
+      <slot />
       <div v-if="elements" class="metals" aria-label="Element curves">
         <button
           v-for="key in graphMetals(elements.metric)"
@@ -557,6 +584,46 @@ function key(e: KeyboardEvent) {
       >
       <div class="clock">
         <span>{{ formatTime(utcMs) }} UTC</span><span>{{ formatElapsed(utcMs) }}</span>
+      </div>
+      <div
+        v-if="zooming"
+        ref="zoomRow"
+        class="graph-zoom"
+        role="group"
+        aria-label="Graph zoom"
+        aria-description="Zoom around the cursor from the full flight to a 20 millisecond window."
+        @keydown="zoomKey"
+      >
+        <button
+          class="zoom-step"
+          ref="zoomOut"
+          :aria-disabled="fullRange"
+          aria-label="Zoom out"
+          @click="!fullRange && emit('zoom', graphZoomStep, utcMs)"
+        >
+          −
+        </button>
+        <button
+          class="zoom-step"
+          ref="zoomIn"
+          :aria-disabled="atMinimum"
+          aria-label="Zoom in"
+          @click="!atMinimum && emit('zoom', 1 / graphZoomStep, utcMs)"
+        >
+          +
+        </button>
+        <button
+          :aria-disabled="fullRange"
+          aria-label="Full flight"
+          @click="!fullRange && emit('zoom', 'full', utcMs)"
+        >
+          Full
+        </button>
+        <button class="done" @click="emit('closeZoom')">Done</button>
+        <div class="zoom-time ui-number">
+          <span>{{ formatElapsed(utcMs) }}</span>
+          <output aria-label="Time shown" aria-atomic="true">Span {{ Math.round(span) }} ms</output>
+        </div>
       </div>
     </div>
     <div ref="wrap" class="plot ui-focus" @wheel="wheel">
@@ -783,9 +850,64 @@ function key(e: KeyboardEvent) {
   align-items: center;
 }
 .plot-head {
+  position: relative;
   gap: 6px;
   min-height: var(--control-height);
   margin-bottom: 6px;
+}
+/* Preserve the measured deck and projection, even when the regular
+   header has two rows of element controls. */
+.plot-head.zooming {
+  visibility: hidden;
+}
+.graph-zoom {
+  position: absolute;
+  inset: 0;
+  visibility: visible;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.graph-zoom button {
+  min-width: var(--control-height);
+  min-height: min(var(--control-height), 100%);
+  padding-inline: 6px;
+  border-color: var(--line);
+  font-size: var(--size-note);
+}
+.graph-zoom .zoom-step {
+  font-size: 18px;
+  line-height: 1;
+}
+.graph-zoom button[aria-disabled='true'] {
+  opacity: 0.52;
+  cursor: default;
+}
+.graph-zoom .done {
+  color: var(--mint);
+  border-color: var(--selection-line);
+}
+.zoom-time {
+  display: flex;
+  gap: var(--space-3);
+  margin-left: auto;
+  align-items: center;
+  color: var(--action-hover);
+  font-size: var(--size-note);
+}
+.zoom-time output {
+  color: var(--secondary);
+  font: inherit;
+}
+@container (max-width: 520px) {
+  .zoom-time {
+    flex-direction: column;
+    align-items: end;
+    gap: 0;
+    line-height: 1.1;
+    font-size: var(--size-axis);
+  }
 }
 .picker {
   position: relative;
@@ -996,6 +1118,10 @@ function key(e: KeyboardEvent) {
   }
 }
 @media (pointer: coarse) {
+  .graph-zoom button {
+    min-width: var(--target);
+    min-height: var(--target);
+  }
   .picker,
   .scale {
     min-height: var(--target);

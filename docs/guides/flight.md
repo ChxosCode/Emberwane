@@ -19,6 +19,8 @@ For the August crossing through Pegasus, try **Explore → Inspect a Perseid** f
 ## Move through a flight
 
 - Drag the graph to pause and seek. The horizontal scale measures seconds from the original atmospheric crossing at 120 km. The UTC clock gives the corresponding instant in the sky.
+- Choose **Zoom** by the playback options or the magnifying glass beside **Chart readings** on a phone. Use **+** and **−** to change the time span around the cursor. **Full** restores the whole flight. Choose **Done** to keep the new range, then **Play** when ready. Closing without a change restores the previous play state.
+- Choose **Camera** or **More → Camera** to aim by angle or adjust the field of view. The clock holds while Camera is open. Turning stops Follow. Changing only the field of view keeps Follow on.
 - Scroll or pinch over the graph to zoom in time. Pinch or scroll over the sky to change the camera view. Drag the sky to look around. **Frame flight** fits the path, **Center meteor** moves to the current head and **Follow** tracks it. Zooming or tapping to reveal controls keeps tracking on. Drag the sky to release it. Lift both fingers after a pinch before starting a new gesture.
 - Select **Replay** to start at entry. **Loop** repeats the flight. On a phone, look under **More** for playback options and extra exits. Tap the editor heading to fold it and reveal the graph. Tap again to return to your edits. When you drag the heading, a highlighted edge shows which way the panel will move on release.
 - With the sky focused, Space toggles playback. **J** and **L** step backward and forward by the selected 1, 10 or 100 milliseconds. Hold Alt for 1 ms or Shift for 100 ms. **P** jumps to the emission peak and **C** toggles comparison.

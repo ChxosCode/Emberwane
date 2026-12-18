@@ -8,6 +8,7 @@ import EditorHandle from './EditorHandle.vue'
 import { useInspectorLayout } from '../observer/useInspectorLayout'
 import { useGrip } from '../observer/useGrip'
 import { useFlightReadout } from '../observer/useFlightReadout'
+import { zoomFlight, type FlightRange } from '../observer/flightZoom'
 import { editorPeakSide } from '../observer/flightReadout'
 import { useShortcutTitle } from '../observer/shortcuts'
 import { stepDuration } from '../observer/timelineSteps'
@@ -16,7 +17,7 @@ import { decimal, enhancementDetail, magnitude as mag } from '../observer/measur
 import { flightVisibility } from '../observer/flightVisibility'
 import { flightToolFor } from '../observer/flightTools'
 import { usePanelFocus } from '../observer/usePanelFocus'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import {
   ChevronDown,
   ChevronUp,
@@ -34,6 +35,7 @@ import {
   Play,
   Pause,
   Sun,
+  ZoomIn,
 } from '@lucide/vue'
 import type { Entry } from '../simulation/arrivals'
 import type { Model } from '../simulation/solutions'
@@ -76,6 +78,8 @@ const landscapeChoices = {
 }
 const root = useTemplateRef('root')
 const props = defineProps<{
+  holdGraphZoom: (active: boolean) => void
+  graphHidden: boolean
   restoreLabel: string
   comparingLandscapes: boolean
   guidedFireball: boolean
@@ -386,27 +390,74 @@ function switchAppearance(slot: 'A' | 'B') {
   seek(ui.utcMs)
   ui.appearanceSlot = slot
 }
-const windowRange = ref<[number, number] | null>(null)
+const windowRange = shallowRef<FlightRange>(null)
 const from = computed(() => windowRange.value?.[0] ?? ui.start)
 const to = computed(() => windowRange.value?.[1] ?? ui.stop)
-function zoom(factor: number, anchorMs: number) {
-  const span = to.value - from.value
-  const next = Math.min(ui.stop - ui.start, Math.max(20, span * factor))
-  if (next >= ui.stop - ui.start) {
-    windowRange.value = null
+const zooming = ref(false)
+const desktopZoom = useTemplateRef('desktopZoom')
+const compactZoom = useTemplateRef('compactZoom')
+const advancing = computed(() => playing.value && !zooming.value)
+
+function openZoom() {
+  props.holdGraphZoom(true)
+  zooming.value = true
+}
+
+function focusZoom() {
+  if (editing.value || props.graphHidden || zooming.value || document.querySelector('dialog[open]'))
     return
+  const launcher = compact.value ? compactZoom.value : desktopZoom.value
+  launcher?.focus({ preventScroll: true })
+}
+
+function closeZoom(restoreFocus = false) {
+  if (!zooming.value) return
+  zooming.value = false
+  props.holdGraphZoom(false)
+  if (restoreFocus) void nextTick(focusZoom)
+}
+
+// Escape can restore focus a frame before the media query changes. Follow
+// the focused launcher between the plot header and the desktop transport.
+watch(compact, (_, wasCompact) => {
+  const previous = wasCompact ? compactZoom.value : desktopZoom.value
+  if (previous && document.activeElement === previous) void nextTick(focusZoom)
+})
+
+function togglePlayback() {
+  const play = !advancing.value
+  closeZoom()
+  playing.value = play
+}
+
+// The hold alone preserves the original playback intent. A real range
+// change pauses inspection, even if Full is chosen before leaving Zoom.
+function zoom(factor: number | 'full', anchorMs: number) {
+  const next = factor === 'full' ? null : zoomFlight(ui, windowRange.value, factor, anchorMs)
+  if (zooming.value && next !== windowRange.value) playing.value = false
+  windowRange.value = next
+}
+
+// A hidden row must never hold the sky. Let a new editor or dialog keep
+// focus rather than sending it back to the departing zoom launcher.
+watch([editing, () => props.graphHidden, () => props.entry.id, () => ui.panel], () => closeZoom())
+watch(playing, (play) => {
+  if (play) closeZoom()
+})
+watch(zooming, (open, _, cleanup) => {
+  if (!open) return
+  const outside = (event: FocusEvent) => {
+    if (
+      event.target instanceof Element &&
+      !root.value?.querySelector('.deck')?.contains(event.target)
+    )
+      closeZoom()
   }
-  const x = Math.min(
-    ui.utcMs,
-    Math.max(ui.utcMs - next, anchorMs - ((anchorMs - from.value) * next) / span),
-  )
-  const left = Math.max(ui.start, Math.min(ui.stop - next, x))
-  windowRange.value = [left, left + next]
-}
-function toggleZoom() {
-  if (windowRange.value) windowRange.value = null
-  else zoom(0.4, ui.utcMs)
-}
+  document.addEventListener('focusin', outside)
+  cleanup(() => document.removeEventListener('focusin', outside))
+})
+onBeforeUnmount(() => closeZoom())
+
 watch(
   () => [ui.utcMs, ui.start, ui.stop],
   () => {
@@ -732,6 +783,9 @@ const rise = computed(() =>
       />
       <FlightPlot
         v-model:metric="metric"
+        :zooming="zooming"
+        :full-range="!windowRange"
+        @close-zoom="closeZoom(true)"
         :preview="ui.current === 'thermal' || ui.compare ? ui.thermalPreview : ''"
         :failed="!!ui.activeError"
         :thermal="!!ui.thermal"
@@ -753,15 +807,26 @@ const rise = computed(() =>
         @history="showHistory"
         @zoom="zoom"
         @seek="seek"
-      />
+      >
+        <button
+          v-if="compact"
+          ref="compactZoom"
+          class="zoom-button ui-icon"
+          aria-label="Zoom graph"
+          title="Zoom graph"
+          @click="openZoom"
+        >
+          <ZoomIn :size="16" />
+        </button>
+      </FlightPlot>
       <div class="bar">
         <div class="playback">
           <button :aria-label="'Back ' + stepDuration(step)" @click="seek(ui.utcMs - step)">
             <StepBack />{{ step }} ms
           </button>
-          <button class="play ui-primary" :disabled="ui.activeBlocked" @click="playing = !playing">
-            <Pause v-if="playing" fill="currentColor" /><Play v-else fill="currentColor" />{{
-              playing ? 'Pause' : 'Play'
+          <button class="play ui-primary" :disabled="ui.activeBlocked" @click="togglePlayback">
+            <Pause v-if="advancing" fill="currentColor" /><Play v-else fill="currentColor" />{{
+              advancing ? 'Pause' : 'Play'
             }}
           </button>
           <button :aria-label="'Forward ' + stepDuration(step)" @click="seek(ui.utcMs + step)">
@@ -805,7 +870,15 @@ const rise = computed(() =>
             >
               <Repeat /><span>Loop</span>
             </button>
-            <button @click="toggleZoom">{{ windowRange ? 'Full flight' : 'Zoom in' }}</button>
+            <button
+              v-if="!compact"
+              ref="desktopZoom"
+              aria-label="Zoom graph"
+              :aria-expanded="zooming"
+              @click="zooming ? closeZoom(true) : openZoom()"
+            >
+              Zoom
+            </button>
           </div>
           <div class="jumps">
             <button @click="seek(ui.start)">Entry</button>
@@ -1483,6 +1556,15 @@ dd {
   inset: auto 0 0;
   pointer-events: auto;
   padding: var(--space-3) var(--desk) max(var(--space-3), env(safe-area-inset-bottom));
+}
+.zoom-button {
+  border-color: var(--line);
+}
+@media (pointer: coarse) {
+  .zoom-button {
+    width: var(--target);
+    min-height: var(--target);
+  }
 }
 .bar button:not(.play, [aria-pressed='true']),
 .sheet button:not([aria-pressed='true']) {

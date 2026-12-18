@@ -20,6 +20,7 @@ import { MARKER_MS, MINUTE_MS, REGION_KM, type EntryWindow } from '../observer/e
 import type { FlightInspection } from '../observer/useFlightInspection'
 import SkyTimeline from './SkyTimeline.vue'
 import TimelinePicker from './TimelinePicker.vue'
+import { nearestTick, retainTimelineFocus } from '../observer/timelineSelection'
 import { useShortcutTitle, useShortcuts } from '../observer/shortcuts'
 import '../styles/mapPanels.css'
 import type { Environment, Conditions } from '../simulation/visibility/environment'
@@ -270,6 +271,10 @@ function clock(ms: number, precise = false) {
 }
 
 const events = computed(() => props.windowData.timeline)
+const chart = useTemplateRef('chart')
+watch([events, allSky, () => props.inspection.flightsEnabled], () =>
+  retainTimelineFocus(body.value, () => chart.value ?? handle.value),
+)
 const pickedEntry = ref('')
 const pickedCandidate = ref('')
 const choices = computed(() =>
@@ -368,11 +373,7 @@ function inspectMarker(entry: Entry) {
 }
 
 function inspectNearest(event: MouseEvent) {
-  const rect = (event.currentTarget as HTMLButtonElement).getBoundingClientRect()
-  const fraction = event.detail === 0 ? 0 : (event.clientX - rect.left) / rect.width
-  const time = props.windowData.startMs + fraction * MINUTE_MS
-  const diff = (entry: Entry) => Math.abs(entry.utcMs - time)
-  inspect(events.value.reduce((a, b) => (diff(a) < diff(b) ? a : b)))
+  inspect(nearestTick(event, props.windowData, events.value, (entry) => entry.utcMs))
 }
 </script>
 
@@ -640,11 +641,13 @@ function inspectNearest(event: MouseEvent) {
             </button>
           </div>
           <button
+            ref="chart"
             class="chart"
             aria-label="Inspect nearest timeline entry"
             :aria-describedby="selected ? undefined : 'entry-legend'"
             title="Select an entry to inspect. Taller ticks indicate greater mass."
-            :disabled="!count"
+            :aria-disabled="!count"
+            :tabindex="count ? undefined : -1"
             @click="inspectNearest"
             @keydown.home.prevent="inspect(events[0])"
             @keydown.end.prevent="inspect(events[count - 1])"
@@ -1023,6 +1026,10 @@ label {
   border-radius: 0;
   border-block: 1px solid #ffffff1c;
   background: repeating-linear-gradient(90deg, #ffffff0c 0 1px, transparent 1px calc(100% / 12));
+}
+.chart[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.52;
 }
 .chart i,
 .chart span {

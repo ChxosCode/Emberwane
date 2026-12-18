@@ -17,7 +17,7 @@ For your own meteor, tap a passing streak or choose a featured **Inspect** actio
 
 ## Separate the camera from the observer
 
-The **camera** determines the part of the sky you see on screen. Drag with your finger or mouse to turn. Pinch or scroll to zoom. Choose **Center star** in Stars to point the camera at your target. None of these actions moves the observer’s gaze.
+The **camera** determines the part of the sky you see on screen. Use **Camera** or **More → Camera** to enter a direction in degrees. You can also drag with your finger or mouse to turn. Pinch or scroll to zoom. Choose **Center star** in Stars to point the camera at your target. None of these actions moves the observer’s gaze.
 
 The **gaze** is the direction the simulated observer looks throughout the flight. Open **Gaze** and try the following comparison.
 

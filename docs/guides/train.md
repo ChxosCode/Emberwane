@@ -29,7 +29,7 @@ Drag across the graph to pause and seek. Choose **First 30 s** to examine the tw
 - **Source light · relative** shows how much light the train produces. The curves share a scale that adjusts to the larger peak in the visible interval. Compare numerical readings when changing the window.
 - **Received light · relative** in Data also accounts for distance, atmospheric loss and terrain. To see the difference, pause, note the source values, increase **Extinction** in **Observing conditions** and check again. Less light reaches the site from the same source.
 
-For a closer look, scroll or pinch over the sky to zoom. **Centroid** follows the center of received light. **Brightest** follows the brightest estimated patch. Zooming keeps tracking on. Dragging the sky releases it.
+For a closer look, scroll or pinch over the sky, or choose **Camera** in the toolbar or **More**. Reduce the field of view to zoom in. Adjusting the direction switches tracking to Fixed. **Centroid** follows the center of received light. **Brightest** follows the brightest estimated patch. Zooming keeps tracking on. Dragging the sky releases it.
 
 ## Change one setting at a time
 

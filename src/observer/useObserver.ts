@@ -493,10 +493,11 @@ export function useObserver(
     }
   }
 
-  // These can overlap while the chooser hands off to observation settings.
-  function holdDialog(reason: 'settings' | 'explore', active: boolean) {
+  // Controls can hand off to another surface before the first one closes.
+  // Opening a view control must not consume an in-progress camera return.
+  function holdControls(reason: 'settings' | 'explore' | 'camera' | 'graphZoom', active: boolean) {
     if (active) {
-      camera.finish()
+      if (reason === 'explore' || reason === 'settings') camera.finish()
       clock.hold(reason, performance.now())
     } else {
       clock.release(reason, performance.now())
@@ -2000,8 +2001,10 @@ export function useObserver(
     retryTerrain: deferred.retry,
     cancelTerrain: deferred.cancel,
     holdWorkspace,
-    holdSettings: (active: boolean) => holdDialog('settings', active),
-    holdExplore: (active: boolean) => holdDialog('explore', active),
+    holdSettings: (active: boolean) => holdControls('settings', active),
+    holdExplore: (active: boolean) => holdControls('explore', active),
+    holdCamera: (active: boolean) => holdControls('camera', active),
+    holdGraphZoom: (active: boolean) => holdControls('graphZoom', active),
     observationSetup,
     observationRevision,
     setupHasSavedWork,

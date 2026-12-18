@@ -42,8 +42,12 @@ for (const [width, height] of [
       const time = page.getByLabel('Flight time')
       const graph = page.getByLabel('Graph quantity')
       await graph.selectOption('velocity')
-      if (await button(page, 'More').isVisible()) await button(page, 'More').click()
-      await button(page, 'Zoom in').click()
+      await button(page, 'Zoom graph').click()
+      await page
+        .getByRole('group', { name: 'Graph zoom' })
+        .getByRole('button', { name: 'Zoom in' })
+        .click()
+      await button(page, 'Done').click()
       const cursor = await time.inputValue()
       const zoom = await time.getAttribute('max')
       for (const [name, action] of tools) {

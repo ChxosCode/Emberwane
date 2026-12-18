@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
-import { ArrowLeft, Scan } from '@lucide/vue'
+import { ArrowLeft, Move, Scan } from '@lucide/vue'
 import { useRadiantStudy } from '../observer/useRadiantStudy'
 const study = useRadiantStudy()
+defineEmits<{ camera: [] }>()
 const back = ref<HTMLButtonElement | null>(null)
 let origin: HTMLElement | null = null
 watch(
@@ -34,6 +35,16 @@ watch(
         @click="study.frame()"
       >
         <Scan :size="17" />
+      </button>
+      <button
+        class="ui-icon"
+        type="button"
+        aria-label="Camera"
+        aria-haspopup="dialog"
+        title="Camera · Aim and zoom the sky"
+        @click="$emit('camera')"
+      >
+        <Move :size="17" aria-hidden="true" />
       </button>
     </div>
     <div class="legend ui-panel" data-guide-obstacle>
@@ -84,6 +95,10 @@ watch(
 }
 .study-actions .ui-button {
   padding-inline: 12px;
+}
+.study-actions .ui-icon {
+  justify-content: center;
+  width: var(--target);
 }
 .legend {
   position: absolute;

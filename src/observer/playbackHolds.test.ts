@@ -1,6 +1,34 @@
 import { expect, it } from 'vitest'
 import { Playback } from './playback'
 
+it.each(['camera', 'graphZoom'] as const)(
+  'keeps the displayed instant and rate across %s and a hidden tab',
+  (reason) => {
+    const clock = new Playback(0)
+    clock.setTransport(true, 0.1, 0)
+    clock.present(0.08)
+    clock.hold(reason, 910)
+    expect(clock.seconds(1200)).toBe(0.08)
+    clock.hold('hidden', 1300)
+    clock.release(reason, 2000)
+    expect(clock.running).toBe(false)
+    clock.release('hidden', 3000)
+    expect(clock.seconds(3100)).toBeCloseTo(0.09)
+  },
+)
+
+it('respects an explicit pause when leaving graph zoom for Camera', () => {
+  const clock = new Playback(0)
+  clock.present(1.178)
+  clock.hold('graphZoom', 1188)
+  clock.setTransport(false, 1, 1300)
+  clock.hold('camera', 1400)
+  clock.release('graphZoom', 1400)
+  clock.release('camera', 2400)
+  expect(clock.running).toBe(false)
+  expect(clock.seconds(3400)).toBe(1.178)
+})
+
 it('parks the last presented frame while Explore hands off to another hold', () => {
   const clock = new Playback(0)
   clock.setTransport(true, 10, 0)

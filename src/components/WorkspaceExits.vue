@@ -138,6 +138,13 @@ watch(menu, () => dialog.value?.close(), { flush: 'sync' })
   font-size: var(--size-note);
   color: var(--secondary);
 }
+/* Keep both exit labels on crowded desktops. The confirmation of paused
+   playback remains in the action's title and accessible description. */
+@media (min-width: 1180px) and (max-width: 1499px) {
+  .continue small {
+    display: none;
+  }
+}
 dialog {
   width: min(390px, 94vw);
   padding: var(--space-5);

@@ -58,6 +58,34 @@ test('hiding controls, tabbing, Help and play/pause do not strand a return in mi
   )
 })
 
+test('Camera preserves the return until a real edit and holds a draft through an arriving frame', async ({
+  page: p,
+}) => {
+  await openMap(p)
+  const initial = await position(p)
+  await startReturn(p)
+  await button(p, 'Camera').press('Enter')
+  const azimuth = p.getByRole('spinbutton', { name: 'Azimuth', exact: true })
+  await azimuth.fill('370')
+  await p.clock.fastForward(850)
+  await expect(azimuth).toHaveValue('370')
+  await azimuth.press('Escape')
+  await expect(azimuth).toHaveValue('349')
+  await azimuth.press('Escape')
+  expect(await position(p)).toEqual(initial)
+  await expect(back(p)).toBeHidden()
+  await startReturn(p)
+  await button(p, 'Camera').press('Enter')
+  await azimuth.fill('225')
+  await azimuth.press('Enter')
+  await button(p, 'Close camera').click()
+  await p.clock.fastForward(850)
+  await expect(p.getByTestId('azimuth')).toHaveText('225°')
+  await back(p).click()
+  await p.clock.fastForward(850)
+  expect(await position(p)).toEqual(initial)
+})
+
 test('retargeting remembers the last settled sky and a manual takeover retains Back', async ({
   page: p,
 }) => {

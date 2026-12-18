@@ -151,6 +151,12 @@ The flight tool strip becomes **Tools** below 1180 px. Choose **Overview** for v
 
 ### Camera and playback
 
+Choose **Camera** in the upper toolbar, **More → Camera** on a small screen, or the four-arrow button in the Radiant relationship view. Use the buttons to nudge the view or enter azimuth, altitude and field of view in degrees. Enter or leaving a field applies a valid value. Escape restores an unfinished edit first. Closing Camera resumes the previous playback state and speed. Turning releases Follow. Zooming preserves it. Camera edits leave the reference field and Recovery gaze unchanged.
+
+On either observation timeline, Enter or Space inspects the tick closest to the displayed cursor. Local entries use atmospheric crossing times. All sky uses emission peaks and opens the chosen candidate at best contrast. For a specific meteor, choose its UTC from the list.
+
+In Flight, choose **Zoom** beside the playback options or the magnifying glass beside **Chart readings** on small screens. The graph stays visible. Use **−** or **+** for repeated adjustments and **Full** to show the entire flight. **Done** or Escape keeps your range. The clock stays paused after an adjustment. Closing without changes restores playback.
+
 | Action                        | Control                                                                                                                                                      |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Find a celestial object       | Press `N` on an astronomical observation. Use ↑ / ↓ to browse, Enter for details and Tab to reach the camera action.                                         |
@@ -166,7 +172,7 @@ The flight tool strip becomes **Tools** below 1180 px. Choose **Overview** for v
 | Step backward or forward      | Press `J` / `L` for 10 s in observation. In Flight, Train and Recovery these keys use the step shown beside Play.                                            |
 | Change playback rate          | Choose 0.25× to 10× in the demo, 0.01× to 3600× in the sky map, 0.01× to 1× on the flight graph, 1× to 120× in Train, or 0.01× to 120× in Recovery.          |
 | Observation settings          | Choose **Custom observation** in Explore or press `M`. Enter a start date and time in UTC, latitude, east-positive longitude and WGS 84 elevation in meters. |
-| Hide or restore controls      | Click the eye or press `H`. Click or tap the sky to restore them.                                                                                            |
+| Hide or restore controls      | Click the eye or press `H`. Tap the sky, press Escape or use Tab and activate **Show controls**.                                                             |
 | Toggle fullscreen             | Click the corners icon or press `F` in a supporting browser.                                                                                                 |
 | View shortcuts                | Click the question mark or press `?`. Escape closes help.                                                                                                    |
 

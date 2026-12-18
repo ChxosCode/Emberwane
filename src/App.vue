@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import CelestialOverlay from './components/CelestialOverlay.vue'
+import CameraPanel from './components/CameraPanel.vue'
+import { cameraTurnStep } from './observer/cameraControls'
 import RadiantStudy from './components/RadiantStudy.vue'
 import CelestialSelection from './components/CelestialSelection.vue'
 import SkyInterruption from './components/SkyInterruption.vue'
@@ -13,7 +15,7 @@ import { destinations, restoreRoute, type Exit } from './observer/navigation'
 import { provideNavigationSurfaces } from './observer/navigationSurfaces'
 import MoreActions from './components/MoreActions.vue'
 import { compactQuery, flightToolsQuery } from './observer/compactLayout'
-import { useCompactPanel } from './observer/usePanelFocus'
+import { availableFocusTarget, useCompactPanel } from './observer/usePanelFocus'
 import { timelineIncrement } from './observer/timelineSteps'
 import {
   modelKeys,
@@ -48,6 +50,7 @@ import {
   SlidersHorizontal,
   Crosshair,
   EyeOff,
+  Move,
   Maximize,
   Minimize,
   QuestionMark,
@@ -61,6 +64,7 @@ import TransportBar from './components/TransportBar.vue'
 import { skyGestures } from './observer/gestures'
 import { useObserver } from './observer/useObserver'
 import {
+  type View,
   initialView,
   maxFov,
   minFov,
@@ -75,6 +79,7 @@ const props = defineProps<{ start?: ObservationStart }>()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const help = ref<InstanceType<typeof ObserverHelp> | null>(null)
 const settings = ref<InstanceType<typeof ObservationDialog> | null>(null)
+const cameraPanel = ref<InstanceType<typeof CameraPanel> | null>(null)
 const hidden = ref(false)
 const shortcuts = provideShortcuts()
 const surfaces = provideNavigationSurfaces()
@@ -130,6 +135,8 @@ const {
   holdWorkspace,
   holdExplore,
   holdSettings,
+  holdCamera,
+  holdGraphZoom,
   observationSetup,
   observationRevision,
   setupHasSavedWork,
@@ -308,6 +315,23 @@ function focusHeader(label: string) {
   target?.focus({ preventScroll: true })
 }
 
+// Disabling the last meteor layer removes the entire entry panel. Respect any
+// deliberate move to a new workspace or modal while it is being removed.
+watch(
+  () => !!entryWindow.value,
+  async (present) => {
+    if (present || !document.activeElement?.closest('.entries-panel, .entry-point')) return
+    await nextTick()
+    if (
+      !hidden.value &&
+      !inspection.inspecting &&
+      document.activeElement === document.body &&
+      !document.querySelector('dialog[open]')
+    )
+      focusHeader('Observation settings')
+  },
+)
+
 watch(
   () => nav.findOpen,
   (open) => {
@@ -332,6 +356,13 @@ watch(
   { flush: 'sync' },
 )
 let hiddenFocus: HTMLElement | null = null
+function focusSkyToolbar() {
+  if (relationship.active)
+    document
+      .querySelector<HTMLButtonElement>('.study-actions button')
+      ?.focus({ preventScroll: true })
+  else focusHeader(compact.value ? 'More' : 'Hide controls')
+}
 watch(hidden, async (hide) => {
   if (hide) {
     const active = document.activeElement
@@ -340,16 +371,27 @@ watch(hidden, async (hide) => {
     canvas.value?.focus({ preventScroll: true })
   } else {
     await nextTick()
-    if (
-      hiddenFocus?.getClientRects().length &&
-      !hiddenFocus.closest('[inert]') &&
-      !hiddenFocus.matches(':disabled')
-    )
-      hiddenFocus.focus({ preventScroll: true })
-    else focusHeader(compact.value ? 'More' : 'Hide controls')
+    if (!document.querySelector('dialog[open]')) {
+      if (hiddenFocus && availableFocusTarget(hiddenFocus))
+        hiddenFocus.focus({ preventScroll: true })
+      else focusSkyToolbar()
+    }
     hiddenFocus = null
   }
 })
+// A graphics retry can replace the canvas while the interruption owns focus.
+watch(
+  () => graphics.value.stage,
+  async (stage) => {
+    if (stage !== 'ready') {
+      cameraPanel.value?.close()
+      return
+    }
+    await nextTick()
+    if (document.activeElement !== document.body || document.querySelector('dialog[open]')) return
+    if (hidden.value) canvas.value?.focus({ preventScroll: true })
+  },
+)
 watch([workspace, exampleStatus, loadingWorkspace], async ([destination]) => {
   await nextTick()
   if (hidden.value || document.querySelector('dialog[open]') || workspace.value !== destination)
@@ -413,6 +455,34 @@ function hideControls() {
 function showHelp() {
   cancelSearch()
   help.value?.show()
+}
+function showCamera() {
+  if (!cameraPanel.value || cameraPanel.value.isOpen()) return
+  cancelSearch()
+  holdCamera(true)
+  cameraPanel.value.show()
+}
+function adjustCamera(change: Partial<View>) {
+  const turnCamera =
+    (change.azimuth !== undefined && change.azimuth !== view.azimuth) ||
+    (change.altitude !== undefined && change.altitude !== view.altitude)
+  if (!turnCamera && (change.fov === undefined || change.fov === view.fov)) return
+  userNavigation()
+  if (turnCamera) {
+    inspection.follow = false
+    nav.centeredRadiant = false
+  }
+  Object.assign(view, change)
+}
+async function dismissCamera() {
+  holdCamera(false)
+  await nextTick()
+  if (graphics.value.stage !== 'ready' || document.querySelector('dialog[open]')) return
+  if (relationship.active)
+    document
+      .querySelector<HTMLButtonElement>('.study-actions [aria-label="Camera"]')
+      ?.focus({ preventScroll: true })
+  else focusHeader(compact.value ? 'More' : 'Camera')
 }
 function showSettings() {
   if (!settings.value || settings.value.isOpen()) return
@@ -722,7 +792,7 @@ function handleShortcut(event: KeyboardEvent) {
       return
     }
   }
-  const angle = (event.shiftKey ? 15 : 5) * Math.min(1, view.fov / wideFov)
+  const angle = cameraTurnStep(view.fov, event.shiftKey)
   if (key.startsWith('arrow') || ['-', '+', '='].includes(key)) userNavigation()
   if (key.startsWith('arrow')) inspection.follow = false
   switch (key) {
@@ -762,8 +832,14 @@ function handleShortcut(event: KeyboardEvent) {
       resetView()
       break
     case 'm':
-      hidden.value = false
-      showSettings()
+      if (hidden.value) {
+        hidden.value = false
+        // Give the native dialog a visible return target before showModal().
+        void nextTick(() => {
+          focusHeader('Observation settings')
+          showSettings()
+        })
+      } else showSettings()
       break
     case 'g':
       if (snapshot.value) entriesEnabled.value = !entriesEnabled.value
@@ -833,11 +909,18 @@ onBeforeUnmount(() => {
       :data-milky-way="galaxyStatus"
       :aria-busy="preparation === 'waiting'"
       :tabindex="hidden ? 0 : undefined"
-      :aria-description="hidden ? 'Tap the sky or press Escape to restore controls.' : undefined"
+      :aria-description="
+        hidden
+          ? 'Tab to Show controls, tap the sky or press Escape to restore controls.'
+          : undefined
+      "
       v-on="gestures"
     ></canvas>
+    <button v-if="hidden" type="button" class="show-controls ui-button" @click="hidden = false">
+      Show controls
+    </button>
     <CelestialOverlay v-if="!hidden && nav.overlay" :frame="nav.overlay" />
-    <div v-show="!hidden"><RadiantStudy /></div>
+    <div v-show="!hidden"><RadiantStudy @camera="showCamera" /></div>
     <div
       v-if="ready"
       v-show="!hidden && !relationship.active"
@@ -930,6 +1013,16 @@ onBeforeUnmount(() => {
             <Ellipsis :size="18" /> More
           </button>
           <Teleport defer to="#more-display" :disabled="!compact">
+            <button
+              type="button"
+              :class="{ glass: !compact }"
+              aria-label="Camera"
+              aria-haspopup="dialog"
+              title="Camera · Aim and zoom the sky"
+              @click="showCamera"
+            >
+              <Move aria-hidden="true" /><span v-if="compact">Camera</span>
+            </button>
             <button
               :class="{ glass: !compact }"
               :title="shortcut('Help', '?')"
@@ -1142,6 +1235,8 @@ onBeforeUnmount(() => {
         "
         :inspection="inspection"
         :entry="inspection.selected"
+        :hold-graph-zoom="holdGraphZoom"
+        :graph-hidden="hidden || relationship.active || graphics.stage !== 'ready'"
         :optics="optics"
         :terrain="terrain"
         :view="view"
@@ -1201,6 +1296,13 @@ onBeforeUnmount(() => {
       :show-waiting="!inspection.trainMode || playing"
       @retry="restartSky"
     />
+    <CameraPanel
+      ref="cameraPanel"
+      :view="view"
+      :minimum="cameraMinimum"
+      @adjust="adjustCamera"
+      @dismiss="dismissCamera"
+    />
     <ObservationDialog
       ref="settings"
       :has-observation="!!snapshot"
@@ -1245,6 +1347,23 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.show-controls {
+  position: fixed;
+  top: var(--top);
+  left: max(var(--edge), env(safe-area-inset-left));
+  z-index: 2;
+  min-height: var(--target);
+  background: var(--panel);
+}
+.show-controls:not(:focus-visible) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+@media (min-width: 761px) and (min-height: 601px) {
+  header .compass {
+    max-width: calc(100% - 10 * var(--icon-size) - 8 * clamp(10px, 1.25vw, 20px) - 24px);
+  }
+}
 .fullscreen-notice {
   position: absolute;
   right: 0;
