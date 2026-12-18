@@ -160,6 +160,29 @@ for (const colorScheme of ['dark', 'light'] as const) {
   )
 }
 
+test('the timed replay prompt waits for keyboard zoom to finish on a short screen', async ({
+  page,
+}) => {
+  const start = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({ time: start })
+  await page.clock.pauseAt(new Date(+start + 1000))
+  await page.setViewportSize({ width: 320, height: 200 })
+  await page.goto('/')
+  await expect(button(page, 'Pause')).toBeVisible()
+  await page.clock.fastForward(6000)
+  const fov = page.getByLabel('Field of view', { exact: true })
+  await fov.press('ArrowLeft')
+  await page.clock.fastForward(3000)
+  await expect(fov).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(fov).toHaveValue('70')
+  const replay = button(page, 'Watch again')
+  await expect(replay).toBeHidden()
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.getByLabel('Playback speed')).toBeFocused()
+  await expect(replay).toBeVisible()
+})
+
 test('observation reflows around the open panel with text spacing and a magnified viewport', async ({
   page,
 }) => {

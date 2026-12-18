@@ -526,7 +526,12 @@ dialog dd {
   }
 }
 @media (max-width: 559px) and (max-height: 249px) {
-  .hud:has(.hint) footer :is(.bearing, .fov) {
+  /* A timed replay prompt may arrive while an arrow key is adjusting
+     FOV. Keep native focus until the user leaves the camera row. */
+  .hud:has(footer :is(.bearing, .fov):focus-within) .hint {
+    display: none;
+  }
+  .hud:has(.hint) footer:not(:has(:is(.bearing, .fov):focus-within)) :is(.bearing, .fov) {
     display: none;
   }
 }
