@@ -43,7 +43,7 @@ For a closer look, scroll or pinch over the sky, or choose **Camera** in the too
 
 **Diffusion.** In Wind, **Initial σ** sets the starting width. **Diffusivity** controls how quickly the gas spreads. Compare 0 and 500 m²/s at the same age. A broader train can look fainter at its brightest point even when it produces the same total light.
 
-**Deposits.** Each bar represents vapor released in a 2 km altitude interval over the whole flight. The highlighted band spans 85 to 95 km. Moving the orange response curve changes how strongly different heights contribute to the glow. The amount of vapor stays the same.
+**Deposits.** Each bar represents vapor released in a 2 km altitude interval over the whole flight. The highlighted band spans 85 to 95 km. Moving the response curve changes how strongly different heights contribute to the glow. The amount of vapor stays the same.
 
 **Light.** Try reducing Afterglow to zero to isolate delayed emission. Adjust **Rise time** and **Slow decay** to change when that glow builds and fades. Restore Afterglow before comparing the two channels again.
 

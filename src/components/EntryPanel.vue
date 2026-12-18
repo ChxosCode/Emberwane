@@ -642,7 +642,7 @@ function inspectNearest(event: MouseEvent) {
           </div>
           <button
             ref="chart"
-            class="chart"
+            class="chart minute-plot"
             aria-label="Inspect nearest timeline entry"
             :aria-describedby="selected ? undefined : 'entry-legend'"
             title="Select an entry to inspect. Taller ticks indicate greater mass."
@@ -854,6 +854,8 @@ function inspectNearest(event: MouseEvent) {
   height: 15px;
   border: 1px solid;
   border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--sky-backing);
+  background: var(--sky-backing);
 }
 .entry-point i::before {
   content: '';
@@ -872,6 +874,17 @@ function inspectNearest(event: MouseEvent) {
 .entry-point.picked i {
   width: 21px;
   height: 21px;
+}
+@media (forced-colors: active) {
+  .entry-point {
+    opacity: 1;
+    filter: none;
+  }
+  .entry-point i {
+    forced-color-adjust: none;
+    --sky-backing: ButtonFace;
+    color: ButtonText;
+  }
 }
 .entries-panel {
   position: absolute;
@@ -1037,13 +1050,14 @@ label {
   bottom: 0;
   width: 2px;
   border-radius: 1px;
-  background: #85e5da80;
+  background: var(--tick-ink, #85e5da99);
 }
 .chart i.past {
-  background: var(--mint);
+  background: var(--tick-ink, var(--mint));
+  width: 3px;
 }
 .chart span {
-  background: var(--accent);
+  background: var(--tick-ink, var(--accent));
   height: 105%;
 }
 .chart span::before {
@@ -1054,7 +1068,7 @@ label {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--tick-ink, var(--accent));
 }
 .times {
   font-size: var(--size-axis);

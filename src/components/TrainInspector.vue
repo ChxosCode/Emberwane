@@ -256,13 +256,15 @@ function choose(e: Event) {
 }
 .train-panel :deep(.handle-grip:has(+ .train-context)) {
   flex-basis: auto;
-  flex-shrink: 0;
+  padding-inline: var(--space-1);
+  text-wrap: balance;
 }
 .train-context {
   color: var(--secondary);
   font-size: var(--size-note);
   text-align: right;
   text-wrap: balance;
+  min-width: min-content;
 }
 .compact-inspector .meta {
   line-height: 1.33;
@@ -281,6 +283,11 @@ function choose(e: Event) {
   display: none;
   font-size: var(--size-note);
   color: var(--secondary);
+}
+.clock,
+.ruler {
+  background-color: var(--label-background);
+  border-radius: var(--radius-control);
 }
 .ruler {
   position: absolute;

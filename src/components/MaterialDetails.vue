@@ -81,6 +81,7 @@ const distribution = computed(() => {
     </div>
     <template v-if="distribution.lo !== distribution.hi">
       <svg
+        class="ui-chart"
         viewBox="0 0 260 57"
         role="img"
         :aria-label="
@@ -95,7 +96,7 @@ const distribution = computed(() => {
           ' kg/m³.'
         "
       >
-        <line x1="4" y1="52" x2="256" y2="52" class="axis" />
+        <line x1="4" y1="52" x2="256" y2="52" class="grid-line" stroke="#ffffff40" />
         <polygon
           v-for="item in distribution.shapes"
           :key="item.id"
@@ -282,17 +283,26 @@ svg[role='img'] {
   max-height: 82px;
   margin-top: var(--space-2);
 }
-.axis {
-  stroke: #ffffff40;
-}
 polygon {
   fill: #a7b5cc25;
-  stroke: #acb6cb66;
+  stroke: #acb6cbb3;
+  stroke-dasharray: 6 3;
   stroke-linejoin: round;
 }
 polygon.chosen {
   fill: #7de0c838;
   stroke: var(--mint);
+  stroke-dasharray: none;
+}
+.families .chosen {
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  polygon,
+  polygon.chosen {
+    fill: none;
+    stroke: CanvasText;
+  }
 }
 .axis-text {
   margin: 1px var(--space-1);

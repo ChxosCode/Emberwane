@@ -190,6 +190,8 @@ function markerStyle(a: GuideAnchor) {
 .name {
   top: 0;
   left: 0;
+  background: var(--sky-backing);
+  border-radius: 4px;
   font-size: 13px;
   line-height: 19px;
   text-align: center;
@@ -246,9 +248,26 @@ function markerStyle(a: GuideAnchor) {
   --gold: #5b2300;
 }
 .daylight .name {
+  background: #ffffffda;
   text-shadow:
     0 0 4px #ffffffcf,
     0 1px 3px #ffffff9e;
+}
+@media (forced-colors: active) {
+  .sky-annotations {
+    opacity: 1 !important;
+  }
+  .sky-annotations .target {
+    forced-color-adjust: none;
+    color: CanvasText;
+    box-shadow:
+      inset 0 0 0 1px Canvas,
+      0 0 0 1px Canvas;
+  }
+  .target.active {
+    border-width: 3px;
+    border-style: double;
+  }
 }
 .daylight .name.star:not(.active),
 .daylight .name small {

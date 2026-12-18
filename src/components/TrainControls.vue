@@ -94,12 +94,12 @@ function angle(v: WindVector) {
         Vapor by altitude <span>{{ format(sumInventory(record.depositedMg)) }} mg total</span>
       </div>
       <svg
-        class="histogram"
+        class="histogram ui-chart"
         viewBox="0 0 240 80"
         role="img"
         aria-label="Full flight vapor deposits in 2 km bins and altitude response"
       >
-        <rect x="90" width="60" height="80" fill="#7be6d71c" />
+        <rect class="tint" x="90" width="60" height="80" fill="#7be6d71c" />
         <rect
           v-for="(bin, i) in histogram"
           :key="i"
@@ -112,6 +112,13 @@ function angle(v: WindVector) {
         >
           <title>{{ bin.height - 1 }}–{{ bin.height + 1 }} km · {{ format(bin.mg) }} mg</title>
         </rect>
+        <polyline
+          class="knockout"
+          :points="response"
+          stroke="var(--panel)"
+          fill="none"
+          stroke-width="4"
+        />
         <polyline :points="response" stroke="#ffb567" fill="none" stroke-width="1.6" />
       </svg>
       <div class="axis">
@@ -126,7 +133,7 @@ function angle(v: WindVector) {
         >
       </div>
       <p>
-        All branches, in mg. The orange curve weights both light sources without changing how much
+        All branches, in mg. The response curve weights both light sources without changing how much
         material vaporized.
       </p>
       <div class="label section">Altitude response</div>

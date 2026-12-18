@@ -28,8 +28,10 @@ function choose(accept: boolean) {
     @click.self="choose(false)"
   >
     <div v-if="prompt">
-      <h2 id="confirm-title" class="ui-heading">{{ prompt.title }}</h2>
-      <p id="confirm-detail">{{ prompt.detail }}</p>
+      <div class="warning ui-scroll" role="group" aria-labelledby="confirm-title" tabindex="0">
+        <h2 id="confirm-title" class="ui-heading">{{ prompt.title }}</h2>
+        <p id="confirm-detail">{{ prompt.detail }}</p>
+      </div>
       <footer>
         <button autofocus @click="choose(false)">Cancel</button>
         <button class="ui-danger" @click="choose(true)">{{ prompt.action }}</button>
@@ -39,23 +41,37 @@ function choose(accept: boolean) {
 </template>
 <style scoped>
 .confirmation {
+  --limit: min(94dvh, var(--available-height, 100dvh));
   width: min(94vw, 390px);
-  max-height: min(94dvh, var(--available-height, 100dvh));
+  max-height: var(--limit);
   padding: 0;
   pointer-events: auto;
   overscroll-behavior: contain;
 }
 .confirmation > div {
   padding: var(--space-5);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-5);
+  max-height: calc(var(--limit) - 2px);
+}
+/* Autofocusing Cancel must not scroll the warning past its heading. */
+.warning {
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding-inline: var(--space-1);
+  margin-inline: calc(-1 * var(--space-1));
 }
 h2 {
   margin: 0;
+  padding: 0;
 }
 p {
   color: var(--secondary);
   font-size: var(--size-body);
   line-height: 1.5;
-  margin-block: var(--space-3) var(--space-5);
+  margin-block: var(--space-3) 0;
 }
 .confirmation footer {
   position: static;
@@ -67,5 +83,15 @@ p {
 button {
   min-height: var(--target);
   padding-inline: var(--space-3);
+}
+@media (max-height: 360px) and (max-width: 450px) {
+  .confirmation > div {
+    padding: var(--space-3);
+    gap: var(--space-2);
+  }
+  .confirmation footer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
 }
 </style>

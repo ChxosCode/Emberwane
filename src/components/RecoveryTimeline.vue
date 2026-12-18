@@ -163,18 +163,21 @@ function scrub(e: Event) {
       </div>
       <div class="track ui-focus">
         <svg
+          class="ui-chart"
           role="img"
           :aria-label="eyeMetrics[metric][0] + ' by time from flight end'"
           viewBox="0 0 1000 100"
           preserveAspectRatio="none"
         >
           <path
+            class="grid-line"
             d="M0 6H1000 M0 50H1000 M0 94H1000"
             stroke="#ffffff24"
             vector-effect="non-scaling-stroke"
           />
           <path
             v-for="i in 4"
+            class="grid-line"
             :key="i"
             :d="'M' + i * 200 + ' 0V100'"
             stroke="#ffffff14"
@@ -209,7 +212,10 @@ function scrub(e: Event) {
             vector-effect="non-scaling-stroke"
           />
         </svg>
-        <div class="cursor" :style="{ left: (100 * (ui.utcMs - ui.start)) / span + '%' }"></div>
+        <div
+          class="cursor chart-cursor"
+          :style="{ left: (100 * (ui.utcMs - ui.start)) / span + '%' }"
+        ></div>
         <span class="empty" v-if="graph?.empty">Target obscured in this window</span>
         <input
           type="range"
@@ -432,6 +438,23 @@ function scrub(e: Event) {
   }
   .windows button {
     flex: 1;
+  }
+}
+@container (max-width: 420px) {
+  /* Keep the unit visible on the native metric picker. Pair the clock with
+     the range buttons so the same two rows still fit at increased spacing. */
+  .chart-tools select {
+    flex-basis: calc(100% - var(--target) - var(--space-1));
+  }
+  .windows {
+    width: auto;
+    flex: 1;
+  }
+  .chart-tools .age {
+    order: 4;
+  }
+  .ticks span:nth-child(5) {
+    display: none;
   }
 }
 @media (pointer: coarse) {

@@ -30,7 +30,7 @@ On the Local entries or All sky timeline, press Enter or Space to inspect the ti
 ## Look around
 
 - Choose **Camera** in the toolbar or **More → Camera** on a phone. Use the buttons to turn in small steps or enter angles in degrees. Try adding 180° to your azimuth to look behind you. If the result exceeds 360°, subtract 360°. The clock holds while Camera is open and resumes at the previous speed if it was playing.
-- Drag the sky with a mouse or finger. Your position stays fixed as you turn. Scroll or pinch the sky to zoom. A smaller field of view shows less sky in greater detail. After pinching, lift both fingers before dragging again.
+- Drag the sky with a mouse or finger. Your position stays fixed as you turn. Scroll or pinch the sky to zoom. A smaller field of view shows less sky in greater detail. To enlarge the controls, use browser zoom or pinch outside the sky and graph. On very short screens, close the map or shower panel to see the camera controls again. After pinching, lift both fingers before dragging again.
 - Use **Play** or **Pause** and the two 10-second buttons. With the sky focused, Space plays or pauses, **J** goes back and **L** goes forward. The arrow keys turn the camera. **R** resets the view without moving the clock.
 - Press **H** to hide or show controls. Tap the sky, press Escape or press Tab and activate **Show controls** to bring the interface back. Press **?** for Help. You can disable single-key shortcuts under **Help → Keyboard shortcuts**.
 - Open the date panel for the **Sky map**. Choose **Sky conditions** to adjust the landscape, light pollution, clarity and moonlight in the current observation.

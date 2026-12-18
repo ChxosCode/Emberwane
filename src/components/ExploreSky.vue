@@ -96,6 +96,7 @@ function show() {
   holding = true
   emit('open')
   options.value?.scrollTo(0, 0)
+  options.value?.parentElement?.scrollTo(0, 0)
 }
 function release() {
   if (!holding) return
@@ -176,37 +177,42 @@ watch(
           <LogOut :size="16" aria-hidden="true" />Leave example
         </button>
         <PanelClose label="Close Explore" autofocus @click="close()" />
+      </div>
+      <div class="destinations">
         <p id="visit-note">
           <template v-if="example">Leave to restore {{ origin }}</template>
           <template v-else
             >Examples are temporary. Leave an example to restore your sky and saved work.</template
           >
         </p>
-      </div>
-      <div ref="options" class="groups">
-        <div
-          v-for="group in groups"
-          :key="group.title"
-          class="options"
-          :class="{ trio: group.ids.length === 3 }"
-          role="group"
-          :aria-label="group.title || 'Primary choices'"
-        >
-          <h3 v-if="group.title">{{ group.title }}</h3>
-          <button
-            v-for="id in group.ids"
-            :key="id"
-            :class="{ highlight: id === 'watch' || id === 'watchPerseids', setup: id === 'custom' }"
-            :aria-current="example === id ? 'true' : undefined"
-            :aria-label="label(id)"
-            :aria-describedby="'example-' + id"
-            @click="choose($event, id)"
+        <div ref="options" class="groups">
+          <div
+            v-for="group in groups"
+            :key="group.title"
+            class="options"
+            :class="{ trio: group.ids.length === 3 }"
+            role="group"
+            :aria-label="group.title || 'Primary choices'"
           >
-            <component :is="icons[id]" class="symbol" :size="18" aria-hidden="true" />
-            <strong>{{ label(id) }}</strong>
-            <small :id="'example-' + id">{{ description(id) }}</small>
-            <ArrowRight class="arrow" :size="16" aria-hidden="true" />
-          </button>
+            <h3 v-if="group.title">{{ group.title }}</h3>
+            <button
+              v-for="id in group.ids"
+              :key="id"
+              :class="{
+                highlight: id === 'watch' || id === 'watchPerseids',
+                setup: id === 'custom',
+              }"
+              :aria-current="example === id ? 'true' : undefined"
+              :aria-label="label(id)"
+              :aria-describedby="'example-' + id"
+              @click="choose($event, id)"
+            >
+              <component :is="icons[id]" class="symbol" :size="18" aria-hidden="true" />
+              <strong>{{ label(id) }}</strong>
+              <small :id="'example-' + id">{{ description(id) }}</small>
+              <ArrowRight class="arrow" :size="16" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
     </dialog>
@@ -296,17 +302,23 @@ dialog {
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: var(--space-2);
-  padding: var(--space-2) var(--space-3) var(--space-3) var(--inset);
-  border-bottom: 1px solid var(--line);
+  padding: var(--space-2) var(--space-3) 0 var(--inset);
 }
 .heading h2 {
   margin: 0;
   padding: 0;
 }
-.heading p {
+.heading p,
+#visit-note {
   font-size: var(--size-note);
   line-height: 1.35;
-  grid-column: 1 / -1;
+}
+#visit-note {
+  padding: 0 var(--space-3) var(--space-3) var(--inset);
+  border-bottom: 1px solid var(--line);
+}
+.destinations {
+  display: contents;
 }
 .heading .current {
   color: var(--mint);
@@ -417,6 +429,7 @@ dialog {
 }
 .progress-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
@@ -457,7 +470,10 @@ dialog {
     --inset: var(--space-3);
   }
   .heading {
-    padding: var(--space-1) var(--space-2) var(--space-2) var(--inset);
+    padding: var(--space-1) var(--space-2) 0 var(--inset);
+  }
+  #visit-note {
+    padding: 0 var(--space-2) var(--space-2) var(--inset);
   }
   .groups {
     padding-block-start: var(--space-2);
@@ -467,6 +483,19 @@ dialog {
   }
   .options button {
     padding: var(--space-2);
+  }
+}
+/* Leave room for complete choices when magnification makes the introductory
+   text as tall as the menu. Both dismissal controls remain above the list. */
+@media (max-height: 360px) and (max-width: 559px) {
+  .destinations {
+    display: block;
+    overflow: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  .groups {
+    overflow: visible;
   }
 }
 @media (max-width: 360px) {

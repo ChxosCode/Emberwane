@@ -105,7 +105,7 @@ function clearQuery() {
           autocomplete="off"
           autocapitalize="off"
           :spellcheck="false"
-          placeholder="Name, label or HIP number"
+          placeholder="Name, label or HIP ID"
         />
         <button
           v-if="nav.query"
@@ -283,7 +283,6 @@ h3,
   font-size: var(--size-note);
 }
 .status {
-  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
@@ -316,6 +315,7 @@ h3,
     padding: var(--space-3);
   }
   h2 {
+    min-height: 32px;
     line-height: 32px;
     margin-bottom: var(--space-2);
   }

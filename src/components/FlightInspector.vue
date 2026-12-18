@@ -1317,7 +1317,7 @@ const rise = computed(() =>
   position: absolute;
   inset: -12px -8px -12px -12px;
   z-index: -1;
-  background: color-mix(in srgb, var(--panel) 76%, transparent);
+  background: color-mix(in srgb, var(--panel) 86%, transparent);
   border-radius: var(--radius-panel);
 }
 .shower {
@@ -1417,6 +1417,12 @@ dd {
   font: var(--size-axis) var(--font-mono);
   margin-left: var(--space-2);
 }
+.camera,
+.neighbors > span {
+  background: var(--label-background);
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 2px var(--label-background);
+}
 .workspace .caution {
   color: #ffba7c;
   padding-left: 0;
@@ -1453,7 +1459,7 @@ dd {
   font: var(--size-axis) var(--font-mono);
   text-shadow: 0 1px 3px black;
   padding: 3px;
-  background: transparent;
+  background: var(--label-background);
   min-height: 24px;
   gap: 5px;
 }
@@ -1596,6 +1602,7 @@ dd {
   padding-top: 10px;
   margin-top: var(--space-2);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
@@ -1646,7 +1653,7 @@ dd {
     display: none;
   }
   .models {
-    max-height: calc(100dvh - var(--deck) - 112px);
+    max-height: calc(100dvh - var(--deck) - 136px);
   }
 }
 @media (max-width: 1000px) {
@@ -1662,9 +1669,6 @@ dd {
   }
 }
 @media (max-width: 880px) {
-  .bar {
-    flex-wrap: wrap;
-  }
   .bar button {
     padding-inline: var(--space-1);
     font-size: var(--size-note);
@@ -2111,6 +2115,8 @@ dd {
   .workspace .neighbors {
     bottom: 2px;
   }
+}
+@media (max-height: 350px) {
   .workspace .peak-guide,
   .workspace .peak-guide.named {
     font-size: 0;
@@ -2296,10 +2302,7 @@ dd {
 }
 @media (orientation: portrait) and (max-width: 760px) {
   .facts dl {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .facts dd {
-    overflow-wrap: anywhere;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .facts .shower {
     flex-wrap: wrap;
@@ -2315,6 +2318,56 @@ dd {
   }
 }
 
+/* Model choices and comparison remain available under Tools → Models.
+   At narrow landscape sizes the three cards would occupy the graph itself. */
+@media (max-width: 439px) and (max-height: 500px), (max-width: 559px) and (max-height: 350px) {
+  .workspace .deck :is(.sheet, .models) {
+    display: none;
+  }
+}
+/* Leave space for the camera row when increased text spacing wraps the
+   model and speed. Full details remain in Overview. */
+@container flight-sky (min-width: 731px) and (max-height: 310px) {
+  .upper .facts {
+    top: 6px;
+    transform: none;
+  }
+  .upper .facts :is(.place, .speed, .speed + dd) {
+    display: none;
+  }
+  .upper .facts dl {
+    margin-block: var(--space-1);
+  }
+  .upper .facts:has(.scope, .landscape-switch, .caution) dl {
+    display: none;
+  }
+}
+@container flight-sky (max-height: 120px) and (max-width: 525px) {
+  .upper .facts {
+    top: 0;
+    transform: none;
+  }
+  .upper .facts :is(.visibility, .place, dl),
+  .upper .facts:has(button) :is(h2, .shower) {
+    display: none;
+  }
+  .upper .neighbors {
+    right: 0;
+    transform: none;
+    z-index: 1;
+  }
+}
+@container flight-sky (max-height: 64px) {
+  .upper .facts:not(:has(button)) {
+    display: none;
+  }
+}
+@container flight-sky (max-height: 24px) {
+  .upper .neighbors,
+  .upper .facts {
+    display: none;
+  }
+}
 /* When there is only space for one cursor quantity, keep site brightness
    distinct from the whole-flight reference result. */
 .upper .facts[data-readout='magnitude'] {

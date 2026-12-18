@@ -148,6 +148,8 @@ The flight tool strip becomes **Tools** below 1180 px. Choose **Overview** for v
 - Choose an individual entry or candidate by UTC below the minute chart and select **Inspect**. Use **Chart readings** beside a scientific graph to read the values at the cursor. The table icon opens it on narrow screens.
 - **Current view** starts with a short explanation followed by the captured time and measurements. In Observation, check the camera direction, shower and selected object. In Flight, compare the selected body at the cursor with the visibility of the whole meteor. Train separates source light from received light and reports mean drift. Recovery describes the selected observer at the target star.
 - **Chart readings** follows the cursor as you step. The focused slider gives the precise time, names, values and units without repeating the interpretation. In **Keyboard shortcuts**, turn off **Single-key shortcuts** for this session if they interfere with assistive software.
+- For a larger interface, use the browser’s page zoom. On short screens, close the open map, shower panel or object card to reveal the direction and FOV controls. If the Flight model cards no longer fit, choose **Tools → Models**.
+- To read a plot without relying on color, match its line patterns with **Chart readings**. Diamonds on the All sky timeline mark simulated detections. With system colors active the plots follow your palette. The sky and material color samples retain their simulated colors.
 - Pinch on the sky or Flight graph to adjust its zoom. Pinch elsewhere for page magnification. Ctrl or Command plus the mouse wheel is reserved for the browser. With single-key shortcuts enabled, use `+` or `-` on a focused Flight timeline to zoom the graph.
 
 ### Camera and playback

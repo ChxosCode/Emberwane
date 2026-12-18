@@ -104,6 +104,7 @@ function show(setup: ObservationSetup) {
   dialog.value?.showModal()
   void nextTick(() => {
     fields.value?.scrollTo(0, 0)
+    fields.value?.closest('form')?.scrollTo(0, 0)
     selector.value?.focus({ preventScroll: true })
   })
 }
@@ -442,7 +443,7 @@ dialog {
 form {
   --inset: var(--space-6);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(var(--target), 1fr) auto;
   height: 100%;
 }
 .title-row {
@@ -644,6 +645,8 @@ details[open] summary {
   color: var(--error);
 }
 .submit-area {
+  overflow: auto;
+  scrollbar-width: thin;
   background: var(--panel);
   border-top: 1px solid var(--line);
   padding: var(--space-3) var(--inset) var(--space-4);
@@ -691,6 +694,32 @@ details[open] summary {
   }
   .settings-body {
     scroll-padding-block: var(--space-1);
+  }
+}
+/* At narrow, short zoom levels the preview alone can be taller than the
+   dialog. Let fields and preview share one scroll area beneath the title. */
+@container settings (max-width: 450px) and (max-height: 380px) {
+  form {
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scroll-padding-top: calc(var(--target) + var(--space-1));
+  }
+  .title-row {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: var(--target);
+    background: var(--panel);
+  }
+  .settings-body {
+    overflow: visible;
+    background: none;
+  }
+  .submit-area {
+    overflow: visible;
+    padding-block: var(--space-3);
   }
 }
 @media (orientation: landscape) and (min-width: 760px) and (max-height: 540px) {

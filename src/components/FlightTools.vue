@@ -184,6 +184,13 @@ dialog {
     display: none;
   }
 }
+/* Reserve room for spaced labels beside the example exits at both
+   breakpoints, including the point where the icons return. */
+@media (max-width: 1499px) {
+  .strip button {
+    padding-inline: var(--space-1);
+  }
+}
 @media (max-width: 980px) and (min-width: 761px), (max-width: 580px) {
   .tool-name {
     display: none;

@@ -34,6 +34,7 @@ defineEmits<{ replay: [meteor: FeaturedMeteor]; inspect: [meteor: FeaturedMeteor
 <style scoped>
 .featured {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
   align-items: center;
   font-size: var(--size-note);
@@ -45,6 +46,8 @@ defineEmits<{ replay: [meteor: FeaturedMeteor]; inspect: [meteor: FeaturedMeteor
   padding-bottom: var(--space-2);
 }
 strong {
+  flex: 1 1 min-content;
+  min-width: min-content;
   margin-right: auto;
   font-weight: 500;
 }

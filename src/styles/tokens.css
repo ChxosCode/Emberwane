@@ -13,14 +13,16 @@
   --action-hover: #ffb766;
   --action-ink: #211307;
   --mint: #89ebdc;
-  --focus-cue: color-mix(in srgb, currentColor 65%, transparent);
+  --focus-cue: currentColor;
   --error: #ffb496;
   --line: #ffffff24;
   --line-strong: #ffffff3d;
   --rest: #ffffff0a;
   --hover: #ffffff14;
   --selected: #89ebdc1a;
-  --selection-line: #89ebdc61;
+  --field-line: #828fa6;
+  --selection-line: #66bfb3;
+  --sky-backing: #030612d6;
   --radius-control: 8px;
   --radius-panel: 16px;
   --radius-dialog: 20px;
@@ -58,6 +60,19 @@
     --size-dense: 11px;
     --panel-pad: var(--space-3);
     --control-height: 34px;
+  }
+}
+/* Keep the night palette when the system requests stronger contrast
+   without supplying a forced palette. */
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #d0daec;
+    --secondary: #e4ecf9;
+    --field-line: var(--secondary);
+    --line: #ffffff59;
+    --line-strong: #ffffff99;
+    --selection-line: var(--mint);
+    --sky-backing: var(--panel);
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -66,7 +66,14 @@ defineExpose({
     >
       Details <ChevronDown :size="14" />
     </button>
-    <div :id="id + '-details'" class="details" :class="{ expanded }">
+    <div
+      :id="id + '-details'"
+      class="details ui-scroll"
+      :class="{ expanded }"
+      :tabindex="expanded ? 0 : undefined"
+      role="group"
+      aria-label="Preview details"
+    >
       <div v-if="!issue && assessment?.advice" class="compact-advice">{{ assessment.advice }}</div>
       <div v-if="assessment && !issue && assessment.warnings.length > 1" class="warning">
         {{ assessment.warnings.slice(1).join(' · ') }}
@@ -174,6 +181,9 @@ b {
   display: grid;
   gap: 2px;
 }
+.details.expanded {
+  padding-inline-start: var(--space-2);
+}
 .changes {
   color: var(--muted);
 }
@@ -251,6 +261,12 @@ b {
   }
   .status {
     flex-wrap: wrap;
+  }
+}
+@container settings (max-width: 450px) and (max-height: 380px) {
+  .details {
+    max-height: none;
+    overflow: visible;
   }
 }
 @container settings (min-width: 700px) and (min-height: 280px) {

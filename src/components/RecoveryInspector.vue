@@ -478,6 +478,12 @@ watch(
 .summary .low {
   color: var(--action-hover);
 }
+.compact,
+.summary,
+.mark span {
+  background-color: var(--label-background);
+  border-radius: var(--radius-control);
+}
 .camera span {
   min-width: 42px;
   font-size: var(--size-note);
@@ -524,9 +530,6 @@ watch(
   }
 }
 @media (max-height: 520px) {
-  .recovery .sky {
-    top: 44px;
-  }
   .view-tools {
     left: auto;
     right: 0;
@@ -537,6 +540,30 @@ watch(
   }
   .notice {
     display: none;
+  }
+}
+/* The target name and loss also appear in the selected observer's study.
+   Keep the launcher and timeline clear when the magnified sky is shallow. */
+@media (max-width: 559px) and (max-height: 360px) {
+  .recovery .compact,
+  .mark span {
+    display: none;
+  }
+}
+@media (max-width: 559px) and (max-height: 300px) {
+  .recovery .summary {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .reticle {
+    forced-color-adjust: none;
+    --mint: CanvasText;
+    opacity: 1;
+    filter: drop-shadow(0 0 1px Canvas);
+  }
+  .gaze-ring path {
+    stroke: CanvasText;
   }
 }
 </style>

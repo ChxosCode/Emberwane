@@ -1,5 +1,9 @@
 /* Inspection chrome uses the same measured transport height in all three
    workspaces. Editors never participate in the transport's intrinsic size. */
+.workspace,
+.ui-study {
+  --label-background: color-mix(in srgb, var(--panel) 88%, transparent);
+}
 .compact-inspector {
   --editor-top: calc(56px + env(safe-area-inset-top));
   --editor-bottom: calc(var(--deck) + var(--keyboard-inset, 0px));
@@ -423,5 +427,52 @@ button[data-grip-direction='right'] {
     .ui-drawer
     :is([role='status'], .experiment-status) {
     position: static;
+  }
+}
+/* Let the status scroll so one complete focused field still fits below
+   the sticky handle at a magnified desktop's shortest height. */
+@media (max-height: 360px) and (max-width: 559px) {
+  .hud .compact-inspector.editor-open .ui-drawer {
+    min-height: min(106px, var(--room));
+    scroll-padding-block: 62px 4px;
+  }
+  .hud .compact-inspector.editor-open .ui-drawer .experiment-status {
+    position: static;
+  }
+}
+/* At the shortest zoomed heights, keep a row for the study launcher or
+   entry navigation. The graph scrolls above the fixed playback controls. */
+@media (max-height: 300px) and (max-width: 559px) {
+  .hud .compact-inspector:not(.editor-open) .ui-deck {
+    max-height: calc(100dvh - var(--editor-top) - 40px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding-bottom: 0;
+    scroll-padding-bottom: 48px;
+  }
+  .hud .compact-inspector:not(.editor-open) :is(.bar, .study-transport) {
+    position: sticky;
+    bottom: 0;
+    background: var(--panel);
+    padding-bottom: 2px;
+    z-index: 1;
+  }
+}
+@media (max-height: 245px) and (max-width: 559px) {
+  .hud .compact-inspector .ui-deck :is(.playback, .transport) button,
+  .hud .compact-inspector .sky :is(.reveal button, button.reveal) {
+    min-height: 32px;
+    padding-block: 2px;
+  }
+  .hud .compact-inspector .chart-tools {
+    row-gap: 2px;
+  }
+  .hud .compact-inspector .chart-tools :is(button, select) {
+    min-height: 26px;
+    padding-block: 1px;
+  }
+  .hud .compact-inspector .sky {
+    top: var(--editor-top);
   }
 }

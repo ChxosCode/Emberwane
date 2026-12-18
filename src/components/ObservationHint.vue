@@ -147,4 +147,26 @@ function release() {
     font-size: var(--size-note);
   }
 }
+@media (max-width: 559px) and (max-height: 339px) {
+  .hint,
+  .hint.moonlit {
+    --hint-bottom: calc(var(--short-panel-bottom) + var(--target) + var(--space-2));
+    top: auto;
+    bottom: var(--hint-bottom);
+    max-height: calc(100dvh - var(--short-panel-top) - var(--hint-bottom));
+    overflow: auto;
+    align-items: safe center;
+    font-size: var(--size-note);
+    padding-block: 0;
+  }
+  .intro {
+    padding-block: 0;
+  }
+}
+@media (max-width: 559px) and (max-height: 249px) {
+  .hint,
+  .hint.moonlit {
+    --hint-bottom: var(--short-panel-bottom);
+  }
+}
 </style>

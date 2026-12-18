@@ -1512,4 +1512,11 @@ header {
   stroke: #dddfee95;
   stroke-dasharray: 5 6;
 }
+@media (forced-colors: active) {
+  .hud .paths g path {
+    forced-color-adjust: none;
+    stroke: CanvasText;
+    filter: drop-shadow(0 1px 1px Canvas);
+  }
+}
 </style>

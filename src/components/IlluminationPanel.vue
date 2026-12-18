@@ -275,14 +275,15 @@ const tryFireball = inject(fireballCommand)!
       <p v-else>Scattered sky light reaches the shaded terrain.</p>
       <div class="orientation">
         <svg
+          class="ui-chart"
           viewBox="0 0 80 80"
           role="img"
           aria-label="Viewing direction and meteor bearing, north up"
         >
-          <circle cx="40" cy="40" r="31" fill="#090f1b" stroke="#ffffff36" />
+          <circle class="tint" cx="40" cy="40" r="31" fill="#090f1b" stroke="#ffffff36" />
           <path d="M40 9v5M40 71v-5M9 40h5M71 40h-5" stroke="#ffffff80" />
           <g :transform="'rotate(' + view.azimuth + ' 40 40)'">
-            <path d="M40 40L25 13Q40 5 55 13Z" fill="#78e4d930" />
+            <path class="tint" d="M40 40L25 13Q40 5 55 13Z" fill="#78e4d930" />
             <path d="M40 40V13" stroke="var(--mint)" stroke-width="1.5" />
           </g>
           <circle cx="40" cy="40" r="2.8" fill="var(--mint)" />

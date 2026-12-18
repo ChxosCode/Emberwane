@@ -64,7 +64,7 @@ function point(event: PointerEvent) {
         :style="{ bottom: Math.sqrt(v) * 10 + '%' }"
         >{{ v }}%</span
       >
-      <svg preserveAspectRatio="none" viewBox="0 0 400 100" aria-hidden="true">
+      <svg class="ui-chart" preserveAspectRatio="none" viewBox="0 0 400 100" aria-hidden="true">
         <defs>
           <linearGradient :id="gradient">
             <stop stop-color="#aa91f9" />
@@ -77,7 +77,7 @@ function point(event: PointerEvent) {
             <stop offset="1" stop-color="#c5778d" />
           </linearGradient>
         </defs>
-        <path d="M0,0H400 M0,50H400 M0,100H400" class="grid" />
+        <path d="M0,0H400 M0,50H400 M0,100H400" class="grid-line" stroke="var(--line)" />
         <g v-if="curve" :stroke="'url(#' + gradient + ')'">
           <path
             :d="curve + ' L400,100 H0Z'"
@@ -96,7 +96,11 @@ function point(event: PointerEvent) {
         :style="{ left: (nm - 380) / 4 + '%' }"
         >{{ nm }}</span
       >
-      <span v-if="relative !== null" class="cursor" :style="{ left: (cursor - 380) / 4 + '%' }">
+      <span
+        v-if="relative !== null"
+        class="cursor chart-cursor"
+        :style="{ left: (cursor - 380) / 4 + '%' }"
+      >
         <i :style="{ bottom: Math.sqrt(relative) * 100 + '%' }"></i>
       </span>
       <div v-else class="empty">No current emission</div>
@@ -154,8 +158,7 @@ svg {
   overflow: visible;
   display: block;
 }
-.grid {
-  stroke: var(--line);
+.grid-line {
   fill: none;
   vector-effect: non-scaling-stroke;
 }
@@ -178,7 +181,7 @@ svg {
   top: 0;
   bottom: 0;
   width: 1px;
-  background: #ffffff5c;
+  background: #ffffffab;
 }
 .cursor i {
   position: absolute;
@@ -187,7 +190,9 @@ svg {
   background: white;
   border-radius: 50%;
   transform: translate(-42%, 50%);
-  box-shadow: 0 0 5px #0009;
+  box-shadow:
+    0 0 0 1px var(--panel),
+    0 0 5px #0009;
 }
 .empty {
   inset: 0;

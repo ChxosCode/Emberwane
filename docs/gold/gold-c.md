@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.3.3 engineering complete · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.3.4 in verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -192,6 +192,15 @@ The shared chart script and stylesheet now use the `studyInterpretation` bundle 
 The Chromium accessibility tree distinguished Observer A’s negative 0.052 magnitude margin from Observer B’s positive 0.064 at the same instant. Keyboard and touch checks covered narrow screens and a 1 ms step. Actual VoiceOver speech and physical-device behavior remain open.
 
 Local reports are in `release-evidence/2026-12-18T21-15-28.715Z-release-fe59799e/` and `release-evidence/2026-12-18T21-35-56.593Z-pages-83357170/`. The first attempt remains in `release-evidence/2026-12-18T20-53-19.848Z-release-96d55656/`.
+
+### C.3.4 Visual accessibility and magnification
+
+- **Sky and controls.** Check bearings, time, playback speed and the FOV track against a bright background. The [browser checks](../../e2e/visual-accessibility.spec.ts) sample rendered backgrounds without glyphs or shadows, then compare them with the foreground colors. Keyboard focus stays on the bottom edge. A selected control has a leading mark or a switch with a moving thumb.
+- **System colors.** Check light and dark palettes on the two activity timelines and the [scientific plots](../../e2e/chart-contrast.spec.ts). Keep diamond markers, cursor positions and matching line patterns visible. Verify that the original model colors return on leaving forced colors. The rendered sky and spectral samples keep their scientific colors.
+- **Magnification.** Test the [dialogs](../../e2e/dialog-reflow.spec.ts) and [inspection workspaces](../../e2e/inspection-reflow.spec.ts) with increased spacing, especially at 640 × 400 and 320 × 256. Check focus after resizing, corrections, model selection, observer switching and wind edits. Distinguish these CSS viewport checks from [pinch magnification](../../e2e/adaptive.spec.ts) and camera zoom.
+- **Limited space.** Keep Play and the time reachable. In short narrow windows an open panel takes the direction and lens row. Close it to recover those controls. Use Tools → Models if Flight has no space for model cards. Observation settings can scroll as one form when a fixed preview would cover the fields.
+
+Keep these checks separate from manual assistive technology testing, physical devices and any claim of conformance.
 
 ## C.4 Responsive layouts and physical devices
 

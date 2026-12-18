@@ -324,6 +324,13 @@ const firstReading = computed(() => {
   filter: drop-shadow(0 1px 2px #000);
   pointer-events: none;
 }
+@media (forced-colors: active) {
+  .reticle {
+    forced-color-adjust: none;
+    --mint: CanvasText;
+    filter: drop-shadow(0 1px 1px Canvas);
+  }
+}
 .compact-details {
   display: none;
 }

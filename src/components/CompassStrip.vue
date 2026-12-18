@@ -12,7 +12,8 @@ const ticks = computed(() => {
     return {
       step,
       distance,
-      label: directions[wrap(step * 5) / 45],
+      // Fade only surplus ticks. Never blend a bearing label into the sky.
+      label: Math.abs(distance) <= 11 ? directions[wrap(step * 5) / 45] : undefined,
       major: step % 3 === 0,
       visible: ![5, 40].includes(wrap(step * 5) % 45),
     }
@@ -42,7 +43,8 @@ const ticks = computed(() => {
   transform: translateX(-50%);
   width: clamp(300px, 34vw, 530px);
   height: var(--icon-size);
-  mask-image: linear-gradient(90deg, transparent, #000 22% 78%, transparent);
+  background: var(--sky-backing);
+  mask-image: linear-gradient(90deg, transparent, #000 7% 93%, transparent);
 }
 .compass::before {
   content: '';
@@ -81,6 +83,19 @@ i.major {
   .compass {
     top: calc(var(--top) + var(--icon-size) + 10px);
     width: min(320px, 78vw);
+  }
+}
+@media (forced-colors: active) {
+  .compass {
+    background: Canvas;
+    mask-image: none;
+    overflow: hidden;
+  }
+  .compass::before,
+  .compass i {
+    forced-color-adjust: none;
+    color: CanvasText;
+    --accent: CanvasText;
   }
 }
 </style>

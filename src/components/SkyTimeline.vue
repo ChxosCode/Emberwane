@@ -136,7 +136,7 @@ function search(mode: 'previous' | 'next' | 'sighting') {
       </div>
       <button
         ref="plot"
-        class="plot"
+        class="plot minute-plot"
         aria-label="Inspect nearest candidate"
         :aria-describedby="legendId"
         :aria-disabled="!candidates.length"
@@ -178,8 +178,8 @@ function search(mode: 'previous' | 'next' | 'sighting') {
             <dd>{{ report.seen }}</dd>
           </dl>
           <p>
-            The reference observer watches this field independently of your camera. Gold diamonds
-            mark simulated detections.
+            The reference observer watches this field independently of your camera. Diamonds mark
+            simulated detections.
           </p>
         </div>
         <p v-if="report.obscured">
@@ -341,10 +341,10 @@ button:hover:enabled:not([aria-disabled='true']) {
   width: 2px;
   bottom: 0;
   border-radius: 1px;
-  background: #85e5dab5;
+  background: var(--tick-ink, #85e5dab5);
 }
 .plot i.seen {
-  background: var(--accent);
+  background: var(--tick-ink, var(--accent));
   width: 3px;
   z-index: 1;
 }
@@ -355,19 +355,19 @@ button:hover:enabled:not([aria-disabled='true']) {
   position: absolute;
   top: 0;
   left: -2px;
-  background: currentColor;
-  color: var(--action);
+  background: var(--tick-ink, var(--action));
   transform: rotate(45deg);
 }
 .plot b {
   height: 100%;
   width: 1px;
-  background: #fff;
+  background: var(--tick-ink, white);
+  z-index: 2;
 }
 .plot b::before {
   content: '';
   position: absolute;
-  border-top: 5px solid white;
+  border-top: 5px solid var(--tick-ink, white);
   border-inline: 4px solid transparent;
   left: -3px;
 }

@@ -419,6 +419,13 @@ function resetWithFeedback() {
   height: 24px;
   border-radius: var(--space-1);
 }
+/* The sample itself is data. Leave its name and hex value in system colors. */
+@media (forced-colors: active) {
+  .swatches > div > div:not(.missing) {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}
 .swatches.compact > div {
   grid-template-columns: 22px minmax(0, 1fr);
   align-items: center;

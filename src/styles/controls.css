@@ -21,7 +21,7 @@
 }
 /* Make the choice legible immediately, even during a rapid comparison. */
 :where(button[aria-pressed], button[data-active], button[aria-selected]) {
-  transition-property: background-color, box-shadow, filter;
+  transition-property: background-color, filter;
 }
 summary::after,
 :is(summary, summary > span, button[aria-expanded]) > svg {
@@ -31,16 +31,32 @@ summary::after,
   cursor: default;
   opacity: 0.52;
 }
+/* Selection stays on the leading edge while keyboard focus moves along
+   the bottom. Switches already show their state by moving the thumb. */
+button:is([aria-pressed='true'], [aria-selected='true'], [data-active='true']):not(.entries) {
+  --state-mark: inset 3px 0 currentColor;
+  box-shadow: var(--state-mark);
+}
 /* Moving focus to a panel or the sky should not frame the whole surface.
    Transparent selects and scrubbers use their visible control as the cue. */
 @media not (forced-colors: active) {
   :focus {
     outline: none;
   }
+  .ui-scroll:focus-visible {
+    box-shadow: inset 2px 0 var(--focus-cue);
+  }
   :is(button, a, summary):focus-visible,
   :is(input, select):focus-visible:not(:where(.ui-focus *)),
   .ui-focus:has(:is(input, select):focus-visible) {
     box-shadow: inset 0 -2px var(--focus-cue);
+  }
+  button:is([aria-pressed='true'], [aria-selected='true'], [data-active='true']):not(
+      .entries
+    ):focus-visible {
+    box-shadow:
+      var(--state-mark),
+      inset 0 -2px var(--focus-cue);
   }
 }
 :where(.ui-controls) :where(button, select),
@@ -62,7 +78,7 @@ summary::after,
 .ui-field {
   min-width: 0;
   min-height: var(--control-height);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field-line);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
   font: 400 var(--size-body)/1.25 var(--font-ui);
@@ -162,7 +178,7 @@ input[type='range']:enabled::-moz-range-thumb {
     background: #ffb4961a;
   }
   :where(select, .ui-field):hover:not(:disabled, [aria-invalid='true']) {
-    border-color: #ffffff60;
+    border-color: var(--secondary);
   }
   :where(summary:hover) {
     color: var(--mint);
@@ -175,7 +191,7 @@ input[type='range']:enabled::-moz-range-thumb {
   box-shadow: var(--shadow-panel);
   color: var(--text);
   scrollbar-width: thin;
-  scrollbar-color: #ffffff4d transparent;
+  scrollbar-color: var(--field-line) transparent;
   overscroll-behavior: contain;
   text-shadow: none;
 }
@@ -242,12 +258,37 @@ dialog[open] {
   }
 }
 @media (forced-colors: active) {
-  .ui-focus:has(:is(input, select):focus-visible) {
-    outline: 2px solid Highlight;
+  header[tabindex='-1']:focus {
+    outline: none;
   }
-  button:is([aria-pressed='true'], [data-active='true']) {
-    outline: 1px solid Highlight;
+  :where(button, select, input):disabled {
+    opacity: 1;
+    color: GrayText;
+  }
+  :where(
+    button:is([aria-pressed='true'], [data-active='true'], [aria-selected='true']):not(.entries)
+  ) {
+    outline: 1px solid ButtonText;
     outline-offset: -3px;
+    text-decoration: underline;
+    text-underline-offset: 0.16em;
+  }
+  /* Keep the two indicators distinct on a focused selection. Native
+     inputs inside .ui-focus are transparent over the visible wrapper. */
+  :is(button, input, select, a, summary, .ui-scroll):focus-visible,
+  .ui-focus:has(:is(input, select):focus-visible) {
+    outline: 2px dashed Highlight;
+    outline-offset: -2px;
+  }
+  .ui-field[aria-invalid='true'] {
+    border-style: dashed;
+  }
+  .ui-panel {
+    scrollbar-color: auto;
+  }
+  .ui-primary {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
   }
 }
 

@@ -437,8 +437,27 @@ function describe(card: Card, peak = false) {
   }
 }
 @media (orientation: landscape) and (min-width: 440px) and (max-width: 565px) {
-  .model .value {
+  .picker:not(.embedded) .model .value {
     display: none;
+  }
+}
+/* At high magnification a single row of choices can exceed the visible
+   space below the editor handle. Pair each model with its peak instead. */
+@media (max-width: 439px) and (max-height: 500px) {
+  .embedded .options {
+    grid-template-columns: 1fr;
+  }
+  .embedded .model {
+    flex-direction: row;
+  }
+  .embedded .model .choice {
+    padding-block: 2px;
+  }
+  .embedded .model .at {
+    width: 44%;
+    border-top: none;
+    border-inline-start: 1px solid var(--line);
+    border-radius: 0 var(--radius-control) var(--radius-control) 0;
   }
 }
 </style>

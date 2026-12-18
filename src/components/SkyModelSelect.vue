@@ -204,6 +204,11 @@ i.thermal {
   margin-left: auto;
   color: #ccd0da;
 }
+@media (forced-colors: active) {
+  .choice svg {
+    color: CanvasText;
+  }
+}
 select {
   position: absolute;
   inset: 0;

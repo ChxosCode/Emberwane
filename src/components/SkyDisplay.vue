@@ -104,14 +104,6 @@ small {
   color: var(--muted);
   line-height: 1.4;
 }
-.entries i {
-  margin-left: auto;
-  width: 30px;
-  height: 17px;
-  padding: 3px;
-  border-radius: 10px;
-  background: #ffffff32;
-}
 .sky-optics {
   display: flex;
   align-items: center;
@@ -119,21 +111,6 @@ small {
   margin-top: var(--space-2);
   font-size: var(--size-body);
   color: var(--secondary);
-}
-.entries i::after {
-  content: '';
-  display: block;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: white;
-}
-.entries[aria-pressed='true'] i {
-  background: var(--accent);
-}
-.entries[aria-pressed='true'] i::after {
-  transform: translateX(13px);
-  background: #271b0e;
 }
 
 @media (max-height: 820px) {

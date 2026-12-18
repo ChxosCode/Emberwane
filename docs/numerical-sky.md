@@ -22,7 +22,7 @@ From **Geminids → Local entries**, **Find a meteor** searches the current minu
 In the opening minute, **08:01:20–08:02:20 UTC**, Open Prairie and the original Empirical settings give 24 local atmospheric entries and 73 all-sky candidates. Distant flights count in **All sky** even when they entered outside the local region. The north-facing **Fixed reference field** shows 1.42 **Expected detections** and one **Simulated detection**. These figures describe the same minute from different perspectives.
 
 - Expected detections add the probabilities of noticing each flight within the fixed field. The observer watches 50° above the horizon with a field radius of 52.5°. Turning or zooming the camera leaves that field unchanged.
-- Gold diamonds identify individual detections for one simulated observer. Change the **Observer seed** under **Sky conditions** to repeat the observation with a different set of detection draws. Changing the **Simulation seed** generates a different population of meteors.
+- Diamonds identify individual detections for one simulated observer. Change the **Observer seed** under **Sky conditions** to repeat the observation with a different set of detection draws. Changing the **Simulation seed** generates a different population of meteors.
 - For comparison, **Use Chicago preset** starts at **08:00 UTC**. With the same Empirical settings its first minute has 63 candidates, 1.28 expected detections and zero simulated detections. **Brightest received** finds a +1.73 mag meteor outside the reference field.
 
 ## Comparing the same shower

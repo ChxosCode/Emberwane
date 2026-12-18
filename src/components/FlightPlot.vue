@@ -644,7 +644,7 @@ function key(e: KeyboardEvent) {
     </div>
     <div ref="wrap" class="plot ui-focus" @wheel="wheel">
       <svg
-        class="graph"
+        class="graph ui-chart"
         role="img"
         :aria-description="preview || undefined"
         :aria-label="heading + ' by seconds since entry'"
@@ -661,6 +661,7 @@ function key(e: KeyboardEvent) {
         />
         <g v-for="tick in axes.ticks" :key="tick.value">
           <line
+            class="grid-line"
             :x1="left"
             :x2="width - right"
             :y1="yAt(tick.fraction)"
@@ -669,6 +670,7 @@ function key(e: KeyboardEvent) {
           />
           <text
             v-if="!axes.empty"
+            fill="var(--secondary)"
             :x="left - 7"
             :y="yAt(tick.fraction)"
             dy=".32em"
@@ -679,6 +681,7 @@ function key(e: KeyboardEvent) {
         </g>
         <text
           v-for="tick in times"
+          fill="var(--secondary)"
           :key="tick.label"
           :x="left + tick.fraction * innerWidth"
           :y="height - 3"
@@ -736,6 +739,7 @@ function key(e: KeyboardEvent) {
           <circle
             v-for="dot in dots"
             :key="dot.model"
+            class="knockout"
             :cx="x(utcMs)"
             :cy="dot.y"
             :r="dot.model === active ? 4.5 : 3"
@@ -798,7 +802,10 @@ function key(e: KeyboardEvent) {
       >
         <strong>{{ formatElapsed(hoverMs) }}</strong>
         <div v-for="r in readings" :key="r.model">
-          <i :style="{ background: r.color }"></i>{{ r.name }}
+          <svg width="17" height="6" class="ui-chart">
+            <path d="M0 3H17" :stroke="r.color" :stroke-dasharray="r.dash" stroke-width="2" />
+          </svg>
+          {{ r.name }}
           <span>{{ r.label }}</span>
         </div>
       </div>
@@ -823,7 +830,6 @@ function key(e: KeyboardEvent) {
   border-radius: 6px;
 }
 .metals button[aria-pressed='false'] {
-  opacity: 0.55;
   text-decoration: line-through;
 }
 .metals button:hover {
@@ -851,6 +857,8 @@ function key(e: KeyboardEvent) {
 .component-label {
   color: #c1d4f2;
   margin-left: 5px;
+  font-size: var(--size-note);
+  overflow-wrap: anywhere;
 }
 .flight-plot {
   container-type: inline-size;
@@ -942,7 +950,7 @@ function key(e: KeyboardEvent) {
   color: #eef3fc;
   background: #ffffff09;
   font: inherit;
-  height: var(--control-height);
+  min-height: var(--control-height);
   padding: 0 10px;
 }
 .picker select {
@@ -957,9 +965,15 @@ function key(e: KeyboardEvent) {
 }
 .picker {
   padding-right: 30px;
+  border-color: var(--field-line);
   justify-content: space-between;
   gap: var(--space-1);
-  white-space: nowrap;
+  flex: none;
+  max-width: 49%;
+  line-height: 1.2;
+}
+.picker span {
+  overflow-wrap: anywhere;
 }
 .picker option,
 .picker optgroup {
@@ -994,7 +1008,6 @@ function key(e: KeyboardEvent) {
   overflow: visible;
 }
 .graph text {
-  fill: var(--secondary);
   font-size: var(--size-axis);
   font-variant-numeric: tabular-nums;
 }
@@ -1021,7 +1034,9 @@ function key(e: KeyboardEvent) {
   top: 45%;
   transform: translate(-50%, -50%);
   padding: 5px 10px;
-  white-space: nowrap;
+  width: max-content;
+  max-width: 100%;
+  text-align: center;
   font-size: var(--size-note);
 }
 .preview {
@@ -1042,17 +1057,12 @@ function key(e: KeyboardEvent) {
   gap: 5px;
   flex-wrap: wrap;
 }
-.preview i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
 .preview span {
   font-family: var(--font-mono);
   margin-left: auto;
   color: var(--text);
 }
-@container (max-width: 695px) {
+@container (max-width: 1024px) {
   .clock {
     gap: 3px;
     flex-direction: column-reverse;
@@ -1062,13 +1072,14 @@ function key(e: KeyboardEvent) {
   .clock span:last-child {
     font-size: var(--size-note);
   }
+}
+@container (max-width: 695px) {
   .plot-head {
     min-height: 30px;
     margin-bottom: var(--space-1);
   }
   .picker,
   .scale {
-    height: 30px;
     min-height: 30px;
     font-size: var(--size-note);
     padding-left: 7px;
@@ -1081,6 +1092,14 @@ function key(e: KeyboardEvent) {
     padding: 5px 9px;
   }
 }
+@media (max-width: 760px), (max-height: 600px) {
+  /* Long comparisons can grow taller than a compact plot. Keep the
+     playback row clear even when the last value wraps to its own line. */
+  .preview {
+    top: auto;
+    bottom: 0;
+  }
+}
 @media (max-height: 500px) {
   .plot-head {
     min-height: 26px;
@@ -1088,21 +1107,10 @@ function key(e: KeyboardEvent) {
   }
   .picker,
   .scale {
-    height: 26px;
     min-height: 26px;
   }
 }
 
-.picker span,
-.component-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.picker {
-  flex: none;
-  max-width: 49%;
-}
 @container (max-width: 610px) {
   .plot-head {
     gap: var(--space-1);
@@ -1113,9 +1121,17 @@ function key(e: KeyboardEvent) {
   .picker {
     flex: 0 1 auto;
     min-width: min(96px, 38%);
+    padding-right: 22px;
+  }
+  .picker svg {
+    right: 4px;
   }
   .plot-head:has(.metals) {
     flex-wrap: wrap;
+  }
+  .plot-head:has(.metals) .picker {
+    flex: 1;
+    min-width: 0;
   }
   .metals {
     order: 5;

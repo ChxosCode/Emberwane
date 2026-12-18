@@ -119,24 +119,27 @@ const current = computed(() => {
     </div>
     <div class="graph ui-focus" :style="{ '--x': progress * 100 + '%' }">
       <svg
+        class="ui-chart"
         viewBox="0 0 1000 100"
         preserveAspectRatio="none"
         role="img"
         aria-label="Relative afterglow and persistent source light by time after flight"
       >
         <path
+          class="grid-line"
           d="M0 5H1000 M0 51H1000 M0 97H1000"
           stroke="#ffffff20"
           vector-effect="non-scaling-stroke"
         />
         <path
           v-for="i in 4"
+          class="grid-line"
           :key="i"
           :d="'M' + i * 200 + ' 0V100'"
           stroke="#ffffff14"
           vector-effect="non-scaling-stroke"
         />
-        <polygon :points="'0,97 ' + chart.persistent + ' 1000,97'" fill="#ffb46716" />
+        <polygon class="tint" :points="'0,97 ' + chart.persistent + ' 1000,97'" fill="#ffb46716" />
         <polyline
           :points="chart.persistent"
           fill="none"
@@ -153,7 +156,7 @@ const current = computed(() => {
           vector-effect="non-scaling-stroke"
         />
       </svg>
-      <div class="cursor"></div>
+      <div class="cursor chart-cursor"></div>
       <input
         aria-label="Time after flight"
         :aria-describedby="readingsId"

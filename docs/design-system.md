@@ -24,7 +24,7 @@ Use `--font-ui` for Outfit labels and `--font-mono` for aligned measurements. Ch
 | Background and surfaces                 | `--background` #030612, `--panel` #101521, `--control` #1C2331 |
 | Reading hierarchy                       | `--text` #F9F9FB, `--secondary` #C0CADB, `--muted` #AEB9CF     |
 | Primary action and scientific selection | `--action` #FFA349, `--mint` #89EBDC                           |
-| Keyboard focus and validation           | `--focus-cue` at 65% of the text color, `--error` #FFB496      |
+| Keyboard focus and validation           | `--focus-cue` in the control’s text color, `--error` #FFB496   |
 
 Keep the [model](../src/observer/plot.ts) and [element](../src/observer/elementPlot.ts) palettes, line patterns and spectrum swatches tied to their scientific meaning. Changing the interface accent should leave their interpretation intact.
 
@@ -44,11 +44,19 @@ Use [PanelClose](../src/components/PanelClose.vue) for dismiss and collapse acti
 
 Reuse [ValidatedNumber](../src/components/ValidatedNumber.vue) when an editable number needs draft validation. Keep field values numeric, with an associated label, units and inline error. Preserve native select and range keyboard operation. [Panel focus](../src/observer/usePanelFocus.ts) moves into an opened drawer and returns to the launcher. Mark covered controls `inert` while keeping visible controls operable.
 
-Use a subtle 2 px underline for keyboard focus on controls. Leave panels and the sky free of focus outlines. Keep system indicators in forced-color mode. Press feedback lasts 80 ms, hover and selection 140 ms, drawer entry 180 ms and dialog entry 200 ms. The side editor enters 4 px from the left and other drawers enter 4 px from below. Dismiss immediately and restore focus without waiting for an exit effect. Keep hover, pressed and selection feedback separate from the exact slider, cursor and scientific values.
+Use the shared field border and the 3 px leading mark for active choices. The layer switches use thumb position. A 2 px keyboard underline can appear alongside the selection. Keep both visible as focus moves between options. Leave panels and the sky free of focus outlines. Keep system indicators in forced-color mode. Press feedback lasts 80 ms, hover and selection 140 ms, drawer entry 180 ms and dialog entry 200 ms. The side editor enters 4 px from the left and other drawers enter 4 px from below. Dismiss immediately and restore focus without waiting for an exit effect. Keep hover, pressed and selection feedback separate from the exact slider, cursor and scientific values.
 
 The [camera controller](../src/observer/cameraMotion.ts) uses 240 ms for entering Flight from playback and 300–700 ms for a celestial turn, depending on angular separation. Manual gestures and exact replay framing apply immediately. A new celestial destination takes over from the displayed direction and retains the last settled view for Back. Finish pending travel when reduced motion turns on, before parking a view or when the page is suspended.
 
 The [sky and Flight chart](../src/observer/pointerGesture.ts) measure travel from the first contact. Movement under 4 CSS px is a tap. Once a pinch starts, wait for every finger to lift. On [drawer handles](../src/observer/useGrip.ts) a short drag between tap and snap distances changes nothing. Show a directional cue when a 24 px drag on the dominant axis can change the size. Commit once on release. Cancel on capture loss, focus loss or rotation. A second finger cancels a grip drag.
+
+## Contrast and magnification
+
+Use a solid or dark translucent backing for text over the moving sky. Check the composite against white as well as the actual scene. For small text aim for at least [4.5 to 1](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). Test meaningful outlines, plotted marks and slider tracks at [3 to 1](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) against the adjacent background. Decorative dividers have a separate, quieter role.
+
+- For increased contrast, use an opaque backing and stronger text and borders within the night palette. Let forced colors map text and controls to the system palette. Use system colors explicitly for [chart marks](../src/styles/charts.css) and custom thumbs that would otherwise disappear. Keep exact color samples separate from their labels. Show line patterns in the plot and its key, preserve UTC, and give the selected point a visible edge.
+- Test desktop reflow at 640 × 400 and [320 CSS pixels wide](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html). Exercise browser magnification separately from camera zoom and timeline scale. Repeat with the [text spacing overrides](../e2e/textSpacing.ts), including both sides of the 760 px width and 600 px height thresholds.
+- A short map panel can borrow the camera row until it closes. Keep the playback row available. Let the narrowest settings form scroll to its preview and action. After a resize, check the top and bottom of the focused control against sticky content.
 
 ## Formatting measurements
 

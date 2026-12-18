@@ -116,7 +116,14 @@ defineExpose({ show })
           {{ item }}
         </button>
       </div>
-      <div class="content" :key="tab" v-if="opened" tabindex="0" role="region" :aria-label="tab">
+      <div
+        class="content ui-scroll"
+        :key="tab"
+        v-if="opened"
+        tabindex="0"
+        role="region"
+        :aria-label="tab"
+      >
         <template v-if="tab === tabs[0]">
           <HelpStart
             :inspection="inspection"
@@ -500,6 +507,11 @@ defineExpose({ show })
               Zooming keeps Follow on. Drag the sky to release it. To magnify the page, pinch
               elsewhere or hold Ctrl or Command while scrolling.
             </p>
+            <p>
+              At high page zoom, close the map or shower panel to reveal the camera controls. During
+              Flight, find model choices under <strong>Tools → Models</strong>. Open
+              <strong>Chart readings</strong> to match each line pattern to its measurement.
+            </p>
           </details>
         </template>
         <HelpShortcuts
@@ -650,15 +662,6 @@ section {
   overscroll-behavior: contain;
   padding: 0 var(--space-1) var(--space-2);
   scrollbar-width: thin;
-}
-.content:focus-visible {
-  box-shadow: inset 2px 0 var(--focus-cue);
-}
-@media (forced-colors: active) {
-  .content:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
 }
 h3 {
   margin: 0 0 var(--space-2);

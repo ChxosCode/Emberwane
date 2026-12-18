@@ -12,7 +12,7 @@ To inspect your own sky, press **M**, choose the shower and set your location an
 
 Choose **Restart observation** from the opening sky, **Start custom observation** during an example or **Start observation** from the direct demo. Check the start time and any saved-work warning first. Closing settings keeps your current observation. On compact screens, expand the shower panel after starting. Choose **Find a meteor** under **Local entries**. This searches the current minute and up to ten additional minutes for the next simulated reference sighting. It centers the flight at its best contrast in the reference field. Choose **Cancel search** to interrupt.
 
-**Local entries** counts 120 km atmospheric crossings within 150 km of the site. Taller ticks indicate greater mass. **All sky** ranks the [sky model](numerical-sky.md) across the geometric horizon. Ticks mark emission peaks. Taller ticks indicate a higher chance of detection when watching the best part of the path. Gold diamonds identify simulated sightings in the fixed reference field. Use **Sighting** to seek the next one. For a crossing marker, first open its entry details and then **View flight**.
+**Local entries** counts 120 km atmospheric crossings within 150 km of the site. Taller ticks indicate greater mass. **All sky** ranks the [sky model](numerical-sky.md) across the geometric horizon. Ticks mark emission peaks. Taller ticks indicate a higher chance of detection when watching the best part of the path. Diamonds identify simulated sightings in the fixed reference field. Use **Sighting** to seek the next one. For a crossing marker, first open its entry details and then **View flight**.
 
 ## Relate the meteor to the sky
 

@@ -1,0 +1,38 @@
+/* Chart marks carry position, pattern and shape. Preserve those encodings when
+   system colors replace the normal palette. Leave the sky and UI icons alone. */
+@media (forced-colors: active) {
+  svg.ui-chart :where([stroke]:not([stroke='none'])) {
+    stroke: CanvasText;
+  }
+  svg.ui-chart :where([fill]:not([fill='none'])) {
+    fill: CanvasText;
+  }
+  svg.ui-chart .grid-line {
+    opacity: 0.2;
+  }
+  svg.ui-chart .tint {
+    fill-opacity: 0.12;
+  }
+  svg.ui-chart .knockout {
+    stroke: Canvas;
+  }
+  /* The browser replaces background fills on HTML marks with the page
+     background. Only these ink-only shapes need to opt out. */
+  .ui-focus .cursor.chart-cursor,
+  .ui-focus .cursor.chart-cursor::before,
+  .ui-focus .cursor.chart-cursor i {
+    forced-color-adjust: none;
+    background: CanvasText;
+    box-shadow: 0 0 0 1px Canvas;
+  }
+  .minute-plot {
+    --tick-ink: ButtonText;
+  }
+  .minute-plot > * {
+    forced-color-adjust: none;
+  }
+  button.minute-plot > :not(i),
+  button.minute-plot > *::before {
+    box-shadow: 0 0 0 1px ButtonFace;
+  }
+}

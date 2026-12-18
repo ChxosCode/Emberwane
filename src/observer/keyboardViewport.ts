@@ -1,3 +1,16 @@
+// A zoom or rotation can move focus into a different scroll area. Test both
+// ends against sticky headers and let scroll-padding provide the clearance.
+function revealAfterResize(field: Element) {
+  const area = field.closest(
+    'dialog[open], .map-panel, .compact-inspector :is(.ui-deck, .ui-drawer)',
+  )
+  if (!area || field === area || field.closest('[inert]')) return
+  const r = field.getBoundingClientRect()
+  const visible = (y: number) => field.contains(document.elementFromPoint(r.left + r.width / 2, y))
+  if (r.height && (!visible(r.top + 1) || !visible(r.bottom - 1)))
+    field.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
 // The iOS keyboard can cover the bottom of a fixed layout without resizing it.
 // Do not mistake pinch magnification for an occluding keyboard.
 export function trackKeyboard() {
@@ -5,6 +18,7 @@ export function trackKeyboard() {
   if (!viewport) return () => {}
   const root = document.documentElement
   let frame = 0
+  let resized = false
   function measure() {
     if (!viewport) return
     const field = document.activeElement
@@ -17,17 +31,25 @@ export function trackKeyboard() {
     root.style.setProperty('--keyboard-inset', inset + 'px')
     root.style.setProperty('--available-height', inset ? viewport.height + 'px' : '100dvh')
     if (inset && editing) field.scrollIntoView({ block: 'nearest' })
+    else if (resized && viewport.scale === 1 && field) revealAfterResize(field)
+    resized = false
   }
   function schedule() {
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(measure)
   }
+  function resize() {
+    resized = true
+    schedule()
+  }
+  window.addEventListener('resize', resize)
   viewport.addEventListener('resize', schedule)
   viewport.addEventListener('scroll', schedule)
   document.addEventListener('focusin', schedule)
   document.addEventListener('focusout', schedule)
   return () => {
     cancelAnimationFrame(frame)
+    window.removeEventListener('resize', resize)
     viewport.removeEventListener('resize', schedule)
     viewport.removeEventListener('scroll', schedule)
     document.removeEventListener('focusin', schedule)

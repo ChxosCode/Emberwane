@@ -33,7 +33,7 @@ test('Find a meteor selects a reference sighting and returns to the original loc
   await expect(field(page, 'Simulation UTC')).toHaveAttribute('datetime', original!)
   await expect(button(page, 'Local entries')).toHaveAttribute('aria-pressed', 'true')
   await button(page, 'All sky').click()
-  await expect(page.getByText(/Gold diamonds mark simulated detections/)).toBeVisible()
+  await expect(page.getByText(/Diamonds mark simulated detections/)).toBeVisible()
   await expect(page.getByText(/independently of your camera/)).toBeVisible()
 })
 

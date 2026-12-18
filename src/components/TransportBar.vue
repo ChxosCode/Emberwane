@@ -203,4 +203,11 @@ time small {
     justify-content: center;
   }
 }
+@media (max-width: 559px) and (max-height: 339px) {
+  .transport {
+    width: min(100%, 370px);
+    gap: 0;
+    padding-inline: var(--space-2);
+  }
+}
 </style>

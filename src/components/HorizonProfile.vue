@@ -43,9 +43,15 @@ const cameraLabel = computed(
       <span>0–{{ skyline.scale }}° elevation</span>
     </div>
     <div class="chart ui-focus">
-      <svg viewBox="0 0 360 60" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M90 0V60 M180 0V60 M270 0V60 M0 30H360" stroke="var(--line)" fill="none" />
+      <svg class="ui-chart" viewBox="0 0 360 60" preserveAspectRatio="none" aria-hidden="true">
         <path
+          class="grid-line"
+          d="M90 0V60 M180 0V60 M270 0V60 M0 30H360"
+          stroke="var(--line)"
+          fill="none"
+        />
+        <path
+          class="tint"
           :d="skyline.path"
           fill="#8096b94a"
           stroke="#a1b8dc"
@@ -58,7 +64,7 @@ const cameraLabel = computed(
           y1="0"
           y2="60"
           stroke="#a7bcff"
-          stroke-dasharray="4 3"
+          stroke-dasharray="8 4"
           stroke-width="2"
         />
         <line
@@ -68,7 +74,7 @@ const cameraLabel = computed(
           y1="0"
           y2="60"
           stroke="var(--action)"
-          stroke-dasharray="2 2"
+          stroke-dasharray="2 4"
           stroke-width="3"
         />
         <line :x1="bearing" :x2="bearing" y1="0" y2="60" stroke="var(--mint)" stroke-width="2" />
@@ -153,6 +159,20 @@ const cameraLabel = computed(
   color: var(--mint);
   font-variant-numeric: tabular-nums;
   margin-bottom: var(--space-1);
+}
+.legend span::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: var(--space-1);
+  width: 14px;
+  border-top: 2px solid;
+}
+.legend .radiant::before {
+  border-top-style: dashed;
+}
+.legend .meteor::before {
+  border-top-style: dotted;
 }
 .radiant {
   color: #a7bcff;

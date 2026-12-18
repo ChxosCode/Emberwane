@@ -1,6 +1,7 @@
 @import './styles/tokens.css';
 @import './styles/controls.css';
 @import './styles/study.css';
+@import './styles/charts.css';
 
 :root {
   color-scheme: dark;
@@ -84,7 +85,8 @@ header {
   padding-top: var(--top);
 }
 .glass {
-  background: linear-gradient(165deg, #26262aad, #070709b5);
+  /* Protect text on the translucent gradient even over the Sun. */
+  background: linear-gradient(165deg, #26262aad, #070709b5) #030612aa;
   border: 1px solid #ffffff52;
   box-shadow:
     0 2px 18px #0003,
@@ -113,7 +115,7 @@ header {
   color: var(--accent);
 }
 .tools button:hover {
-  background: #353643b5;
+  background: #353643;
   border-color: #ffffff94;
 }
 footer {
@@ -122,9 +124,15 @@ footer {
   grid-template-columns: 1fr auto 1fr;
   gap: 16px;
 }
+.bearing {
+  justify-self: start;
+}
 .bearing,
 .fov {
   display: flex;
+  background: var(--sky-backing);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 0 0 var(--space-1) var(--sky-backing);
   align-items: center;
   gap: clamp(10px, 1.08vw, 18px);
   font-size: clamp(12px, 1.22vw, 19px);
@@ -171,7 +179,9 @@ output {
   min-width: 3ch;
 }
 input[type='range'] {
-  --track: linear-gradient(to right, var(--accent) var(--level), #ffffff40 var(--level));
+  --track: linear-gradient(to right, var(--accent) var(--level), var(--field-line) var(--level));
+  --knob: white;
+  --knob-edge: var(--background);
   appearance: none;
   cursor: pointer;
   width: clamp(95px, 12vw, 195px);
@@ -190,20 +200,43 @@ input[type='range']::-moz-range-track {
   border-radius: 999px;
   background: var(--track);
 }
+
 input[type='range']::-webkit-slider-thumb {
   appearance: none;
-  background: #fff;
+  background: var(--knob);
+  border: 2px solid var(--knob-edge);
+  box-sizing: border-box;
   border-radius: 50%;
-  height: 14px;
-  width: 14px;
-  margin-top: -4.5px;
-  box-shadow: 0 1px 6px #0006;
+  height: 16px;
+  width: 16px;
+  margin-top: -5.5px;
 }
 input[type='range']::-moz-range-thumb {
-  background: white;
-  height: 14px;
-  width: 14px;
-  border: 0;
+  background: var(--knob);
+  box-sizing: border-box;
+  height: 16px;
+  width: 16px;
+  border: 2px solid var(--knob-edge);
+  border-radius: 50%;
+}
+@media (forced-colors: active) {
+  /* Forced colors remove gradients. Use the system palette for both the
+     track and knob, with a contrasting edge at every slider position. */
+  input[type='range'] {
+    --track: ButtonText;
+    --knob: ButtonText;
+    --knob-edge: Canvas;
+    forced-color-adjust: none;
+  }
+  input[type='range']:disabled {
+    --track: GrayText;
+    --knob: GrayText;
+  }
+  .glass,
+  .bearing,
+  .fov {
+    background: Canvas;
+  }
 }
 dialog {
   padding: 0;
@@ -275,6 +308,21 @@ main > [role='alert'] {
   }
   input[type='range'] {
     width: 11vw;
+  }
+}
+/* Allow a four-digit playback speed and user-supplied text spacing
+   before the bearing and lens move to their own row. */
+@media (min-width: 861px) and (max-width: 945px) and (min-height: 601px) {
+  footer {
+    column-gap: 10px;
+  }
+  .bearing,
+  .fov {
+    --digits: 15px;
+    gap: 5px;
+  }
+  .fov input {
+    width: 9vw;
   }
 }
 @media (max-width: 860px) {
@@ -407,9 +455,6 @@ main > [role='alert'] {
   .fov span {
     display: none;
   }
-  .bright-sky .fov {
-    padding-inline: 2px;
-  }
 }
 
 /* Keep white controls legible over the daylight disk and bright horizons. */
@@ -424,6 +469,13 @@ main > [role='alert'] {
 .bright-sky .glass {
   background-color: #061027c7;
 }
+@media (prefers-contrast: more) {
+  .hud .glass,
+  .ui-panel {
+    background-color: var(--panel);
+    border-color: var(--field-line);
+  }
+}
 
 dialog h2 {
   padding-inline-end: var(--space-8);
@@ -434,19 +486,6 @@ dialog p + p {
 dialog dd {
   font-variant-numeric: tabular-nums;
 }
-.bright-sky .bearing {
-  justify-self: start;
-}
-.bright-sky :is(.bearing, .fov) {
-  background: #030612bc;
-  border-radius: var(--radius-panel);
-  padding-inline: var(--space-2);
-}
-@media (max-width: 360px) {
-  .bright-sky :is(.bearing, .fov) {
-    padding-inline: var(--space-1);
-  }
-}
 
 /* At these widths the floating map panels sit beside the transport.
    Leave space above the bearing and FOV controls on short displays. */
@@ -454,5 +493,40 @@ dialog dd {
   .hud .ui-panel:is(.panel, .entries-panel) {
     top: calc(var(--top) + var(--icon-size) + var(--space-6));
     max-height: calc(100% - var(--top) - var(--icon-size) - 110px);
+  }
+}
+
+/* Extreme page zoom can leave less room than a landscape phone. The
+   active panel borrows the bearing row until closed. Playback stays put. */
+@media (max-width: 559px) and (max-height: 339px) {
+  .hud:not(.inspecting) {
+    --target: 36px;
+    --short-panel-top: calc(100px + env(safe-area-inset-top));
+    --short-panel-bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+  .hud:not(.inspecting) .launch {
+    padding-block: 0;
+  }
+  .hud:has(.map-panel:not(.folded), .celestial-card) footer :is(.bearing, .fov) {
+    display: none;
+  }
+  .hud:not(.inspecting) .map-panel.ui-panel.ui-drawer {
+    --map-top: calc(var(--short-panel-top) - var(--target) - var(--space-2) - 2px);
+    --map-footer: var(--short-panel-bottom);
+  }
+  .hud .celestial-card {
+    --reserve-top: var(--short-panel-top);
+    --reserve-bottom: var(--short-panel-bottom);
+  }
+  .hud .celestial-card.expanded {
+    scroll-padding-top: 0;
+  }
+  .hud .celestial-card.expanded .heading {
+    position: static;
+  }
+}
+@media (max-width: 559px) and (max-height: 249px) {
+  .hud:has(.hint) footer :is(.bearing, .fov) {
+    display: none;
   }
 }

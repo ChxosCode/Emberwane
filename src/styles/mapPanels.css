@@ -1,3 +1,37 @@
+/* Both positions remain visible even if system colors replace the fill. */
+.entries i {
+  margin-left: auto;
+  flex: none;
+  width: 30px;
+  height: 17px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  padding: 2px;
+  background: var(--control);
+}
+.entries i::after {
+  content: '';
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.entries[aria-pressed='true'] i {
+  border-color: var(--action);
+  background: var(--action);
+}
+.entries[aria-pressed='true'] i::after {
+  transform: translateX(13px);
+  background: var(--action-ink);
+}
+@media (forced-colors: active) {
+  .entries[aria-pressed] i::after {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
+
 /* Both map panels retain a reachable handle while the content scrolls. */
 .map-panel.ui-panel .map-head {
   position: sticky;
@@ -95,5 +129,11 @@
 @media (max-height: 600px) and (min-width: 560px) {
   .map-panel.ui-panel.ui-drawer {
     --map-footer: 68px;
+  }
+}
+@media (max-width: 379px), (min-width: 761px) and (max-width: 860px) {
+  .map-panel.ui-panel .expand svg:first-child,
+  .map-panel.ui-panel .activity-label {
+    display: none;
   }
 }

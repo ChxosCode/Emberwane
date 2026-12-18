@@ -323,6 +323,12 @@ select {
   flex-shrink: 0;
   border-radius: 50%;
 }
+@media (forced-colors: active) {
+  .rows i {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+  }
+}
 summary {
   cursor: pointer;
   padding-block: var(--space-1);

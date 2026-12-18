@@ -97,7 +97,7 @@ onBeforeUnmount(() => resize.disconnect())
       <dl class="ui-readings" v-if="readings.length">
         <template v-for="item in readings" :key="item.name">
           <dt>
-            <svg width="24" height="8" aria-hidden="true">
+            <svg width="24" height="8" class="ui-chart" aria-hidden="true">
               <path
                 d="M0 4H24"
                 :stroke="item.color"

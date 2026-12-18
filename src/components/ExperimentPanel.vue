@@ -239,6 +239,11 @@ p {
 .field {
   margin: var(--space-1) 0 var(--space-2);
 }
+.compact-inspector .field :deep(.number-field.inline) {
+  /* Keep eight significant characters and the native steppers visible
+     when magnification restricts the editor to a side rail. */
+  grid-template-columns: minmax(0, 1fr) 122px;
+}
 input[type='range'] {
   width: 100%;
   height: 28px;

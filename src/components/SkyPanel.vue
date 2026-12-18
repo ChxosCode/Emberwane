@@ -349,13 +349,27 @@ const rangeKm = computed(() => {
   border-radius: 50%;
   background: var(--accent);
 }
+@media (forced-colors: active) {
+  .marker {
+    forced-color-adjust: none;
+    --accent: CanvasText;
+    box-shadow:
+      0 0 0 1px Canvas,
+      inset 0 0 0 1px Canvas;
+  }
+  .marker span {
+    forced-color-adjust: auto;
+  }
+}
 .marker span {
   position: absolute;
   top: -30px;
   color: #ffbd79;
   white-space: nowrap;
   font-size: var(--size-body);
-  text-shadow: 0 1px 4px black;
+  background: var(--sky-backing);
+  border-radius: var(--radius-control);
+  padding: 2px var(--space-1);
 }
 .panel {
   position: absolute;
@@ -518,29 +532,6 @@ p {
   gap: var(--space-2);
   border-bottom: 1px solid var(--line);
   padding: 12px 0;
-}
-.entries i {
-  margin-left: auto;
-  width: 30px;
-  height: 17px;
-  padding: 3px;
-  border-radius: 10px;
-  background: #ffffff32;
-}
-.entries i::after {
-  content: '';
-  display: block;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: white;
-}
-.entries[aria-pressed='true'] i {
-  background: var(--accent);
-}
-.entries[aria-pressed='true'] i::after {
-  transform: translateX(13px);
-  background: #271b0e;
 }
 @media (max-height: 820px) {
   .entries {

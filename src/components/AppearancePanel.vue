@@ -527,13 +527,13 @@ function resetWithFeedback() {
             ><span>{{ slice.widthPx.toFixed(1) }} px along track</span>
           </div>
           <svg
-            class="profile"
+            class="profile ui-chart"
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
             role="img"
             aria-label="Relative display response from the leading body toward trailing light"
           >
-            <path :d="plot + ' L100 100H0Z'" fill="#81dfd71a" />
+            <path class="tint" :d="plot + ' L100 100H0Z'" fill="#81dfd71a" />
             <path
               :d="plot"
               fill="none"

@@ -63,7 +63,7 @@
   width: 252px;
   padding: var(--space-3);
   border-radius: var(--radius-panel);
-  background: color-mix(in srgb, var(--panel) 75%, transparent);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
 }
 .study-data {
   color: var(--secondary);

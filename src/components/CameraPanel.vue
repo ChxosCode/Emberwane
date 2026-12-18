@@ -238,7 +238,7 @@ h2 {
     --padding: var(--space-2);
     width: min(
       348px,
-      max(270px, 48vw),
+      max(300px, 48vw),
       100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 2 * var(--inset)
     );
   }

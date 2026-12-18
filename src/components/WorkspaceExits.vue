@@ -192,4 +192,12 @@ dialog {
     padding-inline: 6px;
   }
 }
+/* Leave Tools its intrinsic width even with wider word and letter spacing. */
+@media (max-width: 379px) {
+  .primary span {
+    max-width: calc(100vw - 224px);
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
 </style>
