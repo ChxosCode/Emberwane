@@ -1,0 +1,66 @@
+# Studying observer recovery
+
+How soon after a bright meteor could you see a faint star again? In Emberwane you can hold time still, compare two simulated observers and find out why one star might return several seconds before another.
+
+Recovery illustrates one possible response to light. Its numbers describe the simulated observers. Your own eyes and the brightness of your screen can behave differently.
+
+## Try the Chicago fireball
+
+1. From the sky choose **Explore → Explore a fireball**. This example changes the mass of a Geminid to 1 kg for a hypothetical trial. Wait for the flight to open.
+2. Select **After flight → Study recovery**. On a phone open **Tools** first. Recovery begins paused at the meteor’s emission peak. If you see **Observer A** beside the sky, select it to open the controls.
+3. Leave A in **Adaptation** mode. Choose **+5s** to examine the sky five seconds after the flight ends. Look under **More** for time jumps on a small screen.
+4. Open **Stars** and select **HIP 760**. Read **Margin at cursor**. Switch to **HIP 104756** without moving time. In this example the first star should already meet the model’s visibility threshold. The second should still fall just below it.
+5. Use **Jump to star recovery** for each star. Expect about two seconds for HIP 760 and thirteen seconds for HIP 104756 under the example settings. The jump moves time. Choose **+5s** again before making another comparison at five seconds.
+6. Switch to **Observer B**, then back to A. Watch how the result changes for the same target and time. **B** on the keyboard switches slots and pauses playback.
+
+For your own meteor, tap a passing streak or choose a featured **Inspect** action. In Flight open **After flight** and select **Use Thermal** if prompted. Wait for a successful Thermal flight or trial before starting Recovery. A faint meteor may cause very little change.
+
+## Separate the camera from the observer
+
+The **camera** determines the part of the sky you see on screen. Drag with your finger or mouse to turn. Pinch or scroll to zoom. Choose **Center star** in Stars to point the camera at your target. None of these actions moves the observer’s gaze.
+
+The **gaze** is the direction the simulated observer looks throughout the flight. Open **Gaze** and try the following comparison.
+
+- Choose **Face meteor**. At **+5s**, note **Accumulated exposure**.
+- Choose **Look away**. Emberwane recalculates as if the observer had faced the opposite azimuth all along. Compare the new exposure at the same time.
+- **Center gaze** moves the camera to the observer’s direction. **Use camera** does the reverse and changes the entire study for this observer.
+
+The **reference observer** used in the all-sky meteor report has a separate fixed field. Editing gaze in Recovery leaves those sightings unchanged.
+
+## Read the timeline
+
+The time display measures from the physical end of the last branch of the flight. **End** is zero. **Before** takes you to the second before entry. Negative times are earlier than flight end.
+
+Choose **Flash** for the incoming flight and the first two seconds afterward. Choose **60 s** or **10 min** for a longer view. Drag the graph to pause and seek. **Chart readings** lists the series, units and observer at the cursor.
+
+With the sky focused, Space plays or pauses. **J** and **L** step backward and forward by 10 milliseconds in Flash, one second in the 60-second view and ten seconds in the longest view. Hold Alt for 10 milliseconds or Shift for ten seconds. **R** centers the gaze and **P** jumps to emission peak. On a phone, fold the panel by its heading to reveal the timeline.
+
+Three different instants are worth comparing.
+
+- **Emission peak** marks maximum optical power from the meteor.
+- **Peak illuminance** in Gaze marks the strongest instantaneous light reaching the observer. Exposure adds up the light received over time.
+- **Peak sensitivity loss** in Gaze marks the greatest delayed loss of sensitivity. In **Recovery**, **Within 0.05 mag** indicates how soon sensitivity returns close to baseline. **Throughout** means it stayed within that tolerance.
+
+## What the model can tell you
+
+A **magnitude** is a brightness measure. A fainter star has a larger magnitude. If the observer’s effective limit is +6.2 and a star is +6.0, its margin is +0.2. Zero or a positive margin meets the modeled threshold. The marker becomes dashed below threshold.
+
+A starts in **Adaptation**, which includes reduced contrast during the flash and a delayed loss of sensitivity. B starts in **Reference**, which models changing sky contrast without delayed loss or eye glare. **Diagnostic** triples the displayed loss to make subtle differences easier to see. Readings keep the modeled values.
+
+Try **Recovery → Starting state → Recent light**, then choose **Before**. In **Data**, find **What if another meteor appeared?** The fully adapted baseline excludes the starting loss. **At current time** includes it, so the two chances can differ even before the flash. The test uses a hypothetical meteor at gaze and adds no meteor to the sky.
+
+The study uses the selected flight’s physical flash. A visible persistent train contributes no light to this calculation. Replaying the same event repeats its history without building up extra exposure.
+
+## Protect your work
+
+**Back to flight** or **O** keeps the study. Reopen it from After flight to resume paused. If you change mass or breakup, Emberwane recalculates the study and keeps the same offset from the new flight end where possible.
+
+**Reset** in the observer panel affects the selected slot. **To B** or **To A** copies the current observer into the other slot. Both share one target. **Reset study** restores both observers, the target and the initial timeline.
+
+Your current observation can retain one previous edited meteor in this tab. Choose **Restore last experiment** in the shower panel, then reopen Recovery. Reloading clears your work. During an example, **View example sky** stays in the visit. **Leave example** restores your earlier sky and can discard edits made during the example. Look in **Other exits** or **More** for additional choices.
+
+## Troubleshooting
+
+- **No star recovery time?** Read the search message. The star may already meet the threshold, remain below it for ten minutes or become obscured. If an obstruction stops the search, later visibility is unknown.
+- **Target hard to find?** Try a suggested HIP number in Stars, turn on **Mark star** and choose **Center star**. **Custom at gaze** lets you test a chosen magnitude without changing the catalog count.
+- **Previous readings shown?** Release the slider and let the update finish. If it fails, choose **Retry recovery**. Keep this tab open to retain the experiment.

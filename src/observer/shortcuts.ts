@@ -57,3 +57,5 @@ export function nativeKey(target: EventTarget | null, key: string) {
   }
   return key === ' ' && !!target.closest('button, summary, a[href], input, [role="button"]')
 }
+
+export const modelKeys = ['empirical', 'classical', 'thermal', 'experiment'] as const

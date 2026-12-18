@@ -32,6 +32,7 @@ import SkyModelSelect from './SkyModelSelect.vue'
 import { useProtection } from '../observer/workProtection'
 import ValidatedNumber from './ValidatedNumber.vue'
 import FeaturedActions from './FeaturedActions.vue'
+import RestoreExperiment from './RestoreExperiment.vue'
 import type { FeaturedMeteor } from '../observer/examples'
 import { useNavigationSurface } from '../observer/navigationSurfaces'
 
@@ -49,7 +50,7 @@ const props = defineProps<{
   fast: boolean
   recent: boolean
   featured: FeaturedMeteor | null
-  canRestore?: boolean
+  restoreLabel: string
 }>()
 const { replaceSky } = useProtection()
 const seed = defineModel<number>('seed', { required: true })
@@ -122,7 +123,19 @@ const searchInput = computed(() =>
       }
     : null,
 )
-const { searching, notice, minute, progress, failed, find, cancel, phase, retry } = useSkyReport(
+const {
+  searching,
+  notice,
+  minute,
+  progress,
+  failed,
+  empty,
+  find,
+  cancel,
+  cancelByUser,
+  phase,
+  retry,
+} = useSkyReport(
   () => searchInput.value,
   (sighting, ms) => emit('sighting', sighting.flight.entry, ms),
   'on-demand',
@@ -131,7 +144,7 @@ watch(() => props.inspection.navigationRevision, cancel)
 async function findMeteor() {
   if (failed.value) return retry()
   if (searching.value) {
-    cancel()
+    cancelByUser()
     return
   }
   if (props.fast) {
@@ -417,9 +430,7 @@ function inspectNearest(event: MouseEvent) {
       id="entry-details"
       class="map-details"
     >
-      <button v-if="canRestore" class="restore" @click="emit('restore')">
-        Restore last experiment
-      </button>
+      <RestoreExperiment v-if="restoreLabel" :label="restoreLabel" @click="emit('restore')" />
       <template v-if="selected">
         <div class="mode-row">
           <button class="back" @click="emit('dismiss')">
@@ -496,9 +507,11 @@ function inspectNearest(event: MouseEvent) {
             @click="findMeteor"
             :aria-label="searching ? 'Cancel search' : failed ? 'Retry search' : 'Find a meteor'"
             :aria-description="
-              !searching && !failed
-                ? 'Search ahead for a detection in the fixed reference field.'
-                : undefined
+              failed
+                ? 'Retry the interrupted minute without starting over.'
+                : !searching
+                  ? 'Search ahead for a detection in the fixed reference field.'
+                  : undefined
             "
           >
             <Search :size="15" />{{
@@ -534,10 +547,14 @@ function inspectNearest(event: MouseEvent) {
             </button>
           </div>
           <p v-else-if="notice" role="status" class="search-message">
-            {{ notice }} {{ failed ? '' : searchAdvice }}
+            {{ notice }} {{ empty ? searchAdvice : '' }}
           </p>
           <p v-else class="search-message">
-            Find searches the reference field. Last uses your camera view.
+            {{
+              recent
+                ? 'Find searches the reference field. Last uses your camera view.'
+                : 'No recent meteor in view. Find searches the reference field.'
+            }}
           </p>
         </template>
         <SkyModelSelect
@@ -814,13 +831,6 @@ function inspectNearest(event: MouseEvent) {
   border: 1px solid #ffffff40;
   padding: 1px 5px;
   border-radius: 4px;
-}
-.restore {
-  width: 100%;
-  margin-bottom: 10px;
-  min-height: 34px;
-  color: var(--mint);
-  background: var(--selected);
 }
 
 .entry-point {
@@ -1155,17 +1165,7 @@ label {
     height: var(--target);
   }
   .entries-panel
-    :is(
-      .expand,
-      .chart,
-      .inspect,
-      .restore,
-      .back,
-      .switch,
-      .activity summary,
-      .pager button,
-      .icon
-    ) {
+    :is(.expand, .chart, .inspect, .back, .switch, .activity summary, .pager button, .icon) {
     min-height: var(--target);
   }
   .entries-panel .icon {

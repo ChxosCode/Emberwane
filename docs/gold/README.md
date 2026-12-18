@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 17, 2026.** Gold A and Gold B through [B.4](gold-b.md#b4-verification) are complete. The [public tester site](https://chxoscode.github.io/Emberwane/) remains at `a915761`. Discuss B.5 before implementation. Production remains blocked by 49 known guide references.
+**Current decision · December 17, 2026.** Gold A and Gold B through [B.4](gold-b.md#b4-verification) are complete. The [public tester site](https://chxoscode.github.io/Emberwane/) remains at `a915761`. B.5 engineering is in verification. The newcomer study requires a separately approved tester update.
 
 The goal is a first production release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -32,7 +32,8 @@ This table is the current status record. The linked plans contain the detailed a
 | [B.2.1 — Hosted testing and licensing](gold-b.md#b21-hosted-testing-and-licensing-stabilization)      | Complete            | [Candidate and hosted checks](gold-b.md#b21-verification). Manual publication only.                                   |
 | [B.3 — Observation configuration](gold-b.md#b3-observation-configuration)                             | Complete            | [Draft, preview, restart and cancellation checks](gold-b.md#b3-verification).                                         |
 | [B.4 — Scientific clarity](gold-b.md#b4-scientific-clarity)                                           | Complete            | [Verified scientific readings and regression evidence](gold-b.md#b4-verification).                                    |
-| [B.5 — Help, feedback and documentation](gold-b.md#b5-help-feedback-and-documentation)                | Awaiting discussion | Discuss Help, feedback and guide portability.                                                                         |
+| [B.5.1–B.5.5 — Help, feedback and guides](gold-b.md#b5-help-feedback-and-documentation)               | In progress         | Verify all four downloads and both builds with zero guide defects.                                                    |
+| [B.5.6 — Newcomer study](newcomer-study.md)                                                           | Awaiting approval   | Keep the current tester site until a separate approval. Test five tasks with five newcomers.                          |
 | [Gold C](gold-c.md)                                                                                   | Awaiting discussion | Agree on devices, accessibility criteria and performance targets.                                                     |
 | [Gold D](gold-d.md)                                                                                   | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
 | Initial production release                                                                            | On hold             | Explicit owner approval of the verified candidate.                                                                    |
@@ -93,6 +94,7 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-17 | B.3 complete         | [Verified `ef0d458`](gold-b.md#b3-verification) with 1,082 Vitest, 298 development, 31 production, five upgrade and three Pages cases. GitHub matched the local Pages build and skipped publication.                | Discuss B.4. Keep 49 existing guide issues with B.5 and resize and real-device review with C.       |
 | 2026-12-17 | B.4 started          | Reproduced the compact observer mismatch and stale mass units on illumination graphs. Approved a paired reference chance and result, compact precision and unchanged tester site.                                   | Verify science, browser coverage, delivery and GitHub validation.                                   |
 | 2026-12-17 | B.4 complete         | [Verified `c3d001e`](gold-b.md#b4-verification) with 1,093 Vitest, 303 development, 31 production, five upgrade and three Pages cases. GitHub reproduced the Pages artifact and skipped publication.                | Discuss B.5 and the 49 reviewed guide issues. Gold C retains resize and device checks.              |
+| 2026-12-17 | B.5 started          | Reproduced the stale Help scroll position, hidden restore route and 49 guide references. Approved separate visitor guides, safe retries and a private scoring sheet.                                                | Verify both builds and keep the tester site unchanged.                                              |
 
 ## Release scope
 

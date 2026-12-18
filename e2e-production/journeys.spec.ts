@@ -1,4 +1,4 @@
-import { checkCredits, checkGuideDownload } from '../tools/release/downloads'
+import { checkCredits, checkGuideDownload, type GuideName } from '../tools/release/downloads'
 import { expect, test, type Page } from '../tools/release/browser'
 import { verifyFragmentLimit, waitForSurvey } from '../e2e/tools'
 
@@ -31,13 +31,16 @@ async function capture(page: Page, name: string) {
   await test.info().attach(name, { path, contentType: 'image/png' })
 }
 
-async function guide(page: Page, name: string, title: string, context: string) {
+async function guide(page: Page, name: GuideName, context: string) {
   await click(page, 'Help')
-  const dialog = page.getByRole('dialog', { name: 'Observer controls' })
+  await page.getByText('Current view', { exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Help' })
   await expect(dialog.getByLabel('Current view', { exact: true })).toContainText(context)
-  await click(page, 'How the model works')
-  if (name === 'inspection') await checkCredits(page)
-  await checkGuideDownload(page, name, title)
+  await checkGuideDownload(page, name)
+  if (name === 'flight') {
+    await click(page, 'How the model works')
+    await checkCredits(page)
+  }
   await click(page, 'Close help')
   await expect(dialog).toBeHidden()
   await expect(button(page, 'Help')).toBeFocused()
@@ -107,6 +110,7 @@ test('the featured replay opens the original Empirical Geminid after a neighbori
   await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('received-mag')).toHaveText('+0.82')
   await click(page, 'Help')
+  await page.getByText('Current view', { exact: true }).click()
   await expect(page.getByLabel('Current view', { exact: true })).toContainText(entry)
 })
 
@@ -124,13 +128,13 @@ test('guided Geminid, observer comparison and both contextual downloads', async 
   const peak = '08:01:27.711 UTC'
   await expect(clock(page)).toHaveAttribute('aria-valuetext', peak, { timeout: 15000 })
   await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
-  await guide(page, 'inspection', 'Inspect a meteor', entry)
+  await guide(page, 'flight', entry)
   await click(page, 'After flight', 'Study recovery')
   await expect(button(page, 'Play recovery')).toBeVisible()
   await click(page, 'Observer B', '+5s')
   await expect(page.getByTestId('recovery-age')).toHaveText('+5.000 s')
   await expect(button(page, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
-  await guide(page, 'recovery', 'Studying recovery after a meteor', '5.000 s after flight end')
+  await guide(page, 'recovery', '5.000 s after flight end')
   await capture(page, 'recovery')
   await click(page, 'Other exits')
   await expect(button(page, 'Leave example')).toHaveAccessibleDescription(/Geminids.*08:01:20/)
@@ -152,13 +156,14 @@ test('a guided train evolves and returns to Flight without losing the selected e
   const age = page.getByTestId('train-age')
   await expect(age).toHaveText('+1:00', { timeout: 15000 })
   await expect(button(page, 'Play train')).toBeVisible()
-  await guide(page, 'trains', 'Following a Geminid train', '60.000 s after flight end')
+  await guide(page, 'train', '60.000 s after flight end')
   await capture(page, 'train')
   await click(page, '+2m')
   await expect(age).toHaveText('+2:00')
   await click(page, 'Back to flight')
   await expect(clock(page)).toBeVisible()
   await click(page, 'Help')
+  await page.getByText('Current view', { exact: true }).click()
   await expect(page.getByLabel('Current view', { exact: true })).toContainText(entry)
 })
 
@@ -200,7 +205,7 @@ test('a custom 08:00 sky produces the pinned report and restores an edited mass'
   await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:00:00.000Z')
   await expect(page.getByTestId('sightings').locator('dd').first()).toHaveText('1.28')
   await expect(page.getByText('All sky · 63 candidates')).toBeVisible()
-  await guide(page, 'numerical-sky', 'Observing a numerical Geminid sky', '2026-12-14 08:00:00.000')
+  await guide(page, 'observation', '2026-12-14 08:00:00.000')
   await click(page, 'Next reference sighting')
   await expect(clock(page)).toHaveAttribute('aria-valuetext', /^08:01:27\./)
   await click(page, 'Entry', 'Edit experiment')

@@ -62,7 +62,7 @@ import { sampleFlash } from '../simulation/illumination'
 import { sampleTrain } from '../simulation/trains'
 import { createSceneLighting, toggleLandscapeView } from './landscape'
 import type { LandscapeLight } from '../renderer/landscape'
-import { useExperimentHistory, type SavedExperiment } from './experimentHistory'
+import { describeExperiment, useExperimentHistory, type SavedExperiment } from './experimentHistory'
 import { useRecovery, gazeField, type RecoverySlot, type RecoverySession } from './useRecovery'
 import { exposurePresets } from '../simulation/appearance'
 import { fitTrain } from './useTrain'
@@ -170,9 +170,11 @@ export function useObserver(
     clearRestored,
     { flush: 'sync' },
   )
-  const canRestore = computed(
-    () => history.last.value !== null && history.compatible(history.last.value),
-  )
+  const restoreLabel = computed(() => {
+    const saved = history.last.value
+    return saved && history.compatible(saved) ? describeExperiment(shower.value, saved.entry) : ''
+  })
+  const canRestore = computed(() => !!restoreLabel.value)
   let recoverySession: RecoverySession | null = null
   let restoring: SavedExperiment | null = null
   function clearRestoration() {
@@ -282,21 +284,32 @@ export function useObserver(
     },
     () =>
       edited() || (!!history.last.value && history.last.value.entry.id === inspection.selected?.id),
-    () => canRestore.value,
+    () => restoreLabel.value,
   )
   function protectExample(commit: () => void, target: ExampleId | null = null) {
     const current = example.value
     const origin = visitOrigin.value
     if (!current || !origin || exampleStatus.value !== 'ready') return commit()
-    ask(edited() || canRestore.value, exampleConfirmation(current, target, origin), commit)
+    ask(
+      edited() || canRestore.value,
+      exampleConfirmation(current, target, origin, restoreLabel.value),
+      commit,
+    )
   }
   function beforeLeavingEntry(commit: () => void) {
+    const saved = history.last.value
     ask(
-      !!history.last.value && edited(),
+      !!saved && edited(),
       {
         title: 'Replace the saved experiment?',
         detail:
-          'Only one experiment can be saved at a time. Leaving this meteor will replace the previously saved settings with your current edits.',
+          saved && inspection.selected
+            ? 'Leaving this meteor replaces your saved ' +
+              describeExperiment(shower.value, saved.entry) +
+              ' with your ' +
+              describeExperiment(shower.value, inspection.selected) +
+              '. This observation keeps one previous edited meteor in this tab.'
+            : '',
         action: 'Replace saved experiment',
       },
       commit,
@@ -1486,13 +1499,18 @@ export function useObserver(
       throw new RangeError('Invalid minimum mass for this shower')
     const next = settings.shower.name
     const lost: string[] = []
-    if (history.last.value || edited())
-      lost.push('your saved ' + shower.value.singular + ' experiment')
+    if (history.last.value)
+      lost.push('your saved ' + describeExperiment(shower.value, history.last.value.entry))
+    if (edited() && inspection.selected)
+      lost.push('your current ' + describeExperiment(shower.value, inspection.selected))
     if (priorObservation.value?.experiment)
       lost.push(
         'the saved ' +
-          priorObservation.value.shower.singular +
-          ' experiment in your previous observation',
+          describeExperiment(
+            priorObservation.value.shower,
+            priorObservation.value.experiment.entry,
+          ) +
+          ' in your previous observation',
       )
     ask(
       setupHasSavedWork.value,
@@ -1532,7 +1550,10 @@ export function useObserver(
       setupHasSavedWork.value,
       {
         title: 'Return to the demo?',
-        detail: 'Leaving this observation will discard your saved experiment.',
+        detail:
+          'Leaving this observation will discard your saved ' +
+          (restoreLabel.value || 'experiment') +
+          '.',
         action: 'Discard saved experiment',
       },
       finishReturnToDemo,
@@ -2008,6 +2029,7 @@ export function useObserver(
     restoreExperiment,
     restorationFeedback,
     canRestore,
+    restoreLabel,
     resetStudy,
     inspectRecent,
     lastViewed,

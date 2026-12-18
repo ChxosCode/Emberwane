@@ -1,0 +1,62 @@
+# Observing the sky
+
+Emberwane opens on a simulated Geminid shower over Open Prairie. Leave the camera where it is and look near the center for about seven seconds. A short streak crosses the stars. If you were reading when it passed, you can watch that exact meteor again.
+
+## Replay your first meteor
+
+1. Choose **Watch again** just after the streak fades. If the prompt has gone, open **Geminids** and use the same button beside the featured meteor.
+2. Watch the center of the sky. Emberwane restores the camera framing and plays at 1× from about three seconds before the meteor lights up.
+3. Choose **Inspect** beside the featured meteor. Flight pauses at the instant the meteor emits the most light. Look for **Received mag** to see how bright it appears from the ground. A smaller magnitude means brighter light.
+4. Choose **Back to observation** to return to the sky you left.
+
+Try **Rewind 10 seconds** after turning the camera. Rewind keeps your new direction. The whole sky follows the same history, so a meteor that passed behind you can come into view on replay.
+
+## Visit the Perseids and come back
+
+Open **Explore → Watch Perseids**. The example takes you to August in Chicago. Look high in the south for a streak across Pegasus about seven seconds after playback starts. **Perseids → Watch again** repeats the crossing.
+
+Choose **Leave example** to recover your original sky, camera and playback state. You can find this action in **Explore** or, on a phone, **More**. If you inspected the Perseid, **View example sky** takes you back to August. **Leave example** takes you all the way back to your original observation. Look under **Other exits** if you see several ways back.
+
+**Explore** holds the sky while you choose. **Help** lets playback continue. For a reading at one instant, pause first. In Help, expand **Current view** and choose **Refresh** to update the snapshot.
+
+## Look around
+
+- Drag the sky with a mouse or finger. Your position stays fixed as you turn. Scroll or pinch the sky to zoom. A smaller field of view shows less sky in greater detail.
+- Use **Play** or **Pause** and the two 10-second buttons. With the sky focused, Space plays or pauses, **J** goes back and **L** goes forward. The arrow keys turn the camera. **R** resets the view without moving the clock.
+- Press **H** to hide or show controls. Tap the sky to bring hidden controls back. Press **?** for Help. You can disable single-key shortcuts under **Help → Keyboard shortcuts**.
+- Open the date panel for the **Sky map**. Choose **Sky conditions** to adjust the landscape, light pollution, clarity and moonlight in the current observation.
+
+For a sky without meteors, choose **Explore → Explore the night sky**. Open **Find in sky** or press **N**, search for Castor and select the result. Try **Explore → View the Milky Way** for a dark sky in Chile.
+
+**Explore → Fictional demo** shows frequent streaks in a synthetic sky with an elapsed clock. Practice turning and rewinding here. Choose a real shower in Explore for dated observations and Flight measurements. If you opened the demo directly with `?demo` and started an astronomical observation, **Return to demo** in the date panel restores that demo session.
+
+## Set up your own observation
+
+Open the telescope button, press **M** or choose **Explore → Custom observation**.
+
+1. Pick **Geminids** or **Perseids**. Switching showers keeps the date, site and time. Selecting Perseids in December can leave you outside the active season.
+2. Choose **Use peak date** to change just the date within the chosen year. Times are in UTC, even when your device shows AM and PM. Use negative latitude for south and negative longitude for west.
+3. For a known starting point, **Use Chicago preset** replaces the site and sets 08:00 UTC on December 14, 2026 for Geminids or August 13, 2026 for Perseids. The guided Watch examples start at different times to frame particular meteors.
+4. Turn on flights for visible streaks. Start with **Empirical**. Scroll down to check the landscape and sky conditions. Read the preview for daylight, the Moon and the radiant, the point from which the paths appear to spread.
+5. Check the start time before pressing **Restart observation**. Even unchanged settings restart at that time and reset speed to 1×. **Start custom observation** ends an example. Close settings to keep your sky instead.
+
+## What the model can tell you
+
+The simulation uses observed shower patterns to generate repeatable events. The sky represents a possible observation. Activity as a percentage of peak describes the incoming stream. Daylight, terrain and where you look affect what you might see.
+
+Open the shower panel to explore a minute. **Local entries** counts particles crossing 120 km altitude within a 150 km radius. **All sky** includes more distant flights with a chance of detection. Its ticks mark emission peaks. Selecting one opens the meteor at best contrast against the sky.
+
+**Expected detections** adds the probabilities for the fixed reference field. **Simulated detections** counts what one simulated observer reports. Turning your camera leaves that field unchanged. The simulation seed determines the meteors. The observer seed determines the detection draws.
+
+## Protect your work
+
+Each observation can retain one previous edited meteor in this tab. Reloading clears the work. **Restore last experiment** in the shower panel returns to the retained flight, paused. If that panel is missing, open the date panel and turn flights back on.
+
+Starting a new observation or changing the simulation seed, mass cutoff or sky model can clear your experiment. Review any warning. Canceling lets you keep editing. Leaving an edited example can discard changes made during that visit.
+
+## Troubleshooting
+
+- **No streaks?** Check the date, flights switch and sunlight. Long quiet intervals can occur even near peak. Try **Local entries → Find a meteor** for the next simulated reference sighting.
+- **Wrong meteor?** **Last meteor** or **I** selects the latest qualifying event in your camera view. Use the featured **Inspect** for the original streak.
+- **Time navigation?** At speeds above 1×, Classical and Thermal suspend meteor playback. Pause or slow down to see flights.
+- **Interrupted search?** Choose **Retry search**. If the model reached a calculation limit, try simpler breakup settings. Keep this tab open while recovering work.

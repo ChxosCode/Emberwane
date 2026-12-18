@@ -321,3 +321,11 @@ The observer layer formats applied results from the existing science and renderi
 Flight uses the selected component for time samples and the root solution for detection. The common comparison quantity is the chosen standard metric or explicitly labeled emitted power for a specialized graph. The sky model, applied result and requested edits have separate labels. The Help snapshot reads applied observer settings on demand. Display gain affects rendering and display diagnostics only.
 
 Train source light and received light use distinct labels. The Recovery target search distinguishes an initial positive margin, a later crossing, a completed search without a crossing and a search interrupted by an obstruction. Only the first two outcomes provide seek times. The integration and star sampling models are unchanged.
+
+## Gold B.5 — Contextual Help and visitor guides
+
+Opening Help samples the current view once without taking a playback hold. **Refresh** replaces that snapshot in place. A fresh Help visit or section change recreates the scrollable content, starting with tasks for the active workspace. Keyboard help uses the model key order and stepping constants that drive the shortcuts. A focused Flight graph retains independent navigation.
+
+Each visitor guide has a stable download name and a separate Vite asset URL. The [guide loader](../src/observer/visitorGuides.ts) requests Markdown on demand, checks the selected document and hands its bytes to the browser. It rejects missing files and HTML responses. The [download controls](../src/components/GuideDownloads.vue) abort obsolete requests and never reload the original session. A new tab uses the application's configured base and starts independently. The long repository documents retain technical links. [Guide verification](gold/verification.md#visitor-guides) checks the four visitor documents as independent files.
+
+The Activity panel distinguishes a completed empty search, the start boundary, a calculation limit and an interrupted request. Only the first receives observing advice. A retained experiment is identified by its shower and atmospheric entry UTC. The restore route follows the current workspace and layer visibility. No new persistence is involved.

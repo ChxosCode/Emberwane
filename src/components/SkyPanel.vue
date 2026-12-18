@@ -41,6 +41,7 @@ const props = defineProps<{
   example?: boolean
   visible: boolean
   canReturnToDemo: boolean
+  restoreLabel: string
   sky: SkySnapshot
   optics: Environment
   view: View
@@ -297,6 +298,10 @@ const rangeKm = computed(() => {
         >
           <Sparkles :size="17" /> {{ sky.shower.singular }} flights <i></i>
         </button>
+        <p v-if="restoreLabel && !active">
+          Restorable in this tab · {{ restoreLabel }}. Turn on {{ sky.shower.singular }} flights,
+          then choose {{ sky.shower.name }} → Restore last experiment.
+        </p>
         <h3 class="section-title">Display</h3>
         <SkyDisplay
           v-if="flights"

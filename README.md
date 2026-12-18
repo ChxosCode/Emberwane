@@ -44,7 +44,22 @@ Open the local address printed by Vite. The app loads its font, shaders and land
 - If an experiment reaches a solver limit, adjust the inputs or choose **Restore previous settings**. For complex erosion, try fewer mass bins or release batches. These settings affect the result, so Emberwane leaves the choice to you.
 - An expensive Recovery edit holds study time and labels the previous readings until the update finishes. The selected observer’s controls show your latest values. Playback resumes if it was running and no other interruption remains.
 - When a changed Thermal model is pending, the label identifies the last applied result. Retry or revert the change before using that result for a dependent action. A replacement physical trial follows the stricter rule in [the inspection guide](docs/inspection.md).
-- For a numeric edit, press Enter or leave the field to apply a valid value. An invalid draft stays visible with its range and last applied value. Escape restores that value.
+- For a numeric edit, press Enter or leave the field to apply a valid value. An invalid draft stays visible with its range and last applied value. Choose **Restore value** or press Escape to return to that value.
+
+## Help and visitor guides
+
+Open **Help** with the question mark, **More → Help** on a phone or the `?` shortcut. **Using this view** starts with tasks for your current workspace. Expand a topic for instructions. Playback continues if the sky is playing. **Current view** shows a snapshot from when you opened Help. Choose **Refresh** for a new reading. **Keyboard shortcuts** reflects the active view and available models. **How the model works** includes scientific terms and credits.
+
+Download the current Markdown guide from **Using this view**, or expand **All guides**. Each file includes the essential instructions and can be read offline in a text editor. The simulator itself still needs its normal resources.
+
+| Guide                                     | Use it to                                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------------------ |
+| [Observation](docs/guides/observation.md) | Replay a meteor, explore both showers, configure the sky and try the fictional demo. |
+| [Flight](docs/guides/flight.md)           | Compare models, interpret brightness and return to an edited meteor.                 |
+| [Train](docs/guides/train.md)             | Follow glowing vapor and compare wind settings.                                      |
+| [Recovery](docs/guides/recovery.md)       | Compare two observers, set a gaze and follow a target star.                          |
+
+If a guide fails, choose **Retry download**. An old tab may request a file that a site update replaced. Keep that tab open to retain your work. Use **Open current site in a new tab** when offered, then **Help → All guides** there. Each tab has its own session.
 
 ## Explore the sky
 
@@ -155,7 +170,7 @@ The flight tool strip becomes **Tools** below 1180 px. Choose **Overview** for v
 | Toggle fullscreen             | Click the corners icon or press `F` in a supporting browser.                                                                                                 |
 | View shortcuts                | Click the question mark or press `?`. Escape closes help.                                                                                                    |
 
-Press Tab to leave a field or menu before using sky shortcuts. In the Experiment editor and both seed fields, Enter or leaving the field applies a valid number. Invalid drafts show the range and last applied value. In Observation settings, Enter in a coordinate, elevation or seed field accepts the number without starting the observation. Escape reverts a pending field edit.
+Press Tab to leave a field or menu before using sky shortcuts. In the Experiment editor and both seed fields, Enter or leaving the field applies a valid number. Invalid drafts show the range and last applied value. In Observation settings, Enter in a coordinate, elevation or seed field accepts the number without starting the observation. Escape reverts a pending field edit. An invalid field also offers **Restore value**.
 
 ### Watch the numerical sky
 
@@ -266,7 +281,7 @@ The remaining examples assume **3D reference** for numerical comparisons.
 
 ### Revisit an edited meteor
 
-Choose **Restore last experiment** in the active shower panel or the flight inspector’s **Experiment** panel. The flight reopens paused after recalculation. Emberwane keeps one edited meteor in memory. If leaving another edited meteor would replace that record, a confirmation explains the choice.
+Choose **Restore last experiment** in the active shower panel or the flight inspector’s **Experiment** panel. The flight reopens paused after recalculation. Check the shower and entry time beside the button. Each observation keeps one previous edited meteor in this tab. Reloading clears edits. If leaving another edited meteor would replace that record, a confirmation identifies both meteors. Restoring from another edited meteor swaps the records. With both layers off, check **Help → Current view** and re-enable flights in the date panel to reach the shower’s restoration control.
 
 Restoration tries the latest valid settings once, including any pending or failed change. If that attempt fails, you can retry or go back to the last successful settings. Returning to the sky preserves the configured start even when a fading entry or a Recovery study took you to an earlier instant.
 
@@ -390,14 +405,14 @@ A new observation starts on a supported model. Unavailable models explain why th
 
 See [candidate verification](docs/gold/verification.md) for clean checkouts, requirements, failure interpretation and the local evidence layout. A release run builds one candidate from a committed revision and leaves the current development server and `dist/` alone.
 
-| Command                     | Purpose                                                                                                                                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run check:integration` | Run the complete development browser suite on its own Vite server.                                                                                                             |
-| `npm run check:science`     | Check offline calibration, the material study and both reference showers.                                                                                                      |
-| `npm run check:assets`      | Verify the existing distribution, guides, shader probes, survey and panorama previews.                                                                                         |
-| `npm run check:visual`      | Compare all desktop reference stills and sky controls with pre-Gold.                                                                                                           |
-| `npm run check:production`  | Exercise public journeys and interrupted resources against an isolated copy of the current build.                                                                              |
-| `npm run check:release`     | Verify a clean revision, including two-version recovery and performance evidence. Exit 2 means that engineering passed and the known Gold B guide defects still block release. |
+| Command                     | Purpose                                                                                                                                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check:integration` | Run the complete development browser suite on its own Vite server.                                                                                                                             |
+| `npm run check:science`     | Check offline calibration, the material study and both reference showers.                                                                                                                      |
+| `npm run check:assets`      | Verify the existing distribution, guides, shader probes, survey and panorama previews.                                                                                                         |
+| `npm run check:visual`      | Compare all desktop reference stills and sky controls with pre-Gold.                                                                                                                           |
+| `npm run check:production`  | Exercise public journeys and interrupted resources against an isolated copy of the current build.                                                                                              |
+| `npm run check:release`     | Verify a clean revision, including two-version recovery and performance evidence. Current builds require zero guide defects. Historical reports can still return exit 2 for reviewed blockers. |
 
 The offline Perseid commands use Python 3.9+ and its standard library.
 
@@ -465,7 +480,7 @@ VITE_BASE_PATH=/Emberwane/ npm run check
 npm run check:pages
 ```
 
-This checks a copy of `dist/` served only at `/Emberwane/`. Run `npm run build` again for the root build. Pushes to `main` run the tester checks. Updating the site requires a separate manual run on `main`. See [testing and publication](docs/gold/verification.md#github-pages-testing) for the workflow and the distinction between tester warnings and release blockers. Gold D will decide the production host.
+This checks a copy of `dist/` served only at `/Emberwane/`. Run `npm run build` again for the root build. Pushes to `main` run the tester checks. Updating the site requires a separate manual run on `main`. See [testing and publication](docs/gold/verification.md#github-pages-testing) for the workflow. The same guide checks apply to root and Pages builds. Gold D will decide the production host.
 
 ## Rights and credits
 

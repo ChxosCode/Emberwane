@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**B.1 through B.4 complete.** Discuss B.5 Help, feedback and documentation before implementation.
+**B.1 through B.4 complete.** B.5 engineering is in verification. The newcomer study is awaiting separate tester deployment approval.
 
 Help a visitor witness a meteor, replay it, inspect its flight and return to a familiar sky. Start with first use and work protection. The browser review identified risks. Newcomer testing is still outstanding.
 
@@ -194,9 +194,14 @@ Gold C retains physical-device, assistive technology and human motion review. Th
 
 ## B.5 Help, feedback and documentation
 
-**High priority for broken guidance and work loss.** Explain the one-experiment, in-memory restore limit before substantial editing. Review empty, loading, warning, failure and success messages. Put recovery actions near the affected controls.
+**In progress · December 17, 2026.** Keep engineering verification and newcomer usability separate. Updating the public tester site requires explicit approval after review.
 
-Make the four downloadable guides self-contained or use stable public references. The initial review found 48 unresolved relative link occurrences. The A.5 verifier identifies 49 from A.4, covering 40 distinct destinations. See the [guide findings](verification.md#read-the-evidence) for per-file detail. Remove each dependency on a sibling document or private source file and rerun the checks. Align Help, tooltips, shortcut descriptions and the [inspection](../inspection.md), [sky](../numerical-sky.md), [Train](../trains.md) and [Recovery](../recovery.md) guides.
+- [ ] **B.5.1 Help in context.** Open with the current task at the top. Preserve live playback, snapshots, keyboard preferences and credits across desktop and compact screens.
+- [ ] **B.5.2 Protect work.** Explain the temporary restore slot before editing. Name the meteor and its entry time. Offer touch correction and a route back to retained work with the layers off.
+- [ ] **B.5.3 Feedback.** Separate completed searches from interrupted calculations and solver limits. Keep recovery beside the affected control. Match shortcuts to available actions and focused controls.
+- [ ] **B.5.4 Visitor guides.** Deliver standalone [Observation](../guides/observation.md), [Flight](../guides/flight.md), [Train](../guides/train.md) and [Recovery](../guides/recovery.md) guides with stable filenames. Offer Retry and independent access to the current site when a guide has expired.
+- [ ] **B.5.5 Verification.** Retire the exception for 49 known issues across 40 destinations. Require both checks to exit 0. Preserve historical evidence, both tags and the existing deployment.
+- [ ] **B.5.6 Newcomer study.** Use the [study protocol](newcomer-study.md) after a separate deployment approval. Keep individual observations private and publish only aggregate results and follow-up decisions. Each task requires four of five unaided completions. Retest significant changes.
 
 ## Completion criteria
 

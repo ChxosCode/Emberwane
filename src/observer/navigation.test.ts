@@ -6,7 +6,30 @@ import {
   exampleConfirmation,
   exitsFor,
   interruptedDestination,
+  restoreRoute,
 } from './navigation'
+
+it('routes restoration from studies, the folded Flight menu and an observation with layers off', () => {
+  const { shower } = initialObservation('watchPerseids')
+  const ui = {
+    shower,
+    inspecting: false,
+    flightsEnabled: false,
+    trainMode: false,
+    recoveryMode: false,
+  }
+  expect(restoreRoute(ui, false, true)).toMatch(
+    /Turn on Perseid flights.*Perseids → Restore last experiment/,
+  )
+  expect(restoreRoute(ui, true, false)).toBe('Perseids → Restore last experiment')
+  ui.inspecting = true
+  expect(restoreRoute(ui, false, false)).toBe('Experiment → Physical → Restore last experiment')
+  for (const key of ['trainMode', 'recoveryMode']) {
+    expect(restoreRoute({ ...ui, [key]: true }, false, true)).toBe(
+      'Back to flight → Tools → Experiment → Physical → Restore last experiment',
+    )
+  }
+})
 
 it('names the suspended sky using its displayed instant, including a day boundary', () => {
   const sky = initialObservation('watchPerseids')

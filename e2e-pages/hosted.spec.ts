@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
+import { checkGuideRecovery } from '../tools/release/guideRecovery'
 import { checkCredits, checkGuideDownload } from '../tools/release/downloads'
 import { waitForSurvey } from '../e2e/tools'
 
@@ -26,9 +27,10 @@ test('the mounted Geminids load both workers, credits, guides and all science wo
     'datetime',
     '2026-12-14T08:01:20.000Z',
   )
-  await click(page, 'Help', 'How the model works')
+  await click(page, 'Help')
+  await checkGuideDownload(page, 'observation')
+  await click(page, 'How the model works')
   await checkCredits(page)
-  await checkGuideDownload(page, 'numerical-sky')
   await click(page, 'Close help', 'Geminids activity', 'All sky')
   await expect(page.getByTestId('sightings').locator('dd').first()).toHaveText('1.42', {
     timeout: 20000,
@@ -38,18 +40,25 @@ test('the mounted Geminids load both workers, credits, guides and all science wo
   await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled({ timeout: 20000 })
   await click(page, 'Jump to thermal emission peak')
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
-  await click(page, 'Help', 'How the model works')
-  await checkGuideDownload(page, 'inspection')
+  await click(page, 'Help')
+  await checkGuideDownload(page, 'flight')
   await click(page, 'Close help', 'After flight', 'Study recovery')
   await expect(button(page, 'Play recovery')).toBeVisible({ timeout: 20000 })
-  await click(page, 'Help', 'How the model works')
+  await click(page, 'Help')
   await checkGuideDownload(page, 'recovery')
   await click(page, 'Close help', 'Back to flight', 'After flight', 'Simulate persistent train')
   await expect(button(page, 'Play train')).toBeVisible({ timeout: 20000 })
-  await click(page, 'Help', 'How the model works')
-  await checkGuideDownload(page, 'trains')
+  await click(page, 'Help')
+  await checkGuideDownload(page, 'train')
   await click(page, 'Close help', 'Back to flight', 'Back to observation')
   await expect(button(page, 'Play')).toBeVisible()
+})
+
+test('an unavailable Pages guide offers a fresh tab at the same mount and a safe retry', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  await checkGuideRecovery(page)
 })
 
 test.describe('mobile Pages navigation', () => {

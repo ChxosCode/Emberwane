@@ -1,6 +1,9 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { guideSource, guideTitles, type GuideName } from './artifact.ts'
 import { expect, test, type Page } from './browser'
+
+export type { GuideName } from './artifact.ts'
 
 const credits = [
   ['Third-party notices', 'THIRD_PARTY_NOTICES.txt'],
@@ -41,17 +44,40 @@ export async function checkCredits(page: Page) {
   await expect(panel).toBeVisible()
 }
 
-export async function checkGuideDownload(page: Page, name: string, title?: string) {
-  const link = page.getByRole('link', { name: 'Download this view’s guide (.md)' })
-  const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
-  const file = download.suggestedFilename()
-  expect(file).toMatch(new RegExp('^' + name + '-[\\w-]+\\.md$'))
-  expect(download.url()).toBe(new URL('assets/' + file, page.url()).href)
+export async function checkGuideDownload(page: Page, name: GuideName) {
+  const label = name[0]!.toUpperCase() + name.slice(1)
+  const action = page.getByRole('button', {
+    name: 'Download ' + label + ' guide (.md)',
+    exact: true,
+  })
+  const assets = join(process.env.EMBER_DIST ?? 'dist', 'assets')
+  const pattern = new RegExp('^' + name + '-[\\w-]{8}\\.md$')
+  const files = (await readdir(assets)).filter((file) => pattern.test(file))
+  expect(files).toHaveLength(1)
+  const asset = files[0]!
+  const url = new URL('assets/' + asset, page.url()).href
+  // The fetch and the browser save are separate. Verify both against the
+  // reviewed source, including the correct mount and user-facing filename.
+  const [response, download] = await Promise.all([
+    page.waitForResponse(url),
+    page.waitForEvent('download'),
+    action.click(),
+  ])
+  expect(response.request().method()).toBe('GET')
+  expect(response.request().resourceType()).toBe('fetch')
+  expect(response.request().redirectedFrom()).toBeNull()
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toMatch(/^text\/markdown(?:;|$)/i)
+  const original = await readFile(guideSource(name))
+  expect((await readFile(join(assets, asset))).equals(original)).toBe(true)
+  expect((await response.body()).equals(original)).toBe(true)
+  const file = 'Emberwane-' + label + '.md'
+  expect(download.suggestedFilename()).toBe(file)
+  expect(download.url()).toMatch(/^blob:/)
   const path = test.info().outputPath(file)
   await download.saveAs(path)
   await test.info().attach(file, { path, contentType: 'text/markdown' })
   const bytes = await readFile(path)
-  if (title) expect(bytes.toString('utf8').split('\n')[0]).toBe('# ' + title)
-  const original = await readFile(join(process.env.EMBER_DIST ?? 'dist', 'assets', file))
+  expect(bytes.toString('utf8').split(/\r?\n/)[0]).toBe('# ' + guideTitles[name])
   expect(bytes.equals(original)).toBe(true)
 }

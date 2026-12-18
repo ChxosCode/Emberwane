@@ -42,6 +42,40 @@ test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
 })
 
+test('a solver limit offers a model correction without claiming an empty sky', async ({ page }) => {
+  await page.addInitScript(() => {
+    Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {
+      apply(send, worker: Worker, args) {
+        const { id, job } = args[0]
+        if (job?.kind === 'report') {
+          const receive = worker.onmessage!
+          worker.onmessage = (event) => {
+            const { data } = event
+            if (data.id === id && data.kind === 'report') {
+              worker.onmessage = receive
+              return receive.call(
+                worker,
+                new MessageEvent('message', {
+                  data: { id, stamp: data.stamp, error: 'Calculation limit', issue: 'step-limit' },
+                }),
+              )
+            }
+            receive.call(worker, event)
+          }
+        }
+        return Reflect.apply(send, worker, args)
+      },
+    })
+  })
+  await open(page)
+  await button(page, 'Find a meteor').click()
+  await expect(page.getByRole('status').filter({ hasText: 'calculation limit' })).toHaveText(
+    'A flight reached its calculation limit. Try a different sky model or breakup setting.',
+  )
+  await expect(button(page, 'Retry search')).toHaveCount(0)
+  await expect(page.getByLabel('Simulation UTC')).toContainText('08:00:00')
+})
+
 test('a failed ranking can retry without changing the minute or local entry controls', async ({
   page,
 }) => {

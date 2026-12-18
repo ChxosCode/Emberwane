@@ -1,5 +1,11 @@
 import { inject, onBeforeUnmount, provide, ref, shallowRef, type InjectionKey } from 'vue'
 
+export const retentionHint =
+  'This tab can restore one previous edited meteor per observation. Reloading clears edits.'
+
+export const draftHint =
+  'Unapplied edits. Leave a valid field or press Enter to apply. Escape reverts.'
+
 // Only compare immutable configuration records, never computed histories or views.
 export function sameSettings(a: unknown, b: unknown): boolean {
   if (a === b) return true
@@ -33,7 +39,7 @@ export function useProtection() {
 export function provideProtection(
   hold: (active: boolean) => void,
   edited: () => boolean,
-  saved: () => boolean,
+  savedExperiment: () => string,
 ) {
   const confirmation = shallowRef<Confirmation | null>(null)
   let pending: Commit | null = null
@@ -67,12 +73,15 @@ export function provideProtection(
       )
     },
     replaceSky(commit) {
+      const saved = savedExperiment()
       ask(
-        saved(),
+        !!saved,
         {
           title: 'Change the observation?',
           detail:
-            'This change clears your saved experiment. You won’t be able to restore that meteor’s edits.',
+            'This change clears your saved ' +
+            saved +
+            '. You won’t be able to restore that meteor’s edits.',
           action: 'Discard saved experiment',
         },
         commit,

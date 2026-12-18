@@ -1,5 +1,7 @@
 # Observing a numerical Geminid sky
 
+For a standalone walkthrough, open **Help → All guides** or read the [Observation visitor guide](guides/observation.md).
+
 ## Find your first meteor
 
 Watch near the center for the first seven seconds. After the streak fades, **Watch again** restores the camera and starts playback at 1× three seconds before light begins. **Inspect** pauses the featured Geminid at its Empirical emission peak. Both actions remain in the shower panel if you miss the prompt. **Rewind 10 seconds** is a relative step that keeps your current direction.

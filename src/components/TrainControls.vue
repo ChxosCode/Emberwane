@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { significant } from '../observer/measurements'
 import ValidatedNumber from './ValidatedNumber.vue'
-import { useFeedback } from '../observer/workProtection'
+import { retentionHint, useFeedback } from '../observer/workProtection'
 import { computed, ref, watch } from 'vue'
 import { ArrowUp, RotateCcw } from '@lucide/vue'
 import {
@@ -87,6 +87,7 @@ function angle(v: WindVector) {
 </script>
 <template>
   <div class="controls">
+    <p v-if="ui.trainTab !== 'measure'">{{ retentionHint }}</p>
     <template v-if="ui.trainTab === 'formation'">
       <div class="label">
         Vapor by altitude <span>{{ format(sumInventory(record.depositedMg)) }} mg total</span>

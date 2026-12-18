@@ -1,0 +1,65 @@
+# Inspecting a meteor
+
+Flight lets you stop a meteor in midair. You can examine its last few milliseconds, compare predictions for the same incoming particle or change its mass and watch a hypothetical flight.
+
+**Before editing**, keep this tab open. Emberwane can retain one previous edited meteor in the current observation. Reloading clears your work. Choosing a model or moving the time cursor is safe while you explore.
+
+## Compare two predictions in one minute
+
+1. From the sky, choose **Explore → Inspect a Geminid**. The example opens paused on the same particle that streaks across the opening view. This time you are looking at its Thermal prediction.
+2. Choose **Compare** and select **Emitted optical power** in the graph. On a small screen, use **Tools → Models** if the model buttons are hidden. Close or fold the editor to see the timeline.
+3. Choose **Emission peak** beside **Empirical**. At 08:01:27.462 UTC the model predicts about 1,049 watts of light. **Chart readings** gives the numbers at the cursor.
+4. Select **Thermal** by its name. The time stays fixed. Thermal predicts about 308 watts at this same instant.
+5. Choose Thermal’s **Emission peak**. The cursor advances 249 milliseconds to 08:01:27.711 UTC. The prediction is now about 1,480 watts. The Empirical flight has already ended.
+
+The difference is useful. Two models can agree on the incoming particle and disagree about where and when it shines. **Sky** identifies the model that drives the surrounding observation. Your selection controls which prediction you see for this meteor.
+
+For the August crossing through Pegasus, try **Explore → Inspect a Perseid** from the observation screen. To study a streak you just watched, tap it as it passes or choose **Last meteor**. The featured **Inspect** button always selects the featured crossing while that example is available.
+
+## Move through a flight
+
+- Drag the graph to pause and seek. The horizontal scale measures seconds from the original atmospheric crossing at 120 km. The UTC clock gives the corresponding instant in the sky.
+- Scroll or pinch over the graph to zoom in time. Pinch or scroll over the sky to change the camera view. Drag the sky to look around. **Frame flight** fits the path, **Center meteor** moves to the current head and **Follow** tracks it.
+- Select **Replay** to start at entry. **Loop** repeats the flight. On a phone, look under **More** for playback options and extra exits. Tap the editor heading to fold it and reveal the graph. Tap again to return to your edits.
+- With the sky focused, Space toggles playback. **J** and **L** step backward and forward by the selected 1, 10 or 100 milliseconds. Hold Alt for 1 ms or Shift for 100 ms. **P** jumps to the emission peak and **C** toggles comparison.
+- With the graph focused, Left and Right move 1 ms, or 10 ms with Shift. Page Up and Page Down move 100 ms. Home and End jump to the visible edges. Open **Help → Keyboard shortcuts** for the commands available here.
+
+## What the model can tell you
+
+**Models** explains the assumptions. Empirical uses observed meteor behavior. Classical estimates drag and mass loss. Thermal adds heating and evaporation. The two numerical models are experimental. An **Experiment** is a trial using your settings. All of these are simulated flights.
+
+**Overview → Entry details** describes the original particle. Geocentric speed describes its approach before Earth’s gravitational acceleration. Earth-centered speed at entry includes that acceleration. Air-relative speed also accounts for the atmosphere turning with Earth. **Flight data** shows how the selected body changes as you move through time.
+
+To answer “How bright was it from here?”, choose **Overview → Observation → Received peak** and read **Received magnitude**. Lower numbers mean brighter light.
+
+- **Emitted optical power** measures light produced by the meteor in watts. **Emission peak** always jumps to its maximum, whichever graph is open.
+- **Absolute magnitude** gives brightness at a standard distance of 100 km. **Geometric magnitude** uses your actual distance from the meteor. **Received magnitude** also accounts for atmospheric loss and obstructions.
+- **Best contrast** finds the most detectable instant against the sky. In the Classical Perseid example, emission peaks at 08:18:22.357 UTC, received brightness at 08:18:22.364 and contrast at 08:18:22.363.
+
+Detection covers the whole event. **Watching best path** assumes you look at the most detectable part of the flight. **Reference field chance** applies to the simulated observer’s fixed field. That second probability goes with **Seen** or **Missed**. Turning your camera leaves both probabilities unchanged.
+
+## Try a heavier particle
+
+1. In the Geminid example, open **Experiment → Physical**. On a phone, open **Tools** first.
+2. Set **Mass** to 316 mg. Press Enter or tap outside the field. Wait for the calculation, then choose the Experiment emission peak.
+3. Compare the new light curve with Thermal. Change the graph to remaining mass. At the same time, how much of each body survives?
+4. In **Breakup**, try a split. Selecting a fragment changes its graph and measurements. The other fragments still contribute to the event’s light and detection. **Reset breakup** restores the original breakup rule and keeps your edited physical values.
+
+**Emission** explores color and elemental composition. **Appearance** compares exposure and optics in slots A and B. **Illumination** explores the flash on the sky and ground. Element, illumination and surface graphs describe one solution. Their model cards compare **Emitted power at cursor**. Use **Chart readings** for the graph’s own units.
+
+**Enhanced** boosts displayed light 40×. Physical measurements and detection stay unchanged. **After flight** opens the glowing train and observer recovery studies. Select **Use Thermal** if prompted.
+
+## Protect your work
+
+**Back to observation** restores the original time and view. **Continue from here** keeps the inspected time and direction, paused, with the original sky model. In a guided visit, **View example sky** stays in the example. **Leave example** returns to the observation from before the visit and can discard edits made in the example. Check **Other exits** or **More** for these choices.
+
+When you leave an edited meteor, choose **Restore last experiment** from the shower panel or **Experiment → Physical** to reopen it paused. Check the shower and entry time. Restoring from another edited meteor swaps the two. Leaving a different edited meteor normally asks before replacing the retained one.
+
+**Reset entire experiment** clears this meteor’s trial, breakup, colors, appearance, lighting and studies. A restart or a change to the simulation seed, mass cutoff or sky model can clear retained work. Review the warning before continuing.
+
+## Troubleshooting
+
+- **Invalid value?** Correct it within the displayed range or choose **Restore value**. Escape reverts the field draft. Invalid text stays in the editor.
+- **Last Thermal result?** Readings belong to the previous calculation. Try **Retry Thermal** after an interruption or choose **Revert settings**.
+- **Trial failed?** Retry an interrupted calculation. If it reached a limit, simplify breakup or choose **Restore previous settings**.
+- **Nothing visible?** Check the flight time. A model may have ended, the terrain may block it or the particle may emit no light. A dash indicates an unavailable reading.

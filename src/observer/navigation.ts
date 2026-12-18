@@ -1,6 +1,7 @@
 import { examples, type ExampleId, type ObservationBookmark } from './examples'
 import { elapsedTime } from './playback'
 import type { Confirmation } from './workProtection'
+import type { FlightInspection } from './useFlightInspection'
 import type { WorkspaceRequest } from './useWorkspaceModules'
 
 export interface VisitOrigin {
@@ -48,6 +49,33 @@ export function describeOrigin(saved: ObservationBookmark | null): VisitOrigin |
 }
 
 export type Exit = 'leave' | 'return' | 'continue' | 'flight'
+
+export function restoreRoute(
+  ui: Pick<
+    FlightInspection,
+    'inspecting' | 'trainMode' | 'recoveryMode' | 'shower' | 'flightsEnabled'
+  >,
+  entriesEnabled: boolean,
+  toolsMenu: boolean,
+) {
+  if (ui.inspecting) {
+    return [
+      (ui.trainMode || ui.recoveryMode) && 'Back to flight',
+      toolsMenu && 'Tools',
+      'Experiment',
+      'Physical',
+      'Restore last experiment',
+    ]
+      .filter(Boolean)
+      .join(' → ')
+  }
+  const enable =
+    !ui.flightsEnabled && !entriesEnabled
+      ? 'Turn on ' + ui.shower.singular + ' flights under the date, then open '
+      : ''
+  return enable + ui.shower.name + ' → Restore last experiment'
+}
+
 export interface Destination {
   readonly label: string
   readonly detail: string
@@ -102,8 +130,14 @@ export function exampleConfirmation(
   current: ExampleId,
   target: ExampleId | null,
   origin: VisitOrigin,
+  saved = '',
 ): Confirmation {
-  const loss = 'Your edits in “' + examples[current].label + '” will be discarded. '
+  const loss =
+    'Your edits in “' +
+    examples[current].label +
+    '” will be discarded' +
+    (saved ? ', including your saved ' + saved : '') +
+    '. '
   if (!target)
     return {
       title: 'Leave this example?',

@@ -1,5 +1,7 @@
 # Studying recovery after a meteor
 
+For a standalone walkthrough, open **Help → All guides** or read the [Recovery visitor guide](guides/recovery.md).
+
 **Study recovery** runs a fixed-gaze experiment for one selected Thermal flight or thermal trial. It asks how a temporary loss of sensitivity could affect the visibility of stars. Observer A and B have their own gaze and response settings, independent of the camera and the reference observer used for meteor sightings. The model is illustrative. Its parameters and threshold times cannot predict an individual's vision or the actual brightness of a monitor.
 
 Copying an observer confirms before overwriting distinct edits in the destination. The comparison shares a target. **Reset study** confirms before discarding modified observers or target settings. Browsing tabs, moving the playhead or turning the camera alone does not require confirmation.

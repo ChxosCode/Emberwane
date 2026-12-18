@@ -1,0 +1,196 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { FlightInspection } from '../observer/useFlightInspection'
+import type { ExampleId } from '../observer/examples'
+import type { Destinations } from '../observer/navigation'
+import { flightToolFor } from '../observer/flightTools'
+
+const { inspection: ui } = defineProps<{
+  inspection: FlightInspection
+  map: boolean
+  featured: boolean
+  example: ExampleId | null
+  actions: Destinations
+}>()
+const tool = computed(() => flightToolFor(ui.panel))
+const shower = computed(() => ui.shower)
+</script>
+
+<template>
+  <div class="start">
+    <template v-if="ui.recoveryMode">
+      <h3>Observer recovery</h3>
+      <p>
+        Choose a target in <strong>Stars</strong>. Step forward to see when it returns above
+        threshold.
+      </p>
+      <p>
+        Switch <strong>Observer A / B</strong> to compare the same instant. Turning the camera
+        leaves their gazes fixed.
+      </p>
+      <p><strong>Back to flight</strong> keeps the study.</p>
+    </template>
+    <template v-else-if="ui.trainMode">
+      <h3>Persistent train</h3>
+      <p>Drag the graph to follow the vapor. The clock measures time from flight end.</p>
+      <p>
+        Open <strong>Train settings</strong> to change the wind. Choose <strong>Fit</strong> to
+        frame the train.
+      </p>
+      <p><strong>Back to flight</strong> keeps these settings.</p>
+    </template>
+    <template v-else-if="ui.inspecting">
+      <h3>
+        {{
+          tool?.label ?? (ui.panel === 'conditions' ? 'Observing conditions' : 'Inspect a meteor')
+        }}
+      </h3>
+      <template v-if="tool?.id === 'experiment'">
+        <p v-if="ui.experimentReason">{{ ui.experimentReason }}</p>
+        <template v-else>
+          <p>
+            In <strong>Physical</strong>, change Mass, then tap away or press Enter. Wait for the
+            trial to finish before replaying.
+          </p>
+          <p>
+            The original sky stays unchanged. This tab can restore one previous edited meteor per
+            observation. Reloading clears it.
+          </p>
+        </template>
+      </template>
+      <template v-else-if="tool?.id === 'models'">
+        <p>
+          Choose a model to compare it at the current time. <strong>Sky</strong> marks the model
+          used in observation.
+        </p>
+        <p>
+          <strong>Emission peak</strong> jumps to that model’s maximum emitted light. Use
+          <strong>Compare</strong> for overlapping curves.
+        </p>
+      </template>
+      <template v-else-if="tool?.id === 'emission'">
+        <p>
+          Open <strong>Spectrum</strong> to inspect the light. With Thermal, edit
+          <strong>Composition</strong> to change the spectral color.
+        </p>
+        <p>Select an elemental graph to compare readings without changing the color.</p>
+      </template>
+      <template v-else-if="tool?.id === 'appearance'">
+        <p>
+          Adjust the shutter in <strong>Exposure</strong>. Switch A and B to compare settings at the
+          same instant.
+        </p>
+        <p>Open <strong>Measure</strong> to compare the instant and exposure spans before blur.</p>
+      </template>
+      <template v-else-if="tool?.requiresThermal">
+        <p v-if="ui.thermalReason">{{ ui.thermalReason }}</p>
+        <p v-else-if="!ui.thermal">
+          Choose <strong>Use Thermal</strong> when the calculation is ready. The observation keeps
+          its original sky model.
+        </p>
+        <p v-else-if="tool.id === 'after'">
+          Follow glowing vapor in <strong>Persistent train</strong> or compare two simulated
+          observers in <strong>Study recovery</strong>.
+        </p>
+        <p v-else>
+          Choose <strong>Physical</strong> to illuminate the sky. Pin a direction to measure its
+          light while you look around.
+        </p>
+      </template>
+      <template v-else-if="ui.panel === 'conditions'">
+        <p>
+          Change <strong>Sky brightness</strong> to compare detection chances. Adjust atmospheric
+          clarity to change how much light reaches you.
+        </p>
+        <p>
+          Field azimuth changes where the simulated observer looks. It leaves your camera alone.
+        </p>
+      </template>
+      <template v-else>
+        <p>
+          Drag the graph to pause and scrub. Choose <strong>Emission peak</strong> to find maximum
+          emitted light.
+        </p>
+        <p>
+          See the brightness at your site in
+          <strong>Overview → Observation → Received magnitude</strong>. Smaller magnitudes are
+          brighter.
+        </p>
+      </template>
+      <p>
+        <strong>{{ actions.return.label }}</strong> returns to the sky you were inspecting.
+      </p>
+    </template>
+    <template v-else-if="!map">
+      <h3>Fictional demo shower</h3>
+      <p>Drag to look around. Pinch or scroll to zoom.</p>
+      <p><strong>Rewind 10 seconds</strong> and turn around to see a streak you missed.</p>
+      <p>
+        Choose <strong>Explore → Watch Geminids</strong> to visit a dated sky, then tap a streak to
+        inspect it.
+      </p>
+    </template>
+    <template v-else-if="!ui.flightsEnabled">
+      <h3>Explore the sky</h3>
+      <p>
+        Open the date panel and turn on <strong>{{ shower.singular }} flights</strong> to see
+        streaks and inspect meteors.
+      </p>
+      <p>
+        Use <strong>Find in sky</strong> to locate a star or constellation. Choose
+        <strong>Sky conditions</strong> to change the view.
+      </p>
+    </template>
+    <template v-else>
+      <h3>Observing the {{ shower.name }}</h3>
+      <template v-if="featured">
+        <p>
+          Missed the meteor? Choose <strong>{{ shower.name }} → Watch again</strong> and look near
+          the center.
+        </p>
+        <p>
+          <strong>Inspect</strong> pauses at its emission peak. Tap a different streak in the sky to
+          examine that flight.
+        </p>
+      </template>
+      <template v-else>
+        <p>
+          Open <strong>{{ shower.name }} → Local entries → Find a meteor</strong> for the next
+          simulated sighting.
+        </p>
+        <p>
+          Tap a streak or use <strong>Last meteor</strong> to inspect a recent flight in your view.
+        </p>
+      </template>
+      <p v-if="!example">
+        Try <strong>Explore → Watch {{ shower.id === 'PER' ? 'Geminids' : 'Perseids' }}</strong> to
+        visit another shower.
+      </p>
+    </template>
+    <p v-if="example">
+      <strong>Leave example</strong> returns to your previous sky. Look in
+      {{ ui.inspecting ? 'Other exits or More' : 'Explore or More' }}.
+    </p>
+  </div>
+</template>
+
+<style scoped>
+.start h3 {
+  font-size: var(--size-section);
+  margin: 0 0 var(--space-2);
+  font-weight: 550;
+}
+.start p {
+  margin: var(--space-2) 0 0;
+  line-height: 1.42;
+}
+.start strong {
+  color: var(--mint);
+  font-weight: 500;
+}
+@media (max-height: 480px) {
+  .start p {
+    margin-top: var(--space-1);
+  }
+}
+</style>

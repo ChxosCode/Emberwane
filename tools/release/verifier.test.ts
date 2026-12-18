@@ -6,7 +6,6 @@ import type { JSONReport } from '@playwright/test/reporter'
 import { checkDistribution, inventory, unchanged, entryLinks } from './artifact.ts'
 import { conclusion, createRun, pass } from './record.ts'
 import { browserResult, unitResult } from './selection.ts'
-import { guideOutcome } from './suite.ts'
 
 const dirs: string[] = []
 function temporary() {
@@ -57,33 +56,17 @@ it('keeps every attempt separate and leaves an unfinished run blocked after inte
   expect(readFileSync(join(b.dir, 'summary.md'), 'utf8')).toContain('test failure')
 })
 
-it('keeps known guide blockers distinct from new defects and missing evidence', () => {
+it('honors legacy --ref guide blockers and prioritizes failures or missing evidence', () => {
   const ok = pass('clean')
-  const issues = (known: boolean, tester = false) =>
-    guideOutcome(
-      {
-        baseline: 'a4',
-        guides: [],
-        issues: [{ guide: 'sky', target: 'dead', known, line: 1, reason: 'missing' }],
-      },
-      tester,
-    )
-  const blocked = issues(true)
-  expect(issues(true, true)).toMatchObject({
-    status: 'pass',
-    detail: expect.stringContaining('Formal release blocked'),
-  })
-  expect(conclusion([ok, issues(false, true)], true).code).toBe(1)
-  expect(
-    conclusion([issues(true, true), { status: 'fail', detail: 'Broken worker' }], true).code,
-  ).toBe(1)
+  const blocked = { status: 'fail', owner: 'Gold B', detail: 'Historical guide blockers' } as const
+  const failure = { status: 'fail', detail: 'Broken download' } as const
   expect(conclusion([ok], true).code).toBe(0)
   expect(conclusion([ok, blocked], true)).toEqual({
     code: 2,
     engineering: 'pass',
     release: 'blocked',
   })
-  expect(conclusion([ok, blocked, issues(false)], true).code).toBe(1)
+  expect(conclusion([ok, blocked, failure], true).code).toBe(1)
   expect(
     conclusion([ok, blocked, { status: 'review required', detail: 'different renderer' }], true)
       .code,

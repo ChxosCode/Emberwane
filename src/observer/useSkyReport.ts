@@ -1,4 +1,4 @@
-import { inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import {
   neighbor,
   neighborStart,
@@ -11,6 +11,12 @@ import {
 import { skyServiceKey } from './skyService'
 import { useCalculationTiming } from './calculationTiming'
 import { solverLimit, type CalculationFailure } from './calculationFailure'
+import { useFeedback } from './workProtection'
+
+interface ReportNotice {
+  kind: 'empty' | 'boundary' | 'limit' | 'interrupted'
+  message: string
+}
 
 interface Request {
   readonly options: SkyRequest
@@ -25,10 +31,13 @@ export function useSkyReport(
 ) {
   const report = shallowRef<SkyReport | null>(null)
   const searching = ref(false)
-  const notice = ref('')
+  const outcome = shallowRef<ReportNotice | null>(null)
+  const { feedback, notify, clearFeedback } = useFeedback()
+  const notice = computed(() => outcome.value?.message ?? feedback.value)
+  const failed = computed(() => outcome.value?.kind === 'interrupted')
+  const empty = computed(() => outcome.value?.kind === 'empty')
   const progress = ref(0)
   const minute = ref(0)
-  const failed = ref(false)
   const service = inject(skyServiceKey)!
   const timing = useCalculationTiming()
   let abort: (() => void) | undefined
@@ -38,8 +47,7 @@ export function useSkyReport(
 
   function request(operation: Request) {
     const { options, search, visit } = operation
-    notice.value = ''
-    failed.value = false
+    outcome.value = null
     searching.value = search
     progress.value = 0
     current = operation
@@ -52,12 +60,17 @@ export function useSkyReport(
       searching.value = false
       if (solverLimit(issue)) {
         current = null
-        notice.value =
-          'A flight reached its calculation limit. Try a different sky model or breakup setting.'
+        outcome.value = {
+          kind: 'limit',
+          message:
+            'A flight reached its calculation limit. Try a different sky model or breakup setting.',
+        }
         return
       }
-      failed.value = true
-      notice.value = search ? 'Search interrupted.' : 'Could not calculate sightings.'
+      outcome.value = {
+        kind: 'interrupted',
+        message: search ? 'Search interrupted.' : 'Could not calculate sightings.',
+      }
     }
     abort = service.request(
       { kind: 'report', request: options },
@@ -107,13 +120,21 @@ export function useSkyReport(
   function cancel() {
     cancelRequest()
     searching.value = false
-    notice.value = ''
+    outcome.value = null
+    clearFeedback()
     progress.value = 0
     minute.value = 0
-    failed.value = false
+  }
+  function cancelByUser() {
+    if (!searching.value) return
+    cancel()
+    notify('Search canceled.')
   }
   function cancelSearch() {
-    if (current?.search || (notice.value && !failed.value)) cancel()
+    // A seek can cancel an adjacent-minute search, but it cannot fix a
+    // failed report for the same minute. Keep that cause until refresh.
+    if (mode === 'live' && !report.value && !current?.search) return
+    if (current?.search || notice.value) cancel()
   }
   function refresh() {
     const options = input()
@@ -153,10 +174,10 @@ export function useSkyReport(
       if (startMs < epochMs || remaining <= 0) {
         searching.value = false
         const label = direction === 'sighting' ? 'reference sighting' : 'candidate'
-        notice.value =
+        outcome.value =
           startMs < epochMs
-            ? 'Reached the start of the observation.'
-            : `No ${label} within ${SEARCH_MINUTES} adjacent minutes.`
+            ? { kind: 'boundary', message: 'Reached the start of the observation.' }
+            : { kind: 'empty', message: `No ${label} within ${SEARCH_MINUTES} adjacent minutes.` }
         return
       }
       remaining--
@@ -173,9 +194,11 @@ export function useSkyReport(
     progress,
     minute,
     failed,
+    empty,
     phase: timing.phase,
     find,
     cancel,
+    cancelByUser,
     cancelSearch,
     retry,
   }

@@ -33,9 +33,18 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
   await click(p, 'Restart observation', 'Inspect flight')
   await edit(p, '412')
   await click(p, 'Back to observation')
-  await expect(button(p, 'Restore last experiment')).toBeVisible()
+  const restore = button(p, 'Restore last experiment')
+  const identity = /Geminid experiment .*14 Dec 2026.*08:01:26\.533 UTC/
+  await expect(restore).toBeVisible()
+  await expect(restore).toHaveAccessibleDescription(identity)
+  await click(p, 'Geminid flights')
+  await expect(restore).toHaveCount(0)
+  await expect(p.getByText(/Restorable in this tab.*Turn on Geminid flights/)).toBeVisible()
+  await click(p, 'Geminid flights')
+  await expect(restore).toHaveAccessibleDescription(identity)
   await p.getByLabel('Minimum entry mass', { exact: true }).selectOption('10')
   const prompt = dialog(p, 'Change the observation?')
+  await expect(prompt).toContainText(identity)
   await expect(prompt.getByRole('button', { name: 'Cancel' })).toBeFocused()
   await p.keyboard.press('Escape')
   await expect(p.getByLabel('Minimum entry mass', { exact: true })).toHaveValue('0.2')
@@ -54,6 +63,7 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
   await expect(button(p, 'Restart observation')).toBeInViewport({ ratio: 1 })
   await click(p, 'Restart observation')
   await expect(prompt).toBeVisible()
+  await expect(prompt).toContainText(identity)
   await p.keyboard.press('Escape')
   await expect(setup.getByLabel('Start time (UTC)')).toHaveValue('12:34:56')
   await p.setViewportSize(viewport)
@@ -96,8 +106,14 @@ test('one-step restoration protects the earlier meteor and a reset clears only i
   await edit(p, '316')
   await click(p, 'Close panel', 'Next entry')
   await edit(p, '710')
+  await expect(button(p, 'Restore last experiment')).toHaveAccessibleDescription(
+    /Geminid experiment .*08:01:26\.533 UTC/,
+  )
   await click(p, 'View example sky')
   await expect(dialog(p, 'Replace the saved experiment?')).toBeVisible()
+  await expect(dialog(p, 'Replace the saved experiment?')).toContainText(
+    /08:01:26\.533 UTC.*08:01:29\.166 UTC/,
+  )
   await click(p, 'Cancel')
   await expect(number(p, 'Mass')).toHaveValue('710')
   await click(p, 'Reset entire experiment', 'Reset experiment')
@@ -128,6 +144,51 @@ test('browsing a generated trial does not ask for confirmation', async ({ page: 
 })
 test.describe('phone experiment protection', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('touch restores only the invalid field and leaves the experiment applied', async ({
+    page: p,
+  }) => {
+    await enter(p)
+    await openTool(p, 'Edit experiment')
+    await expect(p.getByRole('region', { name: 'Experiment', exact: true })).toContainText(
+      'This tab can restore one previous edited meteor',
+    )
+    const mass = number(p, 'Mass')
+    await mass.fill('316')
+    await number(p, 'Bulk density').tap()
+    await expect(button(p, 'Loop experiment')).toBeEnabled()
+    await mass.fill('-1')
+    await expect(button(p, 'Loop experiment')).toBeDisabled()
+    const restore = button(p, 'Restore value')
+    await expect(restore).toHaveAccessibleDescription(/Mass/)
+    await restore.tap()
+    await expect(mass).toBeFocused()
+    await expect(mass).toHaveValue('316')
+    await expect(button(p, 'Loop experiment')).toBeEnabled()
+    await button(p, 'Close panel').tap()
+    await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  })
+  test('touch can revert invalid setup and seed edits without submitting the form', async ({
+    page: p,
+  }) => {
+    await p.goto('/')
+    await click(p, 'Pause', 'Observation settings')
+    const setup = dialog(p, 'Observation settings')
+    const latitude = setup.getByLabel('Latitude (°)', { exact: true })
+    await latitude.fill('42.5')
+    await latitude.blur()
+    await latitude.fill('95')
+    await button(p, 'Restore value').tap()
+    await expect(latitude).toHaveValue('42.5')
+    await expect(latitude).toBeFocused()
+    await setup.getByText('Advanced shower settings', { exact: true }).tap()
+    const seed = setup.getByLabel('Simulation seed', { exact: true })
+    await seed.fill('-7')
+    await button(p, 'Restore value').tap()
+    await expect(seed).toHaveValue('837294')
+    await expect(seed).toBeFocused()
+    await expect(setup).toBeVisible()
+    await expect(latitude).toHaveValue('42.5')
+  })
   test('rejects invalid fragment counts, preserves the last solution and allows cancelling a reset', async ({
     page: p,
   }) => {

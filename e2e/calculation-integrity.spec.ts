@@ -58,6 +58,7 @@ test('Thermal replacement keeps the previous result labeled and locks only depen
     /Last Thermal result.*GMN.*Unapplied change/,
   )
   await click(page, 'Help')
+  await page.getByText('Current view', { exact: true }).click()
   const current = page.getByLabel('Current view', { exact: true })
   await expect(current).toContainText('Last Thermal result · GMN · uniform')
   await click(page, 'Close help')

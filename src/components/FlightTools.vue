@@ -5,12 +5,13 @@ import { ChevronDown, ChevronRight, PanelsTopLeft } from '@lucide/vue'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import { flightToolFor, flightTools, toggleTool } from '../observer/flightTools'
 import { useCompactPanel } from '../observer/usePanelFocus'
+import { flightToolsQuery } from '../observer/compactLayout'
 import { useNavigationSurfaces } from '../observer/navigationSurfaces'
 import PanelClose from './PanelClose.vue'
 
 const { inspection: ui } = defineProps<{ inspection: FlightInspection }>()
 const dialog = ref<HTMLDialogElement | null>(null)
-const compact = useCompactPanel('(max-width: 1179px), (max-height: 600px)')
+const compact = useCompactPanel(flightToolsQuery)
 const shortcuts = useShortcuts()
 const shortcut = useShortcutTitle()
 const surfaces = useNavigationSurfaces()

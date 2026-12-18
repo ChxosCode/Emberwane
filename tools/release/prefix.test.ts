@@ -45,7 +45,7 @@ it.each(['/', mount])('resolves startup and bundled resources mounted at %s', (b
     'new Worker("' + base + 'assets/physics.worker-abcd1234.js");',
     'url(' + base + 'assets/outfit-abcd1234.woff2?#font)',
     'url("' + base + 'assets/outfit-abcd1234.woff2")',
-    'const guide="' + base + 'assets/inspection-abcd1234.md"',
+    'const guide="' + base + 'assets/flight-abcd1234.md"',
     'const credit="' + base + 'licenses/npm-dependencies.txt"',
     'const source="https://example.org/catalog.csv"',
   ].join('\n')
@@ -55,7 +55,7 @@ it.each(['/', mount])('resolves startup and bundled resources mounted at %s', (b
     'assets/physics.worker-abcd1234.js',
     'assets/outfit-abcd1234.woff2',
     'assets/outfit-abcd1234.woff2',
-    'assets/inspection-abcd1234.md',
+    'assets/flight-abcd1234.md',
     'licenses/npm-dependencies.txt',
   ])
 })

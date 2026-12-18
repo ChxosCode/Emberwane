@@ -6,6 +6,14 @@ import type { FlightInspection } from './useFlightInspection'
 import type { Numerical, SolutionRestore } from './useSolutions'
 import type { RecoverySession } from './useRecovery'
 import type { View } from './view'
+import { setupDate } from './setupDraft'
+
+// Identify an experiment by the physical crossing, independent of the cursor
+// and of any later model, trial or breakup edits.
+export function describeExperiment(shower: { singular: string }, entry: Pick<Entry, 'utcMs'>) {
+  const time = new Date(entry.utcMs).toISOString().slice(11, 23)
+  return `${shower.singular} experiment (entry ${setupDate(entry.utcMs)} · ${time} UTC)`
+}
 
 // All of these settings are immutable values replaced on edit. Keep a single
 // record of inputs, never a worker, trace, compiled inventory or light history.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 
 const props = defineProps<{
   name: string
@@ -47,10 +47,15 @@ function revert(event: KeyboardEvent) {
   if (event.isComposing || draft.value === null) return
   event.preventDefault()
   event.stopPropagation()
+  restoreValue()
+}
+
+function restoreValue() {
   // A failed replacement can leave a submitted value in the editor that
   // differs from the last successful result described beside the draft.
   if (props.applied !== undefined && props.value !== props.applied) emit('commit', props.applied)
   cancel()
+  void nextTick(() => field.value?.querySelector('input')?.focus())
 }
 
 function commit() {
@@ -116,11 +121,21 @@ watch(
       />
       <small v-if="embedded && unit" aria-hidden="true">{{ unit }}</small>
     </div>
-    <span v-if="invalid" :id="id + '-error'" role="alert">
-      Enter {{ integer ? 'a whole number' : 'a value' }} from {{ min }} to {{ max
-      }}{{ unit ? ' ' + unit : '' }}. Last applied {{ format(applied ?? value)
-      }}{{ unit ? ' ' + unit : '' }}.
-    </span>
+    <div v-if="invalid" class="correction">
+      <span :id="id + '-error'" role="alert">
+        Enter {{ integer ? 'a whole number' : 'a value' }} from {{ min }} to {{ max
+        }}{{ unit ? ' ' + unit : '' }}. Last applied {{ format(applied ?? value)
+        }}{{ unit ? ' ' + unit : '' }}.
+      </span>
+      <button
+        type="button"
+        class="ui-button"
+        :aria-description="'Restore ' + name + ' to its last applied value.'"
+        @click="restoreValue"
+      >
+        Restore value
+      </button>
+    </div>
     <small v-else-if="hint" :id="id + '-hint'">{{ hint }}</small>
   </div>
 </template>
@@ -154,7 +169,7 @@ watch(
 .embedded input::-webkit-inner-spin-button {
   appearance: none;
 }
-.embedded [role='alert'] {
+.embedded .correction {
   order: 1;
 }
 .inline {
@@ -170,7 +185,9 @@ small {
   color: #b2d7ff;
   text-align: right;
 }
-span[role='alert'] {
+.correction {
+  display: grid;
+  gap: var(--space-1);
   position: static;
   margin-bottom: 6px;
   padding: 0;
@@ -180,5 +197,15 @@ span[role='alert'] {
   line-height: 1.4;
   overflow-wrap: anywhere;
   color: var(--error);
+}
+.correction button {
+  min-height: var(--control-height);
+  justify-self: start;
+  color: var(--mint);
+}
+@media (pointer: coarse) {
+  .correction button {
+    min-height: var(--target);
+  }
 }
 </style>

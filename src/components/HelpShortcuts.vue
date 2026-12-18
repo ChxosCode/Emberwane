@@ -1,0 +1,211 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { modelKeys, useShortcuts } from '../observer/shortcuts'
+import { modifiers, stepLabel } from '../observer/timelineSteps'
+import { modelLabels } from '../observer/plot'
+import type { FlightInspection } from '../observer/useFlightInspection'
+import type { Destinations } from '../observer/navigation'
+
+const {
+  inspection: ui,
+  actions,
+  map,
+} = defineProps<{
+  inspection: FlightInspection
+  actions: Destinations
+  map: boolean
+}>()
+const shortcuts = useShortcuts()
+const supportsFullscreen = document.fullscreenEnabled
+const mode = computed(() => (ui.recoveryMode ? 'recovery' : ui.trainMode ? 'train' : 'flight'))
+const step = computed(() =>
+  ui.recoveryMode ? ui.recoveryStepMs : ui.trainMode ? ui.trainStepMs : ui.flightStep,
+)
+const available = computed(() =>
+  modelKeys.flatMap((key, index) =>
+    ui.solutions.some((s) => s.model === key) && !(key === 'thermal' && ui.thermalUnapplied)
+      ? [{ name: modelLabels[key], key: index + 1 }]
+      : [],
+  ),
+)
+const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
+</script>
+
+<template>
+  <label class="preference">
+    <input type="checkbox" v-model="shortcuts" aria-describedby="shortcut-description" />
+    Single-key shortcuts
+  </label>
+  <p id="shortcut-description">
+    Turn off letter, number and symbol shortcuts for this session. Reloading restores them. Close
+    Help before using shortcuts. Focused controls keep their native keys.
+  </p>
+  <dl>
+    <template v-if="shortcuts">
+      <template v-if="ui.inspecting">
+        <template v-if="ui.recoveryMode">
+          <dt>{{ actions.flight.label }} / {{ actions.return.label }}</dt>
+          <dd>O / I</dd>
+          <dt>Compare observer slots</dt>
+          <dd>B</dd>
+          <dt>Center gaze / emission peak</dt>
+          <dd>R / P</dd>
+        </template>
+        <template v-else-if="ui.trainMode">
+          <dt>Back to flight</dt>
+          <dd>D</dd>
+          <dt>{{ actions.return.label }}</dt>
+          <dd>I</dd>
+          <dt>Fit train / emission peak</dt>
+          <dd>R / P</dd>
+        </template>
+        <template v-else>
+          <template v-if="available.length">
+            <dt>{{ available.map((m) => m.name).join(' / ') }}</dt>
+            <dd>{{ available.map((m) => m.key).join(' / ') }}</dd>
+          </template>
+          <template v-if="ui.canCompare || peak">
+            <dt>
+              {{
+                [ui.canCompare && 'Compare', peak && 'Jump to emission peak']
+                  .filter(Boolean)
+                  .join(' / ')
+              }}
+            </dt>
+            <dd>{{ [ui.canCompare && 'C', peak && 'P'].filter(Boolean).join(' / ') }}</dd>
+          </template>
+          <dt>{{ actions.return.label }}</dt>
+          <dd>I</dd>
+          <dt>Frame flight</dt>
+          <dd>R</dd>
+          <dt>Inspect emission and color</dt>
+          <dd>E</dd>
+          <dt>Appearance / switch A and B</dt>
+          <dd>A / B</dd>
+          <template v-if="!ui.thermalReason">
+            <dt>{{ ui.canStudy ? 'Study recovery' : 'Open After flight for Recovery' }}</dt>
+            <dd>O</dd>
+            <dt>
+              {{
+                ui.canStudy && ui.trainEnabled ? 'Resume train' : 'Toggle After flight for Train'
+              }}
+            </dt>
+            <dd>D</dd>
+          </template>
+        </template>
+        <dt>Step {{ stepLabel(step) }}</dt>
+        <dd>J / L</dd>
+        <dt>Step {{ stepLabel(modifiers[mode].alt) }}</dt>
+        <dd>Alt + J / L</dd>
+        <dt>Step {{ stepLabel(modifiers[mode].shift) }}</dt>
+        <dd>Shift + J / L</dd>
+      </template>
+      <template v-else>
+        <dt>Observation settings</dt>
+        <dd>M</dd>
+        <template v-if="map">
+          <dt>Find in sky</dt>
+          <dd>N</dd>
+          <dt>Entry markers</dt>
+          <dd>G</dd>
+          <dt>{{ ui.shower.singular }} flights</dt>
+          <dd>V</dd>
+          <template v-if="ui.flightsEnabled"
+            ><dt>Inspect last meteor in view</dt>
+            <dd>I</dd></template
+          >
+        </template>
+        <dt>Reset view</dt>
+        <dd>R</dd>
+        <dt>Back or forward 10 s</dt>
+        <dd>J / L</dd>
+      </template>
+      <template v-if="map && ui.flightsEnabled && !ui.recoveryMode"
+        ><dt>Flight paths</dt>
+        <dd>T</dd></template
+      >
+      <dt>Open Help</dt>
+      <dd>?</dd>
+      <dt>Hide or show controls</dt>
+      <dd>H</dd>
+      <template v-if="supportsFullscreen"
+        ><dt>Fullscreen</dt>
+        <dd>F</dd></template
+      >
+    </template>
+    <dt>Dismiss the current layer or go back</dt>
+    <dd>Escape</dd>
+    <dt>Look around</dt>
+    <dd>Drag or arrows</dd>
+    <dt>Camera zoom</dt>
+    <dd>Scroll or pinch<span v-if="shortcuts">, − / +</span></dd>
+    <template v-if="!ui.inspecting || !ui.activeBlocked"
+      ><dt>Play or pause</dt>
+      <dd>Space</dd></template
+    >
+  </dl>
+  <template v-if="ui.inspecting && mode === 'flight'">
+    <p v-if="shortcuts">
+      Model numbers appear when a solution is available. A calculated experiment uses 4. Train and
+      Recovery require a Thermal solution or trial.
+    </p>
+    <h3>When the Flight graph has focus</h3>
+    <dl>
+      <dt>Step 1 ms</dt>
+      <dd>Arrow keys</dd>
+      <dt>Step 10 ms</dt>
+      <dd>Shift + arrows</dd>
+      <dt>Forward / back 100 ms</dt>
+      <dd>Page Up / Down</dd>
+      <dt>Start / end of plotted window</dt>
+      <dd>Home / End</dd>
+      <template v-if="shortcuts"
+        ><dt>Zoom graph</dt>
+        <dd>+ / −</dd></template
+      >
+    </dl>
+  </template>
+  <p v-else-if="ui.inspecting">
+    When the timeline has focus, the left and right arrows move the cursor instead of turning the
+    camera.
+  </p>
+</template>
+
+<style scoped>
+.preference {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  cursor: pointer;
+  font-weight: 550;
+}
+.preference input {
+  margin: 0;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--action);
+}
+dl {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  line-height: 1.4;
+}
+p {
+  margin: var(--space-1) 0;
+  font-size: var(--size-note);
+}
+h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--size-section);
+}
+@media (max-width: 425px) {
+  dl {
+    font-size: var(--size-note);
+  }
+  dd {
+    max-width: 34vw;
+  }
+}
+</style>

@@ -9,12 +9,19 @@ import LandscapeTransition from './components/LandscapeTransition.vue'
 import { landscapes } from './landscapes/registry'
 import ConfirmChange from './components/ConfirmChange.vue'
 import WorkspaceExits from './components/WorkspaceExits.vue'
-import { destinations, type Exit } from './observer/navigation'
+import { destinations, restoreRoute, type Exit } from './observer/navigation'
 import { provideNavigationSurfaces } from './observer/navigationSurfaces'
 import MoreActions from './components/MoreActions.vue'
-import { compactQuery } from './observer/compactLayout'
+import { compactQuery, flightToolsQuery } from './observer/compactLayout'
 import { useCompactPanel } from './observer/usePanelFocus'
-import { provideShortcuts, shortcutKey, shortcutTitle, nativeKey } from './observer/shortcuts'
+import { timelineIncrement } from './observer/timelineSteps'
+import {
+  modelKeys,
+  provideShortcuts,
+  shortcutKey,
+  shortcutTitle,
+  nativeKey,
+} from './observer/shortcuts'
 import { describeView } from './observer/viewSummary'
 import SkyStatus from './components/SkyStatus.vue'
 import ExploreSky from './components/ExploreSky.vue'
@@ -161,7 +168,7 @@ const {
   recovery,
   beginRecovery,
   resetStudy,
-  canRestore,
+  restoreLabel,
   restoreExperiment,
   restorationFeedback,
   userNavigation,
@@ -233,6 +240,14 @@ function currentView() {
   })
   if (!snapshot.value) return rows
   const extras: [string, string][] = [['Center of view', nav.centerRegion]]
+  if (restoreLabel.value) {
+    const route = restoreRoute(
+      inspection,
+      entriesEnabled.value,
+      window.matchMedia(flightToolsQuery).matches,
+    )
+    extras.push(['Restorable in this tab', restoreLabel.value + '. ' + route + '.'])
+  }
   if (inspection.recoveryMode && recovery.notice) extras.push(['Recovery', recovery.notice])
   if (!inspection.inspecting) {
     const selected = nav.selected
@@ -624,6 +639,7 @@ function handleShortcut(event: KeyboardEvent) {
     event.preventDefault()
     return
   }
+  if (!snapshot.value && !inspection.inspecting && key === 'i') return
   if (inspection.inspecting && !relationship.active) {
     if (inspection.recoveryMode) {
       if (['a', 'd', 'e', 'c', '1', '2', '3', '4', 't', 'm', 'g', 'v'].includes(key)) return
@@ -637,7 +653,7 @@ function handleShortcut(event: KeyboardEvent) {
         else
           skip(
             (key === 'j' ? -1 : 1) *
-              (event.altKey ? 10 : event.shiftKey ? 10000 : inspection.recoveryStepMs),
+              timelineIncrement('recovery', inspection.recoveryStepMs, event),
           )
         event.preventDefault()
         return
@@ -662,10 +678,7 @@ function handleShortcut(event: KeyboardEvent) {
       if (key === 'j' || key === 'l' || key === 'p') {
         if (key === 'p') seekFlight(inspection.thermal!.peakMs)
         else
-          skip(
-            (key === 'j' ? -1 : 1) *
-              (event.altKey ? 1000 : event.shiftKey ? 60000 : inspection.trainStepMs),
-          )
+          skip((key === 'j' ? -1 : 1) * timelineIncrement('train', inspection.trainStepMs, event))
         event.preventDefault()
         return
       }
@@ -685,7 +698,7 @@ function handleShortcut(event: KeyboardEvent) {
       event.preventDefault()
       return
     }
-    const model = (['empirical', 'classical', 'thermal', 'experiment'] as const)[Number(key) - 1]
+    const model = modelKeys[Number(key) - 1]
     if (model) {
       if (!inspection.unsupportedReason(model)) inspection.activate(model)
       event.preventDefault()
@@ -697,11 +710,7 @@ function handleShortcut(event: KeyboardEvent) {
       else if (key === 'c') {
         if (inspection.canCompare) inspection.compare = !inspection.compare
       } else if (key === 'p') jumpPeak()
-      else
-        skip(
-          (key === 'j' ? -1 : 1) *
-            (event.altKey ? 1 : event.shiftKey ? 100 : inspection.flightStep),
-        )
+      else skip((key === 'j' ? -1 : 1) * timelineIncrement('flight', inspection.flightStep, event))
       event.preventDefault()
       return
     }
@@ -914,7 +923,7 @@ function startPan() {
           <Teleport defer to="#more-display" :disabled="!compact">
             <button
               :class="{ glass: !compact }"
-              :title="shortcut('Controls', '?')"
+              :title="shortcut('Help', '?')"
               aria-label="Help"
               @click="showHelp"
             >
@@ -986,6 +995,7 @@ function startPan() {
           v-model:expanded="skyExpanded"
           :example="!!example"
           :can-return-to-demo="startInDemo"
+          :restore-label="restoreLabel"
           v-model:conditions="conditions"
           :optics="optics"
           v-model:entries="entriesEnabled"
@@ -1029,7 +1039,7 @@ function startPan() {
           @instant="instant"
           @select="inspectEntry"
           @dismiss="inspection.dismiss()"
-          :can-restore="canRestore"
+          :restore-label="restoreLabel"
           @restore="restoreExperiment"
           @skip="skip"
         />
@@ -1135,7 +1145,7 @@ function startPan() {
         :comparing-landscapes="example === 'landscapes'"
         :guided-fireball="example === 'fireball'"
         :restoration-feedback="restorationFeedback"
-        :can-restore="canRestore"
+        :restore-label="restoreLabel"
         @restore="restoreExperiment"
         @recovery="beginRecovery"
         @look="look"
@@ -1195,6 +1205,7 @@ function startPan() {
     />
     <ObserverHelp
       ref="help"
+      :playing="playing"
       :featured="!!featured"
       :actions="actions"
       :reset-description="resetDescription"

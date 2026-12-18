@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useFeedback, useProtection } from '../observer/workProtection'
+import { draftHint, retentionHint, useFeedback, useProtection } from '../observer/workProtection'
 
 import { decimal } from '../observer/measurements'
 import { computed, ref } from 'vue'
@@ -72,7 +72,7 @@ function sliding(e: Event, field: (typeof controls)[number]) {
       <p role="status">{{ feedback }}</p>
     </template>
     <template v-else>
-      <p>Thermal trial · The original entry and all-sky statistics stay unchanged.</p>
+      <p>Thermal trial · The original sky stays unchanged. {{ retentionHint }}</p>
       <button
         v-if="inspection.material"
         type="button"
@@ -118,7 +118,7 @@ function sliding(e: Event, field: (typeof controls)[number]) {
           idle: !drafts.size && inspection.trialStatus === 'idle',
         }"
       >
-        <template v-if="drafts.size">Unapplied edits. Enter to apply or Escape to revert.</template>
+        <template v-if="drafts.size">{{ draftHint }}</template>
         <template v-else-if="inspection.trialStatus === 'failed'"
           >Calculation failed. {{ inspection.errors.experiment }}</template
         >

@@ -74,6 +74,7 @@ const {
   phase,
   find,
   cancel,
+  cancelByUser,
   cancelSearch,
   retry,
 } = useSkyReport(() => request.value, inspect)
@@ -269,7 +270,7 @@ function search(mode: 'previous' | 'next' | 'sighting') {
       <span v-if="phase !== 'pending' && progress && !failed && !notice" aria-live="off"
         >{{ progress }}%</span
       >
-      <button v-if="searching" @click="feedbackAction(cancel)" aria-label="Cancel search">
+      <button v-if="searching" @click="feedbackAction(cancelByUser)" aria-label="Cancel search">
         Cancel
       </button>
       <button v-if="failed || phase === 'stalled'" @click="feedbackAction(retry)">

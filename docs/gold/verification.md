@@ -38,11 +38,26 @@ npm run check:pages
 
 1. The build checks notices against the lockfile and the [reviewed package inventory](../../INSTALL-LICENSING.md). Only `npm run licenses:generate` is intended to update the public notices. Check the generated diff before committing it.
 2. The verifier inspects the existing build, makes a copy in a new evidence directory and serves it at the project path on port 4193. It checks file hashes, content types, missing paths, links and browser requests. Desktop and touch Chromium journeys exercise both showers, the demo, scientific workspaces, credits and all four downloads.
-3. Only the reviewed broken guide references can warn here. New defects block publication even if the total falls. The formal root checks still report the known defects as release blockers. Run `npm run build` without the override before standalone root checks. Full release verification sets its own root base.
+3. Require zero guide defects. The Pages, root asset, production and release checks all use the same [guide rules](#visitor-guides). A broken link blocks publication, including any of the 49 references retired in Gold B.5. Run `npm run build` without the override before standalone root checks. Full release verification sets its own root base.
 
 The [workflow](../../.github/workflows/deploy.yml) checks every push to `main` without uploading or deploying. To publish **only when a tester update is approved**, confirm the intended revision is at the tip of `main`. Choose **Actions → Validate and publish Emberwane → Run workflow** on `main`. This reruns validation and publishes the verified copy from that run. Only the deploy job has Pages and identity-token write permissions. Keep the `github-pages` environment restricted to `main`.
 
 Record the run URL, commit, artifact digest and deployment ID. Verify both the normal and `?demo` URLs, credits and guide downloads on the host. If a check fails, keep the current deployment and inspect the failing stage before trying another run. Never rerun an old automatic deployment workflow to test a fix. Production approval remains a separate [Gold D decision](gold-d.md).
+
+## Visitor guides
+
+Each download should work as the only file in an empty folder. Visitor guides live in `docs/guides/`. Keep the longer repository documents for technical readers. Both sets are checked for valid local links and anchors.
+
+| Workspace                                        | Source                                              | Suggested filename         |
+| ------------------------------------------------ | --------------------------------------------------- | -------------------------- |
+| Observation, either shower or the fictional demo | [Observing the sky](../guides/observation.md)       | `Emberwane-Observation.md` |
+| Flight                                           | [Inspecting a meteor](../guides/flight.md)          | `Emberwane-Flight.md`      |
+| Train                                            | [Following a persistent train](../guides/train.md)  | `Emberwane-Train.md`       |
+| Recovery                                         | [Studying observer recovery](../guides/recovery.md) | `Emberwane-Recovery.md`    |
+
+- Check the first heading, numbered walkthrough, **Protect your work**, **Troubleshooting** and **What the model can tell you** sections. The artifact must contain the exact source bytes for each guide, including short guides.
+- Use inline Markdown links to headings in the same file. The guides currently have no dependencies on external resources. Before adding an optional public link, check its destination separately and record the verified URL in [the verifier](../../tools/release/guides.ts). Automated checks run offline. They do not confirm availability of public sites.
+- In each workspace open **Help → Using this view** and download the matching guide. The browser checks verify the request for a fingerprinted Markdown file under the correct mount, its response type and bytes, and the saved file’s name, heading and contents. Review **All guides** and confirm a missing file or HTML response keeps the session intact. A retry can recover from a temporary failure. Keep the original tab open when following the new-tab option.
 
 ## Verify a committed revision
 
@@ -69,20 +84,20 @@ Each aggregate command prints the path of a fresh `release-evidence/<attempt>/` 
 - A current full candidate records the local package inventory and development notices in `licenses/`. Standalone builds write a separate ignored audit directory. Public notice bytes are checked independently of which optional platform tools were installed.
 - `artifact/dist/` contains the candidate. Its sibling `files.json` lists paths, bytes, media types and SHA-256 values. The combined SHA-256 covers the compact JSON encoding of sorted [path, byte length, file SHA-256] tuples. No report is included in this digest.
 - Unit and browser JSON reports accompany the suite logs. Each browser suite owns a separate results directory, including failure screenshots, downloaded files and update journals.
-- `guides.json` identifies each unresolved link by file, line and destination. Only the reviewed 49 occurrences from A.4 are classified as existing Gold B blockers. Replacing one with a different broken link is a new failure.
+- `guides.json` records each visitor guide’s asset, title and link count. Its `issues` list must be empty. For any unresolved references, inspect the reported file, line, target and reason. A missing or unreadable guide can fail the stage before the file is written.
 - `visual/` contains the capture manifest, images and measurements. The full run also records motion clips for V02, V04 and V08. Review movement, trail evolution and frame pacing separately. The motion files vary by recording and are never compared by hash.
 
-| Exit | Meaning                                                      | Action                                                                                               |
-| ---: | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-|    0 | All applicable automated checks passed.                      | Review outstanding manual and hosted obligations before considering publication.                     |
-|    1 | A required assertion failed, including any new guide defect. | Inspect the affected stage and retain the attempt.                                                   |
-|    2 | Engineering passed but reviewed guide blockers remain.       | Keep launch blocked. Repair the guides in Gold B and run a fresh candidate.                          |
-|    3 | Required evidence is incomplete or requires review.          | Resolve the prerequisite or review the differing hardware, then repeat the applicable qualification. |
+| Exit | Meaning                                                                | Action                                                                                               |
+| ---: | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+|    0 | All applicable automated checks passed.                                | Review outstanding manual and hosted obligations before considering publication.                     |
+|    1 | A required assertion failed, including any guide defect.               | Inspect the affected stage and retain the attempt.                                                   |
+|    2 | A historical revision passed engineering with reviewed guide blockers. | Keep launch blocked. Only older suites run through `--ref` can return this result.                   |
+|    3 | Required evidence is incomplete or requires review.                    | Resolve the prerequisite or review the differing hardware, then repeat the applicable qualification. |
 
-Failures take precedence over missing evidence, which takes precedence over known downstream blockers. A different graphics environment cannot reset the visual reference. A matched-environment change must be investigated before approval. Full verification uses the original Apple M5 Metal, Chromium and viewport reference for exact image comparisons. Gold C compares performance observations with device-specific budgets.
+Failures take precedence over missing evidence, which takes precedence over historical guide blockers. A different graphics environment cannot reset the visual reference. A matched-environment change must be investigated before approval. Full verification uses the original Apple M5 Metal, Chromium and viewport reference for exact image comparisons. Gold C compares performance observations with device-specific budgets.
 
 ## Release decision
 
-For a correction to a failed candidate, commit the correction and run the complete process again. Keep the previous evidence intact. Record the verified source and artifact digest separately in the tracker so documentation can refer to a commit that already exists. Neither a green report nor an annotated engineering tag authorizes publication.
+For a correction to a failed candidate, commit the correction and run the complete process again. Keep the previous evidence intact. Record the verified source and artifact digest separately in the tracker so documentation can refer to a commit that already exists. After pushing the verification record, check that the Pages digest still matches the reviewed build, upload and deploy were skipped, and the live deployment and tags are unchanged. A green report leaves publication subject to separate approval.
 
-Gold B owns visitor journeys and downloadable content. Gold C owns human motion review, assistive technology, physical devices, resize notifications and hardware budgets. Gold D owns actual hosting behavior, security, attribution, rollback rehearsal and explicit launch approval. Only the verified artifact directory can be considered for that later handoff.
+Gold B owns visitor journeys and downloads. A separate [five-person study](gold-b.md#completion-criteria) on the approved tester build establishes newcomer usability. Keep individual notes private and publish only aggregate findings. Gold C owns human motion review, assistive technology, physical devices, resize notifications and hardware budgets. Gold D owns actual hosting behavior, security, attribution, rollback rehearsal and explicit launch approval. Only the verified artifact directory can be considered for that later handoff.

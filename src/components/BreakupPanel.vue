@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useFeedback, useProtection } from '../observer/workProtection'
+import { draftHint, retentionHint, useFeedback, useProtection } from '../observer/workProtection'
 
 import ValidatedNumber from './ValidatedNumber.vue'
 import { significant, standalone } from '../observer/measurements'
@@ -40,7 +40,7 @@ function draft(key: string, editing: boolean) {
 const ready = computed(() => !drafts.value.size && ui.trialStatus === 'ready')
 const selection = computed(() => ui.selectedBranch)
 const status = computed(() => {
-  if (drafts.value.size) return 'Unapplied edits. Enter to apply or Escape to revert.'
+  if (drafts.value.size) return draftHint
   switch (ui.trialStatus) {
     case 'calculating':
       return 'Calculating trial…'
@@ -185,7 +185,7 @@ function showHistoryTab() {
       </button>
     </div>
     <template v-if="editing">
-      <p>Temporary thermal trial. Changes affect this meteor only.</p>
+      <p>Changes affect this meteor only. {{ retentionHint }}</p>
       <label
         >Mechanism
         <select

@@ -62,6 +62,7 @@ import {
   type FlashMetric,
 } from '../observer/flashPlot'
 import ExperimentPanel from './ExperimentPanel.vue'
+import RestoreExperiment from './RestoreExperiment.vue'
 
 const shortcut = useShortcutTitle()
 const scenery = useLandscape()
@@ -71,7 +72,7 @@ const landscapeChoices = {
 }
 const root = useTemplateRef('root')
 const props = defineProps<{
-  canRestore: boolean
+  restoreLabel: string
   comparingLandscapes: boolean
   guidedFireball: boolean
   restorationFeedback: string
@@ -992,9 +993,7 @@ const rise = computed(() =>
         @loop="loopFlight"
       />
       <template v-else-if="showingExperiment">
-        <button v-if="canRestore" class="restore" @click="emit('restore')">
-          Restore last experiment
-        </button>
+        <RestoreExperiment v-if="restoreLabel" :label="restoreLabel" @click="emit('restore')" />
         <fieldset class="experiment-fields" :disabled="ui.canRevertThermal && !ui.trial">
           <ExperimentPanel :inspection="ui" :entry="entry" @replay="loopTrial" />
         </fieldset>
@@ -1168,12 +1167,6 @@ const rise = computed(() =>
   container: flight-sky / size;
   position: absolute;
   inset: 60px var(--desk) calc(var(--deck) + 12px);
-}
-.workspace .restore {
-  width: 100%;
-  color: #99e1da;
-  background: #86e4d710;
-  margin-bottom: var(--space-2);
 }
 .workspace button svg {
   width: 16px;

@@ -1,5 +1,7 @@
 # Inspect a meteor
 
+For a standalone walkthrough, open **Help → All guides** or read the [Flight visitor guide](guides/flight.md).
+
 To study the opening meteor, choose **Inspect** just after it crosses the sky. The same action stays beside **Watch again** in the **Geminids** panel, even after the timeline moves on. It opens the 110.734 mg Geminid at its Empirical emission peak of 08:01:27.462 UTC. **Back to observation** restores the observation you were using. A much fainter flight peaks 375 ms later and can become **Last meteor**.
 
 For a Thermal comparison, choose **Explore → Inspect a Geminid**. This example opens the same particle at its Thermal emission peak of 08:01:27.711 UTC on December 14, 2026. Select **Leave example** to recover the observation and saved experiment from before the visit.
@@ -127,6 +129,8 @@ During recalculation the previous trial disappears from the comparison. Only a s
 **Reset breakup** in the Breakup panel restores the entry’s sky policy while preserving the edited physical inputs. **Reset entire experiment** restores the selected meteor’s original model, physics, breakup, emission, composition, both appearance slots, illumination and surface settings. It removes that meteor’s Train, Recovery and saved work. The clock stays at the inspected time, limited to the original flight interval. An unrelated saved meteor remains available. Neither changes the shower or the observer’s sighting history.
 
 ### Restore last experiment
+
+The shower and entry UTC identify the retained experiment. **Help → Current view** lists it even with both layers off. Enable flights in the date panel to reach the Activity panel. Use **Restore value** to undo one invalid draft. A successful calculation applies the inputs in this tab. Reloading discards them.
 
 Leave an edited meteor by switching entries or exiting inspection. Choose **Restore last experiment** from the active shower panel or **Experiment → Physical** to reopen its flight paused at the saved time, limited to the available flight interval. The inspector restores physical and breakup inputs, composition and emission, both appearance slots including illumination and surface settings, and the saved train and recovery configurations. Reopen Train or Recovery to resume those studies.
 

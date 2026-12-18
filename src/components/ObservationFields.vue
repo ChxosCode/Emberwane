@@ -94,10 +94,15 @@ function keydown(event: KeyboardEvent, field: Row) {
   } else if (event.key === 'Escape' && (field.invalid || field.raw !== field.committed)) {
     event.preventDefault()
     event.stopPropagation()
-    field.raw = field.committed
-    field.invalid = false
-    update(field)
+    restoreValue(field)
   }
+}
+
+function restoreValue(field: Row) {
+  field.raw = field.committed
+  field.invalid = false
+  update(field)
+  void nextTick(() => document.getElementById(id + field.key)?.focus())
 }
 
 // A peak-date correction replaces only the date. Chicago replaces every field.
@@ -129,9 +134,17 @@ defineExpose({ resetDraft })
           @blur="commit(field)"
           @keydown="keydown($event, field)"
         />
-        <small v-if="field.invalid" :id="id + field.key + '-error'" role="alert">
-          {{ field.error }}
-        </small>
+        <template v-if="field.invalid">
+          <small :id="id + field.key + '-error'" role="alert">{{ field.error }}</small>
+          <button
+            type="button"
+            class="ui-button"
+            :aria-description="'Restore ' + field.label + ' to ' + field.committed"
+            @click="restoreValue(field)"
+          >
+            Restore value
+          </button>
+        </template>
       </div>
       <small :id="id + '-sign'">Use negative coordinates for south and west.</small>
     </div>
@@ -174,6 +187,10 @@ small {
 }
 [role='alert'] {
   color: var(--error);
+}
+.field button {
+  min-height: var(--target);
+  color: var(--mint);
 }
 @media (max-height: 840px), (max-width: 440px) {
   .fields {

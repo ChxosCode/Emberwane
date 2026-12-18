@@ -1,8 +1,10 @@
 # Following a Geminid train
 
+For a standalone walkthrough, open **Help → All guides** or read the [Train visitor guide](guides/train.md).
+
 A meteor can leave glowing gas along part of its path. A train can stay in view after the meteor, individual fragments and the camera's short exposure have all ended. This experiment lets you change how that gas moves and emits light. It operates on one selected Thermal solution, including its descendants.
 
-Enter whole eastward and northward speeds from −100 to 100 m/s. Invalid drafts keep the previous wind until corrected. Press Escape to revert a draft. **End experiment** asks before discarding edited train settings. **Back to flight** retains them.
+Enter whole eastward and northward speeds from −100 to 100 m/s. Invalid drafts keep the previous wind until corrected. Choose **Restore value** or press Escape to revert an invalid draft. **End experiment** asks before discarding edited train settings. **Back to flight** retains them.
 
 ## Compact controls and readings
 

@@ -22,7 +22,7 @@ const options = {
   conditions: defaultConditions,
   startMs: Date.UTC(2026, 11, 14, 8),
 } as const
-function search() {
+function search(mode: 'on-demand' | 'live' = 'on-demand') {
   vi.useFakeTimers()
   const calls: Parameters<SkyService['request']>[] = []
   const inspect = vi.fn(),
@@ -36,8 +36,8 @@ function search() {
     },
   })
   const scope = effectScope()
-  const ui = scope.run(() => useSkyReport(() => options, inspect, 'on-demand'))!
-  ui.find('sighting', options.startMs, options.startMs)
+  const ui = scope.run(() => useSkyReport(() => options, inspect, mode))!
+  if (mode === 'on-demand') ui.find('sighting', options.startMs, options.startMs)
   const tasks = createSkyTasks({ ...options, terrain: clearHorizon })
   function complete() {
     const [job, done] = calls.at(-1)!
@@ -71,6 +71,50 @@ it('preserves the search continuation through an exception while opening a sight
   expect(inspect.mock.calls[1]).toEqual(inspect.mock.calls[0])
   expect(ui.phase.value).toBe('idle')
   expect(ui.failed.value).toBe(false)
+  scope.stop()
+})
+
+it('offers retry for interruptions and no observing advice for calculation limits', () => {
+  const { ui, calls, inspect, scope } = search()
+  calls[0]![2]('interrupted')
+  expect(ui.failed.value).toBe(true)
+  expect(ui.empty.value).toBe(false)
+  ui.retry()
+  expect(calls[1]![0]).toEqual(calls[0]![0])
+  calls[1]![2]('time-limit')
+  expect(ui.failed.value).toBe(false)
+  expect(ui.notice.value).toMatch(/calculation limit/)
+  expect(ui.empty.value).toBe(false)
+  ui.retry()
+  expect(calls).toHaveLength(2)
+  expect(inspect).not.toHaveBeenCalled()
+  scope.stop()
+})
+
+it('keeps the failed minute explanation when navigation retires only search feedback', () => {
+  const { ui, calls, scope } = search('live')
+  calls[0]![2]('step-limit')
+  ui.cancelSearch()
+  expect(ui.report.value).toBeNull()
+  expect(ui.notice.value).toMatch(/calculation limit/)
+  expect(ui.empty.value).toBe(false)
+  scope.stop()
+})
+
+it('gives cancellation feedback only for a user action and retires it on new work', () => {
+  vi.stubGlobal('window', { setTimeout })
+  const { ui, calls, scope } = search()
+  ui.cancelByUser()
+  expect(ui.notice.value).toBe('Search canceled.')
+  expect(ui.empty.value).toBe(false)
+  expect(ui.searching.value).toBe(false)
+  calls[0]![2]('time-limit')
+  expect(ui.notice.value).toBe('Search canceled.')
+  ui.find('sighting', options.startMs, options.startMs)
+  expect(ui.notice.value).toBe('')
+  ui.cancelSearch()
+  expect(ui.notice.value).toBe('')
+  expect(vi.getTimerCount()).toBe(0)
   scope.stop()
 })
 

@@ -73,10 +73,21 @@ export function unchanged(root: string, expected: Inventory) {
   )
 }
 
-export const guides = ['inspection', 'numerical-sky', 'recovery', 'trains']
+// Pin the visitor download contract independently of the app's guide selector.
+// The repository's longer technical documents never enter the distribution.
+export const guideTitles = {
+  observation: 'Observing the sky',
+  flight: 'Inspecting a meteor',
+  train: 'Following a persistent train',
+  recovery: 'Studying observer recovery',
+} as const
+export type GuideName = keyof typeof guideTitles
+export const guides = Object.keys(guideTitles) as GuideName[]
+export const guideSource = (name: GuideName) => 'docs/guides/' + name + '.md'
+
 const paths: Record<string, string> = {}
 for (const path of publicFiles) paths[path] = 'public/' + path
-for (const name of guides) paths[name + '.md'] = 'docs/' + name + '.md'
+for (const name of guides) paths[name + '.md'] = guideSource(name)
 for (const file of ['catalog-hyg41.csv', 'lunar-surface.jpg', 'milky-way.bin'])
   paths[file] = 'src/assets/' + file
 for (const name of ['open-prairie', 'mountain-valley']) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useFeedback, useProtection } from '../observer/workProtection'
+import { retentionHint, useFeedback, useProtection } from '../observer/workProtection'
 
 import { decimal, standalone } from '../observer/measurements'
 import { chanceLabel } from '../observer/flightVisibility'
@@ -171,6 +171,7 @@ function resetWithFeedback() {
       </div>
       <slot />
     </div>
+    <p>{{ retentionHint }}</p>
     <div class="modes ui-segments" role="group" aria-label="Observer mode">
       <button
         v-for="(title, key) in modes"

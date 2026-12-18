@@ -10,6 +10,8 @@ export type Status = 'pass' | 'fail' | 'review required' | 'incomplete' | 'not a
 export interface Outcome {
   status: Status
   detail: string
+  // Older suites loaded by --ref still report their reviewed guide defects
+  // as exit 2. The current suite treats all guide failures as exit 1.
   owner?: 'Gold B'
   data?: unknown
 }
@@ -92,7 +94,7 @@ export function createRun(base: string, mode: string) {
           ...result,
           launchAuthorized: false,
           outstanding: {
-            'Gold B': 'Visitor testing and guide portability',
+            'Gold B': 'First-time usability and newcomer testing',
             'Gold C': 'Motion review, devices and accessibility',
             'Gold D': 'Security, attribution, hosting and launch approval',
           },
@@ -153,7 +155,7 @@ export function createRun(base: string, mode: string) {
       '',
       'This report does not authorize publication.',
       '',
-      '- Gold B owns guide repairs and first-time usability.',
+      '- Gold B requires a separate five-person study on the approved tester build.',
       '- Gold C owns motion review, physical devices, accessibility, resize notifications and performance budgets.',
       '- Gold D owns hosted verification, security, attribution and the release decision.',
       '',

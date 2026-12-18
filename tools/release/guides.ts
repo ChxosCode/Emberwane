@@ -1,69 +1,6 @@
 import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
-import { guides } from './artifact.ts'
-
-// Gold B owns these existing *download* defects. Keep each occurrence
-// separately so a removed link cannot excuse a new one, even in another guide.
-const baseline = '65a5f248d735761ef619f4367e3e570456137925'
-const reviewed: Record<string, string[]> = {
-  'inspection.md': [
-    'perseids/observing.md',
-    'numerical-sky.md',
-    'sky-navigation.md',
-    'landscapes.md',
-    'emission.md',
-    'composition.md',
-    'appearance.md',
-    'entry.md',
-    'thermal.md',
-    'photometry.md',
-    'observed-thermal.md',
-    'fragmentation.md',
-    'fragmentation-observer.md',
-    'materials.md',
-    'solutions.md',
-    'observer-solutions.md',
-  ],
-  'numerical-sky.md': [
-    'perseids/observing.md',
-    'flight-model.md',
-    'entry.md',
-    'thermal.md',
-    'materials.md',
-    'observed-thermal.md',
-    'population.md',
-    'landscapes.md',
-    'sightings.md',
-    'numerical-region.md',
-    '../src/simulation/flights/numericalSky.ts',
-    'numerical-motion.md',
-    '../src/observer/skyTasks.ts',
-    '../src/observer/visibility.worker.ts',
-    '../src/observer/skyBuffer.ts',
-    '../src/observer/skyBuffer.ts',
-    'inspection.md',
-    'perseids/numerical-sky.md',
-    '../src/simulation/flights/numericalSky.bench.ts',
-    '../e2e/numerical.spec.ts',
-    'material-study.md',
-  ],
-  'recovery.md': [
-    'illumination.md',
-    'inspection.md#restore-last-experiment',
-    'sightings.md',
-    'catalog.md',
-    'trains.md',
-    'perception-model.md',
-    'perception-rendering.md',
-    'perception-validation.md',
-  ],
-  'trains.md': [
-    'train-physics.md',
-    'inspection.md#restore-last-experiment',
-    'train-validation.md',
-    'train-rendering.md',
-  ],
-}
+import { guides, guideSource, guideTitles } from './artifact.ts'
 
 interface Link {
   target: string
@@ -71,7 +8,6 @@ interface Link {
 }
 interface Issue extends Link {
   guide: string
-  known: boolean
   reason: string
 }
 
@@ -82,6 +18,10 @@ function markdown(path: string) {
   if (!text.trim() || text.includes('\0')) throw Error('Unreadable Markdown: ' + path)
   const links: Link[] = []
   const ids = new Set<string>()
+  const lines: string[] = []
+  const unsupported: Link[] = []
+  const references: Link[] = []
+  const definitions = new Set<string>()
   let fence: string | undefined
   for (const [index, line] of text.split(/\r?\n/).entries()) {
     const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
@@ -106,13 +46,26 @@ function markdown(path: string) {
       ids.add(id)
     }
     const prose = line.replace(/(`+).*?\1/g, '')
+    lines.push(prose)
+    const definition = /^ {0,3}\[([^\]]+)\]:\s*\S/.exec(prose)
+    if (definition) definitions.add(definition[1]!.toLowerCase())
+    for (const [, label, id] of prose.matchAll(/\[([^\]]+)\]\[([^\]]*)\]/g))
+      references.push({ target: id || label!, line: index + 1 })
+    let remainder = prose
     for (const match of prose.matchAll(
       /\]\(\s*(?:<([^>]+)>|((?:[^()\s]|\([^()]*\))*))(?:\s+"[^"]*")?\s*\)|^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?|\b(?:href|src)=["']([^"']+)["']/gi,
     )) {
       links.push({ target: match[1] ?? match[2] ?? match[3] ?? match[4]!, line: index + 1 })
+      remainder = remainder.replace(match[0], '')
     }
+    // Keep the visitor format narrow. A malformed inline link, unquoted
+    // HTML resource or bare URL must not evade the destination checks.
+    if (/\]\(|\b(?:href|src)\s*=|\b(?:[a-z][\w+.-]*:\/\/|mailto:|www\.)/i.test(remainder))
+      unsupported.push({ target: remainder.trim(), line: index + 1 })
   }
-  return { text, links, ids }
+  for (const link of references)
+    if (!definitions.has(link.target.toLowerCase())) unsupported.push(link)
+  return { text, links, ids, lines, unsupported, fence }
 }
 
 function localTarget(target: string) {
@@ -126,12 +79,16 @@ function localTarget(target: string) {
       throw Error('Nonpublic link')
     return null
   }
-  const [file, fragment] = target.split('#', 2)
+  const [file, ...fragment] = target.split('#')
   return {
     path: decodeURIComponent(file!.split('?')[0]!),
-    anchor: decodeURIComponent(fragment ?? ''),
+    anchor: decodeURIComponent(fragment.join('#')),
   }
 }
+
+// All four visitor guides are self-contained. If a public URL is introduced,
+// verify it separately and explicitly record it here. These checks run offline.
+const verifiedPublicLinks = new Set<string>()
 
 export function checkGuides(root: string, names: Map<string, string>) {
   const issues: Issue[] = []
@@ -140,25 +97,41 @@ export function checkGuides(root: string, names: Map<string, string>) {
     const file = names.get(guide)
     if (!file) throw Error('Missing guide: ' + guide)
     const doc = markdown(join(root, file))
-    if (!/^# \S[^\n]*\n\s*\S/.test(doc.text))
-      throw Error('Expected a titled guide with content: ' + file)
-    const remaining = [...(reviewed[guide] ?? [])]
+    const title = guideTitles[name]
+    if (
+      doc.text.split(/\r?\n/, 1)[0] !== '# ' + title ||
+      doc.fence ||
+      /<!doctype|<html\b/i.test(doc.text)
+    )
+      throw Error('Wrong title, HTML or unclosed code block: ' + file)
+    if (!doc.lines.some((line) => /^1\.\s+\S/.test(line)))
+      throw Error('Expected a numbered walkthrough: ' + file)
+    for (const section of ['Protect your work', 'Troubleshooting', 'What the model can tell you']) {
+      const start = doc.lines.indexOf('## ' + section)
+      const body = doc.lines.slice(start + 1).find((line) => line.trim())
+      if (start < 0 || !body || body.startsWith('#'))
+        throw Error('Missing guide content for ' + section + ': ' + file)
+    }
+    for (const link of doc.unsupported)
+      issues.push({ guide, ...link, reason: 'Malformed link or bare URL' })
     for (const link of doc.links) {
       const { target } = link
       try {
         const local = localTarget(target)
-        if (!local) continue
-        if (local.path) throw Error('Requires another file outside the standalone guide')
+        if (!local) {
+          if (verifiedPublicLinks.has(target)) continue
+          throw Error('Unverified external reference')
+        }
+        if (!target.startsWith('#'))
+          throw Error('Requires another file outside the standalone guide')
         if (!doc.ids.has(local.anchor)) throw Error('Missing guide heading')
       } catch (error) {
-        const match = remaining.indexOf(target)
-        if (match >= 0) remaining.splice(match, 1)
-        issues.push({ guide, ...link, known: match >= 0, reason: (error as Error).message })
+        issues.push({ guide, ...link, reason: (error as Error).message })
       }
     }
-    return { guide, file, links: doc.links.length }
+    return { guide, title, file, links: doc.links.length }
   })
-  return { baseline, guides: checked, issues }
+  return { guides: checked, issues }
 }
 
 // Check source documents independently. A valid link here can still be a
@@ -169,7 +142,11 @@ export function checkDocumentation(root = process.cwd()) {
     'README.md',
     'THIRD_PARTY_NOTICES.md',
     'INSTALL-LICENSING.md',
-    ...guides.map((name) => 'docs/' + name + '.md'),
+    ...guides.map(guideSource),
+    'docs/inspection.md',
+    'docs/numerical-sky.md',
+    'docs/trains.md',
+    'docs/recovery.md',
     ...readdirSync(join(base, 'docs/gold'))
       .filter((f) => f.endsWith('.md'))
       .map((f) => 'docs/gold/' + f),

@@ -148,25 +148,12 @@ function tasks(run: Run) {
   return { browser, engineering, science, assets, documentation, visual }
 }
 
-export function guideOutcome(data: ReturnType<typeof checkGuides>, tester = false): Outcome {
-  const total = data.issues.length
-  const fresh = data.issues.filter((i) => !i.known).length
-  if (!total) return pass('All four guides are standalone', data)
-  if (tester && !fresh)
-    return pass(
-      total + ' reviewed guide references remain. Formal release blocked until Gold B.5.',
-      data,
-    )
+export function guideOutcome(data: ReturnType<typeof checkGuides>): Outcome {
+  if (!data.issues.length) return pass('All four guides are standalone', data)
   return {
     status: 'fail',
-    ...(fresh ? {} : { owner: 'Gold B' as const }),
     data,
-    detail:
-      total +
-      ' unresolved links (' +
-      fresh +
-      ' new). See guides.json. ' +
-      (fresh ? 'New distribution defect.' : 'Gold B content repair required.'),
+    detail: data.issues.length + ' guide defects. See guides.json.',
   }
 }
 
@@ -201,17 +188,12 @@ async function distribution(run: Run) {
       await verifyServed(dist, original, base),
     ),
   )
-  if (report.mode !== 'production')
-    await check('download-links', () => {
-      const result = checkGuides(dist, names)
-      save(dir, 'guides.json', JSON.stringify(result, null, 2) + '\n')
-      const outcome = guideOutcome(result, tester)
-      if (tester && result.issues.length && outcome.status === 'pass') {
-        report.warnings.push(outcome.detail)
-        console.warn('::warning title=Tester guide links::' + outcome.detail)
-      }
-      return outcome
-    })
+  // Root and Pages share a single policy, including links retired in B.5.
+  await check('download-links', () => {
+    const result = checkGuides(dist, names)
+    save(dir, 'guides.json', JSON.stringify(result, null, 2) + '\n')
+    return guideOutcome(result)
+  })
   return dist
 }
 

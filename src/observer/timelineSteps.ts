@@ -14,3 +14,23 @@ export function useTimelineSteps(recoveryWindow: Ref<RecoveryWindow>) {
   )
   return { flightStep, trainZoom, trainStepMs, recoveryStepMs }
 }
+
+export const modifiers = {
+  flight: { alt: 1, shift: 100 },
+  train: { alt: 1000, shift: 60_000 },
+  recovery: { alt: 10, shift: 10_000 },
+} as const
+
+export function timelineIncrement(
+  workspace: keyof typeof modifiers,
+  step: number,
+  event: Pick<KeyboardEvent, 'altKey' | 'shiftKey'>,
+) {
+  const increments = modifiers[workspace]
+  return event.altKey ? increments.alt : event.shiftKey ? increments.shift : step
+}
+
+export function stepLabel(ms: number) {
+  if (ms === 60_000) return '1 min'
+  return ms < 1000 ? ms + ' ms' : ms / 1000 + ' s'
+}
