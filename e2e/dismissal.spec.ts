@@ -82,7 +82,33 @@ test('entry details return to activity first, and parked panels never intercept 
   await escape(page)
   await expect(button(page, 'Geminids activity')).toBeFocused()
   await expect(button(page, 'Inspect entry')).toBeVisible()
-  await click(page, 'Geminid flights', 'Inspect featured Geminid')
+  // A slow import opens a native modal with the same exit as the
+  // underlying header. Playwright locators alone can find both buttons.
+  let release!: () => void
+  const download = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/*FlightInspector*', async (route) => {
+    if (route.request().resourceType() === 'script') await download
+    await route.continue()
+  })
+  const opening = page.getByRole('dialog')
+  try {
+    await click(page, 'Geminid flights', 'Inspect featured Geminid')
+    await expect(opening).toContainText('Opening Flight')
+    await expect(opening.getByRole('button', { name: 'Back to observation' })).toBeFocused()
+    const ax = await page.context().newCDPSession(page)
+    const { nodes } = await ax.send('Accessibility.getFullAXTree')
+    await ax.detach()
+    const exits = nodes.filter(
+      (n) => !n.ignored && n.role?.value === 'button' && n.name?.value === 'Back to observation',
+    )
+    expect(exits).toHaveLength(1)
+    expect(exits[0]!.properties?.find((p) => p.name === 'focused')?.value.value).toBe(true)
+  } finally {
+    release()
+  }
+  await expect(page.getByLabel('Flight time', { exact: true })).toBeVisible()
+  await expect(opening).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Flight inspection' })).toBeFocused()
   await expect(button(page, 'Back to observation')).toBeVisible()
   await escape(page)
   for (const name of ['Sky map 14 Dec 2026', 'Geminids activity'])
