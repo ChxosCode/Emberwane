@@ -94,7 +94,7 @@ test('a numerical-only shower explains the missing calibration and never activat
 test('the alternate sky keeps its site, date and model on a compact display', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await start(page)
-  await expect(page.getByLabel('Minimum entry mass')).toHaveValue('1')
+  await expect(page.getByLabel('Min. mass')).toHaveValue('1')
   await button(page, 'Observation settings').click()
   await expect(page.getByLabel('Show Southern Test flights')).toBeChecked()
   await expect(page.getByLabel('Start time (UTC)')).toHaveValue('00:00:00')

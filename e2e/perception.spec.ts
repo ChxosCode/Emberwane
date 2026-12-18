@@ -134,9 +134,13 @@ test.describe('Fixed-gaze observer', () => {
         await expect(loss).toHaveText(value)
         await run('Adaptation', 'Jump to star recovery')
         await expect(age).toHaveText(/^\+1\.9\d\d s/)
-        await run('HIP 104756', 'Jump to star recovery')
+        await run('HIP 104756')
+        await expect(button(page, 'Jump to star recovery')).toHaveAccessibleDescription(
+          /^First above threshold 13\.3\d+ seconds after flight end/,
+        )
+        await run('Jump to star recovery')
         await expect(age).toHaveText(/^\+13\.3\d\d s/)
-        await run('Recovery', 'Jump to observer recovery')
+        await run('Recovery', 'Within 0.05 mag · Jump to observer recovery')
         await expect(age).toHaveText('+17.074 s')
         await run('Back to flight')
         await expect(label(page, 'Flight time')).toHaveAttribute(
@@ -175,7 +179,7 @@ test.describe('Fixed-gaze observer', () => {
     await expect(button(page, 'Jump to peak sensitivity loss')).toContainText(
       'Peak sensitivity loss',
     )
-    await run('Copy observer', 'Observer B', 'Face meteor', 'Recovery')
+    await run('To B · Copy observer', 'Observer B', 'Face meteor', 'Recovery')
     await label(page, 'Starting state').selectOption('bright')
     await run('Before')
     await expect(loss).toHaveText('3')
@@ -203,7 +207,7 @@ test.describe('Fixed-gaze observer', () => {
     await label(page, 'Response').press('Home')
     await expect(loss).toHaveText('0')
     await run('Reset observer', 'Stars', 'Custom at gaze')
-    await label(page, 'Test star magnitude').press('End')
+    await label(page, 'Magnitude V').press('End')
     const crossing = button(page, 'Jump to star recovery')
     await expect(crossing).toBeDisabled()
     await expect(crossing).toHaveAccessibleDescription(/Below threshold throughout the 10 minutes/)
@@ -211,14 +215,25 @@ test.describe('Fixed-gaze observer', () => {
     await expect(crossing).toHaveAccessibleDescription(/Already above threshold/)
     await expect(crossing).toBeEnabled()
     // Alpha Centauri never rises at the Chicago site.
-    await label(page, 'Hipparcos ID').fill('71683')
+    await label(page, 'Catalog ID').fill('71683')
     await run('Find star')
     await expect(crossing).toHaveAccessibleDescription(/Search stopped at an obstruction/)
     await expect(crossing).toBeDisabled()
     await expect(page.getByText(/Below threshold throughout the 10 minutes/)).toHaveCount(0)
-    await label(page, 'Hipparcos ID').fill('999999')
+    await label(page, 'Catalog ID').fill('999999')
     await run('Find star')
-    await expect(page.getByText(/No match in the local catalog/)).toBeVisible()
+    await expect(label(page, 'Catalog ID')).toHaveAccessibleDescription(
+      /No match in the local catalog/,
+    )
+    await expect(label(page, 'Catalog ID')).toHaveAttribute('aria-invalid', 'true')
+    const id = label(page, 'Catalog ID')
+    await id.fill('0')
+    await expect(id).not.toHaveAttribute('aria-invalid', 'false')
+    await expect(id).toHaveJSProperty('valueAsNumber', 0)
+    expect(await id.evaluate((el) => el.matches(':invalid'))).toBe(true)
+    await id.fill('104756')
+    await expect(id).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(id).toHaveAccessibleDescription('Hipparcos identifier')
   })
   test('resumes the selected star, both gazes and time after editing flight mass', async ({
     page,
@@ -276,7 +291,7 @@ test.describe('Fixed-gaze observer', () => {
     await run('Flash', 'End')
     await page.keyboard.press('l')
     await expect(age).toHaveText('+0.010 s')
-    await run('Step recovery backward')
+    await run('Back 10 milliseconds')
     await expect(age).toHaveText('+0.000 s')
     await run('60 s')
     await page.keyboard.press('l')
@@ -322,7 +337,7 @@ test.describe('Recovery on a phone', () => {
     page,
   }) => {
     const run = await open(page, true)
-    await run('More', '+5s', 'Observer settings')
+    await run('More', '+5s', 'Observer A settings')
     await expect(page.getByRole('region', { name: 'Observer settings panel' })).toBeFocused()
     await expect(button(page, 'Toggle target marker')).toBeHidden()
     await expect(page.getByRole('region', { name: 'Observer settings panel' })).toBeFocused()
@@ -330,8 +345,11 @@ test.describe('Recovery on a phone', () => {
     await expect(page.getByTestId('target-margin')).toHaveText('−0.052 mag')
     await run('Observer B')
     await expect(page.getByTestId('target-margin')).toHaveText(/^\+/)
-    await run('Observer A', 'Close observer panel')
-    await expect(button(page, 'Observer settings')).toBeFocused()
+    await expect(button(page, 'To A · Copy observer')).toHaveAccessibleDescription('From B to A')
+    await run('Close observer panel')
+    await expect(button(page, 'Observer B settings')).toBeFocused()
+    await run('Observer B settings', 'Observer A', 'Close observer panel')
+    await expect(button(page, 'Observer A settings')).toBeFocused()
     await expect(button(page, 'Toggle target marker')).toBeVisible()
     await run('Observing conditions')
     await label(page, 'Sky brightness preset').selectOption({ label: 'Urban' })

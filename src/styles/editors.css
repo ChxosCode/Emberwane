@@ -43,7 +43,10 @@
   width: min(244px, 47vw);
 }
 .hud .compact-inspector.editor-folded .ui-drawer > :not(.editor-handle),
-.hud .compact-inspector.editor-open .ui-deck > :not(.bar, .study-transport, .calculation-panel),
+.hud
+  .compact-inspector.editor-open
+  .ui-deck
+  > :not(.bar, .study-transport, .calculation-panel, .ui-sr-only),
 .compact-inspector .drawer-head:not(:has(.color-mode)),
 .compact-inspector .drawer-head > #flight-drawer-title {
   display: none;
@@ -298,8 +301,8 @@ button[data-grip-direction='right'] {
 .hud .compact-inspector .peak-guide {
   min-width: 24px;
 }
-.compact-inspector .experiment p[role='status']:not(.idle),
-.compact-inspector .ui-drawer .status[role='status'] {
+.compact-inspector .experiment p.experiment-status:not(.idle),
+.compact-inspector .ui-drawer .status.experiment-status {
   position: sticky;
   bottom: calc(0px - var(--panel-pad));
   margin: 0 calc(0px - var(--panel-pad));
@@ -415,7 +418,10 @@ button[data-grip-direction='right'] {
   }
 }
 @media (max-height: 400px) and (max-width: 559px) {
-  .hud .compact-inspector:not(.editor-expanded) .ui-drawer [role='status'] {
+  .hud
+    .compact-inspector:not(.editor-expanded)
+    .ui-drawer
+    :is([role='status'], .experiment-status) {
     position: static;
   }
 }

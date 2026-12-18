@@ -131,6 +131,7 @@ test('a temporary loss of a shared stylesheet recovers the selected flight', asy
 for (const [title, file, destination] of [
   ['Inspect a Geminid', 'FlightInspector-*.js', 'Flight'],
   ['Inspect a Geminid', 'ChartReadings-*.js', 'Flight'],
+  ['Inspect a Geminid', 'calculationNotice-*.js', 'Flight'],
   ['Follow a persistent train', 'TrainInspector-*.js', 'Train'],
 ] as const) {
   test(

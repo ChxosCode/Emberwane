@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { quantity } from '../observer/controlSemantics'
 import { useFeedback } from '../observer/workProtection'
 
 import { standalone } from '../observer/measurements'
@@ -162,7 +163,7 @@ function resetWithFeedback() {
     <template v-else>
       <label v-if="system" class="setting"
         >Inspect
-        <select aria-label="Emission component" v-model="ui.componentId">
+        <select aria-label="Inspect emission component" v-model="ui.componentId">
           <option value="">Entire event</option>
           <option
             v-for="b in system.branches.filter((b) => b.endMs > b.startMs)"
@@ -248,9 +249,12 @@ function resetWithFeedback() {
               min="0"
               :max="max"
               step=".01"
-              :aria-label="name"
+              :aria-label="material ? 'Line limit' : label"
+              :aria-description="name"
               :value="settings[key]"
-              :aria-valuetext="level(key)"
+              :aria-valuetext="
+                key === 'lines' ? quantity(Math.round(settings[key] * 100), '%') : level(key)
+              "
               :style="{ '--level': (100 * settings[key]) / max + '%' }"
               @input="edit({ [key]: ($event.target as HTMLInputElement).valueAsNumber })"
             />
@@ -259,7 +263,12 @@ function resetWithFeedback() {
           <label class="evolve">
             <input
               type="checkbox"
-              aria-label="Emission evolution"
+              :aria-label="
+                settings.evolution && ui.current === 'empirical'
+                  ? 'Speed stays constant'
+                  : 'Fade with speed'
+              "
+              aria-description="Emission evolution"
               :checked="settings.evolution"
               @change="edit({ evolution: ($event.target as HTMLInputElement).checked })"
             />

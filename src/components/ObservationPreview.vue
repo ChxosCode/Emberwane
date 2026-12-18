@@ -18,7 +18,6 @@ const submit = useTemplateRef('submit')
 const expanded = ref(false)
 const assessment = computed(() => props.preview?.assessment)
 const issue = computed(() => (!props.preview ? 'Check your inputs' : props.seedError))
-const headline = computed(() => issue.value || assessment.value?.label || 'Meteor flights on')
 defineExpose({
   focus: () => submit.value?.focus(),
   collapse: () => {
@@ -32,7 +31,11 @@ defineExpose({
     <div class="overview">
       <div class="status">
         <div class="headline" :class="{ warning: assessment?.warnings.length, invalid: issue }">
-          <strong role="status" aria-atomic="true" :id="id + '-issue'">{{ headline }}</strong>
+          <!-- Invalid drafts are announced by their field when committed. -->
+          <strong v-if="issue" :id="id + '-issue'">{{ issue }}</strong>
+          <strong v-else role="status" aria-atomic="true" :id="id + '-issue'">{{
+            assessment?.label || 'Meteor flights on'
+          }}</strong>
           <span class="advice" v-if="!issue && assessment?.advice">{{ assessment.advice }}</span>
         </div>
         <button

@@ -4,6 +4,7 @@ import { Pause, Play, Repeat2, RotateCcw, StepBack, StepForward } from '@lucide/
 import ChartReadings from './ChartReadings.vue'
 import TimelineAge from './TimelineAge.vue'
 import { significant } from '../observer/measurements'
+import { stepDuration, timeFromFlightEnd } from '../observer/timelineSteps'
 import { trainHistory, type TrainRecord } from '../simulation/trains'
 import { trainAge, trainRates, trainDurationS } from '../observer/useTrain'
 import type { FlightInspection } from '../observer/useFlightInspection'
@@ -39,7 +40,7 @@ watch(age, (ms) => {
   if (ms > 30000) zoom.value = false
 })
 const step = computed(() => ui.trainStepMs / 1000)
-const duration = computed(() => step.value + (step.value === 1 ? ' second' : ' seconds'))
+const duration = computed(() => stepDuration(ui.trainStepMs))
 function scrub(e: Event) {
   seek((e.target as HTMLInputElement).valueAsNumber / 1000)
 }
@@ -77,7 +78,17 @@ const current = computed(() => {
         <span class="line">Afterglow</span>
         <span class="line slow">Persistent</span>
       </div>
-      <button class="range" :aria-pressed="zoom" aria-label="First 30 seconds" @click="toggle">
+      <button
+        class="range"
+        :data-active="zoom"
+        :aria-label="zoom ? 'All 15 minutes' : 'First 30 seconds'"
+        :aria-description="
+          zoom
+            ? 'Showing the first 30 seconds after flight end.'
+            : 'Showing all 15 minutes after flight end.'
+        "
+        @click="toggle"
+      >
         {{ zoom ? 'All 15 min' : 'First 30 s' }}
       </button>
       <ChartReadings
@@ -140,7 +151,7 @@ const current = computed(() => {
         aria-label="Time after flight"
         :aria-describedby="readingsId"
         type="range"
-        :aria-valuetext="trainAge(age) + ' from flight end'"
+        :aria-valuetext="timeFromFlightEnd(age)"
         min="0"
         :max="span"
         :step="zoom ? 10 : 100"

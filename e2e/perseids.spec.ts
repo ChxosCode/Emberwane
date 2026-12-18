@@ -12,7 +12,7 @@ async function open(page: Page) {
   await expect(button(page, 'Explore')).toContainText('Perseids')
   await button(page, 'Perseids activity').click()
   await expect(model(page)).toHaveValue('empirical')
-  await expect(page.getByLabel('Minimum entry mass')).toHaveValue('0.022')
+  await expect(page.getByLabel('Min. mass')).toHaveValue('0.022')
   await expect(page.getByLabel('Local entry by UTC').locator('option:enabled')).toHaveCount(21)
 }
 test.afterEach(async ({ page }) => {
@@ -43,7 +43,7 @@ test('the same faint Perseid has three distinct peaks and neutral material compa
   await click('Na 4×')
   await click('Spectrum')
   await expect(page.getByLabel('Emission source')).toHaveValue('material')
-  const lines = page.getByLabel('Line contribution', { exact: true })
+  const lines = page.getByLabel('Line limit', { exact: true })
   await expect(lines).toHaveValue('0')
   const color = page.getByTestId('color-intrinsic')
   const neutral = await color.innerText()
@@ -83,9 +83,9 @@ test('Perseid sky workers cancel a report and recover the same paused sky after 
     'datetime',
     '2026-08-13T08:00:00.000Z',
   )
-  await page.getByLabel('Minimum entry mass').selectOption('0.2')
+  await page.getByLabel('Min. mass').selectOption('0.2')
   await ready()
-  await page.getByLabel('Minimum entry mass').selectOption('0.022')
+  await page.getByLabel('Min. mass').selectOption('0.022')
   await expect(page.getByTestId('sightings')).toHaveText(report!, { timeout: 30000 })
   await expect(model(page)).toHaveValue('classical')
 })
@@ -135,10 +135,10 @@ test('Perseid illumination, surface, train and recovery keep the selected trial'
   await click('Try 1 kg fireball')
   await expect(button(page, 'Sky + landscape')).toHaveAttribute('aria-pressed', 'true')
   await click('Surface')
-  await click('Face source')
+  await click('Toward')
   const direct = page.getByTestId('surfaceDirect')
   await expect(direct).toHaveText(/[1-9]/)
-  await click('Face away')
+  await click('Away')
   await expect(direct).toHaveText('0 µlx')
   await click('Close panel')
   const peak = await page.getByLabel('Flight time').inputValue()

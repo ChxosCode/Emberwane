@@ -5,7 +5,7 @@ import { nextTick, watch, onBeforeUnmount, ref, type Ref } from 'vue'
 export function usePanelFocus(
   panel: Readonly<Ref<HTMLElement | null>>,
   current: () => string | null,
-  fallback: string,
+  fallback: string | (() => string),
   compactFallback?: string,
 ) {
   let opener: HTMLElement | null = null
@@ -34,7 +34,7 @@ export function usePanelFocus(
       opener && available(opener)
         ? opener
         : (label && find(label)) ||
-          find(fallback) ||
+          find(typeof fallback === 'function' ? fallback() : fallback) ||
           (compactFallback && find(compactFallback)) ||
           undefined
     target?.focus({ preventScroll: true })

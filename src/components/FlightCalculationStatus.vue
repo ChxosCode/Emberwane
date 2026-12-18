@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick } from 'vue'
+import { computed, nextTick, watch } from 'vue'
+import { useCalculationNotice } from '../observer/calculationNotice'
 import { modelLabels } from '../observer/plot'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import { thermalLabel, type Numerical } from '../observer/useSolutions'
 
-const { inspection: ui, editing } = defineProps<{
+const {
+  inspection: ui,
+  editing,
+  draft,
+} = defineProps<{
   inspection: FlightInspection
   editing: boolean
+  draft: boolean
 }>()
 const models: Numerical[] = ['thermal', 'classical', 'experiment']
 const outcomes = computed(() =>
@@ -43,6 +49,66 @@ function feedback(model: Numerical) {
   )
 }
 
+// Flight, Experiment and Breakup may show the same result in several places.
+// Announce only changes to the calculation, never a panel switch or clock tick.
+const { notice, announce, clear } = useCalculationNotice()
+watch(
+  () => ({
+    entry: ui.selected,
+    pending: ui.pending,
+    errors: ui.errors,
+    model: ui.calculationModel,
+    phase: ui.calculationPhase,
+    thermal: ui.appliedThermal,
+    revert: ui.canRevertThermal,
+    trial: ui.trial,
+    draft,
+  }),
+  (next, before) => {
+    const { model, phase, pending, errors, thermal } = next
+    const failed = models.find((m) => errors[m] && errors[m] !== before.errors[m])
+    if (failed) {
+      const previous = failed === 'thermal' && next.revert ? ' ' + detail.value : ''
+      const action = ui.atSolverLimit(failed)
+        ? ''
+        : failed === 'experiment'
+          ? ' Retry or restore previous settings in Experiment.'
+          : ' Retry ' + modelLabels[failed] + '.'
+      return announce(feedback(failed) + previous + action, 'now')
+    }
+    if (next.entry !== before.entry || (before.trial && !next.trial)) return clear()
+    if (
+      model &&
+      (phase !== before.phase || model !== before.model) &&
+      (phase === 'working' || phase === 'slow' || phase === 'stalled')
+    ) {
+      const previous = model === 'thermal' && next.revert ? ' ' + detail.value : ''
+      const action = phase === 'stalled' ? ' Retry calculation available.' : ''
+      return announce(feedback(model) + previous + action, 'now')
+    }
+    // A draft can outlive an earlier calculation. Its result does not
+    // describe the value being typed, even after a successful reply.
+    if (next.draft || pending.includes('experiment')) return clear()
+    if (before.pending.includes('experiment') && ui.trialStatus === 'ready')
+      return announce('Experiment results available.', 'settled')
+    // Compare models also load in the background. Skip quick initial results
+    // for other models, but always follow an announced wait with its outcome.
+    const waited = ['working', 'slow', 'stalled'].includes(before.phase)
+    const thermalUpdated =
+      thermal !== before.thermal && (before.thermal || ui.current === 'thermal' || waited)
+    if (thermal && !next.revert && (before.revert || thermalUpdated))
+      return announce('Thermal results available. ' + thermalLabel(thermal), 'settled')
+    if (
+      before.pending.includes('classical') &&
+      !pending.includes('classical') &&
+      !errors.classical &&
+      (ui.current === 'classical' || waited)
+    )
+      return announce('Classical results available.', 'settled')
+    if (pending.length || before.pending.includes('experiment') || before.errors.experiment) clear()
+  },
+)
+
 // After a retry, the button may disappear immediately. Return keyboard users
 // to the same workspace, unless they have already moved elsewhere.
 async function act(event: MouseEvent, action: () => void) {
@@ -63,9 +129,12 @@ async function act(event: MouseEvent, action: () => void) {
 </script>
 
 <template>
+  <span class="ui-sr-only" aria-live="polite" aria-atomic="true" data-testid="flight-notice">{{
+    notice
+  }}</span>
   <section v-if="outcomes.length" class="calculation-panel" aria-label="Flight calculations">
     <div class="outcome" v-for="model in outcomes" :key="model">
-      <div role="status">
+      <div>
         <span :class="{ failure: ui.errors[model] }">{{ feedback(model) }}</span>
         <span v-if="model === 'thermal' && ui.canRevertThermal">{{ detail }}</span>
       </div>

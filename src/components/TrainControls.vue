@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { quantity, type ControlUnit } from '../observer/controlSemantics'
 import { significant } from '../observer/measurements'
 import ValidatedNumber from './ValidatedNumber.vue'
 import { compactRetentionHint, retentionHint, useFeedback } from '../observer/workProtection'
@@ -22,7 +23,7 @@ const nodes = [2, 1, 0] as const
 const components = { eastMS: 'East', northMS: 'North' }
 const symbols = { sodium: 'Na', magnesium: 'Mg', iron: 'Fe', other: 'Other' }
 type Scalar = Exclude<keyof TrainSettings, 'wind'>
-type Slider = [Scalar, string, number, number, number, string]
+type Slider = [Scalar, string, number, number, number, ControlUnit]
 const fields: Record<Exclude<typeof ui.trainTab, 'measure'>, Slider[]> = {
   formation: [
     ['centerKm', 'Center', 75, 105, 0.5, ' km'],
@@ -150,6 +151,7 @@ function angle(v: WindVector) {
             v-for="(direction, key) in components"
             :key="key + windVersion"
             embedded
+            spoken-unit="meters per second"
             integer
             :min="-100"
             :max="100"
@@ -191,7 +193,7 @@ function angle(v: WindVector) {
         :step="step"
         :value="s[key]"
         :aria-label="title"
-        :aria-valuetext="s[key] + unit"
+        :aria-valuetext="quantity(s[key], unit)"
         :style="{ '--level': (100 * (s[key] - min)) / (max - min) + '%' }"
         @input="change(key, $event)"
       />

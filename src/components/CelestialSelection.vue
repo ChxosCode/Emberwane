@@ -289,7 +289,7 @@ const firstReading = computed(() => {
           type="button"
           class="ui-button"
           :disabled="!target.canFrame"
-          :aria-label="'Frame ' + target.name"
+          :aria-label="'Frame constellation ' + target.name"
           @click="nav.frame(target.id)"
         >
           <Scan :size="16" aria-hidden="true" /> Frame constellation

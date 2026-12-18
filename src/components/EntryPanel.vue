@@ -584,7 +584,8 @@ function inspectNearest(event: MouseEvent) {
               class="ui-field"
               :value="minimumMg"
               @change="minimumChanged"
-              aria-label="Minimum entry mass"
+              aria-label="Min. mass"
+              aria-description="Minimum entry mass in milligrams."
             >
               <option v-for="mg in shower.massThresholds" :key="mg" :value="mg">{{ mg }} mg</option>
             </select>

@@ -94,7 +94,7 @@ test.describe('Offscreen fireball', () => {
         expect(await average(page, lit)).toBeGreaterThan((await average(page, dark)) + 8)
         await run('Physical', 'Enhanced')
         expect(lit.equals(await sky(page))).toBe(true)
-        await run('Enhanced', 'Copy appearance', 'Appearance B', 'Inspect')
+        await run('Enhanced', 'To B · Copy appearance', 'Appearance B', 'Inspect')
         await label(page, 'Illumination gain').selectOption('1000')
         expect(await average(page, await sky(page))).toBeGreaterThan(
           (await average(page, lit)) + 15,
@@ -112,7 +112,9 @@ test.describe('Offscreen fireball', () => {
         await expect(time).toHaveValue(peak)
         await run('Next entry')
         await expect(button(page, 'Off')).toHaveAttribute('aria-pressed', 'true')
-        await expect(button(page, 'Pin probe')).toHaveAttribute('aria-pressed', 'false')
+        await expect(button(page, 'Pin probe')).toHaveAccessibleDescription(
+          'Probe follows the view center',
+        )
         await run('Back to observation')
         await expect(label(page, 'Sky model')).toHaveValue('thermal')
         await expect(label(page, 'Field of view')).toHaveValue('72')
@@ -145,11 +147,17 @@ test.describe('Atmospheric controls on touch', () => {
     await expect(normal).toHaveText('1.8 µlx')
     await page.getByText('Atmospheric assumptions', { exact: true }).tap()
     await label(page, 'V offset').press('End')
+    await expect(label(page, 'V offset')).toHaveAttribute('aria-valuetext', 'positive 2 magnitudes')
     await expect(normal).toHaveText('0.2853 µlx')
     const skyLight = page.getByTestId('flash-added')
     const original = await skyLight.innerText()
     await label(page, 'Aerosol fraction').press('Home')
     await expect(skyLight).not.toHaveText(original)
+    const aerosol = label(page, 'Aerosol fraction')
+    await aerosol.press('ArrowRight')
+    await expect(aerosol).toHaveValue('0.001')
+    await expect(aerosol).toHaveAttribute('aria-valuetext', '0.1 percent')
+    await expect(button(page, 'Unpin')).toHaveAccessibleDescription('Probe pinned')
     await run('Reset atmosphere')
     await expect(normal).toHaveText('1.8 µlx')
     await run('Close panel')
@@ -158,7 +166,7 @@ test.describe('Atmospheric controls on touch', () => {
       await expect(label(page, 'Graph quantity')).toHaveValue(metric)
     }
     await openTool(page, 'Illumination')
-    await run('Pin probe', 'Back to observation')
+    await run('Unpin', 'Back to observation')
     await expect(label(page, 'Sky model')).toHaveValue('empirical')
   })
 })

@@ -11,10 +11,10 @@ async function open(p: Page, structure = 'intact', mobile = false) {
   await button(p, 'Observation settings').click()
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
   await p.getByLabel('Show Geminid flights').check()
-  await expect(p.getByRole('combobox', { name: 'Sky fragmentation' })).toHaveCount(0)
+  await expect(p.getByRole('combobox', { name: 'Breakup' })).toHaveCount(0)
   await choose(p, 'Sky model', 'thermal')
-  await expect(p.getByRole('combobox', { name: 'Sky fragmentation' })).toHaveValue('intact')
-  await choose(p, 'Sky fragmentation', structure)
+  await expect(p.getByRole('combobox', { name: 'Breakup' })).toHaveValue('intact')
+  await choose(p, 'Breakup', structure)
   await button(p, 'Restart observation').click()
   if (mobile) await button(p, 'Geminids activity').tap()
 }
@@ -41,7 +41,7 @@ test('a timed split conserves energy and an exclusive transfer belongs to the da
   await expect(page.locator('[data-release=split]')).toHaveCount(1)
   await click('Seek Breakup 1')
   await expect(button(page, 'Experiment')).toContainText('2,913 W')
-  const component = page.getByRole('combobox', { name: 'Flight component' })
+  const component = page.getByRole('combobox', { name: 'Inspect flight component' })
   await component.selectOption({ index: 1 })
   await expect(button(page, 'Experiment')).toHaveAccessibleDescription(
     /Modified trial.*Original body.*[Pp]ower at cursor/,
@@ -61,7 +61,7 @@ test('a timed split conserves energy and an exclusive transfer belongs to the da
   await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
   await click('Close panel')
   await click('Back to observation')
-  await expect(page.getByRole('combobox', { name: 'Sky fragmentation' })).toHaveValue('intact')
+  await expect(page.getByRole('combobox', { name: 'Breakup' })).toHaveValue('intact')
 })
 test('resetting breakup keeps edited physical inputs until the whole experiment is reset', async ({
   page,
@@ -94,7 +94,7 @@ test('whole sky, timeline and replay share the original ID and reaction to press
 }) => {
   const click = (name: string) => button(page, name).click()
   await open(page, 'split')
-  await choose(page, 'Minimum entry mass', '100')
+  await choose(page, 'Min. mass', '100')
   await click('Enhanced')
   await click('All sky')
   await expect(page.getByTestId('sightings')).toBeVisible({ timeout: 13000 })
@@ -120,7 +120,7 @@ test('whole sky, timeline and replay share the original ID and reaction to press
   await click('Breakup')
   await expect(button(page, 'Seek Breakup 1')).toContainText('96.589 mg')
   await click('Back to observation')
-  await choose(page, 'Sky fragmentation', 'intact')
+  await choose(page, 'Breakup', 'intact')
   await click('Local entries')
   await click('Inspect flight')
   await expect(timestamp(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
@@ -146,7 +146,7 @@ test('dust and erosion histories, grain diagnostics, rapid changes, and unreacha
   await expect(page.locator('[data-release=erosion]')).toHaveCount(5)
   await choose(page, 'Camera target', 'centroid')
   await click('Follow target')
-  const component = page.getByRole('combobox', { name: 'Flight component' })
+  const component = page.getByRole('combobox', { name: 'Inspect flight component' })
   await component.selectOption({ label: 'Grain group 1 · +0.915 s' })
   await expect(page.getByText(/equivalent pieces/)).toBeVisible()
   await choose(page, 'Graph quantity', 'separation')
@@ -170,7 +170,13 @@ test.describe('Mobile fragmentation', () => {
     await openTool(page, 'Edit experiment')
     await tap('Breakup')
     await choose(page, 'Breakup mechanism', 'split')
+    await expect(page.getByLabel('Threshold (kPa)', { exact: true })).toHaveAccessibleDescription(
+      'kilopascals',
+    )
     await choose(page, 'Breakup trigger', 'mass')
+    await expect(page.getByLabel('Threshold (%)', { exact: true })).toHaveAccessibleDescription(
+      'percent',
+    )
     await tap('Inspect trial emission peak')
     await tap('Seek Breakup 1')
     await expect(button(page, 'Seek Breakup 1')).toContainText('55.367 mg')
@@ -179,6 +185,6 @@ test.describe('Mobile fragmentation', () => {
     await expect(button(page, 'Loop')).toHaveAttribute('aria-pressed', 'true')
     await tap('Close more actions')
     await tap('Back to observation')
-    await expect(page.getByRole('combobox', { name: 'Sky fragmentation' })).toHaveValue('intact')
+    await expect(page.getByRole('combobox', { name: 'Breakup' })).toHaveValue('intact')
   })
 })

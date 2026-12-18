@@ -4,6 +4,7 @@ import { useInspectorLayout } from '../observer/useInspectorLayout'
 import { useShortcutTitle } from '../observer/shortcuts'
 import PanelClose from './PanelClose.vue'
 import { decimal } from '../observer/measurements'
+import { useCalculationNotice } from '../observer/calculationNotice'
 import { computed, useTemplateRef, watch } from 'vue'
 import { Eye, LocateFixed, Star, Minus, Plus } from '@lucide/vue'
 import type { View } from '../observer/view'
@@ -31,6 +32,17 @@ const props = defineProps<{
 }>()
 const ui = props.inspection,
   s = props.study
+const { notice, announce, clear } = useCalculationNotice()
+watch(
+  () => [s.slot, s.requested, s.updating, s.failed, s.history],
+  () => {
+    if (s.failed) announce(s.notice + '. Retry recovery.', 'now')
+    else if (s.updating) announce(s.notice, 'settled')
+    else if (s.history)
+      announce('Recovery readings updated for observer ' + s.slot + '.', 'settled')
+    else clear()
+  },
+)
 const emit = defineEmits<{
   seek: [utcMs: number, play?: boolean]
   switch: [slot: RecoverySlot]
@@ -48,6 +60,7 @@ const open = computed({
     s.panelOpen = value
   },
 })
+const observerLauncher = computed(() => 'Observer ' + s.slot + ' settings')
 const context = computed(() => ui.panel === 'conditions')
 const { compact, short, rail, editing, layout, size, resize, deckHeight } = useInspectorLayout(
   ui,
@@ -60,7 +73,7 @@ const { compact, short, rail, editing, layout, size, resize, deckHeight } = useI
 usePanelFocus(
   panel,
   () => (context.value ? 'conditions' : open.value ? 'observer' : null),
-  'Observer settings',
+  () => observerLauncher.value,
 )
 const target = computed(() => s.readings?.target)
 const diagnostic = computed(() => s.settings.mode === 'diagnostic')
@@ -99,7 +112,10 @@ watch(
 )
 </script>
 <template>
-  <div v-if="s.notice" class="recovery-update ui-panel" :role="s.failed ? 'alert' : 'status'">
+  <span class="ui-sr-only" aria-live="polite" aria-atomic="true" data-testid="recovery-notice">{{
+    notice
+  }}</span>
+  <div v-if="s.notice" class="recovery-update ui-panel">
     {{ s.notice }}
     <button v-if="s.failed" class="ui-button" @click="s.retry">Retry recovery</button>
   </div>
@@ -153,7 +169,7 @@ watch(
       <button
         v-if="!open && !context"
         class="reveal ui-panel"
-        aria-label="Observer settings"
+        :aria-label="observerLauncher"
         @click="open = true"
       >
         <Eye />Observer {{ s.slot }}

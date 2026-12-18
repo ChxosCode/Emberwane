@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
+import { quantity, unitName } from '../observer/controlSemantics'
+import { shouldCommitDraft } from '../observer/draftValidation'
 
 const props = defineProps<{
   name: string
@@ -15,6 +17,7 @@ const props = defineProps<{
   integer?: boolean
   exact?: boolean
   unit?: string
+  spokenUnit?: string
 }>()
 const emit = defineEmits<{
   commit: [value: number]
@@ -25,6 +28,7 @@ const id = useId()
 const field = useTemplateRef('field')
 const draft = ref<string | null>(null)
 const invalid = ref(false)
+const notice = ref('')
 watch(invalid, (value) => emit('invalidChange', value))
 const format = (n: number) => String(props.integer || props.exact ? n : Number(n.toPrecision(7)))
 const text = computed(() => draft.value ?? format(props.value))
@@ -35,15 +39,33 @@ const range = computed(() =>
     ? `${limit(props.min)}–${limit(props.max)}`
     : `${props.integer ? 'a whole number' : 'a value'} from ${props.min} to ${props.max}`,
 )
+const units = computed(() => props.spokenUnit ?? unitName(props.unit ?? ''))
+const description = computed(() => {
+  const ids = []
+  if (invalid.value) ids.push(id + '-error')
+  else if (units.value) ids.push(id + '-unit')
+  if (props.hint) ids.push(id + '-hint')
+  return ids.join(' ') || undefined
+})
+const appliedText = computed(() => format(props.applied ?? props.value))
+const errorText = computed(() => {
+  const suffix = units.value ? ' ' + units.value : ''
+  const kind = props.integer ? 'a whole number' : 'a value'
+  const limits = quantity(props.min, '') + ' to ' + quantity(props.max, '')
+  const applied = quantity(Number(appliedText.value), '')
+  return `Enter ${kind} from ${limits}${suffix}. Last applied ${applied}${suffix}.`
+})
 
 function edit(e: Event) {
   const input = e.target as HTMLInputElement
+  notice.value = ''
   draft.value = input.value
   invalid.value = !input.validity.valid
   emit('draft', true)
 }
 
 function cancel() {
+  notice.value = ''
   draft.value = null
   invalid.value = false
   emit('draft', false)
@@ -66,18 +88,24 @@ function restoreValue() {
   void nextTick(() => field.value?.querySelector('input')?.focus())
 }
 
-function commit() {
-  if (draft.value === null || invalid.value) return
+function commit(event: Event) {
+  if (draft.value === null || !shouldCommitDraft(event)) return
+  if (invalid.value) {
+    // Keep typing quiet. Repeated Enter, blur and submit share this same
+    // message until the user edits or restores the draft.
+    notice.value = props.name + '. ' + errorText.value
+    return
+  }
   const value = Number(draft.value)
   if (value !== props.value) emit('commit', value)
   cancel()
 }
 
-function blur(event: FocusEvent) {
-  if (event.relatedTarget instanceof Element && event.relatedTarget.closest('[data-resize-editor]'))
-    return
-  if (document.querySelector('dialog[data-interruption][open]')) return
-  commit()
+function enter(event: KeyboardEvent) {
+  if (event.isComposing) return
+  event.preventDefault()
+  event.stopPropagation()
+  commit(event)
 }
 
 // Reveal the inline explanation once, without scrolling on each keystroke.
@@ -97,6 +125,7 @@ watch(() => props.value, cancel)
 watch(
   () => [props.min, props.max],
   () => {
+    notice.value = ''
     const input = field.value?.querySelector('input')
     if (input && draft.value !== null) invalid.value = !input.validity.valid
   },
@@ -120,20 +149,22 @@ watch(
         :step="integer ? 1 : 'any'"
         :aria-label="name"
         :aria-invalid="invalid"
-        :aria-describedby="invalid ? id + '-error' : hint ? id + '-hint' : undefined"
+        :aria-describedby="description"
         :value="text"
         @input="edit"
-        @blur="blur"
-        @keydown.enter.stop.prevent="commit"
+        @blur="commit"
+        @invalid="commit"
+        @keydown.enter="enter"
         @keydown.esc="revert"
       />
       <small v-if="embedded && unit" aria-hidden="true">{{ unit }}</small>
     </div>
     <div v-if="invalid" class="correction">
-      <span :id="id + '-error'" role="alert">
-        Enter {{ range }}{{ unit ? ' ' + unit : '' }}. Last applied {{ format(applied ?? value)
+      <span class="validation-error">
+        Enter {{ range }}{{ unit ? ' ' + unit : '' }}. Last applied {{ appliedText
         }}{{ unit ? ' ' + unit : '' }}.
       </span>
+      <span :id="id + '-error'" hidden>{{ errorText }}</span>
       <button
         type="button"
         class="ui-button"
@@ -143,7 +174,9 @@ watch(
         Restore value
       </button>
     </div>
-    <small v-else-if="hint" :id="id + '-hint'">{{ hint }}</small>
+    <span v-if="units" :id="id + '-unit'" hidden>{{ units }}</span>
+    <small v-if="hint" :hidden="invalid" :id="id + '-hint'">{{ hint }}</small>
+    <span class="ui-sr-only" aria-live="polite" aria-atomic="true">{{ notice }}</span>
   </div>
 </template>
 

@@ -34,3 +34,20 @@ export function stepLabel(ms: number) {
   if (ms === 60_000) return '1 min'
   return ms < 1000 ? ms + ' ms' : ms / 1000 + ' s'
 }
+
+function secondsText(seconds: number) {
+  return seconds + (seconds === 1 ? ' second' : ' seconds')
+}
+
+export function stepDuration(ms: number) {
+  return ms < 1000 ? ms + (ms === 1 ? ' millisecond' : ' milliseconds') : secondsText(ms / 1000)
+}
+
+/** The compact clock rounds long intervals. Keep each cursor step distinct
+ * and preserve the direction of offsets during the incoming flight. */
+export function timeFromFlightEnd(ms: number) {
+  if (!Number.isFinite(ms)) return 'Time unavailable'
+  const seconds = Math.round(Math.abs(ms)) / 1000
+  if (seconds === 0) return 'At flight end'
+  return secondsText(seconds) + (ms < 0 ? ' before flight end' : ' after flight end')
+}

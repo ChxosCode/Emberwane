@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { quantity } from '../observer/controlSemantics'
 import { enhancementDetail } from '../observer/measurements'
 import { useFeedback, useProtection } from '../observer/workProtection'
 
@@ -262,7 +263,7 @@ function resetWithFeedback() {
       step="0.1"
       :value="view.fov"
       :style="fill(view.fov, minInspectionFov, maxFov)"
-      :aria-valuetext="fovLabel"
+      :aria-valuetext="quantity(Number(view.fov.toFixed(1)), '°')"
       @input="adjustField(control($event))"
     />
     <div
@@ -300,6 +301,7 @@ function resetWithFeedback() {
         <input
           type="range"
           aria-label="Shutter duration"
+          :aria-valuetext="quantity(exposure.shutterMs, 'ms')"
           min="0"
           max="180"
           step=".1"
@@ -342,7 +344,9 @@ function resetWithFeedback() {
         >Light share
         <input
           type="range"
-          aria-label="Wake contribution"
+          aria-label="Light share"
+          aria-description="Contribution of the immediate wake"
+          :aria-valuetext="quantity(Math.round(exposure.wake * 100), '%')"
           min="0"
           max="60"
           :disabled="instantaneous"
@@ -357,6 +361,7 @@ function resetWithFeedback() {
         <input
           type="range"
           aria-label="Wake decay"
+          :aria-valuetext="quantity(exposure.wake ? exposure.decayMs : null, 'ms')"
           min="5"
           max="100"
           :disabled="!exposure.wake"
@@ -398,7 +403,9 @@ function resetWithFeedback() {
             :step="field.step"
             :aria-label="field.label"
             :aria-describedby="field.key === 'glare' ? 'train-glare-note' : undefined"
-            :aria-valuetext="field.unit === '%' ? percent(lens[field.key]) : undefined"
+            :aria-valuetext="
+              quantity(Number((lens[field.key] * field.scale).toFixed(2)), field.unit)
+            "
             :value="lens[field.key] * field.scale"
             :style="fill(lens[field.key] * field.scale, field.min, field.max)"
             @input="ui.editAppearance({ [field.key]: control($event) / field.scale })"
@@ -467,7 +474,7 @@ function resetWithFeedback() {
           </option>
         </select>
         <button
-          aria-label="Mark components"
+          aria-label="Mark groups"
           :aria-pressed="ui.showComponents && ui.paths"
           @click="toggleMarkers"
         >
@@ -570,7 +577,7 @@ function resetWithFeedback() {
         <RotateCcw :size="13" />Reset
       </button>
       <button
-        aria-label="Copy appearance"
+        :aria-label="'To ' + other + ' · Copy appearance'"
         :aria-description="'From ' + ui.appearanceSlot + ' to ' + other"
         :title="'Copy settings to ' + other"
         @click="copy"

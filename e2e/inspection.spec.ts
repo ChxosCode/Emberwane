@@ -89,7 +89,7 @@ test('inspection step sizes, compare and camera shortcuts stay contextual', asyn
     await expect.poll(async () => Number(await time.inputValue())).toBeCloseTo(initial + delta, 2)
   }
   await page.getByLabel('Step size').selectOption('1')
-  await button(page, 'Back 1 milliseconds').click()
+  await button(page, 'Back 1 millisecond').click()
   expect(Number(await time.inputValue())).toBeCloseTo(initial - 90, 2)
   await button(page, 'Follow').click()
   await page.keyboard.press('r')

@@ -21,10 +21,14 @@ test('a fixed field draw stays paired with its own probability at every width', 
   await expect(chance).toHaveText('100.00%')
   await expect(outcome).toHaveText('Seen')
   await click(p, 'Observing conditions')
-  const azimuth = p.getByLabel('Observer azimuth')
+  const azimuth = p.getByLabel('Field azimuth')
   await expect(azimuth).toHaveValue('180')
   await azimuth.press('Home')
   await expect(azimuth).toHaveValue('0')
+  await expect(azimuth).toHaveAttribute(
+    'aria-valuetext',
+    /^North, 0 degrees azimuth, .* degrees altitude/,
+  )
   await click(p, 'Overview', 'Observation')
   await expect(p.getByTestId('detect')).toHaveText('100.00%')
   await expect(chance).toHaveText('1.81%')

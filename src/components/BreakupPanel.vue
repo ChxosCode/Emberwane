@@ -3,6 +3,7 @@ import { draftHint, retentionHint, useFeedback, useProtection } from '../observe
 
 import ValidatedNumber from './ValidatedNumber.vue'
 import { significant, standalone } from '../observer/measurements'
+import { unitName } from '../observer/controlSemantics'
 import { computed, ref } from 'vue'
 import { ChevronRight, Repeat, RotateCcw, SlidersHorizontal, GitFork } from '@lucide/vue'
 import type { FlightInspection } from '../observer/useFlightInspection'
@@ -18,7 +19,9 @@ const { inspection: ui } = defineProps<{ inspection: FlightInspection }>()
 const emit = defineEmits<{ seek: [time: number]; center: []; replay: [] }>()
 const system = computed(() => ui.active?.system)
 const editing = ref(!system.value)
+const drafts = ref(new Set<string>())
 defineExpose({
+  hasDraft: computed(() => drafts.value.size > 0),
   showHistory() {
     editing.value = false
   },
@@ -27,7 +30,6 @@ const settings = computed(() => ui.breakup)
 const modes: FragmentMode[] = ['split', 'dust', 'erosion', 'combined']
 const { resetExperiment } = useProtection()
 const { feedback, notify } = useFeedback()
-const drafts = ref(new Set<string>())
 const version = ref(0)
 function clearDrafts() {
   drafts.value.clear()
@@ -81,6 +83,7 @@ function setTrigger(e: Event) {
 interface Field {
   key: Exclude<keyof FragmentSettings, 'mode' | 'trigger'>
   name: string
+  unit?: string
   min: number
   max: number
   percent?: boolean
@@ -91,10 +94,11 @@ const fields = computed<Field[]>(() => {
   if (!f) return []
   const trigger = triggerLabels[f.trigger]
   const list: Field[] = [
-    { key: 'threshold', name: 'Threshold (' + trigger.unit + ')', min: 0, max: trigger.max },
+    { key: 'threshold', name: 'Threshold', unit: trigger.unit, min: 0, max: trigger.max },
     {
       key: 'fraction',
-      name: f.mode === 'erosion' ? 'Erosion cap (%)' : 'Released mass (%)',
+      name: f.mode === 'erosion' ? 'Erosion cap' : 'Released mass',
+      unit: '%',
       min: 0.01,
       max: 100,
       percent: true,
@@ -105,20 +109,21 @@ const fields = computed<Field[]>(() => {
   if (f.mode === 'combined')
     list.push({
       key: 'dustFraction',
-      name: 'Reserved for erosion (%)',
+      name: 'Reserved for erosion',
+      unit: '%',
       min: 0,
       max: 100,
       percent: true,
     })
   if (f.mode === 'erosion' || f.mode === 'combined')
     list.push(
-      { key: 'erosion', name: 'Erosion (kg/MJ)', min: 0, max: 100 },
+      { key: 'erosion', name: 'Erosion', unit: 'kg/MJ', min: 0, max: 100 },
       { key: 'batches', name: 'Release batches', min: 1, max: 8, step: 1 },
     )
   if (f.mode !== 'split')
     list.push(
-      { key: 'minDiameterUm', name: 'Smallest grain (µm)', min: 1, max: f.maxDiameterUm },
-      { key: 'maxDiameterUm', name: 'Largest grain (µm)', min: f.minDiameterUm, max: 1000 },
+      { key: 'minDiameterUm', name: 'Smallest grain', unit: 'µm', min: 1, max: f.maxDiameterUm },
+      { key: 'maxDiameterUm', name: 'Largest grain', unit: 'µm', min: f.minDiameterUm, max: 1000 },
       { key: 'index', name: 'Grain mass index', min: 0.1, max: 4 },
       { key: 'bins', name: 'Mass bins', min: 1, max: 16, step: 1 },
     )
@@ -213,7 +218,8 @@ function showHistoryTab() {
           :key="field.key + version + (field.key === 'threshold' ? settings.trigger : '')"
           class="setting"
           inline
-          :name="field.name"
+          :name="field.unit ? field.name + ' (' + field.unit + ')' : field.name"
+          :spoken-unit="unitName(field.unit ?? '')"
           :value="display(field)"
           :applied="applied(field)"
           :min="field.min"
@@ -247,8 +253,7 @@ function showHistoryTab() {
         Compare with intact body
       </button>
       <div
-        class="status"
-        role="status"
+        class="status experiment-status"
         :class="{ error: drafts.size || ui.trialStatus === 'failed' }"
       >
         {{ status }}
@@ -259,7 +264,6 @@ function showHistoryTab() {
     </template>
     <p
       v-else-if="ui.current === 'experiment' && !ready"
-      role="status"
       :class="{ error: ui.trialStatus === 'failed' }"
     >
       {{ status }}
@@ -273,7 +277,7 @@ function showHistoryTab() {
       <label class="target"
         >Inspect
         <select
-          aria-label="Flight component"
+          aria-label="Inspect flight component"
           :value="ui.componentId"
           @change="choose(($event.target as HTMLSelectElement).value)"
         >
@@ -371,7 +375,7 @@ function showHistoryTab() {
     <p v-if="feedback" class="action-feedback" role="status">{{ feedback }}</p>
     <template v-if="ui.trial">
       <template v-if="ui.trialStatus === 'failed'">
-        <p v-if="!editing && ui.current !== 'experiment'" class="status error" role="status">
+        <p v-if="!editing && ui.current !== 'experiment'" class="status error experiment-status">
           {{ status }}
         </p>
         <button

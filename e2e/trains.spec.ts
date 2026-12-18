@@ -17,7 +17,7 @@ async function open(page: Page, thermal = true, touch = false) {
   await label(page, 'Show Geminid flights').check()
   if (thermal) {
     await label(page, 'Sky model').selectOption('thermal')
-    await label(page, 'Sky fragmentation').selectOption('erosion')
+    await label(page, 'Breakup').selectOption('erosion')
   }
   await run('Restart observation')
   if (touch) await run('Geminids activity')
@@ -43,6 +43,28 @@ async function frame(page: Page) {
 
 test.describe('Atmospheric replay', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
+  test('both graph windows expose each arrow step after the compact clock starts rounding', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    for (const name of ['Pause', 'Explore', 'Follow a persistent train'])
+      await button(page, name).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+    const time = label(page, 'Time after flight')
+    const age = page.getByTestId('train-age')
+    await expect(time).toHaveAttribute('aria-valuetext', '60 seconds after flight end')
+    await time.press('ArrowRight')
+    await expect(time).toHaveAttribute('aria-valuetext', '60.1 seconds after flight end')
+    await expect(age).toHaveText('+1:00')
+    await button(page, 'First 30 seconds').click()
+    await button(page, '+10s').click()
+    await time.press('ArrowRight')
+    await expect(time).toHaveAttribute('aria-valuetext', '10.01 seconds after flight end')
+    await expect(age).toHaveText('+0:10')
+    await time.press('ArrowLeft')
+    await expect(time).toHaveAttribute('aria-valuetext', '10 seconds after flight end')
+  })
+
   test('source light is independent of extinction and display gain while received light responds to extinction', async ({
     page,
   }) => {
@@ -135,7 +157,7 @@ test.describe('Atmospheric replay', () => {
     await expect(button(page, 'After flight')).toHaveAttribute('aria-pressed', 'false')
     await run('Back to observation')
     await expect(label(page, 'Field of view')).toHaveValue('72')
-    await expect(label(page, 'Sky fragmentation')).toHaveValue('erosion')
+    await expect(label(page, 'Breakup')).toHaveValue('erosion')
   })
 
   test('supports a Thermal comparison, the short range, acceleration and a fresh entry', async ({
@@ -155,7 +177,9 @@ test.describe('Atmospheric replay', () => {
     await expect(age).toHaveText('+2.010 s')
     await page.keyboard.press('Shift+l')
     await expect(age).toHaveText('+1:02')
-    await expect(button(page, 'First 30 seconds')).toHaveAttribute('aria-pressed', 'false')
+    await expect(button(page, 'First 30 seconds')).toHaveAccessibleDescription(
+      'Showing all 15 minutes after flight end.',
+    )
     await page.keyboard.press('j')
     await expect(age).toHaveText('+0:52')
     await page.keyboard.press('Alt+j')
@@ -190,10 +214,13 @@ test.describe('Train on a phone', () => {
     await expect(page.getByTestId('train-drift')).toHaveText('0 m')
     await run('Wind')
     const wind = label(page, 'East wind at 90 km')
+    await expect(wind).toHaveAccessibleDescription('meters per second')
     await wind.fill('200')
     await wind.press('Tab')
     await expect(wind).toHaveValue('200')
-    await expect(wind).toHaveAccessibleDescription(/-100 to 100.*Last applied 0/)
+    await expect(wind).toHaveAccessibleDescription(
+      /negative 100 to 100 meters per second.*Last applied 0 meters per second/,
+    )
     await wind.press('Escape')
     await expect(wind).toHaveValue('0')
     await wind.fill('100')

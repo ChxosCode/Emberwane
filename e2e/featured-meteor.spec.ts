@@ -136,7 +136,7 @@ test('featured actions follow compatible settings and never attach to a matching
   await page.keyboard.press('Escape')
   await expect(featured(page)).toBeVisible()
   for (const [field, changed, original] of [
-    ['Minimum entry mass', '1000', '0.2'],
+    ['Min. mass', '1000', '0.2'],
     ['Sky model', 'classical', 'empirical'],
   ] as const) {
     const select = page.getByRole('combobox', { name: field })

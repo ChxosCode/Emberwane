@@ -2,6 +2,7 @@
 import { draftHint, retentionHint, useFeedback, useProtection } from '../observer/workProtection'
 
 import { decimal } from '../observer/measurements'
+import { quantity, unitName } from '../observer/controlSemantics'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RotateCcw, Repeat } from '@lucide/vue'
 import type { Entry } from '../simulation/arrivals'
@@ -24,6 +25,7 @@ const original = computed(() => initialExperiment(props.entry, props.inspection.
 const values = computed(() => props.inspection.trial ?? original.value)
 const applied = computed(() => props.inspection.lastSuccessfulTrial ?? original.value)
 const drafts = ref(new Set<keyof Experiment>())
+defineExpose({ hasDraft: computed(() => drafts.value.size > 0) })
 const resetVersion = ref(0)
 const panel = useTemplateRef('panel')
 const scrollStatus = ref(false)
@@ -43,7 +45,7 @@ watch(panel, (root, _, onCleanup) => {
       scrollStatus.value = false
       return
     }
-    const status = root.querySelector('[role="status"]')
+    const status = root.querySelector('.experiment-status')
     const top = handle.getBoundingClientRect().bottom
     const edge = drawer.getBoundingClientRect().bottom
     const start = row.getBoundingClientRect().top
@@ -94,6 +96,11 @@ function level(key: keyof Experiment, lo: number, hi: number) {
   const v = values.value[key]
   return key === 'massMg' ? Math.log(v / lo) / Math.log(hi / lo) : (v - lo) / (hi - lo)
 }
+function sliderText([key, , unit]: (typeof controls)[number]) {
+  const value = values.value[key]
+  const displayed = value === original.value[key] ? Number(value.toPrecision(7)) : value
+  return quantity(displayed, unit)
+}
 function update(key: keyof Experiment, value: number) {
   props.inspection.experiment({ ...values.value, [key]: value })
 }
@@ -113,7 +120,7 @@ function sliding(e: Event, field: (typeof controls)[number]) {
         {{ inspection.experimentReason }}
         <span v-if="inspection.thermalReason">Physical trials and breakup require Thermal.</span>
       </p>
-      <p role="status">{{ feedback }}</p>
+      <p class="experiment-status" role="status">{{ feedback }}</p>
     </template>
     <template v-else>
       <p>Thermal trial · The original sky stays unchanged. {{ retentionHint }}</p>
@@ -121,7 +128,10 @@ function sliding(e: Event, field: (typeof controls)[number]) {
         v-if="inspection.material"
         type="button"
         class="material"
-        aria-label="Show original material"
+        :aria-label="inspection.material.familyName + ' · Show original material'"
+        :aria-description="
+          'Original density ' + decimal(original.densityKgM3, 1) + ' ' + unitName('kg/m³')
+        "
         @click="inspection.panel = 'material'"
       >
         <span>{{ inspection.material.familyName }}</span>
@@ -147,17 +157,23 @@ function sliding(e: Event, field: (typeof controls)[number]) {
           max="1000"
           step="1"
           :aria-label="field[1] + ' slider'"
-          :aria-valuetext="values[field[0]] + ' ' + field[2]"
+          :aria-valuetext="sliderText(field)"
           :value="level(field[0], field[3], field[4]) * 1000"
           :style="{ '--level': level(field[0], field[3], field[4]) * 100 + '%' }"
           @input="sliding($event, field)"
         />
       </div>
-      <button class="material" aria-label="Breakup settings" @click="inspection.panel = 'breakup'">
+      <button
+        class="material"
+        aria-label="Breakup settings"
+        :aria-description="inspection.breakup ? 'Enabled' : 'Intact'"
+        @click="inspection.panel = 'breakup'"
+      >
         Breakup settings <span>{{ inspection.breakup ? 'Enabled' : 'Intact' }}</span>
       </button>
       <p
-        role="status"
+        class="experiment-status"
+        :role="feedback && inspection.trialStatus === 'idle' && !drafts.size ? 'status' : undefined"
         :style="{ position: scrollStatus ? 'static' : undefined }"
         :class="{
           failed: inspection.trialStatus === 'failed',

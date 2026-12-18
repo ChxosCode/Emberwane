@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { nextTick, reactive, useId } from 'vue'
 import type { SetupDraft } from '../observer/setupDraft'
+import { quantity, unitName } from '../observer/controlSemantics'
+import { shouldCommitDraft } from '../observer/draftValidation'
 
 const props = defineProps<{ location: SetupDraft['location'] }>()
 const id = useId()
@@ -8,30 +10,35 @@ const fields = [
   {
     key: 'date',
     label: 'Start date (UTC)',
+    unit: '',
     input: { type: 'date', min: '1900-01-01', max: '2100-12-31' },
     error: 'Choose a date between 1900 and 2100.',
   },
   {
     key: 'time',
     label: 'Start time (UTC)',
+    unit: '',
     input: { type: 'time', step: 1 },
     error: 'Enter a valid UTC time.',
   },
   {
     key: 'latitudeDeg',
     label: 'Latitude (°)',
+    unit: '°',
     input: { type: 'number', min: -90, max: 90, step: 'any' },
     error: 'Latitude must be between −90° and 90°.',
   },
   {
     key: 'longitudeDeg',
     label: 'Longitude (°)',
+    unit: '°',
     input: { type: 'number', min: -180, max: 180, step: 'any' },
     error: 'Longitude must be between −180° and 180°.',
   },
   {
     key: 'elevationM',
     label: 'Elevation (m)',
+    unit: 'm',
     input: { type: 'number', min: -500, max: 10000, step: 'any' },
     error: 'Elevation must be between −500 m and 10,000 m.',
   },
@@ -42,20 +49,37 @@ interface FieldDraft {
   raw: string
   committed: string
   invalid: boolean
+  notice: string
 }
 
 function initial(key: FieldKey): FieldDraft {
   const raw = String(props.location[key])
-  return { raw, committed: raw, invalid: false }
+  return { raw, committed: raw, invalid: false, notice: '' }
 }
 
 const rows = fields.map((field) => reactive({ ...field, ...initial(field.key) }))
 type Row = (typeof rows)[number]
 
-function description({ key, invalid }: Row) {
-  if (invalid) return id + key + '-error'
-  if (key === 'date' || key === 'time') return id + '-utc'
-  return key === 'elevationM' ? undefined : id + '-sign'
+function restoredValue({ unit, committed }: Row) {
+  return unit ? quantity(Number(committed), unit) : committed + ' UTC'
+}
+
+function errorText(field: Row) {
+  const { input, unit } = field
+  const error =
+    input.type === 'number'
+      ? `Enter a value from ${quantity(input.min, '')} to ${quantity(input.max, unit)}.`
+      : field.error
+  return error + ' Last committed ' + restoredValue(field) + '.'
+}
+
+function description({ key, invalid, unit }: Row) {
+  const ids = []
+  if (invalid) ids.push(id + key + '-error')
+  else if (unit) ids.push(id + key + '-unit')
+  if (unit === '°') ids.push(id + '-sign')
+  if (!unit) ids.push(id + '-utc')
+  return ids.join(' ')
 }
 
 // Native date and number inputs can be partial. Keep their raw text in the
@@ -68,9 +92,11 @@ function update({ key, invalid, raw }: Row) {
 function edit(event: Event, field: Row) {
   const input = event.target as HTMLInputElement
   const wasInvalid = field.invalid
+  if (event.type === 'input') field.notice = ''
   field.raw = input.value
   field.invalid = !input.validity.valid
   update(field)
+  if (event.type === 'invalid') commit(event, field)
   if (!wasInvalid && field.invalid) {
     void nextTick(() => {
       if (document.activeElement !== input) return
@@ -81,8 +107,11 @@ function edit(event: Event, field: Row) {
   }
 }
 
-function commit(field: Row) {
-  if (!field.invalid) field.committed = field.raw
+function commit(event: Event, field: Row) {
+  if (!shouldCommitDraft(event)) return
+  if (field.invalid) {
+    field.notice = field.label + '. ' + errorText(field)
+  } else field.committed = field.raw
 }
 
 function keydown(event: KeyboardEvent, field: Row) {
@@ -90,7 +119,7 @@ function keydown(event: KeyboardEvent, field: Row) {
   if (event.key === 'Enter' && field.input.type === 'number') {
     event.preventDefault()
     event.stopPropagation()
-    commit(field)
+    commit(event, field)
   } else if (event.key === 'Escape' && (field.invalid || field.raw !== field.committed)) {
     event.preventDefault()
     event.stopPropagation()
@@ -101,6 +130,7 @@ function keydown(event: KeyboardEvent, field: Row) {
 function restoreValue(field: Row) {
   field.raw = field.committed
   field.invalid = false
+  field.notice = ''
   update(field)
   void nextTick(() => document.getElementById(id + field.key)?.focus())
 }
@@ -133,15 +163,20 @@ defineExpose({ resetDraft })
           :aria-describedby="description(field)"
           @input="edit($event, field)"
           @invalid="edit($event, field)"
-          @blur="commit(field)"
+          @blur="commit($event, field)"
           @keydown="keydown($event, field)"
         />
+        <span v-if="field.unit" :id="id + field.key + '-unit'" hidden>{{
+          unitName(field.unit)
+        }}</span>
+        <span class="ui-sr-only" aria-live="polite" aria-atomic="true">{{ field.notice }}</span>
         <template v-if="field.invalid">
-          <small :id="id + field.key + '-error'" role="alert">{{ field.error }}</small>
+          <small class="validation-error">{{ field.error }}</small>
+          <span :id="id + field.key + '-error'" hidden>{{ errorText(field) }}</span>
           <button
             type="button"
             class="ui-button"
-            :aria-description="'Restore ' + field.label + ' to ' + field.committed"
+            :aria-description="'Restore ' + field.label + ' to ' + restoredValue(field)"
             @click="restoreValue(field)"
           >
             Restore value
@@ -187,7 +222,7 @@ small {
   font-size: var(--size-note);
   line-height: 1.4;
 }
-[role='alert'] {
+.validation-error {
   color: var(--error);
 }
 .field button {

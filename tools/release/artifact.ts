@@ -120,7 +120,8 @@ const modules = [
   'three-core',
   'three-webgl',
   'sky-names',
-  'chartReadings',
+  // Flight and Recovery share calculation announcements and chart data.
+  'calculationNotice',
   'optics',
   'recoveryPlot',
 ]

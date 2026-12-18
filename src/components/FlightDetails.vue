@@ -164,7 +164,10 @@ function toggle(option: 'shell' | 'camo') {
         <Crosshair :size="15" />View flight
       </button>
     </template>
-    <p v-else-if="!active" role="status">
+    <p
+      v-else-if="!active"
+      :role="inspection.activeError || inspection.pending.length ? undefined : 'status'"
+    >
       {{
         inspection.current === 'empirical' && inspection.empiricalDark
           ? 'This entry misses the luminous layer.'

@@ -31,6 +31,10 @@ test('numeric Enter edits only one field and Escape reverts to its last committe
   const settings = p.getByRole('dialog', { name: 'Observation settings' })
   const preview = settings.getByRole('region', { name: 'Observation preview' })
   const latitude = field(p, 'Latitude (°)')
+  await expect(latitude).toHaveAccessibleDescription(
+    /degrees.*Use negative coordinates for south and west/,
+  )
+  await expect(field(p, 'Elevation (m)')).toHaveAccessibleDescription('meters')
   await latitude.fill('42.75')
   await latitude.press('Enter')
   await expect(settings).toBeVisible()
@@ -39,9 +43,9 @@ test('numeric Enter edits only one field and Escape reverts to its last committe
   await latitude.press('Escape')
   await expect(latitude).toHaveValue('42.75')
   for (const [name, value, range] of [
-    ['Latitude (°)', '-91', /90°/],
-    ['Longitude (°)', '181', /180°/],
-    ['Elevation (m)', '10001', /10,000/],
+    ['Latitude (°)', '-91', /negative 90 to 90 degrees/],
+    ['Longitude (°)', '181', /negative 180 to 180 degrees/],
+    ['Elevation (m)', '10001', /negative 500 to 10000 meters/],
   ] as const) {
     const input = field(p, name)
     await input.fill(value)
@@ -62,6 +66,55 @@ test('numeric Enter edits only one field and Escape reverts to its last committe
   await expect(settings).toBeHidden()
 })
 
+test('an invalid coordinate announces once per draft across Enter, blur and form validation', async ({
+  page: p,
+}) => {
+  const latitude = field(p, 'Latitude (°)')
+  const row = p.locator('.field').filter({ has: latitude })
+  const notice = row.locator('[aria-live="polite"]')
+  const preview = p.getByRole('region', { name: 'Observation preview' })
+  const changes = await notice.evaluateHandle((el) => {
+    const messages: string[] = []
+    const observer = new MutationObserver(() => {
+      if (el.textContent) messages.push(el.textContent)
+    })
+    observer.observe(el, { childList: true, characterData: true, subtree: true })
+    return { messages, observer }
+  })
+  await latitude.fill('91')
+  await expect(row.locator('.validation-error')).toHaveText(
+    'Latitude must be between −90° and 90°.',
+  )
+  await expect(latitude).toHaveAccessibleDescription(
+    /Last committed 41.8781 degrees.*Use negative coordinates/,
+  )
+  await expect(preview.getByRole('status')).toHaveCount(0)
+  await expect(notice).toBeEmpty()
+  await latitude.press('Enter')
+  const message =
+    'Latitude (°). Enter a value from negative 90 to 90 degrees. Last committed 41.8781 degrees.'
+  await expect(notice).toHaveText(message)
+  await latitude.press('Enter')
+  await latitude.press('Tab')
+  await button(p, 'Restart observation').click()
+  await expect(latitude).toBeFocused()
+  expect(await changes.evaluate(({ messages }) => messages)).toEqual([message])
+  await latitude.fill('92')
+  await expect(notice).toBeEmpty()
+  await latitude.blur()
+  await expect(notice).toHaveText(message)
+  expect(
+    await changes.evaluate(({ messages, observer }) => {
+      observer.disconnect()
+      return messages
+    }),
+  ).toEqual([message, message])
+  await button(p, 'Restore value').click()
+  await expect(latitude).toBeFocused()
+  await expect(latitude).toHaveValue('41.8781')
+  await expect(notice).toBeEmpty()
+})
+
 test('an invalid site never discards the observer draft or displays stale sky calculations', async ({
   page: p,
 }) => {
@@ -77,7 +130,9 @@ test('an invalid site never discards the observer draft or displays stale sky ca
   await expect(settings.getByTestId('zenith-sky')).not.toBeVisible()
   await latitude.fill('41.8781')
   await expect(observer).toHaveValue('-3')
-  await expect(observer).toHaveAccessibleDescription(/Last applied 1/)
+  await expect(observer).toHaveAccessibleDescription(
+    /Last applied 1.*Determines which meteors the reference observer reports/,
+  )
   await conditions.click()
   await expect(settings.locator('summary').filter({ hasText: 'Sky conditions' })).toContainText(
     'Check observer seed',
@@ -101,7 +156,9 @@ test('correcting the calendar and time restores preview without resetting the lo
   await elevation.fill('328')
   await date.fill('1899-12-14')
   await date.blur()
-  await expect(date).toHaveAccessibleDescription(/1900.*2100/)
+  await expect(date).toHaveAccessibleDescription(
+    /1900.*2100.*Last committed.*All dates and times are UTC/,
+  )
   await expect(peak).toBeDisabled()
   await expect(preview).not.toContainText('% of peak')
   await date.fill('2026-12-14')
@@ -120,7 +177,9 @@ test('individual local crossings are keyboard accessible and survive switching m
   page: p,
 }) => {
   await field(p, 'Show Geminid flights').uncheck()
-  await field(p, 'Show Geminid entries').check()
+  const entries = field(p, 'Show entry markers')
+  await expect(entries).toHaveAccessibleDescription('Geminid crossings at 120 kilometers altitude.')
+  await entries.check()
   await button(p, 'Restart observation').click()
   const picker = field(p, 'Local entry by UTC')
   const inspect = button(p, 'Inspect chosen entry')
@@ -278,8 +337,14 @@ test.describe('touch observation', () => {
     const submit = button(p, 'Restart observation')
     const seed = field(p, 'Simulation seed')
     await advanced.tap()
+    await expect(field(p, 'Min. mass')).toHaveAccessibleDescription(
+      'Minimum entry mass in milligrams.',
+    )
     await seed.fill('-1')
-    await expect(settings.getByRole('alert')).toBeInViewport({ ratio: 1 })
+    await expect(settings.locator('.validation-error')).toBeInViewport({ ratio: 1 })
+    await expect(seed).toHaveAccessibleDescription(
+      /Last applied 837294.*simulation seed determines which meteors occur/,
+    )
     await advanced.tap()
     await expect(
       settings.locator('summary').filter({ hasText: 'Advanced shower settings' }),
@@ -289,6 +354,7 @@ test.describe('touch observation', () => {
     await expect(seed).toBeFocused()
     await expect(seed).toHaveAttribute('aria-invalid', 'true')
     await p.setViewportSize({ width: 320, height: 568 })
+    await expect.poll(() => settings.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
     await expect(button(p, 'Close observation settings')).toBeInViewport({ ratio: 1 })
     await expect(submit).toBeInViewport({ ratio: 1 })
     await expect(seed).toHaveValue('-1')

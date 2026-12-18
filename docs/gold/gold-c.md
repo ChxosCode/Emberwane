@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.2 engineering complete · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.3.1 engineering verification in progress · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -112,6 +112,18 @@ Use applicable [WCAG 2.2 AA criteria](https://www.w3.org/TR/WCAG22/) as the prop
 
 - [ ] Complete essential flows by keyboard and with VoiceOver. Verify unavailable and covered controls do not trap focus.
 - [ ] Correct invalid inputs and recover from errors using touch alone. Check the software keyboard leaves the field, explanation and remedy reachable.
+
+### C.3.1 Accessible controls and scientific semantics
+
+The C.2 [tester deployment](https://chxoscode.github.io/Emberwane/) is `8669314482` from `49e8c4e`. Pushes to main run checks only. Keep the site and both historical tags unchanged.
+
+- **Quantities.** Give native number fields a stable label and associate their unit and hint with the field. [Control descriptions](../../src/observer/controlSemantics.ts) use plain English for units, signs and exponents. Use the actual displayed quantity for sliders, including logarithmic mass, abundance, percentages, multipliers and requested gaze. Keep seeds, identifiers and counts unitless. Distinguish unavailable values from zero.
+- **Validation.** Show inline errors and set invalid state immediately. Announce one field-specific correction on failed Enter, leaving the field or submitting. Repeated attempts share a message until the draft changes. Reveal the first invalid field on submission. Preserve the applied trial value or last committed observation draft and restore focus after correction.
+- **Time.** Flight uses UTC with milliseconds. [Train and Recovery](../../src/observer/timelineSteps.ts) describe elapsed time before, at or after physical flight end to the nearest millisecond. For example, one Right Arrow at 60 seconds in the full Train window reaches 60.1 seconds. The visual clock still shows +1:00. The on-screen transport and focused graph have separate increments.
+- **Actions.** Name a changing action for its visible destination and describe its current state separately. Train offers First 30 seconds or All 15 minutes. Enhanced, Follow and Loop retain stable names and pressed states. When comparison slots change, copy actions identify the destination and the observer launcher reflects the selected slot.
+- **Calculation feedback.** Preserve visible status and previous-result labels. Announce each outcome from one place per workspace. Allow 250 ms for rapid edits to settle, cancel obsolete notices, and keep failures and recovery actions available. Flight retains its visible-time progress, slow and stalled thresholds. Playback ticks and chart updates stay quiet.
+
+Browser checks assert the accessible name, description, value, focus and changes to live regions. Actual speech and complete VoiceOver journeys remain open for C.3.5. C.3.2 covers keyboard and alternative input, C.3.3 covers nonvisual sky and chart interpretation, and C.3.4 covers contrast and magnification.
 
 ## C.4 Responsive layouts and physical devices
 

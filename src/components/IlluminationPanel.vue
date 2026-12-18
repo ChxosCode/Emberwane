@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { quantity } from '../observer/controlSemantics'
 import { useShortcutTitle } from '../observer/shortcuts'
 import { decimal, magnitude, significant as format, standalone } from '../observer/measurements'
 import { computed, inject } from 'vue'
@@ -235,7 +236,12 @@ const tryFireball = inject(fireballCommand)!
     <template v-if="ui.illuminationTab === 'landscape'">
       <div class="heading">
         <strong>{{ landscapes[landscape.id].name }}</strong>
-        <button class="frame" :aria-pressed="!!ui.landscapeBookmark" @click="frameLandscape">
+        <button
+          class="frame"
+          :data-active="!!ui.landscapeBookmark"
+          :aria-description="ui.landscapeBookmark ? 'Landscape framed' : 'Current camera view'"
+          @click="frameLandscape"
+        >
           <Undo2 v-if="ui.landscapeBookmark" /><Mountain v-else />
           {{ ui.landscapeBookmark ? 'Restore view' : 'Frame landscape' }}
         </button>
@@ -330,7 +336,8 @@ const tryFireball = inject(fireballCommand)!
         </button>
         <button
           :aria-pressed="view.fov === 72"
-          aria-label="Wide field of view"
+          aria-label="Wide 72°"
+          aria-description="Set the field of view to 72 degrees"
           @click="view.fov = 72"
         >
           Wide 72°
@@ -343,13 +350,22 @@ const tryFireball = inject(fireballCommand)!
       <div class="reading" v-if="sky">
         <strong class="ui-number" data-testid="flash-increase">+{{ format(sky.percent) }}%</strong>
         <span>sky luminance</span>
-        <button aria-label="Pin probe" :aria-pressed="!!ui.flashProbe" @click="pin">
+        <button
+          :data-active="!!ui.flashProbe"
+          :aria-description="ui.flashProbe ? 'Probe pinned' : 'Probe follows the view center'"
+          @click="pin"
+        >
           <PinOff v-if="ui.flashProbe" /><Pin v-else />{{ ui.flashProbe ? 'Unpin' : 'Pin probe' }}
         </button>
       </div>
       <div class="buttons" v-else>
         <p>Terrain blocks this direction. Aim higher to measure sky light.</p>
-        <button v-if="ui.flashProbe" aria-label="Pin probe" aria-pressed="true" @click="pin">
+        <button
+          v-if="ui.flashProbe"
+          data-active="true"
+          aria-description="Probe pinned"
+          @click="pin"
+        >
           Unpin
         </button>
       </div>
@@ -419,6 +435,9 @@ const tryFireball = inject(fireballCommand)!
             :step="step"
             :value="settings[key]"
             :aria-label="name"
+            :aria-valuetext="
+              quantity(Number((scale * settings[key]).toFixed(3)), unit, key === 'visualOffsetMag')
+            "
             :style="{ '--level': (100 * (settings[key] - min)) / (max - min) + '%' }"
             @input="set(key, $event)"
           />

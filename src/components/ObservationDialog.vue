@@ -321,7 +321,8 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
           <input
             v-model="draft.options.entries"
             type="checkbox"
-            :aria-label="'Show ' + shower.singular + ' entries'"
+            aria-label="Show entry markers"
+            :aria-description="shower.singular + ' crossings at 120 kilometers altitude.'"
           />
           <span>Show entry markers<small>Diagnostic crossings at 120 km altitude.</small></span>
         </label>
@@ -356,7 +357,8 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
               <label
                 >Min. mass<select
                   class="ui-field"
-                  aria-label="Minimum entry mass"
+                  aria-label="Min. mass"
+                  aria-description="Minimum entry mass in milligrams."
                   v-model.number="draft.current.minimumMg"
                 >
                   <option v-for="mg in shower.massThresholds" :key="mg" :value="mg">

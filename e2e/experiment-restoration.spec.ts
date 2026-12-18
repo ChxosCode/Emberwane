@@ -115,14 +115,17 @@ test('a failed trial restores the latest request and can still revert to the pri
   await editMass(p, '316')
   await expect(button(p, 'Loop experiment')).toBeEnabled()
   await editMass(p, '322')
-  await expect(p.getByText(/Interrupted 322 mg request 1/)).toBeVisible()
+  await expect(p.locator('.experiment-status')).toContainText('Interrupted 322 mg request 1')
+  await expect(p.getByTestId('flight-notice')).toContainText('Interrupted 322 mg request 1')
   await click(p, 'Back to observation', 'Restore last experiment')
-  await expect(p.getByText(/Interrupted 322 mg request 2/)).toBeVisible()
+  await expect(p.locator('.experiment-status')).toContainText('Interrupted 322 mg request 2')
+  await expect(p.getByTestId('flight-notice')).toContainText('Interrupted 322 mg request 2')
   await expect(mass(p)).toHaveValue('322')
   await expect(button(p, 'Loop experiment')).toBeDisabled()
   await expect(restored(p)).toHaveCount(0)
   await click(p, 'Retry')
-  await expect(p.getByText(/Interrupted 322 mg request 3/)).toBeVisible()
+  await expect(p.locator('.experiment-status')).toContainText('Interrupted 322 mg request 3')
+  await expect(p.getByTestId('flight-notice')).toContainText('Interrupted 322 mg request 3')
   await click(p, 'Restore previous settings')
   await expect(mass(p)).toHaveValue('316')
   await expect(button(p, 'Loop experiment')).toBeEnabled()
@@ -183,7 +186,7 @@ test('browsing the scattered-light graph never replaces saved work, while an exp
   )
   await expect(p.getByRole('dialog', { name: 'Replace the saved experiment?' })).toBeVisible()
   await click(p, 'Cancel')
-  await expect(button(p, 'Pin probe')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(p, 'Unpin')).toHaveAccessibleDescription('Probe pinned')
 })
 
 test('restoring from an edited meteor swaps both valid trials and leaves invalid text behind', async ({
@@ -198,7 +201,7 @@ test('restoring from an edited meteor swaps both valid trials and leaves invalid
   await expect(button(p, 'Loop experiment')).toBeEnabled()
   await editMass(p, '0')
   await expect(mass(p)).toHaveAttribute('aria-invalid', 'true')
-  await expect(mass(p)).toHaveAccessibleDescription(/Last applied 710 mg/)
+  await expect(mass(p)).toHaveAccessibleDescription(/Last applied 710 milligrams/)
 
   for (const [utc, value] of [
     ['08:01:27.462 UTC', '316'],

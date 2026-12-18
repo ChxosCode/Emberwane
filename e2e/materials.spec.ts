@@ -48,10 +48,10 @@ test('the same ID retains its assigned body through inspection, a trial, reset a
   await density(page).fill('1650')
   await density(page).press('Enter')
   await expect(button(page, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
-  await click('Show original material')
+  await page.getByRole('button', { name: / · Show original material$/ }).click()
   await expect(page.getByTestId('trial-density')).toContainText('1,650 kg/m³')
   await expect(assigned(page)).toHaveText('2,805.1 kg/m³')
-  await click('Experiment with material')
+  await click('Edit experiment with material')
   await click('Reset entire experiment')
   await click('Reset experiment')
   await expect(density(page)).toHaveValue(original)
@@ -82,7 +82,7 @@ test('changing the material replaces pending sky reports and inspector cache ent
   await click('All sky')
   await expect(page.getByText(/Calculating sightings/)).toBeVisible()
   await profile(page).selectOption('reference')
-  await page.getByRole('combobox', { name: 'Minimum entry mass' }).selectOption('100')
+  await page.getByRole('combobox', { name: 'Min. mass' }).selectOption('100')
   for (const [id, time, bulk] of [
     ['variable', '727', '2,307.7'],
     ['reference', '711', '2,000'],

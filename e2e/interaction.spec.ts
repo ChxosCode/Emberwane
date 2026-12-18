@@ -102,7 +102,7 @@ test('a failed replacement cannot be selected or replayed as the new trial', asy
   await expect(page.locator('g[data-curve]')).toHaveCount(4)
   await run('Back to observation')
   await expect(button(page, 'Restore last experiment')).toBeVisible()
-  await field(page, 'Minimum entry mass').selectOption('100')
+  await field(page, 'Min. mass').selectOption('100')
   await run('Discard saved experiment')
   await expect(button(page, 'Restore last experiment')).toHaveCount(0)
 })

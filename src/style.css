@@ -16,6 +16,18 @@
 * {
   box-sizing: border-box;
 }
+/* Keep live regions at the origin of their containing block. A static
+   offset inside a scrolled editor can enlarge the outer dialog on rotation. */
+.ui-sr-only {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
 body,
 h2,
 p {

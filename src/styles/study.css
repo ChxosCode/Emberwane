@@ -132,7 +132,7 @@
   border-radius: 999px;
 }
 :where(.ui-study .study-transport)
-  :where(button:not(.ui-primary)):not([aria-pressed='true'], :hover) {
+  :where(button:not(.ui-primary)):not(:is([aria-pressed='true'], [data-active='true']), :hover) {
   background: transparent;
 }
 .ui-study .jumps {

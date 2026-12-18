@@ -6,7 +6,7 @@ async function openMap(page: Page, entries = false) {
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
   await page.keyboard.press('m')
   await page.getByLabel('Show Geminid flights').check()
-  if (entries) await page.getByLabel('Show Geminid entries').check()
+  if (entries) await page.getByLabel('Show entry markers').check()
   await page.getByRole('button', { name: 'Start observation', exact: true }).click()
   await expect(page.getByRole('complementary', { name: 'Geminid entry inspector' })).toBeVisible()
 }

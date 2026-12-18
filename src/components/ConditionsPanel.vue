@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { quantity } from '../observer/controlSemantics'
 import {
   brightnessPresets as presets,
   clarityPresets as clarity,
@@ -294,7 +295,7 @@ const track = (value: number, min: number, max: number) => ({
       >Stellar limit <span>{{ decimal(settings.limit, 1, true) }} mag</span>
       <input
         aria-label="Stellar limit"
-        :aria-valuetext="decimal(settings.limit, 1, true) + ' mag'"
+        :aria-valuetext="quantity(settings.limit, 'mag')"
         type="range"
         min="-5"
         max="8"
@@ -308,7 +309,7 @@ const track = (value: number, min: number, max: number) => ({
       >Sensitivity <span>{{ decimal(settings.sensitivity, 1, true) }} mag</span>
       <input
         aria-label="Visual sensitivity"
-        :aria-valuetext="decimal(settings.sensitivity, 1, true) + ' mag'"
+        :aria-valuetext="quantity(settings.sensitivity, 'mag', true)"
         type="range"
         min="-2"
         max="2"
@@ -321,8 +322,8 @@ const track = (value: number, min: number, max: number) => ({
     <label class="range"
       >Field azimuth <span>{{ settings.azimuthDeg }}°</span>
       <input
-        aria-label="Observer azimuth"
-        :aria-valuetext="fieldDirection(settings.azimuthDeg)"
+        aria-label="Field azimuth"
+        :aria-valuetext="fieldDirection(settings.azimuthDeg, true)"
         type="range"
         min="0"
         max="359"

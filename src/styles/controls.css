@@ -20,7 +20,7 @@
   filter: brightness(0.86);
 }
 /* Make the choice legible immediately, even during a rapid comparison. */
-:where(button[aria-pressed], button[aria-selected]) {
+:where(button[aria-pressed], button[data-active], button[aria-selected]) {
   transition-property: background-color, box-shadow, filter;
 }
 summary::after,
@@ -130,7 +130,7 @@ input[type='range']:enabled::-moz-range-thumb {
   color: var(--secondary);
   background: transparent;
 }
-:where(.ui-controls, .ui-segments) button[aria-pressed='true'] {
+:where(.ui-controls, .ui-segments) button:is([aria-pressed='true'], [data-active='true']) {
   color: var(--mint);
   background: var(--selected);
   border-color: var(--selection-line);
@@ -146,11 +146,13 @@ input[type='range']:enabled::-moz-range-thumb {
 }
 @media (hover: hover) {
   :where(.ui-controls, .ui-segments)
-    button:enabled:hover:where(:not([aria-pressed='true'], .ui-primary, .ui-danger)),
+    button:enabled:hover:where(
+      :not(:is([aria-pressed='true'], [data-active='true']), .ui-primary, .ui-danger)
+    ),
   :where(.ui-icon, .ui-button):enabled:hover {
     background-color: var(--hover);
   }
-  :where(.ui-controls, .ui-segments) button[aria-pressed='true']:hover {
+  :where(.ui-controls, .ui-segments) button:is([aria-pressed='true'], [data-active='true']):hover {
     border-color: var(--mint);
   }
   .ui-primary:enabled:hover {
@@ -243,7 +245,7 @@ dialog[open] {
   .ui-focus:has(:is(input, select):focus-visible) {
     outline: 2px solid Highlight;
   }
-  button[aria-pressed='true'] {
+  button:is([aria-pressed='true'], [data-active='true']) {
     outline: 1px solid Highlight;
     outline-offset: -3px;
   }

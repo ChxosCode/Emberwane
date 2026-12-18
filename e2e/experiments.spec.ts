@@ -75,12 +75,12 @@ test('rapid edits use the latest physical inputs and reset restores the thermal 
   await edit(page, 'Bulk density', '9000')
   await expect(field(page, 'Bulk density')).toHaveValue('9000')
   await expect(field(page, 'Bulk density')).toHaveAccessibleDescription(
-    /100–8,000 kg\/m³.*Last applied 8000/,
+    /100 to 8000 kilograms per cubic meter.*Last applied 8000 kilograms per cubic meter/,
   )
   await expect(button(page, 'Loop experiment')).toBeDisabled()
   await button(page, 'Reset entire experiment').click()
   await button(page, 'Reset experiment').click()
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.locator('.correction')).toHaveCount(0)
   await expect(trial(page)).toHaveCount(0)
   await expect(page.locator('g[data-curve]')).toHaveCount(3)
   await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
@@ -97,25 +97,45 @@ test('experiment drafts survive blur, reject invalid input and support correctio
   await referenceFlight(page)
   await openTool(page, 'Edit experiment')
   const mass = field(page, 'Mass')
+  const notice = page.locator('.number-field').filter({ has: mass }).locator('[aria-live="polite"]')
+  await expect(mass).toHaveAccessibleDescription('milligrams')
+  await expect(field(page, 'Bulk density')).toHaveAccessibleDescription('kilograms per cubic meter')
+  await expect(field(page, 'Air-relative speed at entry')).toHaveAccessibleDescription(
+    'kilometers per second',
+  )
+  await expect(field(page, 'Heat of ablation')).toHaveAccessibleDescription(
+    'megajoules per kilogram',
+  )
+  await expect(field(page, 'Efficiency')).toHaveAccessibleDescription('percent')
   await mass.fill('0.009')
+  await expect(mass).toHaveAttribute('aria-invalid', 'true')
+  await expect(notice).toBeEmpty()
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await mass.press('Tab')
+  await expect(notice).toHaveText(
+    'Mass. Enter a value from 0.01 to 1000000 milligrams. Last applied 110.7338 milligrams.',
+  )
   await expect(mass).toHaveValue('0.009')
   await expect(mass).toHaveAttribute('aria-invalid', 'true')
-  await expect(mass).toHaveAccessibleDescription(/0\.01–1,000,000 mg.*Last applied 110\./)
+  await expect(mass).toHaveAccessibleDescription(/0\.01 to 1000000 milligrams.*Last applied 110\./)
   await expect(trial(page)).toHaveCount(0)
   await edit(page, 'Mass', '100')
+  await expect(notice).toBeEmpty()
   await ready(page)
   await mass.fill('')
   await mass.press('Enter')
+  await expect(notice).toContainText('Last applied 100 milligrams.')
   await expect(mass).toBeFocused()
-  await expect(mass).toHaveAccessibleDescription(/Last applied 100 mg/)
+  await expect(mass).toHaveAccessibleDescription(/Last applied 100 milligrams/)
   await expect(button(page, 'Loop experiment')).toBeDisabled()
   await expect(page.getByText(/Experiment ready/)).toHaveCount(0)
   await mass.press('Escape')
   await expect(mass).toBeFocused()
   await expect(mass).toHaveValue('100')
   await expect(mass).toHaveAttribute('aria-invalid', 'false')
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(mass).toHaveAccessibleDescription('milligrams')
+  await expect(notice).toBeEmpty()
+  await expect(page.locator('.correction')).toHaveCount(0)
   await ready(page)
   await mass.fill('220')
   await mass.press('Escape')
@@ -131,6 +151,7 @@ test('the smallest mass and density support precise edits and adjacent keyboard 
   const slider = page.getByLabel('Mass slider', { exact: true })
   const mass = field(page, 'Mass')
   const density = field(page, 'Bulk density')
+  await expect(slider).toHaveAttribute('aria-valuetext', '110.7338 milligrams')
   await slider.press('End')
   await expect(mass).toHaveValue('1000000')
   await slider.press('Home')
@@ -145,14 +166,17 @@ test('the smallest mass and density support precise edits and adjacent keyboard 
   await expect(density).toHaveValue('100')
   await ready(page)
   await edit(page, 'Bulk density', '99')
-  await expect(density).toHaveAccessibleDescription(/100–8,000 kg\/m³.*Last applied 100 kg/)
+  await expect(density).toHaveAccessibleDescription(
+    /100 to 8000 kilograms per cubic meter.*Last applied 100 kilograms/,
+  )
   await density.press('Escape')
   await expect(density).toHaveValue('100')
   await edit(page, 'Mass', '0.0223456789')
   await ready(page)
   await expect(mass).toHaveValue('0.0223456789')
+  await expect(slider).toHaveAttribute('aria-valuetext', '0.0223456789 milligrams')
   await edit(page, 'Mass', '0')
-  await expect(mass).toHaveAccessibleDescription(/Last applied 0\.0223456789 mg/)
+  await expect(mass).toHaveAccessibleDescription(/Last applied 0\.0223456789 milligrams/)
   await mass.press('Escape')
   await expect(mass).toHaveValue('0.0223456789')
 })
@@ -240,7 +264,7 @@ test.describe('touch experiment controls', () => {
             const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect()
             return Math.min(
               box('[aria-label="Mass"]').top - box('.editor-handle').bottom,
-              Math.min(el.getBoundingClientRect().bottom, box('.experiment [role=status]').top) -
+              Math.min(el.getBoundingClientRect().bottom, box('.experiment-status').top) -
                 box('.correction').bottom,
             )
           }),
@@ -250,7 +274,12 @@ test.describe('touch experiment controls', () => {
     await edit(page, 'Mass', '316')
     await expect(loop).toBeEnabled()
     await mass.fill('-1')
-    await expect(mass).toHaveAccessibleDescription('Enter 0.01–1,000,000 mg. Last applied 316 mg.')
+    await expect(mass).toHaveAccessibleDescription(
+      'Enter a value from 0.01 to 1000000 milligrams. Last applied 316 milligrams.',
+    )
+    await expect(panel.locator('.validation-error')).toHaveText(
+      'Enter 0.01–1,000,000 mg. Last applied 316 mg.',
+    )
     await clear()
 
     // A keyboard can cover the lower part of the sheet without resizing the page.
@@ -261,7 +290,7 @@ test.describe('touch experiment controls', () => {
         viewport.dispatchEvent(new Event('resize'))
       }, height)
     await keyboard(450)
-    await expect(panel.getByRole('status')).toHaveCSS('position', 'static')
+    await expect(panel.locator('.experiment-status')).toHaveCSS('position', 'static')
     await clear()
     await keyboard(320)
     await expect
@@ -270,7 +299,7 @@ test.describe('touch experiment controls', () => {
     await expect(mass).toBeFocused()
     await expect(mass).toBeInViewport({ ratio: 1 })
     await keyboard(568)
-    await expect(panel.getByRole('status')).toHaveCSS('position', 'sticky')
+    await expect(panel.locator('.experiment-status')).toHaveCSS('position', 'sticky')
     await mass.press('Tab')
     await expect(restore).toBeFocused()
     await clear()
@@ -288,6 +317,7 @@ test.describe('touch experiment controls', () => {
     await restore.tap()
     await expect(mass).toBeFocused()
     await expect(mass).toHaveValue('316')
+    await expect(mass).toHaveAccessibleDescription('milligrams')
     await expect(loop).toBeEnabled()
     await verifyTimes()
     await button(page, 'Close panel').tap()

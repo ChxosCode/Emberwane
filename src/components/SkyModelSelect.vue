@@ -126,7 +126,12 @@ const changeStructure = (event: Event) => select(event, structure)
         <span class="choice ui-field ui-focus"
           >{{ structure === 'population' ? 'Population defaults' : structureLabels[structure]
           }}<ChevronDown :size="15" />
-          <select :value="structure" @change="changeStructure" aria-label="Sky fragmentation">
+          <select
+            :value="structure"
+            @change="changeStructure"
+            aria-label="Breakup"
+            aria-description="Sky fragmentation"
+          >
             <option v-if="defaults.structure === 'population'" value="population">
               Population defaults
             </option>

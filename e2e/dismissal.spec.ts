@@ -28,7 +28,7 @@ test('Escape leaves a nested setting, then its own panel, before leaving the vis
   await expect(button(page, date)).toHaveAttribute('aria-expanded', 'false')
   await expect(button(page, activity)).toHaveAttribute('aria-expanded', 'true')
   await click(page, date, 'Sky conditions')
-  await page.getByRole('slider', { name: 'Observer azimuth' }).press('Escape')
+  await page.getByRole('slider', { name: 'Field azimuth' }).press('Escape')
   await expect(button(page, 'Sky conditions')).toBeFocused()
   await click(page, 'Sky guides')
   // Focus is now outside both panels, so close the one used most recently.
@@ -133,7 +133,7 @@ test.describe('Compact editors', () => {
     await openTool(page, 'Edit experiment')
     await expect(button(page, 'Use half-height editor')).toBeVisible()
     await expect(mass).toHaveValue('254')
-    await expect(panel.getByRole('status')).toContainText('Unapplied edits')
+    await expect(panel.locator('.experiment-status')).toContainText('Unapplied edits')
     await escape(page)
     await expect(button(page, 'Reopen Experiment')).toBeFocused()
     await escape(page)
@@ -172,11 +172,12 @@ test.describe('Compact editors', () => {
     test(study + ' settings fold and close before returning to Flight', async ({ page }) => {
       await visit(page)
       await openTool(page, 'After flight')
-      await click(page, study, panel)
+      const opener = study === 'Study recovery' ? 'Observer A settings' : panel
+      await click(page, study, opener)
       await escape(page)
       await expect(button(page, 'Reopen ' + panel)).toBeFocused()
       await escape(page)
-      await expect(button(page, panel)).toBeFocused()
+      await expect(button(page, opener)).toBeFocused()
       await expect(button(page, 'Back to flight')).toBeVisible()
       await escape(page)
       await expect(

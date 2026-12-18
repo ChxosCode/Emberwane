@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { quantity } from '../observer/controlSemantics'
 import { computed, ref, useId } from 'vue'
 import { lineGroups } from '../simulation/emission'
 
@@ -107,7 +108,11 @@ function point(event: PointerEvent) {
         max="780"
         step="1"
         :aria-valuetext="
-          cursor + ' nm, ' + (relative === null ? 'no current emission' : value + ' of peak')
+          quantity(cursor, 'nm') +
+          ', ' +
+          (relative === null
+            ? 'no current emission'
+            : quantity(Number((relative * 100).toPrecision(3)), '%') + ' of peak')
         "
       />
     </div>

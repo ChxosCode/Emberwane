@@ -2,7 +2,12 @@
 import { computed, useId, useTemplateRef } from 'vue'
 import { Play, Pause, Repeat2, RotateCcw, StepBack, StepForward } from '@lucide/vue'
 import type { FlightInspection } from '../observer/useFlightInspection'
-import type { RecoveryWindow } from '../observer/timelineSteps'
+import {
+  stepDuration,
+  stepLabel,
+  timeFromFlightEnd,
+  type RecoveryWindow,
+} from '../observer/timelineSteps'
 import { recoveryRates, type Recovery } from '../observer/useRecovery'
 import ChartReadings from './ChartReadings.vue'
 import TimelineAge from './TimelineAge.vue'
@@ -198,7 +203,7 @@ function scrub(e: Event) {
           :value="ui.utcMs - ui.start"
           aria-label="Recovery time"
           :aria-describedby="readingsId"
-          :aria-valuetext="ageLabel(age) + ' from flight end'"
+          :aria-valuetext="timeFromFlightEnd(age)"
           @input="scrub"
           @keydown.left.prevent="emit('seek', ui.utcMs - step)"
           @keydown.right.prevent="emit('seek', ui.utcMs + step)"
@@ -212,8 +217,8 @@ function scrub(e: Event) {
     </div>
     <div class="row controls study-transport">
       <div class="row transport">
-        <button aria-label="Step recovery backward" @click="emit('seek', ui.utcMs - step)">
-          <StepBack />{{ step === 10 ? '10 ms' : step / 1000 + ' s' }}
+        <button :aria-label="'Back ' + stepDuration(step)" @click="emit('seek', ui.utcMs - step)">
+          <StepBack />{{ stepLabel(step) }}
         </button>
         <button
           :aria-label="playing ? 'Pause recovery' : 'Play recovery'"
@@ -224,8 +229,11 @@ function scrub(e: Event) {
             playing ? 'Pause' : 'Play'
           }}
         </button>
-        <button aria-label="Step recovery forward" @click="emit('seek', ui.utcMs + step)">
-          {{ step === 10 ? '10 ms' : step / 1000 + ' s' }}<StepForward />
+        <button
+          :aria-label="'Forward ' + stepDuration(step)"
+          @click="emit('seek', ui.utcMs + step)"
+        >
+          {{ stepLabel(step) }}<StepForward />
         </button>
         <strong v-if="editing" class="edit-stamp ui-number">{{ ageLabel(age) }}</strong>
         <Teleport to="#more-playback" :disabled="!compact" defer>

@@ -144,7 +144,7 @@ const distribution = computed(() => {
     <p v-if="thermalReason">{{ thermalReason }}</p>
     <button
       class="launch"
-      aria-label="Experiment with material"
+      :aria-label="trial ? 'Edit experiment with material' : 'Experiment with material'"
       :disabled="!!thermalReason"
       :aria-description="thermalReason ?? undefined"
       @click="$emit('experiment')"

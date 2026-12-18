@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { quantity } from '../observer/controlSemantics'
 import ValidatedNumber from './ValidatedNumber.vue'
 import { computed } from 'vue'
 import { elementColors, elementNames, metals, symbols, type Metal } from '../observer/elementPlot'
@@ -60,7 +61,12 @@ const scale = (key: Metal) => {
     </p>
     <label class="profile"
       >Mixture
-      <select aria-label="Composition preset" :value="profile" @change="select">
+      <select
+        aria-label="Mixture"
+        aria-description="Composition preset"
+        :value="profile"
+        @change="select"
+      >
         <option disabled value="custom">Custom composition</option>
         <option value="ci">CI chondrite analogue</option>
         <option value="depleted">Sodium depleted · 0.1× CI</option>
@@ -85,7 +91,7 @@ const scale = (key: Metal) => {
         :style="{ '--level': 100 * scale(key) + '%' }"
         :disabled="settings.fractions[key] + settings.fractions.other === 0"
         :aria-label="elementNames[key] + ' abundance slider'"
-        :aria-valuetext="percent(settings.fractions[key]) + ' percent'"
+        :aria-valuetext="quantity(percent(settings.fractions[key]), '%')"
         @input="slider(key, $event)"
       />
       <ValidatedNumber
@@ -132,6 +138,7 @@ const scale = (key: Metal) => {
         :value="settings.preferences[key]"
         :style="{ '--level': (100 * (settings.preferences[key] - 0.5)) / 5.5 + '%' }"
         :aria-label="elementNames[key] + ' preference slider'"
+        :aria-valuetext="quantity(settings.preferences[key], '×')"
         @input="preference(key, ($event.target as HTMLInputElement).valueAsNumber)"
       />
       <ValidatedNumber

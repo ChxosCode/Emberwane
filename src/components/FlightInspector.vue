@@ -10,6 +10,7 @@ import { useGrip } from '../observer/useGrip'
 import { useFlightReadout } from '../observer/useFlightReadout'
 import { editorPeakSide } from '../observer/flightReadout'
 import { useShortcutTitle } from '../observer/shortcuts'
+import { stepDuration } from '../observer/timelineSteps'
 import PanelClose from './PanelClose.vue'
 import { decimal, enhancementDetail, magnitude as mag } from '../observer/measurements'
 import { flightVisibility } from '../observer/flightVisibility'
@@ -136,6 +137,7 @@ watch(
 )
 usePanelFocus(drawer, () => ui.panel, 'Overview', 'Tools')
 const breakupPanel = useTemplateRef('breakupPanel')
+const experimentPanel = useTemplateRef('experimentPanel')
 async function showHistory() {
   ui.panel = 'breakup'
   if (folded.value) resize('reopen')
@@ -723,7 +725,11 @@ const rise = computed(() =>
           @peak="emit('peak', $event)"
         />
       </aside>
-      <FlightCalculationStatus :inspection="ui" :editing="editing" />
+      <FlightCalculationStatus
+        :inspection="ui"
+        :editing="editing"
+        :draft="!!(experimentPanel?.hasDraft || breakupPanel?.hasDraft)"
+      />
       <FlightPlot
         v-model:metric="metric"
         :preview="ui.current === 'thermal' || ui.compare ? ui.thermalPreview : ''"
@@ -750,7 +756,7 @@ const rise = computed(() =>
       />
       <div class="bar">
         <div class="playback">
-          <button :aria-label="'Back ' + step + ' milliseconds'" @click="seek(ui.utcMs - step)">
+          <button :aria-label="'Back ' + stepDuration(step)" @click="seek(ui.utcMs - step)">
             <StepBack />{{ step }} ms
           </button>
           <button class="play ui-primary" :disabled="ui.activeBlocked" @click="playing = !playing">
@@ -758,7 +764,7 @@ const rise = computed(() =>
               playing ? 'Pause' : 'Play'
             }}
           </button>
-          <button :aria-label="'Forward ' + step + ' milliseconds'" @click="seek(ui.utcMs + step)">
+          <button :aria-label="'Forward ' + stepDuration(step)" @click="seek(ui.utcMs + step)">
             {{ step }} ms<StepForward />
           </button>
           <strong v-if="editing" class="edit-stamp ui-number"
@@ -1023,7 +1029,12 @@ const rise = computed(() =>
       <template v-else-if="showingExperiment">
         <RestoreExperiment v-if="restoreLabel" :label="restoreLabel" @click="emit('restore')" />
         <fieldset class="experiment-fields" :disabled="ui.canRevertThermal && !ui.trial">
-          <ExperimentPanel :inspection="ui" :entry="entry" @replay="loopTrial" />
+          <ExperimentPanel
+            ref="experimentPanel"
+            :inspection="ui"
+            :entry="entry"
+            @replay="loopTrial"
+          />
         </fieldset>
       </template>
       <FlightDetails

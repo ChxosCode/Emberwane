@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { quantity } from '../observer/controlSemantics'
 import { significant as number, standalone } from '../observer/measurements'
 import { computed } from 'vue'
 import { ChartSpline, RotateCcw } from '@lucide/vue'
@@ -121,7 +122,7 @@ function face(away: boolean) {
         step="1"
         :value="Math.round(plane[key] * scale)"
         :style="{ '--level': ((plane[key] * scale) / max) * 100 + '%' }"
-        :aria-valuetext="Math.round(plane[key] * scale) + unit"
+        :aria-valuetext="quantity(Math.round(plane[key] * scale), unit)"
         @input="edit(key, $event, scale)"
       />
       <span class="ui-number">{{ Math.round(plane[key] * scale) }}{{ unit }}</span>
@@ -132,7 +133,8 @@ function face(away: boolean) {
       </button>
       <button
         title="Face the source at this instant"
-        aria-label="Face source"
+        aria-label="Toward"
+        aria-description="Face the source at this instant"
         :disabled="!direction"
         @click="face(false)"
       >
@@ -140,7 +142,8 @@ function face(away: boolean) {
       </button>
       <button
         title="Turn the plane away from the source"
-        aria-label="Face away"
+        aria-label="Away"
+        aria-description="Turn the plane away from the source"
         :disabled="!direction"
         @click="face(true)"
       >

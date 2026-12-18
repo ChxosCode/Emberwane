@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { quantity } from '../observer/controlSemantics'
 import { useShower } from '../observer/shower'
 import { ChevronDown, Crosshair, Orbit, Search } from '@lucide/vue'
 import { ref, useId, useTemplateRef } from 'vue'
@@ -109,7 +110,7 @@ defineExpose({ dismiss })
           max="1"
           step="0.05"
           aria-label="Guide opacity"
-          :aria-valuetext="Math.round(nav.guides.opacity * 100) + '%'"
+          :aria-valuetext="quantity(Math.round(nav.guides.opacity * 100), '%')"
           :style="{ '--level': ((nav.guides.opacity - 0.1) / 0.9) * 100 + '%' }"
           v-model.number="nav.guides.opacity"
         />

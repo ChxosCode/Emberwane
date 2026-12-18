@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { timeFromFlightEnd } from '../observer/timelineSteps'
+import { quantity } from '../observer/controlSemantics'
 import {
   compactRetentionHint,
   retentionHint,
@@ -8,7 +10,7 @@ import {
 
 import { decimal, standalone } from '../observer/measurements'
 import { chanceLabel } from '../observer/flightVisibility'
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Copy, Crosshair, RotateCcw, LocateFixed, Orbit } from '@lucide/vue'
 import type { Horizontal } from '../astronomy/frames'
 import type { View } from '../observer/view'
@@ -129,7 +131,7 @@ function selectStar(id: number | null) {
   }
 }
 const crossing = computed(() => targetCrossing(props.inspection, s, props.terrain))
-const crossingHint = useId()
+
 const crossingSummary = computed(() => {
   const result = crossing.value
   switch (result.kind) {
@@ -146,6 +148,11 @@ const crossingSummary = computed(() => {
         ' from flight end.'
       )
   }
+})
+const crossingDescription = computed(() => {
+  const result = crossing.value
+  if (result.kind !== 'recovered') return crossingSummary.value
+  return 'First above threshold ' + timeFromFlightEnd(result.utcMs - history.value.endMs) + '.'
 })
 function seekCrossing() {
   const { utcMs } = crossing.value
@@ -222,6 +229,7 @@ function resetWithFeedback() {
         <input
           type="range"
           :aria-label="name"
+          :aria-valuetext="quantity(Number(settings.gaze[key].toFixed(1)), '°')"
           min="0"
           :max="max"
           step=".1"
@@ -293,6 +301,7 @@ function resetWithFeedback() {
           <input
             type="range"
             :aria-label="title"
+            :aria-valuetext="quantity(Number((settings[key] * scale).toFixed(2)), unit)"
             :min="min"
             :max="max"
             :step="step"
@@ -321,8 +330,13 @@ function resetWithFeedback() {
         ><span>{{ eyeValue(history.peakDeficitMag) }} mag</span>
       </div>
       <button
-        aria-label="Jump to observer recovery"
-        aria-description="Return to within 0.05 mag of baseline sensitivity"
+        aria-label="Within 0.05 mag · Jump to observer recovery"
+        :aria-description="
+          history.recoveredMs === null
+            ? 'Within 0.05 magnitudes of baseline sensitivity throughout'
+            : 'Return to within 0.05 magnitudes of baseline sensitivity, ' +
+              timeFromFlightEnd(history.recoveredMs - history.endMs)
+        "
         :disabled="!!s.notice || history.recoveredMs === null"
         @click="emit('seek', history.recoveredMs!)"
       >
@@ -361,19 +375,25 @@ function resetWithFeedback() {
           required
           id="recovery-hip"
           v-model="hip"
-          aria-label="Hipparcos ID"
+          @input="error = false"
+          aria-label="Catalog ID"
+          aria-description="Hipparcos identifier"
+          :aria-invalid="error ? 'true' : undefined"
+          :aria-describedby="error ? 'catalog-error' : undefined"
           placeholder="HIP"
         />
         <button>Find star</button>
       </form>
-      <p v-if="error" role="status">
+      <p v-if="error" id="catalog-error" role="status">
         No match in the local catalog through V +6.5. Try a suggested HIP number or a custom star.
       </p>
       <label v-if="s.target.hip === null" class="slider"
         >Magnitude V
         <input
           type="range"
-          aria-label="Test star magnitude"
+          aria-label="Magnitude V"
+          aria-description="Test star"
+          :aria-valuetext="quantity(s.target.magnitude, 'mag')"
           min="0"
           max="8"
           step=".01"
@@ -415,10 +435,10 @@ function resetWithFeedback() {
             Mark star
           </button>
         </div>
-        <p :id="crossingHint">{{ crossingSummary }}</p>
+        <p>{{ crossingSummary }}</p>
         <button
           :disabled="!!s.notice || crossing.utcMs === null"
-          :aria-describedby="crossingHint"
+          :aria-description="crossingDescription"
           @click="seekCrossing"
         >
           Jump to star recovery
@@ -454,7 +474,9 @@ function resetWithFeedback() {
       <label class="slider"
         >Test magnitude<input
           type="range"
-          aria-label="Hypothetical meteor magnitude"
+          aria-label="Test magnitude"
+          aria-description="Hypothetical meteor"
+          :aria-valuetext="quantity(s.nextMag, 'mag', true)"
           min="-5"
           max="8"
           step=".1"
@@ -482,13 +504,19 @@ function resetWithFeedback() {
         <RotateCcw />Reset
       </button>
       <button
-        aria-label="Copy observer"
+        :aria-label="'To ' + s.other + ' · Copy observer'"
         :aria-description="'From ' + s.slot + ' to ' + s.other"
         @click="copy"
       >
         <Copy />{{ 'To ' + s.other }}
       </button>
-      <button aria-label="Fit gaze field" @click="view.fov = 108"><Orbit />Wide</button>
+      <button
+        aria-label="Wide"
+        aria-description="Fit the gaze field at 108 degrees"
+        @click="view.fov = 108"
+      >
+        <Orbit />Wide
+      </button>
     </div>
     <button
       class="ui-danger"

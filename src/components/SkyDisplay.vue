@@ -58,7 +58,7 @@ const paths = defineModel<boolean>('paths', { required: true })
     </small>
     <label class="sky-optics"
       >Meteor optics
-      <select class="ui-field" aria-label="Sky optics" v-model="skyOptics">
+      <select class="ui-field" aria-label="Meteor optics" v-model="skyOptics">
         <option value="refined">Refined</option>
         <option value="reference">Reference</option>
       </select>

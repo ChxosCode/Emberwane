@@ -94,7 +94,7 @@ test('shared states protect native focus, invalid drafts and reduced motion', as
   await restore.press('Tab')
   await expectFocusCue(label(p, 'Mass slider'))
   await expect(button(p, 'Loop experiment')).toBeDisabled()
-  await expect(panel.getByRole('alert')).toBeInViewport()
+  await expect(panel.locator('.correction .validation-error')).toBeInViewport()
   await expect(p.locator('.ui-deck .play')).toHaveCSS('transition-duration', '0s')
 })
 

@@ -114,7 +114,7 @@ test.describe('Lighting the ridge from behind the camera', () => {
           expect(value).toBeGreaterThan(base + 2)
           expect(value).toBeLessThan(lit - 1)
         }
-        await run('Sky + landscape', 'Copy appearance', 'Appearance B', 'Sky only')
+        await run('Sky + landscape', 'To B · Copy appearance', 'Appearance B', 'Sky only')
         expect((await frame(page)).ridge.equals(sky.ridge)).toBe(true)
         await run('Appearance A', 'Back 10 milliseconds', 'Forward 10 milliseconds')
         await expect(time).toHaveValue(peak)
@@ -133,7 +133,7 @@ test.describe('Lighting the ridge from behind the camera', () => {
     page,
   }) => {
     const run = await open(page)
-    await run('Surface', 'Face source', 'Graph Added reflected luminance')
+    await run('Surface', 'Toward', 'Graph Added reflected luminance')
     await expect(field(page, 'Graph quantity')).toHaveValue('surfaceReflected')
     const direct = page.getByTestId('surfaceDirect')
     const added = page.getByTestId('surfaceAdded')
@@ -143,15 +143,15 @@ test.describe('Lighting the ridge from behind the camera', () => {
     const original = await frame(page)
     await field(page, 'Surface material').selectOption('snow')
     await expect(reflected).not.toHaveText(gray)
-    await run('Face away')
+    await run('Away')
     await expect(direct).toHaveText('0 µlx')
     await expect(added).not.toHaveText('0 µlx')
     await field(page, 'Sky exposure').press('Home')
     await expect(added).toHaveText('0 µlx')
     expect((await frame(page)).ridge.equals(original.ridge)).toBe(true)
-    await run('Reset reference surface', 'Face source')
+    await run('Reset reference surface', 'Toward')
     await expect(reflected).toHaveText(gray)
-    await run('Copy appearance', 'Appearance B', 'Level', 'Inspect')
+    await run('To B · Copy appearance', 'Appearance B', 'Level', 'Inspect')
     await expect(direct).toHaveText('8,728 µlx')
     await run('Appearance A')
     await expect(reflected).toHaveText(gray)
@@ -186,7 +186,7 @@ test.describe('Portrait landscape controls', () => {
     await run(
       'Sky + landscape',
       'Surface',
-      'Face source',
+      'Toward',
       'Graph Added reflected luminance',
       'Close panel',
     )

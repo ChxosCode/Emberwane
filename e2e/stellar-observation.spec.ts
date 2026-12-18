@@ -82,7 +82,7 @@ test('the opening is editable and both sky-only and demo visits restore the actu
   const dialog = p.getByRole('dialog', { name: 'Observation settings', exact: true })
   await expect(dialog.getByLabel('Start time (UTC)')).toHaveValue('08:01:20')
   await expect(dialog.getByLabel('Show Geminid flights')).toBeChecked()
-  await expect(dialog.getByLabel('Show Geminid entries')).not.toBeChecked()
+  await expect(dialog.getByLabel('Show entry markers')).not.toBeChecked()
   await expect(dialog.getByLabel('Sky model')).toHaveValue('empirical')
   await click(p, 'Close observation settings', 'Forward 10 seconds')
   await p.keyboard.press('ArrowRight')

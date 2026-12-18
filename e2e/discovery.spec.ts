@@ -11,7 +11,7 @@ async function setup(page: Page) {
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   const dialog = page.getByRole('dialog', { name: 'Observation settings' })
   await expect(dialog.getByLabel('Show Geminid flights')).toBeChecked()
-  await expect(dialog.getByLabel('Show Geminid entries')).not.toBeChecked()
+  await expect(dialog.getByLabel('Show entry markers')).not.toBeChecked()
   return dialog
 }
 
