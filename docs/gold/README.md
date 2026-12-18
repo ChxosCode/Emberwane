@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 18, 2026.** [Gold C.2](gold-c.md#c2-interaction-polish) is in progress. Verify the interaction changes, then review the local motion comparisons. Gold B stays open with the [newcomer study](gold-b.md#b56-newcomer-study) deferred until five first-time participants are available. Leave the [tester site](https://chxoscode.github.io/Emberwane/) at `a915761` pending separate deployment approval.
+**Current decision · December 18, 2026.** [C.2 engineering verification](gold-c.md#c2-verification) passed. Review the local motion gallery before closing C.2. Discuss C.3 separately. Gold B stays open with the [newcomer study](gold-b.md#b56-newcomer-study) deferred until five first-time participants are available. Leave the [tester site](https://chxoscode.github.io/Emberwane/) at `a915761` pending separate deployment approval.
 
 The goal is a first production release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -36,7 +36,7 @@ This table is the current status record. The linked plans contain the detailed a
 | [B.5.6 — Newcomer study](newcomer-study.md)                                                           | Deferred            | Wait for five newcomers, then verify the study build and seek separate Pages approval.                                |
 | [C.1.1 — Visual assessment and direction](visual-assessment.md)                                       | Complete            | All six proposals approved. Preserve the local assessment and original captures.                                      |
 | [C.1.2 — Visual refinements](gold-c.md#c1-visual-consistency)                                         | Complete            | [Verified candidate and matched comparisons](gold-c.md#c12-verification). Review before discussing C.2.               |
-| [C.2 — Interaction and motion](gold-c.md#c2-interaction-polish)                                       | In progress         | Verify five steps and prepare a local gallery for separate human motion review.                                       |
+| [C.2 — Interaction and motion](gold-c.md#c2-interaction-polish)                                       | Ready for review    | Engineering complete. Review [ten interactions and three sky comparisons](gold-c.md#motion-review).                   |
 | [C.3–C.5 — Accessibility, devices and performance](gold-c.md#c3-accessibility)                        | Proposed            | Confirm device coverage and performance targets in the corresponding phases.                                          |
 | [Gold D](gold-d.md)                                                                                   | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
 | Initial production release                                                                            | On hold             | Explicit owner approval of the verified candidate.                                                                    |
@@ -104,6 +104,7 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-18 | C.1.2 started        | Approved all six visual proposals. Choose Flight placement from the projected path between views and hold it steady during motion. Keep the study deferred.                                                         | Verify the candidate and compare the six implemented screens with their mockups.                      |
 | 2026-12-18 | C.1.2 complete       | [Verified `e649ee8`](gold-c.md#c12-verification). Both checks passed. All 48 views were repeated, including six three-way comparisons. GitHub reproduced the Pages digest and skipped publication.                  | Review C.1.2 and discuss C.2. Keep device checks and 15 development resize notifications open.        |
 | 2026-12-18 | C.2 started          | Reproduced the interrupted Jupiter return, unintentional loss of tracking and repeated toggles. Approved one settled return point, immediate dismissal and a full release after pinching.                           | Verify the implementation on main. Keep the tester deployment unchanged and review motion separately. |
+| 2026-12-18 | C.2 engineering      | [Verified `27f8bd1`](gold-c.md#c2-verification) with 1,130 unit tests, 375 browser cases, science and visual checks. The local player verified 32 recordings.                                                       | Review motion before closing C.2. Keep B.5.6 deferred and the tester site unchanged.                  |
 
 ## Release scope
 

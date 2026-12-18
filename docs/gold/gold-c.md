@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.2 in progress · December 18, 2026.** Review the motion gallery separately from engineering verification. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.2 engineering complete · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -58,11 +58,11 @@ The local `qa/` folder also contains the control-state checks for both landscape
 
 Review hover and press feedback, drawers, workspace changes, camera gestures, chart scrubbing, sliders, model switching, loading, successful edits and resets. Keep feedback near the affected control. A transition should never hide the meteor or delay an updated reading.
 
-- [ ] **C.2.1 Input.** Check tap tolerance, primary drag, pinch, full release, pointer cancellation, both drawer grips and keyboard repeat. Preserve Follow through a tap to reveal controls and through zoom.
-- [ ] **C.2.2 Camera.** Redirect from the visible frame and keep one settled return point. Verify Back after a manual interruption, UI hiding, Help, suspension and a mid-turn change to reduced motion.
-- [ ] **C.2.3 Feedback.** Check hover, pressed, selected and drag cues without delaying dismissal, trapping focus or moving the camera preview during a grip drag.
-- [ ] **C.2.4 Scientific controls.** Verify timeline jumps, gesture cancellation and the difference between requested direction and applied Recovery results. Retain the existing worker cancellation and clock holds.
-- [ ] **C.2.5 Engineering.** Verify the release build, Pages build and offline motion gallery. Keep automated evidence separate from subjective assessment.
+- [x] **C.2.1 Input.** Check tap tolerance, primary drag, pinch, full release, pointer cancellation, both drawer grips and keyboard repeat. Preserve Follow through a tap to reveal controls and through zoom.
+- [x] **C.2.2 Camera.** Redirect from the visible frame and keep one settled return point. Verify Back after a manual interruption, UI hiding, Help, suspension and a mid-turn change to reduced motion.
+- [x] **C.2.3 Feedback.** Check hover, pressed, selected and drag cues without delaying dismissal, trapping focus or moving the camera preview during a grip drag.
+- [x] **C.2.4 Scientific controls.** Verify timeline jumps, gesture cancellation and the difference between requested direction and applied Recovery results. Retain the existing worker cancellation and clock holds.
+- [x] **C.2.5 Engineering.** Verify the release build, Pages build and offline motion gallery. Keep automated evidence separate from subjective assessment.
 - [ ] **Human motion approval.** Review the ten interaction pairs, reduced-motion examples and three astronomical reference clips. Record the owner's decision and any follow-up before closing C.2.
 
 ### Reproduction and expected behavior
@@ -70,6 +70,39 @@ Review hover and press feedback, drawers, workspace changes, camera gestures, ch
 With default motion and the opening paused, center Jupiter from **Find in sky**. Choose **Back to view** and press H about 128 ms into the turn. In a controlled C.1.2 run the camera stopped at 111° azimuth and 60° altitude. It should reach 349° and 45° at 72° FOV without changing UTC. A deliberate pan stops the move and keeps Back available. Choosing another object before arrival preserves the last settled origin.
 
 In **Inspect a Perseid**, enable Follow, hide controls and tap the sky. Tracking should remain active, as it should through zoom. Dragging releases it. In a complex Recovery trial, set gaze azimuth to 43°, 13° and 17° in quick succession. Center gaze should point to 17° immediately while the clock holds and the previous readings stay labeled. A later pan takes precedence over the final calculation.
+
+### C.2 verification
+
+The verified implementation is `27f8bd1cf56edcf8f7a0ffeee5c4c13920d0d1d7`. The first candidate, `da4d954`, passed automated verification. A follow-up check found a camera race when opening Appearance 64 ms into the Flight entrance. A 1° setting could revert to 30°. The corrected build finishes framing before an editor can write the lens or save a view. The [regression](../../e2e/motion.spec.ts) verifies that the zoom stays at 1° and time remains 08:01:27.462 UTC.
+
+Two science tests exceeded five seconds in a local check that overlapped the first browser suite. The sequential rerun and the corrected candidate's complete clean run passed with the original limits. Both `npm run check:release` and `npm run check:pages` returned exit 0.
+
+| Check               | Result                                                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Engineering         | Lint, formatting, strict typing, build and 1,130 Vitest cases across 161 files passed.                                                                                                                       |
+| Browser             | 332 development, 34 production, five upgrade and four Pages cases passed. Development recorded 15 resize notifications. Production recorded none. C.4 retains the investigation.                             |
+| Data and rendering  | All 23 Python tests, calibration, materials, sky, shader, landscape and numerical checks passed. All four guides passed. The existing 42 stills, 35 sky controls, measurements and three clip checks passed. |
+| Performance samples | Controls appeared after 291 ms locally, 2,247 ms at 10 Mbps and 2,866 ms at 4 Mbps. Combined worker and playback trajectories peaked at 137.35 MiB. These samples inform C.5.                                |
+| Root                | 53 files, 8,851,332 bytes, SHA-256 `2680ae382370e961869a48bceed9b68c52dfd4fc38e2ef766590ef34f6fbe48a`                                                                                                        |
+| Pages               | 53 files, 8,851,652 bytes, SHA-256 `c8e76759cb361fe53a3854018d0e6ce2d8c38ab25717c2a266c51451fb6bd435`                                                                                                        |
+
+The shared gestures and elapsed-time display changed the production chunk names. The reviewed inventory now includes the startup gesture chunk and the shared timeline stylesheet. The [startup and workspace checks](../../e2e-production/boot.spec.ts) exercise missing files, including the shared study styles. Clean verification evidence is in `release-evidence/2026-12-18T16-31-04.567Z-release-29a74f17/` and `release-evidence/2026-12-18T16-48-15.119Z-pages-27fa8c3f/`.
+
+The [candidate GitHub check](https://github.com/ChxosCode/Emberwane/actions/runs/50342194484) reproduced the Pages digest and skipped upload and deployment. The public tester site remained on deployment `8648969701` at `a915761` with all 52 existing file hashes unchanged. The original `pre-gold` and `gold-a-complete` tag objects were preserved.
+
+### Motion review
+
+Open `release-evidence/2026-12-18-c2-motion/index.html` in a WebM-capable browser. This local file embeds 32 silent recordings. Compare C.1.2 (`e649ee8`) and C.2 (`27f8bd1`) at normal speed first. Use the speed, loop and seek controls to examine an interruption. Six interactions also offer a separate C.2 reduced-motion run.
+
+| Cases         | What to inspect                                                                                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 01–04         | Enter Flight, center Jupiter, return and hide controls during the return. The original recorded interruption stopped at 104° / 63°. C.2 finished at 349° / 45°. The exact intermediate bearing varies with input timing. |
+| 05–07         | Check the directional grip cue, a single resize on release, scrub reversal and recovery from an invalid mass. Compare the [grip](../../e2e/grip-motion.spec.ts) and [plot](../../e2e/plot.spec.ts) checks.               |
+| 08            | In the scripted [Recovery burst](../../e2e/recovery-updates.spec.ts), the first Center gaze action targets 17° during a held update. The reticle settles at the horizontal center once the calculation catches up.       |
+| 09–10         | Check Help dismissal, hidden controls and the 1× opening crossing.                                                                                                                                                       |
+| V02, V04, V08 | Inspect the short wake, fast crossing and illuminated terrain. V08 includes a bright flash. These are canvas-only references.                                                                                            |
+
+The gallery aligns the first interaction or modeled peak. Later inputs differ by up to 31 ms between recordings. Browser capture and compression affect apparent pacing. The offline checks verified hashes, decoding, seeking, playback, looping, downloading, 19 paired comparisons and 24 layout cases at six viewport sizes. The source scripts, original clips and metadata remain local. Actual hardware, assistive technology, sustained performance and the owner's motion judgment are separate checks.
 
 ## C.3 Accessibility
 
