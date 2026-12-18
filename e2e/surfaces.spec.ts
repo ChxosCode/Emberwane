@@ -193,7 +193,10 @@ test.describe('Portrait landscape controls', () => {
     await expect(field(page, 'Graph quantity')).toHaveValue('surfaceReflected')
     await page.setViewportSize({ width: 320, height: 568 })
     await expect(
-      page.getByRole('img', { name: /Added reflected luminance by seconds/ }),
+      page.getByRole('img', {
+        name: 'Added reflected luminance (µcd/m²) · Whole flight by seconds since entry',
+        exact: true,
+      }),
     ).toBeVisible()
     await openTool(page, 'Illumination')
     await run('Landscape', 'Restore view', 'Back to observation')
