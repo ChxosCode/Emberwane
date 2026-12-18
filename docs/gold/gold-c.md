@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.3.4 in verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.3.4 engineering complete · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -201,6 +201,26 @@ Local reports are in `release-evidence/2026-12-18T21-15-28.715Z-release-fe59799e
 - **Limited space.** Keep Play and the time reachable. In short narrow windows an open panel takes the direction and lens row. Close it to recover those controls. Use Tools → Models if Flight has no space for model cards. Observation settings can scroll as one form when a fixed preview would cover the fields.
 
 Keep these checks separate from manual assistive technology testing, physical devices and any claim of conformance.
+
+### C.3.4 verification
+
+The first run for `0bebadb` was interrupted after a focus regression was reproduced in the production build. At 320 × 200, the timed replay prompt could hide the FOV slider during keyboard input. The prompt now waits while a camera control has focus. The regression stepped from 72° to 70° across the prompt, then moved to playback speed and revealed Watch again. It passed three consecutive trials and the clean run for `284eaaf`.
+
+Both `npm run check:release` and the separate `/Emberwane/` build with `npm run check:pages` returned exit 0.
+
+| Check               | Result                                                                                                                                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering         | Lint, formatting, strict typing, licensing, production build and 1,194 Vitest cases across 170 files passed.                                                                                  |
+| Browser             | 381 development, 35 production, five upgrade and four Pages cases passed. The 17 development ResizeObserver notifications match C.3.3. Production logged none. C.4 retains the investigation. |
+| Science and visuals | Both showers, 23 Python tests, material comparisons, numerical, fragmentation, perception and runtime checks passed. The existing 42 stills, 35 sky controls and three clips matched.         |
+| Root                | 53 files, 8,909,694 bytes, SHA-256 `c9242c5d5f2047796d34685fd397283b7ba5cb7648ed3bb57fc60081cd1f4292`                                                                                         |
+| Pages               | 53 files, 8,910,014 bytes, SHA-256 `13d3b5ceb4e6ebfc3868c33f84cc12b305bc2bf16dce6ddf97a9f8b5b5cb017d`                                                                                         |
+
+On the production build, a white background behind the opening controls gave minimum sampled ratios of 7.52 to 1 for the labels and 4.13 to 1 for the FOV track. Additional checks covered Open Prairie at 13:12 UTC, Mountain Valley at 15:00 UTC and the −9.48 magnitude trial at 08:01:28.297 UTC. Preserving the chart patterns made all three model traces identifiable in a single ink. The browser checks used Chromium 160 with emulated display preferences, adjusted CSS viewports, increased text spacing and a separate 2× page scale test. Native browser zoom, system themes, VoiceOver and physical-device review remain open.
+
+The [candidate GitHub run](https://github.com/ChxosCode/Emberwane/actions/runs/50402305574) reproduced the Pages digest and skipped upload and deployment. Deployment `8669314482` still served the C.2 inventory from `49e8c4e`. All 53 hosted files and both annotated tags matched their original hashes.
+
+Local reports are in `release-evidence/2026-12-18T22-09-41.611Z-release-fb5258fe/` and `release-evidence/2026-12-18T22-31-29.766Z-pages-7a60fa29/`. The interrupted attempt remains in `release-evidence/2026-12-18T22-06-55.945Z-release-1ada10cd/`.
 
 ## C.4 Responsive layouts and physical devices
 
