@@ -7,6 +7,7 @@ export interface OpeningRun {
   device: Device
   reading: Reading
   windows: ReturnType<typeof openingWindows>
+  constrained: boolean
 }
 export type Action = (name: string, action: () => Promise<void>) => Promise<void>
 
@@ -15,9 +16,12 @@ export async function visit(
   url: string,
   dpr: number,
   perform: (page: Page, device: Device, read: (name: string) => Promise<Reading>) => Promise<void>,
+  constrained = false,
 ) {
+  const viewport = constrained ? { width: 390, height: 844 } : { width: 1280, height: 800 }
   const page = await browser.newPage({
-    viewport: { width: 1280, height: 800 },
+    viewport,
+    hasTouch: constrained,
     deviceScaleFactor: dpr,
     reducedMotion: 'no-preference',
   })
@@ -30,6 +34,8 @@ export async function visit(
   try {
     await page.addInitScript(installProbe)
     const client = await page.context().newCDPSession(page)
+    // Exercise a smaller display and less CPU time on the same desktop GPU.
+    if (constrained) await client.send('Emulation.setCPUThrottlingRate', { rate: 4 })
     await client.send('Performance.enable')
     let lastTask = 0
     async function read(name: string) {
@@ -57,8 +63,8 @@ export async function visit(
       '2026-12-14T08:01:20.000Z',
     )
     const device = await page.evaluate(() => window.emberProbe.device())
-    assert.equal(device.width, 1280 * dpr)
-    assert.equal(device.height, 800 * dpr)
+    assert.equal(device.width, viewport.width * dpr)
+    assert.equal(device.height, viewport.height * dpr)
     await perform(page, device, read)
     assert.deepEqual(errors, [])
   } finally {
@@ -68,16 +74,22 @@ export async function visit(
 
 // Retain untouched visits separately from those that intentionally change the
 // view during startup. Count instanced meteor draws only on the default sky.
-export async function opening(browser: Browser, url: string, dpr: number) {
+export async function opening(browser: Browser, url: string, dpr: number, constrained = false) {
   let result: OpeningRun | undefined
-  await visit(browser, url, dpr, async (page, device, read) => {
-    await page.waitForTimeout(9100)
-    const reading = await read('P03 / P04 Opening')
-    validateReading(reading)
-    await expect(page.getByLabel('Simulation UTC')).toHaveAttribute('datetime', /08:01:29/)
-    await expect(page.locator('canvas')).toHaveAttribute('data-milky-way', 'ready')
-    result = { device, reading, windows: openingWindows(reading.raw) }
-  })
+  await visit(
+    browser,
+    url,
+    dpr,
+    async (page, device, read) => {
+      await page.waitForTimeout(9100)
+      const reading = await read('P03 / P04 Opening')
+      validateReading(reading)
+      await expect(page.getByLabel('Simulation UTC')).toHaveAttribute('datetime', /08:01:29/)
+      await expect(page.locator('canvas')).toHaveAttribute('data-milky-way', 'ready')
+      result = { device, reading, windows: openingWindows(reading.raw), constrained }
+    },
+    constrained,
+  )
   assert(result)
   return result
 }

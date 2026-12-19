@@ -419,7 +419,7 @@ The [remaining checks](README.md#deferred-checks) include iPhone Safari, iPad Sa
 
 ## C.5 Performance
 
-**C.5.2 complete locally · December 19, 2026.** The [loading study](loading.md) compares startup and guided Flight with the [desktop reference](performance.md). C.5.3–C.5.5 await discussion. The physical device deferral stands.
+**C.5.2 complete locally · December 19, 2026.** The [loading study](loading.md) compares startup and guided Flight with the [desktop reference](performance.md). C.5.3 is in progress. C.5.4 and C.5.5 await discussion. The physical device deferral stands.
 
 Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 Mbps in [B.5](gold-b.md#b5-engineering-verification), down from 4.49 and 7.21 seconds in the [initial review](review.md#performance-evidence). The [benchmark](../../tools/bench-startup.mjs) observes the Pause button on one cold visit per profile. C.5.1 adds three cold and warm pairs per profile and verifies a changed camera draw. Retain the earlier single-visit metric for continuity.
 

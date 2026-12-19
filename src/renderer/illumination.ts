@@ -103,6 +103,7 @@ export function createIllumination() {
 
   function setEnvironment(environment: Environment | null) {
     if (environment === previous) return
+    const last = previous
     previous = environment
     if (!environment) return
     const { moon, conditions, sky: snapshot } = environment
@@ -126,6 +127,15 @@ export function createIllumination() {
       }
       air.texture.needsUpdate = true
     }
+    // Disk positions and phase still move each second. Only the physical
+    // background and stellar threshold tables can survive a change of UTC.
+    if (
+      last?.altitudeOnly &&
+      environment.altitudeOnly &&
+      last.conditions.skyMag === conditions.skyMag &&
+      last.conditions.extinction === conditions.extinction
+    )
+      return
     let i = 0
     for (let y = 0; y < ROWS; y++) {
       const altitudeDeg = (90 * y) / (ROWS - 1)

@@ -47,6 +47,14 @@ The date determines the astronomical geometry. The generated events for any year
 4. Use conservation of energy to convert geocentric speed to Earth-centered entry speed. Subtract the velocity of rigidly co-rotating air to obtain the atmosphere-relative vector. The [WGS 84 constants](https://earth-info.nga.mil/?action=wgs84&dir=wgs84) use km and seconds here. Entry angle is measured down from the local tangent plane, with 90° denoting vertical entry.
 5. The virtual plane is a spatial sampling surface. The equivalent upstream timestamp is the crossing time less `flightFromPlaneS`, estimated at constant entry speed. No particle is advanced from a second clock. Straight rays omit gravitational deflection, focusing, winds and drag. The [zenith attraction correction](https://www.imo.net/files/books/Handbook_for_meteors_observers.pdf#page=144) remains future work.
 
+### Regional queries during accelerated playback
+
+Each ten-second block shares a shower and seed, population and UTC. The [stream generator](../src/simulation/arrivals/sampling.ts) processes those keys once per block and population. Every cell and property continues from a private copy of that state. The ordered keys and random draws are identical to the original generator. There is no retained state between queries.
+
+For regional searches the [tile loop](../src/simulation/arrivals/index.ts) rejects the empty corners of the two existing rectangular bounds. Orthogonal projection cannot increase distance. Rotating the plane can move the projected center by at most the length of the center vector relative to the plane origin times `maxTurn`. The [bounds](../src/simulation/arrivals/geometry.ts) already include that allowance and observer motion. The region fits in a disk of radius `margin` centered at `(u,v)`. The Earth shell fits in a second disk of radius `limit` centered at the origin.
+
+Pad each disk by a full 100 km tile width. The distance from a tile center to a corner is less than 71 km, so a tile whose center lies outside either padded disk cannot contain a valid crossing. Retained rays still use the full ellipsoid test. Whole-Earth generation and replay by cell keep the original bounds. The [Perseid tests](../src/simulation/showers/perseidArrivals.test.ts) compare regional results with filtered global scans, including grazing incidence.
+
 ## Display and performance
 
 The UI caches one minute of local entries with 12 seconds of preceding history. Skipping directly to another minute rebuilds just that window. At high rates some marker lifetimes can pass between frames. The timeline and rewind recover those events. Markers show geographic entry positions, with neither luminous duration nor visibility implied. Selecting a marker still fading at the initial epoch extends the rewind limit by one minute so the original instant remains accessible.

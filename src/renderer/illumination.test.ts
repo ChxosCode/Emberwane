@@ -76,6 +76,54 @@ describe('Sky Map illumination uniforms', () => {
     expect(Array.from(data)).toEqual(original)
     lighting.dispose()
   })
+
+  it('reuses dark tables across UTC ticks and rebuilds them for changing light and conditions', () => {
+    const lighting = createIllumination()
+    const { skyLight, starLimit, moon, moonRadius, sun } = lighting.uniforms
+    const observation = { epochUtcMs: Date.UTC(2026, 11, 14, 8), site }
+    const dark = observeAt(observation, 0)
+    const later = observeAt(observation, 60)
+    function check(next: ReturnType<typeof environment>, rebuild: boolean) {
+      const skyVersion = skyLight.value.version
+      const limitVersion = starLimit.value.version
+      lighting.setEnvironment(next)
+      expect(skyLight.value.version).toBe(skyVersion + Number(rebuild))
+      expect(starLimit.value.version).toBe(limitVersion + Number(rebuild))
+
+      // A fresh renderer always evaluates all 90 × 31 directions.
+      const fresh = createIllumination()
+      fresh.setEnvironment(next)
+      for (const key of ['skyLight', 'starLimit'] as const) {
+        const actual = lighting.uniforms[key].value.image.data as Uint16Array
+        const expected = fresh.uniforms[key].value.image.data as Uint16Array
+        expect(actual.every((word, i) => word === expected[i])).toBe(true)
+      }
+      fresh.dispose()
+    }
+
+    check(environment(dark), true)
+    const priorMoon = moon.value.clone()
+    const priorSun = sun.value.clone()
+    check(environment(later), false)
+    expect(moon.value.equals(priorMoon)).toBe(false)
+    expect(sun.value.equals(priorSun)).toBe(false)
+    check(environment(later, { ...defaultConditions, limit: 3, sensitivity: 1 }), false)
+    check(environment(later, { ...defaultConditions, skyMag: 19 }), true)
+    check(environment(later, { ...defaultConditions, skyMag: 19, extinction: 0.5 }), true)
+    check(environment(dark), true)
+    check(environment({ ...dark, sun: { azimuthDeg: 180, altitudeDeg: -18 } }), false)
+    check(environment({ ...dark, sun: { azimuthDeg: 180, altitudeDeg: -12 } }), true)
+    check(environment({ ...dark, sun: { azimuthDeg: 270, altitudeDeg: -12 } }), true)
+    check(environment(dark), true)
+    check(optics, true)
+    check(environment(sky, { ...defaultConditions, moonlight: false }), true)
+    expect(moonRadius.value).toBe(0)
+    check(environment(dark), false)
+    expect(moonRadius.value).toBeGreaterThan(0)
+    lighting.setEnvironment(null)
+    check(environment(dark), true)
+    lighting.dispose()
+  })
 })
 
 describe('Transient sky light', () => {

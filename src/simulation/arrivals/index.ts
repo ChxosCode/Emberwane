@@ -3,7 +3,7 @@ import { assertFiniteVector, type Vec3 } from '../../astronomy/vector'
 import { intersectEntry, planeBounds, streamPlane, type EntryRegion } from './geometry'
 import { meanStream, sampleStream } from './kinematics'
 import { geminids, resolvePopulations, type Shower } from './profile'
-import { arrivalFractions, massFractionAbove, randomStream, sampleMass } from './sampling'
+import { arrivalFractions, blockStreams, massFractionAbove, sampleMass } from './sampling'
 
 export { geminids, type Shower, type Population } from './profile'
 export { ENTRY_KM, entryRegion, type EntryRegion } from './geometry'
@@ -77,21 +77,35 @@ function generateBlock(
     y1 = Math.floor(Math.min(limit, v + margin) / TILE_KM)
 
   if (cellOnly && (cellOnly.x < x0 || cellOnly.x > x1 || cellOnly.y < y0 || cellOnly.y > y1)) return
+  const draw = blockStreams(prefix, stream.id, startMs)
+  // The projected search ball and Earth lie in disks bounded by margin
+  // and limit respectively. A full tile width of padding exceeds the
+  // center-to-corner distance. Keep global and exact replay scans unpruned.
+  const reachSquared = (margin + TILE_KM) ** 2
+  const earthSquared = (limit + TILE_KM) ** 2
   for (let x = cellOnly?.x ?? x0; x <= (cellOnly?.x ?? x1); x++) {
+    const centerU = (x + 0.5) * TILE_KM
+    const du = centerU - u
     for (let y = cellOnly?.y ?? y0; y <= (cellOnly?.y ?? y1); y++) {
+      const centerV = (y + 0.5) * TILE_KM
+      const dv = centerV - v
+      if (
+        region &&
+        (du * du + dv * dv > reachSquared || centerU * centerU + centerV * centerV > earthSquared)
+      )
+        continue
       // Time denotes the shell crossing. Sampling it directly avoids moving
       // events between UTC blocks as a function of their distance to the plane.
-      const cell = [prefix, stream.id, startMs, x, y] as const
-      const times = arrivalFractions(a, b, randomStream(...cell, 'time'))
+      const times = arrivalFractions(a, b, draw(x, y, 'time'))
       for (const [index, fraction] of times.entries()) {
         const utcMs = startMs + Math.floor(fraction * BLOCK_MS)
         if (utcMs < fromMs || utcMs >= toMs) continue
-        const position = randomStream(...cell, index, 'position')
+        const position = draw(x, y, index, 'position')
         const velocity = sampleStream(
           stream.motion,
           mean,
-          randomStream(...cell, index, 'radiant'),
-          randomStream(...cell, index, 'velocity'),
+          draw(x, y, index, 'radiant'),
+          draw(x, y, index, 'velocity'),
         )
         const entry = intersectEntry(
           plane,
@@ -114,7 +128,7 @@ function generateBlock(
           radiantEci: velocity.radiant,
           geocentricKmS: velocity.geocentricKmS,
           offsetDeg: velocity.offsetDeg,
-          massMg: sampleMass(stream.mass, randomStream(...cell, index, 'mass')),
+          massMg: sampleMass(stream.mass, draw(x, y, index, 'mass')),
         })
       }
     }

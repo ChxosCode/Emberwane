@@ -1,9 +1,5 @@
 import type { LandscapeProjection } from '../landscapes/projection'
-import {
-  obstructionAlphaThreshold,
-  terrainFromAlpha,
-  type Terrain,
-} from '../landscapes/obstruction'
+import { obstructionAlphaThreshold, terrainFromBits, type Terrain } from '../landscapes/obstruction'
 
 export class InvalidSilhouette extends Error {}
 
@@ -34,13 +30,15 @@ export function terrainMask(
   if (!width || !height) throw new Error('Empty landscape mask')
   const canvas = document.createElement('canvas')
   // Limit both the canvas width and transient RGBA readback on mobile.
-  // Copy integer texels with no resizing or filtering at strip boundaries.
+  // Read integer texels with no resizing or filtering at strip boundaries.
   canvas.width = width > 4096 ? 2048 : width
   canvas.height = height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   try {
     if (!ctx || !canvas.width) throw new Error('Cannot read landscape mask')
-    const alpha = new Uint8Array(width * height)
+    // Pack directly from the strips. No full-size intermediate alpha plane
+    // is needed while the old and new landscape images are both resident.
+    const bits = new Uint8Array(Math.ceil((width * height) / 8))
     for (let x = 0; x < width; x += canvas.width) {
       const count = Math.min(canvas.width, width - x)
       ctx.clearRect(0, 0, count, height)
@@ -49,17 +47,20 @@ export function terrainMask(
       let offset = 3
       for (let y = 0; y < height; y++) {
         const row = y * width + x
-        for (let i = 0; i < count; i++, offset += 4) alpha[row + i] = rgba[offset]!
+        for (let i = row; i < row + count; i++, offset += 4) {
+          if (rgba[offset]! >= obstructionAlphaThreshold)
+            bits[i >>> 3] = bits[i >>> 3]! | (1 << (i & 7))
+        }
       }
     }
-    const terrain = terrainFromAlpha(width, height, alpha, projection, centerAzimuthDeg)
+    const terrain = terrainFromBits(width, height, bits, projection, centerAzimuthDeg)
     // Shipped panoramas include a clear top margin. A lost canvas
     // may return blank pixels, while a missing alpha channel is all opaque.
-    if (
-      !terrain.stats.highestDeg ||
-      alpha.subarray(0, width).some((a) => a >= obstructionAlphaThreshold)
-    )
-      throw new InvalidSilhouette('Missing landscape silhouette')
+    if (!terrain.stats.highestDeg) throw new InvalidSilhouette('Missing landscape silhouette')
+    for (let i = 0; i < width; i++) {
+      if (bits[i >>> 3]! & (1 << (i & 7)))
+        throw new InvalidSilhouette('Missing landscape silhouette')
+    }
     return terrain
   } finally {
     canvas.width = canvas.height = 0

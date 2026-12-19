@@ -37,11 +37,16 @@ export function installProbe() {
     },
     true,
   )
-  for (const kind of ['pointermove', 'wheel', 'keydown']) {
+  for (const kind of ['pointermove', 'wheel', 'keydown', 'change']) {
     window.addEventListener(
       kind,
       (evt) => {
         if (
+          (kind === 'change' &&
+            !(
+              evt.target instanceof HTMLSelectElement &&
+              evt.target.getAttribute('aria-label') === 'Playback speed'
+            )) ||
           (evt instanceof PointerEvent && !evt.buttons) ||
           (evt instanceof KeyboardEvent && evt.repeat)
         )

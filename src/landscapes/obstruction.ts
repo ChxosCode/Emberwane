@@ -37,15 +37,32 @@ function summarize(mask: Terrain) {
   const top = new Float32Array(width)
   const firstOpen = new Float32Array(width)
   const bottom = Math.floor(horizonV(projection) * height)
+  // On a byte-aligned mask each byte covers the same eight columns in
+  // every row. A repeated byte cannot start or end an interval in any of
+  // those columns. Reuse the change rows, keeping the original summation
+  // order. Raw masks and partial final bytes still visit every row.
+  const changes = mask.packed && width % 8 === 0 ? new Uint32Array(height + 1) : null
+  let count = height - bottom + 1
   let blocked = 0
   let highestDeg = 0
   for (let x = 0; x < width; x++) {
+    if (changes && x % 8 === 0) {
+      count = 0
+      let previous = -1 // Always include the first row, even for a clear horizon.
+      for (let y = bottom; y < height; y++) {
+        const byte = mask.alpha[((height - 1 - y) * width + x) >>> 3]!
+        if (byte !== previous) changes[count++] = y
+        previous = byte
+      }
+      changes[count++] = height // Close any interval reaching the top.
+    }
     const u = (x + 0.5) / width
     let dark = false
     let floor = 0
     let lowest = Infinity
     let highest = 0
-    for (let y = bottom; y <= height; y++) {
+    for (let i = 0; i < count; i++) {
+      const y = changes ? changes[i]! : bottom + i
       const covered = y < height && opaque(mask, (height - 1 - y) * width + x)
       if (!covered && lowest === Infinity) lowest = y
       if (dark === covered) continue
@@ -101,6 +118,25 @@ export function terrainFromAlpha(
   for (let i = 0; i < alpha.length; i++) {
     if (alpha[i]! >= obstructionAlphaThreshold) bits[i >>> 3] = bits[i >>> 3]! | (1 << (i & 7))
   }
+  return terrainFromBits(width, height, bits, projection, centerAzimuthDeg)
+}
+
+/** A contiguous bit per sample in row order, starting at the low bit. */
+export function terrainFromBits(
+  width: number,
+  height: number,
+  bits: Uint8Array,
+  projection: LandscapeProjection,
+  centerAzimuthDeg: number,
+) {
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width < 1 ||
+    height < 1 ||
+    bits.length !== Math.ceil((width * height) / 8)
+  )
+    throw new RangeError('Landscape mask dimensions do not match its bits')
   if (!Number.isFinite(centerAzimuthDeg)) throw new RangeError('Invalid panorama heading')
   const mask = { width, height, alpha: bits, packed: true, projection, centerAzimuthDeg }
   return { ...mask, ...summarize(mask) }

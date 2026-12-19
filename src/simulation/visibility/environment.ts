@@ -155,7 +155,17 @@ export function environment(sky: SkySnapshot, settings: Conditions = defaultCond
     }
   }
 
-  return { sky, conditions, moon, zenith: sample({ azimuthDeg: 0, altitudeDeg: 90 }), sample }
+  // Without scattered sunlight or moonlight the physical background is
+  // determined entirely by altitude, zenith brightness and extinction.
+  const altitudeOnly = solar === 0 && lunar === null
+  return {
+    sky,
+    conditions,
+    moon,
+    altitudeOnly,
+    zenith: sample({ azimuthDeg: 0, altitudeDeg: 90 }),
+    sample,
+  }
 }
 
 export type Environment = ReturnType<typeof environment>

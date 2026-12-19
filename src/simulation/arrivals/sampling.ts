@@ -12,12 +12,9 @@ function avalanche(value: number) {
   return value ^ (value >>> 16)
 }
 
-/** A fresh, reproducible stream for a tuple such as [seed, cell, time, event, 'mass']. */
-export function randomStream(...keys: (string | number)[]): Uniform {
-  let a = 0x6a09e667
-  let b = 0xbb67ae85
-  let c = 0x3c6ef372
-  let d = 0xa54ff53a
+const initial = { a: 0x6a09e667, b: 0xbb67ae85, c: 0x3c6ef372, d: 0xa54ff53a }
+
+function absorbKeys({ a, b, c, d }: typeof initial, keys: (string | number)[]) {
   function absorb(word: number) {
     a = rotl(Math.imul(a ^ word, 0x239b961b), 15)
     b = rotl(Math.imul(b ^ word, 0xab0e9789), 17)
@@ -40,6 +37,22 @@ export function randomStream(...keys: (string | number)[]): Uniform {
     }
   }
 
+  return { a, b, c, d }
+}
+
+/** A fresh, reproducible stream for a tuple such as [seed, cell, time, event, 'mass']. */
+export function randomStream(...keys: (string | number)[]): Uniform {
+  return stream(absorbKeys(initial, keys))
+}
+
+// Every cell in this block starts with the same three keys. Copy their
+// unfinished state for each suffix so the full tuple is mixed exactly once.
+export function blockStreams(prefix: string, population: string, startMs: number) {
+  const block = absorbKeys(initial, [prefix, population, startMs])
+  return (...keys: (string | number)[]) => stream(absorbKeys(block, keys))
+}
+
+function stream({ a, b, c, d }: typeof initial): Uniform {
   a = avalanche(a + b + c + d)
   b = avalanche(b + a)
   c = avalanche(c + a)

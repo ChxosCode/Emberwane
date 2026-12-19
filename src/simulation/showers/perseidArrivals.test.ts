@@ -91,9 +91,16 @@ describe('PER v1 physical crossings', () => {
     expect(within(within(global, west), east).length).toBeGreaterThan(0)
     const north = entryRegion({ ...chicago, latitudeDeg: 90 }, 1000)
     const south = entryRegion({ ...chicago, latitudeDeg: -90 }, 1000)
+    // Wide flight searches can have their centers displaced from the
+    // surface. Test clipped corners against the unpruned global query.
+    const wide = entryRegion(chicago, 3800)
+    const offset = {
+      centerEcefKm: { ...wide.centerEcefKm, z: wide.centerEcefKm.z + 600 },
+      radiusKm: wide.radiusKm,
+    }
     expect(within(global, north).length).toBeGreaterThan(0)
     expect(within(global, south)).toEqual([])
-    for (const region of [east, west, north, south]) {
+    for (const region of [east, west, north, south, offset]) {
       expect(sky.between(from, to, region)).toEqual(within(global, region))
     }
   })
@@ -137,6 +144,7 @@ describe('PER v1 physical crossings', () => {
     const region = { centerEcefKm: hit.positionEcefKm, radiusKm: 0.1 }
     for (const bounds of [planeBounds(plane, frame, 10), planeBounds(plane, frame, 10, region)]) {
       expect(u).toBeLessThanOrEqual(bounds.limit)
+      expect(Math.hypot(u - bounds.u, bounds.v)).toBeLessThanOrEqual(bounds.margin)
       expect(Math.abs(u - bounds.u)).toBeLessThanOrEqual(bounds.margin)
       expect(Math.abs(bounds.v)).toBeLessThanOrEqual(bounds.margin)
     }

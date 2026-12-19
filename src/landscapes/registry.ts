@@ -57,7 +57,7 @@ export const landscapes: Readonly<Record<LandscapeId, LandscapeDefinition>> = {
       file: 'landscapes/mountain-valley-mask.png',
       width: 8192,
       height: 816,
-      sha256: 'aea8eddaf72e83e3a2781c1dce1c1b39f71871e38d6d4f15c82dc259fbc1976c',
+      sha256: '3e5765894711420f56de84826b8697d714704a089b30a79575761f18c4eeb300',
       packedChecksum: 0xd0c23628,
     },
     lighting: { material: 'mountain', ambientLux: 0.001 },

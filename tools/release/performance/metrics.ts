@@ -19,8 +19,18 @@ export function options(args: string[]) {
     return Number(value)
   }
   const only = values.only ?? 'all'
-  if (!['all', 'startup', 'sky', 'workspaces', 'soak', 'tiers', 'flight', 'loading'].includes(only))
-    throw Error('Use --only=all, startup, sky, workspaces, soak, tiers, flight or loading')
+  const groups = [
+    'all',
+    'startup',
+    'sky',
+    'workspaces',
+    'soak',
+    'tiers',
+    'flight',
+    'loading',
+    'pacing',
+  ]
+  if (!groups.includes(only)) throw Error('Choose --only from ' + groups.join(', '))
   return {
     only,
     repeats: amount(values.repeats, 3, 10),
@@ -126,9 +136,12 @@ export function validateReading({ name, raw }: Reading) {
   }
   if ((/^P0[5-8]/.test(name) || name.includes('pageshow')) && !raw.catalog.length)
     throw Error('No sky drawn during ' + name)
-  if (name.startsWith('P06') && !raw.inputMs.length) throw Error('No input feedback during ' + name)
+  if ((name.startsWith('P06') || /Chicago 02 · (select |pause$)/.test(name)) && !raw.inputMs.length)
+    throw Error('No input feedback during ' + name)
   if (
-    (name.startsWith('P16 Settled') || name === 'P16 Synthetic pagehide') &&
+    (name.startsWith('P16 Settled') ||
+      name === 'P16 Synthetic pagehide' ||
+      name === 'P16 Chicago 02 · paused') &&
     (raw.calls !== 0 || elapsedUtc(raw) !== 0)
   )
     throw Error('Unexpected redraw or clock movement during settled pause')
@@ -156,21 +169,21 @@ export function summarized(r: Reading) {
 // A fast or empty run can only be compared if it actually covers the requested windows.
 export function checkSequence(
   labels: string[],
-  phase: 'observation' | 'workspaces' | 'soak',
+  phase: 'observation' | 'workspaces' | 'soak' | 'speed',
   config: ReturnType<typeof options>,
 ) {
-  const expected =
-    phase === 'observation'
-      ? [5, 6, 6, 5, 5, 7, 7, 8, 16, 16]
-      : phase === 'workspaces'
-        ? [
-            ...Array.from({ length: config.cycles }, () => [
-              9, 9, 10, 10, 11, 12, 12, 13, 13, 13, 14, 14,
-            ]).flat(),
-            10,
-            10,
-          ]
-        : [...Array.from({ length: config.minutes }, () => 15), 16]
+  const expected = {
+    speed: [5, 5, 5, 5, 5, 16, 16],
+    observation: [5, 6, 6, 5, 5, 7, 7, 8, 16, 16],
+    workspaces: [
+      ...Array.from({ length: config.cycles }, () => [
+        9, 9, 10, 10, 11, 12, 12, 13, 13, 13, 14, 14,
+      ]).flat(),
+      10,
+      10,
+    ],
+    soak: [...Array.from({ length: config.minutes }, () => 15), 16],
+  }[phase]
   if (
     labels.length !== expected.length ||
     labels.some((l, i) => Number(l.slice(1, 3)) !== expected[i])

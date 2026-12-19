@@ -14,6 +14,8 @@ import { lateSurvey } from './lateSurvey.ts'
 import { workspaces } from './workspaces.ts'
 import { observation } from './observation.ts'
 import { gpuSample } from './gpu.ts'
+import { switches } from './switches.ts'
+import { lowRadiant } from './lowRadiant.ts'
 import { report, type Measurements } from './report.ts'
 
 const config = options(process.argv.slice(2))
@@ -22,6 +24,7 @@ const results: Measurements = {
   config,
   startup: [],
   flights: [],
+  switches: [],
   openings: [],
   readings: [],
   gpuMs: [],
@@ -75,7 +78,7 @@ async function measure(browser: Browser, url: string) {
     persist()
   }
   async function measured(
-    phase: 'observation' | 'workspaces' | 'soak',
+    phase: 'observation' | 'workspaces' | 'soak' | 'speed',
     action: () => Promise<void>,
   ) {
     const first = results.readings.length
@@ -120,6 +123,29 @@ async function measure(browser: Browser, url: string) {
             status: 'not applicable',
             detail: 'No usable GPU timer results. Leave GPU time unmeasured.',
           }
+    })
+  }
+  if (selected('pacing')) {
+    await run.check('constrained-opening', async () => {
+      for (let i = 0; i < config.repeats; i++) {
+        results.openings.push(await opening(browser, url, 2, true))
+        persist()
+      }
+      return pass(config.repeats + ' touch viewport openings under 4× CPU slowdown')
+    })
+    await run.check('landscape-switches', async () => {
+      await switches(browser, url, config.cycles, (row) => {
+        results.switches.push(row)
+        console.log(row.scene, row.tier, Math.round(row.firstDraw) + ' ms to draw')
+        persist()
+      })
+      if (results.switches.length !== 4 * config.cycles) throw Error('Missing landscape switches')
+      return pass(config.cycles + ' round trips at both resolutions')
+    })
+    await run.check('accelerated', async () => {
+      for (let i = 0; i < config.repeats; i++)
+        await measured('speed', () => journey(browser, url, record, lowRadiant))
+      return pass(config.repeats + ' low-radiant visits including speed transitions and pause')
     })
   }
   if (selected('workspaces'))

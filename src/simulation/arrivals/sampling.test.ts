@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   arrivalFractions,
+  blockStreams,
   massFractionAbove,
   randomStream,
   sampleMass,
@@ -8,6 +9,43 @@ import {
 } from './sampling'
 
 describe('addressable random streams', () => {
+  it('preserves generator v1 words when reusing shower, population and UTC keys', () => {
+    const gem = blockStreams('GEM.1.v1.837294', 'stream', Date.UTC(2026, 11, 14, 8, 1, 20))
+    const per = blockStreams('PER.1.v1.837294', 'stream', Date.UTC(2026, 7, 13, 8, 18, 20))
+    const old = blockStreams('GEM.1.v1.-9007199254740991', 'dust', Date.UTC(1900, 0, 1))
+    const words = (draw: () => number) =>
+      Array.from({ length: 4 }, () => Math.floor(draw() * 2 ** 32))
+    expect(words(gem(1, 11, 'time'))).toEqual([2994567189, 3515770761, 2441841474, 4138162287])
+    expect(words(per(-38, -4, 1, 'mass'))).toEqual([4290326296, 998359115, 148039815, 1990031897])
+    expect(words(old(0, -17, 4, 'radiant'))).toEqual([
+      3084698729, 3649919458, 2115545982, 3490458924,
+    ])
+  })
+
+  it('keeps repeated and interleaved draws identical to the full key sequence', () => {
+    for (const utc of [-2208988800000, -10000, 0, 1786586400000]) {
+      const keys = ['PER.1.v1.837294', 'stream', utc] as const
+      const block = blockStreams(...keys)
+      for (const [x, y] of [
+        [-38, -4],
+        [0, 0],
+        [1, 11],
+      ] as const) {
+        const time = block(x, y, 'time')
+        const reference = randomStream(...keys, x, y, 'time')
+        for (const property of ['position', 'radiant', 'velocity', 'mass']) {
+          const event = block(x, y, 0, property)
+          const full = randomStream(...keys, x, y, 0, property)
+          const first = full()
+          expect(event()).toBe(first)
+          expect(time()).toBe(reference())
+          expect(block(x, y, 0, property)()).toBe(first)
+          expect(event()).toBe(full())
+        }
+      }
+    }
+  })
+
   it('replays fixed 32-bit words regardless of draws from a sibling stream', () => {
     const mass = randomStream('GEM', 0, -2, 8400000000000, 'mass')
     const speed = randomStream('GEM', 0, -2, 8400000000000, 'speed')

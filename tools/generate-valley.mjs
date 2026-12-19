@@ -3,6 +3,7 @@
 import { chromium } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
+import { maskPng } from './landscapes/mask-png.mjs'
 
 const verify = process.argv.includes('--verify')
 const destination = new URL('../src/assets/landscapes/', import.meta.url)
@@ -25,9 +26,10 @@ const plates = await Promise.all(
 const browser = await chromium.launch({ args: ['--disable-gpu'] })
 try {
   const page = await browser.newPage()
-  await page.exposeFunction('save', async (name, encoded) => {
+  await page.exposeFunction('save', async (name, data, width, height) => {
     const file = new URL(name, destination)
-    const bytes = Buffer.from(encoded.split(',')[1], 'base64')
+    const source = Buffer.from(data, 'base64')
+    const bytes = name.endsWith('.png') ? maskPng(width, height, source) : source
     if (verify) {
       if (!(await readFile(file)).equals(bytes)) throw Error('Bake differs for ' + name)
     } else await writeFile(file, bytes)
@@ -313,7 +315,14 @@ async function paint(plates) {
   mask.fillRect(0, 0, width, horizon)
   const small = surface(width / 2, height / 2)
   small.drawImage(ctx.canvas, 0, 0, width / 2, height / 2)
-  await window.save('mountain-valley-mask.png', mask.canvas.toDataURL())
-  await window.save('mountain-valley-4096.webp', small.canvas.toDataURL('image/webp', 0.98))
-  await window.save('mountain-valley-8192.webp', ctx.canvas.toDataURL('image/webp', 0.98))
+  const rgba = mask.getImageData(0, 0, width, horizon).data
+  await window.save(
+    'mountain-valley-mask.png',
+    new Uint8Array(rgba.buffer).toBase64(),
+    width,
+    horizon,
+  )
+  const webp = (canvas) => canvas.toDataURL('image/webp', 0.98).split(',')[1]
+  await window.save('mountain-valley-4096.webp', webp(small.canvas))
+  await window.save('mountain-valley-8192.webp', webp(ctx.canvas))
 }

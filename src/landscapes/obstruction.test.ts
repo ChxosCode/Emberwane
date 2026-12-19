@@ -20,7 +20,7 @@ import {
   terrainBlocks,
   terrainFromAlpha,
 } from './obstruction'
-import { band, bearingU, maskV } from './projection'
+import { band, bearingU, elevationAt, horizonV, maskV } from './projection'
 import { landscapes } from './registry'
 import { denseReading } from './visibilityReference'
 
@@ -38,7 +38,75 @@ function flightAt(second: number, id: string) {
   return query(t, t + 1000).find((f) => f.entry.id === 'GEM.1.v1.837294.stream.' + id)!
 }
 
+// Independent reference: walk every column and integrate each solid run.
+// Preserve the order of floating-point additions for an exact comparison.
+function checkSummary(mask: ReturnType<typeof terrainFromAlpha>) {
+  const { width, height, projection } = mask
+  const firstOpen = new Float32Array(width)
+  const top = new Float32Array(width)
+  let highestDeg = 0
+  let blocked = 0
+  for (let x = 0; x < width; x++) {
+    const solid = (y: number) => {
+      const index = (height - 1 - y) * width + x
+      return mask.alpha[index >>> 3]! & (1 << (index & 7))
+    }
+    const angle = (y: number, offset: number) =>
+      Math.max(0, elevationAt(projection, (x + offset) / width, y / height))
+    let first = height
+    let last = 0
+    let y = Math.floor(height * horizonV(projection))
+    while (y < height) {
+      if (!solid(y)) {
+        first = Math.min(first, y)
+        y++
+        continue
+      }
+      const start = y
+      while (y < height && solid(y)) y++
+      last = y
+      const peak = angle(y, 0.5)
+      highestDeg = Math.max(highestDeg, peak)
+      blocked += Math.sin(peak * DEG) - Math.sin(angle(start, 0.5) * DEG)
+    }
+    firstOpen[x] = Math.min(angle(first, 0), angle(first, 1))
+    top[x] = Math.max(angle(last, 0), angle(last, 1))
+  }
+  expect(mask.columns).toEqual({ firstOpen, top })
+  expect(mask.stats).toEqual({ highestDeg, openFraction: Math.max(0, 1 - blocked / width) })
+}
+
 describe('Angular landscape masks', () => {
+  it('matches every interval and column of both landscapes and the archived valley', () => {
+    for (const mask of [valley, prairie, archived]) checkSummary(mask)
+  })
+
+  it('preserves solid, empty and alternating columns at byte boundaries and the seam', () => {
+    const height = 31
+    for (const width of [16, 17]) {
+      const alpha = Uint8Array.from({ length: width * height }, (_, index) => {
+        const x = index % width
+        const y = Math.floor(index / width)
+        const covered =
+          x === 0 ||
+          (x === 7 && y !== 12) ||
+          (x === 8 && y % 2 === 0) ||
+          (x === width - 1 && y === 0)
+        return covered ? 128 : 127
+      })
+      for (const projection of [meadow, 'valley'] as const) {
+        const mask = terrainFromAlpha(width, height, alpha, projection, 180)
+        checkSummary(mask)
+        const raw = { width, height, alpha, projection, centerAzimuthDeg: 180 }
+        expect(horizonProfile(raw)).toEqual(horizonProfile(mask))
+        for (const azimuthDeg of [359.999, 0, 0.001]) {
+          const ray = { azimuthDeg, altitudeDeg: 1 }
+          expect(terrainBlocks(mask, ray)).toBe(terrainBlocks(raw, ray))
+        }
+      }
+    }
+  })
+
   it('keeps the archived projection separate from both full-turn panoramas', () => {
     for (const azimuth of [0, 90, 180, 270, 359.9, -360, 720]) {
       expect(bearingU('valley', azimuth + 120)).toBeCloseTo(bearingU('valley', azimuth), 10)

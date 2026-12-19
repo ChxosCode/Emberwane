@@ -77,6 +77,16 @@ describe('performance measurements', () => {
     expect(() => checkSequence([], 'workspaces', config)).toThrow()
     expect(() => checkSequence([], 'observation', config)).toThrow()
   })
+  it('requires transition input, an advancing sky and a settled pause at the low radiant', () => {
+    const config = options(['--only=pacing'])
+    const sequence = ['P05', 'P05', 'P05', 'P05', 'P05', 'P16', 'P16']
+    expect(() => checkSequence(sequence, 'speed', config)).not.toThrow()
+    expect(() => checkSequence(sequence.slice(1), 'speed', config)).toThrow()
+    const select = 'P05 Chicago 02 · select 3600×'
+    expect(() => validateReading(reading(select))).toThrow(/input feedback/)
+    expect(() => validateReading(reading(select, { inputMs: [24] }))).not.toThrow()
+    expect(() => validateReading(reading('P16 Chicago 02 · pause'))).toThrow(/input feedback/)
+  })
   it('reports nearest ranks and an even median without changing original order', () => {
     const values = [9, 4, 1, 6]
     expect(percentile(values, 0.95)).toBe(9)
@@ -148,7 +158,11 @@ describe('performance measurements', () => {
     expect(() => validateReading(reading(label, { replies }))).not.toThrow()
   })
   it('checks clock and rendering independently while held', () => {
-    for (const label of ['P16 Synthetic pagehide', 'P16 Settled pause']) {
+    for (const label of [
+      'P16 Synthetic pagehide',
+      'P16 Settled pause',
+      'P16 Chicago 02 · paused',
+    ]) {
       const held = { calls: 0, catalog: [], endUtc: initial }
       expect(() => validateReading(reading(label, held))).not.toThrow()
       expect(() => validateReading(reading(label, { ...held, calls: 1 }))).toThrow()
@@ -169,6 +183,7 @@ describe('performance measurements', () => {
         config: options(['--only=sky']),
         startup: [],
         flights: [],
+        switches: [],
         openings: [],
         readings: [],
         gpuMs: [],

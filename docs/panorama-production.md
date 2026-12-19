@@ -19,6 +19,10 @@ High needs an 8192-pixel texture limit. Devices supporting textures from 4,096 t
 
 The [horizon loader](../src/observer/horizon.ts) verifies the PNG digest and dimensions from the [landscape registry](../src/landscapes/registry.ts). After the canvas reads the alpha channel in strips, an FNV-1a checksum of the packed binary obstruction catches incomplete readback. The [independent PNG fixture](../src/landscapes/maskFixture.ts) verifies the packed reference in tests. Update both values when changing a silhouette and review the obstruction revision.
 
+The [shared mask writer](../tools/landscapes/mask-png.mjs) checks that the color channels agree and writes the original grayscale and alpha values. In Gold C.5.3 this reduced the Mountain Valley PNG from 589,994 to 328,518 bytes. All 26,738,688 decoded RGBA bytes matched the previous mask, including color under transparent pixels. Its decoded SHA-256 is `3be5e836078de1994156afbf7f639c40fc9f241154220ec20e7d30c85dba4a7d`. The packed checksum remains `0xd0c23628`. Both display images are unchanged.
+
+[Canvas readback](../src/observer/terrain.ts) writes obstruction bits directly from each strip. A sample is blocked at alpha 128 or higher. The [summary](../src/landscapes/obstruction.ts) scans eight neighboring columns together when rows align to whole bytes. A repeated byte cannot start or end a blocked interval. The scan visits the first row, each change and the closing boundary, then integrates each column in its original order. Raw and unaligned masks still use every row. The [independent reference](../src/landscapes/obstruction.test.ts) checks every interval against a full scan.
+
 A read exception retains one verified image for Retry. Invalid images and damaged silhouettes require a fresh request. Cancel releases the candidate. The committed bitmap remains available for graphics recovery. The direct fictional demo prepares its first horizon on entry to astronomical settings or an astronomical example.
 
 ## Mountain Valley · 7G.2

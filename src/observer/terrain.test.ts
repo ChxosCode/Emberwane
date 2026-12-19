@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { band } from '../landscapes/projection'
-import { terrainBlocks, terrainMask } from './terrain'
+import { terrainBlocks, terrainMask, terrainFromAlpha } from './terrain'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -53,3 +53,17 @@ it.each([0, 255])(
     expect([canvas.width, canvas.height]).toEqual([0, 0])
   },
 )
+
+it.each([7, 8, 4097, 8192])('packs every alpha sample across strips at width %i', (width) => {
+  const sample = (x: number, y: number) => (y === 0 ? 0 : (x * 37 + y * 13) % 256)
+  const raw = Uint8Array.from({ length: width * 4 }, (_, i) =>
+    sample(i % width, Math.floor(i / width)),
+  )
+  const { read } = readback(width, sample)
+  expect(read()).toEqual(terrainFromAlpha(width, 4, raw, band(-56, 32), 30))
+})
+
+it('rejects any blocked sample in a partial top byte without borrowing bits from row two', () => {
+  const { read } = readback(4101, (x, y) => (y > 0 || x === 4100 ? 128 : 0))
+  expect(read).toThrow('Missing landscape silhouette')
+})
