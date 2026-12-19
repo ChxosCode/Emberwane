@@ -1,5 +1,7 @@
 # Architecture decisions
 
+This guide describes the systems in use. The [feature backlog](feature-backlog.md#shared-interactions) records possible extensions to time, visibility and lighting for future phenomena.
+
 ## A queryable sky
 
 The demo's contract is `sampleMeteors(seconds, seed?)`. It returns the active events in the entire sky. Each sample carries a stable event ID, two observer-relative 3D points, relative intensity and normalized flight progress. The caller can sample any time directly.

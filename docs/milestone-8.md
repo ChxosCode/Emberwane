@@ -33,4 +33,6 @@ For each new shower, follow the sequence used for 8B.
 
 Before closing Milestone 8, run the [publication checks](showers.md#verification-before-publication) across the five presets. Confirm that switching showers preserves existing event identities and that the original Geminid and Perseid examples still replay correctly.
 
-Historical storm reconstructions and simultaneous showers remain separate ideas. The [proposed product roadmap](roadmap.md) places the fictional shower creator in Milestone 10. Its development can proceed independently of catalog expansion.
+## Related proposals
+
+Keep annual calibration here. [Storm reconstructions and simultaneous showers](feature-backlog.md#meteors-and-showers) remain separate proposals. A historical Leonid storm would need evidence for that return. Multiple populations in a single definition already work, while concurrent showers would need separate stream identities. The [proposed creator](roadmap.md#10-meteor-shower-creator) can proceed independently of catalog expansion.
