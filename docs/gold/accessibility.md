@@ -55,15 +55,33 @@ Start each row from a fresh page unless it names another starting point. Wait fo
 
 On compact screens, use More for camera, help, jumps and navigation, and Tools for Flight editors. Check the folded and expanded states separately. For a short view, the timeline can scroll above playback. Verify no control behind an opaque editor receives focus. Check small adjacent buttons and timeline alternatives with a finger, including the named UTC picker.
 
+## Native Safari review
+
+These are observations from the [Mac device pass](device-journeys.md#mac-safari-results) at Safari's 200% site zoom. The reviewer used keyboard and pointer input through native UI control, including Safari's Option-Tab navigation. System contrast and keyboard settings were left unchanged. VoiceOver was not used.
+
+| Journey       | Observation                                                                                                                                                                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A             | The 08:02:39 snapshot remained fixed during playback. Refresh updated the snapshot and acknowledged once. Camera held the time, changed FOV from 72° to 75° and back, and resumed 1× playback.                                                                        |
+| B             | Clearing Latitude showed the range. A rejected restart returned focus there. Restore returned 41.8781° and closing settings preserved 08:02:54 UTC.                                                                                                                   |
+| C             | Thermal showed 1,480 W at 08:01:27.711. The focused chart stepped to .712 and back. The invalid mass remained after leaving the field and restored to 110.7338 mg.                                                                                                    |
+| D             | The fixed field at 0° showed 1.81% and Missed. The best-path reading remained 100%. The magnified snapshot scrolled to the full comparison.                                                                                                                           |
+| E             | Chart readings identified persistent light as dominant at +1:00. First 30 seconds moved to flight end, the next step reached +1.000 s, and Back to flight restored the paused flight.                                                                                 |
+| F             | At 08:01:33.634 UTC (+5 s), Current view identified A below threshold at −0.052 mag and B above threshold at +0.064 mag.                                                                                                                                              |
+| G             | Cancel kept the ready 316 mg trial. The separate leave warning named the discarded example and the parked UTC. After leaving the test example, Option-Tab reached Show controls and Return recovered the interface.                                                   |
+| Shortcuts off | H and J left the sky visible and paused. Option-Tab reached Explore and Shift-Option-Tab reversed focus in the dialog. Return opened it and Escape returned focus to Explore. Arrow keys adjusted FOV to 73° and back. The original shortcut preference was restored. |
+
+**Safari follow-up.** In compact Flight, open More and choose Current view. Also try focusing More, pressing Return and Escape, then S. On the original root, the next dialog rendered, scrolled and closed but the native accessibility snapshot omitted all web controls. The same issue affected Help, Camera, Tools and a leave confirmation. Observation and the wide layout provided controls. Check the native tree and keyboard return path after each action. A Playwright role query alone cannot establish that Safari exposed the dialog to macOS.
+
 ## Decision record
 
 VoiceOver was **skipped by decision for C.3.5**. No speech, rotor, screen reader or assistive gesture pass is claimed. The following device checks belong to C.4.
 
 Use **Pass**, **Fail**, **Blocked** or **Pending** for each method and journey. An unavailable device or an unperformed check stays open. A pass requires an observed result on the identified build. Retest a corrected journey and its return path. Keep individual notes, recordings and device identifiers out of Git. Record only the environment, affected task, observation, impact, resolution and retest result needed for review.
 
-| Method                       | Candidate and environment | Journeys | Result and next action               |
-| ---------------------------- | ------------------------- | -------- | ------------------------------------ |
-| Native zoom and contrast     | Pending                   | A–G      | Pending display review               |
-| Phone with software keyboard | Pending                   | B, C, G  | Pending touch and orientation review |
+| Method                       | Candidate and environment  | Journeys | Result and next action                                                          |
+| ---------------------------- | -------------------------- | -------- | ------------------------------------------------------------------------------- |
+| Native page zoom             | Safari 27.2 · macOS 27.2.1 | A–G      | [Exercised at 200%](#native-safari-review). Check the modal handoff separately. |
+| Increased system contrast    | Unchanged by request       | A–G      | Pending                                                                         |
+| Phone with software keyboard | Pending                    | B, C, G  | Pending touch and orientation review                                            |
 
 Require a usable way through every essential task. A trap, lost edit, inaccessible correction or misleading scientific reading blocks sign-off. Record lesser issues and assign follow-up explicitly. Keep this review separate from product usability research and the deployment decision.

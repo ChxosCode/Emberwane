@@ -997,7 +997,6 @@ onBeforeUnmount(() => {
         v-if="snapshot && !inspection.inspecting"
         :covered="(compact || narrowSky) && (skyExpanded || entriesExpanded)"
       />
-      <MoreActions ref="more" />
       <header
         ref="header"
         role="region"
@@ -1419,6 +1418,10 @@ onBeforeUnmount(() => {
       @retry-workspace="retryWorkspace"
       @leave-workspace="leaveWorkspace"
     />
+    <!-- Safari 27.2 can omit later dialogs from its accessibility tree
+         after More has hosted playback selects. Keep this dialog last.
+         Its controls use deferred Teleports so they can mount first. -->
+    <MoreActions v-if="ready" ref="more" />
   </main>
 </template>
 

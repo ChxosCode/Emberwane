@@ -83,6 +83,49 @@ test('desktop selects and display actions move to More and back without activati
   await expect(button(page, 'Play')).toBeVisible()
 })
 
+test('compact playback selectors leave subsequent dialogs reachable after More closes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 855, height: 446 })
+  await launch(page, 'Inspect a Perseid')
+  const more = button(page, 'More')
+  const clock = page.getByLabel('Flight time', { exact: true })
+  const step = page.getByRole('combobox', { name: 'Step size' })
+  await more.press('Enter')
+  await expect(step).toHaveValue('10')
+  await step.selectOption('100')
+  await page.keyboard.press('Escape')
+  await focused(more)
+
+  // Browser DOM locators alone cannot detect Safari's empty native tree.
+  // Guard the ordering verified with the Mac accessibility inspector.
+  await page.keyboard.press('s')
+  const view = page.getByRole('region', { name: 'Current view', exact: true })
+  await expect(view).toContainText('08:18:22.000 UTC')
+  expect(
+    await view.evaluate((el) => {
+      const menu = document.getElementById('more-playback')?.closest('dialog')
+      return !!menu && !!(el.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING)
+    }),
+  ).toBe(true)
+  await page.keyboard.press('Escape')
+  await more.click()
+  await expect(step).toHaveValue('100')
+  await button(page, 'Current view').click()
+  await expect(view).toContainText('08:18:22.000 UTC')
+  await page.keyboard.press('Escape')
+  await button(page, 'Tools').click()
+  await focused(button(page, 'Close tools'))
+  await page.keyboard.press('Escape')
+  await more.click()
+  await button(page, 'Camera').click()
+  await focused(button(page, 'Decrease azimuth'))
+  await page.keyboard.press('Escape')
+  await focused(more)
+  await expect(clock).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
+  await expect(button(page, 'Forward 100 milliseconds')).toBeVisible()
+})
+
 test('focus follows exits to the visible launcher or a remounted inline action', async ({
   page,
 }) => {

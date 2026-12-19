@@ -348,7 +348,7 @@ button[data-grip-direction='right'] {
   height: 16px;
 }
 /* Keep speed/step labels with their native selects after moving into More. */
-.hud #more-playback:has(button) {
+#more-playback:has(button) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

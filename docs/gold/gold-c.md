@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.4.4 verified locally · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.4.5 in progress · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -383,7 +383,9 @@ npm run check:browsers -- release-evidence/2026-12-19T01-42-22.406Z-release-14b7
 
 ### C.4.5 Physical devices
 
-Follow the [device sheet](device-journeys.md) and [accessibility checks](accessibility.md#device-follow-up-in-c4). Record hardware journeys, outstanding devices and retest results. Leave unavailable devices pending and keep the C.2 site out of C.4.3 results.
+The [push checks](https://github.com/ChxosCode/Emberwane/actions/runs/50434534962) passed. [Manual dispatch](https://github.com/ChxosCode/Emberwane/actions/runs/50434876157) published [deployment `8680345164`](https://github.com/ChxosCode/Emberwane/actions/runs/50434876157/job/155618113642) from `f371c4608dd165bc7cd1183b1c3f560c7a1715b6`. The [tester site](https://chxoscode.github.io/Emberwane/) and its [demo](https://chxoscode.github.io/Emberwane/?demo) returned the reviewed entry HTML. All 53 files matched the [C.4.3 Pages digest](#c43-verification) both after deployment and at the start of device testing. The eight hosted Chromium cases cover the two entry paths, both showers, downloads, credits, terrain visibility and the editor. Their report is in `release-evidence/2026-12-19T02-59-54.353Z-hosted-pages-50434876157/`.
+
+Use the [device sheet](device-journeys.md) for coverage and [accessibility checks](accessibility.md#device-follow-up-in-c4) for zoom and keyboard details. Only native browsers already available on the test hardware are in scope for this pass. Keep macOS settings unchanged. Leave unavailable devices and unobserved tasks pending.
 
 ## C.5 Performance
 

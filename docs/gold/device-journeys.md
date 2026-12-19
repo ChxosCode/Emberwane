@@ -2,39 +2,65 @@
 
 [Gold C](gold-c.md#c4-responsive-layouts-and-physical-devices) · [Accessibility journeys](accessibility.md#journeys-and-expected-evidence) · [Candidate evidence](verification.md#read-the-evidence)
 
-**Prepared in C.4.4. All hardware checks are pending.** Record what happens on the device. Browser automation and simulated screen sizes have separate results.
+**C.4.5 in progress · December 18, 2026.** The initial native Safari review used the Mac's screen, window controls, native menus, pointer and keyboard via desktop UI control. Keep [recorded results](#mac-safari-results) separate from the Playwright runs and from hands-on phone checks.
 
 ## Identify the build
 
 1. Start with the [candidate recorded in Gold C](gold-c.md#c44-browser-and-device-preparation). Copy its full revision, artifact SHA-256 and base path from the matching verification report. Record the run ID. The root and `/Emberwane/` builds have different digests.
-2. On the Mac, [serve the verified root copy](accessibility.md#device-follow-up-in-c4). The loopback address works only there. On another device use a separately approved, reachable build. For [GitHub Pages](verification.md#github-pages-testing), record the workflow run, deployment ID and deployed revision. Match the files to the reviewed **Pages** digest before starting. If the site still serves an earlier build, leave these checks pending.
+2. On the Mac, [serve the verified root copy](accessibility.md#device-follow-up-in-c4). The loopback address works only there. On another device use a separately approved, reachable build. For [GitHub Pages](verification.md#github-pages-testing), record the workflow run, deployment ID and deployed revision. Match the files to the reviewed **Pages** digest before starting. If the site serves a different build, identify it before testing and report its results separately.
 3. Start each numbered task in a fresh test tab with the default Chicago observation. Keep that tab open throughout the task. Reloading discards the session. Use **Tools** for Flight editors and **More** for additional camera, playback and exit actions on small displays.
 
 ## Coverage
 
-Run the essential tasks first on each available pairing. Record separate results for each browser, input method and display condition. The Mac's Safari 27.2 driver reported Remote Automation disabled during C.4.4. Keep the setting unchanged and test Safari by hand. One Mac can cover the desktop rows.
+Run the essential tasks first on each available pairing. Record separate results for each browser, input method and display condition. Leave Safari Remote Automation, macOS contrast and keyboard preferences unchanged. In Safari use Option-Tab and Shift-Option-Tab when Tab skips buttons. One Mac can cover the desktop rows.
 
-| Hardware                  | Browser        | Additional conditions                                                                            | Status  |
-| ------------------------- | -------------- | ------------------------------------------------------------------------------------------------ | ------- |
-| Apple silicon MacBook Air | Safari, Chrome | Built-in display and standard-density display if available, narrow window, trackpad and keyboard | Pending |
-| Desktop                   | Firefox        | Narrow and wide windows, mouse or trackpad and keyboard                                          | Pending |
-| iPhone                    | Safari         | Portrait, both landscape directions, cutout and home indicator                                   | Pending |
-| iPad                      | Safari         | Full screen and constrained window, docked software keyboard, rotation mid-edit                  | Pending |
-| Android phone             | Chrome         | Portrait and landscape, browser bars, system navigation area and software keyboard               | Pending |
+| Hardware                  | Browser     | Additional conditions                                                              | Status                         |
+| ------------------------- | ----------- | ---------------------------------------------------------------------------------- | ------------------------------ |
+| Apple silicon MacBook Air | Safari 27.2 | Built-in Retina, 100% and 200%, wide, narrow, short, tab switch and fullscreen     | [Partial](#mac-safari-results) |
+| Apple silicon MacBook Air | Chrome      | Native desktop, trackpad and keyboard                                              | Pending · browser unavailable  |
+| Desktop                   | Firefox     | Native desktop in narrow and wide windows                                          | Pending · browser unavailable  |
+| iPhone                    | Safari      | Portrait, both landscape directions, cutout and home indicator                     | Pending hands-on testing       |
+| iPad                      | Safari      | Full screen and constrained window, docked software keyboard, rotation mid-edit    | Pending · unavailable          |
+| Android phone             | Chrome      | Portrait and landscape, browser bars, system navigation area and software keyboard | Pending · unavailable          |
+
+## iPhone first pass
+
+Use the [tester site](https://chxoscode.github.io/Emberwane/) in a fresh Safari tab. This is deployment `8680345164`, revision `f371c46`. Record the iPhone model and iOS version. The Mac-only address cannot be reached from the phone.
+
+1. Watch for the opening crossing. Use the featured replay in task 1 if you missed it. Check that each landscape direction leaves the controls clear of the cutout.
+2. Follow task 3 with the software keyboard visible. Use `6` for Efficiency. For a separate Mass check use `0` if there is no minus key. Confirm **Restore value** works with one tap and stays reachable after a swipe.
+3. Repeat the invalid edit. Switch tabs for ten seconds, then return. If convenient, repeat with a lock and unlock. Record both results separately. Check the paused draft and repeat with playback running as in task 4.
+4. Finish tasks 2 and 5, then the touch and study checks. Note the exact step and orientation of any obstruction, lost selection, unexpected reload or jump in time. Leave unattempted steps pending.
 
 ## Essential tasks
 
-1. **Watch, replay and return.** Watch the opening Geminid over Open Prairie about seven seconds in. Turn away and choose **Geminids activity → Watch again**. Expect the original framing and a replay at 1×. Pause, note UTC, then choose the featured **Inspect**. Expect Empirical at 08:01:27.462 UTC. **Back to observation** restores the paused sky. Visit **Explore → Watch Perseids** and choose **Leave example**. Confirm the original UTC, direction and pause state.
+1. **Watch, replay and return.** Watch the opening Geminid over Open Prairie about seven seconds in. Turn away and choose **Geminids activity → Watch again**. Expect the original framing and a replay at 1×. Check that the initial view returns to 349° azimuth, 45° altitude and 72° FOV. Pause, note UTC, then choose the featured **Inspect**. Reopen **Geminids activity** if the brief prompt has gone. Expect Empirical at 08:01:27.462 UTC. **Back to observation** restores the paused sky. Visit **Explore → Watch Perseids** and choose **Leave example**. Confirm the original UTC, direction and pause state.
 2. **Keep the meteor in view.** Choose **Explore → Inspect a Perseid**. Enable **Follow**, zoom the graph using **Zoom graph → Zoom in → Done**, then choose **Hide controls** (in More on compact screens). Rotate or resize in both directions. Check the meteor **before** restoring the controls. Tap the sky or press Escape. Expect the same graph range, Follow and 08:18:22.000 UTC. Try fullscreen and the browser's exit where offered. Check that the reference reading clears the camera controls and that the step buttons still work.
 3. **Correct a draft.** Choose **Explore → Inspect a Geminid → Experiment → Physical**. Enter `6` for Efficiency, outside the 0–5% range. While editing, rotate or narrow the window. On touch devices keep the software keyboard open. Verify the draft, error, cursor, playback and exit remain reachable. Scroll if needed. Tap **Restore value** once. Expect 0.7% and focus back in the field. Close the keyboard and editor. Confirm the chart still reads 08:01:27.711 UTC.
 4. **Suspend and return.** Note UTC and speed during 1× playback. Switch tabs for ten seconds and return. Repeat by locking and unlocking the device where available. Expect a redraw and playback from the last visible instant, without a ten-second jump. Repeat while paused with a draft from task 3. Verify the draft and cursor survive. Record a browser reload separately from a clock jump or a graphics interruption. If offered, try **Retry** before considering reload.
-5. **Check the horizon.** Choose **Explore → Compare landscapes**. At 08:03:48.871 UTC, switch from Open Prairie to Mountain Valley and back. The reference result should change from Seen to Obscured and back to Seen at the same instant. In the Perseid example, switch between Empirical and Thermal peaks. Check that the head, marker and chart agree once each change has drawn. Record any visible lag and whether it persists while paused.
+5. **Check the horizon.** Choose **Explore → Compare landscapes**. At 08:03:48.871 UTC, switch from Open Prairie to Mountain Valley and back. The reference result should change from Seen to Obscured and back to Seen at the same instant. Leave the comparison through **Other exits** or **More**. In **Explore → Inspect a Perseid**, switch between Empirical at 08:18:22.000 UTC and Thermal at 08:18:22.207 UTC. Check that the head, marker and chart agree once each change has drawn. Record any visible lag and whether it persists while paused.
 
 ## Additional checks
 
 - **Desktop.** Repeat [journeys A–G](accessibility.md#journeys-and-expected-evidence) with native 200% page zoom and increased system contrast. Check keyboard navigation with single-key shortcuts off. Restore the original settings afterward.
 - **Touch.** Follow the [device checks](accessibility.md#device-follow-up-in-c4) with browser bars visible and retracted where possible. Pinch the sky, graph and surrounding interface separately. Expect camera FOV, graph span and page magnification respectively. Lift both fingers before dragging. Verify touch-only corrections in both orientations.
-- **Study editors.** In **Follow a persistent train → Train settings → Wind**, enter `123` for East at 95 km. Change the window size or orientation and restore the value. Expect −15 m/s and +1:00. In a fresh **Explore a fireball → After flight → Study recovery** visit, select B and open **Stars**. Type `999999` in Catalog ID, rotate or resize, and choose **Find star**. Expect the draft to survive, B to stay selected and a no-match message. Confirm **Back to flight** works from each study.
+- **Study editors.** On wide screens the settings panel may already be open. In **Follow a persistent train → Train settings → Wind**, enter `123` for East at 95 km. Change the window size or orientation and restore the value. Expect −15 m/s and +1:00. In a fresh **Explore a fireball → After flight → Study recovery** visit, select B and open **Stars**. Type `999999` in Catalog ID, rotate or resize, and choose **Find star**. Expect the draft to survive, B to stay selected and a no-match message. Confirm **Back to flight** works from each study.
+
+## Mac Safari results
+
+The first pass used Safari 27.2 on macOS 27.2.1, Apple M5, built-in Liquid Retina display, and the verified local root from `e510c77`. Its [inventory](gold-c.md#c43-verification) differs from the hosted Pages inventory because the base paths differ. The full window, a side-by-side window and a quarter-screen window exercised both sides of the compact breakpoint. The browser zoom started and finished at 100%. No macOS display, accessibility or automation setting changed.
+
+| Task                  | Observed result                                                                                                                                                                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 · Replay            | After a turn to 004°, Watch again restored 349° / 45° / 72° and 1×. Inspect opened at 08:01:27.462 UTC. Both the Flight return and leaving Watch Perseids restored the paused 08:01:28 observation. The opening crossing itself still needs a timed visual check. |
+| 2 · Hidden resize     | The tracked head remained visible with the controls hidden in wide and tall views. The 908 ms graph span, Follow and 08:18:22.000 UTC survived fullscreen and Escape. The 10 ms buttons stepped forward and back. The reference result cleared the camera row.    |
+| 3 · Draft             | Efficiency 6 remained focused through a sheet and desktop change. Restore returned 0.7% in one action. The paused chart returned at 08:01:27.711 UTC.                                                                                                             |
+| 4 · Suspension        | After 13 seconds in a different tab, the invalid draft and cursor were intact. During a separate 14-second tab absence at 1×, the displayed time went from 08:01:20 to 08:01:21. The Mac was not locked.                                                          |
+| 5 · Terrain and peaks | At 08:03:48.871 UTC the comparison went Seen → Obscured → Seen. The Perseid marker aligned with the visible head at both expected peak times. The Thermal chart read 6,415 W.                                                                                     |
+| Study editors         | Wind 123 survived a resize and restored to −15 m/s at +1:00. Observer B retained `999999` until Find star reported no match. Both studies returned to paused Flight.                                                                                              |
+| Magnification         | [A–G results](accessibility.md#native-safari-review) include a reproducible issue in the Mac accessibility tree after using More during inspection. Retest this on any subsequent hosted build.                                                                   |
+
+The standard-density display, physical trackpad gestures, OS lock, increased system contrast, literal phone rotation and software keyboard remain unverified. No iPhone result has been assumed from a narrow Mac window.
 
 ## Record one result per check
 
