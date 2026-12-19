@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.4.2 in verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.4.2 verified locally · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -304,6 +304,24 @@ Local evidence is in `release-evidence/2026-12-19T00-21-09.647Z-release-d50dfeb4
 - **Move focus with controls.** The [shared layout queries](../../src/observer/compactLayout.ts) update the toolbar and editor together. When a focused command moves inside More, give focus to its launcher. Opening More resumes the command. If it returns to the toolbar while focused, restore it there without invoking it. Keep existing dialogs, drafts and deliberate focus changes intact.
 - **Respect workspace boundaries.** Hiding the interface closes Chart readings and cancels pending gestures. Fullscreen changes invalidate the canvas even if a window resize never arrives. The radiant comparison uses the whole canvas for both rendering and drag distance.
 - **Check the output.** Compare [rendered sky samples](../../e2e/skyContinuity.ts) with the controls still hidden. Repeat the tracked Perseid on the [production build](../../e2e-production/sky-continuity.spec.ts). Verify [fullscreen, draft and study state](../../e2e/workspace-continuity.spec.ts) and the [one-pixel focus transitions](../../e2e/focus-continuity.spec.ts) at 700 × 421 ↔ 420 and 390 × 501 ↔ 500.
+
+### C.4.2 verification
+
+Local candidate `cf23549` passed `npm run check:release` and a separate `/Emberwane/` build with `npm run check:pages`. Both returned exit 0. The commits remain local with C.4.1. No GitHub check or deployment ran.
+
+| Check               | Result                                                                                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering         | Lint, formatting, strict typing, licensing, production build and 1,200 Vitest cases across 171 files passed.                                                                           |
+| Browser             | All 406 development, 42 production, five upgrade and four Pages cases passed. All 457 recorded zero direct ResizeObserver events. All 26 axe scans reported zero violations.           |
+| Science and visuals | Both showers, 23 Python tests, material comparisons, numerical, fragmentation, perception and runtime checks passed. The 42 reference stills, 35 sky controls and three clips matched. |
+| Root                | 53 files, 8,914,373 bytes, SHA-256 `5051ecc679a73cc5d5b56f8af631e659812e5384db6d2701bde4c57e703381bc`                                                                                  |
+| Pages               | 53 files, 8,914,693 bytes, SHA-256 `695f794e45df1a0e69fbe4cd7cb66c422de1834e2f634a8be5a46dfb94cf07ff`                                                                                  |
+
+- The tracked Perseid check failed on the previous packaged client at the first hidden portrait rotation. On the corrected client, the 64 × 64 patches around the head matched the destination frames in both orientations. An independent full-frame comparison also matched at 390 × 844 and 844 × 390 with the same 08:18:22.000 UTC cursor.
+- The Train check preserved a manual turn and zoom at +60 seconds. Recovery retained Observer B, the margin graph and +5 seconds. An expanded Experiment editor survived rotation with an invalid mass intact. Fullscreen entry and exit preserved the paused Flight, Follow and the zoomed graph range.
+- The 16 focused gesture, framing and workspace cases passed twice. Coverage includes a grip released after hiding and showing controls, chart dismissal, and focus in both directions across the menu thresholds.
+
+Chromium 160 exercised viewport changes and emulated touch. Native mobile rotation, browser bars, display cutouts and software keyboards still require the later device checks. Local reports are in `release-evidence/2026-12-19T01-00-53.180Z-release-b64b2b38/` and `release-evidence/2026-12-19T01-24-54.082Z-pages-264e5d45/`.
 
 ### Remaining C.4 work
 
