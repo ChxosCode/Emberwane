@@ -387,6 +387,27 @@ The [push checks](https://github.com/ChxosCode/Emberwane/actions/runs/5043453496
 
 Use the [device sheet](device-journeys.md) for coverage and [accessibility checks](accessibility.md#device-follow-up-in-c4) for zoom and keyboard details. Only native browsers already available on the test hardware are in scope for this pass. Keep macOS settings unchanged. Leave unavailable devices and unobserved tasks pending.
 
+### C.4.5 local verification
+
+**Mac Safari pass · December 18, 2026.** The [task results](device-journeys.md#mac-safari-results) and [A–G observations](accessibility.md#native-safari-review) cover Safari 27.2 on an M5 MacBook Air with macOS 27.2.1 and its built-in Retina display. The review used native window resizing, fullscreen, keyboard and pointer actions, a background tab and 100% and 200% site zoom. It left Remote Automation off and restored the original window dimensions and zoom.
+
+**Finding.** After using More in compact Flight, the next visible dialog could have no descendants in the native accessibility snapshot. This reproduced by keyboard even when More closed before S opened Current view. It also affected Camera, Tools and the warning about leaving an edited example. A wide reflow restored access. Removing the playback selectors from a diagnostic build stopped the symptom. Changing the height, explicitly marking More modal or moving it outside the HUD ahead of the other dialogs did not.
+
+**Correction.** Place [More after the other dialogs](../../src/App.vue) and preserve its native selectors and deferred destinations. The [browser regression](../../e2e/focus-continuity.spec.ts) checks order, step choice, keyboard dismissal, focus and cursor continuity. The native retest on `1eeb1b8` exposed the controls on both routes at both zoom levels. A 100 ms step took the Perseid to 08:18:22.100 UTC and back. Canceling the leave warning kept the ready 316 mg trial. This is an accessibility-tree observation. VoiceOver was skipped.
+
+| Local check         | Result                                                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Candidate           | `1eeb1b8bd41b94cb1296b314d42d9d2faf149834` · `npm run check:release` and `npm run check:pages` both passed. No push or deployment.                                              |
+| Engineering         | Lint, formatting, strict types, notices, builds and 1,216 Vitest cases across 173 files passed.                                                                                 |
+| Browser             | 421 development, 44 production, five upgrade and four Pages cases passed. Zero direct resize events in all 474 cases. All 26 axe scans reported zero violations.                |
+| Science and visuals | Both showers, 23 Python tests, material comparisons and numerical, fragmentation, perception and runtime checks passed. All 42 stills, 35 sky controls and three clips matched. |
+| Root                | 53 files, 8,921,802 bytes, SHA-256 `87415f2108ec3ef018186b8a35c6d92afcd633fe66177c7634fbe08174a90775`                                                                           |
+| Pages               | 53 files, 8,922,122 bytes, SHA-256 `2f953f3a457a1d6e7d8f7c0e217dd165f688a73a5575dc79afdee97058d2797b`                                                                           |
+
+Reports are in `release-evidence/2026-12-19T03-40-52.640Z-release-b3e684d5/` and `release-evidence/2026-12-19T04-01-12.405Z-pages-07bb13d5/`. Keep individual device notes private.
+
+**Open coverage.** The [iPhone Safari pass](device-journeys.md#iphone-first-pass) has no reported results. Native Chrome and Firefox, iPad and Android hardware, standard-density display, physical gestures, lock and unlock, and increased system contrast remain pending. The live tester build predates the correction. Record any results against the actual tested build and repeat the affected routes after an approved update. C.4.5 stays open.
+
 ## C.5 Performance
 
 Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 Mbps in [B.5](gold-b.md#b5-engineering-verification), down from 4.49 and 7.21 seconds in the [initial review](review.md#performance-evidence). The [benchmark](../../tools/bench-startup.mjs) observes the Pause button on one cold visit per profile. Repeat cold and warm runs on hardware and measure when the sky first responds to input before agreeing budgets.

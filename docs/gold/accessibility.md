@@ -72,16 +72,18 @@ These are observations from the [Mac device pass](device-journeys.md#mac-safari-
 
 **Safari follow-up.** In compact Flight, open More and choose Current view. Also try focusing More, pressing Return and Escape, then S. On the original root, the next dialog rendered, scrolled and closed but the native accessibility snapshot omitted all web controls. The same issue affected Help, Camera, Tools and a leave confirmation. Observation and the wide layout provided controls. Check the native tree and keyboard return path after each action. A Playwright role query alone cannot establish that Safari exposed the dialog to macOS.
 
+**Retest.** On the [corrected root candidate](gold-c.md#c45-local-verification), More → Current view and More → Escape → S exposed the snapshot and focused the disclosure at 100% and 200%. The Mac also exposed the Help, Camera, Tools and confirmation controls. Current view showed the expected fixed-field interpretation in Flight, source and received light in Train and signed effective margins for A and B in Recovery. The leave warning focused Cancel and canceling preserved the trial. Check the same paths on an updated hosted build before recording a mobile result.
+
 ## Decision record
 
 VoiceOver was **skipped by decision for C.3.5**. No speech, rotor, screen reader or assistive gesture pass is claimed. The following device checks belong to C.4.
 
 Use **Pass**, **Fail**, **Blocked** or **Pending** for each method and journey. An unavailable device or an unperformed check stays open. A pass requires an observed result on the identified build. Retest a corrected journey and its return path. Keep individual notes, recordings and device identifiers out of Git. Record only the environment, affected task, observation, impact, resolution and retest result needed for review.
 
-| Method                       | Candidate and environment  | Journeys | Result and next action                                                          |
-| ---------------------------- | -------------------------- | -------- | ------------------------------------------------------------------------------- |
-| Native page zoom             | Safari 27.2 · macOS 27.2.1 | A–G      | [Exercised at 200%](#native-safari-review). Check the modal handoff separately. |
-| Increased system contrast    | Unchanged by request       | A–G      | Pending                                                                         |
-| Phone with software keyboard | Pending                    | B, C, G  | Pending touch and orientation review                                            |
+| Method                       | Candidate and environment  | Journeys | Result and next action                                                      |
+| ---------------------------- | -------------------------- | -------- | --------------------------------------------------------------------------- |
+| Native page zoom             | Safari 27.2 · macOS 27.2.1 | A–G      | [Exercised at 200%](#native-safari-review). Modal handoff retested locally. |
+| Increased system contrast    | Unchanged by request       | A–G      | Pending                                                                     |
+| Phone with software keyboard | Pending                    | B, C, G  | Pending touch and orientation review                                        |
 
 Require a usable way through every essential task. A trap, lost edit, inaccessible correction or misleading scientific reading blocks sign-off. Record lesser issues and assign follow-up explicitly. Keep this review separate from product usability research and the deployment decision.
