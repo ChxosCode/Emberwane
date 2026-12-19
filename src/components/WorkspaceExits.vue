@@ -40,6 +40,7 @@ watch(menu, () => dialog.value?.close(), { flush: 'sync' })
       :key="primary"
       type="button"
       class="glass primary"
+      :data-exit="primary"
       :class="{ visit: visiting }"
       :aria-label="actions[primary].label"
       :aria-description="actions[primary].detail"
@@ -52,13 +53,21 @@ watch(menu, () => dialog.value?.close(), { flush: 'sync' })
         {{ actions[primary].label }}
       </span>
     </button>
-    <button v-if="menu" type="button" class="glass" aria-haspopup="dialog" @click="open">
+    <button
+      v-if="menu"
+      type="button"
+      class="glass"
+      aria-haspopup="dialog"
+      aria-controls="workspace-exits"
+      @click="open"
+    >
       Other exits <ChevronDown :size="14" aria-hidden="true" />
     </button>
     <button
       v-else-if="!layout.grouped && layout.other.length"
       type="button"
       class="glass continue"
+      data-exit="continue"
       :aria-label="actions.continue.label"
       :aria-description="actions.continue.detail"
       :title="actions.continue.detail"
@@ -69,6 +78,7 @@ watch(menu, () => dialog.value?.close(), { flush: 'sync' })
     </button>
     <dialog
       v-if="layout.grouped"
+      id="workspace-exits"
       ref="dialog"
       aria-labelledby="exits-title"
       @click.self="dialog?.close()"
@@ -80,6 +90,7 @@ watch(menu, () => dialog.value?.close(), { flush: 'sync' })
           <button
             v-for="action in layout.other"
             :key="action"
+            :data-exit="action"
             class="ui-button"
             type="button"
             :aria-label="actions[action].label"

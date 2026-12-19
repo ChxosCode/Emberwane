@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.4.1 verified locally · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.4.2 in verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -297,9 +297,16 @@ The paired tests exercise CAMO in portrait and the two-zone option in a 568 × 3
 
 Local evidence is in `release-evidence/2026-12-19T00-21-09.647Z-release-d50dfeb4/` and `release-evidence/2026-12-19T00-44-16.556Z-pages-3ed5d516/`.
 
+### C.4.2 Camera and workspace continuity
+
+- **Reproduce the camera failure.** Choose Explore → Inspect a Perseid. At 08:18:22.000 UTC, hide the controls at 844 × 390 and rotate to 390 × 844. Before the fix the canvas changed size but the projection still placed the head near x = 422, outside the portrait screen. Showing the interface restored the framing.
+- **Measure the destination.** Keep the [inspection controls](../../src/App.vue) in layout while hidden, inert and invisible. The [preview calculation](../../src/observer/view.ts) can reuse an unobstructed frame while an editor expands on the same screen. When the screen or side inset changes, discard stale coordinates and use the space between the header and timeline if the editor covers the sky. Where even that leaves too little room, use the full surface. Preserve view direction, lens, tracking and the paused cursor.
+- **Move focus with controls.** The [shared layout queries](../../src/observer/compactLayout.ts) update the toolbar and editor together. When a focused command moves inside More, give focus to its launcher. Opening More resumes the command. If it returns to the toolbar while focused, restore it there without invoking it. Keep existing dialogs, drafts and deliberate focus changes intact.
+- **Respect workspace boundaries.** Hiding the interface closes Chart readings and cancels pending gestures. Fullscreen changes invalidate the canvas even if a window resize never arrives. The radiant comparison uses the whole canvas for both rendering and drag distance.
+- **Check the output.** Compare [rendered sky samples](../../e2e/skyContinuity.ts) with the controls still hidden. Repeat the tracked Perseid on the [production build](../../e2e-production/sky-continuity.spec.ts). Verify [fullscreen, draft and study state](../../e2e/workspace-continuity.spec.ts) and the [one-pixel focus transitions](../../e2e/focus-continuity.spec.ts) at 700 × 421 ↔ 420 and 390 × 501 ↔ 500.
+
 ### Remaining C.4 work
 
-- **C.4.2 — Camera and workspace continuity.** Check hidden-interface rotation, projection changes, fullscreen and focus as commands move between the sky and More.
 - **C.4.3 — Adaptive layouts and keyboards.** Check tablet keyboards, browser controls and cutout insets on both sides of the display.
 - **C.4.4 — Browser and device preparation.** Agree on browser coverage and identify a candidate for device testing. Publishing requires a separate decision.
 - **C.4.5 — Physical devices.** Record the [hardware journeys](accessibility.md#device-follow-up-in-c4), outstanding devices and retest results.

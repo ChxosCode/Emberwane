@@ -44,11 +44,22 @@ export function useGrip<T>(
     const listeners = new AbortController()
     const options = { signal: listeners.signal }
     start = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, listeners }
-    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    const handle = event.currentTarget as HTMLElement
+    handle.setPointerCapture(event.pointerId)
     // A second finger (even on a sibling), rotation or focus loss invalidates
     // the original press before the grip can act in a different layout.
     window.addEventListener('pointerdown', cancel, { ...options, capture: true })
+    // Hiding the interface moves focus to the canvas, but pointer capture
+    // may survive until after the controls are shown again.
+    document.addEventListener(
+      'focusin',
+      (e) => {
+        if (e.target instanceof Node && !handle.contains(e.target)) cancel()
+      },
+      options,
+    )
     window.addEventListener('resize', cancel, options)
+    document.addEventListener('fullscreenchange', cancel, options)
     window.addEventListener('blur', cancel, options)
     document.addEventListener('visibilitychange', cancel, options)
   }

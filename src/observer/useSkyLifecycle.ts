@@ -189,6 +189,7 @@ export function useSkyLifecycle(
   onMounted(() => {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', visibility)
+      document.addEventListener('fullscreenchange', ui.invalidate)
       window.addEventListener('pagehide', hide)
       window.addEventListener('pageshow', visibility)
       visibility()
@@ -202,6 +203,7 @@ export function useSkyLifecycle(
     cancelAnimationFrame(frame)
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', visibility)
+      document.removeEventListener('fullscreenchange', ui.invalidate)
       window.removeEventListener('pagehide', hide)
       window.removeEventListener('pageshow', visibility)
     }

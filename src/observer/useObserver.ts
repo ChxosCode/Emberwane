@@ -662,16 +662,12 @@ export function useObserver(
       protectsCrossing(featuredFlight.value, skyTime.utc(time), rate.value, galaxy.remainingMs)
     const surveyChanged = galaxy.prepare(renderer, now, surveyEnabled, protect, reducedMotion.value)
     if (dirty) {
-      renderer.setView(
-        view,
-        snapshot.value,
-        optics.value,
-        relationship.active ? null : inspection.preview,
-      )
+      const preview = relationship.active ? null : inspection.preview
+      renderer.setView(view, snapshot.value, optics.value, preview)
       lunarSurface.frame(optics.value, renderer)
       const surface = canvas.value
       if (surface && inspection.inspecting) {
-        inspection.viewportHeight = inspection.preview?.height ?? surface.clientHeight
+        inspection.viewportHeight = preview?.height ?? surface.clientHeight
         inspection.resolutionScale = surface.width / Math.max(1, surface.clientWidth)
       }
     }

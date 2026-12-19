@@ -14,7 +14,7 @@ import WorkspaceExits from './components/WorkspaceExits.vue'
 import { destinations, restoreRoute, type Exit } from './observer/navigation'
 import { provideNavigationSurfaces } from './observer/navigationSurfaces'
 import MoreActions from './components/MoreActions.vue'
-import { compactQuery, flightToolsQuery } from './observer/compactLayout'
+import { flightToolsQuery, provideActionLayout } from './observer/compactLayout'
 import { availableFocusTarget, useCompactPanel } from './observer/usePanelFocus'
 import { timelineIncrement } from './observer/timelineSteps'
 import {
@@ -95,9 +95,10 @@ const hidden = ref(false)
 const shortcuts = provideShortcuts()
 const surfaces = provideNavigationSurfaces()
 const shortcut = (label: string, key: string) => shortcutTitle(label, key, shortcuts.value)
-const compact = useCompactPanel(compactQuery)
+const { compact, short } = provideActionLayout()
 const narrowSky = useCompactPanel('(max-width:1060px)')
 const more = ref<InstanceType<typeof MoreActions> | null>(null)
+const moreButton = ref<HTMLButtonElement | null>(null)
 const header = ref<HTMLElement | null>(null)
 const startInDemo = new URLSearchParams(window.location.search).has('demo')
 // Temporary examples leave this camera target intact. A new custom
@@ -315,17 +316,20 @@ function showMore() {
 
 // Keep an open panel with the focused control when a wide map folds.
 // Otherwise prefer the activity panel, including any in-progress search.
-watch(compact, async (small) => {
+watch([compact, short], async ([small], [wasSmall]) => {
   const focused = document.activeElement
-  more.value?.close()
-  if (small && skyExpanded.value && entriesExpanded.value) {
+  const restore = more.value?.beforeReflow(focused)
+  if (!small) more.value?.close()
+  if (small && !wasSmall && skyExpanded.value && entriesExpanded.value) {
     if (focused?.closest('.panel') || (!inspection.flightsEnabled && !entriesEnabled.value))
       entriesExpanded.value = false
     else skyExpanded.value = false
   }
   await nextTick()
+  if (hidden.value) return
+  restore?.(moreButton.value)
   if (
-    !hidden.value &&
+    small !== wasSmall &&
     focused !== document.body &&
     !document.querySelector('dialog[open]') &&
     (document.activeElement === document.body || !document.activeElement?.getClientRects().length)
@@ -394,6 +398,25 @@ function focusSkyToolbar() {
       ?.focus({ preventScroll: true })
   else focusHeader(compact.value ? 'More' : 'Hide controls')
 }
+function restoreSkyFocus(previous: HTMLElement | null) {
+  if (previous && availableFocusTarget(previous)) {
+    previous.focus({ preventScroll: true })
+    return
+  }
+  if (previous && more.value?.focusOnOpen(previous, moreButton.value)) return
+  // The expand button is unmounted while the editor is a side rail.
+  if (previous?.hasAttribute('data-resize-editor')) {
+    const grips = Array.from(document.querySelectorAll<HTMLElement>('[data-resize-editor]')).filter(
+      availableFocusTarget,
+    )
+    const target = grips.find((el) => el.ariaLabel === previous.ariaLabel) ?? grips[0]
+    if (target) {
+      target.focus({ preventScroll: true })
+      return
+    }
+  }
+  focusSkyToolbar()
+}
 watch(hidden, async (hide) => {
   if (hide) {
     const active = document.activeElement
@@ -402,11 +425,7 @@ watch(hidden, async (hide) => {
     canvas.value?.focus({ preventScroll: true })
   } else {
     await nextTick()
-    if (!document.querySelector('dialog[open]')) {
-      if (hiddenFocus && availableFocusTarget(hiddenFocus))
-        hiddenFocus.focus({ preventScroll: true })
-      else focusSkyToolbar()
-    }
+    if (!document.querySelector('dialog[open]')) restoreSkyFocus(hiddenFocus)
     hiddenFocus = null
   }
 })
@@ -481,6 +500,10 @@ function openExplore() {
 }
 function hideControls() {
   cancelSearch()
+  // An open native popover lives in the top layer. Close it before making
+  // its trigger inert, so the next Escape restores the sky controls.
+  if ('hidePopover' in HTMLElement.prototype)
+    document.querySelector<HTMLElement>('.hud :popover-open')?.hidePopover()
   hidden.value = true
 }
 function showHelp(direct = false) {
@@ -617,14 +640,14 @@ const { reset: resetGestures, ...gestures } = skyGestures(
     if (hidden.value) hidden.value = false
     else pick(x, y, touch)
   },
-  () => inspection.preview,
+  () => (relationship.active ? null : inspection.preview),
   () => cameraMinimum.value,
   (intent) => {
     if (intent === 'pan') inspection.follow = false
     userNavigation()
   },
 )
-watch([canvas, workspace], resetGestures)
+watch([canvas, workspace, hidden, () => relationship.active], resetGestures)
 
 function instant() {
   if (inspection.inspecting) {
@@ -678,7 +701,9 @@ const {
 watch([workspace, hidden], clearFullscreen)
 let fullscreenPending = false
 function syncFullscreen() {
-  fullscreen.value = !!document.fullscreenElement
+  const active = !!document.fullscreenElement
+  if (fullscreen.value !== active) resetGestures()
+  fullscreen.value = active
 }
 
 async function toggleFullscreen() {
@@ -955,9 +980,12 @@ onBeforeUnmount(() => {
     </button>
     <CelestialOverlay v-if="!hidden && nav.overlay" :frame="nav.overlay" />
     <div v-show="!hidden"><RadiantStudy @camera="showCamera" /></div>
+    <!-- Keep inspector geometry measurable when the sky fills the screen.
+         The invisible controls must not take focus, taps or accessibility navigation. -->
     <div
       v-if="ready"
-      v-show="!hidden && !relationship.active"
+      v-show="inspection.inspecting || (!hidden && !relationship.active)"
+      :inert="hidden || relationship.active"
       class="hud"
       :class="{
         'bright-sky': optics && optics.zenith.skyMag < 12,
@@ -1039,6 +1067,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             v-if="compact"
+            ref="moreButton"
             class="glass more"
             aria-label="More"
             aria-haspopup="dialog"

@@ -814,6 +814,7 @@ const rise = computed(() =>
       <FlightPlot
         v-model:metric="metric"
         :zooming="zooming"
+        :inactive="graphHidden || editing"
         :full-range="!windowRange"
         @close-zoom="closeZoom(true)"
         :preview="ui.current === 'thermal' || ui.compare ? ui.thermalPreview : ''"
@@ -2107,9 +2108,8 @@ dd {
   .deck {
     --plot-height: 62px;
   }
-  .bar .jumps,
-  .bar .play-options,
-  .sky-actions,
+  /* Let Teleport move the camera and playback controls into More.
+     Hiding them first would discard keyboard focus before the handoff. */
   .place,
   .facts dl {
     display: none;

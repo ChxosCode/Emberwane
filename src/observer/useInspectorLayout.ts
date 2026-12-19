@@ -1,8 +1,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import type { FlightInspection } from './useFlightInspection'
-import { previewRect } from './view'
-import { useCompactPanel } from './usePanelFocus'
-import { compactQuery } from './compactLayout'
+import { createInspectorPreview } from './view'
+import { useActionLayout } from './compactLayout'
 import { useNavigationSurface } from './navigationSurfaces'
 import { gripDistance } from './useGrip'
 
@@ -28,12 +27,7 @@ export function useInspectorLayout(
   active: () => string | null,
   close: () => void,
 ) {
-  const compact = useCompactPanel(compactQuery)
-  const short = useCompactPanel(
-    '(max-height: 420px) and (max-width:760px), (max-height: 500px) and (max-width:439px)',
-  )
-  const landscape = useCompactPanel('(orientation: landscape) and (min-width: 560px)')
-  const rail = computed(() => compact.value && landscape.value)
+  const { compact, short, rail } = useActionLayout()
   const size = ref<SheetSize>(sizes[workspace])
   const folded = computed(() => compact.value && size.value === 'collapsed')
   const editing = computed(() => compact.value && !!active() && !folded.value)
@@ -85,6 +79,7 @@ export function useInspectorLayout(
   // with the timeline. Feeding deckHeight back into that observed drawer's
   // size would create a second layout in the same observer delivery.
   const deckHeight = ref(0)
+  const preview = createInspectorPreview()
   function measure() {
     const page = root.value
     const deck = page?.querySelector<HTMLElement>('.ui-deck')
@@ -94,7 +89,7 @@ export function useInspectorLayout(
     const bottom = bounds.bottom - deck.getBoundingClientRect().top
     const edge = panel.value
     const header = page.parentElement?.querySelector('header')?.getBoundingClientRect().bottom ?? 52
-    const rect = previewRect(
+    ui.preview = preview(
       bounds.width,
       bounds.height,
       bottom,
@@ -106,18 +101,6 @@ export function useInspectorLayout(
           }
         : undefined,
     )
-    // A fully expanded editor leaves no usable projection. Keep the last
-    // view for a hidden HUD and avoid a near-zero camera or focal length.
-    if (rect.height < 40 && ui.preview) return
-    const prev = ui.preview
-    if (
-      !prev ||
-      prev.width !== rect.width ||
-      prev.height !== rect.height ||
-      prev.left !== rect.left ||
-      prev.top !== rect.top
-    )
-      ui.preview = rect
   }
   const observer = new ResizeObserver(measure)
   watch(
@@ -137,7 +120,10 @@ export function useInspectorLayout(
     },
     { flush: 'post' },
   )
-  watch([compact, rail, size, active, deckHeight], measure, { flush: 'post' })
+  // Refresh before the next canvas draw. ResizeObserver also catches later
+  // changes from wrapping, scrolling controls and the keyboard.
+  window.addEventListener('resize', measure)
+  watch([compact, short, rail, size, active, deckHeight], measure, { flush: 'post' })
   watch([compact, rail], async () => {
     const focused = document.activeElement
     await nextTick()
@@ -147,6 +133,9 @@ export function useInspectorLayout(
     else if (panel.value?.contains(focused) && focused !== panel.value)
       focused.scrollIntoView({ block: 'nearest' })
   })
-  onBeforeUnmount(() => observer.disconnect())
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', measure)
+    observer.disconnect()
+  })
   return { compact, short, rail, editing, layout, folded, size, resize, deckHeight, measure }
 }

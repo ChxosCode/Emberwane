@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import PanelClose from './PanelClose.vue'
+import { availableFocusTarget } from '../observer/usePanelFocus'
 
 const dialog = ref<HTMLDialogElement | null>(null)
+let resume: HTMLElement | null = null
 
 function close() {
   dialog.value?.close()
@@ -22,10 +24,62 @@ function activate(event: MouseEvent) {
 }
 
 function show() {
-  dialog.value?.showModal()
-  dialog.value?.scrollTo(0, 0)
+  const menu = dialog.value
+  if (!menu) return
+  const target = resume
+  resume = null
+  menu.showModal()
+  menu.scrollTo(0, 0)
+  if (target && menu.contains(target) && availableFocusTarget(target)) {
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ block: 'center' })
+  }
 }
-defineExpose({ show, close })
+
+function focusOnOpen(target: HTMLElement, launcher: HTMLButtonElement | null): boolean {
+  const menu = dialog.value
+  if (!launcher || !menu || menu.open || !menu.contains(target) || target.matches(':disabled'))
+    return false
+  launcher.focus({ preventScroll: true })
+  if (document.activeElement !== launcher) return false
+  resume = target
+  launcher.addEventListener('blur', () => (resume = null), { once: true })
+  return true
+}
+
+// Teleport keeps the actual button or select, but moving it drops DOM focus.
+// Only hand off if it crossed the menu boundary and nobody else took focus.
+function beforeReflow(focused: Element | null) {
+  const menu = dialog.value
+  const source = resume ?? focused
+  if (!menu || !(source instanceof HTMLElement) || source === document.body) return
+  const inside = menu.contains(source)
+  const exit = source.dataset.exit
+  return (launcher: HTMLButtonElement | null) => {
+    const active = document.activeElement
+    if (active !== document.body && active !== focused && active !== launcher) return
+    if (document.querySelector('dialog[open]') && !menu.open) return
+    // Inline exits are remounted. A grouped desktop exit belongs to a
+    // separate dialog, so focus its launcher without opening a second menu.
+    const target = exit
+      ? (document.querySelector<HTMLElement>(`[data-exit="${exit}"]`) ?? source)
+      : source
+    if (!inside) {
+      focusOnOpen(target, launcher)
+    } else if (!menu.contains(target)) {
+      const destination = target.closest('#workspace-exits')
+        ? document.querySelector<HTMLButtonElement>('[aria-controls="workspace-exits"]')
+        : target
+      if (destination && availableFocusTarget(destination)) {
+        close()
+        destination.focus({ preventScroll: true })
+      } else if (menu.open) {
+        menu.querySelector('button')?.focus()
+      }
+    }
+  }
+}
+defineExpose({ show, close, beforeReflow, focusOnOpen })
 </script>
 <template>
   <dialog ref="dialog" aria-labelledby="more-title" @click.self="close" @click.capture="activate">

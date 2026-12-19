@@ -51,6 +51,22 @@ function fixture() {
   return { canvas, state, start, close, initial, invalidate }
 }
 
+it('invalidates a paused sky on native fullscreen changes even without a window resize', async () => {
+  const doc = new EventTarget()
+  vi.stubGlobal('document', doc)
+  const { start, close, invalidate } = fixture()
+  build.mockResolvedValueOnce({
+    dispose: vi.fn(),
+    assets: { landscape: { image: { close: vi.fn() } } },
+  })
+  await start()
+  doc.dispatchEvent(new Event('fullscreenchange'))
+  expect(invalidate).toHaveBeenCalledOnce()
+  close()
+  doc.dispatchEvent(new Event('fullscreenchange'))
+  expect(invalidate).toHaveBeenCalledOnce()
+})
+
 it('disposes a renderer that finishes after teardown without publishing any assets', async () => {
   const { start, close, initial } = fixture()
   const renderer = { dispose: vi.fn(), assets: { landscape: { image: { close: vi.fn() } } } }

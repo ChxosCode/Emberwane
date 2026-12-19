@@ -1,0 +1,133 @@
+import { expect, test, type Locator, type Page } from '../tools/release/browser'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const popup = (page: Page) => page.getByRole('dialog', { name: 'More actions' })
+
+test.use({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
+
+async function launch(page: Page, name: string) {
+  await page.goto('/')
+  for (const action of ['Pause', 'Explore', name]) await button(page, action).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+}
+
+// A focused control can still be under the sticky heading in More.
+async function focused(item: Locator) {
+  await expect(item).toBeFocused()
+  await expect(item).toBeInViewport({ ratio: 0.99 })
+  await expect
+    .poll(() =>
+      item.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return [y + 2, y + height - 2].every((edge) =>
+          el.contains(document.elementFromPoint(x + width / 2, edge)),
+        )
+      }),
+    )
+    .toBe(true)
+}
+
+async function moveIntoMore(page: Page, item: Locator, width: number, height: number) {
+  await item.focus()
+  await page.setViewportSize({ width, height })
+  await focused(button(page, 'More'))
+  await expect(popup(page)).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(popup(page)).toBeVisible()
+  await focused(item)
+}
+
+for (const [example, action, cursor] of [
+  ['Inspect a Geminid', 'Frame flight', 'Flight time'],
+  ['Follow a persistent train', 'Fit train', 'Time after flight'],
+  ['Explore a fireball', 'Center gaze direction', 'Recovery time'],
+] as const) {
+  test(
+    'the focused ' + action + ' command survives both short screen thresholds',
+    async ({ page }) => {
+      await page.setViewportSize({ width: 700, height: 421 })
+      await launch(page, example)
+      if (cursor === 'Recovery time') await page.keyboard.press('o')
+      const clock = page.getByLabel(cursor, { exact: true })
+      await expect(clock).toBeVisible()
+      const original = await clock.getAttribute('aria-valuetext')
+      const command = button(page, action)
+      for (const [width, height] of [
+        [700, 421],
+        [390, 501],
+      ] as const) {
+        await page.setViewportSize({ width, height })
+        await moveIntoMore(page, command, width, height - 1)
+        await page.setViewportSize({ width, height })
+        await expect(popup(page)).toHaveCount(0)
+        await focused(command)
+        await expect(clock).toHaveAttribute('aria-valuetext', original!)
+      }
+    },
+  )
+}
+
+test('desktop selects and display actions move to More and back without activating them', async ({
+  page,
+}) => {
+  await launch(page, 'Inspect a Geminid')
+  const speed = page.getByRole('combobox', { name: 'Playback speed' })
+  await speed.selectOption('0.5')
+  for (const action of [speed, button(page, 'Camera'), button(page, 'Hide controls')]) {
+    await moveIntoMore(page, action, 568, 320)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await focused(action)
+  }
+  await expect(speed).toHaveValue('0.5')
+  await expect(button(page, 'Play')).toBeVisible()
+})
+
+test('focus follows exits to the visible launcher or a remounted inline action', async ({
+  page,
+}) => {
+  await launch(page, 'Inspect a Geminid')
+  const exits = button(page, 'Other exits')
+  await exits.click()
+  await moveIntoMore(page, button(page, 'Leave example'), 390, 844)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await focused(exits)
+  await button(page, 'View example sky').click()
+  const leave = button(page, 'Leave example')
+  await moveIntoMore(page, leave, 390, 844)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await focused(leave)
+})
+
+test('a pending handoff clears when the user chooses another control or opens a modal', async ({
+  page,
+}) => {
+  await launch(page, 'Inspect a Geminid')
+  const frame = button(page, 'Frame flight')
+  await frame.focus()
+  await page.setViewportSize({ width: 568, height: 320 })
+  await focused(button(page, 'More'))
+  await page.keyboard.press('Shift+Tab')
+  await focused(button(page, 'Observing conditions'))
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await focused(button(page, 'Close more actions'))
+  await button(page, 'Camera').click()
+  const altitude = page.getByRole('spinbutton', { name: 'Altitude' })
+  await altitude.fill('-1')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await focused(altitude)
+  await expect(altitude).toHaveValue('-1')
+  await expect(altitude).toHaveAttribute('aria-invalid', 'true')
+  await button(page, 'Close camera').click()
+  await frame.focus()
+  await page.keyboard.press('h')
+  await expect(page.locator('canvas')).toBeFocused()
+  await page.setViewportSize({ width: 568, height: 320 })
+  await expect(page.locator('canvas')).toBeFocused()
+  await expect(popup(page)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await focused(button(page, 'More'))
+  await page.keyboard.press('Enter')
+  await focused(frame)
+})

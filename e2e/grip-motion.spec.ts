@@ -73,6 +73,23 @@ test.describe('compact grips', () => {
       '08:01:27.711 UTC',
     )
   })
+  test('hiding controls cancels a grip before the release can fold the workspace', async ({
+    page,
+  }) => {
+    await openTool(page, 'Edit experiment')
+    const grip = button(page, 'Collapse Experiment')
+    const move = await startDrag(page, grip)
+    await move(0, 35)
+    await expect(grip).toHaveAttribute(cue, 'down')
+    await page.keyboard.press('h')
+    await expect(page.getByLabel('Night sky', { exact: true })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(grip).toBeFocused()
+    await expect(grip).not.toHaveAttribute(cue)
+    await page.mouse.up()
+    await expect(grip).toHaveAttribute('aria-expanded', 'true')
+  })
+
   test('capture loss, rotation and canceled touch drop pending snaps without losing the draft', async ({
     page: p,
   }) => {

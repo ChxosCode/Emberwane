@@ -55,6 +55,7 @@ const props = defineProps<{
   fromMs: number
   toMs: number
   zooming: boolean
+  inactive: boolean
   fullRange: boolean
   optics: Environment
   terrain: Terrain
@@ -160,11 +161,13 @@ onMounted(() => {
   resize.observe(wrap.value!)
   window.addEventListener('blur', resetGesture)
   window.addEventListener('resize', resetGesture)
+  document.addEventListener('fullscreenchange', resetGesture)
 })
 onBeforeUnmount(() => {
   resize?.disconnect()
   window.removeEventListener('blur', resetGesture)
   window.removeEventListener('resize', resetGesture)
+  document.removeEventListener('fullscreenchange', resetGesture)
 })
 
 const entryMs = computed(() => props.solutions[0]?.entry.utcMs ?? props.fromMs)
@@ -409,6 +412,7 @@ function resetGesture() {
   gesture.reset()
   hover.value = null
 }
+watch(() => props.inactive, resetGesture)
 function ratio(clientX: number) {
   const rect = scrubber.value!.getBoundingClientRect()
   return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
@@ -429,6 +433,7 @@ function down(e: PointerEvent) {
   if (intent === 'tap' && e.pointerType !== 'touch') emit('seek', at(e.clientX))
 }
 function move(e: PointerEvent) {
+  if (props.inactive) return
   const motion = gesture.move(e)
   if (motion?.kind === 'pinch') {
     const { before, after, centerX } = motion

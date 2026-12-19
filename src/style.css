@@ -61,6 +61,10 @@ canvas:active {
   user-select: none;
   text-shadow: 0 1px 6px #0009;
 }
+.hud[inert],
+.hud[inert] .graph-zoom {
+  visibility: hidden;
+}
 .hud button,
 .fov {
   pointer-events: auto;

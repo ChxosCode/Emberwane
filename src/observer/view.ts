@@ -54,11 +54,17 @@ export interface PreviewRect {
   readonly height: number
 }
 
+interface EditorInsets {
+  leftInset: number
+  bottomInset: number
+  header: number
+}
+
 export function previewRect(
   width: number,
   height: number,
   timeline: number,
-  editor?: { leftInset: number; bottomInset: number; header: number },
+  editor?: EditorInsets,
 ): PreviewRect {
   const left = Math.max(0, Math.min(editor?.leftInset ?? 0, width - 1))
   const bottom = height - Math.max(timeline, editor?.bottomInset ?? 0)
@@ -68,5 +74,42 @@ export function previewRect(
     top: Math.max(0, top),
     width: Math.max(1, width - left),
     height: Math.max(1, bottom - top),
+  }
+}
+
+/** Keep the last usable framing while an editor covers the sky. Its coordinates
+ * belong to one viewport and cannot be reused after a resize or rotation. */
+export function createInspectorPreview() {
+  let previous: { width: number; height: number; rect: PreviewRect } | undefined
+  const usable = (rect: PreviewRect) => rect.width >= 40 && rect.height >= 40
+  return (width: number, height: number, timeline: number, editor?: EditorInsets) => {
+    if (!width || !height) return previous?.rect ?? null
+    let rect = previewRect(width, height, timeline, editor)
+    if (!usable(rect)) {
+      // A resize can be delivered before the media queries switch a side
+      // rail into a bottom sheet. Discard that intermediate rail offset too.
+      if (
+        previous?.width === width &&
+        previous.height === height &&
+        previous.rect.left === rect.left
+      )
+        return previous.rect
+      // With no matching view, frame between the header and playback row.
+      // Even these can fill a magnified window, leaving only the canvas.
+      if (editor)
+        rect = previewRect(width, height, timeline, { ...editor, leftInset: 0, bottomInset: 0 })
+      if (!usable(rect)) rect = { left: 0, top: 0, width, height }
+    }
+    const last = previous?.rect
+    if (
+      last &&
+      last.left === rect.left &&
+      last.top === rect.top &&
+      last.width === rect.width &&
+      last.height === rect.height
+    )
+      rect = last
+    previous = { width, height, rect }
+    return rect
   }
 }

@@ -78,6 +78,8 @@ Use the shared [editor handle](../src/components/EditorHandle.vue) and [adaptive
 
 Let CSS give the Flight timeline its intrinsic height and the editor the remaining space. The timeline and drawer are both observed. Feeding the measured timeline height back into the drawer can cause another resize during the same delivery. Keep the model controls scrollable above calculation feedback. Preserve a single live announcement as the editor folds or closes.
 
+During inspection, keep the hidden interface measurable and inert. Recalculate the preview from the current viewport even when the controls are hidden. A size change must preserve manual aiming, FOV and tracking. Check both directions across a threshold with the affected command focused, including its return from More. Use the [camera and workspace checks](gold/gold-c.md#c42-camera-and-workspace-continuity) when changing editor geometry.
+
 Use one measured preview for the camera and overlays. Check framing, cursor alignment, scrubbing and hit targets after resizing or opening a drawer. Verify that a partially edited number survives rotation and folding without starting a calculation. Check the pinned actions, validation hints and focused controls with the software keyboard open.
 
 The [Flight readout](../src/observer/useFlightReadout.ts) can use a horizontal strip below the track in portrait. Check both projected endpoints, the peak label, the actual text width and the camera row. Keep at least 8 px of vertical clearance. Use the side arrangement for clipped trajectories or crowded states. The overlay must never resize the camera preview. On short landscape screens, allow just the signed received magnitude above the whole-flight reference result when both fit.
