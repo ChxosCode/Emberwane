@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.4.3 in local verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.4.3 verified locally · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -331,6 +331,24 @@ Chromium 160 exercised viewport changes and emulated touch. Native mobile rotati
 - **Preserve the edit.** Keep the same field, draft, observer, cursor and playback state through resizing. The tablet uses its existing drawer and temporarily borrows the chart space. Retain the time, stepping, playback and a labeled exit. Let a short editor heading scroll away before it can cover a correction. Preserve the map panel's own controls when its global toolbar cannot fit.
 - **Fit controls to the actual space.** Keep the Flight reference result clear of the camera actions. Prioritize the current model and its peak when the full list needs more height. All models remain in Tools → Models. Respect both edges in Train, Recovery and Chart readings. Size dialogs, pinned actions and the sky search list to the usable window.
 - **Verify the transitions.** Check [changing insets](../../e2e/safe-area.spec.ts), [drafts and keyboard panning](../../e2e/keyboard-viewport.spec.ts) and [dialog controls](../../e2e/dialog-viewport.spec.ts). Repeat the [Flight cutout](../../e2e-production/safe-area.spec.ts) and [tablet correction](../../e2e-production/keyboard-viewport.spec.ts) on the packaged client. Include the [existing touch corrections](../../e2e/touch-recovery.spec.ts) so moving an editor never consumes the first tap.
+
+### C.4.3 verification
+
+Local candidate `e510c77` passed `npm run check:release` in a clean checkout and a separate `/Emberwane/` build with `npm run check:pages`. Both returned exit 0. The changes remain local for review. No push, tag change or deployment ran.
+
+| Check               | Result                                                                                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering         | Lint, formatting, strict typing, licensing, production build and 1,203 Vitest cases across 172 files passed.                                                                           |
+| Browser             | All 420 development, 44 production, five upgrade and four Pages cases passed. All 473 recorded zero direct ResizeObserver events. All 26 axe scans reported zero violations.           |
+| Science and visuals | Both showers, 23 Python tests, material comparisons, numerical, fragmentation, perception and runtime checks passed. The 42 reference stills, 35 sky controls and three clips matched. |
+| Root                | 53 files, 8,921,780 bytes, SHA-256 `2bc39c8d5979d1d0f1faf82bb51873638120c03c7e87cea186cde7ac34ce1a6b`                                                                                  |
+| Pages               | 53 files, 8,922,100 bytes, SHA-256 `1a174be8d0a65edec02a410eac1eb3bc5c6c36497ba21103ab39d39c6c9911e4`                                                                                  |
+
+- With 600 px visible on the tablet, **Restore value** ended at 524 px and **Play** at 596 px. The control strip, draft and projected head stayed in view at offsets of 0, 210 and 424 px. A single tap restored 0.7% efficiency. The chart reopened at 08:01:27.711 UTC.
+- With 47 px cutouts and a 21 px bottom inset at 844 × 390, the reference result and camera actions began 47 px from the left. Model peak actions ended 52 px from the right. The 844 × 320 check also passed with the right inset widened to 59 px. A keyboard leaving only 150 px at 568 × 320 still allowed selecting Castor by touch.
+- All 17 focused keyboard, dialog, cutout and touch cases passed twice. They include a Train correction through split and rotated windows, Observer B's unsubmitted star ID, a simulation seed correction while the viewport changes height, and 2× pinch zoom while editing.
+
+Chromium 160 used emulated touch, cutouts and visual viewport changes. The [device journeys](accessibility.md#device-follow-up-in-c4) still need native browser bars, software keyboards and hardware. Local reports are in `release-evidence/2026-12-19T01-42-22.406Z-release-14b7be00/` and `release-evidence/2026-12-19T02-06-34.587Z-pages-5018b2d2/`.
 
 ### Remaining C.4 work
 
