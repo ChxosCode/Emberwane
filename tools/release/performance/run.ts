@@ -9,6 +9,8 @@ import { createRun, pass, save } from '../record.ts'
 import { journey, opening, sustained, visit } from './capture.ts'
 import { checkSequence, options } from './metrics.ts'
 import { startup } from './startup.ts'
+import { flight } from './flight.ts'
+import { lateSurvey } from './lateSurvey.ts'
 import { workspaces } from './workspaces.ts'
 import { observation } from './observation.ts'
 import { gpuSample } from './gpu.ts'
@@ -16,7 +18,14 @@ import { report, type Measurements } from './report.ts'
 
 const config = options(process.argv.slice(2))
 const run = createRun(resolve('release-evidence'), 'performance')
-const results: Measurements = { config, startup: [], openings: [], readings: [], gpuMs: [] }
+const results: Measurements = {
+  config,
+  startup: [],
+  flights: [],
+  openings: [],
+  readings: [],
+  gpuMs: [],
+}
 const { dir } = run
 console.log('Evidence:', dir)
 function persist() {
@@ -26,14 +35,39 @@ function selected(group: string) {
   return config.only === 'all' || config.only === group
 }
 async function measure(browser: Browser, url: string) {
-  if (selected('startup'))
+  const loading = config.only === 'loading'
+  const fixed = config.only === 'tiers'
+  if (selected('startup') || loading || fixed)
     await run.check('startup', async () => {
-      await startup(browser, url, config.repeats, (s) => {
-        results.startup.push(s)
-        console.log(s.phase, s.profile, s.mbps + ' Mbps', Math.round(s.usableMs) + ' ms')
+      await startup(
+        browser,
+        url,
+        config.repeats,
+        (s) => {
+          results.startup.push(s)
+          console.log(s.phase, s.profile, s.mbps + ' Mbps', Math.round(s.usableMs) + ' ms')
+          persist()
+        },
+        fixed,
+      )
+      if (results.startup.length !== config.repeats * 8) throw Error('Incomplete startup pairs')
+      return pass(results.startup.length + ' cold and warm openings')
+    })
+  if (selected('flight') || loading)
+    await run.check('flight', async () => {
+      await flight(browser, url, config.repeats, (s) => {
+        results.flights.push(s)
+        console.log(s.route, s.visit, Math.round(s.readyMs) + ' ms')
         persist()
       })
-      return pass(results.startup.length + ' cold and warm openings')
+      if (results.flights.length !== config.repeats * 4) throw Error('Incomplete Flight visits')
+      return pass(results.flights.length + ' guided and live inspections')
+    })
+  if (selected('sky') || loading)
+    await run.check('late-survey', async () => {
+      results.lateSurvey = await lateSurvey(browser, url)
+      persist()
+      return pass('Untouched opening across a late survey at 4 Mbps')
     })
   const record: Parameters<typeof journey>[2] = (reading, device) => {
     console.log(reading.name, Math.round(reading.raw.end - reading.raw.start) + ' ms')

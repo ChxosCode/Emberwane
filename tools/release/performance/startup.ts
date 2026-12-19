@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import type { Browser, Page } from '@playwright/test'
+import type { Browser, CDPSession, Page } from '@playwright/test'
 
 const profiles = [
   { profile: 'desktop', width: 1280, height: 800, dpr: 1, tier: 'high' },
@@ -15,14 +15,33 @@ interface Opening {
   settledMs: number
   initialAzimuth: number
   drawnAzimuth: number
+  maskReadyMs: number
+  panoramaDecodeStartMs: number
+  panoramaDecodeEndMs: number
   panoramaDecodeMs: number
+  panoramaUploadStartMs: number
+  panoramaUploadEndMs: number
   compileCalls: number
   linkCalls: number
   shaderCpuMs: number
   interrupted: boolean
 }
 
+export interface StartupResource {
+  path: string
+  startMs: number
+  responseStartMs: number
+  endMs: number
+  encodedBytes: number
+  transferBytes: number
+  initial: boolean
+}
+
 export interface StartupSample extends Opening {
+  fixed: boolean
+  width: number
+  height: number
+  dpr: number
   phase: 'P01' | 'P02'
   profile: 'desktop' | 'compact'
   repeat: number
@@ -30,13 +49,19 @@ export interface StartupSample extends Opening {
   tier: 'high' | 'compact'
   inputToDrawMs: number
   surveyMs: number
+  maskMs: number
+  panoramaStartMs: number
   panoramaMs: number
+  panoramaUploadMs: number
   encodedBytes: number
   transferBytes: number
   cachedResources: number
   resources: number
   settledEncodedBytes: number
   settledTransferBytes: number
+  resourcesByPath: StartupResource[]
+  heapBytes: number
+  backingBytes: number | null
 }
 
 declare global {
@@ -58,7 +83,12 @@ function observeOpening() {
     settledMs: 0,
     initialAzimuth: -1,
     drawnAzimuth: -1,
+    maskReadyMs: 0,
+    panoramaDecodeStartMs: 0,
+    panoramaDecodeEndMs: 0,
     panoramaDecodeMs: 0,
+    panoramaUploadStartMs: 0,
+    panoramaUploadEndMs: 0,
     compileCalls: 0,
     linkCalls: 0,
     shaderCpuMs: 0,
@@ -90,6 +120,36 @@ function observeOpening() {
     linkProgram.call(this, program)
     sample.shaderCpuMs += performance.now() - start
     sample.linkCalls++
+  }
+  // Time the CPU submission of the panorama through its mipmap generation.
+  // A finish or readback here would serialize GL and change the startup path.
+  const { texStorage2D, generateMipmap } = gl
+  gl.texStorage2D = function (target, levels, format, width, height) {
+    if (target === this.TEXTURE_2D && levels > 1 && format === this.RGBA8 && width >= 4096)
+      sample.panoramaUploadStartMs = performance.now()
+    texStorage2D.call(this, target, levels, format, width, height)
+  }
+  gl.generateMipmap = function (target) {
+    generateMipmap.call(this, target)
+    if (target === this.TEXTURE_2D && sample.panoramaUploadStartMs) {
+      sample.panoramaUploadEndMs = performance.now()
+      Object.assign(gl, { texStorage2D, generateMipmap })
+    }
+  }
+  // The canonical horizon is read in strips. Its packing and checksum run
+  // synchronously after getImageData, so mark the end of that task without
+  // sampling or copying any pixels in the benchmark.
+  const canvas = CanvasRenderingContext2D.prototype
+  const read = canvas.getImageData
+  canvas.getImageData = function (...args) {
+    const pixels = read.apply(this, args)
+    if (this.canvas.width === 2048 && this.canvas.height === 364) {
+      canvas.getImageData = read
+      queueMicrotask(() => {
+        sample.maskReadyMs = performance.now()
+      })
+    }
+    return pixels
   }
   let active: WebGLProgram | null = null
   const locations = new WeakMap<WebGLUniformLocation, WebGLProgram>()
@@ -141,7 +201,9 @@ function observeOpening() {
       const start = performance.now()
       const bitmap = await target.apply(self, args)
       if (bitmap.width === 4096 || bitmap.width === 8192) {
-        sample.panoramaDecodeMs = performance.now() - start
+        sample.panoramaDecodeStartMs = start
+        sample.panoramaDecodeEndMs = performance.now()
+        sample.panoramaDecodeMs = sample.panoramaDecodeEndMs - start
         window.createImageBitmap = decode
       }
       return bitmap
@@ -169,35 +231,71 @@ function observeOpening() {
   observer.observe(document, { attributes: true, childList: true, subtree: true })
 }
 
-async function visit(page: Page, url: string) {
+// Check the whole observed visit, including requests after the controls appear.
+// A second tier or the same asset fetched under another query would otherwise
+// conceal the bandwidth cost of an earlier first frame.
+export function checkStartupResources(resources: StartupResource[]) {
+  const paths = new Set<string>()
+  for (const r of resources) {
+    if (paths.has(r.path)) throw Error('Repeated startup resource: ' + r.path)
+    paths.add(r.path)
+  }
+  const images = resources.filter((r) => /\/open-prairie-(4096|8192)-/.test(r.path))
+  assert.equal(images.length, 1, 'Expected only the selected panorama')
+  const panorama = images[0]!
+  const mask = resources.find((r) => r.path.includes('/open-prairie-mask-'))
+  const survey = resources.find((r) => r.path.includes('/milky-way-'))
+  assert.ok(panorama.initial && mask?.initial && survey, 'Missing panorama, horizon or survey')
+  return { panorama, mask, survey }
+}
+
+async function visit(page: Page, url: string, cdp: CDPSession) {
   await page.goto(url, { waitUntil: 'commit' })
   await page.waitForFunction(() => window.emberwaneOpening.settledMs, null, { timeout: 50000 })
-  const sample = await page.evaluate(() => {
+  // Both readings are taken once the survey has settled. They describe
+  // the main target only and are subject to normal garbage collection.
+  const memory = await cdp.send('Runtime.getHeapUsage')
+  const { timings, resourcesByPath } = await page.evaluate(() => {
     const timings = window.emberwaneOpening
     // Same-origin completed subresources only. Ignore blob reads, HTML and
     // unrelated requests. Keep network transfer distinct from body size.
     const all = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter(
       (r) => r.name.startsWith(location.origin + '/') && r.responseEnd <= timings.settledMs,
     )
-    const initial = all.filter((r) => r.responseEnd <= timings.controlsMs)
-    const images = initial.filter((r) => /\/open-prairie-(4096|8192)-/.test(r.name))
-    const survey = all.find((r) => r.name.includes('/milky-way-'))
-    if (images.length !== 1 || !survey) throw Error('Expected one prairie tier and the Milky Way')
-    const panorama = images[0]!
     return {
-      ...timings,
-      tier: panorama.name.includes('prairie-8192-') ? ('high' as const) : ('compact' as const),
-      panoramaMs: panorama.responseEnd,
-      surveyMs: survey.responseEnd,
-      inputToDrawMs: timings.usableMs - timings.inputMs,
-      encodedBytes: initial.reduce((sum, r) => sum + r.encodedBodySize, 0),
-      transferBytes: initial.reduce((sum, r) => sum + r.transferSize, 0),
-      cachedResources: initial.filter((r) => r.transferSize === 0 && r.encodedBodySize > 0).length,
-      resources: initial.length,
-      settledEncodedBytes: all.reduce((sum, r) => sum + r.encodedBodySize, 0),
-      settledTransferBytes: all.reduce((sum, r) => sum + r.transferSize, 0),
+      timings,
+      resourcesByPath: all.map((r) => ({
+        path: new URL(r.name).pathname,
+        startMs: r.startTime,
+        responseStartMs: r.responseStart,
+        endMs: r.responseEnd,
+        encodedBytes: r.encodedBodySize,
+        transferBytes: r.transferSize,
+        initial: r.responseEnd <= timings.controlsMs,
+      })),
     }
   })
+  const { panorama, mask, survey } = checkStartupResources(resourcesByPath)
+  const initial = resourcesByPath.filter((r) => r.initial)
+  const sample = {
+    ...timings,
+    resourcesByPath,
+    tier: panorama.path.includes('prairie-8192-') ? ('high' as const) : ('compact' as const),
+    panoramaStartMs: panorama.startMs,
+    panoramaMs: panorama.endMs,
+    panoramaUploadMs: timings.panoramaUploadEndMs - timings.panoramaUploadStartMs,
+    maskMs: mask.endMs,
+    surveyMs: survey.endMs,
+    inputToDrawMs: timings.usableMs - timings.inputMs,
+    encodedBytes: initial.reduce((sum, r) => sum + r.encodedBytes, 0),
+    transferBytes: initial.reduce((sum, r) => sum + r.transferBytes, 0),
+    cachedResources: initial.filter((r) => r.transferBytes === 0 && r.encodedBytes > 0).length,
+    resources: initial.length,
+    settledEncodedBytes: resourcesByPath.reduce((sum, r) => sum + r.encodedBytes, 0),
+    settledTransferBytes: resourcesByPath.reduce((sum, r) => sum + r.transferBytes, 0),
+    heapBytes: memory.usedSize,
+    backingBytes: memory.backingStorageSize ?? null,
+  }
   assert.equal(sample.interrupted, false, 'Lost context or visibility during startup')
   assert.equal(sample.firstUtc, '2026-12-14T08:01:20.000Z')
   assert.equal(sample.initialAzimuth, 349)
@@ -206,6 +304,14 @@ async function visit(page: Page, url: string) {
   assert.ok(sample.controlsMs <= sample.inputMs && sample.inputToDrawMs >= 0)
   assert.ok(sample.settledMs >= sample.surveyMs && sample.encodedBytes > 0)
   assert.ok(sample.compileCalls && sample.linkCalls && sample.panoramaDecodeMs > 0)
+  assert.ok(
+    sample.maskReadyMs > 0 && sample.maskReadyMs <= sample.panoramaUploadStartMs,
+    'Missing verified horizon readback',
+  )
+  assert.ok(
+    sample.panoramaDecodeStartMs > 0 && sample.panoramaDecodeEndMs <= sample.panoramaUploadStartMs,
+  )
+  assert.ok(sample.panoramaUploadMs >= 0 && sample.panoramaUploadEndMs <= sample.skyMs)
   assert.deepEqual(await page.pageErrors(), [])
   return sample
 }
@@ -215,10 +321,14 @@ export async function startup(
   url: string,
   repeats: number,
   record: (sample: StartupSample) => void,
+  fixed = false,
 ): Promise<void> {
   assert.ok(Number.isInteger(repeats) && repeats > 0)
   for (let repeat = 1; repeat <= repeats; repeat++) {
-    for (const { profile, width, height, dpr, tier } of profiles) {
+    for (const { profile, tier } of profiles) {
+      // At this fixed CSS viewport and DPR, Auto selects High with a fine
+      // pointer and Compact with a coarse pointer. No app override is needed.
+      const { width, height, dpr } = fixed || profile === 'desktop' ? profiles[0] : profiles[1]
       for (const mbps of [10, 4] as const) {
         // Each pair starts in a new isolated browser context. Keep caching
         // enabled during the first visit so it can populate the second one.
@@ -240,11 +350,11 @@ export async function startup(
           await page.addInitScript(observeOpening)
           for (const phase of ['P01', 'P02'] as const) {
             if (phase === 'P02') await page.goto('about:blank')
-            const sample = await visit(page, url)
+            const sample = await visit(page, url, cdp)
             assert.equal(sample.tier, tier)
             if (phase === 'P01') assert.equal(sample.cachedResources, 0, 'Cold visit used cache')
             else assert.ok(sample.cachedResources > 0, 'Warm visit did not reuse cached resources')
-            record({ phase, profile, repeat, mbps, ...sample })
+            record({ phase, profile, fixed, width, height, dpr, repeat, mbps, ...sample })
           }
         } finally {
           await page.close()

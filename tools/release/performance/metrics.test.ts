@@ -165,7 +165,14 @@ describe('performance measurements', () => {
       backingBytes: null,
     })
     const partial = report(
-      { config: options(['--only=sky']), startup: [], openings: [], readings: [], gpuMs: [] },
+      {
+        config: options(['--only=sky']),
+        startup: [],
+        flights: [],
+        openings: [],
+        readings: [],
+        gpuMs: [],
+      },
       'fail',
     )
     expect(partial).toContain('Measurement run · fail')

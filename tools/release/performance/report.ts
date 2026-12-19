@@ -1,3 +1,5 @@
+import type { FlightSample } from './flight.ts'
+import type { lateSurvey } from './lateSurvey.ts'
 import type { StartupSample } from './startup.ts'
 import type { Device } from './probe.ts'
 import type { OpeningRun } from './capture.ts'
@@ -6,6 +8,8 @@ import { median, percentile, summarized, type options, type Reading } from './me
 export interface Measurements {
   config: ReturnType<typeof options>
   startup: StartupSample[]
+  flights: FlightSample[]
+  lateSurvey?: Awaited<ReturnType<typeof lateSurvey>>
   openings: OpeningRun[]
   readings: { reading: Reading; device: Device }[]
   gpuMs: number[]
@@ -13,7 +17,7 @@ export interface Measurements {
 const fmt = (n: number | null) => (n === null ? '—' : n.toFixed(1))
 const mib = (n: number) => fmt(n / 2 ** 20)
 export function report(results: Measurements, status: string) {
-  const { config, startup, openings, readings, gpuMs } = results
+  const { config, startup, openings, readings, gpuMs, flights, lateSurvey } = results
   const device = openings[0]?.device ?? readings[0]?.device
   const lines = [
     '# Emberwane performance assessment',
@@ -47,12 +51,14 @@ export function report(results: Measurements, status: string) {
   ]
   if (startup.length) {
     lines.push(
-      '## Cold and warm visits',
+      config.only === 'tiers'
+        ? '## Fixed viewport · 1280 × 800 at DPR 1, fine and coarse pointers'
+        : '## Cold and warm visits',
       '',
       'Median milliseconds from navigation, including the first changed camera draw. Chromium uses a local cache and 80 ms simulated latency. The target applies to the changed draw.',
       '',
-      '| Visit | Mbps | Tier | Runs | First draw | Controls | Changed draw | Input delay | Survey settled | Target |',
-      '| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+      '| Visit | Mbps | Tier | Runs | First draw | Controls | Changed draw | Input delay | Survey settled | Worst changed draw | Target |',
+      '| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
     )
     const groups = new Map<string, StartupSample[]>()
     for (const s of startup) {
@@ -78,11 +84,101 @@ export function report(results: Measurements, status: string) {
             first.tier,
             group.length,
             ...timings,
+            fmt(Math.max(...group.map((s) => s.usableMs))),
             misses ? misses + ' at or above ' + target + ' ms' : 'Under ' + target + ' ms',
           ].join(' | ') +
           ' |',
       )
     }
+    lines.push('')
+  }
+  if (startup.length) {
+    lines.push(
+      '## Startup resources',
+      '',
+      'Median times in ms from navigation. Decode and upload are durations. Upload covers CPU submission to WebGL. The raw record lists each resource and the memory sample after the survey settles.',
+      '',
+      '| Visit | Mbps | Tier | Initial transfer KiB | Horizon ready | Panorama received | Decode start | Decode | Upload |',
+      '| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+    )
+    for (const tier of ['high', 'compact'])
+      for (const mbps of [10, 4])
+        for (const phase of ['P01', 'P02']) {
+          const group = startup.filter(
+            (s) => s.tier === tier && s.mbps === mbps && s.phase === phase,
+          )
+          if (!group.length) continue
+          const timings = (
+            [
+              'maskReadyMs',
+              'panoramaMs',
+              'panoramaDecodeStartMs',
+              'panoramaDecodeMs',
+              'panoramaUploadMs',
+            ] as const
+          ).map((key) => fmt(median(group.map((s) => s[key]))))
+          lines.push(
+            '| ' +
+              [
+                phase === 'P01' ? 'Cold' : 'Warm',
+                mbps,
+                tier,
+                fmt(median(group.map((s) => s.transferBytes)) / 1024),
+                ...timings,
+              ].join(' | ') +
+              ' |',
+          )
+        }
+    lines.push('')
+  }
+  if (lateSurvey)
+    lines.push(
+      'At 4 Mbps, the late survey stayed out of the opening crossing. The sky submitted ' +
+        lateSurvey.peak.draws +
+        ' catalog draws during the crossing second.',
+      '',
+    )
+  if (flights.length) {
+    lines.push(
+      '## Flight readiness',
+      '',
+      'Median milliseconds from the actual selection. Module marks the script response. Controls and the complete draw must both be ready. Cancellations count requests across the group.',
+      '',
+      '| Route | Visit | Samples | Feedback | Module | Mount | Selected peak | Sky reply | Draw | Controls | Ready | Worst ready | Canceled |',
+      '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    )
+    for (const route of ['guided', 'live'])
+      for (const visit of ['first', 'repeat']) {
+        const group = flights.filter((f) => f.route === route && f.visit === visit)
+        if (!group.length) continue
+        const times = (
+          [
+            'feedbackMs',
+            'moduleMs',
+            'inspectorMs',
+            'solutionMs',
+            'skyMs',
+            'drawMs',
+            'controlsMs',
+            'readyMs',
+          ] as const
+        ).map((key) => {
+          const values = group.map((f) => f[key]).filter((t) => t !== null)
+          return values.length ? fmt(median(values)) : '—'
+        })
+        lines.push(
+          '| ' +
+            [
+              route,
+              visit,
+              group.length,
+              ...times,
+              fmt(Math.max(...group.map((f) => f.readyMs))),
+              group.flatMap((f) => f.requests).filter((job) => job.cancelMs !== null).length,
+            ].join(' | ') +
+            ' |',
+        )
+      }
     lines.push('')
   }
   if (openings.length) {

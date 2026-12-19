@@ -19,8 +19,8 @@ export function options(args: string[]) {
     return Number(value)
   }
   const only = values.only ?? 'all'
-  if (!['all', 'startup', 'sky', 'workspaces', 'soak'].includes(only))
-    throw Error('Use --only=all, startup, sky, workspaces or soak')
+  if (!['all', 'startup', 'sky', 'workspaces', 'soak', 'tiers', 'flight', 'loading'].includes(only))
+    throw Error('Use --only=all, startup, sky, workspaces, soak, tiers, flight or loading')
   return {
     only,
     repeats: amount(values.repeats, 3, 10),
