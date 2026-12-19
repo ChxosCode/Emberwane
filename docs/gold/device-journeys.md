@@ -12,7 +12,7 @@
 
 ## Coverage
 
-Run the essential tasks first on each available pairing. Record separate results for each browser, input method and display condition. One Mac can cover the desktop rows.
+Run the essential tasks first on each available pairing. Record separate results for each browser, input method and display condition. The Mac's Safari 27.2 driver reported Remote Automation disabled during C.4.4. Keep the setting unchanged and test Safari by hand. One Mac can cover the desktop rows.
 
 | Hardware                  | Browser        | Additional conditions                                                                            | Status  |
 | ------------------------- | -------------- | ------------------------------------------------------------------------------------------------ | ------- |
@@ -28,7 +28,7 @@ Run the essential tasks first on each available pairing. Record separate results
 2. **Keep the meteor in view.** Choose **Explore → Inspect a Perseid**. Enable **Follow**, zoom the graph using **Zoom graph → Zoom in → Done**, then choose **Hide controls** (in More on compact screens). Rotate or resize in both directions. Check the meteor **before** restoring the controls. Tap the sky or press Escape. Expect the same graph range, Follow and 08:18:22.000 UTC. Try fullscreen and the browser's exit where offered. Check that the reference reading clears the camera controls and that the step buttons still work.
 3. **Correct a draft.** Choose **Explore → Inspect a Geminid → Experiment → Physical**. Enter `6` for Efficiency, outside the 0–5% range. While editing, rotate or narrow the window. On touch devices keep the software keyboard open. Verify the draft, error, cursor, playback and exit remain reachable. Scroll if needed. Tap **Restore value** once. Expect 0.7% and focus back in the field. Close the keyboard and editor. Confirm the chart still reads 08:01:27.711 UTC.
 4. **Suspend and return.** Note UTC and speed during 1× playback. Switch tabs for ten seconds and return. Repeat by locking and unlocking the device where available. Expect a redraw and playback from the last visible instant, without a ten-second jump. Repeat while paused with a draft from task 3. Verify the draft and cursor survive. Record a browser reload separately from a clock jump or a graphics interruption. If offered, try **Retry** before considering reload.
-5. **Check the horizon.** Choose **Explore → Compare landscapes**. At 08:03:48.871 UTC, switch from Open Prairie to Mountain Valley and back. The reference result should change from Seen to Obscured and back to Seen at the same instant.
+5. **Check the horizon.** Choose **Explore → Compare landscapes**. At 08:03:48.871 UTC, switch from Open Prairie to Mountain Valley and back. The reference result should change from Seen to Obscured and back to Seen at the same instant. In the Perseid example, switch between Empirical and Thermal peaks. Check that the head, marker and chart agree once each change has drawn. Record any visible lag and whether it persists while paused.
 
 ## Additional checks
 

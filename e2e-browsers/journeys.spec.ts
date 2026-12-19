@@ -35,11 +35,40 @@ async function inspect(page: Page, shower: string, empirical: string, thermal: s
   await expect(clock(page)).toHaveAttribute('aria-valuetext', thermal)
 }
 
-async function capture(page: Page) {
+async function capture(page: Page, scene: 'peak' | 'obscured' = 'peak') {
   const info = test.info()
   const path = info.outputPath('workspace.png')
-  await page.screenshot({ path })
+  // The chart can update before the next WebGL frame. Sample the composed
+  // image after the draw and the next paint, with no polling or retries.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  )
+  const ring = page.locator('.head-ring')
+  if (scene === 'obscured') await expect(ring).toBeHidden()
+  else await expect(ring).toBeInViewport({ ratio: 1 })
+  const png = await page.screenshot({ path, scale: 'css' })
   await info.attach('workspace', { path, contentType: 'image/png' })
+  if (scene === 'obscured') return
+
+  // Both reference peaks have a white core. Sample inside the 18px ring
+  // so its outline and the adjacent annotation cannot satisfy the check.
+  const bright = await ring.evaluate(async (el, data) => {
+    const r = el.getBoundingClientRect()
+    const x = Math.round(r.left + r.width / 2)
+    const y = Math.round(r.top + r.height / 2)
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const ctx = new OffscreenCanvas(10, 10).getContext('2d')!
+    ctx.drawImage(image, 5 - x, 5 - y)
+    image.close()
+    const pixels = ctx.getImageData(0, 0, 10, 10).data
+    let count = 0
+    for (let i = 0; i < pixels.length; i += 4)
+      if (pixels[i]! + pixels[i + 1]! + pixels[i + 2]! > 700) count++
+    return count
+  }, png.toString('base64'))
+  expect(bright, 'The rendered meteor must be inside its marker').toBeGreaterThan(0)
 }
 
 test.describe.configure({ timeout: 90000 })
@@ -91,7 +120,7 @@ test('Terrain visibility', async ({ page }) => {
   await expect(result).toHaveText('Obscured', { timeout: 20000 })
   await expect(page.getByTestId('phase')).toHaveText('Occluded')
   await expect(clock(page)).toHaveAttribute('aria-valuetext', instant)
-  await capture(page)
+  await capture(page, 'obscured')
   await click(page, 'Open Prairie')
   await expect(result).toHaveText('Seen', { timeout: 20000 })
   await expect(clock(page)).toHaveAttribute('aria-valuetext', instant)
