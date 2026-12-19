@@ -55,8 +55,11 @@ function demoStars(random: () => number, pixelScale: { value: number }) {
     const y = random()
     const r = Math.sqrt(1 - y * y)
     const a = random() * 2 * Math.PI
-    positions.set([r * Math.sin(a), y, r * Math.cos(a)], 3 * i)
-    photometry.set([0.086 + 0.92 * random() ** 24, random() ** 3], 2 * i)
+    positions[3 * i] = r * Math.sin(a)
+    positions[3 * i + 1] = y
+    positions[3 * i + 2] = r * Math.cos(a)
+    photometry[2 * i] = 0.086 + 0.92 * random() ** 24
+    photometry[2 * i + 1] = random() ** 3
   }
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(positions, 3))
@@ -111,9 +114,11 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
   )
   sky.frustumCulled = false
   const pixelScale = { value: 1 }
-  const demo = demoStars(random, pixelScale)
+  // Noise consumed the first part of the seeded stream. Nothing else uses
+  // it until the first demo frame, including when returning from astronomy.
+  let demo: ReturnType<typeof demoStars> | undefined
   const scene = new Scene()
-  scene.add(sky, demo)
+  scene.add(sky)
 
   const observer = createPerception(catalog.length)
   const drawingSize = new Vector2()
@@ -198,7 +203,11 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
     exposedPlanets.visible = planetsEnabled && flash
     previewPlanets.visible = planetsEnabled && active
     planetDeficit.value = active && preview ? preview.deficitMag * (preview.diagnostic ? 3 : 1) : 0
-    demo.visible = !mapMode.value
+    if (!mapMode.value && !demo) {
+      demo = demoStars(random, pixelScale)
+      scene.add(demo)
+    }
+    if (demo) demo.visible = !mapMode.value
     drawingSize.set(backdrop.width, backdrop.height)
     if (dirty || separated !== active || flash || wasExposed) {
       if (active) surroundings.setSize(backdrop.width, backdrop.height)
@@ -270,8 +279,8 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
       sky.material.dispose()
       noiseMap.dispose()
       galaxy.dispose()
-      demo.geometry.dispose()
-      demo.material.dispose()
+      demo?.geometry.dispose()
+      demo?.material.dispose()
       points.geometry.dispose()
       points.material.dispose()
       planets.geometry.dispose()

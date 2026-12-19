@@ -2,6 +2,42 @@
 // software rasterizer. Runtime rendering always uses the baked local assets.
 import { chromium } from '@playwright/test'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { crc32, deflateSync } from 'node:zlib'
+
+// The white silhouette has three identical color channels. PNG color type 4
+// preserves that shade and every alpha byte, including antialiased edges.
+function maskPng(width, height, rgba) {
+  if (rgba.length !== 4 * width * height) throw Error('Incomplete prairie mask')
+  function chunk(type, data) {
+    const bytes = Buffer.alloc(12 + data.length)
+    bytes.writeUInt32BE(data.length)
+    bytes.write(type, 4)
+    data.copy(bytes, 8)
+    bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4)
+    return bytes
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width)
+  header.writeUInt32BE(height, 4)
+  header[8] = 8
+  header[9] = 4
+  const rows = Buffer.alloc((2 * width + 1) * height)
+  for (let y = 0; y < height; y++) {
+    let dest = y * (2 * width + 1) + 1 // Leave filter 0 at the start of each row.
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4
+      if (rgba[i] !== rgba[i + 1] || rgba[i] !== rgba[i + 2]) throw Error('Expected grayscale mask')
+      rows[dest++] = rgba[i]
+      rows[dest++] = rgba[i + 3]
+    }
+  }
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(rows, { level: 9 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
 
 const verify = process.argv.includes('--verify')
 const study = await readFile(new URL('./landscapes/prairie.png', import.meta.url))
@@ -10,9 +46,10 @@ if (!verify) await mkdir(destination, { recursive: true })
 const browser = await chromium.launch({ args: ['--disable-gpu'] })
 try {
   const page = await browser.newPage()
-  await page.exposeFunction('save', async (name, data) => {
+  await page.exposeFunction('save', async (name, data, width, height) => {
     const url = new URL(name, destination)
-    const bytes = Buffer.from(data.slice(data.indexOf(',') + 1), 'base64')
+    const source = Buffer.from(data, 'base64')
+    const bytes = name.endsWith('.png') ? maskPng(width, height, source) : source
     if (verify) {
       if (!(await readFile(url)).equals(bytes)) throw new Error('Bake differs for ' + name)
     } else await writeFile(url, bytes)
@@ -31,7 +68,7 @@ try {
     }
     const ctx = surface(width, height)
     const save = (name, canvas) =>
-      window.save(name, canvas.toDataURL(name.endsWith('.webp') ? 'image/webp' : 'image/png', 0.97))
+      window.save(name, canvas.toDataURL('image/webp', 0.97).split(',')[1])
     let seed = 0x9cbad4ab
     function random() {
       seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
@@ -386,7 +423,8 @@ try {
     ctx.putImageData(raster, 0, 0)
     const small = surface(width / 2, height / 2)
     small.drawImage(ctx.canvas, 0, 0, width / 2, height / 2)
-    await save('open-prairie-mask.png', mask.canvas)
+    const rgba = mask.getImageData(0, 0, width, level).data
+    await window.save('open-prairie-mask.png', new Uint8Array(rgba.buffer).toBase64(), width, level)
     await save('open-prairie-4096.webp', small.canvas)
     await save('open-prairie-8192.webp', ctx.canvas)
   }, study.toString('base64'))

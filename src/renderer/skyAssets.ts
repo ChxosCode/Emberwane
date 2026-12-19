@@ -156,14 +156,26 @@ export function panoramaSource(
   return { image: files.panorama, tier: 'high', fallback: false }
 }
 
-async function fetchImage(url: string, signal: AbortSignal) {
+async function loadBitmap([url, width, height]: ImageSource, signal: AbortSignal) {
   try {
     const response = await fetch(url, {
       signal,
       cache: failedSources.has(url) ? 'reload' : 'default',
     })
     if (!response.ok) throw new GraphicsError('landscape')
-    return await response.blob()
+    const blob = await response.blob()
+    signal.throwIfAborted()
+    const image = await createImageBitmap(blob, {
+      premultiplyAlpha: 'none',
+      colorSpaceConversion: 'none',
+    })
+    if (signal.aborted || image.width !== width || image.height !== height) {
+      image.close()
+      signal.throwIfAborted()
+      throw new GraphicsError('landscape')
+    }
+    failedSources.delete(url)
+    return image
   } catch (cause) {
     if (!signal.aborted) failedSources.add(url)
     throw cause
@@ -186,25 +198,29 @@ export async function loadLandscape(
     const [image, mask] = await Promise.all([loadImage(source, signal), canonicalMask])
     return { id, image, mask }
   }
-  // A WebP loaded via HTMLImageElement can force an expensive second,
-  // synchronous decode at GPU upload. Decode the blob before the commit.
-  const [blob, mask] = await Promise.all([fetchImage(source[0], signal), canonicalMask])
-  signal.throwIfAborted()
+  // A cached panorama can decode while the observer verifies the horizon.
+  // Neither image becomes visible until both parts of this visit are ready.
+  const bitmap = loadBitmap(source, signal)
+  // HTMLImageElement.decode on the mask can outlive a canceled fetch.
+  // Release a finished panorama without waiting for that unrelated decode.
+  let cancel: () => void
+  const canceled = new Promise<never>((_, reject) => {
+    cancel = () => reject(signal.reason)
+    signal.addEventListener('abort', cancel, { once: true })
+  })
   try {
-    const image = await createImageBitmap(blob, {
-      premultiplyAlpha: 'none',
-      colorSpaceConversion: 'none',
-    })
-    if (signal.aborted || image.width !== source[1] || image.height !== source[2]) {
-      image.close()
-      signal.throwIfAborted()
-      throw new GraphicsError('landscape')
-    }
-    failedSources.delete(source[0])
+    const [image, mask] = await Promise.race([Promise.all([bitmap, canonicalMask]), canceled])
+    signal.throwIfAborted()
     return { id, image, mask }
   } catch (cause) {
-    if (!signal.aborted) failedSources.add(source[0])
+    // The horizon can fail before or after the independent decode finishes.
+    void bitmap.then(
+      (image) => image.close(),
+      () => {},
+    )
     throw cause
+  } finally {
+    signal.removeEventListener('abort', cancel!)
   }
 }
 

@@ -79,7 +79,7 @@ export const landscapes: Readonly<Record<LandscapeId, LandscapeDefinition>> = {
       file: 'landscapes/open-prairie-mask.png',
       width: 8192,
       height: 364,
-      sha256: '5979ef3c3728f359d73ae950f86fc93a30f2f99dd3fa1320c21794e51750d241',
+      sha256: '77147448e3e4f12b03547d0f60cfc01a670cc2ef8200bb58f4b00f1bb56fa513',
       packedChecksum: 0x9fdbc165,
     },
     lighting: { material: 'prairie', ambientLux: 0.0014 },

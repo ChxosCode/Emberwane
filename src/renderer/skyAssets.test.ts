@@ -125,3 +125,74 @@ it('closes decoded panoramas that failed validation or were superseded', async (
   expect(close).toHaveBeenCalledTimes(3)
   expect(request.mock.calls[2]![1].cache).toBe('reload')
 })
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (error: Error) => void
+  const promise = new Promise<T>((ok, fail) => {
+    resolve = ok
+    reject = fail
+  })
+  return { promise, resolve, reject }
+}
+
+function pendingLandscape() {
+  const horizon = deferred<ReturnType<typeof maskFixture>>()
+  const started = deferred<void>()
+  const image = { width: 8192, height: 1638, close: vi.fn() }
+  const decoded = deferred<typeof image>()
+  const controller = new AbortController()
+  vi.stubGlobal('fetch', async () => new Response(new Blob()))
+  vi.stubGlobal('createImageBitmap', () => {
+    started.resolve()
+    return decoded.promise
+  })
+  const result = loadLandscape('open-prairie', controller.signal, undefined, () => horizon.promise)
+  return { result, horizon, decoded, started: started.promise, image, controller }
+}
+
+it('decodes a cached panorama while the scientific horizon is pending, then publishes both', async () => {
+  const { result, horizon, decoded, started, image } = pendingLandscape()
+  const published = vi.fn()
+  const observed = result.then(published)
+  await started
+  decoded.resolve(image)
+  await decoded.promise
+  await Promise.resolve()
+  expect(published).not.toHaveBeenCalled()
+  const mask = maskFixture('open-prairie')
+  horizon.resolve(mask)
+  await observed
+  expect(published).toHaveBeenCalledWith({ id: 'open-prairie', image, mask })
+  expect(image.close).not.toHaveBeenCalled()
+})
+
+it.each(['before', 'after'])(
+  'releases the bitmap if the horizon fails %s decode',
+  async (order) => {
+    const { result, horizon, decoded, started, image } = pendingLandscape()
+    await started
+    const failure = new Error('terrain')
+    if (order === 'after') {
+      decoded.resolve(image)
+      await decoded.promise
+    }
+    horizon.reject(failure)
+    await expect(result).rejects.toBe(failure)
+    if (order === 'before') decoded.resolve(image)
+    await vi.waitFor(() => expect(image.close).toHaveBeenCalledTimes(1))
+  },
+)
+
+it('discards a decoded panorama if the visit is canceled while awaiting the mask', async () => {
+  const { result, horizon, decoded, started, image, controller } = pendingLandscape()
+  await started
+  decoded.resolve(image)
+  await decoded.promise
+  controller.abort()
+  await expect(result).rejects.toMatchObject({ name: 'AbortError' })
+  expect(image.close).toHaveBeenCalledTimes(1)
+  horizon.resolve(maskFixture('open-prairie'))
+  await horizon.promise
+  expect(image.close).toHaveBeenCalledTimes(1)
+})

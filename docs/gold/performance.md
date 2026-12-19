@@ -6,6 +6,8 @@
 
 [Reference results](#reference-results) · [Next investigations](#what-to-investigate-next) · [Reproduce the assessment](#reproduce-the-assessment)
 
+The [C.5.2 loading study](loading.md) extends this baseline with individual resources, matched panorama sizes, guided and live Flight timing and a delayed survey during the opening meteor.
+
 ## Reference results
 
 **December 19, 2026 · C.5.1.** The benchmark ran on an Apple M5 MacBook Air with Playwright 1.66.0, Chromium 160.0.8195.19, ANGLE Metal and Node 26.13.1. A clean local checkout of `fed33f1` produced 53 files totaling 8,921,802 bytes. The root inventory digest `87415f2108ec3ef018186b8a35c6d92afcd633fe66177c7634fbe08174a90775` matches the [C.4.5 root build](gold-c.md#c45-local-verification). These are local measurements. The Pages deployment and physical phones were outside the assessment.
@@ -125,14 +127,14 @@ npm run bench:performance
 
 The [runner](../../tools/release/performance/run.ts) builds the production app, checks its inventory, copies it into a new ignored `release-evidence/*-performance-*/artifact/dist/` directory and serves that copy on loopback. It uses the locked Playwright Chromium in disposable contexts. On macOS, the requested backend is ANGLE Metal. Check the actual renderer in the samples. The runner verifies the inventory again after sampling. The application, hosted build, scientific workers and public controls contain no benchmark code.
 
-| Option                                                             | Use                                                                                                                                                                                               |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Default                                                            | Three cold and warm pairs per network and viewport, three ordinary openings per density, one exploration journey, three workspace cycles and two real minutes to exercise the sustained recorder. |
-| `--quick`                                                          | One pair per profile, one opening per density, one workspace cycle and one minute. Use for smoke testing.                                                                                         |
-| `--only=startup`, `--only=sky`, `--only=workspaces`, `--only=soak` | Isolate a group. The report names the selection.                                                                                                                                                  |
-| `--repeats=N`                                                      | Repeat each network pair and each ordinary opening 1–10 times.                                                                                                                                    |
-| `--cycles=N`                                                       | Repeat the landscape and workspace journey 1–20 times on the same page.                                                                                                                           |
-| `--minutes=N`                                                      | Observe the default Geminids at 1× for 1–60 uninterrupted wall-clock minutes.                                                                                                                     |
+| Option                                                                                                                | Use                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Default                                                                                                               | Three cold and warm pairs per network and viewport, three ordinary openings per density, one exploration journey, three workspace cycles and two real minutes to exercise the sustained recorder. |
+| `--quick`                                                                                                             | One pair per profile, one opening per density, one workspace cycle and one minute. Use for smoke testing.                                                                                         |
+| `--only=startup`, `--only=sky`, `--only=workspaces`, `--only=soak`, `--only=loading`, `--only=flight`, `--only=tiers` | Isolate a group. The report names the selection.                                                                                                                                                  |
+| `--repeats=N`                                                                                                         | Repeat each network pair, ordinary opening and guided and live Flight pair 1–10 times.                                                                                                            |
+| `--cycles=N`                                                                                                          | Repeat the landscape and workspace journey 1–20 times on the same page.                                                                                                                           |
+| `--minutes=N`                                                                                                         | Observe the default Geminids at 1× for 1–60 uninterrupted wall-clock minutes.                                                                                                                     |
 
 Explicit counts override the quick defaults. Pass options after the npm separator. Run the extended cases separately.
 

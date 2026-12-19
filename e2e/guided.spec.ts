@@ -218,3 +218,49 @@ test.describe('compact guided experiments', () => {
     await expect(button(page, 'Explore')).toContainText('Demo shower')
   })
 })
+
+test('guided Thermal playback, steps and replay keep the peak across the next sky second', async ({
+  page,
+}) => {
+  test.setTimeout(45000)
+  const clock = field(page, 'Flight time')
+  const speed = field(page, 'Playback speed')
+  const canvas = page.locator('canvas')
+  const peak = async () => {
+    await expect(page.locator('dialog[open]')).toHaveCount(0, { timeout: 15000 })
+    await expect(clock).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+    await expect(canvas).toHaveAttribute('aria-busy', 'false')
+  }
+  await page.goto('/')
+  await button(page, 'Pause').click()
+  await button(page, 'Rewind 10 seconds').click()
+  for (const rate of ['1', '0.1']) {
+    await choose(page, 'Inspect a Geminid')
+    await peak()
+    await speed.selectOption(rate)
+    await button(page, 'Play').click()
+    await expect(clock).toHaveAttribute('aria-valuetext', /^08:01:28\./, { timeout: 12000 })
+    await expect(canvas).toHaveAttribute('aria-busy', 'false')
+    // Jump pauses at the exact peak even when 0.1× is still playing.
+    await button(page, 'Jump to thermal emission peak').click()
+    await peak()
+    await expect(button(page, 'Play')).toBeEnabled()
+    await field(page, 'Step size').selectOption('100')
+    for (let i = 0; i < 3; i++) await button(page, 'Forward 100 milliseconds').click()
+    await expect(clock).toHaveAttribute('aria-valuetext', '08:01:28.011 UTC')
+    await button(page, 'Back 100 milliseconds').click()
+    await expect(clock).toHaveAttribute('aria-valuetext', '08:01:27.911 UTC')
+    await speed.selectOption('0.1')
+    await button(page, 'Replay').click()
+    await expect(clock).toHaveAttribute('aria-valuetext', /^08:01:26\./)
+    await button(page, 'Pause').click()
+    await button(page, 'Jump to thermal emission peak').click()
+    await peak()
+    await button(page, 'Other exits').click()
+    await button(page, 'Leave example').click()
+    await expect(field(page, 'Simulation UTC')).toHaveAttribute(
+      'datetime',
+      '2026-12-14T08:01:20.000Z',
+    )
+  }
+})

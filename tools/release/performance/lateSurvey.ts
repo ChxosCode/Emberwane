@@ -22,6 +22,14 @@ export async function lateSurvey(browser: Browser, url: string) {
     })
     await page.addInitScript(installProbe)
     await page.addInitScript(() => {
+      // Readiness follows a fade. Check the first actual upload as well,
+      // since a fade that starts too soon could still report "loading".
+      const gl = WebGL2RenderingContext.prototype
+      const storage = gl.texStorage2D
+      gl.texStorage2D = function (target, levels, format, w, h) {
+        if (format === this.R8 && w === 4096 && h === 2048) performance.mark('survey-upload')
+        return storage.call(this, target, levels, format, w, h)
+      }
       const fetch = window.fetch
       window.fetch = async (input, init) => {
         const response = await fetch(input, init)
@@ -46,15 +54,20 @@ export async function lateSurvey(browser: Browser, url: string) {
     await expect(
       page.getByRole('button', { name: 'Inspect featured Geminid', exact: true }).first(),
     ).toBeVisible()
-    const { raw, delivered } = await page.evaluate(() => ({
+    const { raw, delivered, uploads } = await page.evaluate(() => ({
       raw: window.emberProbe.sample(),
+      uploads: performance.getEntriesByName('survey-upload').map((e) => e.startTime),
       delivered: (performance.getEntriesByName('survey-delivery')[0] as PerformanceMark)
         .detail as string,
     }))
     assert.equal(delivered, '2026-12-14T08:01:27.000Z')
     assert(!raw.hidden && !raw.contextLost)
     assert.deepEqual(await page.pageErrors(), [])
-    return { delivered, ...openingWindows(raw) }
+    assert.equal(uploads.length, 1)
+    const uploadMs = uploads[0]! - raw.firstDraw
+    // V02 reference samples the streak and short wake through +7.720 s.
+    assert(uploadMs > 7720, 'Survey upload interrupted the crossing')
+    return { delivered, uploadMs, ...openingWindows(raw) }
   } finally {
     await page.close()
   }

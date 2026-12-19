@@ -29,7 +29,9 @@ Azimuth increases clockwise from true north. North lies at the horizontal midpoi
 
 The canonical mask copies the top 364 rows from the uncompressed full-size raster. Those rows cover +16° through 0°. At each sample the CPU tests whether the alpha byte is at least 128. Small gaps between branches remain available even when display filtering softens a leaf. The packed mask occupies 372,736 bytes before column summaries. In revision 1, **97.07%** of the celestial hemisphere is clear and the highest obstruction is **7.12°**. This is a solid-angle measurement. It does not predict the number of meteors an observer will see.
 
-The 7G.2 bake preserves the revision 1 mask byte for byte. Compact and High encode the painted grassland in 415,714 and 1,369,784 bytes respectively.
+Gold C.5.2 reduced the mask PNG from 155,125 to 52,839 bytes. Each original pixel has identical red, green and blue channels. The offline generator checks that equality and stores one shade and the original alpha in a standard 8-bit grayscale PNG with alpha. Both display bands still use the same mask. Compact and High encode the painted grassland in 415,714 and 1,369,784 bytes respectively.
+
+The new PNG decodes to the same 11,927,552 RGBA bytes as the 7G.2 bake, including color values under fully transparent pixels. Their SHA-256 is `c0a7bafdceb7fbef00bd08b51454d3aa3c757339712de5e1ab2f9c9fea2bc3dd` in top-down row order. The [registry](../src/landscapes/registry.ts) pins the new file digest. The packed obstruction checksum remains `0x9fdbc165` at revision 1. The [registry tests](../src/landscapes/registry.test.ts) check dimensions, packed bits, sky coverage and horizon registration.
 
 ## Loading and lighting
 

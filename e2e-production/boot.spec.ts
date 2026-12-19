@@ -278,3 +278,56 @@ test('an interrupted tab reloads only on the separate destructive action', async
   await expect(button(page, 'Pause')).toBeVisible()
   expect(navigations).toBe(2)
 })
+
+test('browsing Explore starts no inspection and a ready meteor waits for the surrounding sky', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (/\/(FlightInspector-|physics\.worker-|visibility\.worker-)/.test(r.url()))
+      requests.push(r.url())
+  })
+  // Hold only the calculated peak's coverage. The regular solution must
+  // settle independently. Deliver the original worker message unchanged.
+  await page.addInitScript(() => {
+    Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {
+      apply(send, worker: Worker, args) {
+        const { job } = args[0]
+        if (job?.kind === 'exposure' && job.startMs === Date.UTC(2026, 11, 14, 8, 1, 27)) {
+          document.body.dataset.awaitingPeak = 'true'
+          window.addEventListener('release-peak', () => Reflect.apply(send, worker, args), {
+            once: true,
+          })
+          return
+        }
+        return Reflect.apply(send, worker, args)
+      },
+    })
+  })
+  await opening(page)
+  await button(page, 'Explore').click()
+  const choice = button(page, 'Inspect a Geminid')
+  await choice.hover()
+  await choice.focus()
+  await expect(choice).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Explore')).toBeFocused()
+  expect(requests).toEqual([])
+  expect(page.workers()).toHaveLength(0)
+  await button(page, 'Explore').click()
+  await choice.press('Enter')
+  await expect(page.locator('body')).toHaveAttribute('data-awaiting-peak', 'true')
+  await expect(page.locator('[aria-label="Flight time"]')).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.711 UTC',
+  )
+  const progress = page.locator('dialog[aria-labelledby="loading-title"]')
+  await expect(progress).toBeVisible()
+  await expect(progress.getByRole('button', { name: 'Leave example' })).toBeEnabled()
+  await expect(page.locator('canvas')).toHaveAttribute('aria-busy', 'true')
+  await page.evaluate(() => window.dispatchEvent(new Event('release-peak')))
+  await expect(progress).toBeHidden({ timeout: 15000 })
+  await peak(page)
+  await expect(page.locator('canvas')).toHaveAttribute('aria-busy', 'false')
+  await expect(button(page, 'Play')).toBeEnabled()
+})
