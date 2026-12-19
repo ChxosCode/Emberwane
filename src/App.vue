@@ -156,6 +156,7 @@ const {
   snapshot,
   conditions,
   optics,
+  readFlightAssessment,
   terrain,
   scenery,
   marker,
@@ -1310,6 +1311,7 @@ onBeforeUnmount(() => {
         "
         :inspection="inspection"
         :entry="inspection.selected"
+        :read-assessment="readFlightAssessment"
         :hold-graph-zoom="holdGraphZoom"
         :graph-hidden="hidden || relationship.active || graphics.stage !== 'ready'"
         :optics="optics"

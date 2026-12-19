@@ -264,8 +264,15 @@ export function flightLayer(
   ) {
     composite.visible = points.visible = sweeps.visible = false
     const live = frame && (frame.flights.length || frame.selected)
-    if (!live && !train?.segments.length) return
+    // A study can stay active in Flight or Recovery, even with no train
+    // segments in view. Release its GPU storage only after dismissal.
+    if (!train && (trains.target.width > 1 || trains.target.height > 1)) trains.target.setSize(1, 1)
     const lens = frame?.appearance
+    const hasTrain = !!train && trains.prepare(camera, train, lens, frame?.enhanced ?? false)
+    trainFactor.value = 0
+    trainMap.value = hasTrain ? trains.target.texture : null
+    trainFaint.value = hasTrain ? (trains.target.textures[1] ?? null) : null
+    if (!live && !hasTrain) return
     refined.value = lens?.optics === 'refined' || !frame
     detectorScale.value = 1
     hasMeteor.value = false
@@ -286,11 +293,7 @@ export function flightLayer(
     } else if (frame && live) hasMeteor.value = referenceBuffer(frame, extinction)
     // On the 8-bit path the head and prompt wake draw directly as before.
     hasMeteor.value = hasMeteor.value && floating
-    const hasTrain = !!train && trains.prepare(camera, train, lens, frame?.enhanced ?? false)
-    trainFactor.value = 0
     accumulated.value = hasMeteor.value ? target.texture : null
-    trainMap.value = hasTrain ? trains.target.texture : null
-    trainFaint.value = hasTrain ? (trains.target.textures[1] ?? null) : null
     if (hasMeteor.value || hasTrain) {
       // WebGLRenderer normally clears opaque alpha to one. Reset all
       // four sums to zero for this pass only, even for a paused redraw.

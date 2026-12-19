@@ -48,9 +48,9 @@ import EmissionPanel from './EmissionPanel.vue'
 import AppearancePanel from './AppearancePanel.vue'
 import { flightObserver, receivedMagnitude } from '../simulation/flights/observer'
 import { LIGHT_HISTORY_MS } from '../simulation/flights/exposure'
-import { environmentAtPeak, assessSolution } from '../simulation/visibility/sightings'
+import { environmentAtPeak, type Sighting } from '../simulation/visibility/sightings'
 import type { Conditions, Environment } from '../simulation/visibility/environment'
-import { obstructionFor, terrainBlocks, type Terrain } from '../observer/terrain'
+import { terrainBlocks, type Terrain } from '../observer/terrain'
 import { formatMetric, modelColors, modelLabels, type Metric } from '../observer/plot'
 import { cardQuantity, modelInfo } from '../observer/flightModelInfo'
 import type { ElementMetric } from '../observer/elementPlot'
@@ -86,6 +86,7 @@ const props = defineProps<{
   guidedFireball: boolean
   restorationFeedback: string
   inspection: FlightInspection
+  readAssessment: () => Omit<Sighting, 'flight'> | null
   entry: Entry
   optics: Environment
   terrain: Terrain
@@ -214,16 +215,9 @@ const flashGraph = computed(() =>
       )
     : null,
 )
-const assessment = computed(() =>
-  ui.active
-    ? assessSolution(
-        ui.active,
-        observer.value,
-        environmentAtPeak(ui.active, site.value, conditions.value, ui.shower),
-        obstructionFor(props.terrain),
-      )
-    : null,
-)
+// Demand the result only when a reading needs it. Editors can cover the
+// facts panel while several successive physical trials finish.
+const assessment = computed(props.readAssessment)
 // Keep the assessment tied to the whole event, even while a single branch is selected.
 const visibility = computed(() =>
   ui.active && assessment.value

@@ -23,6 +23,8 @@ import { sampleMeteors } from '../simulation'
 import type { Entry } from '../simulation/arrivals'
 import { createEntryView, directionOf, streamSky, type EntryWindow } from './entries'
 import { createFlightView, projectGuide, type SkyPoint } from './flights'
+import { flightObserver } from '../simulation/flights/observer'
+import { assessSolution, environmentAtPeak } from '../simulation/visibility/sightings'
 import {
   fitTrajectory,
   longestTrack,
@@ -138,6 +140,20 @@ export function useObserver(
   )
   const points = shallowRef<(SkyPoint & { entry: Entry })[]>([])
   const inspection = useFlightInspection(resetExperiment, shower)
+  // The whole-flight estimate belongs to the observation. Keep it across
+  // inspector remounts without depending on the study cursor or camera.
+  const site = computed(() => snapshot.value?.site)
+  const flightAssessment = computed(() => {
+    const solution = inspection.active
+    const location = site.value
+    if (!solution || !location || !terrain.value) return null
+    return assessSolution(
+      solution,
+      flightObserver(location),
+      environmentAtPeak(solution, location, conditions.value, shower.value),
+      obstruction.value,
+    )
+  })
   // Pin only on startup or a Watch launch. Applying an otherwise identical
   // custom sky must not opt the visitor back into the guided experience.
   const pinned = shallowRef<FeaturedMeteor | null>(null)
@@ -2010,6 +2026,7 @@ export function useObserver(
     snapshot,
     conditions,
     optics,
+    readFlightAssessment: () => flightAssessment.value,
     terrain,
     scenery,
     marker,

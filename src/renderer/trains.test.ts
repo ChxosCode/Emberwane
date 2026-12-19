@@ -176,13 +176,26 @@ describe('Train and flight composite', () => {
       camera.fov = 2
       camera.updateProjectionMatrix()
       layer.update(camera, undefined, 0.2, sample)
-      expect(uniforms.trainMap!.value.image.width).toBeLessThan(resolution.x)
+      const trainImage = uniforms.trainMap!.value.image
+      const faintImage = uniforms.trainFaint!.value?.image
+      const width = trainImage.width
+      expect(width).toBeLessThan(resolution.x)
+      expect(width).toBeGreaterThan(1)
       camera.lookAt(aim.clone().negate())
       layer.update(camera, frame, 0.2, sample)
       expect(composite.visible).toBe(false)
+      // Panning away or scrubbing before deposition keeps storage for reuse.
+      expect(trainImage.width).toBe(width)
+      layer.update(camera, frame, 0.2, { ...sample, segments: [] })
+      expect(trainImage.width).toBe(width)
       camera.lookAt(aim)
       layer.update(camera, frame, 0.2, null)
       expect(composite.visible).toBe(false)
+      expect(trainImage.width).toBe(1)
+      if (!floating) expect(faintImage.width).toBe(1)
+      expect(uniforms.trainMap!.value).toBeNull()
+      expect(uniforms.trainFaint!.value).toBeNull()
+      expect(uniforms.trainFactor!.value).toBe(0)
       expect(renders).toHaveLength(3)
       // Rewind into luminous flight. Removing just the train must leave
       // the existing head path intact without sampling either train map.
@@ -195,6 +208,7 @@ describe('Train and flight composite', () => {
       expect(composite.visible).toBe(true)
       expect(uniforms.hasMeteor!.value).toBe(floating)
       expect(uniforms.trainFactor!.value).toBeGreaterThan(0)
+      expect(trainImage.width).toBeGreaterThan(1)
       expect(!!uniforms.trainFaint!.value).toBe(!floating)
       expect(renders).toHaveLength(floating ? 5 : 4)
       layer.update(camera, peak, 0.2)

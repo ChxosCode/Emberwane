@@ -419,7 +419,7 @@ The [remaining checks](README.md#deferred-checks) include iPhone Safari, iPad Sa
 
 ## C.5 Performance
 
-**C.5.3 complete locally · December 19, 2026.** The [loading study](loading.md) and [frame pacing report](pacing.md) extend the [desktop reference](performance.md). C.5.4 and C.5.5 await discussion. The physical device deferral stands.
+**C.5.4 light pass complete locally · December 19, 2026.** The [loading study](loading.md) and [frame pacing report](pacing.md) extend the [desktop reference](performance.md). C.5.5 awaits discussion. The physical device deferral stands.
 
 Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 Mbps in [B.5](gold-b.md#b5-engineering-verification), down from 4.49 and 7.21 seconds in the [initial review](review.md#performance-evidence). The [benchmark](../../tools/bench-startup.mjs) observes the Pause button on one cold visit per profile. C.5.1 adds three cold and warm pairs per profile and verifies a changed camera draw. Retain the earlier single-visit metric for continuity.
 
@@ -435,7 +435,7 @@ Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 M
 - [x] **C.5.1.** Record startup, interaction, rendering, GPU query, worker, memory and idle evidence for the current production build. The local [benchmark](../../tools/release/performance/run.ts) adds no shipping code. The extended run on `fed33f1` verified all 16 cases and matched the C.4.5 root inventory. The development suite passed 1,227 tests across 174 files, including 11 new measurement cases. The separate packed trajectory benchmark passed three visits per workload.
 - [x] **C.5.2.** The High startup margin at 4 Mbps grew from 83 to 307 ms. Match the selected quality from the first frame. [The two Flight experiments](loading.md#experiments-left-out) did not improve readiness consistently. Retain the original scheduling and memory policy.
 - [x] **C.5.3.** Reduced horizon processing and retested ordinary and accelerated playback. The [paired study](pacing.md#switching-landscapes) found no browser long tasks during the candidate landscape switches. High panorama decoding remains the longest stage.
-- [ ] **C.5.4.** Trace the return from Recovery to Flight and review graphics retention after Train. Measure sustained numerical use, battery impact and device memory pressure on available hardware.
+- [x] **C.5.4 · Light pass.** [Reused the whole-flight assessment and released inactive Train storage](#c54-light-pass). A short Thermal observation passed. Longer sessions, battery use and device memory pressure remain for future review.
 - [ ] **C.5.5.** Stress [landscape swaps](../panorama-production.md), [Thermal and erosion](../perseids/numerical-sky.md), seeks and graphics recovery separately from natural playback. Verify the agreed budgets and rerun scientific and visual checks before handoff.
 
 ### C.5.2 verification
@@ -452,3 +452,25 @@ The [frame pacing study](pacing.md) records matched experiments against C.5.2, t
 
 - The [verified candidate](pacing.md#verification-and-evidence) passed the root and Pages development checks with 1,246 tests in 176 files. The release suite passed 422 development, 45 production and five upgrade browser cases, 23 Python tests, the scientific and runtime checks and all visual comparisons.
 - Four local Pages checks and 24 cross-browser cases on both builds passed. All browser suites reported zero direct resize errors. No push or deployment occurred. The original release deferrals remain in effect.
+
+### C.5.4 light pass
+
+**Two targeted changes.** Profiling the [137-track erosion study](performance.md#repeated-edits-and-landscape-changes) showed that reopening Flight recalculated visibility for the entire event. The [observer](../../src/observer/useObserver.ts) now owns that single result. It updates on demand when the flight, shower, site, conditions or terrain change. Moving the camera, changing the cursor and returning from Recovery can reuse it. An eager version made editing slower, so the final version waits until the inspector needs the reading.
+
+The [renderer](../../src/renderer/flights.ts) releases the Train drawing buffer on the first frame without a Train sample. Panning away, temporarily empty segments and visits to Flight or Recovery with the train still active retain the buffer. This leaves the experiment and its playback intact.
+
+Three local cycles per build used the same Apple M5, Chromium with Metal and 1280 × 800 viewport at DPR 2. The comparison used the C.5.3 release and the new production build. It sampled resources two animation frames after each interface check.
+
+| Measurement                                      |     C.5.3 |     C.5.4 |
+| ------------------------------------------------ | --------: | --------: |
+| Median Recovery to Flight                        |  169.8 ms |  100.2 ms |
+| Long tasks during that return                    |         3 |         0 |
+| Median Train opening                             |   64.6 ms |   66.8 ms |
+| Tracked textures after restoring the observation | 158.6 MiB | 127.3 MiB |
+| Next High valley swap, peak tracked textures     | 243.6 MiB | 212.3 MiB |
+
+The texture estimates cover requested WebGL storage. They exclude browser and driver overhead. The short sample gives no basis for a battery life or hardware qualification claim.
+
+**Verification.** One minute of 1× Thermal Geminids over Chicago advanced the whole-second UTC clock by 60 seconds. Each 20-second window averaged about 60 catalog submissions per second. No coverage waits or long tasks were recorded. After settling, a five-second pause had zero draws and no clock movement. Local measurements and profiles are in `release-evidence/c54-20261219T2314/`.
+
+The development check passed all 1,247 unit tests, lint, formatting, notices, strict typing and production build. Eight focused Chromium cases passed against the packaged app, covering observer settings, terrain, train replay, touch and study restoration. Full candidate qualification remains in C.5.5.
