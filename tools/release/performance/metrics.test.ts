@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest'
+import {
+  cadence,
+  checkSequence,
+  elapsedUtc,
+  median,
+  openingWindows,
+  options,
+  percentile,
+  summarized,
+  validateReading,
+  type Reading,
+} from './metrics.ts'
+import type { Sample } from './probe.ts'
+import { report } from './report.ts'
+
+const initial = '2026-12-14T08:01:20.000Z'
+function reading(name: string, overrides: Partial<Sample> = {}): Reading {
+  return {
+    name,
+    workers: 0,
+    taskMs: 10,
+    heapBytes: 3,
+    backingBytes: null,
+    raw: {
+      start: 100,
+      end: 60100,
+      utc: initial,
+      endUtc: '2026-12-14T08:02:20.000Z',
+      calls: 5,
+      firstDraw: 100,
+      catalog: [1200, 1300, 7450, 7467, 7484],
+      sweeps: [7500],
+      inputMs: [],
+      cpuMs: [1, 2],
+      contextLost: false,
+      hidden: false,
+      textureBytes: 4,
+      peakTextureBytes: 8,
+      bitmapBytes: 0,
+      peakBitmapBytes: 0,
+      textures: 1,
+      unknown: 0,
+      replies: [],
+      waits: [],
+      longTasks: [],
+      ...overrides,
+    },
+  }
+}
+describe('performance measurements', () => {
+  it('defaults to paired repeats and allows an explicit long run', () => {
+    expect(options([])).toEqual({ only: 'all', repeats: 3, cycles: 3, minutes: 2 })
+    expect(options(['--quick', '--only=soak', '--minutes=30'])).toEqual({
+      only: 'soak',
+      repeats: 1,
+      cycles: 1,
+      minutes: 30,
+    })
+    for (const arg of [
+      '--minutes=0',
+      '--minutes=2.2',
+      '--cycles=21',
+      '--only=unknown',
+      '--repeats=-1',
+      '--typo',
+    ]) {
+      expect(() => options([arg])).toThrow()
+    }
+  })
+  it('requires all selected playback and idle windows in order', () => {
+    const config = options([])
+    const labels = ['P15 Minute 1', 'P15 Minute 2', 'P16 Settled pause']
+    expect(() => checkSequence(labels, 'soak', config)).not.toThrow()
+    expect(() => checkSequence(labels.slice(1), 'soak', config)).toThrow()
+    expect(() => checkSequence(labels.reverse(), 'soak', config)).toThrow()
+    expect(() => checkSequence([], 'workspaces', config)).toThrow()
+    expect(() => checkSequence([], 'observation', config)).toThrow()
+  })
+  it('reports nearest ranks and an even median without changing original order', () => {
+    const values = [9, 4, 1, 6]
+    expect(percentile(values, 0.95)).toBe(9)
+    expect(median(values)).toBe(5)
+    expect(values).toEqual([9, 4, 1, 6])
+    expect(percentile([], 0.95)).toBeNull()
+    expect(() => median([])).toThrow()
+  })
+  it('counts missing frames even at both window edges, and does not invent an idle p95', () => {
+    const measured = cadence([0, 150, 170, 180, 250], 100, 220)
+    expect(measured).toMatchObject({
+      draws: 3,
+      perSecond: 25,
+      gapMs: 50,
+      gapAtMs: 0,
+      over33: 2,
+      p95: 20,
+    })
+    expect(cadence([], 25, 125)).toMatchObject({ draws: 0, perSecond: 0, p95: null, gapMs: 100 })
+    expect(cadence([10], 0, 20).p95).toBeNull()
+    expect(() => cadence([20, 10], 0, 30)).toThrow()
+    expect(() => cadence([], 10, 10)).toThrow()
+  })
+  it('exposes a single rare hitch even if p99 looks ideal', () => {
+    const stamps = Array.from({ length: 601 }, (_, i) => i * 16 + (i >= 400 ? 100 : 0))
+    expect(cadence(stamps, 0, 9700)).toMatchObject({
+      p99: 16,
+      gapMs: 116,
+      gapAtMs: 6384,
+      over33: 1,
+    })
+  })
+  it('uses first draw as the opening origin and requires actual meteor submissions near peak', () => {
+    const { raw } = reading('P03')
+    expect(openingWindows(raw)).toMatchObject({
+      approach: { draws: 2 },
+      peak: { draws: 3 },
+      meteorDraws: 1,
+    })
+    expect(() => openingWindows({ ...raw, sweeps: [7250] })).toThrow()
+    expect(() => openingWindows({ ...raw, end: 6500 })).toThrow()
+    expect(() => openingWindows({ ...raw, catalog: [1220] })).toThrow()
+  })
+  it('distinguishes an absent clock from zero elapsed simulation time', () => {
+    expect(elapsedUtc(reading('a').raw)).toBe(60000)
+    expect(elapsedUtc(reading('a', { utc: null }).raw)).toBeNull()
+    expect(() => elapsedUtc(reading('a', { utc: 'invalid' }).raw)).toThrow()
+  })
+  it('rejects interruption, empty active samples and stalled simulation', () => {
+    expect(() => validateReading(reading('P15 Minute 1'))).not.toThrow()
+    for (const invalid of [
+      { contextLost: true },
+      { hidden: true },
+      { endUtc: initial },
+      { endUtc: null },
+      { catalog: [] },
+      { end: 0 },
+    ]) {
+      expect(() => validateReading(reading('P15 Minute 1', invalid))).toThrow()
+    }
+    expect(() => validateReading(reading('P05 Featured Perseid', { catalog: [] }))).toThrow()
+    expect(() => validateReading(reading('P06 Continuous camera drag'))).toThrow()
+  })
+  it('requires actual numerical replies in addition to a moving clock', () => {
+    const label = 'P10 Thermal playback'
+    const replies = [{ kind: 'exposure', knotBytes: 1200, ms: 80 }]
+    expect(() => validateReading(reading(label))).toThrow()
+    expect(() => validateReading(reading(label, { replies, endUtc: initial }))).toThrow()
+    expect(() => validateReading(reading(label, { replies }))).not.toThrow()
+  })
+  it('checks clock and rendering independently while held', () => {
+    for (const label of ['P16 Synthetic pagehide', 'P16 Settled pause']) {
+      const held = { calls: 0, catalog: [], endUtc: initial }
+      expect(() => validateReading(reading(label, held))).not.toThrow()
+      expect(() => validateReading(reading(label, { ...held, calls: 1 }))).toThrow()
+      expect(() => validateReading(reading(label, { ...held, endUtc: null }))).toThrow()
+      expect(() => validateReading(reading(label, { calls: 0 }))).toThrow()
+    }
+  })
+  it('keeps optional metrics distinct from zero and marks partial reports', () => {
+    const r = reading('P13 Apply gaze', { waits: [2, 5] })
+    expect(summarized(r)).toMatchObject({
+      inputP95: null,
+      cpuP95: 2,
+      waitsMs: 7,
+      backingBytes: null,
+    })
+    const partial = report(
+      { config: options(['--only=sky']), startup: [], openings: [], readings: [], gpuMs: [] },
+      'fail',
+    )
+    expect(partial).toContain('Measurement run · fail')
+    expect(partial).toContain('sky')
+    expect(partial).not.toContain('NaN')
+  })
+})

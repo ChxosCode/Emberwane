@@ -441,6 +441,7 @@ The offline Perseid commands use Python 3.9+ and its standard library.
 | Command                       | Purpose                                                                                                                                                |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `npm run check:stars`         | Sweep the stellar shaders across subpixel offsets and test color, attenuation, clipping and replay in Chromium.                                        |
+| `npm run bench:performance`   | Build and [measure the production sky](docs/gold/performance.md) in isolated Chromium. Save timings, resource estimates and reports locally.           |
 | `npm run bench:stars`         | Measure catalog draws, diffuse cache refresh and playback performance against a local production preview.                                              |
 | `npm run bench:perception`    | Compare fixed gaze, exposure histories, glare, stellar thresholds, recovery timing and replay.                                                         |
 | `npm run bench:surfaces`      | Compare direct and diffuse surface illumination, reflectance, harmonic accuracy, ambient conditions, replay and CPU cost.                              |

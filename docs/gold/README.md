@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 19, 2026.** The newcomer study and remaining C.4.5 device tests are [deferred](#deferred-checks). The [tester site](https://chxoscode.github.io/Emberwane/) serves `117b597`, including the [verified Mac Safari fix](gold-c.md#c45-local-verification). The [C.2 motion gallery](gold-c.md#motion-review) still awaits human review. [C.3.5](gold-c.md#c35-verification) passed in the agreed scope with VoiceOver skipped.
+**Current decision · December 19, 2026.** C.5.1 performance assessment is in progress. The newcomer study and remaining C.4.5 device tests are [deferred](#deferred-checks). The [tester site](https://chxoscode.github.io/Emberwane/) serves `117b597`, including the [verified Mac Safari fix](gold-c.md#c45-local-verification). The [C.2 motion gallery](gold-c.md#motion-review) still awaits human review. [C.3.5](gold-c.md#c35-verification) passed in the agreed scope with VoiceOver skipped.
 
 The goal is a first production release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -47,7 +47,8 @@ This table is the current status record. The linked plans contain the detailed a
 | [C.4.3 — Adaptive layouts and keyboard accommodation](gold-c.md#c43-adaptive-layouts-and-keyboard-accommodation)   | Complete            | [Verified locally](gold-c.md#c43-verification). Keyboard and cutout emulation passed. Hardware checks remain open.    |
 | [C.4.4 — Browser and device preparation](gold-c.md#c44-browser-and-device-preparation)                             | Complete            | [Three engines verified](gold-c.md#c44-verification) on both local builds. Native Safari automation is disabled.      |
 | [C.4.5 — Physical devices](gold-c.md#c45-physical-devices)                                                         | Deferred            | [Mac results recorded](device-journeys.md#mac-safari-results). Remaining checks deferred.                             |
-| [C.5 — Performance](gold-c.md#c5-performance)                                                                      | Proposed            | Discuss performance targets separately from the deferred device checks.                                               |
+| [C.5.1 — Performance assessment and instrumentation](gold-c.md#c5-performance)                                     | In progress         | Measure the current distribution before changing performance or quality.                                              |
+| [C.5.2–C.5.5 — Optimization and qualification](gold-c.md#c5-performance)                                           | Proposed            | Review C.5.1 evidence before selecting changes.                                                                       |
 | [Gold D](gold-d.md)                                                                                                | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
 | Initial production release                                                                                         | On hold             | Explicit owner approval of the verified candidate.                                                                    |
 

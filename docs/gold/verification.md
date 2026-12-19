@@ -29,6 +29,10 @@ The release command starts with Node built-ins, installs dependencies from the l
 
 Standalone commands help investigate a working directory. For a targeted browser test use `npm run test:e2e -- e2e/sky-resilience.spec.ts`. A filtered run or diagnostic retry cannot qualify a release.
 
+### Performance assessment
+
+Run [the C.5.1 benchmark](performance.md) separately from browser tests and captures. It exercises a copy of a root production build. Its network profiles, clock comparisons, resource estimates and GPU timing pass have a different purpose from the single cold visits and controlled visual comparisons in `check:release`. Keep both records. An assessment can finish successfully with timings that warrant investigation.
+
 ### Accessibility evidence
 
 Keep the [manual review record](accessibility.md#decision-record) with the identified build. The development and production suites cover complementary journeys. In the release evidence directory, check `integration.log` for the keyboard, touch and accessibility tree cases and `production.log` for the packaged app. The corresponding Playwright JSON reports include individual steps. Review the [scanner evidence](accessibility.md#scanner-results) in the production and Pages reports. Device checks remain separate. VoiceOver was skipped for C.3.5.

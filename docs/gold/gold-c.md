@@ -419,6 +419,8 @@ The [remaining checks](README.md#deferred-checks) include iPhone Safari, iPad Sa
 
 ## C.5 Performance
 
+**C.5.1 in progress.** Measure production behavior with external probes. Keep optimizations and physical qualification separate.
+
 Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 Mbps in [B.5](gold-b.md#b5-engineering-verification), down from 4.49 and 7.21 seconds in the [initial review](review.md#performance-evidence). The [benchmark](../../tools/bench-startup.mjs) observes the Pause button on one cold visit per profile. Repeat cold and warm runs on hardware and measure when the sky first responds to input before agreeing budgets.
 
 | Measure                                  | Proposed target                                                            |

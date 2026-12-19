@@ -1,0 +1,253 @@
+import type { StartupSample } from './startup.ts'
+import type { Device } from './probe.ts'
+import type { OpeningRun } from './capture.ts'
+import { median, percentile, summarized, type options, type Reading } from './metrics.ts'
+
+export interface Measurements {
+  config: ReturnType<typeof options>
+  startup: StartupSample[]
+  openings: OpeningRun[]
+  readings: { reading: Reading; device: Device }[]
+  gpuMs: number[]
+}
+const fmt = (n: number | null) => (n === null ? '—' : n.toFixed(1))
+const mib = (n: number) => fmt(n / 2 ** 20)
+export function report(results: Measurements, status: string) {
+  const { config, startup, openings, readings, gpuMs } = results
+  const device = openings[0]?.device ?? readings[0]?.device
+  const lines = [
+    '# Emberwane performance assessment',
+    '',
+    '**Measurement run · ' +
+      status +
+      '** · ' +
+      config.only +
+      ' · [Execution log](summary.md) · [Raw samples](measurements.json) · [Environment and build](manifest.json)',
+    '',
+    'Timing targets are review signals. This run cannot qualify a physical phone or authorize publication. Check the execution log before using partial results.',
+    '',
+    ...(['all', 'soak'].includes(config.only)
+      ? [
+          'Requested observation duration is ' +
+            config.minutes +
+            ' min. ' +
+            (config.minutes < 30
+              ? 'This short run exercises the recorder. The sustained reference requires 30 minutes.'
+              : 'Compare the first, middle and last five minutes before judging stability.'),
+          '',
+        ]
+      : []),
+    ...(device
+      ? [
+          device.renderer +
+            ' · Chromium · 1280 × 800 CSS pixels. Unthrottled openings use DPR 1 and 2. The other desktop journeys use DPR 2.',
+          '',
+        ]
+      : []),
+  ]
+  if (startup.length) {
+    lines.push(
+      '## Cold and warm visits',
+      '',
+      'Median milliseconds from navigation, including the first changed camera draw. Chromium uses a local cache and 80 ms simulated latency. The target applies to the changed draw.',
+      '',
+      '| Visit | Mbps | Tier | Runs | First draw | Controls | Changed draw | Input delay | Survey settled | Target |',
+      '| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+    )
+    const groups = new Map<string, StartupSample[]>()
+    for (const s of startup) {
+      const key = [s.phase, s.profile, s.mbps].join('/')
+      groups.set(key, [...(groups.get(key) ?? []), s])
+    }
+    for (const group of groups.values()) {
+      const first = group[0]!
+      const target = first.phase === 'P02' ? 1000 : first.mbps === 10 ? 3000 : 5000
+      const timings = [
+        (s: StartupSample) => s.skyMs,
+        (s: StartupSample) => s.controlsMs,
+        (s: StartupSample) => s.usableMs,
+        (s: StartupSample) => s.inputToDrawMs,
+        (s: StartupSample) => s.settledMs,
+      ].map((pick) => fmt(median(group.map(pick))))
+      const misses = group.filter((s) => s.usableMs >= target).length
+      lines.push(
+        '| ' +
+          [
+            first.phase === 'P01' ? 'P01 Cold' : 'P02 Warm',
+            first.mbps,
+            first.tier,
+            group.length,
+            ...timings,
+            misses ? misses + ' at or above ' + target + ' ms' : 'Under ' + target + ' ms',
+          ].join(' | ') +
+          ' |',
+      )
+    }
+    lines.push('')
+  }
+  if (openings.length) {
+    lines.push(
+      '## Uninterrupted Geminid openings',
+      '',
+      'Submission intervals in ms with the interface visible. Each row covers one visit. The approach spans seconds 1–5 and the crossing spans seconds 7–8 after the first catalog draw.',
+      '',
+      '| DPR | Window | Draws/s | p95 | p99 | Largest gap | Gaps over 33.3 ms |',
+      '| ---: | --- | ---: | ---: | ---: | ---: | ---: |',
+    )
+    for (const { device, windows } of openings) {
+      for (const [label, w] of [
+        ['P03 Approach', windows.approach],
+        ['P04 Crossing', windows.peak],
+      ] as const)
+        lines.push(
+          '| ' +
+            [
+              device.dpr,
+              label,
+              fmt(w.perSecond),
+              fmt(w.p95),
+              fmt(w.p99),
+              fmt(w.gapMs),
+              w.over33,
+            ].join(' | ') +
+            ' |',
+        )
+    }
+    lines.push('')
+  }
+  if (readings.length) {
+    lines.push(
+      '## Playback and interaction',
+      '',
+      'Frame intervals use catalog submissions. Input delay runs from an input event to the next catalog draw. Wall time includes automation and UI waits. The clock is displayed in whole seconds.',
+      '',
+      '| Activity | Wall ms | Clock s | Draws/s | p95 ms | p99 ms | Worst ms | Input p95 ms | Callback p95 ms | Long tasks |',
+      '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    )
+    const rows = readings.map((r) => summarized(r.reading))
+    for (const s of rows) {
+      const w = s.frames
+      if (!/^P(05|06|07|08|15|16)/.test(s.name) && s.name !== 'P10 Thermal playback') continue
+      lines.push(
+        '| ' +
+          [
+            s.name,
+            fmt(s.wallMs),
+            s.utcMs === null ? '—' : s.utcMs / 1000,
+            fmt(w.perSecond),
+            fmt(w.p95),
+            fmt(w.p99),
+            w.draws ? fmt(w.gapMs) : '—',
+            fmt(s.inputP95),
+            fmt(s.cpuP95),
+            s.longTasks,
+          ].join(' | ') +
+          ' |',
+      )
+    }
+    if (gpuMs.length)
+      lines.push(
+        '',
+        'Separate GPU timer run at DPR 2 with ' +
+          gpuMs.length +
+          ' valid samples. Median ' +
+          fmt(median(gpuMs)) +
+          ' ms, p95 ' +
+          fmt(percentile(gpuMs, 0.95)) +
+          ' ms.',
+      )
+    const repeated = new Set(rows.filter((s) => /^P(09|1[0-4])/.test(s.name)).map((r) => r.name))
+    if (repeated.size) {
+      lines.push(
+        '',
+        '## Workspace comparison',
+        '',
+        'Times include Playwright interaction and waiting for UI state. The first visit includes cold work. All timings are milliseconds.',
+        '',
+        '| Action | Count | First | Median | Worst | Long tasks |',
+        '| --- | ---: | ---: | ---: | ---: | ---: |',
+      )
+      for (const name of repeated) {
+        const group = rows.filter((s) => s.name === name)
+        const times = group.map((s) => s.wallMs)
+        lines.push(
+          '| ' +
+            [
+              name,
+              times.length,
+              fmt(times[0]!),
+              fmt(median(times)),
+              fmt(Math.max(...times)),
+              group.reduce((sum, s) => sum + s.longTasks, 0),
+            ].join(' | ') +
+            ' |',
+        )
+      }
+    }
+    const jobs = readings.filter(
+      ({ reading }) => reading.raw.replies.length || reading.raw.waits.length,
+    )
+    if (jobs.length) {
+      lines.push(
+        '',
+        '## Calculation activity',
+        '',
+        'Worker request to final reply, including queue and delivery. Response bytes count only packed trajectory arrays. Canvas waits cover visible numerical preparation.',
+        '',
+        '| Activity | Replies | Slowest reply ms | Received MiB | Canvas wait ms |',
+        '| --- | ---: | ---: | ---: | ---: |',
+      )
+      for (const { reading: r } of jobs) {
+        const replies = r.raw.replies
+        lines.push(
+          '| ' +
+            [
+              r.name,
+              replies.length,
+              fmt(
+                percentile(
+                  replies.map((reply) => reply.ms),
+                  1,
+                ),
+              ),
+              mib(replies.reduce((sum, reply) => sum + reply.knotBytes, 0)),
+              fmt(summarized(r).waitsMs),
+            ].join(' | ') +
+            ' |',
+        )
+      }
+    }
+    lines.push(
+      '',
+      '## Workspaces and resources',
+      '',
+      'Each return marks a new comparison point. Tasks, heap and backing storage cover the main Chromium target. Workers have their own memory. Texture and bitmap sizes estimate requested storage in MiB. They exclude driver overhead and cannot establish total memory.',
+      '',
+      '| Activity | Wall ms | Task ms | Heap | Backing | Images | Image peak | Textures | Texture peak | Texture count | Workers |',
+      '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    )
+    for (const { reading } of readings) {
+      const { raw: s } = reading
+      lines.push(
+        '| ' +
+          [
+            reading.name,
+            fmt(s.end - s.start),
+            fmt(reading.taskMs),
+            mib(reading.heapBytes),
+            reading.backingBytes === null ? '—' : mib(reading.backingBytes),
+            mib(s.bitmapBytes),
+            mib(s.peakBitmapBytes),
+            mib(s.textureBytes),
+            mib(s.peakTextureBytes),
+            s.textures,
+            reading.workers,
+          ].join(' | ') +
+          ' |',
+      )
+    }
+    if (rows.some((s) => s.unknown))
+      lines.push('', 'Some texture formats were unaccounted for. Check the raw unknown count.')
+  }
+  return lines.join('\n') + '\n'
+}
