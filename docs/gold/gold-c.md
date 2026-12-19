@@ -419,9 +419,9 @@ The [remaining checks](README.md#deferred-checks) include iPhone Safari, iPad Sa
 
 ## C.5 Performance
 
-**C.5.1 in progress.** Measure production behavior with external probes. Keep optimizations and physical qualification separate.
+**C.5.1 complete · December 19, 2026.** The [assessment and instrumentation report](performance.md) records the desktop reference, reproduction commands, test limits and [prioritized comparisons](performance.md#what-to-investigate-next). C.5.2–C.5.5 await discussion. The physical device deferral stands.
 
-Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 Mbps in [B.5](gold-b.md#b5-engineering-verification), down from 4.49 and 7.21 seconds in the [initial review](review.md#performance-evidence). The [benchmark](../../tools/bench-startup.mjs) observes the Pause button on one cold visit per profile. Repeat cold and warm runs on hardware and measure when the sky first responds to input before agreeing budgets.
+Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 Mbps in [B.5](gold-b.md#b5-engineering-verification), down from 4.49 and 7.21 seconds in the [initial review](review.md#performance-evidence). The [benchmark](../../tools/bench-startup.mjs) observes the Pause button on one cold visit per profile. C.5.1 adds three cold and warm pairs per profile and verifies a changed camera draw. Retain the earlier single-visit metric for continuity.
 
 | Measure                                  | Proposed target                                                            |
 | ---------------------------------------- | -------------------------------------------------------------------------- |
@@ -432,5 +432,8 @@ Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 M
 | Continuous observation                   | 30 minutes without progressive degradation                                 |
 | Repeated landscape and workspace changes | Stable memory after warm-up                                                |
 
-- [ ] Record download size, time to a drawn and controllable sky, frame pacing, GPU and worker memory, battery impact and sustained performance.
-- [ ] Stress [landscape swaps](../panorama-production.md), [Thermal and erosion](../perseids/numerical-sky.md), seeks and graphics recovery separately from natural playback. Verify the agreed budgets and rerun scientific and visual checks before handoff.
+- [x] **C.5.1.** Record startup, interaction, rendering, GPU query, worker, memory and idle evidence for the current production build. The local [benchmark](../../tools/release/performance/run.ts) adds no shipping code. The extended run on `fed33f1` verified all 16 cases and matched the C.4.5 root inventory. The development suite passed 1,227 tests across 174 files, including 11 new measurement cases. The separate packed trajectory benchmark passed three visits per workload.
+- [ ] **C.5.2.** Evaluate the 83 ms median startup margin on High at 4 Mbps and the wait for the first guided inspection. Protect the opening crossing and deferred survey.
+- [ ] **C.5.3.** Profile the recurring task when switching into Mountain Valley and retest ordinary and accelerated frame pacing.
+- [ ] **C.5.4.** Trace the return from Recovery to Flight and review graphics retention after Train. Measure sustained numerical use, battery impact and device memory pressure on available hardware.
+- [ ] **C.5.5.** Stress [landscape swaps](../panorama-production.md), [Thermal and erosion](../perseids/numerical-sky.md), seeks and graphics recovery separately from natural playback. Verify the agreed budgets and rerun scientific and visual checks before handoff.
