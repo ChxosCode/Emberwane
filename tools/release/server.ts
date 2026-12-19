@@ -6,12 +6,15 @@ import { inventory, sha256, validateBase, type Inventory } from './artifact.ts'
 
 // Only ordinary files in the candidate are addressable. No directory browsing,
 // source tree, SPA fallback, redirects, or paths into sibling evidence.
-export async function serve(root: string, port = 0, base = '/') {
+export async function serve(root: string, port = 0, base = '/', expectedDigest?: string) {
   validateBase(base)
   // Keep the verified bytes in memory. A later replacement on disk must
   // never let a request follow a symlink outside the distribution.
+  const snapshot = inventory(root)
+  if (expectedDigest && snapshot.digest !== expectedDigest)
+    throw Error('Unexpected server inventory')
   const files = new Map(
-    inventory(root).files.map((file) => {
+    snapshot.files.map((file) => {
       const bytes = readFileSync(join(root, file.path))
       if (sha256(bytes) !== file.sha256) throw Error('Changed while serving: ' + file.path)
       return [base + file.path, { bytes, type: file.type }] as const

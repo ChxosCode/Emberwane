@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.4.3 verified locally · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.4.4 in local verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -350,10 +350,19 @@ Local candidate `e510c77` passed `npm run check:release` in a clean checkout and
 
 Chromium 160 used emulated touch, cutouts and visual viewport changes. The [device journeys](accessibility.md#device-follow-up-in-c4) still need native browser bars, software keyboards and hardware. Local reports are in `release-evidence/2026-12-19T01-42-22.406Z-release-14b7be00/` and `release-evidence/2026-12-19T02-06-34.587Z-pages-5018b2d2/`.
 
-### Remaining C.4 work
+### C.4.4 Browser and device preparation
 
-- **C.4.4 — Browser and device preparation.** Agree on browser coverage and identify a candidate for device testing. Publishing requires a separate decision.
-- **C.4.5 — Physical devices.** Record the [hardware journeys](accessibility.md#device-follow-up-in-c4), outstanding devices and retest results.
+**Candidate.** Use application revision `e510c77f3b2780f8d1bcbce29c9dbaf12fe210cc` and the two [C.4.3 inventories](#c43-verification). These are the last fully verified application bytes. The C.4.4 runner and supporting documents have their own revision. Record the actual revision and digest separately if a later build is selected for hosting.
+
+- [x] Identify both verified builds and bind the local browser check to their exact bytes. Reject mixed revisions, stale files and incomplete reports.
+- [x] Prepare the [physical device sheet](device-journeys.md) with expected results, build identification, private note fields and retest rules.
+- [ ] Verify the [portable journeys](../../e2e-browsers/journeys.spec.ts) against both local builds on Playwright Chromium, Firefox and WebKit. Check browser diagnostics and review screenshots.
+
+These are engineering checks for the candidate. Native Safari, Chrome and Firefox, device-specific input and lifecycle behavior remain open. Keep the Chromium visual references and the full release suite independent. Publishing the tester build requires a separate decision.
+
+### C.4.5 Physical devices
+
+Follow the [device sheet](device-journeys.md) and [accessibility checks](accessibility.md#device-follow-up-in-c4). Record hardware journeys, outstanding devices and retest results. Leave unavailable devices pending and keep the C.2 site out of C.4.3 results.
 
 ## C.5 Performance
 

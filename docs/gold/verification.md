@@ -24,6 +24,7 @@ The release command starts with Node built-ins, installs dependencies from the l
 | `npm run check:assets`       | After building, check distribution files, delivery, guide links, source documents, survey, regenerated landscape previews and shaders.            |
 | `npm run check:visual`       | Capture and compare the 15 desktop scenes and 77 images.                                                                                          |
 | `npm run check:production`   | After building, exercise public journeys, actual guide downloads and resource interruptions on an isolated copy of the current distribution.      |
+| `npm run check:browsers`     | [Cross-browser preparation](#cross-browser-preparation) on two retained builds. Supply both evidence directories.                                 |
 | `npm run check:release`      | Verify one committed revision, including the above coverage, the two-version rehearsal, motion clips, timing, memory and computational workloads. |
 
 Standalone commands help investigate a working directory. For a targeted browser test use `npm run test:e2e -- e2e/sky-resilience.spec.ts`. A filtered run or diagnostic retry cannot qualify a release.
@@ -62,6 +63,25 @@ npm run check:pages
 The [workflow](../../.github/workflows/deploy.yml) checks every push to `main` without uploading or deploying. To publish **only when a tester update is approved**, confirm the intended revision is at the tip of `main`. Choose **Actions → Validate and publish Emberwane → Run workflow** on `main`. This reruns validation and publishes the verified copy from that run. Only the deploy job has Pages and identity-token write permissions. Keep the `github-pages` environment restricted to `main`.
 
 Record the run URL, commit, artifact digest and deployment ID. Verify both the normal and `?demo` URLs, credits and guide downloads on the host. If a check fails, keep the current deployment and inspect the failing stage before trying another run. Never rerun an old automatic deployment workflow to test a fix. Production approval remains a separate [Gold D decision](gold-d.md).
+
+## Cross-browser preparation
+
+Run this separate check after both the root release and the local Pages checks pass for one clean revision. The standard release and GitHub workflow keep their existing Chromium requirements. [Playwright browser builds](https://playwright.dev/docs/browsers) give reproducible engine coverage. Verify native desktop browsers, page zoom and real touch devices separately using the [device sheet](device-journeys.md).
+
+Use the local Playwright version from `npm ci`. Install the additional browser binaries once per Playwright version. The Firefox check on macOS uses an isolated temporary home to avoid the [profile startup issue](https://github.com/microsoft/playwright/issues/42768). It requires no changes to personal profiles or macOS security settings.
+
+```sh
+./node_modules/.bin/playwright install --only-shell chromium
+./node_modules/.bin/playwright install firefox webkit
+npm run check:browsers -- release-evidence/ROOT_RUN release-evidence/PAGES_RUN
+```
+
+Replace the two placeholders with the directories printed by `npm run check:release` and `npm run check:pages`, in that order. Each directory must still contain its manifest, inventory and packaged files. When preparing a new pair, run both from the same clean revision with the locked dependencies. A build from another checkout can be used if its revision and lockfile match. A current `dist/` folder alone is insufficient.
+
+1. The [candidate reader](../../tools/release/deviceCandidate.ts) verifies the revision, tree, lockfile, successful checks, mount path and inventory on both builds. The [runner](../../tools/release/browsers.ts) serves the selected files on two temporary loopback ports at `/` and `/Emberwane/`. It checks both inventories again before finishing.
+2. Each engine first attempts a WebGL 2 context with a texture limit of at least 4,096 px. Float buffer extensions are recorded for diagnosis. Application startup and actual rendering are checked independently. Missing engines and failed environment probes leave the run incomplete. An application or evidence failure blocks a pass.
+3. The [journeys](../../e2e-browsers/journeys.spec.ts) check both showers, both landscapes, chart readings, worker output, Train and Recovery, a demo return and a draft through reflow. Each must run exactly once on each mount in each engine. No filters, retries, skipped cases or unexpected resize events qualify.
+4. Review the new local `release-evidence/*-browsers-*/` summary, engine logs and JSON reports. Inspect each engine's workspace screenshots and browser diagnostics. The run records the application commit and the verification runner revision separately. Keep the referenced root and Pages runs alongside it. A pass authorizes no publication.
 
 ## Visitor guides
 

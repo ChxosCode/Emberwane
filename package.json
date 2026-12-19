@@ -30,6 +30,7 @@
     "check:assets": "node tools/release/check.ts assets",
     "check:visual": "node tools/release/check.ts visual",
     "check:production": "node tools/release/check.ts production",
+    "check:browsers": "node tools/release/browsers.ts",
     "check:pages": "node tools/release/check.ts pages",
     "check:release": "node tools/release/check.ts release",
     "check:perseids": "python3 -B tools/perseids/bake.py --verify && python3 -B tools/perseids/flights.py --verify && python3 -B -m unittest discover -s tools/perseids && vitest run src/simulation/showers/ src/simulation/arrivals/ src/simulation/flights/perseid src/simulation/physics/perseid src/simulation/fragmentation/perseid src/simulation/solutions/perseid src/observer/perseid src/observer/useSolutions.test.ts src/observer/setupDraft.test.ts src/observer/examples.test.ts src/observer/playbackHolds.test.ts src/astronomy/radiant.test.ts tools/perseids/",

@@ -113,7 +113,9 @@ export function createRun(base: string, mode: string) {
         '**',
       mode === 'release'
         ? '**Release · ' + result.release + '**'
-        : 'Standalone run. Full release verification remains outstanding.',
+        : mode === 'browsers'
+          ? 'Browser preparation only. Native browsers, physical devices and hosted delivery require separate checks.'
+          : 'Standalone run. Full release verification remains outstanding.',
       '',
       'Exit code ' + result.code + ' · ' + (report.finishedUtc ?? 'Incomplete run'),
       '',
@@ -327,6 +329,23 @@ export function createRun(base: string, mode: string) {
     'pages',
     'final-integrity',
   ]
+  const browserRequired = [
+    'release-candidate',
+    'pages-candidate',
+    'chromium-graphics',
+    'chromium',
+    'firefox-graphics',
+    'firefox',
+    'webkit-graphics',
+    'webkit',
+    'final-integrity',
+    'cleanup',
+  ]
+  const stages: Record<string, string[]> = {
+    release: required,
+    pages: pagesRequired,
+    browsers: browserRequired,
+  }
   persist()
   return {
     dir,
@@ -343,8 +362,8 @@ export function createRun(base: string, mode: string) {
       }
     },
     finish() {
-      if (mode === 'release' || mode === 'pages') {
-        const missing = (mode === 'pages' ? pagesRequired : required).filter(
+      if (stages[mode]) {
+        const missing = stages[mode].filter(
           (id) => !report.steps.some((s) => s.id === id && s.status !== 'not applicable'),
         )
         if (missing.length)
