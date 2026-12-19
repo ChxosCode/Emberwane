@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.4.5 in progress · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**Remaining C.4.5 checks deferred · December 19, 2026.** See the [deferred checks](README.md#deferred-checks). The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -255,7 +255,8 @@ Local reports are in `release-evidence/2026-12-18T23-24-10.156Z-release-ed4d843a
 
 ## C.4 Responsive layouts and physical devices
 
-- [ ] Check native browser zoom and system contrast using the [device review](accessibility.md#device-follow-up-in-c4). Repeat touch-only input correction in portrait and landscape on a phone with its software keyboard visible.
+- [x] Check [native Safari page zoom](accessibility.md#native-safari-review) on the Mac at 100% and 200%.
+- [ ] Deferred · Check increased system contrast and repeat touch-only input correction in portrait and landscape on a phone with its software keyboard visible.
 - [x] Investigate the 18 development ResizeObserver notifications and verify the production result independently. See [C.4.1 verification](#c41-verification).
 
 The [compact Flight tests](../../e2e/scientific-clarity.spec.ts) check that camera controls clear the visibility reading in portrait and short landscape. Repeat those checks on hardware with browser controls visible. Reflow secondary facts before shrinking controls. Keep time, stepping, playback and a labeled way back visible.
@@ -383,6 +384,10 @@ npm run check:browsers -- release-evidence/2026-12-19T01-42-22.406Z-release-14b7
 
 ### C.4.5 Physical devices
 
+**Remaining checks deferred · December 19, 2026.** Preserve the [Mac Safari results](device-journeys.md#mac-safari-results). Device sign-off remains open.
+
+#### Initial tester build
+
 The [push checks](https://github.com/ChxosCode/Emberwane/actions/runs/50434534962) passed. [Manual dispatch](https://github.com/ChxosCode/Emberwane/actions/runs/50434876157) published [deployment `8680345164`](https://github.com/ChxosCode/Emberwane/actions/runs/50434876157/job/155618113642) from `f371c4608dd165bc7cd1183b1c3f560c7a1715b6`. The [tester site](https://chxoscode.github.io/Emberwane/) and its [demo](https://chxoscode.github.io/Emberwane/?demo) returned the reviewed entry HTML. All 53 files matched the [C.4.3 Pages digest](#c43-verification) both after deployment and at the start of device testing. The eight hosted Chromium cases cover the two entry paths, both showers, downloads, credits, terrain visibility and the editor. Their report is in `release-evidence/2026-12-19T02-59-54.353Z-hosted-pages-50434876157/`.
 
 Use the [device sheet](device-journeys.md) for coverage and [accessibility checks](accessibility.md#device-follow-up-in-c4) for zoom and keyboard details. Only native browsers already available on the test hardware are in scope for this pass. Keep macOS settings unchanged. Leave unavailable devices and unobserved tasks pending.
@@ -406,7 +411,11 @@ Use the [device sheet](device-journeys.md) for coverage and [accessibility check
 
 Reports are in `release-evidence/2026-12-19T03-40-52.640Z-release-b3e684d5/` and `release-evidence/2026-12-19T04-01-12.405Z-pages-07bb13d5/`. Keep individual device notes private.
 
-**Open coverage.** The [iPhone Safari pass](device-journeys.md#iphone-first-pass) has no reported results. Native Chrome and Firefox, iPad and Android hardware, standard-density display, physical gestures, lock and unlock, and increased system contrast remain pending. The live tester build predates the correction. Record any results against the actual tested build and repeat the affected routes after an approved update. C.4.5 stays open.
+### C.4.5 tester update and deferral
+
+The [December 18 deployment](https://github.com/ChxosCode/Emberwane/actions/runs/50441069611/job/155637998370) published `117b597` as `8681112424`, superseding `8680345164`. It includes the Safari fix. Both entry URLs and all 53 files matched the [locally verified Pages inventory](#c45-local-verification). Nine hosted Chromium checks passed, including the More menu regression. The local deployment record is in `release-evidence/2026-12-19T04-03-56.686Z-hosted-pages-50441069611/`.
+
+The [remaining checks](README.md#deferred-checks) include iPhone Safari, iPad Safari, Android Chrome, native desktop Chrome and Firefox, standard-density display, physical gestures, lock and unlock, and increased system contrast. No iPhone results have been reported. When testing resumes, confirm the deployed revision and repeat the [iPhone first pass](device-journeys.md#iphone-first-pass), including More → Current view, before recording results against that build.
 
 ## C.5 Performance
 

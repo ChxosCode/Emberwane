@@ -76,14 +76,14 @@ These are observations from the [Mac device pass](device-journeys.md#mac-safari-
 
 ## Decision record
 
-VoiceOver was **skipped by decision for C.3.5**. No speech, rotor, screen reader or assistive gesture pass is claimed. The following device checks belong to C.4.
+VoiceOver was **skipped by decision for C.3.5**. No speech, rotor, screen reader or assistive gesture pass is claimed. The [remaining C.4.5 device checks](README.md#deferred-checks) were deferred on December 19, 2026.
 
-Use **Pass**, **Fail**, **Blocked** or **Pending** for each method and journey. An unavailable device or an unperformed check stays open. A pass requires an observed result on the identified build. Retest a corrected journey and its return path. Keep individual notes, recordings and device identifiers out of Git. Record only the environment, affected task, observation, impact, resolution and retest result needed for review.
+Use **Pass**, **Fail**, **Blocked**, **Deferred** or **Pending** for each method and journey. An unavailable device or an unperformed check stays open. A pass requires an observed result on the identified build. Retest a corrected journey and its return path. Keep individual notes, recordings and device identifiers out of Git. Record only the environment, affected task, observation, impact, resolution and retest result needed for review.
 
 | Method                       | Candidate and environment  | Journeys | Result and next action                                                      |
 | ---------------------------- | -------------------------- | -------- | --------------------------------------------------------------------------- |
 | Native page zoom             | Safari 27.2 · macOS 27.2.1 | A–G      | [Exercised at 200%](#native-safari-review). Modal handoff retested locally. |
-| Increased system contrast    | Unchanged by request       | A–G      | Pending                                                                     |
-| Phone with software keyboard | Pending                    | B, C, G  | Pending touch and orientation review                                        |
+| Increased system contrast    | Unchanged by request       | A–G      | Deferred                                                                    |
+| Phone with software keyboard | Untested                   | B, C, G  | Deferred · touch and orientation review                                     |
 
 Require a usable way through every essential task. A trap, lost edit, inaccessible correction or misleading scientific reading blocks sign-off. Record lesser issues and assign follow-up explicitly. Keep this review separate from product usability research and the deployment decision.

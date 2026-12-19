@@ -2,35 +2,35 @@
 
 [Gold C](gold-c.md#c4-responsive-layouts-and-physical-devices) · [Accessibility journeys](accessibility.md#journeys-and-expected-evidence) · [Candidate evidence](verification.md#read-the-evidence)
 
-**C.4.5 in progress · December 18, 2026.** The initial native Safari review used the Mac's screen, window controls, native menus, pointer and keyboard via desktop UI control. Keep [recorded results](#mac-safari-results) separate from the Playwright runs and from hands-on phone checks.
+**Remaining checks deferred · December 19, 2026.** See the [Gold deferral list](README.md#deferred-checks). The initial native Safari review used the Mac's screen, window controls, native menus, pointer and keyboard via desktop UI control. Keep [recorded results](#mac-safari-results) separate from the Playwright runs and from hands-on phone checks.
 
 ## Identify the build
 
-1. Start with the [candidate recorded in Gold C](gold-c.md#c44-browser-and-device-preparation). Copy its full revision, artifact SHA-256 and base path from the matching verification report. Record the run ID. The root and `/Emberwane/` builds have different digests.
+1. Start with the [C.4.5 tester deployment](gold-c.md#c45-tester-update-and-deferral). Copy its full revision, artifact SHA-256 and base path from the matching verification report. Record the run ID. The root and `/Emberwane/` builds have different digests.
 2. On the Mac, [serve the verified root copy](accessibility.md#device-follow-up-in-c4). The loopback address works only there. On another device use a separately approved, reachable build. For [GitHub Pages](verification.md#github-pages-testing), record the workflow run, deployment ID and deployed revision. Match the files to the reviewed **Pages** digest before starting. If the site serves a different build, identify it before testing and report its results separately.
 3. Start each numbered task in a fresh test tab with the default Chicago observation. Keep that tab open throughout the task. Reloading discards the session. Use **Tools** for Flight editors and **More** for additional camera, playback and exit actions on small displays.
 
 ## Coverage
 
-Run the essential tasks first on each available pairing. Record separate results for each browser, input method and display condition. Leave Safari Remote Automation, macOS contrast and keyboard preferences unchanged. In Safari use Option-Tab and Shift-Option-Tab when Tab skips buttons. One Mac can cover the desktop rows.
+When testing resumes, run the essential tasks first on each available pairing. Record separate results for each browser, input method and display condition. Leave Safari Remote Automation, macOS contrast and keyboard preferences unchanged. In Safari use Option-Tab and Shift-Option-Tab when Tab skips buttons. One Mac can cover the desktop rows.
 
-| Hardware                  | Browser     | Additional conditions                                                              | Status                         |
-| ------------------------- | ----------- | ---------------------------------------------------------------------------------- | ------------------------------ |
-| Apple silicon MacBook Air | Safari 27.2 | Built-in Retina, 100% and 200%, wide, narrow, short, tab switch and fullscreen     | [Partial](#mac-safari-results) |
-| Apple silicon MacBook Air | Chrome      | Native desktop, trackpad and keyboard                                              | Pending · browser unavailable  |
-| Desktop                   | Firefox     | Native desktop in narrow and wide windows                                          | Pending · browser unavailable  |
-| iPhone                    | Safari      | Portrait, both landscape directions, cutout and home indicator                     | Pending hands-on testing       |
-| iPad                      | Safari      | Full screen and constrained window, docked software keyboard, rotation mid-edit    | Pending · unavailable          |
-| Android phone             | Chrome      | Portrait and landscape, browser bars, system navigation area and software keyboard | Pending · unavailable          |
+| Hardware                  | Browser     | Additional conditions                                                              | Status                                                                 |
+| ------------------------- | ----------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Apple silicon MacBook Air | Safari 27.2 | Built-in Retina, 100% and 200%, wide, narrow, short, tab switch and fullscreen     | [Mac review recorded](#mac-safari-results) · remaining checks deferred |
+| Apple silicon MacBook Air | Chrome      | Native desktop, trackpad and keyboard                                              | Deferred · browser unavailable                                         |
+| Desktop                   | Firefox     | Native desktop in narrow and wide windows                                          | Deferred · browser unavailable                                         |
+| iPhone                    | Safari      | Portrait, both landscape directions, cutout and home indicator                     | Deferred · untested                                                    |
+| iPad                      | Safari      | Full screen and constrained window, docked software keyboard, rotation mid-edit    | Deferred · unavailable                                                 |
+| Android phone             | Chrome      | Portrait and landscape, browser bars, system navigation area and software keyboard | Deferred · unavailable                                                 |
 
 ## iPhone first pass
 
-Use the [tester site](https://chxoscode.github.io/Emberwane/) in a fresh Safari tab. The initial mobile target is deployment `8680345164`, revision `f371c46`. It predates the local Safari fix. Check the [tracker](README.md) for any newer approved deployment and log the actual version tested. Record the iPhone model and iOS version. The Mac-only address cannot be reached from the phone.
+Use the [tester site](https://chxoscode.github.io/Emberwane/) in a fresh Safari tab. The last verified [deployment](gold-c.md#c45-tester-update-and-deferral) is `8681112424`, revision `117b597`. It includes the Safari dialog fix. Check the [tracker](README.md) for any newer approved deployment and log the actual version tested. Record the iPhone model and iOS version. The Mac-only address cannot be reached from the phone.
 
 1. Watch for the opening crossing. Use the featured replay in task 1 if you missed it. Check that each landscape direction leaves the controls clear of the cutout.
 2. Follow task 3 with the software keyboard visible. Use `6` for Efficiency. For a separate Mass check use `0` if there is no minus key. Confirm **Restore value** works with one tap and stays reachable after a swipe.
 3. Repeat the invalid edit. Switch tabs for ten seconds, then return. If convenient, repeat with a lock and unlock. Record both results separately. Check the paused draft and repeat with playback running as in task 4.
-4. Finish tasks 2 and 5, then the touch and study checks. Note the exact step and orientation of any obstruction, lost selection, unexpected reload or jump in time. Leave unattempted steps pending.
+4. In compact Flight, open **More → Current view**, close it and confirm **Tools** and **Camera** are reachable. Finish tasks 2 and 5, then the touch and study checks. Note the exact step and orientation of any obstruction, lost selection, unexpected reload or jump in time. Leave unattempted steps pending.
 
 ## Essential tasks
 
@@ -71,7 +71,7 @@ Keep individual notes, screenshots and recordings private. Omit names, device id
 | Build       | Date, revision, base path, artifact digest, run and deployment reference if hosted                                       |
 | Environment | Device model, OS and browser versions, input, orientation, display scale, page zoom, contrast, keyboard and browser bars |
 | Check       | Task and step, expected and observed result, impact, reproducibility                                                     |
-| Outcome     | Pending, Pass, Fail or Blocked with reason                                                                               |
+| Outcome     | Deferred, Pending, Pass, Fail or Blocked with reason                                                                     |
 | Follow-up   | Issue, owner, corrective revision, retested build, date and return-path result                                           |
 
-Leave unavailable hardware pending. Record unsupported actions separately and check the available alternative. A lost edit, inaccessible correction, trapped navigation or misleading reading blocks sign-off. Retest the failed step and the route back on the corrected build. Keep [newcomer research](newcomer-study.md) and release approval separate.
+When testing resumes, keep unavailable hardware marked deferred. Record unsupported actions separately and check the available alternative. A lost edit, inaccessible correction, trapped navigation or misleading reading blocks sign-off. Retest the failed step and the route back on the corrected build. Keep [newcomer research](newcomer-study.md) and release approval separate.

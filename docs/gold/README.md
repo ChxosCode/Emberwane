@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 18, 2026.** [C.4.5 physical device checks](gold-c.md#c45-physical-devices) are in progress. The approved [tester deployment](https://chxoscode.github.io/Emberwane/) serves `f371c46` with the same Pages files verified in [C.4.4](gold-c.md#c44-verification). A [Safari dialog fix](gold-c.md#c45-local-verification) passed locally at `1eeb1b8`. It has not been published. [iPhone Safari](device-journeys.md#iphone-first-pass) and the remaining hardware checks are pending. The [C.2 motion gallery](gold-c.md#motion-review) still needs human review. [C.3.5](gold-c.md#c35-verification) passed in the agreed scope with VoiceOver skipped. Gold B stays open with the [newcomer study](gold-b.md#b56-newcomer-study) deferred until five first-time participants are available.
+**Current decision · December 19, 2026.** The newcomer study and remaining C.4.5 device tests are [deferred](#deferred-checks). The [tester site](https://chxoscode.github.io/Emberwane/) serves `117b597`, including the [verified Mac Safari fix](gold-c.md#c45-local-verification). The [C.2 motion gallery](gold-c.md#motion-review) still awaits human review. [C.3.5](gold-c.md#c35-verification) passed in the agreed scope with VoiceOver skipped.
 
 The goal is a first production release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -46,14 +46,23 @@ This table is the current status record. The linked plans contain the detailed a
 | [C.4.2 — Camera and workspace continuity](gold-c.md#c42-camera-and-workspace-continuity)                           | Complete            | [Verified locally](gold-c.md#c42-verification). Both hidden rotation directions, fullscreen and focus checks passed.  |
 | [C.4.3 — Adaptive layouts and keyboard accommodation](gold-c.md#c43-adaptive-layouts-and-keyboard-accommodation)   | Complete            | [Verified locally](gold-c.md#c43-verification). Keyboard and cutout emulation passed. Hardware checks remain open.    |
 | [C.4.4 — Browser and device preparation](gold-c.md#c44-browser-and-device-preparation)                             | Complete            | [Three engines verified](gold-c.md#c44-verification) on both local builds. Native Safari automation is disabled.      |
-| [C.4.5 — Physical devices](gold-c.md#c45-physical-devices)                                                         | In progress         | [Mac results and local fix](gold-c.md#c45-local-verification). Mobile device checks remain pending.                   |
-| [C.5 — Performance](gold-c.md#c5-performance)                                                                      | Proposed            | Discuss performance targets after the device review.                                                                  |
+| [C.4.5 — Physical devices](gold-c.md#c45-physical-devices)                                                         | Deferred            | [Mac results recorded](device-journeys.md#mac-safari-results). Remaining checks deferred.                             |
+| [C.5 — Performance](gold-c.md#c5-performance)                                                                      | Proposed            | Discuss performance targets separately from the deferred device checks.                                               |
 | [Gold D](gold-d.md)                                                                                                | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
 | Initial production release                                                                                         | On hold             | Explicit owner approval of the verified candidate.                                                                    |
 
+### Deferred checks
+
+| Check                                                                   | Where to resume                                                                                                |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [B.5.6 · Newcomer study](newcomer-study.md)                             | Once five first-time participants are available, recheck the study build and prompts before the first session. |
+| [C.4.5 · Remaining physical device checks](device-journeys.md#coverage) | Confirm the current tester deployment, then start with [iPhone Safari](device-journeys.md#iphone-first-pass).  |
+
+Both items remain open for release review. Deferral leaves their acceptance criteria unchanged.
+
 ### Keeping progress current
 
-Update this table and the affected phase checklist together whenever work starts, a decision changes scope, a blocker appears or verification finishes. Use **In progress**, **Blocked**, **Ready for review** and **Complete** as work advances. Record the blocker or next action in the last column. Check an acceptance item only against evidence. If a check regresses, reopen it and record why.
+Update this table and the affected phase checklist together whenever work starts, a decision changes scope, a blocker appears or verification finishes. Use **In progress**, **Blocked**, **Ready for review**, **Deferred** and **Complete** as work advances. Record the blocker or next action in the last column. Check an acceptance item only against evidence. If a check regresses, reopen it and record why.
 
 Add a dated entry below for each material change. Include the phase, decision or outcome, relevant source revision when available, checks run, remaining gaps and next step. Link to durable evidence or give a reproducible command. Keep the historical [review findings](review.md) intact so later work can be compared with the starting point.
 
@@ -137,6 +146,8 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-18 | C.4.4 tester update  | [Deployment `8680345164`](https://github.com/ChxosCode/Emberwane/actions/runs/50434876157) published `f371c46`. Eight hosted Chromium checks passed. All 53 files matched the reviewed Pages inventory.             | Use this build for the mobile device checks.                                                          |
 | 2026-12-18 | C.4.5 started        | Confirmed the retained root and the live Pages build. Use only installed native browsers and preserve system settings.                                                                                              | Record actual Safari results separately from the C.4.4 engine checks.                                 |
 | 2026-12-18 | C.4.5 Mac review     | Safari 27.2 exposed a compact dialog regression. [Fixed and verified locally](gold-c.md#c45-local-verification) in `1eeb1b8` at 100% and 200%. Root and Pages checks passed.                                        | Keep the existing deployment identified separately. Record iPhone results before device sign-off.     |
+| 2026-12-18 | C.4.5 tester update  | [Deployment `8681112424`](https://github.com/ChxosCode/Emberwane/actions/runs/50441069611) published `117b597` with the Safari correction. All 53 files matched and nine hosted Chromium checks passed.             | Record physical results separately from browser automation.                                           |
+| 2026-12-19 | C.4.5 deferred       | Deferred the remaining physical checks, including the untested iPhone Safari pass. The Mac review and local Safari retest stand.                                                                                    | Use the [device sheet](device-journeys.md) for the next hands-on pass.                                |
 
 ## Release scope
 
