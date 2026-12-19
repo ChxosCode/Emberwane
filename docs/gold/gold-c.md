@@ -419,7 +419,7 @@ The [remaining checks](README.md#deferred-checks) include iPhone Safari, iPad Sa
 
 ## C.5 Performance
 
-**C.5.2 complete locally · December 19, 2026.** The [loading study](loading.md) compares startup and guided Flight with the [desktop reference](performance.md). C.5.3 is in progress. C.5.4 and C.5.5 await discussion. The physical device deferral stands.
+**C.5.3 complete locally · December 19, 2026.** The [loading study](loading.md) and [frame pacing report](pacing.md) extend the [desktop reference](performance.md). C.5.4 and C.5.5 await discussion. The physical device deferral stands.
 
 Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 Mbps in [B.5](gold-b.md#b5-engineering-verification), down from 4.49 and 7.21 seconds in the [initial review](review.md#performance-evidence). The [benchmark](../../tools/bench-startup.mjs) observes the Pause button on one cold visit per profile. C.5.1 adds three cold and warm pairs per profile and verifies a changed camera draw. Retain the earlier single-visit metric for continuity.
 
@@ -434,7 +434,7 @@ Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 M
 
 - [x] **C.5.1.** Record startup, interaction, rendering, GPU query, worker, memory and idle evidence for the current production build. The local [benchmark](../../tools/release/performance/run.ts) adds no shipping code. The extended run on `fed33f1` verified all 16 cases and matched the C.4.5 root inventory. The development suite passed 1,227 tests across 174 files, including 11 new measurement cases. The separate packed trajectory benchmark passed three visits per workload.
 - [x] **C.5.2.** The High startup margin at 4 Mbps grew from 83 to 307 ms. Match the selected quality from the first frame. [The two Flight experiments](loading.md#experiments-left-out) did not improve readiness consistently. Retain the original scheduling and memory policy.
-- [ ] **C.5.3.** Profile the recurring task when switching into Mountain Valley and retest ordinary and accelerated frame pacing.
+- [x] **C.5.3.** Reduced horizon processing and retested ordinary and accelerated playback. The [paired study](pacing.md#switching-landscapes) found no browser long tasks during the candidate landscape switches. High panorama decoding remains the longest stage.
 - [ ] **C.5.4.** Trace the return from Recovery to Flight and review graphics retention after Train. Measure sustained numerical use, battery impact and device memory pressure on available hardware.
 - [ ] **C.5.5.** Stress [landscape swaps](../panorama-production.md), [Thermal and erosion](../perseids/numerical-sky.md), seeks and graphics recovery separately from natural playback. Verify the agreed budgets and rerun scientific and visual checks before handoff.
 
@@ -445,3 +445,10 @@ The [loading tool](loading.md#how-to-repeat-the-measurements) separates early fe
 - Both root and Pages development checks passed with 1,235 unit tests in 176 files. The release suite passed 422 development, 45 production and five upgrade browser cases, 23 Python tests, the scientific checks and the comparison of 42 stills, 35 controls and three clips. Packed worker and playback buffers still peaked at 137.35 MiB.
 - The [packaged test](../../e2e-production/boot.spec.ts) verifies that browsing Explore starts no inspection. It holds the peak interval to check that the progress dialog protects the unprepared view. The [guided journey](../../e2e/guided.spec.ts) plays through the next second at both rates, checks steps and replay, and returns to the paused sky.
 - All four local Pages checks and all 24 cross-browser cases passed. Both [verified inventories](loading.md#verification-and-local-evidence) remained intact. All browser suites reported zero direct resize errors. The physical device deferral remains in effect. No GitHub push, tag change or deployment occurred.
+
+### C.5.3 verification
+
+The [frame pacing study](pacing.md) records matched experiments against C.5.2, the fixed UTC comparison, the constrained viewport and reproduction commands. In the paired runs the median longest High valley callback gap fell from 58.7 to 27.8 ms. In the low-radiant Perseids, the 3600× rate improved from 26.6 to 41.8 submissions/s. Ordinary playback resumed at 59.9/s. Physical device and energy measurements remain open.
+
+- The [verified candidate](pacing.md#verification-and-evidence) passed the root and Pages development checks with 1,246 tests in 176 files. The release suite passed 422 development, 45 production and five upgrade browser cases, 23 Python tests, the scientific and runtime checks and all visual comparisons.
+- Four local Pages checks and 24 cross-browser cases on both builds passed. All browser suites reported zero direct resize errors. No push or deployment occurred. The original release deferrals remain in effect.
