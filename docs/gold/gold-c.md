@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.4.4 in local verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.4.4 verified locally · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -356,9 +356,30 @@ Chromium 160 used emulated touch, cutouts and visual viewport changes. The [devi
 
 - [x] Identify both verified builds and bind the local browser check to their exact bytes. Reject mixed revisions, stale files and incomplete reports.
 - [x] Prepare the [physical device sheet](device-journeys.md) with expected results, build identification, private note fields and retest rules.
-- [ ] Verify the [portable journeys](../../e2e-browsers/journeys.spec.ts) against both local builds on Playwright Chromium, Firefox and WebKit. Check browser diagnostics and review screenshots.
+- [x] Verify the [portable journeys](../../e2e-browsers/journeys.spec.ts) against both local builds on Playwright Chromium, Firefox and WebKit. Check browser diagnostics and review screenshots.
 
 These are engineering checks for the candidate. Native Safari, Chrome and Firefox, device-specific input and lifecycle behavior remain open. Keep the Chromium visual references and the full release suite independent. Publishing the tester build requires a separate decision.
+
+### C.4.4 verification
+
+The [cross-browser check](verification.md#cross-browser-preparation) passed on macOS 27.2.1, arm64, Playwright 1.66.0. The local runner `0ff1466` tested the retained C.4.3 root and Pages distributions from `e510c77`. Independent rebuilds matched all 53 files on each path. The existing full release evidence applies to the application. Only verification tooling, tests and documentation changed.
+
+| Playwright engine      | WebGL 2 texture limit | Root | Local Pages |
+| ---------------------- | --------------------: | ---: | ----------: |
+| Chromium 160.0.8195.19 |              8,192 px |  4/4 |         4/4 |
+| Firefox 162.0          |              8,192 px |  4/4 |         4/4 |
+| WebKit 27.2            |             16,384 px |  4/4 |         4/4 |
+
+- All 24 cases completed with no retries, skips, unexpected errors or direct resize events. The checks included 1280 × 800 desktop, 390 × 844 portrait, and 768 × 1024 to 844 × 390 and back. Each engine exercised both showers and landscapes, both simulation workers, the demo return, popup readings, Train, Recovery, invalid input, keyboard restoration and graph zoom.
+- One initial WebKit capture recorded the previous head position as the Thermal chart appeared. Six follow-up probes showed the correct position. The strengthened check waits for two animation frames and samples the actual saved image inside the marker at visible peaks. The occluded case requires the marker to disappear. On the final run 11 of the 12 root and Pages screenshot pairs were byte-identical. The Chromium Geminid pair differed by at most one channel level at 27 pixels. Verify transition timing on hardware. Chromium logged readback stalls and Firefox logged microtask ordering warnings. No corresponding failed action was observed.
+- `npm run check` passed with 1,216 tests in 173 files. The existing production and Pages checks passed 44 and four cases respectively with zero resize events and zero violations in 26 axe scans. No new deployment or GitHub validation ran.
+- **Native Safari remains untested.** Safari 27.2 WebDriver declined the local session because Allow Remote Automation was disabled. The setting was left unchanged. Keep Safari, Chrome, stock Firefox, real touch, native zoom and system contrast on the [physical device sheet](device-journeys.md). Playwright viewport changes cannot certify these.
+
+Local reports are in `release-evidence/2026-12-19T02-25-19.794Z-browsers-abe3421c/`, `release-evidence/2026-12-19T02-21-20.159Z-production-0054a28c/` and `release-evidence/2026-12-19T02-23-28.144Z-pages-ff82fb74/`. To repeat the browser verification against these application bytes, keep both [original evidence directories](#c43-verification) and run the following from the project root.
+
+```sh
+npm run check:browsers -- release-evidence/2026-12-19T01-42-22.406Z-release-14b7be00 release-evidence/2026-12-19T02-06-34.587Z-pages-5018b2d2
+```
 
 ### C.4.5 Physical devices
 
