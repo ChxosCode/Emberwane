@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.4.1 in verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.4.1 verified locally · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -256,7 +256,7 @@ Local reports are in `release-evidence/2026-12-18T23-24-10.156Z-release-ed4d843a
 ## C.4 Responsive layouts and physical devices
 
 - [ ] Check native browser zoom and system contrast using the [device review](accessibility.md#device-follow-up-in-c4). Repeat touch-only input correction in portrait and landscape on a phone with its software keyboard visible.
-- [ ] Investigate the 18 development ResizeObserver notifications and verify the production result independently.
+- [x] Investigate the 18 development ResizeObserver notifications and verify the production result independently. See [C.4.1 verification](#c41-verification).
 
 The [compact Flight tests](../../e2e/scientific-clarity.spec.ts) check that camera controls clear the visibility reading in portrait and short landscape. Repeat those checks on hardware with browser controls visible. Reflow secondary facts before shrinking controls. Keep time, stepping, playback and a labeled way back visible.
 
@@ -278,6 +278,24 @@ The [compact Flight tests](../../e2e/scientific-clarity.spec.ts) check that came
 **Layout.** [Flight](../../src/components/FlightInspector.vue) now gives the timeline its intrinsic height and lets CSS size the editor from the remaining row. The observer still measures the camera preview. The observed Flight drawer no longer takes its height from a measurement of its sibling. The Models panel keeps Thermal settings, the previous result, and Retry or Revert together. If the editor folds or closes, feedback returns to the timeline. Physical and Breakup show ordinary progress locally, with slow and stalled actions still accessible. The existing live announcement remains in one place.
 
 **Checks.** Run both [development](../../e2e/solver-limits.spec.ts) and [production](../../e2e-production/journeys.spec.ts) journeys. Generate a real solver limit with 16 mass bins and recover with eight. Hold and reject a Thermal update, then run a genuine retry. Check the paused clock, focus, hit targets and the editor and meteor positions through the transition. See [diagnostics and evidence](verification.md#resize-diagnostics).
+
+### C.4.1 verification
+
+Local candidate `d065d3b` passed `npm run check:release` and a separate `/Emberwane/` build with `npm run check:pages`. Both returned exit 0. The commits remain local for review. No GitHub check or deployment was requested.
+
+| Check               | Result                                                                                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering         | Lint, formatting, strict typing, licensing, production build and 1,197 Vitest cases across 171 files passed.                                                                           |
+| Browser             | All 393 development, 41 production, five upgrade and four Pages cases passed. All 443 reported zero direct ResizeObserver events. The 26 axe scans reported zero violations.           |
+| Science and visuals | Both showers, 23 Python tests, material comparisons, numerical, fragmentation, perception and runtime checks passed. The 42 reference stills, 35 sky controls and three clips matched. |
+| Root                | 53 files, 8,911,507 bytes, SHA-256 `6f40ad2b13a53d0bcdebb6ade9ef76576d404ba1bec3721e700a912bbf6d9fbc`                                                                                  |
+| Pages               | 53 files, 8,911,827 bytes, SHA-256 `f47cecd5db001c2a3462c6aaa66846c0b2b5cef5a405f7c21ad5784540bbf602`                                                                                  |
+
+The same detector caught four errors on the previous packaged solver journey. With the fix, the 16-bin failure and eight-bin recovery preserved the focused input and 08:01:27.711 UTC. The delayed Thermal check also kept the meteor, editor and playback controls in place while showing the previous solution and recovery actions. On a 390 × 844 screen, the editor stayed at y = 416 px and 374 px tall from the ready state through failure and revert. Previously its top moved to 386 px during calculation and 365 px on failure.
+
+The paired tests exercise CAMO in portrait and the two-zone option in a 568 × 320 side panel. Both check access to Retry and Revert. The [calculation tests](../../e2e/calculation-integrity.spec.ts) also cover folding with a pending change and the single announcement. This evidence comes from Chromium 160 with emulated viewports and touch. It does not cover physical rotation or real software keyboards.
+
+Local evidence is in `release-evidence/2026-12-19T00-21-09.647Z-release-d50dfeb4/` and `release-evidence/2026-12-19T00-44-16.556Z-pages-3ed5d516/`.
 
 ### Remaining C.4 work
 
