@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.4.2 verified locally · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.4.3 in local verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -323,9 +323,17 @@ Local candidate `cf23549` passed `npm run check:release` and a separate `/Emberw
 
 Chromium 160 exercised viewport changes and emulated touch. Native mobile rotation, browser bars, display cutouts and software keyboards still require the later device checks. Local reports are in `release-evidence/2026-12-19T01-00-53.180Z-release-b64b2b38/` and `release-evidence/2026-12-19T01-24-54.082Z-pages-264e5d45/`.
 
+### C.4.3 Adaptive layouts and keyboard accommodation
+
+**Baseline.** On the C.4.2 packaged build, a 768 × 1024 tablet with 600 px visible left the invalid Efficiency field above the keyboard, but **Restore value** began at 615 px and **Play** at 968 px. In an 844 × 390 landscape view with 47 px insets on both sides, the Flight reading began at 12 px and the rightmost peak button ended 12 px from the edge. The header and playback row already cleared both sides.
+
+- **Measure the visible sky.** [Keyboard tracking](../../src/observer/keyboardViewport.ts) distinguishes panned, resized and magnified viewports. Count any overlap with a cutout once. Keep the canvas full size. A pan can move the projected meteor even when the visible area stays the same size.
+- **Preserve the edit.** Keep the same field, draft, observer, cursor and playback state through resizing. The tablet uses its existing drawer and temporarily borrows the chart space. Retain the time, stepping, playback and a labeled exit. Let a short editor heading scroll away before it can cover a correction. Preserve the map panel's own controls when its global toolbar cannot fit.
+- **Fit controls to the actual space.** Keep the Flight reference result clear of the camera actions. Prioritize the current model and its peak when the full list needs more height. All models remain in Tools → Models. Respect both edges in Train, Recovery and Chart readings. Size dialogs, pinned actions and the sky search list to the usable window.
+- **Verify the transitions.** Check [changing insets](../../e2e/safe-area.spec.ts), [drafts and keyboard panning](../../e2e/keyboard-viewport.spec.ts) and [dialog controls](../../e2e/dialog-viewport.spec.ts). Repeat the [Flight cutout](../../e2e-production/safe-area.spec.ts) and [tablet correction](../../e2e-production/keyboard-viewport.spec.ts) on the packaged client. Include the [existing touch corrections](../../e2e/touch-recovery.spec.ts) so moving an editor never consumes the first tap.
+
 ### Remaining C.4 work
 
-- **C.4.3 — Adaptive layouts and keyboards.** Check tablet keyboards, browser controls and cutout insets on both sides of the display.
 - **C.4.4 — Browser and device preparation.** Agree on browser coverage and identify a candidate for device testing. Publishing requires a separate decision.
 - **C.4.5 — Physical devices.** Record the [hardware journeys](accessibility.md#device-follow-up-in-c4), outstanding devices and retest results.
 

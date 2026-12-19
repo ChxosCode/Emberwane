@@ -176,11 +176,11 @@ function clearQuery() {
 <style scoped>
 dialog {
   --control-height: var(--target);
-  --finder-height: min(650px, 92dvh - 2px, var(--available-height, 100dvh) - 16px);
+  --finder-height: min(650px, 92dvh - 2px, var(--dialog-limit) - 2px);
   width: min(486px, 94vw);
   max-height: calc(var(--finder-height) + 2px);
   /* Keep the input stationary as the matching list shrinks. */
-  margin-block: max(6px, calc((var(--available-height, 100dvh) - var(--finder-height)) / 2)) auto;
+  margin-block: calc((var(--available-height) - var(--finder-height) - 2px) / 2) auto;
   pointer-events: auto;
   overflow: hidden;
   text-shadow: none;
@@ -193,6 +193,7 @@ section {
 }
 .search {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
   color: var(--secondary);
@@ -319,12 +320,14 @@ h3,
     line-height: 32px;
     margin-bottom: var(--space-2);
   }
-  input {
-    font-size: 16px;
-  }
   .close {
     top: 6px;
     right: var(--space-2);
+  }
+}
+@media (max-width: 480px), (max-height: 460px), (pointer: coarse) {
+  input {
+    font-size: 16px;
   }
 }
 @media (max-height: 380px) {
@@ -334,5 +337,32 @@ h3,
   #sky-results {
     margin-top: var(--space-2);
   }
+}
+/* In a short visual viewport keep the input, Close and a complete result
+   available together. The dialog retains its name and search instructions. */
+:root[data-short-keyboard] section,
+:root[data-short-keyboard] .empty {
+  padding: var(--space-2);
+}
+:root[data-short-keyboard] .close {
+  top: var(--space-2);
+  right: var(--space-2);
+}
+:root[data-short-keyboard] .search {
+  margin-right: calc(var(--target) + var(--space-1));
+}
+:root[data-short-keyboard] h2,
+:root[data-short-keyboard] #finder-hint {
+  display: none;
+}
+:root[data-short-keyboard] #sky-results {
+  margin-top: var(--space-1);
+}
+:root[data-short-keyboard] .section-title {
+  margin-block: 2px;
+}
+:root[data-short-keyboard] .select-object {
+  min-height: var(--target);
+  padding-block: var(--space-1);
 }
 </style>

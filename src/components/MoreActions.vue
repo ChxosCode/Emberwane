@@ -102,7 +102,6 @@ dialog {
   padding-inline: var(--space-4);
   overflow: auto;
   overscroll-behavior: contain;
-  max-height: 94dvh;
   scroll-padding-top: 64px;
   pointer-events: auto;
 }

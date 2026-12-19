@@ -2,10 +2,14 @@
 .workspace,
 .ui-study {
   --label-background: color-mix(in srgb, var(--panel) 88%, transparent);
+  /* Keep projected positions relative to the whole canvas. Only the
+     instruments and deck contents move clear of a cutout. */
+  --desk-left: max(var(--desk), env(safe-area-inset-left));
+  --desk-right: max(var(--desk), env(safe-area-inset-right));
 }
 .compact-inspector {
   --editor-top: calc(56px + env(safe-area-inset-top));
-  --editor-bottom: calc(var(--deck) + var(--keyboard-inset, 0px));
+  --editor-bottom: calc(var(--deck) + var(--editor-inset, 0px));
   --room: calc(100dvh - var(--editor-top) - var(--editor-bottom));
   --rail-width: clamp(280px, 44vw, 360px);
 }
@@ -16,6 +20,8 @@
   height: clamp(min(200px, var(--room) * 0.66), var(--room) * 0.51, var(--room));
   max-height: var(--room);
   padding: 0 var(--panel-pad) var(--panel-pad);
+  padding-inline: calc(var(--panel-pad) + env(safe-area-inset-left))
+    calc(var(--panel-pad) + env(safe-area-inset-right));
   transform: none;
   border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   z-index: 4;
@@ -27,7 +33,7 @@
 /* Flight's grid already subtracts the timeline. The side rail still
    occupies the full height, beside the timeline when editing. */
 .hud .workspace.compact-inspector:not(.side-editor) .ui-drawer {
-  --editor-bottom: var(--keyboard-inset, 0px);
+  --editor-bottom: var(--editor-inset, 0px);
   --room: calc(100% - var(--editor-top) - var(--editor-bottom));
   position: absolute;
 }
@@ -36,11 +42,11 @@
 }
 .hud .compact-inspector.side-editor .ui-drawer {
   --enter-offset: -4px 0;
-  inset: var(--editor-top) auto var(--keyboard-inset, 0px) 0;
+  inset: var(--editor-top) auto var(--editor-inset, 0px) 0;
   max-height: none;
   height: auto;
   width: calc(var(--rail-width) + env(safe-area-inset-left));
-  padding-left: max(var(--panel-pad), env(safe-area-inset-left));
+  padding-right: var(--panel-pad);
   padding-bottom: max(var(--panel-pad), env(safe-area-inset-bottom));
   border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
 }
@@ -50,7 +56,7 @@
   padding-bottom: 0;
 }
 .hud .compact-inspector.side-editor.editor-folded .ui-drawer {
-  width: min(244px, 47vw);
+  width: calc(min(244px, 47vw) + env(safe-area-inset-left));
 }
 .hud .compact-inspector.editor-folded .ui-drawer > :not(.editor-handle),
 .hud
@@ -146,7 +152,7 @@ button[data-grip-direction='right'] {
   visibility: hidden;
 }
 .hud .compact-inspector .ui-deck {
-  bottom: var(--keyboard-inset, 0px);
+  bottom: var(--editor-inset, 0px);
   padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
   padding-bottom: max(5px, env(safe-area-inset-bottom));
 }
@@ -175,6 +181,10 @@ button[data-grip-direction='right'] {
   flex-wrap: nowrap;
   flex: auto;
 }
+/* When both edges are inset, let the time wrap below the stepping buttons. */
+.hud .compact-inspector.side-editor.editor-open .ui-deck :is(.playback, .transport) {
+  flex-wrap: wrap;
+}
 .hud .compact-inspector .ui-deck :is(.playback, .transport) button {
   padding: var(--space-1) var(--space-2);
   min-height: var(--target);
@@ -193,10 +203,78 @@ button[data-grip-direction='right'] {
   padding-inline: 12px;
 }
 .edit-stamp {
+  display: none;
   color: var(--action);
   font-size: var(--size-note);
   white-space: nowrap;
   margin-left: var(--space-2);
+}
+.editor-open .edit-stamp,
+:root[data-keyboard='inspection'] .edit-stamp {
+  display: inline;
+}
+/* A tablet can keep its desktop layout even when only a few hundred
+   pixels remain above the keyboard. Keep the same drawer and focused
+   field mounted. Borrow the chart space until the keyboard retracts. */
+:root[data-keyboard='inspection'] .hud {
+  --editor-inset: var(--visible-bottom);
+}
+:root[data-keyboard='inspection'] .hud :is(.ui-study, .workspace) {
+  --editor-top: calc(56px + var(--visible-top));
+}
+:root[data-keyboard='inspection'] .hud .ui-deck {
+  bottom: var(--editor-inset);
+  padding-block: var(--space-1);
+}
+:root[data-keyboard='inspection']
+  .hud
+  .ui-deck
+  > :not(.bar, .study-transport, .calculation-panel, .ui-sr-only),
+:root[data-keyboard='inspection'] .hud .ui-deck :is(.jumps, .play-options, .edit-stamp ~ *),
+:root[data-keyboard='inspection'] .hud :is(.upper, .sky > :not(.ui-drawer)) {
+  display: none;
+}
+:root[data-keyboard='inspection'] .hud .ui-deck :is(.bar, .study-transport, .playback, .transport) {
+  margin: 0;
+  padding-block: 0;
+  justify-content: center;
+  border: none;
+}
+:root[data-keyboard='inspection'] .hud .workspace:not(.compact-inspector) .ui-drawer {
+  top: var(--editor-top);
+  max-height: calc(100% - var(--editor-top) - var(--editor-inset) - var(--space-2));
+}
+:root[data-keyboard='inspection'] .hud .ui-study:not(.compact-inspector) .sky {
+  top: var(--editor-top);
+  bottom: calc(var(--deck) + var(--editor-inset) + var(--space-2));
+}
+:root[data-keyboard='inspection'] .hud .ui-study:not(.compact-inspector) .study-panel {
+  max-height: 100%;
+}
+:root[data-keyboard='inspection']
+  .hud
+  :is(.workspace, .ui-study):not(.compact-inspector)
+  .ui-drawer {
+  /* Touch close buttons make the heading taller than the desktop default. */
+  scroll-padding-block: calc(var(--target) + var(--space-5)) var(--space-2);
+}
+:root[data-keyboard='inspection'] .hud .compact-inspector:not(.side-editor) .ui-drawer {
+  min-height: min(186px, var(--room));
+}
+/* On very short screens let the handle scroll away. The workspace exit
+   stays visible above the panel and the input takes priority over status. */
+:root[data-keyboard='inspection'][data-short-keyboard] .hud .ui-drawer {
+  scroll-padding-block: var(--space-1);
+}
+:root[data-keyboard='inspection'][data-short-keyboard]
+  .hud
+  .ui-drawer
+  :is(.editor-handle, .drawer-head, .study-heading, .experiment-status) {
+  position: static;
+}
+:root[data-keyboard='inspection'][data-short-keyboard] .ui-drawer .correction {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
 }
 .hud .compact-inspector.editor-folded:not(.side-editor) :is(.upper, .sky) {
   bottom: calc(var(--deck) + 52px);
@@ -218,6 +296,10 @@ button[data-grip-direction='right'] {
   min-height: 40px;
 }
 @media (pointer: coarse) {
+  .ui-drawer input[type='number'] {
+    font-size: 16px;
+    min-height: 40px;
+  }
   .compact-inspector .ui-drawer :where(button, select, summary) {
     min-height: 36px;
   }
@@ -290,19 +372,8 @@ button[data-grip-direction='right'] {
   gap: var(--space-2);
 }
 @media (max-height: 350px) and (orientation: landscape) {
-  .hud .compact-inspector .models {
-    top: calc(var(--editor-top) - 100dvh + var(--deck));
-    bottom: auto;
-    max-height: calc(100dvh - var(--editor-top) - var(--deck) - 4px);
-    transform: none;
-  }
   .hud .compact-inspector .facts {
     width: min(32vw, 180px);
-  }
-  /* The full list remains in Tools → Models. Leave the active model and
-     its peak visible instead of clipping later rows below the graph. */
-  .hud .side-editor .models .model:not(:has(.choice[aria-pressed='true'])) {
-    display: none;
   }
   .hud .compact-inspector .upper .neighbors {
     bottom: 0;
@@ -310,6 +381,29 @@ button[data-grip-direction='right'] {
   .hud .compact-inspector .upper .sky-actions button {
     min-width: 24px;
     padding: 2px;
+  }
+}
+/* The full list remains in Tools → Models. Below the height needed for
+   three choices or a fourth trial, prioritize the active model and peak. */
+@container flight-models (max-height: 130px) {
+  .hud .side-editor .models .model:not(:has(.choice[aria-pressed='true'])) {
+    display: none;
+  }
+}
+@container flight-models (max-height: 174px) {
+  /* Keep the four names and their peaks when the readings would wrap. */
+  .hud .side-editor .models:has(.trial) {
+    padding-block: 2px;
+  }
+  .hud .side-editor .models .trial {
+    gap: 1px;
+  }
+  .hud .side-editor .models .trial .value {
+    display: none;
+  }
+  .hud .side-editor .models .trial .at {
+    padding: 0;
+    line-height: 1;
   }
 }
 .hud .compact-inspector .peak-guide {
@@ -388,9 +482,6 @@ button[data-grip-direction='right'] {
 @media (max-width: 760px) and (orientation: landscape) {
   .compact-inspector .ui-drawer .ui-segments button {
     hyphens: manual;
-  }
-  .compact-inspector.editor-folded.side-editor .facts {
-    display: none;
   }
   .compact-inspector .view-tools:has(.summary) {
     right: 0;

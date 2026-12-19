@@ -2,6 +2,7 @@
 import { computed, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue'
 import { ChevronRight, Telescope } from '@lucide/vue'
 import { useLandscape } from '../observer/useLandscape'
+import { revealEditor, trackEditorFocus } from '../observer/keyboardViewport'
 import { showerContext, useShower } from '../observer/shower'
 import { exampleObservation } from '../observer/examples'
 import {
@@ -66,6 +67,20 @@ watch([fields, start], ([root, group], _, cleanup) => {
   )
   observer.observe(group)
   cleanup(() => observer.disconnect())
+
+  // A cutout change can move scrolling from the fields to the whole form
+  // without a window or visual viewport resize.
+  cleanup(
+    trackEditorFocus(root, () => {
+      const field = document.activeElement
+      if (
+        field instanceof HTMLInputElement &&
+        root.contains(field) &&
+        document.documentElement.dataset.keyboard
+      )
+        revealEditor(field)
+    }),
+  )
 })
 
 const preview = computed(() => (draft.value ? previewSetup(draft.value) : null))
@@ -423,22 +438,15 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
 <style scoped>
 dialog {
   --dialog-width: 496px;
-  --dialog-height: min(
-    94dvh,
-    var(--available-height, 100dvh) - max(8px, env(safe-area-inset-top)) -
-      max(8px, env(safe-area-inset-bottom))
-  );
-  inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-  inset-block: env(safe-area-inset-top) max(var(--keyboard-inset, 0px), env(safe-area-inset-bottom));
-  width: min(
-    var(--dialog-width),
-    94vw,
-    100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px
-  );
-  height: var(--dialog-height);
-  max-height: none;
+  width: min(var(--dialog-width), 94vw);
+  height: var(--dialog-limit);
   container: settings / size;
   overflow: hidden;
+}
+/* Borrow the vertical margins when one touch field and the pinned
+   confirmation would otherwise compete for the last few pixels. */
+:root[data-short-keyboard] dialog {
+  --dialog-limit: var(--available-height);
 }
 form {
   --inset: var(--space-6);

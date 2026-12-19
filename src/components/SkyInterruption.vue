@@ -201,7 +201,6 @@ dialog.graphics::backdrop {
 }
 dialog {
   width: min(390px, 94vw);
-  max-height: var(--available-height, 94dvh);
   overflow: auto;
   padding: var(--space-5);
   pointer-events: auto;

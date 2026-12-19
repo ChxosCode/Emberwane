@@ -47,8 +47,9 @@ watch(panel, (root, _, onCleanup) => {
       return
     }
     const status = root.querySelector('.experiment-status')
-    const top = handle.getBoundingClientRect().bottom
-    const edge = drawer.getBoundingClientRect().bottom
+    const bounds = drawer.getBoundingClientRect()
+    const top = Math.max(bounds.top, handle.getBoundingClientRect().bottom)
+    const edge = bounds.bottom
     const start = row.getBoundingClientRect().top
     const end = remedy.getBoundingClientRect().bottom
     // Let the status scroll away before sacrificing space for an error.

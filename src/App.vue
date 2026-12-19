@@ -1457,8 +1457,8 @@ header {
   margin-left: auto;
 }
 .inspecting header {
-  left: var(--edge);
-  right: var(--edge);
+  left: max(var(--edge), env(safe-area-inset-left));
+  right: max(var(--edge), env(safe-area-inset-right));
   padding-top: max(10px, env(safe-area-inset-top));
   z-index: 3;
   --icon-size: 36px;

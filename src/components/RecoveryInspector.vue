@@ -517,7 +517,7 @@ watch(
     top: 48px;
   }
   .recovery .sky {
-    top: 58px;
+    top: var(--editor-top);
     bottom: calc(var(--deck) + var(--space-2));
   }
 }
@@ -544,7 +544,7 @@ watch(
 }
 /* The target name and loss also appear in the selected observer's study.
    Keep the launcher and timeline clear when the magnified sky is shallow. */
-@media (max-width: 559px) and (max-height: 360px) {
+@media (max-width: 600px) and (max-height: 360px) {
   .recovery .compact,
   .mark span {
     display: none;

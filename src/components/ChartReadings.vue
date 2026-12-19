@@ -133,14 +133,19 @@ onBeforeUnmount(() => resize.disconnect())
   color: var(--mint);
 }
 .readings-panel {
-  --width: min(322px, 100dvw - 2 * var(--space-3));
+  --safe-left: max(var(--space-3), env(safe-area-inset-left));
+  --safe-right: max(var(--space-3), env(safe-area-inset-right));
+  --safe-top: max(var(--space-3), env(safe-area-inset-top));
+  --safe-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  --width: min(322px, 100dvw - var(--safe-left) - var(--safe-right));
+  --edge-y: clamp(var(--safe-top) + 88px, var(--space), 100dvh - var(--safe-bottom));
   position: fixed;
   margin: 0;
-  inset: auto auto calc(100dvh - clamp(100px, var(--space), 100dvh - var(--space-3)))
-    clamp(var(--space-3), var(--left), 100dvw - var(--width) - var(--space-3));
+  inset: auto auto calc(100dvh - var(--edge-y))
+    clamp(var(--safe-left), var(--left), 100dvw - var(--width) - var(--safe-right));
   background: var(--panel);
   width: var(--width);
-  max-height: clamp(88px, var(--space) - var(--space-3), 100dvh - 2 * var(--space-3));
+  max-height: calc(var(--edge-y) - var(--safe-top));
   overflow: auto;
   scroll-padding-top: calc(var(--target) + var(--space-1));
   overflow-wrap: anywhere;

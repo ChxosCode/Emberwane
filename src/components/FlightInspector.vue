@@ -555,7 +555,7 @@ const rise = computed(() =>
   >
     <div class="upper" :inert="editing">
       <div
-        v-if="!ui.panel || folded"
+        v-if="!ui.panel || (folded && !rail)"
         ref="facts"
         class="facts"
         :class="{ 'landscape-example': comparingLandscapes || fireballGuide }"
@@ -796,14 +796,16 @@ const rise = computed(() =>
           <Layers />Compare
         </button>
       </div>
-      <aside class="models ui-panel" :aria-label="ui.shower.singular + ' entry inspector'">
-        <FlightModels
-          :inspection="ui"
-          :cards="cards"
-          :quantity="quantity"
-          @peak="emit('peak', $event)"
-        />
-      </aside>
+      <div class="model-space">
+        <aside class="models ui-panel" :aria-label="ui.shower.singular + ' entry inspector'">
+          <FlightModels
+            :inspection="ui"
+            :cards="cards"
+            :quantity="quantity"
+            @peak="emit('peak', $event)"
+          />
+        </aside>
+      </div>
       <FlightCalculationStatus
         :inspection="ui"
         :editing="editing"
@@ -864,7 +866,7 @@ const rise = computed(() =>
           <button :aria-label="'Forward ' + stepDuration(step)" @click="seek(ui.utcMs + step)">
             {{ step }} ms<StepForward />
           </button>
-          <strong v-if="editing" class="edit-stamp ui-number"
+          <strong class="edit-stamp ui-number"
             ><span v-if="showingExperiment">Cursor</span>+{{
               ((ui.utcMs - ui.start) / 1000).toFixed(3)
             }}
@@ -1328,7 +1330,8 @@ const rise = computed(() =>
 .upper {
   container: flight-sky / size;
   position: absolute;
-  inset: 60px var(--desk) calc(var(--deck) + 12px);
+  inset: max(60px, 48px + env(safe-area-inset-top)) var(--desk-right) calc(var(--deck) + 12px)
+    var(--desk-left);
 }
 .workspace button svg {
   width: 16px;
@@ -1533,13 +1536,16 @@ dd {
   padding: 0;
   width: 24px;
 }
+.model-space {
+  display: contents;
+}
 .models,
 .drawer {
   pointer-events: auto;
 }
 .models {
   position: absolute;
-  right: var(--desk);
+  right: var(--desk-right);
   bottom: calc(100% + (100dvh - var(--deck) - 20px) / 2);
   transform: translateY(50%);
   width: clamp(260px, 20vw, 288px);
@@ -1565,10 +1571,11 @@ dd {
   z-index: 4;
   grid-row: 1 / 2;
   position: absolute;
-  top: 62px;
-  left: var(--desk);
-  width: min(336px, 100vw - 2 * var(--desk));
-  max-height: calc(100% - 78px);
+  --drawer-top: max(62px, 48px + env(safe-area-inset-top));
+  top: var(--drawer-top);
+  left: var(--desk-left);
+  width: min(336px, 100vw - var(--desk-left) - var(--desk-right));
+  max-height: calc(100% - var(--drawer-top) - 16px);
   scroll-padding-top: calc(var(--control-height) + var(--space-4));
   overflow-y: auto;
   padding: 0 var(--panel-pad) var(--panel-pad);
@@ -1577,7 +1584,7 @@ dd {
 /* Keep camera actions accessible below the drawers which leave them visible. */
 @media (min-width: 761px) {
   .drawer.with-camera {
-    max-height: calc(100% - 78px - var(--control-height));
+    max-height: calc(100% - var(--drawer-top) - 16px - var(--control-height));
   }
 }
 /* Keep model feedback in the editor without covering the focused option.
@@ -1635,7 +1642,8 @@ dd {
   position: relative;
   min-width: 0;
   pointer-events: auto;
-  padding: var(--space-3) var(--desk) max(var(--space-3), env(safe-area-inset-bottom));
+  padding: var(--space-3) var(--desk-right) max(var(--space-3), env(safe-area-inset-bottom))
+    var(--desk-left);
 }
 .zoom-button {
   border-color: var(--line);
@@ -1702,7 +1710,7 @@ dd {
 @media (max-height: 685px) {
   .deck {
     --plot-height: 108px;
-    padding-block: var(--space-2);
+    padding-block: var(--space-2) max(var(--space-2), env(safe-area-inset-bottom));
   }
   .bar {
     padding-top: 6px;
@@ -1971,11 +1979,22 @@ dd {
     top: 41px;
     bottom: calc(var(--deck) + 4px);
   }
+  /* Browser bars and cutouts change the available card space without
+     necessarily changing the layout breakpoint. */
+  .model-space {
+    display: block;
+    position: absolute;
+    inset: auto var(--desk-right) calc(100% + 4px) var(--desk-left);
+    height: calc(100dvh - var(--deck) - var(--editor-top) - 4px);
+    container: flight-models / size;
+    pointer-events: none;
+  }
   .models {
     width: 208px;
     padding: 4px 7px;
-    max-height: calc(100dvh - var(--deck) - 48px);
-    bottom: calc(100% + (100dvh - var(--deck) - 38px) / 2);
+    max-height: 100%;
+    bottom: 50%;
+    right: 0;
   }
   .deck {
     --plot-height: clamp(64px, 19dvh, 94px);
@@ -2127,11 +2146,9 @@ dd {
 }
 @media (orientation: landscape) and (max-height: 415px) and (min-width: 440px) {
   .models {
-    right: 7px;
     width: clamp(166px, 33vw, 208px);
     padding: var(--space-1);
     border-radius: 10px;
-    bottom: calc(100% + (100dvh - var(--deck) - 39px) / 2);
   }
   .facts {
     top: 37%;
@@ -2381,6 +2398,47 @@ dd {
 @media (max-width: 439px) and (max-height: 500px), (max-width: 559px) and (max-height: 350px) {
   .workspace .deck :is(.sheet, .models) {
     display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  /* Two cutouts can leave less space than the nominal screen width.
+     Reserve the right edge for entry navigation in the narrow layout. */
+  @container flight-models (max-width: 536px) {
+    .workspace .deck .models {
+      display: none;
+    }
+  }
+  @container flight-sky (max-height: 141px) {
+    .upper:has(.sky-actions) .facts:has(button) h2 {
+      display: none;
+    }
+  }
+  @container flight-sky (max-height: 110px) {
+    .upper:has(.sky-actions) .facts[data-readout='magnitude'] dl,
+    .upper:has(.sky-actions) .facts:has(button) .visibility {
+      display: none;
+    }
+  }
+  /* Keep the reference result clear of the camera row when browser
+     controls leave only two lines above it. */
+  @container flight-sky (max-height: 96px) and (min-height: 65px) {
+    .upper:has(.sky-actions) .facts:has(button) .shower,
+    .upper:has(.sky-actions) .facts h2 small {
+      display: none;
+    }
+    .upper:has(.sky-actions) .facts:not(:has(button)) {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      width: min(38cqw, 272px);
+    }
+    .upper:has(.sky-actions) .facts :is(h2, .landscape-switch) {
+      margin: 0;
+    }
+    .upper:has(.sky-actions) .facts .visibility {
+      width: 100%;
+    }
   }
 }
 /* Leave space for the camera row when increased text spacing wraps the

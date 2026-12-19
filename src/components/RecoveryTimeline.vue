@@ -257,7 +257,7 @@ function scrub(e: Event) {
         >
           {{ stepLabel(step) }}<StepForward />
         </button>
-        <strong v-if="editing" class="edit-stamp ui-number">{{ ageLabel(age) }}</strong>
+        <strong class="edit-stamp ui-number">{{ ageLabel(age) }}</strong>
         <Teleport to="#more-playback" :disabled="!compact" defer>
           <button
             aria-label="Replay recovery"

@@ -193,7 +193,7 @@ const current = computed(() => {
         >
           {{ step }} s<StepForward />
         </button>
-        <strong v-if="editing" class="edit-stamp ui-number">{{ trainAge(age) }}</strong>
+        <strong class="edit-stamp ui-number">{{ trainAge(age) }}</strong>
         <Teleport to="#more-playback" :disabled="!compact" defer>
           <button
             title="Replay from entry"
@@ -266,7 +266,8 @@ const current = computed(() => {
 .graph {
   position: relative;
   height: clamp(46px, 8vh, 96px);
-  margin: var(--space-2) var(--space-1) 2px;
+  /* The transparent slider extends 7px past either end of the trace. */
+  margin: var(--space-2) 7px 2px;
 }
 .cursor::before {
   box-shadow: 0 0 8px #ffffff66;

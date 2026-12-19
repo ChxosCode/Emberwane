@@ -89,15 +89,19 @@ export function useInspectorLayout(
     const bottom = bounds.bottom - deck.getBoundingClientRect().top
     const edge = panel.value
     const header = page.parentElement?.querySelector('header')?.getBoundingClientRect().bottom ?? 52
+    // A tablet editor keeps its desktop drawer while the keyboard borrows
+    // the graph. Frame the remaining sky beside it, including after a pan.
+    const keyboard = document.documentElement.dataset.keyboard === 'inspection'
+    const beside = compact.value ? rail.value && editing.value : keyboard
     ui.preview = preview(
       bounds.width,
       bounds.height,
       bottom,
-      compact.value
+      compact.value || keyboard
         ? {
             header: Math.ceil(header - bounds.top + 4),
-            leftInset: edge && rail.value && editing.value ? edge.offsetWidth : 0,
-            bottomInset: edge && !rail.value ? bottom + edge.offsetHeight : 0,
+            leftInset: edge && beside ? edge.getBoundingClientRect().right - bounds.left : 0,
+            bottomInset: edge && compact.value && !rail.value ? bottom + edge.offsetHeight : 0,
           }
         : undefined,
     )
@@ -123,6 +127,14 @@ export function useInspectorLayout(
   // Refresh before the next canvas draw. ResizeObserver also catches later
   // changes from wrapping, scrolling controls and the keyboard.
   window.addEventListener('resize', measure)
+  // Panning above the keyboard moves both edges without a size change,
+  // so ResizeObserver alone can't detect it. Read after trackKeyboard.
+  let frame = 0
+  function pan() {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(measure)
+  }
+  window.visualViewport?.addEventListener('scroll', pan)
   watch([compact, short, rail, size, active, deckHeight], measure, { flush: 'post' })
   watch([compact, rail], async () => {
     const focused = document.activeElement
@@ -134,6 +146,8 @@ export function useInspectorLayout(
       focused.scrollIntoView({ block: 'nearest' })
   })
   onBeforeUnmount(() => {
+    cancelAnimationFrame(frame)
+    window.visualViewport?.removeEventListener('scroll', pan)
     window.removeEventListener('resize', measure)
     observer.disconnect()
   })

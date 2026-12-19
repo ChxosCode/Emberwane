@@ -41,9 +41,7 @@ function choose(accept: boolean) {
 </template>
 <style scoped>
 .confirmation {
-  --limit: min(94dvh, var(--available-height, 100dvh));
   width: min(94vw, 390px);
-  max-height: var(--limit);
   padding: 0;
   pointer-events: auto;
   overscroll-behavior: contain;
@@ -53,7 +51,7 @@ function choose(accept: boolean) {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--space-5);
-  max-height: calc(var(--limit) - 2px);
+  max-height: calc(var(--dialog-limit) - 2px);
 }
 /* Autofocusing Cancel must not scroll the warning past its heading. */
 .warning {

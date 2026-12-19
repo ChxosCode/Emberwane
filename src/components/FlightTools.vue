@@ -153,7 +153,15 @@ watch(compact, async (small) => {
 dialog {
   padding: var(--space-5);
   width: min(380px, 94vw);
-  max-height: 94dvh;
+}
+dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#compact-tools {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .list {
   display: grid;

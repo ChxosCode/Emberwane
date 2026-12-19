@@ -151,19 +151,14 @@ defineExpose({ show, close, isOpen: () => opened.value })
 <style scoped>
 dialog {
   --inset: var(--space-2);
-  --top-gap: max(var(--inset), env(safe-area-inset-top));
-  --bottom-gap: max(var(--inset), env(safe-area-inset-bottom));
+  --top-gap: max(var(--inset), var(--visible-top));
+  --bottom-gap: max(var(--inset), var(--visible-bottom));
   --control-height: var(--target);
   --padding: var(--space-3);
   margin: 0;
-  inset: auto max(var(--inset), env(safe-area-inset-right))
-    max(var(--bottom-gap), var(--keyboard-inset, 0px)) auto;
-  width: min(
-    348px,
-    100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 2 * var(--inset)
-  );
-  max-width: none;
-  max-height: calc(var(--available-height, 100dvh) - var(--top-gap) - var(--bottom-gap));
+  inset: auto max(var(--inset), env(safe-area-inset-right)) var(--bottom-gap) auto;
+  width: 348px;
+  max-height: calc(100dvh - var(--top-gap) - var(--bottom-gap));
   overflow: hidden;
   pointer-events: auto;
   text-shadow: none;
@@ -224,18 +219,14 @@ h2 {
 }
 @media (min-width: 761px) and (min-height: 601px) {
   dialog {
-    --top-gap: calc(var(--top) + var(--icon-size) + var(--space-2));
+    --top-gap: max(var(--visible-top), var(--top) + var(--icon-size) + var(--space-2));
     inset: var(--top-gap) max(var(--edge), env(safe-area-inset-right)) auto auto;
   }
 }
 @media (orientation: landscape) and (max-height: 600px) {
   dialog {
     --padding: var(--space-2);
-    width: min(
-      348px,
-      max(300px, 48vw),
-      100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 2 * var(--inset)
-    );
+    width: clamp(300px, 48vw, 348px);
   }
 }
 </style>

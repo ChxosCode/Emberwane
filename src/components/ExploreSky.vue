@@ -285,12 +285,12 @@ watch(
 }
 dialog {
   width: min(450px, 94vw);
-  max-height: 94dvh;
   text-align: left;
 }
 /* The choices scroll independently so the heading and both exits stay in reach. */
 .chooser[open] {
   --inset: var(--space-5);
+  container: chooser / inline-size;
   display: flex;
   flex-direction: column;
   width: min(824px, 94vw);
@@ -382,7 +382,7 @@ dialog {
   text-wrap: pretty;
   color: var(--secondary);
 }
-@media (min-width: 560px) {
+@container chooser (min-width: 524px) {
   .options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

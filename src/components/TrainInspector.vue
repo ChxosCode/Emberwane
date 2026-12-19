@@ -400,7 +400,8 @@ function choose(e: Event) {
 }
 @media (max-width: 580px) {
   .train .sky {
-    inset: 60px var(--space-3) calc(var(--deck) + var(--space-2));
+    top: var(--editor-top);
+    bottom: calc(var(--deck) + var(--space-2));
   }
   .clock {
     display: block;

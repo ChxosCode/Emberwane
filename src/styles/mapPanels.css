@@ -65,11 +65,8 @@
     --map-footer: 116px;
     --map-top: calc(62px + env(safe-area-inset-top));
     --map-height: calc(
-      min(
-          100dvh - var(--map-footer) - env(safe-area-inset-bottom),
-          var(--available-height, 100dvh) - var(--space-2)
-        ) -
-        var(--map-top) - var(--target) - var(--space-2) - 2px
+      100dvh - var(--map-footer) - env(safe-area-inset-bottom) - var(--map-top) - var(--target) -
+        var(--space-2) - 2px
     );
     --map-width: min(
       370px,
@@ -135,5 +132,51 @@
   .map-panel.ui-panel .expand svg:first-child,
   .map-panel.ui-panel .activity-label {
     display: none;
+  }
+}
+
+/* Reserve one playback row and let the map scroll independently. Keep
+   projected markers in full-canvas coordinates as the keyboard pans. */
+:root[data-keyboard='map'] .hud {
+  --panel-start: calc(6px + var(--icon-size) + var(--space-2));
+  --transport-space: 80px;
+}
+:root[data-keyboard='map'] .hud footer {
+  display: flex;
+  justify-content: center;
+  bottom: var(--visible-bottom);
+}
+:root[data-keyboard='map'] .hud :is(.bearing, .fov, .hint) {
+  display: none;
+}
+:root[data-keyboard='map'][data-short-keyboard] .hud {
+  --panel-start: var(--space-1);
+}
+:root[data-keyboard='map'][data-short-keyboard] .hud header {
+  display: none;
+}
+:root[data-keyboard='map'] .hud .map-panel.ui-panel.ui-drawer {
+  top: calc(var(--visible-top) + var(--panel-start));
+  max-height: calc(var(--available-height) - var(--panel-start) - var(--transport-space));
+}
+/* Let the long seed range use the entire panel width during correction. */
+:root[data-keyboard='map'] .map-panel .fields:has(.correction) {
+  flex-wrap: wrap;
+}
+:root[data-keyboard='map'] .map-panel .fields .number-field:has(.correction) {
+  flex-basis: 100%;
+}
+@media (max-width: 760px), (max-height: 600px) {
+  :root[data-keyboard='map'] .hud {
+    --transport-space: 60px;
+  }
+  :root[data-keyboard='map'][data-short-keyboard] .hud .map-panel {
+    --target: 36px;
+  }
+  :root[data-keyboard='map'] .hud .map-panel.ui-panel.ui-drawer {
+    --map-height: calc(
+      var(--available-height) - var(--panel-start) - var(--target) - var(--space-2) - 2px -
+        var(--transport-space)
+    );
   }
 }

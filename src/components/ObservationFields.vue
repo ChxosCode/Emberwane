@@ -3,6 +3,7 @@ import { nextTick, reactive, useId } from 'vue'
 import type { SetupDraft } from '../observer/setupDraft'
 import { quantity, unitName } from '../observer/controlSemantics'
 import { shouldCommitDraft } from '../observer/draftValidation'
+import { revealEditor } from '../observer/keyboardViewport'
 
 const props = defineProps<{ location: SetupDraft['location'] }>()
 const id = useId()
@@ -100,9 +101,7 @@ function edit(event: Event, field: Row) {
   if (!wasInvalid && field.invalid) {
     void nextTick(() => {
       if (document.activeElement !== input) return
-      input.parentElement?.scrollIntoView({ block: 'nearest' })
-      // With a short visual viewport, prioritize the input over its hint.
-      input.scrollIntoView({ block: 'nearest' })
+      revealEditor(input)
     })
   }
 }

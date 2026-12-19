@@ -615,14 +615,15 @@ defineExpose({ show })
 <style scoped>
 dialog {
   width: min(520px, 94vw);
-  max-height: 92dvh;
+  --help-limit: min(92dvh, var(--dialog-limit));
+  max-height: var(--help-limit);
   overflow: hidden;
   color: var(--text);
 }
 section {
   display: flex;
   flex-direction: column;
-  max-height: calc(92dvh - 2px);
+  max-height: calc(var(--help-limit) - 2px);
   padding: var(--space-5);
 }
 .ui-segments {

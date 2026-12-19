@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { quantity, unitName } from '../observer/controlSemantics'
 import { shouldCommitDraft } from '../observer/draftValidation'
+import { revealEditor } from '../observer/keyboardViewport'
 
 const props = defineProps<{
   name: string
@@ -112,10 +113,9 @@ function enter(event: KeyboardEvent) {
 watch(
   invalid,
   (show) => {
-    if (show && field.value?.contains(document.activeElement)) {
-      const row = props.embedded ? field.value.parentElement : field.value
-      row?.scrollIntoView({ block: 'nearest' })
-    }
+    const focus = document.activeElement
+    if (show && focus instanceof HTMLInputElement && field.value?.contains(focus))
+      revealEditor(focus)
   },
   { flush: 'post' },
 )
