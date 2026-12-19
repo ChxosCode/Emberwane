@@ -95,19 +95,24 @@ it('rejects a missing or filtered test file and skipped unit cases', () => {
   expect(() => unitResult(unit, ['a.test.ts'])).toThrow()
 })
 
-it('a diagnostic browser rerun cannot certify a release', () => {
+function passingBrowserReport() {
   const test = {
     expectedStatus: 'passed',
     status: 'expected',
     results: [{ status: 'passed' }],
-    annotations: [],
+    annotations: [{ type: 'resize-events', description: '0' }],
   }
   const report = {
     config: { forbidOnly: true, argv: [] },
-    suites: [{ specs: [{ file: 'a.spec.ts', tests: [test] }] }],
+    suites: [{ specs: [{ file: 'a.spec.ts', line: 12, tests: [test] }] }],
     errors: [],
     stats: { expected: 1, skipped: 0 },
   } as unknown as JSONReport
+  return { test, report }
+}
+
+it('a diagnostic browser rerun cannot certify a release', () => {
+  const { test, report } = passingBrowserReport()
   const read = () => browserResult(report, ['a.spec.ts'], 'integration')
   expect(read().status).toBe('pass')
   test.status = 'skipped'
@@ -118,6 +123,26 @@ it('a diagnostic browser rerun cannot certify a release', () => {
   report.config.argv = []
   report.suites = []
   expect(read).toThrow()
+})
+
+it('gates resize events on direct case evidence, including a failed production case', () => {
+  const { test, report } = passingBrowserReport()
+  const read = () => browserResult(report, ['a.spec.ts'], 'production')
+  expect(read()).toMatchObject({ status: 'pass', data: { resizeEvents: 0 } })
+  test.annotations[0]!.description = '4'
+  test.status = 'unexpected'
+  report.stats.unexpected = 1
+  expect(read()).toMatchObject({
+    status: 'fail',
+    data: { resizeEvents: 4 },
+    detail: expect.stringContaining('a.spec.ts:12 (4)'),
+  })
+})
+
+it('does not certify a passing suite with missing resize diagnostics', () => {
+  const { test, report } = passingBrowserReport()
+  test.annotations = []
+  expect(() => browserResult(report, ['a.spec.ts'], 'pages')).toThrow('Missing resize diagnostics')
 })
 
 it('requires every release stage and verifies the retained inventory itself', async () => {

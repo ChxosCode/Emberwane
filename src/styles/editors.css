@@ -1,5 +1,4 @@
-/* Inspection chrome uses the same measured transport height in all three
-   workspaces. Editors never participate in the transport's intrinsic size. */
+/* Editors never participate in the transport's intrinsic size. */
 .workspace,
 .ui-study {
   --label-background: color-mix(in srgb, var(--panel) 88%, transparent);
@@ -24,6 +23,13 @@
   overflow-wrap: break-word;
   overflow-anchor: none;
   scrollbar-width: thin;
+}
+/* Flight's grid already subtracts the timeline. The side rail still
+   occupies the full height, beside the timeline when editing. */
+.hud .workspace.compact-inspector:not(.side-editor) .ui-drawer {
+  --editor-bottom: var(--keyboard-inset, 0px);
+  --room: calc(100% - var(--editor-top) - var(--editor-bottom));
+  position: absolute;
 }
 .hud .compact-inspector.editor-expanded .ui-drawer {
   height: var(--room);
@@ -147,6 +153,10 @@ button[data-grip-direction='right'] {
 .hud .compact-inspector.side-editor.editor-open .ui-deck {
   left: calc(var(--rail-width) + env(safe-area-inset-left));
   padding-inline: var(--space-1) max(4px, env(safe-area-inset-right));
+}
+.hud .workspace.side-editor.editor-open .ui-deck {
+  left: auto;
+  margin-left: calc(var(--rail-width) + env(safe-area-inset-left));
 }
 .hud .compact-inspector.editor-open .ui-deck {
   padding-top: var(--space-1);

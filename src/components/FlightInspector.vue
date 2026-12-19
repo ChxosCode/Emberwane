@@ -120,6 +120,7 @@ const step = computed({
 })
 const collapsed = ref(false)
 const drawer = useTemplateRef('drawer')
+const feedbackTarget = useTemplateRef('modelFeedback')
 const { compact, short, rail, editing, layout, folded, size, resize, deckHeight } =
   useInspectorLayout(
     ui,
@@ -131,8 +132,10 @@ const { compact, short, rail, editing, layout, folded, size, resize, deckHeight 
       ui.panel = null
     },
   )
+// The active result and its recovery actions can change the usable scroll
+// area even when the outer editor and timeline have not moved.
 watch(
-  deckHeight,
+  [deckHeight, () => ui.trialStatus, () => ui.calculationPhase],
   () => {
     const item = document.activeElement
     if (item instanceof HTMLElement && drawer.value?.contains(item) && item !== drawer.value)
@@ -158,6 +161,9 @@ const experimentSections = [
   ['breakup', 'Breakup'],
 ] as const
 const showingExperiment = computed(() => experimentSections.some(([id]) => ui.panel === id))
+const trialEditor = computed(
+  () => !folded.value && (ui.panel === 'experiment' || ui.panel === 'breakup'),
+)
 const showingAppearance = computed(() => ui.panel === 'appearance' || ui.panel === 'illumination')
 const site = computed(() => props.optics.sky.site)
 const observer = computed(() => flightObserver(site.value))
@@ -801,6 +807,8 @@ const rise = computed(() =>
       <FlightCalculationStatus
         :inspection="ui"
         :editing="editing"
+        :trial-editor="trialEditor"
+        :model-feedback="folded ? null : feedbackTarget"
         :draft="!!(experimentPanel?.hasDraft || breakupPanel?.hasDraft)"
       />
       <FlightPlot
@@ -949,6 +957,16 @@ const rise = computed(() =>
       />
       <div class="drawer-head ui-heading">
         <span id="flight-drawer-title">{{ title }}</span>
+        <!-- The detailed trial status may be below the desktop scrollport.
+             Keep the single live announcement in FlightCalculationStatus. -->
+        <small
+          v-if="
+            trialEditor && ui.calculationModel === 'experiment' && ui.calculationPhase === 'working'
+          "
+          aria-hidden="true"
+          class="trial-progress"
+          >Calculating…</small
+        >
         <div
           class="color-mode ui-segments"
           v-if="ui.panel === 'emission'"
@@ -994,29 +1012,6 @@ const rise = computed(() =>
           {{ label }}
         </button>
       </div>
-      <template v-if="ui.panel === 'info'">
-        <!-- The compact drawer covers the original model controls in the timeline. -->
-        <FlightModels
-          v-if="editing"
-          :inspection="ui"
-          :cards="cards"
-          :quantity="quantity"
-          @peak="emit('peak', $event)"
-          embedded
-        />
-        <p class="model-guide">
-          The sky uses {{ modelLabels[ui.skyModel] }}. Switching models here keeps the cursor time
-          and leaves the observation unchanged. Each emission peak marks maximum emitted power in
-          seconds after entry.
-        </p>
-        <p class="model-guide">
-          Compare overlays available model curves and peak markers. Element and lighting graphs show
-          one solution, so model cards compare emitted power at the cursor.
-        </p>
-        <p v-for="info in descriptions" :key="info.model" class="model-guide">
-          <strong>{{ modelLabels[info.model] }}</strong> · {{ info.description }}
-        </p>
-      </template>
       <template v-if="ui.panel === 'conditions'">
         <p class="model-guide">{{ sourceLabel }} · {{ scopeLabel }} · At cursor</p>
         <dl class="observed-now ui-readings">
@@ -1135,13 +1130,39 @@ const rise = computed(() =>
       </template>
       <FlightDetails
         v-else
+        :class="{ 'model-body': ui.panel === 'info' }"
         :inspection="ui"
         :optics="optics"
         :terrain="terrain"
         :assessment="assessment"
         :visibility="visibility"
         @seek="seek"
-      />
+      >
+        <template v-if="ui.panel === 'info'">
+          <!-- The compact drawer covers the original model controls in the timeline. -->
+          <FlightModels
+            v-if="editing"
+            :inspection="ui"
+            :cards="cards"
+            :quantity="quantity"
+            @peak="emit('peak', $event)"
+            embedded
+          />
+          <p class="model-guide">
+            The sky uses {{ modelLabels[ui.skyModel] }}. Switching models here keeps the cursor time
+            and leaves the observation unchanged. Each emission peak marks maximum emitted power in
+            seconds after entry.
+          </p>
+          <p class="model-guide">
+            Compare overlays available model curves and peak markers. Element and lighting graphs
+            show one solution, so model cards compare emitted power at the cursor.
+          </p>
+          <p v-for="info in descriptions" :key="info.model" class="model-guide">
+            <strong>{{ modelLabels[info.model] }}</strong> · {{ info.description }}
+          </p>
+        </template>
+      </FlightDetails>
+      <div v-if="ui.panel === 'info'" ref="modelFeedback" class="model-calculation"></div>
     </div>
   </div>
 </template>
@@ -1287,6 +1308,11 @@ const rise = computed(() =>
   }
 }
 .workspace {
+  /* The timeline owns its intrinsic height. CSS sizes the editor in
+     the remaining row before ResizeObserver reads either rectangle. */
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   --sub: var(--secondary);
   --thin: var(--line);
   --desk: clamp(18px, 2.4vw, 40px);
@@ -1536,11 +1562,12 @@ dd {
 }
 .drawer {
   z-index: 4;
+  grid-row: 1 / 2;
   position: absolute;
   top: 62px;
   left: var(--desk);
   width: min(336px, 100vw - 2 * var(--desk));
-  max-height: calc(100% - var(--deck) - 78px);
+  max-height: calc(100% - 78px);
   scroll-padding-top: calc(var(--control-height) + var(--space-4));
   overflow-y: auto;
   padding: 0 var(--panel-pad) var(--panel-pad);
@@ -1549,8 +1576,25 @@ dd {
 /* Keep camera actions accessible below the drawers which leave them visible. */
 @media (min-width: 761px) {
   .drawer.with-camera {
-    max-height: calc(100% - var(--deck) - 78px - var(--control-height));
+    max-height: calc(100% - 78px - var(--control-height));
   }
+}
+/* Keep model feedback in the editor without covering the focused option.
+   On very short screens let the entire editor scroll below its handle. */
+@media (min-width: 560px) and (min-height: 300px), (min-height: 550px) {
+  .workspace:not(.editor-folded) .drawer:has(.model-body) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(44px, 1fr) auto;
+  }
+  .model-body {
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scroll-padding-block: var(--space-1);
+  }
+}
+.model-calculation:has(.calculation-panel) {
+  margin-top: var(--space-1);
 }
 .drawer-head {
   position: sticky;
@@ -1563,6 +1607,11 @@ dd {
 }
 .drawer-head .ui-icon {
   color: var(--text);
+}
+.trial-progress {
+  margin-left: auto;
+  color: var(--secondary);
+  font-size: var(--size-note);
 }
 .color-mode button {
   padding: 3px clamp(6px, 1.05vw, 15px);
@@ -1581,8 +1630,9 @@ dd {
 }
 .deck {
   --plot-height: clamp(114px, 20dvh, 215px);
-  position: absolute;
-  inset: auto 0 0;
+  grid-row: 2;
+  position: relative;
+  min-width: 0;
   pointer-events: auto;
   padding: var(--space-3) var(--desk) max(var(--space-3), env(safe-area-inset-bottom));
 }
@@ -2253,7 +2303,7 @@ dd {
     right: 0;
     transform: none;
   }
-  .workspace:has(.calculation-panel) .deck {
+  .workspace .deck:has(.calculation-panel) {
     --plot-height: 56px;
   }
 }

@@ -32,6 +32,20 @@ Standalone commands help investigate a working directory. For a targeted browser
 
 Keep the [manual review record](accessibility.md#decision-record) with the identified build. The development and production suites cover complementary journeys. In the release evidence directory, check `integration.log` for the keyboard, touch and accessibility tree cases and `production.log` for the packaged app. The corresponding Playwright JSON reports include individual steps. Review the [scanner evidence](accessibility.md#scanner-results) in the production and Pages reports. Device checks remain separate. VoiceOver was skipped for C.3.5.
 
+### Resize diagnostics
+
+The [browser fixture](../../tools/release/browser.ts) installs a [window error listener](../../tools/release/resizeDiagnostics.ts) before application code in each scripted document. It records both loop messages without canceling the event. Each test keeps its count across navigation. The development, production, upgrade and Pages summaries use direct events, so a server echo cannot count twice. An event fails the case. Unexpected browser and server errors remain failures independently.
+
+Check the `resize-events` annotation in each suite’s Playwright JSON file. On failure, the **Browser diagnostics** JSON attachment includes the route, elapsed time, viewport, workspace, editor, focus, calculation status and measured heights when available. The stage summary identifies affected test files and lines. A successful case missing its diagnostic count cannot qualify a release. Scripting-disabled cases have no application script to observe.
+
+To repeat the paired calculation checks locally, build the root client and run the following from the project root. Keep the normal ports available. These filtered commands help diagnosis and do not qualify a release.
+
+```sh
+npm run build
+npm run test:e2e -- e2e/solver-limits.spec.ts
+npm run test:e2e -- --config=playwright.production.config.ts e2e-production/journeys.spec.ts -g 'fragmentation limit|real solver limit|Thermal failure and retry'
+```
+
 ## GitHub Pages testing
 
 The [tester site](https://chxoscode.github.io/Emberwane/) uses the case-sensitive project path `/Emberwane/`. Run the following after setup. The environment override applies only to the first command.

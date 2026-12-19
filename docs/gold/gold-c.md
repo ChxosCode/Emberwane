@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**C.3.5 engineering complete · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**C.4.1 in verification · December 18, 2026.** The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -270,6 +270,21 @@ The [compact Flight tests](../../e2e/scientific-clarity.spec.ts) check that came
 
 - [ ] Record device, OS, browser and results. Verify rotation during edits, fullscreen where available, lock, backgrounding and resume.
 - [ ] Confirm no essential content clips, overlaps or becomes unreachable. Report any untested combinations explicitly.
+
+### C.4.1 Layout stability and resize diagnostics
+
+**Baseline.** The C.3.5 development log counted 18 ResizeObserver messages while production logged none. Only Vite reported them in the captured server output. Replaying the same [fragmentation limit](../../e2e/tools.ts) against the retained `025cb83` root build with a direct window error listener recorded four events at 1280 × 800 and four at 390 × 844. The desktop deck grew from 284 to 320 px, shrinking the editor from 438 to 402 px. Reversing the change produced a second event. The same sequence recurred after correction. The clock stayed at 08:01:27.711 UTC. The historical counts are log observations and cannot be compared directly with the new event counts.
+
+**Layout.** [Flight](../../src/components/FlightInspector.vue) now gives the timeline its intrinsic height and lets CSS size the editor from the remaining row. The observer still measures the camera preview. The observed Flight drawer no longer takes its height from a measurement of its sibling. The Models panel keeps Thermal settings, the previous result, and Retry or Revert together. If the editor folds or closes, feedback returns to the timeline. Physical and Breakup show ordinary progress locally, with slow and stalled actions still accessible. The existing live announcement remains in one place.
+
+**Checks.** Run both [development](../../e2e/solver-limits.spec.ts) and [production](../../e2e-production/journeys.spec.ts) journeys. Generate a real solver limit with 16 mass bins and recover with eight. Hold and reject a Thermal update, then run a genuine retry. Check the paused clock, focus, hit targets and the editor and meteor positions through the transition. See [diagnostics and evidence](verification.md#resize-diagnostics).
+
+### Remaining C.4 work
+
+- **C.4.2 — Camera and workspace continuity.** Check hidden-interface rotation, projection changes, fullscreen and focus as commands move between the sky and More.
+- **C.4.3 — Adaptive layouts and keyboards.** Check tablet keyboards, browser controls and cutout insets on both sides of the display.
+- **C.4.4 — Browser and device preparation.** Agree on browser coverage and identify a candidate for device testing. Publishing requires a separate decision.
+- **C.4.5 — Physical devices.** Record the [hardware journeys](accessibility.md#device-follow-up-in-c4), outstanding devices and retest results.
 
 ## C.5 Performance
 

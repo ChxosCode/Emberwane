@@ -41,29 +41,16 @@ function tasks(run: Run) {
         PLAYWRIGHT_LAST_RUN_OUTPUT_FILE: join(dir, suite, 'last-run.json'),
       },
       inspect(text, exit) {
-        const resize =
-          text.match(/ResizeObserver loop completed with undelivered notifications/g)?.length ?? 0
-        if (resize)
-          report.warnings.push(
-            suite + ' logged ' + resize + ' ResizeObserver notifications. Review in Gold C.',
-          )
         if (!existsSync(file))
           return { status: 'incomplete', detail: 'Missing ' + suite + ' test report. See log.' }
+        const outcome = readTests(file, suite)
+        if (outcome.status === 'fail') return outcome
         if (exit !== 0)
           return {
             status: 'fail',
             detail: 'Browser suite failed. See ' + suite + '.json and artifacts.',
           }
-        const outcome = readTests(file, suite)
-        if (
-          /\[Unhandled error\]/.test(
-            text.replaceAll(
-              /\[Unhandled error\] Error: ResizeObserver loop completed with undelivered notifications\./g,
-              '',
-            ),
-          )
-        )
-          throw Error('Unexpected development server error')
+        if (/\[Unhandled error\]/.test(text)) throw Error('Unexpected development server error')
         return outcome
       },
     })

@@ -81,8 +81,9 @@ export function useInspectorLayout(
     { flush: 'post' },
   )
 
-  // Only measured chrome feeds the projection. The editor is sized from the
-  // timeline, never from the resulting sky height.
+  // Read finalized bounds for the projection. Flight's editor shares a grid
+  // with the timeline. Feeding deckHeight back into that observed drawer's
+  // size would create a second layout in the same observer delivery.
   const deckHeight = ref(0)
   function measure() {
     const page = root.value

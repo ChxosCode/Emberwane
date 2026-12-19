@@ -63,6 +63,32 @@ export function browserResult(value: JSONReport, expected: string[], suite: stri
     expected,
     selected.map((s) => s.file),
   )
+  // Count each browser event once from the fixture, never its Vite or
+  // Playwright echoes. Keep the offending cases visible on failed runs.
+  let resizeEvents = 0
+  const affected: string[] = []
+  for (const spec of selected) {
+    for (const test of spec.tests) {
+      const count = test.annotations.find((a) => a.type === 'resize-events')?.description
+      if (count === undefined && test.status !== 'expected') continue
+      if (!count || !/^\d+$/.test(count)) throw Error('Missing resize diagnostics for ' + spec.file)
+      resizeEvents += Number(count)
+      if (Number(count)) affected.push(spec.file + ':' + spec.line + ' (' + count + ')')
+    }
+  }
+  const data = { ...stats, resizeEvents }
+  if (resizeEvents)
+    return {
+      status: 'fail',
+      detail:
+        resizeEvents +
+        ' ResizeObserver events in ' +
+        affected.join(', ') +
+        '. See Browser diagnostics in ' +
+        suite +
+        '.json.',
+      data,
+    }
   if (
     !tests.length ||
     tests.length !== stats.expected + stats.skipped ||
@@ -86,8 +112,11 @@ export function browserResult(value: JSONReport, expected: string[], suite: stri
     )
       throw Error('Skipped, retried or unsuccessful browser case')
   }
-  if (reasons.length) return { status: 'incomplete', detail: reasons.join('. '), data: stats }
-  return pass(tests.length + ' browser cases across ' + expected.length + ' files', stats)
+  if (reasons.length) return { status: 'incomplete', detail: reasons.join('. '), data }
+  return pass(
+    tests.length + ' browser cases across ' + expected.length + ' files · 0 ResizeObserver events',
+    data,
+  )
 }
 
 export function readTests(report: string, suite: string): Outcome {

@@ -1,6 +1,6 @@
 import { checkCredits, checkGuideDownload, type GuideName } from '../tools/release/downloads'
 import { expect, test, type Page } from '../tools/release/browser'
-import { verifyFragmentLimit, waitForSurvey } from '../e2e/tools'
+import { verifyFragmentLimit, verifyThermalLayout, waitForSurvey } from '../e2e/tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const utc = (page: Page) => page.getByLabel('Simulation UTC')
@@ -339,4 +339,18 @@ test.describe('Touch', () => {
     await expect(elapsed).toHaveText('00:00:10')
     await expect(button(page, 'Play')).toBeVisible()
   })
+
+  test('editing a real fragmentation limit preserves focus and the portrait sheet', async ({
+    page,
+  }) => {
+    await verifyFragmentLimit(page)
+  })
+  for (const layout of ['portrait', 'landscape'] as const) {
+    test(
+      'Thermal failure and retry preserve focus and restore the ' + layout + ' layout',
+      async ({ page }) => {
+        await verifyThermalLayout(page, layout)
+      },
+    )
+  }
 })

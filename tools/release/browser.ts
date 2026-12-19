@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test'
+import { listenForResizeErrors, type ResizeDiagnostic } from './resizeDiagnostics'
 
 export { expect, type Page }
 export type { Locator, BrowserContext, Request, Response, Route } from '@playwright/test'
@@ -15,6 +16,13 @@ export const test = base.extend({
     intentional.set(page, faults)
     const errors: string[] = []
     const notes = new Set<string>()
+    // The browser dispatches a Window error, which need not reach pageerror
+    // or the console. Store reports outside the page to survive navigation.
+    const resize: ResizeDiagnostic[] = []
+    await page.exposeFunction('reportResizeError', (issue: ResizeDiagnostic) => {
+      resize.push(issue)
+    })
+    await page.addInitScript(listenForResizeErrors)
     const base = baseURL && new URL(baseURL)
     const note = (kind: string, detail: string) => notes.add(kind + ' ' + detail.slice(0, 500))
     const report = (message: string, url = '') => {
@@ -59,11 +67,13 @@ export const test = base.extend({
       else report(detail, request.url())
     })
     await use(page)
-    if (errors.length || notes.size)
+    info.annotations.push({ type: 'resize-events', description: String(resize.length) })
+    if (errors.length || notes.size || resize.length)
       await info.attach('Browser diagnostics', {
         contentType: 'application/json',
-        body: Buffer.from(JSON.stringify({ errors, notes: [...notes] }, null, 2)),
+        body: Buffer.from(JSON.stringify({ errors, notes: [...notes], resize }, null, 2)),
       })
+    expect(resize, 'Unexpected ResizeObserver events').toEqual([])
     expect(errors, 'Unexpected browser or resource errors').toEqual([])
   },
 })

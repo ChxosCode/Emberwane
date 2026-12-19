@@ -8,24 +8,28 @@ import { thermalLabel, type Numerical } from '../observer/useSolutions'
 const {
   inspection: ui,
   editing,
+  trialEditor,
+  modelFeedback,
   draft,
 } = defineProps<{
   inspection: FlightInspection
   editing: boolean
+  trialEditor: boolean
+  modelFeedback: HTMLElement | null
   draft: boolean
 }>()
 const models: Numerical[] = ['thermal', 'classical', 'experiment']
 const outcomes = computed(() =>
   models.filter((model) => {
+    // Physical and Breakup already report trial progress and errors in
+    // the editor. Keep slow and stalled notices with their recovery actions.
+    const localTrial = model === 'experiment' && trialEditor
     if (
       (model === ui.calculationModel || (model === 'thermal' && ui.canRevertThermal)) &&
       ['working', 'slow', 'stalled'].includes(ui.calculationPhase)
     )
-      return true
-    return (
-      ui.errors[model] &&
-      (model !== 'experiment' || !['experiment', 'breakup'].includes(ui.panel ?? ''))
-    )
+      return !localTrial || ui.calculationPhase !== 'working'
+    return ui.errors[model] && !localTrial
   }),
 )
 const detail = computed(() => {
@@ -119,7 +123,7 @@ async function act(event: MouseEvent, action: () => void) {
   await nextTick()
   if (!focused || document.activeElement !== document.body) return
   const buttons = page?.querySelectorAll<HTMLElement>(
-    editing
+    editing || modelFeedback
       ? '.drawer'
       : '.ui-deck .play:enabled, .sheet .grip, .model .choice:enabled[aria-pressed=true]',
   )
@@ -132,49 +136,51 @@ async function act(event: MouseEvent, action: () => void) {
   <span class="ui-sr-only" aria-live="polite" aria-atomic="true" data-testid="flight-notice">{{
     notice
   }}</span>
-  <section v-if="outcomes.length" class="calculation-panel" aria-label="Flight calculations">
-    <div class="outcome" v-for="model in outcomes" :key="model">
-      <div>
-        <span :class="{ failure: ui.errors[model] }">{{ feedback(model) }}</span>
-        <span v-if="model === 'thermal' && ui.canRevertThermal">{{ detail }}</span>
-      </div>
-      <div
-        class="actions"
-        v-if="
-          ui.errors[model] ||
-          (model === 'thermal' && ui.canRevertThermal) ||
-          ui.calculationPhase === 'stalled'
-        "
-      >
-        <template v-if="ui.errors[model]">
-          <button v-if="model === 'experiment'" @click="ui.panel = 'experiment'">
-            Open experiment
-          </button>
-          <button
-            v-else-if="!ui.atSolverLimit(model)"
-            @click="act($event, () => ui.request(model))"
-          >
-            Retry {{ modelLabels[model] }}
-          </button>
-        </template>
-        <template v-if="ui.calculationPhase === 'stalled' && model === ui.calculationModel">
-          <button @click="act($event, ui.restartCalculation)">Retry calculation</button>
-          <button
-            v-if="model !== 'thermal' || !ui.canRevertThermal"
-            @click="act($event, ui.cancelCalculation)"
-          >
-            Cancel calculation
-          </button>
-        </template>
-        <button
-          v-if="model === 'thermal' && ui.canRevertThermal"
-          @click="act($event, ui.revertThermal)"
+  <Teleport :to="modelFeedback" :disabled="!modelFeedback">
+    <section v-if="outcomes.length" class="calculation-panel" aria-label="Flight calculations">
+      <div class="outcome" v-for="model in outcomes" :key="model">
+        <div>
+          <span :class="{ failure: ui.errors[model] }">{{ feedback(model) }}</span>
+          <span v-if="model === 'thermal' && ui.canRevertThermal">{{ detail }}</span>
+        </div>
+        <div
+          class="actions"
+          v-if="
+            ui.errors[model] ||
+            (model === 'thermal' && ui.canRevertThermal) ||
+            ui.calculationPhase === 'stalled'
+          "
         >
-          Revert settings
-        </button>
+          <template v-if="ui.errors[model]">
+            <button v-if="model === 'experiment'" @click="ui.panel = 'experiment'">
+              Open experiment
+            </button>
+            <button
+              v-else-if="!ui.atSolverLimit(model)"
+              @click="act($event, () => ui.request(model))"
+            >
+              Retry {{ modelLabels[model] }}
+            </button>
+          </template>
+          <template v-if="ui.calculationPhase === 'stalled' && model === ui.calculationModel">
+            <button @click="act($event, ui.restartCalculation)">Retry calculation</button>
+            <button
+              v-if="model !== 'thermal' || !ui.canRevertThermal"
+              @click="act($event, ui.cancelCalculation)"
+            >
+              Cancel calculation
+            </button>
+          </template>
+          <button
+            v-if="model === 'thermal' && ui.canRevertThermal"
+            @click="act($event, ui.revertThermal)"
+          >
+            Revert settings
+          </button>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+  </Teleport>
 </template>
 
 <style scoped>

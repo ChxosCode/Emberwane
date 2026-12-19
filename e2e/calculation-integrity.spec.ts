@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '../tools/release/browser'
-import { openTool } from './tools'
+import { delayOneReply, openTool } from './tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const time = (page: Page) => page.getByRole('slider', { name: 'Flight time' })
@@ -7,32 +7,6 @@ const status = (page: Page) => page.getByRole('region', { name: 'Flight calculat
 const notice = (page: Page) => page.getByTestId('flight-notice')
 async function click(page: Page, ...names: string[]) {
   for (const name of names) await button(page, name).click()
-}
-async function delayOneReply(page: Page, replacement = true) {
-  await page.addInitScript((replacement) => {
-    let waiting = true
-    Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {
-      apply(send, worker: Worker, args) {
-        const job = args[0]
-        if (waiting && job?.model === 'thermal' && job.camo === replacement) {
-          waiting = false
-          window.addEventListener(
-            'reject-thermal',
-            () => {
-              worker.dispatchEvent(
-                new MessageEvent('message', {
-                  data: { serial: job.serial, error: 'Thermal solver interrupted.' },
-                }),
-              )
-            },
-            { once: true },
-          )
-          return
-        }
-        return Reflect.apply(send, worker, args)
-      },
-    })
-  }, replacement)
 }
 async function launch(page: Page) {
   await page.goto('/')
@@ -106,6 +80,15 @@ test('revert on compact screens keeps the same time and ignores the retired work
   // accessible, including while the old result is shown.
   await expect(notice(page)).toBeVisible()
   await expect(notice(page)).toContainText('Last Thermal result')
+  // Feedback must move back to the timeline when its local editor is
+  // folded, without a second announcement or an inaccessible action.
+  const announced = await notice(page).textContent()
+  await click(page, 'Collapse Models')
+  await expect(button(page, 'Revert settings')).toBeInViewport()
+  await expect(status(page)).toHaveCount(1)
+  await click(page, 'Reopen Models')
+  await expect(status(page)).toHaveCount(1)
+  await expect(notice(page)).toHaveText(announced!)
   await expect(
     notice(page).locator('xpath=ancestor::*[@inert or @aria-hidden="true"]'),
   ).toHaveCount(0)
@@ -122,7 +105,7 @@ test('revert on compact screens keeps the same time and ignores the retired work
 test('a missing initial solution reports failure and can be retried from the same meteor', async ({
   page,
 }) => {
-  await delayOneReply(page, false)
+  await delayOneReply(page, 'initial')
   await page.goto('/')
   await click(page, 'Pause', 'Observation settings')
   await page.getByLabel('Start time (UTC)').fill('08:01:26')
@@ -186,6 +169,8 @@ test('a late successful trial stays quiet while a newer mass is incomplete', asy
   await mass.fill('275')
   await mass.press('Enter')
   await expect(notice(page)).toContainText('Experiment calculation in progress')
+  await expect(page.locator('.trial-progress')).toBeInViewport()
+  await expect(status(page)).toHaveCount(0)
   await mass.fill('-1')
   await page.evaluate(() => window.dispatchEvent(new Event('finish-trial')))
   await expect(button(page, 'Experiment')).toHaveAttribute('aria-pressed', 'true')

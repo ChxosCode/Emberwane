@@ -108,6 +108,7 @@ function toggle(option: 'shell' | 'camo') {
 
 <template>
   <div class="readings">
+    <slot />
     <div
       v-if="inspection.panel !== 'info'"
       class="views ui-segments"
