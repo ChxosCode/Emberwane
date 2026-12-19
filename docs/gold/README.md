@@ -155,7 +155,7 @@ Preserve the feature set through [8B.5](../perseids/observing.md). Keep the Gemi
 
 The project remains client-side. Retain Vue, strict TypeScript, Vite, Three.js, WebGL 2, GLSL and the worker boundary. Keep local resources and the current account-free workflow. Use GitHub Pages for public testing. Gold D will evaluate Firebase Hosting and select the production host.
 
-Defer [8C–8E](../milestone-8.md) and [Milestones 9–14](../roadmap.md). Exclude new showers and sporadics, creation tools, new scientific models, environments and atmospheric effects, audio, capture and export, WebGPU migration, accounts, persistent experiments, a backend or a wholesale redesign. Limit structural changes to demonstrated problems. A discovered scientific discrepancy needs its own documented review before changing a reference result.
+Keep [8C–8E](../milestone-8.md) deferred. The [post-Gold roadmap](../roadmap.md#at-a-glance) remains outside this release. Exclude new showers and sporadics, creation tools, new scientific models, environments and atmospheric effects, audio, capture and export, WebGPU migration, accounts, persistent experiments, a backend or a wholesale redesign. Limit structural changes to demonstrated problems. A discovered scientific discrepancy needs its own documented review before changing a reference result.
 
 ## Launch decision
 
@@ -165,4 +165,4 @@ Defer [8C–8E](../milestone-8.md) and [Milestones 9–14](../roadmap.md). Exclu
 - [ ] The owner explicitly approves the identified candidate for public release.
 - [ ] After publication, verify the live opening, both showers, inspection and downloads. Record the outcome or recovery action.
 
-After the initial release, review user feedback and stabilize the published build before deciding whether to resume the product roadmap.
+After the initial release, review user feedback and stabilize the published build before deciding when to begin [Milestone 9 — Scenarios and Aurora](../roadmap.md#9-scenarios-and-aurora).

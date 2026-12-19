@@ -1,69 +1,130 @@
 # Emberwane product roadmap
 
-**Discussion draft · December 19, 2026.** The [Gold MVP release plan](gold/README.md#release-scope) takes precedence. Complete the current feature set for the first production release and review feedback before choosing an expansion. The [meteor catalog](milestone-8.md) remains deferred after 8B.5. Milestones 9–14 and the [four suggested phases](#one-possible-expansion-sequence) are proposals without dates or commitments.
+**Working roadmap · December 19, 2026.** [Gold MVP](gold/README.md#release-scope) is the current release priority. [Milestone 9 — Scenarios and Aurora](#9-scenarios-and-aurora) is the chosen expansion after Gold. Development has yet to begin. Milestones 10–18 are flexible proposals with no delivery dates.
 
 ## Product vision
 
 > The landscape is the stage. The sky is the sandbox.
 
-We envision Emberwane as an immersive, science-inspired celestial sandbox. From one place beneath the sky, you can watch a night unfold, investigate what caught your eye and imagine how the same scene might look under different rules.
+Emberwane is a science-inspired celestial sandbox. From one place beneath the sky, you can watch a night unfold, discover what made a meteor glow and create a sky of your own.
 
-**The night sky is your playground.** An evening can be as simple as watching the stars until a meteor crosses the Milky Way. Someone curious about the streak can replay it, look at its light curve and try a different material. A creator could take that experiment further and give an invented shower its own colors and rhythm.
-
-**Grounded in science, driven by curiosity, designed for fun.** Use real relationships to make discoveries possible. A bright Moon can hide a faint meteor. A valley can hide an entire flight. Give people a way to change one condition, see the difference and find their way back.
+**The night sky is your playground.** Open directly into a living sky. Today a Geminid crosses near the center of the view over Open Prairie within seconds. Someone who hides the controls and spends the evening watching should have a complete experience.
 
 ### Three ways to enjoy one sky
 
-**Easy to enjoy, rewarding to explore, and deep enough to experiment with.** Watching a whole shower without opening an editor should feel complete.
+**Observe, Discover and Create have equal standing.** Each major feature should give people a meaningful way to do all three in its first release. More depth can follow.
 
-- **Observe.** Give the sky room. Keep the camera free to turn, the controls easy to hide and the minutes between events worth watching.
-- **Investigate.** Reveal detail on request. Trace a reading back to catalog data, an estimate, a seeded simulation or a visual choice. Preserve the observation while visiting an example.
-- **Create.** Make experiments reversible. Let someone copy a preset, change a single property or invent impossible conditions. A saved sky should reopen the way its creator intended.
+- **Observe.** Give the sky room. Let the viewer look in any direction and replay a moment worth seeing again.
+- **Discover.** Let curiosity lead from a streak to its light curve, material or visibility. Offer a short explanation first and precise readings on request.
+- **Create.** Let someone change the meteor they just saw, replay the result in the same sky and keep it if they choose. Preserve a way back to the original.
 
-The [flight inspector](inspection.md), [train experiments](trains.md) and [observer recovery studies](recovery.md) already give investigation considerable depth. The proposal to emphasize observation and then creation after release remains open.
+Keep these transitions seamless. The [Flight inspector](inspection.md), [Train experiments](trains.md) and [Recovery studies](recovery.md) already let people investigate a selected event. M9 would bring chosen edits back into ordinary observation.
 
 ### Two equally valid approaches
 
-**Science-inspired observation** starts with a real site, a date, supported positions and documented assumptions. A real date can contain a simulated meteor. A documented eclipse could have approximate color. Explain each claim at the point where it matters.
+**Grounded in science, driven by curiosity, designed for fun.** Science-inspired observation and unrestricted creation can coexist in one scene. A real site and date can contain simulated meteors, an invented aurora and a carefully measured comparison. People can move between those activities without choosing a global mode.
 
-**Unrestricted creation** lets someone place an aurora over a chosen landscape, prolong totality or combine events that could never coincide. Keep the original available, identify what changed, and allow a return to realistic defaults. Protect stability and responsiveness even when physical limits are relaxed.
+**Follow simulated consequences by default.** A change to a physical input should affect the systems that model its consequences. For example, a brighter aurora can make a faint meteor harder to notice even though the meteor emits exactly as much light.
 
-These approaches can coexist in one observation. The [three proposed creator control levels](#10-meteor-shower-creator) describe how a parameter is determined. They need no separate application modes. A custom physical trial can serve either curiosity or artistic intent.
+**Offer explicit appearance overrides.** Someone can change how the scene looks while preserving the underlying measurements. Today, Enhanced already applies a 40× display gain to meteor light. It leaves the simulated population and detection estimates unchanged.
+
+**Explain differences where they matter.** Identify sourced data, modeled estimates, custom inputs and artistic choices beside the affected settings and readings. If an enlarged Moon covers a star only on screen, explain why the model still reports a clear view. Offer a summary of modifications on demand. Keep the sky free of persistent realism labels.
 
 ### Scope test
 
-Does the idea make the sky more rewarding to watch, understand or change from a stationary viewpoint? Favor a coherent, responsive scene, simple first use and optional depth. Give phenomena shared consequences where they matter. A cloud that dims the Moon should also affect the faint stars seen through it.
+Does the idea make the sky more rewarding to watch, understand or change from beneath it? Favor immersion, simple first use, reversible experiments and optional depth. Keep performance, accessibility and [licensing review](../INSTALL-LICENSING.md#attribution-evidence) part of each expansion.
 
-Keep the experience grounded in a view from beneath the sky. Precision research, professional weather or space-weather forecasts, comprehensive orbit simulation, destructive impact modeling, landscape traversal and piloting spacecraft fall outside this direction. The [earlier orbital viewpoint idea](#14-fictional-skies-and-worldbuilding) remains a question for discussion.
+Precision research, professional weather or space-weather forecasts, comprehensive orbit simulation, destructive impact modeling, landscape traversal and piloting spacecraft fall outside this direction. See [worldbuilding](#18-fictional-skies-and-worldbuilding) for how this applies on other worlds.
 
 ## At a glance
 
-| Milestone                                   | Direction                         | What someone could do                                                              |
-| ------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------- |
-| [8C–8E](milestone-8.md)                     | Additional showers · **Deferred** | Observe the Leonids, Alpha Capricornids and Eta Aquariids.                         |
-| [9](#9-natural-observation)                 | Natural observation               | Watch a whole evening unfold, then revisit a meteor that passed behind the camera. |
-| [10](#10-meteor-shower-creator)             | Meteor shower creator             | Duplicate a shower or build one from scratch, save it and share it.                |
-| [11](#11-meteor-artistry)                   | Meteor artistry                   | Shape a meteor in a looping preview and use that design in a population.           |
-| [12](#12-living-environments)               | Living environments               | Watch moonlight move across a landscape as clouds pass overhead.                   |
-| [13](#13-cinematography-and-capture)        | Cinematography and capture        | Turn a simulated night into a photograph, composite or film.                       |
-| [14](#14-fictional-skies-and-worldbuilding) | Fictional skies and worldbuilding | Watch an invented sky or overlapping events from a fixed location.                 |
+The [shared shower architecture](showers.md) and [Perseids](perseids/observing.md) are complete through 8B.5. The [feature backlog](feature-backlog.md) keeps the original proposal numbers for reference. The sequence below replaces the earlier phase alternatives.
 
-The [shared shower architecture](showers.md) and [Perseids](perseids/observing.md) are complete through 8B.5. Catalog expansion can resume independently. The Geminids over Open Prairie remain the opening experience.
+| Milestone                                           | Direction                                  | What someone could do                                                                             |
+| --------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| [8C–8E](milestone-8.md)                             | Additional showers · **Deferred**          | Observe the Leonids, Alpha Capricornids and Eta Aquariids. Catalog work can resume independently. |
+| [9](#9-scenarios-and-aurora)                        | Scenarios and Aurora · **Next after Gold** | Compose a night with an aurora and several authored meteors, then save and share it.              |
+| [10](#10-natural-observation-and-persistent-trains) | Natural Observation and Persistent Trains  | Revisit a missed crossing and watch its train drift as new meteors arrive.                        |
+| [11](#11-meteor-shower-creator)                     | Meteor Shower Creator                      | Create or duplicate a shower and tune its radiant, activity and populations.                      |
+| [12](#12-meteor-artistry-and-storms)                | Meteor Artistry and Storms                 | Reuse designs, shape light curves and combine streams during an exceptional storm.                |
+| [13](#13-event-discovery-and-lunar-eclipses)        | Event Discovery and Lunar Eclipses         | Find a viewing window, follow Earth’s shadow across the Moon and create a variation.              |
+| [14](#14-comets)                                    | Comets                                     | Follow a changing apparition over several nights or invent one.                                   |
+| [15](#15-living-environments)                       | Living Environments                        | Watch clouds change the light reaching the observer and landscape.                                |
+| [16](#16-solar-eclipses-and-transits)               | Solar Eclipses and Transits                | Experience totality or follow a small silhouette across the Sun.                                  |
+| [17](#17-cinematography-and-capture)                | Cinematography and Capture                 | Compose a photograph, composite or film from a saved sky.                                         |
+| [18](#18-fictional-skies-and-worldbuilding)         | Fictional Skies and Worldbuilding          | Watch an invented sky from a fixed point on another world.                                        |
 
-The [feature backlog](feature-backlog.md) records what works today, where each idea belongs and which questions need an answer. The proposal numbers identify ideas for discussion. [Shared interactions](feature-backlog.md#shared-interactions) apply across milestones.
+## 9. Scenarios and Aurora
 
-## 9. Natural observation
+**Planned after Gold.** A scenario is a complete, replayable sky. Its first release should support one generated meteor shower, one auroral system and multiple individually authored meteors. The existing Geminids and Perseids provide the starting showers. Simultaneous independent showers, multiple auroral systems and a general shower editor fall outside M9.
+
+### A night someone could make
+
+Imagine a creator choosing Mountain Valley, starting an auroral preset and watching a Geminid cross a bright curtain. They inspect why the meteor is difficult to see, increase its mass until it becomes a fireball and replay it. They choose **Apply to sky**, add a second fireball and set the opening a few seconds before the pair arrive.
+
+A friend imports the file and watches the two flashes light the valley. They rewind, turn away from the source and see the landscape respond again. Lowering auroral activity makes the meteors easier to distinguish. Their times, trajectories and emitted light remain unchanged. The friend can save a personal variation and revisit the original.
+
+### What a scenario keeps
+
+Save the observation and its opening together. Keep a separate personal workspace so someone can reopen a sky for a friend without losing their own place in an unfinished experiment.
+
+| Part               | Behavior                                                                                                                                                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Observation        | Preserve the configured start, observing site, landscape, conditions, shower, aurora, model choices, seeds, authored events and applied overrides. Keep the camera separate from the simulated observer’s gaze.                    |
+| Opening            | By default, reopen paused at the saved instant with the saved camera direction and zoom. The creator can specify an opening time, direction, zoom, playback speed and whether playback starts automatically.                       |
+| Personal workspace | Keep unfinished experiments, selected objects, editor settings and working positions locally. Resuming work can return to a different moment from the one a viewer sees when opening the finished scenario.                        |
+| Local library      | Organize, save and reopen complete skies in the browser. Individual reusable shower and meteor designs can come later.                                                                                                             |
+| Portable file      | Export the finished scenario for backup or exchange without an account. Keep private working state out of the file. Open imports at the chosen view, allow immediate exploration and editing, and save changes as a separate copy. |
+
+**Preview before sharing.** Show the included coordinates. Let the creator retain the original site or choose a substitute for the shared copy. Preview the resulting sky, including events that become obscured or leave the view. A substituted site can still leave clues about a private location in the placement of authored events.
+
+### Apply to sky
+
+An experiment stays separate from ordinary playback until the creator applies it. Preserve the original event for restoration. The applied meteor keeps its own time, place, trajectory and custom properties when the surrounding shower is regenerated. If the original shower returns, show the edited meteor once in place of its source. A deliberate duplicate is a separate event.
+
+Moving the observer changes the view of an event. A fireball over Chicago stays there when the observer moves to Iceland, even if it falls below the new horizon. Offer an explicit way to relocate or duplicate it.
+
+Each authored event can use either time rule.
+
+| Rule     | Example                              | If the creator moves the scenario start from December to August |
+| -------- | ------------------------------------ | --------------------------------------------------------------- |
+| Absolute | December 14 at 22:15 UTC             | The event stays in December.                                    |
+| Relative | 15 minutes after the scenario starts | The event moves to 15 minutes into the August scenario.         |
+
+Changing the opening, resuming a private edit or rewinding leaves the schedule intact.
+
+**Ordinary playback in M9** should preserve authored trajectories, composition, appearance, fragmentation and flares. Bright authored meteors should illuminate the sky and terrain even outside the camera view. Overlapping flashes should both contribute. The existing [Train study](trains.md) remains available in inspection. Persistent trains during ordinary playback belong to the M10 proposal. Lighting every generated meteor remains a [separate opportunity](feature-backlog.md#315-meteor-and-fireball-illumination).
+
+### Aurora
+
+- **Observe.** Offer presets that produce an evolving display. Use the observer’s site, approximate geomagnetic conditions and adjustable activity to estimate plausible placement. Present a science-inspired scenario without claiming a live forecast.
+- **Discover.** Explain why a display is visible from the site. Compare the same meteor against a faint and a bright band. Local sky brightness should affect stellar contrast and automatic meteor sighting estimates. The direct light from the meteor stays the same. Strong displays should cast a subtle ambient glow on the terrain.
+- **Create.** Allow fictional placement anywhere. Expose location, coverage, altitude, brightness, colors and movement. Let creators refine curtain height, thickness, folds, rays, bands and procedural variation. Distinguish changes to simulated light from purely visual treatments.
+
+### Architecture direction
+
+**Design for incremental expansion.** Use the [current architecture](architecture.md#ownership) and extend shared behavior as each new phenomenon needs it. The following approach is proposed. Detailed implementation design remains open.
+
+- Let the scenario supply the clock, observer location, opening view, event schedule and versioned settings. Let each phenomenon calculate its own behavior, supply readings and expose controls. Reuse the same local library and file exchange for future skies.
+- Keep animation independent of rendering frames and camera direction. Give the aurora its own seed and sample it at simulation time. Direct seeking and replay should recover the same curtain and meteor positions on compatible versions.
+- Share a broad estimate of auroral brightness by direction between the sky and sighting calculations. Render fine folds and rays as visual detail and explain the approximation where it affects readings. Check this against the existing [lighting and timing limits](feature-backlog.md#shared-interactions).
+
+**Proposed replay check.** Save two overlapping fireballs, one absolute and one relative. Reopen the file on a second device, rewind and seek directly to the overlap. Verify the same two events, both flashes and the same auroral pattern. Change the shower seed and restore it. Check for duplicates in both playback and reports. Finally, change only the display tint and verify that the scientific readings stay fixed.
+
+## 10. Natural Observation and Persistent Trains
+
+**Proposed.** Extend the time someone wants to spend in a saved sky. Watch several persistent trains drift, trace each one back to its meteor and try a different wind profile. Rewinding into a train should recover it even when the original flight has already ended.
 
 **Already available.** Hide the interface, turn the camera, rewind, replay a featured meteor or inspect a recent crossing in view. [Explore](../src/observer/examples.ts) supplies curated visits. [Find in sky](sky-navigation.md) finds objects in the current sky. A longer event history and a calendar would extend different parts of this experience.
 
-**Would someone hide the controls and watch for twenty minutes?** Use that question to evaluate the next round of work. The existing guided examples make the first meteor easy to find. The opportunity is to make the minutes between meteors rewarding too.
+**Would someone hide the controls and watch for twenty minutes?** Make the minutes between meteors rewarding too.
 
 - Offer a minimal viewing interface with an optional way to discover recent events, rewind to one and return to the original view.
 - Explore a separately seeded background of sporadic meteors. Preserve the selected shower's event identities when the background is toggled.
 - Refine the existing [stellar scintillation](stellar-rendering.md). Explore subtle atmospheric changes and gradual visual adaptation to darkness alongside the [environment proposals](feature-backlog.md#atmosphere-and-landscape).
 - Smooth transitions between dates and times. Explore how to keep brief meteors visible in a time-lapse while preserving their original timing for inspection. Start with Empirical playback because [Classical and Thermal](numerical-sky.md) currently suspend flight rendering above 1×.
 
-**Natural observation** would preserve modeled rates, faint events and quiet intervals. Let creators vary frequency explicitly through [shower activity](#10-meteor-shower-creator). Keep such edits reproducible and distinguish them from the Natural and Detailed star settings. Today's **Enhanced** control only changes display brightness by 40×. Keep that distinction visible in the controls and scientific readings.
+Preserve modeled rates, faint events and quiet intervals. Let creators vary frequency explicitly through [shower activity](#11-meteor-shower-creator). Distinguish rate changes from Natural and Detailed star settings and from meteor display gain.
 
 ### Proposed guided experiences
 
@@ -78,99 +139,90 @@ The [feature backlog](feature-backlog.md) records what works today, where each i
 
 A useful first trial would extend the two existing guided showers into longer sessions. Check whether a viewer can enjoy an uninterrupted sky, recover a missed crossing and resume watching without losing their place.
 
-## 10. Meteor shower creator
+## 11. Meteor Shower Creator
 
-The [definition format](showers.md) already accepts multiple populations. Today a person can select a public shower and experiment on an individual entry. The creator proposal would let people author an entire shower and watch it across the sky. Preserve the original when someone edits a copy. [Concurrent showers and storms](feature-backlog.md#meteors-and-showers) pose separate questions about rates and overlap.
+**Proposed.** The [definition format](showers.md) already accepts multiple populations. Today a person can select a public shower and experiment on an individual entry. The creator proposal would let people author an entire shower and watch it across the sky. Preserve the original when someone edits a copy. [Concurrent showers and storms](feature-backlog.md#meteors-and-showers) pose separate questions about rates and overlap.
 
-| Phase                       | Proposed scope                                                                                                                                               |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 10A · Create                | Start from scratch or duplicate a preset. Name the shower, describe its parent body, choose a radiant and activity period, then save and reopen it locally.  |
-| 10B · Activity and behavior | Place the radiant directly on the celestial sphere. Edit dispersion, rates, activity curves, velocity distributions, clustering, outbursts, storms and seed. |
-| 10C · Populations           | Blend independently configurable populations with weighted occurrences and distinct physical, chemical and visual properties.                                |
-| 10D · Creative modes        | Make scientific constraints, physical experiments and direct visual overrides easy to distinguish.                                                           |
-| 10E · Library and sharing   | Organize favorites, persist creations in the browser and exchange versioned files that preserve the configuration and seed.                                  |
+| Phase                       | Proposed scope                                                                                                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 11A · Create                | Start from scratch or duplicate a preset. Name the shower, describe its parent body, choose a radiant and activity period, then save and reopen it locally.                          |
+| 11B · Activity and behavior | Place the radiant directly on the celestial sphere. Edit dispersion, rates, activity curves, velocity distributions, clustering, outbursts and seed. Reserve extreme storms for M12. |
+| 11C · Populations           | Blend independently configurable populations with weighted occurrences and distinct physical, chemical and visual properties.                                                        |
+| 11D · Creative controls     | Make scientific constraints, physical experiments and direct visual overrides easy to distinguish.                                                                                   |
+| 11E · Library and sharing   | Extend M9’s library and exchange tools to individual shower designs. Reuse a favorite shower in more than one sky.                                                                   |
 
 For example, a fictional shower might contain 70% fine dust, 20% sodium-rich fragments, 8% dense metallic fragments, 1.8% fireballs and 0.2% exceptional multistage breakups. Those weights describe incoming particles. An observer's visible mix would also depend on brightness, viewing conditions and terrain.
 
-| Mode         | What the creator controls                                                         |
-| ------------ | --------------------------------------------------------------------------------- |
-| Scientific   | Use calibrated distributions and supported models within their documented ranges. |
-| Custom       | Change physical inputs and let the simulation calculate the consequences.         |
-| Unrestricted | Define fictional behavior and override the visual result directly.                |
+| Control level | What the creator controls                                                         |
+| ------------- | --------------------------------------------------------------------------------- |
+| Scientific    | Use calibrated distributions and supported models within their documented ranges. |
+| Custom        | Change physical inputs and let the simulation calculate the consequences.         |
+| Unrestricted  | Define fictional behavior and override the visual result directly.                |
 
-The first complete workflow would be to duplicate the Perseids, add a population, save the shower and reopen it at the same site and UTC. A shared configuration should reproduce the same crossings with the same simulation version. The [scenario proposal](feature-backlog.md#events-and-creative-controls) would reuse this exchange format when a sky contains more than one kind of event.
+The first complete workflow would be to duplicate the Perseids, add a population, save the shower and reopen it at the same site and UTC. A shared configuration should reproduce the same crossings with the same simulation version. A shower design would carry the rules for generating meteors. A [complete scenario](#what-a-scenario-keeps) also carries the site, sky, authored events and opening.
 
-## 11. Meteor artistry
+## 12. Meteor Artistry and Storms
 
-Extend the existing [single-flight experiments](inspection.md) into a continuously looping design preview. Hold its trajectory and seed steady while the creator edits its appearance. Save the design for use in a population from Milestone 10.
+**Proposed.** Extend the existing [single-flight experiments](inspection.md) into a continuously looping design preview. Hold the trajectory and seed steady while editing appearance. Save a design for reuse in a population from [Milestone 11](#11-meteor-shower-creator).
+
+Compare an ordinary shower with an [extreme storm](feature-backlog.md#314-extreme-meteor-storms). Let someone inspect a bright outlier, change how often that population occurs and replay the result. Explore simultaneous showers with independent seeds and radiants. A second generated stream would require combined navigation, reporting and performance checks beyond M9’s individually placed events.
 
 - Extend the [appearance](appearance.md), [composition](composition.md) and [fragmentation](fragmentation.md) tools with controls for the head, elemental emission, ionization, wake, fragment separation, terminal flashes and illumination.
 - Draw curves for luminosity, color, fragmentation intensity, trail opacity, train expansion and flare behavior. Show which curves override a calculated result.
 - Explore Earth grazers, cascading fragmentation, wind-distorted trains, bolides, reentry-like sequences and fictional multicolored meteors.
 
-## 12. Living environments
+## 13. Event Discovery and Lunar Eclipses
 
-Refine [Open Prairie and Mountain Valley](landscapes.md). Keep a clear, still sky available for observation and repeatable comparisons. The [environment backlog](feature-backlog.md#atmosphere-and-landscape) distinguishes extensions to existing optics and lighting from new phenomena. Ambient audio remains deferred.
+**Proposed.** Extend [Find in sky](sky-navigation.md) and Explore with dated [event discovery](feature-backlog.md#319-historical-and-future-event-discovery). A guided Moon–planet approach could test local viewing windows before a full calendar. Show the effect of site, horizon and twilight when recommending a time or place.
 
-- **Atmosphere.** Explore a shared weather layer, localized haze and directional light pollution. Compare the same sky under different cloud cover and illumination.
+Watch Earth’s shadow cross the [mapped lunar surface](moon-and-atmosphere.md#lunar-surface-and-orientation). Explain penumbra, umbra and the changing light on the ground. Allow changes to timing or shadow color while preserving the [documented event](feature-backlog.md#21-lunar-eclipses). A two-site comparison should explain why a viewer might miss part of the eclipse at moonset.
+
+## 14. Comets
+
+**Proposed.** Return to a [comet](feature-backlog.md#23-comets) on successive nights. Show how its position, the Sun and the viewing angle relate to the different shapes of its dust and ion tails. Let creators vary activity, coma size and tail appearance or place a fictional apparition. Distinguish a sourced orbit from uncertain brightness predictions. Exceptional apparitions and fragmentation could extend the same object model.
+
+## 15. Living Environments
+
+**Proposed.** Refine [Open Prairie and Mountain Valley](landscapes.md). Keep a clear, still sky available for observation and repeatable comparisons. The [environment backlog](feature-backlog.md#atmosphere-and-landscape) distinguishes extensions to existing optics and lighting from new phenomena. Ambient audio remains deferred.
+
+- **Atmosphere.** Explore a shared weather layer, localized haze and directional light pollution. Change cloud coverage and wind, then compare how the same aurora, stars and meteor appear through gaps. Explain which changes affect direct light and which brighten the background.
 - **Landscape.** Build on [prairie grass motion](prairie-motion.md) with subtle tree movement, drifting mist, depth between mountain ridges and gradual lighting changes.
-- **Optional sky phenomena.** Evaluate aurora, ice-crystal optics, airglow, noctilucent clouds and crepuscular or anticrepuscular rays individually. Consider [zodiacal light](feature-backlog.md#diffuse-light-and-high-clouds) alongside the other faint backgrounds.
+- **Optional sky phenomena.** Evaluate ice-crystal optics, airglow, noctilucent clouds and crepuscular or anticrepuscular rays individually. Consider [zodiacal light](feature-backlog.md#diffuse-light-and-high-clouds) alongside the other faint backgrounds.
 
-## 13. Cinematography and capture
+## 16. Solar Eclipses and Transits
 
-Use deterministic replay to compose a shot, refine it and capture it again. Let a saved scenario describe the sky independently of its camera path or shutter. A first showcase could combine an entire night of Geminids into a single image with trails radiating from Gemini.
+**Proposed.** Compare [total, annular and partial views](feature-backlog.md#22-solar-eclipses) from different sites. Explain the apparent sizes and overlap of the disks. Let creators change the geometry and see how sunlight, the horizon, visible stars and terrain respond. This builds on event discovery and shared environmental lighting.
+
+Use the same geometry to explore [Mercury and Venus transits](feature-backlog.md#39-planetary-transits). Distinguish true apparent scale from illustrative magnification. A guided transit could show why a point normally hidden near the Sun needs a foreground silhouette during a crossing.
+
+## 17. Cinematography and Capture
+
+**Proposed.** Use deterministic replay to compose a shot, refine it and capture it again. Compare a single exposure with a stack and explain how the shutter changes the recorded trail. Let a saved scenario describe the sky independently of its camera path or shutter. A first showcase could combine an entire night of Geminids into a single image with trails radiating from Gemini.
 
 - **Photography.** Extend [single-flight exposures](exposure.md) to long exposures, simulated ISO and aperture, star trails, meteor composites, stacking and high-resolution stills.
 - **Camera direction.** Save viewpoints, keyframe rotation and zoom, track celestial objects or meteors and compose time-lapses.
 - **Export.** Render without interface elements at a chosen resolution, frame rate and orientation. Explore frame-by-frame image sequences and video export.
 
-## 14. Fictional skies and worldbuilding
+## 18. Fictional Skies and Worldbuilding
 
-Let creators design the world beneath a shower as well as the shower itself. This longer-term direction builds on reusable shower definitions, meteor designs and environmental controls.
+**Proposed.** Let creators design the world beneath a shower as well as the shower itself. Compare two rotations of the same sky and explore how a different day length changes the paths of familiar stars. This longer-term direction builds on reusable shower definitions, meteor designs and environmental controls.
 
 - Configure multiple moons, planetary rings, nearby planets, binary stars, custom star fields, galactic backgrounds, atmospheric colors and rotation periods.
 - Stage planetary debris fields, fictional alignments and ring-plane crossings. Combine the same [event definitions](feature-backlog.md#events-and-creative-controls) used for eclipses, comet fragmentation, meteor storms and other phenomena.
 
-**Open scope question.** The earlier proposal included high-altitude, lunar, planetary and orbital perspectives. A stationary observer on another surface fits the new vision. Set aside the orbital view of a meteor stream unless a future discussion explicitly broadens the viewpoint. Free travel remains outside scope.
+**Viewpoint.** The earlier proposal included high-altitude, lunar, planetary and orbital perspectives. A stationary observer on another surface fits the new vision. Set aside the orbital view of a meteor stream unless a future discussion explicitly broadens the viewpoint. Free travel remains outside scope.
 
 ## Other opportunities
 
-These ideas can be considered independently of milestone order.
+The later order can change with feedback. Comets and capture can advance independently of each other and of weather. Keep the following ideas available without assigning each one a release.
 
-| Area                | Opportunity                                                                                                                                                                      |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mobile observation  | Add optional gyroscopic pointing alongside existing touch controls.                                                                                                              |
-| Observation planner | Use [event discovery](feature-backlog.md#319-historical-and-future-event-discovery) to compare sites, dates and local visibility windows.                                        |
-| Celestial events    | Evaluate [eclipses, transits, occultations, conjunctions, comets, satellites and supernovae](feature-backlog.md#celestial-events) individually. No milestone number is assigned. |
-| Real-time sky       | Start an observation at the current time and the observer's chosen location.                                                                                                     |
-| Observatory journal | Bookmark events and revisit the original sky and inspection settings.                                                                                                            |
-| Performance         | Use the [WebGPU evaluation](webgpu.md) to compare demanding scenes on consumer hardware.                                                                                         |
-| Public release      | See the [Gold MVP plan](gold/README.md) for onboarding, compatibility and Firebase Hosting.                                                                                      |
-| Workspace design    | Make it easier to move between casual viewing, scientific investigation and creation.                                                                                            |
-
-## One possible expansion sequence
-
-The four suggested phases group related experiments across milestones. A phase can move or shrink as we learn what people enjoy. The milestone numbers stay in place.
-
-| Suggested phase                           | Questions and candidate work                                                                                                                           | A useful first comparison                                                                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1 · Celestial and atmospheric foundations | Review shared geometry and visibility. Explore lunar eclipses, layered clouds, transparency and advanced artificial light.                             | At the same lunar event, compare a clear view, a view through cloud and a Moon below the horizon.                                          |
-| 2 · Major celestial phenomena             | Explore solar eclipses, aurora and comets. Extend shared environmental illumination as each source needs it.                                           | Compare an observer in totality with one seeing a partial eclipse. Check the sky, terrain and visible stars together.                      |
-| 3 · Atmospheric and astronomical detail   | Evaluate halos, sun and moon dogs, pillars, circumzenithal arcs, airglow, zodiacal light, noctilucent clouds, transits, occultations and conjunctions. | Try a Moon–planet pairing using existing positions. Explain the difference between apparent closeness, overlap and visibility from a site. |
-| 4 · Expanded celestial sandbox            | Consider satellites, supernovae, extreme comets and storms, custom events and broader sandbox controls.                                                | Reopen a multi-event scenario. Change one phenomenon and check that unrelated events retain their identity.                                |
-
-**Throughout.** Develop event presets, discovery and [shared interactions](feature-backlog.md#shared-interactions) alongside the first phenomenon that needs them. Carry meteor and landscape refinements, accessible controls and descriptions, performance measurement, and data and asset review through each proposal. Keep long exposures and animation export with Milestone 13.
-
-## Choosing the next milestone
-
-Three directions could reasonably come first after the hosted release. These are qualitative planning estimates.
-
-| Direction               | Primary audience          | Visual impact | Creative freedom | Complexity    | Reuse of existing work |
-| ----------------------- | ------------------------- | ------------- | ---------------- | ------------- | ---------------------- |
-| A · Natural observation | Stargazers                | High          | Moderate         | Moderate      | Very high              |
-| B · Shower creator      | Creators                  | High          | Very high        | High          | High                   |
-| C · Astrophotography    | Photographers and artists | Very high     | High             | Moderate–high | Very high              |
-
-**After release, consider natural observation first, then the shower creator.** Natural observation can improve both existing showers immediately. The creator would then let people watch their own showers under the same conditions. Astrophotography could move forward sooner if producing shareable images becomes the priority.
-
-**A smaller way to explore the new direction.** For discovery, try a guided [Moon–planet approach](feature-backlog.md#311-conjunctions-and-alignments) before considering a full calendar. For shared lighting, try a [lunar eclipse](feature-backlog.md#21-lunar-eclipses) before attempting solar totality. Either could be evaluated as part of natural observation without waiting for a weather system.
+| Area                | Opportunity                                                                                                                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mobile observation  | Add optional gyroscopic pointing alongside existing touch controls.                                                                                                                                        |
+| Observation planner | Explore a site comparison as an extension of [M13](#13-event-discovery-and-lunar-eclipses).                                                                                                                |
+| Celestial events    | Keep [satellites](feature-backlog.md#28-artificial-satellites), [supernovae](feature-backlog.md#312-supernovae) and detailed [occultations](feature-backlog.md#310-celestial-occultations) in the backlog. |
+| Real-time sky       | Start an observation at the current time and the observer's chosen location.                                                                                                                               |
+| Observatory journal | Bookmark events and revisit the original sky and inspection settings.                                                                                                                                      |
+| Performance         | Use the [WebGPU evaluation](webgpu.md) to compare demanding scenes on consumer hardware.                                                                                                                   |
+| Public release      | See the [Gold MVP plan](gold/README.md) for onboarding, compatibility and the production hosting decision.                                                                                                 |
+| Workspace design    | Check that keyboard, touch and nonvisual access remain usable as each new tool joins the shared sky.                                                                                                       |
