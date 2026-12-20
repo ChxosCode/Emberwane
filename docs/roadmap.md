@@ -1,6 +1,6 @@
 # Emberwane product roadmap
 
-**Working roadmap · December 19, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](milestone-9.md) is in planning on a separate feature branch. Milestones 10–18 are flexible proposals with no delivery dates.
+**Working roadmap · December 19, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](milestone-9.md) is in progress on a separate feature branch. Milestones 10–18 are flexible proposals with no delivery dates.
 
 ## Product vision
 
@@ -40,23 +40,23 @@ Precision research, professional weather or space-weather forecasts, comprehensi
 
 The [shared shower architecture](showers.md) and [Perseids](perseids/observing.md) are complete through 8B.5. The [feature backlog](feature-backlog.md) keeps the original proposal numbers for reference. The sequence below replaces the earlier phase alternatives.
 
-| Milestone                                           | Direction                                  | What someone could do                                                                             |
-| --------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| [8C–8E](milestone-8.md)                             | Additional showers · **Deferred**          | Observe the Leonids, Alpha Capricornids and Eta Aquariids. Catalog work can resume independently. |
-| [9](#9-scenarios-and-aurora)                        | Scenarios and Aurora · **9A design draft** | Compose a night with an aurora and several authored meteors, then save and share it.              |
-| [10](#10-natural-observation-and-persistent-trains) | Natural Observation and Persistent Trains  | Revisit a missed crossing and watch its train drift as new meteors arrive.                        |
-| [11](#11-meteor-shower-creator)                     | Meteor Shower Creator                      | Create or duplicate a shower and tune its radiant, activity and populations.                      |
-| [12](#12-meteor-artistry-and-storms)                | Meteor Artistry and Storms                 | Reuse designs, shape light curves and combine streams during an exceptional storm.                |
-| [13](#13-event-discovery-and-lunar-eclipses)        | Event Discovery and Lunar Eclipses         | Find a viewing window, follow Earth’s shadow across the Moon and create a variation.              |
-| [14](#14-comets)                                    | Comets                                     | Follow a changing apparition over several nights or invent one.                                   |
-| [15](#15-living-environments)                       | Living Environments                        | Watch clouds change the light reaching the observer and landscape.                                |
-| [16](#16-solar-eclipses-and-transits)               | Solar Eclipses and Transits                | Experience totality or follow a small silhouette across the Sun.                                  |
-| [17](#17-cinematography-and-capture)                | Cinematography and Capture                 | Compose a photograph, composite or film from a saved sky.                                         |
-| [18](#18-fictional-skies-and-worldbuilding)         | Fictional Skies and Worldbuilding          | Watch an invented sky from a fixed point on another world.                                        |
+| Milestone                                           | Direction                                 | What someone could do                                                                             |
+| --------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [8C–8E](milestone-8.md)                             | Additional showers · **Deferred**         | Observe the Leonids, Alpha Capricornids and Eta Aquariids. Catalog work can resume independently. |
+| [9](#9-scenarios-and-aurora)                        | Scenarios and Aurora · **9A.1 completed** | Compose a night with an aurora and several authored meteors, then save and share it.              |
+| [10](#10-natural-observation-and-persistent-trains) | Natural Observation and Persistent Trains | Revisit a missed crossing and watch its train drift as new meteors arrive.                        |
+| [11](#11-meteor-shower-creator)                     | Meteor Shower Creator                     | Create or duplicate a shower and tune its radiant, activity and populations.                      |
+| [12](#12-meteor-artistry-and-storms)                | Meteor Artistry and Storms                | Reuse designs, shape light curves and combine streams during an exceptional storm.                |
+| [13](#13-event-discovery-and-lunar-eclipses)        | Event Discovery and Lunar Eclipses        | Find a viewing window, follow Earth’s shadow across the Moon and create a variation.              |
+| [14](#14-comets)                                    | Comets                                    | Follow a changing apparition over several nights or invent one.                                   |
+| [15](#15-living-environments)                       | Living Environments                       | Watch clouds change the light reaching the observer and landscape.                                |
+| [16](#16-solar-eclipses-and-transits)               | Solar Eclipses and Transits               | Experience totality or follow a small silhouette across the Sun.                                  |
+| [17](#17-cinematography-and-capture)                | Cinematography and Capture                | Compose a photograph, composite or film from a saved sky.                                         |
+| [18](#18-fictional-skies-and-worldbuilding)         | Fictional Skies and Worldbuilding         | Watch an invented sky from a fixed point on another world.                                        |
 
 ## 9. Scenarios and Aurora
 
-**Planned.** See the [9A–9I tracker](milestone-9.md#progress) and the [9A architecture discussion](scenario-architecture.md).
+**9A in progress.** See the [9A–9I tracker](milestone-9.md#progress), [9A architecture](scenario-architecture.md) and [state inventory](scenario-state.md). Capture and playback of saved scenarios remain planned.
 
 A scenario is a complete, replayable sky. Its first release should support one generated meteor shower, one auroral system and multiple individually authored meteors. The existing Geminids and Perseids provide the starting showers. Simultaneous independent showers, multiple auroral systems and a general shower editor fall outside M9.
 

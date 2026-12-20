@@ -8,6 +8,7 @@ import { createFlightQuery } from '../simulation/flights/region'
 import { flightObserver } from '../simulation/flights/observer'
 import { maskFixture } from '../landscapes/maskFixture'
 import { obstructionFor } from '../landscapes/obstruction'
+import type { createSkyBuffer } from './skyBuffer'
 import type { Calculation, CalculationResult } from './useSolutions'
 import {
   exampleEntry,
@@ -25,6 +26,7 @@ import { geminidShower, perseidShower } from '../simulation/showers'
 const mount = vi.hoisted(() => vi.fn<(setup: () => Promise<void>) => void>())
 const unmount = vi.hoisted(() => vi.fn<(cleanup: () => void) => void>())
 const setView = vi.hoisted(() => vi.fn())
+const readSky = vi.hoisted(() => vi.fn<ReturnType<typeof createSkyBuffer>['read']>(() => []))
 vi.mock('vue', async (original) => ({
   ...(await original<typeof import('vue')>()),
   onMounted: mount,
@@ -54,7 +56,7 @@ vi.mock('./terrain', () => ({
   terrainBlocks: () => false,
 }))
 vi.mock('./skyBuffer', () => ({
-  createSkyBuffer: () => ({ reset() {}, cancel() {}, read: () => [] }),
+  createSkyBuffer: () => ({ reset() {}, cancel() {}, read: readSky }),
 }))
 
 const jobs: { job: Calculation; reply: (fail?: boolean) => void }[] = []
@@ -103,6 +105,7 @@ afterEach(() => {
   mount.mockClear()
   unmount.mockClear()
   setView.mockClear()
+  readSky.mockClear()
   jobs.length = 0
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -167,6 +170,46 @@ it.each(['flight', 'guide'] as const)(
     expect(app.snapshot.value!.utcMs).toBe(presented)
     expect(app.playing.value).toBe(true)
     expect(app.rate.value).toBe(3600)
+  },
+)
+
+it.each([
+  { layer: 'temporarily suspended', flights: true },
+  { layer: 'explicitly disabled', flights: false },
+])(
+  'preserves $layer Classical flights across a guided visit and a pause at 60×',
+  async ({ flights }) => {
+    const app = await start()
+    const settings = { ...app.observationSetup(), model: 'classical' as const, flights }
+    app.openMap(settings)
+    app.rate.value = 60
+    await nextTick()
+    vi.advanceTimersByTime(100)
+    draw()
+    const utcMs = settings.observation.epochUtcMs + 6000
+    expect(app.snapshot.value?.utcMs).toBe(utcMs)
+    expect(app.navigating.value).toBe(flights)
+    expect(readSky).not.toHaveBeenCalled()
+
+    app.launchExample('watchPerseids')
+    await settle()
+    expect(app.observationSetup().shower.id).toBe('PER')
+    app.leaveExample()
+    await settle()
+    expect(app.observationSetup()).toEqual(settings)
+    expect(app.snapshot.value?.utcMs).toBe(utcMs)
+    expect(app.playing.value).toBe(true)
+    expect(app.rate.value).toBe(60)
+    expect(app.navigating.value).toBe(flights)
+    expect(readSky).not.toHaveBeenCalled()
+
+    // Pausing restores numerical coverage only when the layer was requested.
+    app.playing.value = false
+    await settle()
+    expect(app.navigating.value).toBe(false)
+    expect(app.inspection.flightsEnabled).toBe(flights)
+    if (flights) expect(readSky).toHaveBeenCalledWith(utcMs, settings.minimumMg, false)
+    else expect(readSky).not.toHaveBeenCalled()
   },
 )
 
@@ -403,6 +446,10 @@ it.each([
     app.skip(180)
     const parked = app.entryWindow.value!.utcMs
     const setup = app.observationSetup()
+    // The viewer turned to 123°. This must not steer the modeled observer.
+    expect(setup.conditions.azimuthDeg).toBe(guide.observerAzimuthDeg)
+    expect(setup.conditions.observerSeed).toBe(8)
+    expect(setup.seed).toBe(guide.seed)
     expect(exampleEntry(app.entryWindow.value!.timeline, id)).toBeUndefined()
     expect(app.inspectFeatured(target)).toBe(true)
     expect(app.featured.value).toBeNull()

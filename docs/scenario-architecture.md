@@ -2,7 +2,7 @@
 
 [Milestone 9 tracker](milestone-9.md#progress) · [Scenario decisions](roadmap.md#what-a-scenario-keeps) · [Current architecture](architecture.md#ownership)
 
-**Discussion draft · December 19, 2026.** The M9 product goals are agreed. The design choices and implementation steps below are recommendations for 9A. No scenario API, file format or storage mechanism has been implemented.
+**9A.1 complete · December 19, 2026.** The [state inventory and behavioral contracts](scenario-state.md) describe the current simulator and establish [reference cases](scenario-state.md#reference-observations). The remaining steps describe planned behavior. No scenario API, file format or storage mechanism has been implemented.
 
 ## First proof
 
@@ -14,10 +14,10 @@ This exercise should work through the existing observer before adding a library,
 
 Keep a small, explicit TypeScript representation of the values needed to reconstruct the sky. A portable scenario contains the definition and its opening. Keep the personal workspace separately associated with the local copy.
 
-| Owner                 | Proposed contents                                                                                                                                                          | Behavior                                                                                                                                        |
+| Owner                 | Intended contents                                                                                                                                                          | Behavior                                                                                                                                        |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Scenario definition   | Configured UTC start, observing site, landscape ID, shower and model revisions, model options, mass threshold, physical and observer seeds, conditions and reference field | Determine what exists and what the modeled observer can detect. Add authored events and aurora when their phases define them.                   |
-| Scenario presentation | Intentional layer visibility, star appearance, Milky Way and planet visibility, spectral display, optics and enhancement                                                   | Recreate the chosen look. Presentation gain leaves measured light unchanged.                                                                    |
+| Scenario presentation | Intentional layers, star appearance, spectral display, optics, enhancement and suggested motion defaults                                                                   | Respect local accessibility and motion choices. Presentation gain leaves measured light unchanged.                                              |
 | Opening               | UTC, azimuth, altitude, vertical field of view, playback rate and autoplay                                                                                                 | First capture defaults to paused at the saved instant and view. Later saves retain a chosen opening unless the creator deliberately updates it. |
 | Private workspace     | Working cursor and camera, selections, panel state, pending edits, experiment inputs, Train and Recovery settings                                                          | Resume work locally. Export excludes this entire record. 9A establishes the separation. 9B owns durable restoration.                            |
 | Device and session    | Accessibility preferences, effective quality, temporary playback holds, viewport and navigation history                                                                    | Respect the recipient's capabilities and preferences. Keep these out of the scenario.                                                           |
@@ -40,7 +40,7 @@ Use [ObservationTime](../src/observer/observationTime.ts) and the [playback cloc
 
 For example, set the start to 08:00:00, an opening to 08:01:20 and a working cursor to 08:06:12. A relative event at +90 s occurs at 08:01:30 in every case. A fixed event at 08:01:30 coincides with it. Shift the start to 08:05:00 and only the relative event moves to 08:06:30. Test a separate opening at 07:59:49. Permit just the necessary earlier interval until playback reaches the configured start. Reuse the existing boundary semantics.
 
-**Recommended capture policy.** Capture the active observation, including an explicitly chosen guided sky. Keep the example's return destination private. Within Flight, Train or Recovery, use the underlying observation and leave the trial, study lens and cursor in the workspace. Only **Apply to sky** in 9C promotes a trial. Keep the elapsed-time fictional demo separate from the first UTC-based scenario definition. Preserve its existing entry and return paths.
+**Capture policy.** Capture the active observation, including an explicitly chosen guided sky. Keep the example's return destination private. Within Flight, Train or Recovery, use the underlying observation and leave the trial, study lens and cursor in the workspace. Only **Apply to sky** in 9C promotes a trial. Keep the elapsed-time fictional demo separate from the first UTC-based scenario definition. Preserve its existing entry and return paths.
 
 **An opening can miss its own meteor.** Above 1×, [numerical observation](numerical-sky.md) currently suspends the numerical meteor layer during playback. Record both the requested layer and the opening rate. Do not mistake temporary suspension for the creator switching flights off. For a numerical meteor showcase, recommend 1× or slower and flag faster autoplay in the 9H preview. Test that pausing restores the requested layer.
 
@@ -73,21 +73,21 @@ For example, set the start to 08:00:00, an opening to 08:01:20 and a working cur
 
 Use these as behavioral tests. Existing workers may retire or rebuild their caches for a new site. Equivalent physics does not require preserving the same worker or buffer.
 
-## Proposed implementation order
+## Implementation order
 
-| Step | Deliverable                                                                                          | Acceptance check                                                                                                                                                         |
-| ---- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 9A.1 | Inventory fields, owners, units and existing defaults. Choose representative reference observations. | Both showers, a sky with flights hidden, a numerical case and a modified observation have reproducible expected results before changes.                                  |
-| 9A.2 | Define immutable scenario and opening values, compatibility checks and time rules.                   | Round-trip plain values in memory. Reject unsupported inputs. Verify absolute and relative scheduling against the same clock without introducing a general event engine. |
-| 9A.3 | Capture a committed sky without side effects.                                                        | No camera jump, playback change, live reference alias, private experiment or temporary quality choice leaks into the capture.                                            |
-| 9A.4 | Prepare and open the captured sky using existing restoration mechanisms.                             | Success restores the chosen instant and framing. Cancellation, missing terrain, superseded loads and stale worker replies preserve the correct sky and work.             |
-| 9A.5 | Verify replay, isolation and integration.                                                            | Run the first proof for both showers, compare direct seeks with continuous playback, test pre-start recovery and exercise existing demo, example and study return paths. |
+| Step | Deliverable                                                                                           | Acceptance check                                                                                                                                                         |
+| ---- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 9A.1 | [State inventory](scenario-state.md) · Complete. See [verification](milestone-9.md#9a1-verification). | Both showers, a sky with flights hidden, a numerical case and a modified observation have reproducible expected results before changes.                                  |
+| 9A.2 | Define immutable scenario and opening values, compatibility checks and time rules.                    | Round-trip plain values in memory. Reject unsupported inputs. Verify absolute and relative scheduling against the same clock without introducing a general event engine. |
+| 9A.3 | Capture a committed sky without side effects.                                                         | No camera jump, playback change, live reference alias, private experiment or temporary quality choice leaks into the capture.                                            |
+| 9A.4 | Prepare and open the captured sky using existing restoration mechanisms.                              | Success restores the chosen instant and framing. Cancellation, missing terrain, superseded loads and stale worker replies preserve the correct sky and work.             |
+| 9A.5 | Verify replay, isolation and integration.                                                             | Run the first proof for both showers, compare direct seeks with continuous playback, test pre-start recovery and exercise existing demo, example and study return paths. |
 
 Keep storage, browser import, migration UI, permanent workspace recovery and sharing in 9B or later. Keep replacement rules, full event playback and auroral rendering in their respective [M9 phases](milestone-9.md#progress).
 
-## Decisions to confirm before implementation
+## Agreed boundaries
 
-1. Should the first scenario format cover UTC observations only, with the fictional demo remaining an independent experience? Recommended for 9A.
-2. Should a capture from inspection use the underlying observation while excluding temporary lenses, study cursors and unapplied trials? Recommended to keep experiments private.
-3. Should authored layer and appearance choices travel with the sky while motion preferences and rendering quality stay local? Recommended for consistent intent across devices.
-4. Should later saves preserve an explicitly chosen opening until the creator changes it? Recommended to avoid moving the audience's starting point during editing.
+1. Cover UTC observations. Keep the fictional demo independent.
+2. Capture the underlying observation during inspection. Keep trial inputs, study lenses and working cursors private.
+3. Carry intentional layers and appearance with the sky. Preserve explicit twinkling and breeze settings as [suggested defaults](scenario-state.md#motion-intent). Respect the recipient’s local overrides, accessibility preferences and quality settings.
+4. Preserve an explicitly chosen opening until the creator changes it. Saving private progress must leave it intact.

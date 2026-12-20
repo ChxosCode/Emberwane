@@ -26,6 +26,10 @@ test('the Chile example centers the Galactic region and temporarily shows a hidd
   const parked = await utc(p).getAttribute('datetime')
   await date(p).click()
   await button(p, 'Sky conditions').click()
+  const appearance = p.getByRole('combobox', { name: 'Sky appearance' })
+  const planets = p.getByRole('checkbox', { name: 'Planets', exact: true })
+  await appearance.selectOption('detailed')
+  await planets.uncheck()
   await layer(p).uncheck()
   await button(p, 'Done').click()
 
@@ -47,6 +51,8 @@ test('the Chile example centers the Galactic region and temporarily shows a hidd
     await expect(button(p, name)).toHaveAttribute('aria-pressed', 'false')
   await button(p, 'Sky conditions').click()
   await expect(layer(p)).toBeChecked()
+  await expect(appearance).toHaveValue('detailed')
+  await expect(planets).not.toBeChecked()
   await expect(p.getByLabel('Sky brightness preset')).toHaveValue('21.7')
   await button(p, 'Done').click()
 
@@ -64,6 +70,8 @@ test('the Chile example centers the Galactic region and temporarily shows a hidd
   await expect(date(p)).toHaveAttribute('aria-expanded', 'true')
   await button(p, 'Sky conditions').click()
   await expect(layer(p)).not.toBeChecked()
+  await expect(appearance).toHaveValue('detailed')
+  await expect(planets).not.toBeChecked()
 })
 
 test.describe('compact Milky Way observation', () => {

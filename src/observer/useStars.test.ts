@@ -57,6 +57,22 @@ it('honors reduced motion by default and keeps an explicit override through syst
   scope.stop()
 })
 
+it('distinguishes an explicit still sky from one temporarily still under reduced motion', () => {
+  const automatic = session(true)
+  const still = session(true)
+  still.stars.twinkling = true
+  still.stars.twinkling = false
+  expect(still.stars.twinkling).toBe(false)
+  expect(automatic.stars.twinkling).toBe(false)
+
+  automatic.change(false)
+  still.change(false)
+  expect(automatic.stars.twinkling).toBe(true)
+  expect(still.stars.twinkling).toBe(false)
+  automatic.scope.stop()
+  still.scope.stop()
+})
+
 it('removes the motion preference listener on disposal', () => {
   const { stars, scope, change } = session(false)
   scope.stop()

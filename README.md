@@ -4,7 +4,7 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-[Milestone 9 — Scenarios and Aurora](docs/milestone-9.md) is in planning on the feature branch. Start with the [9A architecture discussion](docs/scenario-architecture.md). The [product roadmap](docs/roadmap.md) keeps Milestones 10–18 as proposals. The [feature backlog](docs/feature-backlog.md) distinguishes existing capabilities from future work. [Further shower catalog work](docs/milestone-8.md) remains deferred.
+[Milestone 9 — Scenarios and Aurora](docs/milestone-9.md) is in progress on the feature branch. The [9A.1 state inventory](docs/scenario-state.md) documents the existing simulator and the behavior that future scenarios must preserve. The [product roadmap](docs/roadmap.md) keeps Milestones 10–18 as proposals. The [feature backlog](docs/feature-backlog.md) distinguishes existing capabilities from future work. [Further shower catalog work](docs/milestone-8.md) remains deferred.
 
 Emberwane opens on a **simulated Geminid shower** at 1× over Chicago on December 14, 2026. Keep looking near the center for about seven seconds. The observer starts on **Open Prairie** with illustrative dark rural conditions, independent of actual Chicago sky brightness. Press **H** for an unobstructed view. Press **M** to configure the observation.
 

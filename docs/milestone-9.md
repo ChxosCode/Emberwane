@@ -1,8 +1,8 @@
 # Milestone 9 — Scenarios and Aurora
 
-[Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture discussion](scenario-architecture.md) · [Gold release tracker](gold/README.md)
+[Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 19, 2026 · Planning.** The scope and nine phases below are agreed. We are discussing 9A. No M9 features have shipped or been implemented. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
+**December 19, 2026 · 9A in progress.** The [9A.1 inventory and behavioral contracts](scenario-state.md) are complete. Next is 9A.2, scenario values and compatibility. The simulator still has no scenario storage or capture. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
 
 ## What success looks like
 
@@ -14,19 +14,30 @@ This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sk
 
 ## Progress
 
-| Phase                                                                                                   | Status                    | Evidence needed to finish                                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [9A · Scenario architecture and simulation state](scenario-architecture.md)                             | Planned · discussion open | Reconstruct both existing showers in memory with the same event identities, time, observing conditions and chosen view. Protect the current workspace on failure. |
-| [9B · Scenario library and persistence](#9b-scenario-library-and-persistence)                           | Planned                   | Reopen after a browser restart and transfer a complete sky to another browser without personal editing state.                                                     |
-| [9C · Authored meteors and experiment application](#9c-authored-meteors-and-experiment-application)     | Planned                   | Apply, reschedule, duplicate, relocate and restore an edited meteor. Regenerate the shower without losing or doubling the event.                                  |
-| [9D · Multi-event playback and illumination](#9d-multi-event-playback-and-illumination)                 | Planned                   | Replay overlapping fireballs and recover their combined lighting on a direct seek, including a source behind the observer.                                        |
-| [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Planned                   | Approve the visual direction and a measured rendering approach on both landscapes.                                                                                |
-| [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Planned                   | Recover the same evolving display in either hemisphere through camera turns, varied frame rates, pause, acceleration and seeks.                                   |
-| [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Planned                   | Demonstrate simulated effects on visibility and terrain. Show that appearance-only changes preserve readings.                                                     |
-| [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Planned                   | Compose, preview, exchange and remix a night across desktop and phone layouts.                                                                                    |
-| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Planned                   | Pass the complete replay exercise, existing Gold regressions and the agreed performance and accessibility checks.                                                 |
+| Phase                                                                                                   | Status      | Evidence needed to finish                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [9A · Scenario architecture and simulation state](scenario-architecture.md)                             | In progress | Reconstruct both existing showers in memory with the same event identities, time, observing conditions and chosen view. Protect the current workspace on failure. |
+| [9B · Scenario library and persistence](#9b-scenario-library-and-persistence)                           | Planned     | Reopen after a browser restart and transfer a complete sky to another browser without personal editing state.                                                     |
+| [9C · Authored meteors and experiment application](#9c-authored-meteors-and-experiment-application)     | Planned     | Apply, reschedule, duplicate, relocate and restore an edited meteor. Regenerate the shower without losing or doubling the event.                                  |
+| [9D · Multi-event playback and illumination](#9d-multi-event-playback-and-illumination)                 | Planned     | Replay overlapping fireballs and recover their combined lighting on a direct seek, including a source behind the observer.                                        |
+| [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Planned     | Approve the visual direction and a measured rendering approach on both landscapes.                                                                                |
+| [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Planned     | Recover the same evolving display in either hemisphere through camera turns, varied frame rates, pause, acceleration and seeks.                                   |
+| [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Planned     | Demonstrate simulated effects on visibility and terrain. Show that appearance-only changes preserve readings.                                                     |
+| [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Planned     | Compose, preview, exchange and remix a night across desktop and phone layouts.                                                                                    |
+| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Planned     | Pass the complete replay exercise, existing Gold regressions and the agreed performance and accessibility checks.                                                 |
 
 Use this table for delivery status. Record each material decision, verification result, revision and remaining issue in the [progress log](#progress-log). The [roadmap](roadmap.md) owns product direction and the [backlog](feature-backlog.md) retains ideas beyond the agreed scope.
+
+### 9A.1 verification
+
+The [state inventory](scenario-state.md) records current behavior and the [remaining gaps](scenario-state.md#gaps-for-later-steps). The focused runs passed 208 Vitest cases across 16 files and 31 Chromium cases across six suites. The browser run used the existing Emberwane Vite server on IPv6 loopback. The commands below use the project's default server configuration.
+
+`npm run check` passed all 1,256 tests in 176 files, lint, formatting, dependency notices, type checking and the production build. The root inventory matched all 53 files in the [Gold C.5.5 build](gold/qualification.md#verification-and-local-evidence). Local documentation links and anchors passed verification. Changes are confined to tests and documentation.
+
+```sh
+npm test -- src/observer/{examples,setupDraft,observationTime,playbackHolds,goldReplay,perseidExamples,useStars,useLandscape,recovery,recoveryUpdates,entries,useSolutions,skyIntegrity,skyService,skyBuffer}.test.ts src/simulation/visibility/sightings.test.ts
+npm run test:e2e -- --workers=2 e2e/galaxy-example.spec.ts e2e/numerical.spec.ts e2e/stellar-observation.spec.ts e2e/prairie-motion.spec.ts e2e/experiment-restoration.spec.ts e2e/guided.spec.ts
+```
 
 ## Scope and sequence
 
@@ -97,6 +108,7 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 
 ## Progress log
 
-| Date       | Decision and evidence                                                                                                                              | Next step                                                                                    |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 2026-12-19 | Created the local M9 branch from `d252506`. Recorded the agreed 9A–9I sequence and separated proposed 9A decisions from the implementation record. | Discuss the scenario boundary, capture rules and replay guarantees before 9A implementation. |
+| Date       | Decision and evidence                                                                                                                                                                                              | Next step                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| 2026-12-19 | Created the local M9 branch from `d252506`. Recorded the agreed 9A–9I sequence and separated proposed 9A decisions from the implementation record.                                                                 | Discuss the scenario boundary, capture rules and replay guarantees before 9A implementation. |
+| 2026-12-19 | 9A.1 complete on baseline `d6dce8d`. [Regression checks](#9a1-verification) distinguish requested flights from suspension, camera from reference field, and display intent from temporary motion and tour effects. | Review 9A.2 values and compatibility using the two reference skies.                          |
