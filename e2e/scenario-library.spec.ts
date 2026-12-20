@@ -31,7 +31,10 @@ async function start(p: Page) {
 
 async function open(p: Page, name: string) {
   await row(p, name).getByRole('button', { name: 'Open', exact: true }).click()
-  await expect(p.getByRole('dialog')).toHaveCount(0)
+  // A paused numerical sky must compute the opening second before it can
+  // replace the observation. Use the same readiness budget as numerical.spec.
+  await expect(p.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+  await expect(p.getByLabel('Night sky', { exact: true })).toHaveAttribute('aria-busy', 'false')
 }
 
 async function freeze(p: Page) {
@@ -367,6 +370,7 @@ for (const [guide, slider] of [
   test(
     'saving the underlying sky preserves ' + slider + ' and the private editor',
     async ({ page: p }) => {
+      test.slow()
       await start(p)
       await click(p, 'Explore', guide)
       const mass = p.getByRole('spinbutton', { name: 'Mass', exact: true })
@@ -391,9 +395,16 @@ for (const [guide, slider] of [
       await click(p, 'Pause', 'Explore', 'My scenarios')
       await open(p, guide)
       await expect(button(p, 'Leave example')).toHaveCount(0)
+      const activity = button(p, 'Geminids activity')
+      if ((await activity.getAttribute('aria-expanded')) === 'false') await activity.click()
       await expect(button(p, 'Restore last experiment')).toHaveCount(0)
       await expect(time).toHaveCount(0)
       await expect(button(p, 'Play')).toBeVisible()
+      await expect(p.getByRole('combobox', { name: 'Sky model' })).toHaveValue('thermal')
+      if (slider === 'Time after flight')
+        await expect(p.getByRole('combobox', { name: 'Breakup', exact: true })).toHaveValue(
+          'erosion',
+        )
     },
   )
 }
