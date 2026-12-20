@@ -27,6 +27,7 @@ import {
   nativeKey,
 } from './observer/shortcuts'
 import { describeSky, describeView } from './observer/viewSummary'
+import type { FlightEditor } from './observer/workspaceCapture'
 import type { SnapshotReader, ViewSnapshot } from './observer/readingSummary'
 import SkyStatus from './components/SkyStatus.vue'
 import ExploreSky from './components/ExploreSky.vue'
@@ -120,7 +121,21 @@ const message = ref('')
 let messageTimer = 0
 const fullscreen = ref(false)
 const supportsFullscreen = document.fullscreenEnabled
-const observer = useObserver(canvas, startInDemo, props.start)
+const reader = useTemplateRef<
+  SnapshotReader & {
+    workspaceKind: 'flight' | 'train' | 'recovery'
+    readFlightEditor?(): FlightEditor
+  }
+>('reader')
+const observer = useObserver(canvas, startInDemo, props.start, {
+  panels: () => ({
+    skyExpanded: skyExpanded.value,
+    entriesExpanded: entriesExpanded.value,
+    returnLocal,
+  }),
+  flightEditor: () => reader.value?.readFlightEditor?.(),
+  mounted: () => reader.value?.workspaceKind ?? 'observation',
+})
 const {
   nav,
   relationship,
@@ -158,6 +173,7 @@ const {
   scenarioOpening,
   activation,
   captureScenario,
+  captureWorkspace,
   activateScenario,
   cancelActivation,
   setupHasSavedWork,
@@ -219,7 +235,7 @@ const { feedback: saveMessage, notify: saved } = useFeedback()
 const { ui: library, sync: syncSky, protect: protectSky } = useScenarioLibrary(observer, saved)
 // Keep scenario operations on the mounted component. No route or browser
 // global is needed to invoke them from a host.
-defineExpose({ captureScenario, activateScenario, cancelActivation })
+defineExpose({ captureScenario, captureWorkspace, activateScenario, cancelActivation })
 provide(fireballCommand, tryFireball)
 watch(observationRevision, () => {
   if (!scenarioOpening.value) return
@@ -265,7 +281,6 @@ const workspace = computed(() =>
 
 // Only the active inspector is mounted. Pull its existing readings on demand
 // without loading another workspace or subscribing Help to the frame clock.
-const reader = useTemplateRef<SnapshotReader>('reader')
 function currentView(): ViewSnapshot {
   const { stamp, context } = describeView({
     sky: snapshot.value,

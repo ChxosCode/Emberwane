@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { useWorkspaceDrafts } from '../observer/workspaceDrafts'
+import type { EditorDraft } from '../persistence/workspace'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { quantity, unitName } from '../observer/controlSemantics'
 import { shouldCommitDraft } from '../observer/draftValidation'
 import { revealEditor } from '../observer/keyboardViewport'
 
 const props = defineProps<{
+  draftScope: 'observation' | 'investigation' | 'current'
+  draftEditor: EditorDraft['editor']
+  draftField: string
   name: string
   label?: string
   hint?: string
@@ -28,6 +33,11 @@ const emit = defineEmits<{
 const id = useId()
 const field = useTemplateRef('field')
 const draft = ref<string | null>(null)
+useWorkspaceDrafts(props.draftScope, () =>
+  draft.value === null
+    ? []
+    : [{ editor: props.draftEditor, field: props.draftField, text: draft.value }],
+)
 const invalid = ref(false)
 const notice = ref('')
 watch(invalid, (value) => emit('invalidChange', value))

@@ -12,6 +12,19 @@ import { captureObservation, type ObservationCapture } from './scenarioCapture'
 import { prepareOpening, type OpeningLayers } from './scenarioActivation'
 import { useScenarioActivation } from './useScenarioActivation'
 import { useScenarioLinks } from './scenarioLinks'
+import { provideWorkspaceDrafts } from './workspaceDrafts'
+import {
+  captureInputs,
+  meteorReference,
+  retainInvestigation,
+  studyDrafts,
+  type FlightEditor,
+  type WorkspaceCapture,
+  type WorkspaceSurface,
+} from './workspaceCapture'
+import { captureStudies, captureTrain } from './studyCapture'
+import type { CapturedInvestigation } from './flightCapture'
+import type { EditorDraft, ObservationState } from '../persistence/workspace'
 import type { ScenarioOpening } from '../scenarios'
 import type { WorkspaceRequest } from './useWorkspaceModules'
 import { provideStars } from './useStars'
@@ -85,13 +98,17 @@ import {
 } from '../simulation/visibility/environment'
 import { obstructionFor, terrainBlocks, type Terrain } from './terrain'
 
-type InspectionBookmark = SkyPosition & ObservationControls
+type InspectionBookmark = SkyPosition &
+  ObservationControls & {
+    navigation: ObservationState['navigation']
+  }
 type InspectionExit = 'return' | 'continue'
 
 export function useObserver(
   canvas: Ref<HTMLCanvasElement | null>,
   startInDemo = false,
   start?: ObservationStart,
+  surface?: WorkspaceSurface,
 ) {
   const opening = start ? newObservation(start) : initialObservation('watch')
   const shower = shallowRef(opening.shower)
@@ -148,6 +165,7 @@ export function useObserver(
   )
   const points = shallowRef<(SkyPoint & { entry: Entry })[]>([])
   const inspection = useFlightInspection(resetExperiment, shower)
+  const drafts = provideWorkspaceDrafts(() => inspection.inspecting)
   // The whole-flight estimate belongs to the observation. Keep it across
   // inspector remounts without depending on the study cursor or camera.
   const site = computed(() => snapshot.value?.site)
@@ -208,9 +226,19 @@ export function useObserver(
   })
   const canRestore = computed(() => !!restoreLabel.value)
   let recoverySession: RecoverySession | null = null
+  // A study's controls unmount when returning to Flight. Keep only that
+  // study's own uncommitted text with its retained settings.
+  let studyText: readonly EditorDraft[] = []
+  function parkText(editor: 'train' | 'recovery', clear = false) {
+    const kept = studyText.filter((d) => d.editor !== editor)
+    studyText = clear
+      ? kept
+      : [...kept, ...drafts('investigation').filter((d) => d.editor === editor)]
+  }
   let restoring: SavedExperiment | null = null
   function clearRestoration() {
     history.clear()
+    studyText = []
     recoverySession = null
     restoring = null
   }
@@ -368,6 +396,7 @@ export function useObserver(
     const time = inspection.utcMs
     playing.value = false
     recoverySession = null
+    studyText = []
     trainOffset = 60_000
     inspection.loop = inspection.follow = false
     inspection.resetEmission()
@@ -513,8 +542,10 @@ export function useObserver(
   // pixels when the rate changes. Update its fast-forward attenuation too.
   watch(() => (scenery.grassMotion ? rate.value : null), invalidateView)
   // The guided calculation can finish before its inspector module loads.
+  let workspacePending = false
   let guidedWorkspacePending = false
   function holdWorkspace(active: boolean, from?: WorkspaceRequest['from']) {
+    workspacePending = active
     guidedWorkspacePending = active && from === 'guided'
     if (active) clock.hold('workspace', performance.now())
     else {
@@ -931,15 +962,58 @@ export function useObserver(
     invalidateView()
   }
 
-  function rememberExperiment() {
+  function flightEditor(): FlightEditor {
+    return surface?.flightEditor() ?? { metric: 'power', graphRange: null, folded: false }
+  }
+
+  function investigation(landscapeId = scenery.id): CapturedInvestigation | null {
+    if (!inspection.inspecting) return null
+    const saved = flightBookmark
+    const flight = history.capture({
+      ...(saved?.editor ?? flightEditor()),
+      utcMs: saved?.utcMs ?? inspection.utcMs,
+      view: saved?.view ?? view,
+      rate: saved?.rate ?? rate.value,
+      paths: saved?.paths ?? inspection.paths,
+      showComponents: saved?.components ?? inspection.showComponents,
+      follow: saved?.follow ?? inspection.follow,
+      loop: saved?.loop ?? inspection.loop,
+      panel: saved ? saved.panel : inspection.panel,
+      landscapeId,
+      conditions: conditions.value,
+    })
+    if (!flight) return null
+    const studies = captureStudies(
+      inspection,
+      recovery,
+      view,
+      rate.value,
+      recoverySession,
+      trainOffset,
+    )
+    const parkedDrafts = studyText.filter((d) =>
+      d.editor === 'train'
+        ? !!studies.train && !inspection.trainMode
+        : !!studies.recovery && !inspection.recoveryMode,
+    )
+    return {
+      flight,
+      ...studies,
+      drafts: studyDrafts([...(saved?.drafts ?? []), ...parkedDrafts], drafts('investigation')),
+    }
+  }
+
+  function rememberExperiment(landscapeId = scenery.id) {
     if (!inspection.inspecting) return
     if (inspection.recoveryMode) recoverySession = recovery.save(rate.value)
     if (inspection.trainMode) trainOffset = inspection.utcMs - inspection.thermal!.endMs
+    const current = history.changed() || recoverySession?.edited ? investigation(landscapeId) : null
     history.remember(
       flightBookmark?.utcMs ?? inspection.utcMs,
       flightBookmark?.view ?? view,
       recoverySession,
       trainOffset,
+      current && retainInvestigation(current),
     )
   }
 
@@ -982,13 +1056,20 @@ export function useObserver(
     camera.finish()
     const from = asFlight && !parked && playing.value ? { ...view } : null
     if (asFlight && !parked) {
-      parked = { ...observationControls(), ...skyTime.bookmark() }
+      parked = {
+        ...observationControls(),
+        ...skyTime.bookmark(),
+        navigation: observationNavigation(),
+      }
       rate.value = 0.1
       view.fov = 30
       inspection.paths = true
     }
     focusOnLoad = null
     rememberExperiment()
+    studyText =
+      saved?.investigation?.drafts.filter((d) => d.editor === 'train' || d.editor === 'recovery') ??
+      []
     recoverySession = null
     restoring = null
     trainOffset = 60_000
@@ -1138,8 +1219,10 @@ export function useObserver(
     beforeLeavingEntry(() => {
       const original = parked
       if (!original) return
+      // The return landscape may finish loading before we retain this edit.
+      const studyLandscape = scenery.id
       const commit = () => {
-        if (parked === original) finishExit(destination, original)
+        if (parked === original) finishExit(destination, original, studyLandscape)
       }
       if (destination === 'return') scenery.navigate(original.landscapeId, commit)
       else {
@@ -1149,15 +1232,20 @@ export function useObserver(
     })
   }
 
-  function finishExit(destination: InspectionExit, saved: InspectionBookmark) {
+  function finishExit(
+    destination: InspectionExit,
+    saved: InspectionBookmark,
+    studyLandscape: typeof scenery.id,
+  ) {
     const restore = destination === 'return'
     const cursor = inspection.utcMs
     cancelAction()
     focusOnLoad = null
     camera.finish()
     parked = null
-    rememberExperiment()
+    rememberExperiment(studyLandscape)
     restoring = recoverySession = flightBookmark = null
+    studyText = []
     inspection.dismiss()
     const now = performance.now()
     if (restore) {
@@ -1243,6 +1331,8 @@ export function useObserver(
   // All three inspectors use a single UTC clock.
   // Preserve the sub-second cursor when inspecting a much later atmosphere.
   interface FlightBookmark {
+    editor: FlightEditor
+    drafts: readonly EditorDraft[]
     utcMs: number
     view: View
     rate: number
@@ -1263,6 +1353,8 @@ export function useObserver(
   function bookmarkFlight() {
     camera.finish()
     flightBookmark = {
+      editor: flightEditor(),
+      drafts: drafts('investigation'),
       utcMs: inspection.utcMs,
       view: { ...view },
       rate: rate.value,
@@ -1321,6 +1413,7 @@ export function useObserver(
       inspection.trainZoom = false
       inspection.trainTarget = 'centroid'
     }
+    inspection.trainPanelOpen = null
     inspection.trainEnabled = true
     inspection.trainMode = true
     inspection.panel = null
@@ -1345,6 +1438,8 @@ export function useObserver(
     const saved = flightBookmark
     if (!saved || !inspection.trainMode) return
     trainOffset = inspection.utcMs - inspection.thermal!.endMs
+    parkText('train', remove)
+    if (!remove) inspection.parkedTrain = captureTrain(inspection, view, rate.value, trainOffset)
     inspection.trainMode = false
     if (remove) inspection.clearTrain()
     resumeFlight(saved, 'train')
@@ -1366,6 +1461,7 @@ export function useObserver(
     } else resetStudy()
   }
   function resetStudy() {
+    parkText('recovery', true)
     if (!inspection.recoveryMode || !inspection.thermal) return
     recoverySession = null
     recovery.initialize()
@@ -1375,6 +1471,7 @@ export function useObserver(
   function leaveRecovery() {
     const saved = flightBookmark
     if (!saved || !inspection.recoveryMode) return
+    parkText('recovery')
     recoverySession = recovery.save(rate.value)
     inspection.recoveryMode = false
     recovery.beams = noBeams
@@ -1413,6 +1510,78 @@ export function useObserver(
       paths: inspection.paths,
       enhanced: inspection.enhanced,
     }
+  }
+
+  function observationNavigation(): ObservationState['navigation'] {
+    const controls = surface?.panels()
+    const position = nav.save()
+    return {
+      allSky: allSky.value && !controls?.returnLocal,
+      skyExpanded: controls?.skyExpanded ?? false,
+      entriesExpanded: controls?.entriesExpanded ?? false,
+      selected: meteorReference(inspection.selected),
+      recent: meteorReference(lastViewed.value?.flight.entry),
+      featured: meteorReference(featured.value?.entry),
+      celestial: position.selected,
+      previousView: position.previous && { ...position.previous },
+      marker: position.marker,
+      framed: position.framed,
+      centeredRadiant: nav.centeredRadiant,
+      guides: { ...nav.guides },
+    }
+  }
+
+  // Share the committed sky and its eligibility checks with portable capture.
+  // Never call a navigation bookmark, finish a camera turn or mutate history.
+  async function captureWorkspace(): Promise<WorkspaceCapture> {
+    const sky = captureScenario()
+    if (!sky.ok) return sky
+    const transition = {
+      ok: false,
+      reason: 'transition',
+      message: 'Finish opening or leaving the study before capturing this workspace.',
+    } as const
+    const kind = inspection.recoveryMode
+      ? 'recovery'
+      : inspection.trainMode
+        ? 'train'
+        : inspection.inspecting
+          ? 'flight'
+          : 'observation'
+    if (
+      !skyTime ||
+      workspacePending ||
+      restoring ||
+      focusOnLoad ||
+      (surface && surface.mounted() !== kind)
+    )
+      return transition
+    const primary = parked ?? {
+      ...observationControls(),
+      ...skyTime.bookmark(),
+      navigation: observationNavigation(),
+    }
+    const current = investigation()
+    if (
+      (inspection.inspecting && !current) ||
+      (inspection.trainMode && !current?.train) ||
+      (inspection.recoveryMode && !current?.recovery)
+    )
+      return transition
+    return captureInputs({
+      kind,
+      scenario: sky.scenario,
+      observation: {
+        utcMs: primary.utcMs,
+        earliestUtcMs: primary.earliestUtcMs,
+        view: primary.view,
+        rate: primary.rate,
+        navigation: primary.navigation,
+        drafts: drafts('observation'),
+      },
+      investigation: current,
+      previous: history.last.value?.investigation ?? null,
+    })
   }
 
   function captureScenario(chosenOpening?: ScenarioOpening | null): ObservationCapture {
@@ -2236,6 +2405,7 @@ export function useObserver(
     // can land between frames while the study is paused at the same UTC.
     currentTrainSample: () => train.value,
     captureScenario,
+    captureWorkspace,
     activateScenario,
     cancelActivation,
     activation,

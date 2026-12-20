@@ -122,6 +122,9 @@ defineExpose({ show, close, isOpen: () => opened.value })
             <Minus :size="16" aria-hidden="true" />
           </button>
           <ValidatedNumber
+            draft-scope="current"
+            draft-editor="camera"
+            :draft-field="row.key"
             embedded
             compact-range
             :name="row.name"

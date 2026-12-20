@@ -305,7 +305,6 @@ function readSnapshot() {
     visibility: visibility.value,
   })
 }
-defineExpose({ readSnapshot })
 
 const models = computed<Model[]>(() =>
   ui.trial
@@ -406,6 +405,10 @@ function switchAppearance(slot: 'A' | 'B') {
   ui.appearanceSlot = slot
 }
 const windowRange = shallowRef<FlightRange>(null)
+function readFlightEditor() {
+  return { metric: metric.value, folded: folded.value, graphRange: windowRange.value }
+}
+defineExpose({ workspaceKind: 'flight', readSnapshot, readFlightEditor })
 const from = computed(() => windowRange.value?.[0] ?? ui.start)
 const to = computed(() => windowRange.value?.[1] ?? ui.stop)
 const zooming = ref(false)

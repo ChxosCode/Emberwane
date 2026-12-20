@@ -18,6 +18,7 @@ interface Source {
 }
 
 interface Result {
+  readonly source: Source
   readonly settings: PerceptionSettings
   readonly history: PerceptionHistory
   readonly plot: MarginPlot | null
@@ -78,7 +79,8 @@ export function useRecoveryHistory(
         return
       }
 
-      const { solution, observer, environment, flash, blocked } = input
+      const context = input
+      const { solution, observer, environment, flash, blocked } = context
       const configured = configure(next)
       function* prepare(): Generator<void, Result> {
         if (!prepared) {
@@ -94,7 +96,7 @@ export function useRecoveryHistory(
           historyTask = undefined
         }
         const margin = chart ? yield* chart(prepared, configured) : null
-        return { settings: next, history: prepared, margin, plot: chart }
+        return { source: context, settings: next, history: prepared, margin, plot: chart }
       }
       const task = prepare()
       let timer: ReturnType<typeof setTimeout>
@@ -148,6 +150,16 @@ export function useRecoveryHistory(
   return {
     updating,
     failed,
+    // An edit can arrive before the queued watcher runs. Check the source
+    // itself so a slot or flight change never inherits unrelated readings.
+    previousObserver() {
+      const completed = result.value
+      return completed &&
+        completed.source === source.value &&
+        !sameSettings(completed.settings, requested.value)
+        ? completed.settings
+        : null
+    },
     history: computed(() => result.value?.history ?? null),
     margin: computed(() => (result.value?.plot === plot.value ? result.value.margin : null)),
     settings: computed(() => result.value?.settings ?? requested.value),

@@ -81,7 +81,7 @@ const target = computed(() => s.readings?.target)
 function readSnapshot(): readonly ReadingSection[] {
   return [recoverySnapshot(s.slot, target.value ?? null, s.state?.deficitMag, s.notice)]
 }
-defineExpose({ readSnapshot })
+defineExpose({ workspaceKind: 'recovery', readSnapshot })
 const diagnostic = computed(() => s.settings.mode === 'diagnostic')
 const compactLoss = computed(() => {
   const loss = s.state?.deficitMag ?? 0

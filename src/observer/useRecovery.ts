@@ -48,6 +48,9 @@ export interface RecoverySession extends StudyInputs {
   readonly tab: RecoveryTab
   readonly metric: EyeMetric
   readonly panelOpen: boolean | null
+  readonly conditionsOpen: boolean
+  /** Completed settings for the selected slot when its replacement is unapplied. */
+  readonly previousObserver: PerceptionSettings | null
   readonly view: Readonly<View>
   readonly windowS: RecoveryWindow
   readonly rate: number
@@ -180,7 +183,7 @@ export function useRecovery(
     return (history: PerceptionHistory, configured: PerceptionSettings) =>
       recoveryChartSteps(flight, { ...eye, history, configured }, input.blocked, 'margin')
   })
-  const { settings, history, margin, updating, failed, retry, markDrag, flush } =
+  const { settings, history, margin, updating, failed, previousObserver, retry, markDrag, flush } =
     useRecoveryHistory(source, requested, marginPlot, responseSettings, hold)
   const configured = computed(() => responseSettings(settings.value))
   const notice = computed(() => {
@@ -315,6 +318,8 @@ export function useRecovery(
       tab: tab.value,
       metric: metric.value,
       panelOpen: panelOpen.value,
+      conditionsOpen: ui.panel === 'conditions',
+      previousObserver: previousObserver(),
       nextMag: nextMag.value,
       showGaze: showGaze.value,
       showTarget: showTarget.value,

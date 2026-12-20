@@ -6,7 +6,7 @@ import { referenceLimits } from '../simulation/physics/propagate'
 import { showerKey, showerRegistry } from '../simulation/showers'
 import { trainVersion } from '../simulation/trains/settings'
 import type { TrainSettings, WindVector } from '../simulation/trains/types'
-import { illuminationVersion } from './flightVersions'
+import { illuminationVersion, perceptionVersion } from './flightVersions'
 import {
   finite,
   flag,
@@ -24,8 +24,7 @@ import {
   type Reader,
 } from './workspaceReader'
 
-/** Advance for changes to the observer response model or star visibility calculation. */
-export const perceptionVersion = 1
+export { perceptionVersion }
 
 export interface TrainState {
   readonly version: typeof trainVersion
@@ -48,9 +47,6 @@ export interface TrainState {
 export interface RecoveryState extends RecoverySession {
   readonly version: typeof perceptionVersion
   readonly illuminationVersion: typeof illuminationVersion
-  readonly conditionsOpen: boolean
-  /** Last completed inputs for the selected slot while a replacement is pending or failed. */
-  readonly previousObserver: PerceptionSettings | null
 }
 
 // The end instant is derived by the solver on restoration. Bound the signed

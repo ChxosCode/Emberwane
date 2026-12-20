@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceDrafts } from '../observer/workspaceDrafts'
 import { timeFromFlightEnd } from '../observer/timelineSteps'
 import { quantity } from '../observer/controlSemantics'
 import {
@@ -113,6 +114,12 @@ function preset(e: Event) {
 }
 const target = computed(() => s.readings?.target)
 const hip = ref('')
+useWorkspaceDrafts('investigation', () => {
+  const selected = s.target.hip
+  return hip.value === (selected === null ? '' : String(selected))
+    ? []
+    : [{ editor: 'recovery', field: 'hip', text: hip.value }]
+})
 const error = ref(false)
 watch(
   () => s.target,
@@ -122,6 +129,11 @@ watch(
   },
   { immediate: true },
 )
+// Read the native text before numeric coercion. Only Find star applies it.
+function editHip(event: Event) {
+  hip.value = (event.target as HTMLInputElement).value
+  error.value = false
+}
 function selectStar(id: number | null) {
   error.value = !s.setTarget(id)
   if (!error.value) {
@@ -374,8 +386,8 @@ function resetWithFeedback() {
           min="1"
           required
           id="recovery-hip"
-          v-model="hip"
-          @input="error = false"
+          :value="hip"
+          @input="editHip"
           aria-label="Catalog ID"
           aria-description="Hipparcos identifier"
           :aria-invalid="error ? 'true' : undefined"

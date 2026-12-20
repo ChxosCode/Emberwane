@@ -592,6 +592,9 @@ function inspectNearest(event: MouseEvent) {
             </select>
           </label>
           <ValidatedNumber
+            draft-scope="observation"
+            draft-editor="activity"
+            draft-field="seed"
             name="Simulation seed"
             integer
             :min="0"

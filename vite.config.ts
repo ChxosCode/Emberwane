@@ -52,6 +52,9 @@ export default defineConfig({
             // The library validates the same model inputs as the sky and
             // inspectors. Keep their shared calculations in a single chunk.
             { name: 'science', test: /\/src\/simulation\/solutions\/index\.ts$/, minShareCount: 2 },
+            // Keep widely shared definitions together when the library and
+            // private capture both need the deferred workspace validators.
+            { name: 'registry', minShareCount: 5 },
             { name: 'three-core', test: /\/three\/build\/three\.core\.js$/ },
             { name: 'three-webgl', test: /\/three\/build\/three\.module\.js$/ },
           ],

@@ -155,6 +155,9 @@ function angle(v: WindVector) {
         <div class="wind-row" v-for="i in nodes" :key="i">
           <b class="ui-number">{{ 85 + i * 5 }} km</b>
           <ValidatedNumber
+            draft-scope="investigation"
+            draft-editor="train"
+            :draft-field="'wind.' + (85 + i * 5) + '.' + key"
             v-for="(direction, key) in components"
             :key="key + windVersion"
             embedded

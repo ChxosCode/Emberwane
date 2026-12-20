@@ -134,6 +134,9 @@ function sliding(e: Event, field: (typeof controls)[number]) {
       </button>
       <div v-for="field in controls" :key="field[0]" class="field">
         <ValidatedNumber
+          draft-scope="investigation"
+          draft-editor="experiment"
+          :draft-field="field[0]"
           :key="resetVersion"
           compact-range
           :name="field[1]"

@@ -214,6 +214,9 @@ function showHistoryTab() {
           </select>
         </label>
         <ValidatedNumber
+          draft-scope="investigation"
+          draft-editor="breakup"
+          :draft-field="field.key"
           v-for="field in fields"
           :key="field.key + version + (field.key === 'threshold' ? settings.trigger : '')"
           class="setting"

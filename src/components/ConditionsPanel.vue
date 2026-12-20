@@ -339,6 +339,9 @@ const track = (value: number, min: number, max: number) => ({
     <small>{{ fieldDirection(settings.azimuthDeg) }}</small>
     <div class="fields final">
       <ValidatedNumber
+        :draft-scope="map || staged ? 'observation' : 'investigation'"
+        :draft-editor="staged ? 'setup' : 'conditions'"
+        :draft-field="staged ? 'raw.conditions.observerSeed' : 'observerSeed'"
         :key="resetVersion"
         name="Observer seed"
         :hint="observerSeedHint"

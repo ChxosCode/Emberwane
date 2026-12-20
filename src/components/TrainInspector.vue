@@ -6,7 +6,7 @@ import { enhancementDetail } from '../observer/measurements'
 import type { ReadingSection } from '../observer/readingSummary'
 import { trainLightStatus, trainSnapshot } from '../observer/studyInterpretation'
 import { usePanelFocus } from '../observer/usePanelFocus'
-import { ref, computed, useTemplateRef, watch, onMounted } from 'vue'
+import { computed, useTemplateRef, watch, onMounted } from 'vue'
 import { Wind, Scan, Sun, Spline, Crosshair, Plus, Minus } from '@lucide/vue'
 import TrainControls from './TrainControls.vue'
 import TrainMetrics from './TrainMetrics.vue'
@@ -44,7 +44,13 @@ const tabs: Record<TrainTab, string> = {
   measure: 'Data',
 }
 const panel = useTemplateRef('panel')
-const open = ref(window.innerWidth >= 960 && window.innerHeight > 600)
+const defaultOpen = window.innerWidth >= 960 && window.innerHeight > 600
+const open = computed({
+  get: () => ui.trainPanelOpen ?? defaultOpen,
+  set: (value: boolean) => {
+    ui.trainPanelOpen = value
+  },
+})
 onMounted(() => {
   measure()
   emit('frame')
@@ -58,7 +64,7 @@ function readSnapshot(): readonly ReadingSection[] {
     trainSnapshot(matches ? current : null, timeline.value?.sourceLight(), props.record.partial),
   ]
 }
-defineExpose({ readSnapshot })
+defineExpose({ workspaceKind: 'train', readSnapshot })
 // Angular ruler at the optical axis, rounded to a convenient scale.
 const ruler = computed(() => {
   const degrees = [10, 5, 2, 1, 0.5, 0.2, 0.1].find((d) => d <= props.view.fov * 0.18) ?? 0.1

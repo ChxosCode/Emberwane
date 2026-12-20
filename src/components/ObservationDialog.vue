@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { setupDrafts, useWorkspaceDrafts } from '../observer/workspaceDrafts'
 import { computed, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue'
 import { ChevronRight, Telescope } from '@lucide/vue'
 import { useLandscape } from '../observer/useLandscape'
@@ -51,6 +52,7 @@ const activating = computed(
   () => landscape.intent === 'setup' && !!(landscape.pending || landscape.failure),
 )
 const draft = shallowRef<SetupDraft>()
+useWorkspaceDrafts('observation', () => (draft.value ? setupDrafts(draft.value) : []))
 const active = useShower()
 const shower = computed(() => draft.value?.current.shower ?? active.value)
 provide(showerContext, shower)
@@ -383,6 +385,9 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
                 </select>
               </label>
               <ValidatedNumber
+                draft-scope="observation"
+                draft-editor="setup"
+                draft-field="raw.seed"
                 name="Simulation seed"
                 :hint="simulationSeedHint"
                 integer

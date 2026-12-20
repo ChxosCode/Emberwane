@@ -1,7 +1,9 @@
+import type { CapturedInvestigation } from '../observer/flightCapture'
+import type { WorkspaceInputs } from '../observer/workspaceCapture'
 import { minFov, type View } from '../observer/view'
 import { resolveOpeningTime } from '../scenarios/time'
 import type { Scenario } from '../scenarios'
-import { flight, type FlightState } from './flight'
+import { flight, flightCompatibility, type FlightState } from './flight'
 import { recovery, train, type RecoveryState, type TrainState } from './studies'
 import {
   field,
@@ -268,4 +270,20 @@ export function legacySnapshot(value: unknown) {
       p,
     )
   }, value)
+}
+
+// Stamp only freshly captured inputs. Stored checkpoints always go through
+// the reader with the revisions they originally carried.
+export function finishCapture(inputs: WorkspaceInputs) {
+  function complete(state: CapturedInvestigation | null): Investigation | null {
+    if (!state) return null
+    const { flight, train, recovery } = state
+    const compatibility = flightCompatibility(inputs.scenario, flight, !!(train || recovery))
+    return { ...state, flight: { ...flight, compatibility } }
+  }
+  return validateSnapshot({
+    ...inputs,
+    investigation: complete(inputs.investigation),
+    previous: complete(inputs.previous),
+  })
 }

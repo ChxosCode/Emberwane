@@ -95,6 +95,9 @@ const scale = (key: Metal) => {
         @input="slider(key, $event)"
       />
       <ValidatedNumber
+        draft-scope="investigation"
+        draft-editor="composition"
+        :draft-field="'fractions.' + key"
         embedded
         :name="elementNames[key] + ' mass (%)'"
         :min="0"
@@ -142,6 +145,9 @@ const scale = (key: Metal) => {
         @input="preference(key, ($event.target as HTMLInputElement).valueAsNumber)"
       />
       <ValidatedNumber
+        draft-scope="investigation"
+        draft-editor="composition"
+        :draft-field="'preferences.' + key"
         embedded
         :name="elementNames[key] + ' release preference'"
         :min="0.5"

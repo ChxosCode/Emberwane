@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { locationDrafts, useWorkspaceDrafts } from '../observer/workspaceDrafts'
 import { nextTick, reactive, useId } from 'vue'
 import type { SetupDraft } from '../observer/setupDraft'
 import { quantity, unitName } from '../observer/controlSemantics'
@@ -60,6 +61,7 @@ function initial(key: FieldKey): FieldDraft {
 
 const rows = fields.map((field) => reactive({ ...field, ...initial(field.key) }))
 type Row = (typeof rows)[number]
+useWorkspaceDrafts('observation', () => locationDrafts(rows))
 
 function restoredValue({ unit, committed }: Row) {
   return unit ? quantity(Number(committed), unit) : committed + ' UTC'

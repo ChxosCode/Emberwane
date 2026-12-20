@@ -372,6 +372,9 @@ export function useFlightInspection(
     recoveryWindow,
     selected,
     selectedFlight,
+    // Capture only the original peak already established by selection or a
+    // solver reply. Asking for selectedFlight can evaluate an empirical model.
+    originalSkyPeakMs: computed(() => skyPeak.value?.peakMs ?? null),
     shower,
     unsupportedReason,
     thermalReason,

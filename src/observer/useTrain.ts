@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef, type ComputedRef } from 'vue'
+import type { TrainState } from '../persistence/studies'
 import type { CompositionModel } from '../simulation/composition'
 import {
   compileTrain,
@@ -17,6 +18,8 @@ export type TrainTab = 'formation' | 'atmosphere' | 'evolution' | 'measure'
 export function useTrain(inventory: ComputedRef<CompositionModel | null>) {
   const trainEnabled = ref(false)
   const trainMode = ref(false)
+  const trainPanelOpen = ref<boolean | null>(null)
+  const parkedTrain = shallowRef<TrainState | null>(null)
   const trainSettings = shallowRef<TrainSettings>(defaultTrain)
   const trainTab = ref<TrainTab>('atmosphere')
   const trainTarget = ref<'centroid' | 'brightest'>('centroid')
@@ -30,6 +33,8 @@ export function useTrain(inventory: ComputedRef<CompositionModel | null>) {
   function clearTrain() {
     trainMode.value = false
     trainEnabled.value = false
+    trainPanelOpen.value = null
+    parkedTrain.value = null
     trainSettings.value = defaultTrain
     trainTab.value = 'atmosphere'
     trainTarget.value = 'centroid'
@@ -38,6 +43,8 @@ export function useTrain(inventory: ComputedRef<CompositionModel | null>) {
   return {
     trainEnabled,
     trainMode,
+    trainPanelOpen,
+    parkedTrain,
     trainRecord,
     trainSample,
     trainSettings,

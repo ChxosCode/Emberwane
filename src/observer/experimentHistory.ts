@@ -7,6 +7,13 @@ import type { Numerical, SolutionRestore } from './useSolutions'
 import type { RecoverySession } from './useRecovery'
 import type { View } from './view'
 import { setupDate } from './setupDraft'
+import {
+  captureFlight,
+  experimentEdits,
+  experimentInputs,
+  type CapturedInvestigation,
+  type FlightContext,
+} from './flightCapture'
 
 // Identify an experiment by the physical crossing, independent of the cursor
 // and of any later model, trial or breakup edits.
@@ -17,38 +24,34 @@ export function describeExperiment(shower: { singular: string }, entry: Pick<Ent
 
 // All of these settings are immutable values replaced on edit. Keep a single
 // record of inputs, never a worker, trace, compiled inventory or light history.
-function edits(ui: FlightInspection) {
+function inputs(ui: FlightInspection) {
+  return { experiment: experimentInputs(ui), trainSettings: ui.trainSettings }
+}
+// Undoing all physical changes can leave an explicit but equivalent trial.
+// Expand inherited settings for comparison only. A natural body may be
+// outside the allowed trial ranges and must not become a synthetic request.
+function effective(input: ReturnType<typeof inputs>, ui: FlightInspection) {
+  const { experiment, trainSettings } = input
   return {
-    camo: ui.camo,
-    shell: ui.shell,
-    spectral: ui.spectral,
-    useMaterial: ui.useMaterial,
-    compositionSettings: ui.compositionSettings,
-    emissionSettings: ui.emissionSettings,
-    appearanceA: ui.appearanceA,
-    appearanceB: ui.appearanceB,
-    pinnedProbe: ui.pinnedProbe,
-    trainSettings: ui.trainSettings,
+    ...experiment,
+    trainSettings,
+    trial: experiment.trial ?? ui.originalTrial,
+    breakup: experiment.trial ? experiment.breakup : ui.skyBreakup,
   }
 }
 // Navigation preferences travel with a saved edit but never trigger a save.
 function settings(ui: FlightInspection) {
   return {
-    ...edits(ui),
+    ...experimentEdits(ui),
+    camo: ui.camo,
+    shell: ui.shell,
+    trainSettings: ui.trainSettings,
     graphProbe: ui.graphProbe,
     appearanceSlot: ui.appearanceSlot,
     trainEnabled: ui.trainEnabled,
     trainTarget: ui.trainTarget,
     trainTab: ui.trainTab,
     trainZoom: ui.trainZoom,
-  }
-}
-function inputs(ui: FlightInspection) {
-  // Undoing all physical changes can leave an explicit but equivalent trial.
-  return {
-    ...edits(ui),
-    trial: ui.trial ?? ui.originalTrial,
-    breakup: ui.trial ? ui.trialBreakup : ui.skyBreakup,
   }
 }
 export interface SavedExperiment extends SolutionRestore {
@@ -61,6 +64,7 @@ export interface SavedExperiment extends SolutionRestore {
   readonly view: View
   readonly recovery: RecoverySession | null
   readonly trainOffsetMs: number
+  readonly investigation: CapturedInvestigation | null
 }
 
 export function useExperimentHistory(ui: FlightInspection) {
@@ -72,7 +76,10 @@ export function useExperimentHistory(ui: FlightInspection) {
     baseline = inputs(ui)
   }
   function changed() {
-    return ui.inspecting && !sameSettings(inputs(ui), baseline)
+    return ui.inspecting && !sameSettings(effective(inputs(ui), ui), effective(baseline, ui))
+  }
+  function capture(context: FlightContext) {
+    return captureFlight(ui, baseline.experiment, context)
   }
   function forgetCurrent() {
     if (last.value?.entry.id === ui.selected?.id) last.value = null
@@ -87,6 +94,7 @@ export function useExperimentHistory(ui: FlightInspection) {
     view: View,
     recovery: RecoverySession | null,
     trainOffsetMs: number,
+    investigation: CapturedInvestigation | null = null,
   ) {
     if (ui.inspecting && ui.selected && (changed() || recovery?.edited)) {
       last.value = {
@@ -103,6 +111,7 @@ export function useExperimentHistory(ui: FlightInspection) {
         view: { ...view },
         recovery,
         trainOffsetMs,
+        investigation,
       }
     }
     begin()
@@ -141,6 +150,7 @@ export function useExperimentHistory(ui: FlightInspection) {
     // Inherited optics on a later visit are not this meteor's original settings.
     baseline = saved.baseline
     Object.assign(ui, saved.settings)
+    ui.parkedTrain = saved.investigation?.train ?? null
   }
 
   // Only the selected model and the user's saved scientific work determine
@@ -173,6 +183,7 @@ export function useExperimentHistory(ui: FlightInspection) {
     begin,
     clear,
     remember,
+    capture,
     compatible,
     apply,
     changed,

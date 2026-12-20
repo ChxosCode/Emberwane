@@ -120,6 +120,8 @@ const modules = [
   ...styles,
   // Vue, landscape definitions and shower names are shared with the library.
   'registry',
+  // Private input validation is deferred until library use or workspace capture.
+  'workspace',
   'physics.worker',
   'visibility.worker',
   'three-core',

@@ -119,7 +119,7 @@ test('ordinary startup opens no database and fetches no scenario library assets'
   const files: string[] = []
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname
-    if (/\/assets\/ScenarioLibrary-[\w-]+\.(js|css)$/.test(path)) files.push(path)
+    if (/\/assets\/(ScenarioLibrary|workspace)-[\w-]+\.(js|css)$/.test(path)) files.push(path)
   })
   await page.addInitScript(() => {
     IDBFactory.prototype.open = new Proxy(IDBFactory.prototype.open, {
@@ -139,7 +139,10 @@ test('ordinary startup opens no database and fetches no scenario library assets'
   await choose(page, 'My scenarios')
   await expect(button(page, 'Close library')).toBeVisible()
   await expect(root).toHaveAttribute('data-database-opened', 'true')
-  expect(files.some((path) => path.endsWith('.js'))).toBe(true)
+  expect(files.some((path) => path.includes('/ScenarioLibrary-') && path.endsWith('.js'))).toBe(
+    true,
+  )
+  expect(files.some((path) => path.includes('/workspace-') && path.endsWith('.js'))).toBe(true)
   expect(files.some((path) => path.endsWith('.css'))).toBe(true)
 })
 
