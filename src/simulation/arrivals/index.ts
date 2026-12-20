@@ -14,6 +14,11 @@ export const BLOCK_MS = 10_000
 const HOUR_MS = 3_600_000
 const TILE_EXPOSURE = (TILE_KM ** 2 * BLOCK_MS) / HOUR_MS
 
+/** The same token used in every generated entry ID, independent of shower calibration. */
+export function arrivalGeneratorVersion() {
+  return GENERATOR
+}
+
 export type Entry = NonNullable<ReturnType<typeof intersectEntry>> & {
   readonly id: string
   readonly showerId: string

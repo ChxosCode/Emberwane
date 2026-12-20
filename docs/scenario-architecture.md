@@ -2,9 +2,80 @@
 
 [Milestone 9 tracker](milestone-9.md#progress) · [Scenario decisions](roadmap.md#what-a-scenario-keeps) · [Current architecture](architecture.md#ownership)
 
-**9A.1 complete · December 19, 2026.** The [state inventory and behavioral contracts](scenario-state.md) describe the current simulator and establish [reference cases](scenario-state.md#reference-observations). The remaining steps describe planned behavior. No scenario API, file format or storage mechanism has been implemented.
+**9A.2 complete · December 19, 2026.** The [scenario module](../src/scenarios/index.ts) describes, validates and resolves a sky in memory. The [state inventory](scenario-state.md) identifies the source of each input. Capturing and activating a live sky, storage and file exchange remain future work.
 
-## First proof
+## Scenario values in 9A.2
+
+Use `createScenario` for new inputs. Pass an entire recorded definition to `resolveScenario` to check it against the installed resources. Removing old revisions and stamping the inputs again would defeat the compatibility check.
+
+| [Type](../src/scenarios/types.ts) | Purpose                                                                                                                                                                                                                           |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ScenarioValues`                  | The committed `sky`, requested `presentation` and chosen `opening`. All fields are explicit. See the [input ranges](scenario-state.md#sky-inputs) and [presentation rules](scenario-state.md#presentation-and-local-preferences). |
+| `Scenario`                        | An independent, deeply frozen copy with `formatVersion` and `compatibility`. Only this part is portable.                                                                                                                          |
+| `ScenarioResult`                  | Success returns the scenario and a separate `resolved` object with borrowed shower and landscape definitions and the calculated `openingUtcMs`. Failure returns issues without a partial sky.                                     |
+
+For example, given complete inputs named `values`, choose an opening 80 seconds after the configured start and check a copy.
+
+```ts
+const created = createScenario({
+  ...values,
+  opening: { ...values.opening, time: { kind: 'relative', offsetMs: 80_000 } },
+})
+if (created.ok) {
+  const replay = resolveScenario(structuredClone(created.scenario))
+  if (replay.ok) console.log(replay.resolved.openingUtcMs)
+  else console.warn(replay.issues)
+}
+```
+
+For a new paused opening at a fixed UTC, `openingAt(utcMs, view, rate)` copies the camera and defaults the rate to 1×. Pass these inputs through the constructor for validation. Neither construction nor resolution changes the live observation, starts a worker or loads an asset.
+
+### Validation and errors
+
+The [reader](../src/scenarios/validation.ts) checks the original plain data before any conversion could discard a field or change an invalid number. It checks finite values and editor limits without rounding positions to displayed precision. A manual magnitude limit of zero differs from automatic `null`. Motion suggestions distinguish `null` (automatic), `false` and `true`. The recipient retains local control.
+
+Lookup checks the selected mass cut, support across all populations and availability of population defaults. An Empirical observation can retain an inactive profile and breakup choice. Selecting Classical makes material relevant. Only Thermal uses the breakup setting.
+
+Each issue includes a field path, a stable code and an explanation. The root path is `$`. Callers can highlight `sky.minimumMg` or `opening.time.offsetMs` without parsing prose.
+
+| Code                               | Example                                                                                |
+| ---------------------------------- | -------------------------------------------------------------------------------------- |
+| `missing`, `unexpected`, `invalid` | An absent seed, a private experiment, an accessor or an out-of-range angle.            |
+| `unsupported-format`               | The recorded scenario structure has an unsupported version.                            |
+| `unknown-resource`                 | The requested shower or landscape is unavailable.                                      |
+| `unsupported-choice`               | The shower excludes the selected mass cut or one population lacks the requested model. |
+| `incompatible-revision`            | The arrival version is unavailable or a required dependency differs.                   |
+
+### Time rules
+
+The [time helper](../src/scenarios/time.ts) resolves a fixed `utcMs` or a signed `offsetMs` from `sky.epochUtcMs`. The configured start anchors the arrival grid and requires whole UTC milliseconds in 1900–2100. Opening and event positions preserve fractional milliseconds. Always calculate from the start, independently of previous resolutions and the private cursor.
+
+| Rule                        | Start 08:00:00 | Start moved to 08:05:00 |
+| --------------------------- | -------------- | ----------------------- |
+| Fixed at 08:01:20 UTC       | 08:01:20       | 08:01:20                |
+| Relative +80 s              | 08:01:20       | 08:06:20                |
+| Future relative event +90 s | 08:01:30       | 08:06:30                |
+
+An opening can cross midnight or the editor's year boundaries. At the extreme limits of the [UTC clock](../src/astronomy/time.ts), opening validation reserves one day on either side. [Ephemeris sampling](../src/astronomy/ephemeris.ts) reaches into the following day and trajectory calculations need earlier instants. The generic `resolveTime` helper checks the instant alone. It schedules no events.
+
+## Compatibility revisions
+
+The [compatibility checks](../src/scenarios/compatibility.ts) derive dependencies from the configuration. The application supplies the trusted catalog. A scenario cannot opt out of a required check. Maintain these revisions when the corresponding behavior changes.
+
+| Recorded dependency                                         | When to change it                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `formatVersion`                                             | Change the structure or meaning of portable fields. Version 1 has no migration path yet.                                                                                                                                                                                         |
+| `sky.shower.id`, `sky.shower.version`, `calibrationVersion` | Follow the [shower rules](showers.md#versioning-rules). Check arrival identity separately from calibration. A changed calibration for the selected definition requires review even when entry IDs match.                                                                         |
+| `generator`                                                 | Change the [arrival generator token](../src/simulation/arrivals/index.ts) for incompatible sampling or partitioning. It also appears in generated entry IDs.                                                                                                                     |
+| `sharedScience`                                             | Increment for incompatible changes to ephemerides, transmission, detection or other shared calculations.                                                                                                                                                                         |
+| `flightModel`                                               | Increment only the affected solver in `currentCatalog.flightModels` for a change confined to its implementation. A Thermal-only update can change a new comparison while a saved Empirical sky remains compatible. Temporary suspension at 60× leaves the selected model intact. |
+| `material`                                                  | Numerical models use the sorted set of [effective material keys](../src/simulation/materials/index.ts), including sampler and profile versions. Empirical records `null`.                                                                                                        |
+| `breakup` and `emission`                                    | Maintain the [structure revision](../src/simulation/fragmentation/settings.ts) for Thermal with active breakup and the [emission revision](../src/simulation/emission/index.ts) for Spectral. Inactive dependencies are `null`.                                                  |
+| `sky.landscapeId`, `obstructionRevision`                    | Increment the [horizon revision](../src/landscapes/registry.ts) for a change in silhouette, projection or orientation. Compatible artwork may advance `appearanceRevision` alone. Quality stays local.                                                                           |
+
+Developers maintain the scientific revisions independently of the app version and Git history. An unrecognized mismatch fails before activation. The [9A.2 tests](milestone-9.md#9a2-verification) cover changes to one dependency at a time.
+
+## Live replay goal for 9A.5
 
 Pause the opening Geminids just before the featured meteor. Turn the camera away, change the zoom and capture the observation in memory. Visit the Perseids, then reopen the captured sky. The same meteor should cross behind the viewer at the same UTC. Rewind, turn and inspect it. Check the entry ID, flight and visibility against the original. Repeat in the other direction.
 
@@ -18,7 +89,7 @@ Keep a small, explicit TypeScript representation of the values needed to reconst
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Scenario definition   | Configured UTC start, observing site, landscape ID, shower and model revisions, model options, mass threshold, physical and observer seeds, conditions and reference field | Determine what exists and what the modeled observer can detect. Add authored events and aurora when their phases define them.                   |
 | Scenario presentation | Intentional layers, star appearance, spectral display, optics, enhancement and suggested motion defaults                                                                   | Respect local accessibility and motion choices. Presentation gain leaves measured light unchanged.                                              |
-| Opening               | UTC, azimuth, altitude, vertical field of view, playback rate and autoplay                                                                                                 | First capture defaults to paused at the saved instant and view. Later saves retain a chosen opening unless the creator deliberately updates it. |
+| Opening               | Fixed UTC or signed offset, azimuth, altitude, vertical field of view, playback rate and autoplay                                                                          | First capture defaults to paused at the saved instant and view. Later saves retain a chosen opening unless the creator deliberately updates it. |
 | Private workspace     | Working cursor and camera, selections, panel state, pending edits, experiment inputs, Train and Recovery settings                                                          | Resume work locally. Export excludes this entire record. 9A establishes the separation. 9B owns durable restoration.                            |
 | Device and session    | Accessibility preferences, effective quality, temporary playback holds, viewport and navigation history                                                                    | Respect the recipient's capabilities and preferences. Keep these out of the scenario.                                                           |
 | Runtime               | Workers, pending requests, buffers, compiled histories, textures and caches                                                                                                | Reconstruct on demand. Never serialize these resources.                                                                                         |
@@ -78,7 +149,7 @@ Use these as behavioral tests. Existing workers may retire or rebuild their cach
 | Step | Deliverable                                                                                           | Acceptance check                                                                                                                                                         |
 | ---- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 9A.1 | [State inventory](scenario-state.md) · Complete. See [verification](milestone-9.md#9a1-verification). | Both showers, a sky with flights hidden, a numerical case and a modified observation have reproducible expected results before changes.                                  |
-| 9A.2 | Define immutable scenario and opening values, compatibility checks and time rules.                    | Round-trip plain values in memory. Reject unsupported inputs. Verify absolute and relative scheduling against the same clock without introducing a general event engine. |
+| 9A.2 | [Scenario values and compatibility](#scenario-values-in-9a2) · Complete.                              | Round-trip plain values in memory. Reject unsupported inputs. Verify absolute and relative scheduling against the same clock without introducing a general event engine. |
 | 9A.3 | Capture a committed sky without side effects.                                                         | No camera jump, playback change, live reference alias, private experiment or temporary quality choice leaks into the capture.                                            |
 | 9A.4 | Prepare and open the captured sky using existing restoration mechanisms.                              | Success restores the chosen instant and framing. Cancellation, missing terrain, superseded loads and stale worker replies preserve the correct sky and work.             |
 | 9A.5 | Verify replay, isolation and integration.                                                             | Run the first proof for both showers, compare direct seeks with continuous playback, test pre-start recovery and exercise existing demo, example and study return paths. |
@@ -90,4 +161,4 @@ Keep storage, browser import, migration UI, permanent workspace recovery and sha
 1. Cover UTC observations. Keep the fictional demo independent.
 2. Capture the underlying observation during inspection. Keep trial inputs, study lenses and working cursors private.
 3. Carry intentional layers and appearance with the sky. Preserve explicit twinkling and breeze settings as [suggested defaults](scenario-state.md#motion-intent). Respect the recipient’s local overrides, accessibility preferences and quality settings.
-4. Preserve an explicitly chosen opening until the creator changes it. Saving private progress must leave it intact.
+4. Preserve the selected opening rule until the creator changes it. Default to fixed UTC and allow an offset from the configured start. Saving private progress leaves the opening intact.

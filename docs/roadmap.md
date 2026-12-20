@@ -43,7 +43,7 @@ The [shared shower architecture](showers.md) and [Perseids](perseids/observing.m
 | Milestone                                           | Direction                                 | What someone could do                                                                             |
 | --------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | [8C–8E](milestone-8.md)                             | Additional showers · **Deferred**         | Observe the Leonids, Alpha Capricornids and Eta Aquariids. Catalog work can resume independently. |
-| [9](#9-scenarios-and-aurora)                        | Scenarios and Aurora · **9A.1 completed** | Compose a night with an aurora and several authored meteors, then save and share it.              |
+| [9](#9-scenarios-and-aurora)                        | Scenarios and Aurora · **9A.2 completed** | Compose a night with an aurora and several authored meteors, then save and share it.              |
 | [10](#10-natural-observation-and-persistent-trains) | Natural Observation and Persistent Trains | Revisit a missed crossing and watch its train drift as new meteors arrive.                        |
 | [11](#11-meteor-shower-creator)                     | Meteor Shower Creator                     | Create or duplicate a shower and tune its radiant, activity and populations.                      |
 | [12](#12-meteor-artistry-and-storms)                | Meteor Artistry and Storms                | Reuse designs, shape light curves and combine streams during an exceptional storm.                |
@@ -56,7 +56,7 @@ The [shared shower architecture](showers.md) and [Perseids](perseids/observing.m
 
 ## 9. Scenarios and Aurora
 
-**9A in progress.** See the [9A–9I tracker](milestone-9.md#progress), [9A architecture](scenario-architecture.md) and [state inventory](scenario-state.md). Capture and playback of saved scenarios remain planned.
+**9A in progress.** See the [9A–9I tracker](milestone-9.md#progress), [scenario values](scenario-architecture.md#scenario-values-in-9a2) and [state inventory](scenario-state.md). Capture and playback of saved scenarios remain planned.
 
 A scenario is a complete, replayable sky. Its first release should support one generated meteor shower, one auroral system and multiple individually authored meteors. The existing Geminids and Perseids provide the starting showers. Simultaneous independent showers, multiple auroral systems and a general shower editor fall outside M9.
 
@@ -73,7 +73,7 @@ Save the observation and its opening together. Keep a separate personal workspac
 | Part               | Behavior                                                                                                                                                                                                                           |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Observation        | Preserve the configured start, observing site, landscape, conditions, shower, aurora, model choices, seeds, authored events and applied overrides. Keep the camera separate from the simulated observer’s gaze.                    |
-| Opening            | By default, reopen paused at the saved instant with the saved camera direction and zoom. The creator can specify an opening time, direction, zoom, playback speed and whether playback starts automatically.                       |
+| Opening            | Default to paused at the saved UTC and camera view. Allow a fixed UTC or an offset from the configured start, direction, zoom, speed and autoplay. Preserve the chosen rule across saves.                                          |
 | Personal workspace | Keep unfinished experiments, selected objects, editor settings and working positions locally. Resuming work can return to a different moment from the one a viewer sees when opening the finished scenario.                        |
 | Local library      | Organize, save and reopen complete skies in the browser. Individual reusable shower and meteor designs can come later.                                                                                                             |
 | Portable file      | Export the finished scenario for backup or exchange without an account. Keep private working state out of the file. Open imports at the chosen view, allow immediate exploration and editing, and save changes as a separate copy. |

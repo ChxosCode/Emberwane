@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 19, 2026 · 9A in progress.** The [9A.1 inventory and behavioral contracts](scenario-state.md) are complete. Next is 9A.2, scenario values and compatibility. The simulator still has no scenario storage or capture. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
+**December 19, 2026 · 9A in progress.** [9A.2 scenario values and compatibility](scenario-architecture.md#scenario-values-in-9a2) are complete in memory. Next is 9A.3, capture of the committed observation. Storage and live activation remain planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
 
 ## What success looks like
 
@@ -38,6 +38,17 @@ The [state inventory](scenario-state.md) records current behavior and the [remai
 npm test -- src/observer/{examples,setupDraft,observationTime,playbackHolds,goldReplay,perseidExamples,useStars,useLandscape,recovery,recoveryUpdates,entries,useSolutions,skyIntegrity,skyService,skyBuffer}.test.ts src/simulation/visibility/sightings.test.ts
 npm run test:e2e -- --workers=2 e2e/galaxy-example.spec.ts e2e/numerical.spec.ts e2e/stellar-observation.spec.ts e2e/prairie-motion.spec.ts e2e/experiment-restoration.spec.ts e2e/guided.spec.ts
 ```
+
+### 9A.2 verification
+
+On the 9A.1 baseline `2aef454`, all 20 scenario tests passed. [Reference replay](../src/scenarios/replay.test.ts) reconstructs both guided skies from plain data, matches the seeded entries and reproduces all six model peaks. [Validation and compatibility](../src/scenarios/scenario.test.ts) cover frozen values, invalid fields, unavailable models, horizon changes, artwork updates and changes confined to one solver. [Time tests](../src/scenarios/time.test.ts) cover earlier openings, absolute UTC, signed offsets and repeated resolution.
+
+```sh
+npm test -- src/scenarios
+npm run check
+```
+
+The development suite passed 1,276 tests across 179 files, lint, formatting, dependency notices, strict typing and production build. The final inventory matched all 53 files in [Gold C.5.5](gold/qualification.md#verification-and-local-evidence). An initial direct export let the bundler inline the generator token. Reading it through a function restored the original build while keeping one source of truth for entry IDs.
 
 ## Scope and sequence
 
@@ -112,3 +123,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | 2026-12-19 | Created the local M9 branch from `d252506`. Recorded the agreed 9A–9I sequence and separated proposed 9A decisions from the implementation record.                                                                 | Discuss the scenario boundary, capture rules and replay guarantees before 9A implementation. |
 | 2026-12-19 | 9A.1 complete on baseline `d6dce8d`. [Regression checks](#9a1-verification) distinguish requested flights from suspension, camera from reference field, and display intent from temporary motion and tour effects. | Review 9A.2 values and compatibility using the two reference skies.                          |
+| 2026-12-19 | [9A.2 complete](#9a2-verification). Scenario values resolve in memory with independent scientific checks, compatible landscape updates and fixed or relative openings.                                             | Plan capture in 9A.3, including private work and motion intent.                              |

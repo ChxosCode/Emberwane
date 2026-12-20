@@ -191,7 +191,7 @@ Match IDs and crossing instants exactly. The table shows peak times at the manif
 
 ## Gaps for later steps
 
-1. **9A.2 · Values and compatibility.** A setup snapshot includes a full definition. Registry lookup checks the arrival version. Replay also needs the calibration and generator revisions. Use explicit values and preserve the difference between absent, zero, false and automatic.
+1. **Resolved in 9A.2.** [Scenario values](scenario-architecture.md#scenario-values-in-9a2) carry explicit fields and check calibration, generator, model and horizon revisions. Missing, zero, false and automatic values have distinct meanings.
 2. **9A.3 · Capture.** The visit bookmark finishes camera motion and includes personal work. The public motion getters expose effective values. They cannot distinguish every requested preference in the motion table. Capture will need access to intent separately, without mutating playback or exposing private drafts. Today's ordinary settings cannot express an independent creator opening.
 3. **9A.4 · Activation.** The restart path recenters and clears work. Test a separate opening path that preserves the previous sky until the requested one is usable. Include failed terrain loads, stale replies, canceled transitions and reduced quality on a second device.
 4. **9A.5 and 9B · Verification and durability.** These observations establish current behavior. Repeating them through an actual scenario round trip, resuming private work after reload and opening a shared file in a fresh browser require later implementation.
