@@ -177,3 +177,22 @@ test('Keep work inside an inspector returns to its unsubmitted name and trial', 
   expect(data.named[0]?.snapshot.investigation?.flight.trial?.massMg).toBe(316)
   expect(data.unnamed[0]?.version).toBe(999)
 })
+
+test('leaving a guided Flight protects an invalid number only until correction', async ({
+  page: p,
+}) => {
+  await click(p, 'Explore', 'Inspect a Geminid', 'Edit experiment')
+  const mass = p.getByRole('spinbutton', { name: 'Mass', exact: true })
+  const original = await mass.inputValue()
+  await mass.fill('-1')
+  await mass.press('Enter')
+  await click(p, 'Other exits', 'Leave example')
+  await expect(dialog(p, 'Unsaved sky')).toBeVisible()
+  await click(p, 'Cancel')
+  await expect(mass).toHaveValue('-1')
+  await mass.press('Escape')
+  await expect(mass).toHaveValue(original)
+  await click(p, 'Other exits', 'Leave example')
+  await expect(p.getByLabel('Simulation UTC')).toBeVisible()
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+})

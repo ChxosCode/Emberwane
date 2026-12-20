@@ -28,8 +28,8 @@ export function useAutomaticCheckpoints(
     unprotected() {
       const origin = app.links.origin()?.link
       return (
-        checkpoints.unprotected(app.links.current.value, true) ||
-        (!!origin && checkpoints.unprotected(origin, true))
+        checkpoints.unprotected(app.links.current.value, 'applied') ||
+        (!!origin && checkpoints.unprotected(origin, 'applied'))
       )
     },
     depart() {

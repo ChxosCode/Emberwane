@@ -40,7 +40,7 @@ interface Visit {
   scheduler: CheckpointScheduler
   latest?: Promise<WorkspaceCapture>
   substantive: boolean
-  unsavedEdit: boolean
+  unsavedEdit: false | 'edit' | 'draft'
   orphaned: boolean
   awaitingEdit: boolean
   scope: Scope
@@ -262,7 +262,9 @@ export function createAutomaticCheckpoints(
     }
     work.awaitingEdit = false
     if (kind === 'edit') work.substantive = true
-    if (kind !== 'progress') work.unsavedEdit = true
+    // Preserve an applied edit even if an invalid draft is later typed
+    // and canceled while the same snapshot is still pending.
+    if (kind === 'edit' || (kind === 'draft' && !work.unsavedEdit)) work.unsavedEdit = kind
     if (work.locked) work.changedWhileLocked = true
     else if (!work.blocked) work.scheduler.mark()
   }
@@ -294,9 +296,10 @@ export function createAutomaticCheckpoints(
     return !visits.get(link)?.blocked && matches(link.session, summary)
   }
 
-  // Ordinary Apply can itself be a draft awaiting the quiet deadline. A
-  // destructive Resume additionally protects pending edits, even in guides.
-  function unprotected(link: SkyLink, includePending = false) {
+  // When the caller already checked live and parked draft readers, only
+  // pending applied edits add a risk. A canceled number can still have a
+  // capture waiting for the inspector to mount.
+  function unprotected(link: SkyLink, includePending: boolean | 'applied' = false) {
     const work = visits.get(link)
     if (!work) return false
     // A temporarily unmounted inspector reports 'transition' until the
@@ -304,7 +307,10 @@ export function createAutomaticCheckpoints(
     return (
       work.blocked ||
       (work.unsavedEdit &&
-        (includePending || work.awaitingEdit || statusFor(work).phase === 'failed'))
+        (includePending === true ||
+          (includePending === 'applied' && work.unsavedEdit === 'edit') ||
+          work.awaitingEdit ||
+          statusFor(work).phase === 'failed'))
     )
   }
 

@@ -2688,6 +2688,7 @@ export function useObserver(
     resolveConfirmation,
     protectExample,
     experimentNeedsConfirmation,
+    hasInvestigationDrafts: () => !!investigation()?.drafts.length,
     hasObservationDrafts: (applying = false) =>
       drafts('observation').some((d) => !applying || d.editor !== 'setup'),
     userNavigation,

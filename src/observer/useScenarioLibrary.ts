@@ -26,6 +26,7 @@ type Observer = Pick<
   | 'links'
   | 'experimentNeedsConfirmation'
   | 'hasObservationDrafts'
+  | 'hasInvestigationDrafts'
   | 'visitOrigin'
   | 'underlyingSky'
   | 'scenarioOpening'
@@ -781,7 +782,9 @@ export function useScenarioLibrary(
       sky &&
       (changedSky(links.current.value, sky) ||
         observer.hasObservationDrafts(applying) ||
-        (!warnsAboutExperiment && checkpoints?.unprotected(links.current.value, !applying)))
+        (!warnsAboutExperiment &&
+          (observer.hasInvestigationDrafts() ||
+            checkpoints?.unprotected(links.current.value, applying ? false : 'applied'))))
     )
       sources.push({ link: links.current.value, sky })
     const origin = links.origin()
@@ -790,7 +793,8 @@ export function useScenarioLibrary(
       origin?.sky &&
       (changedSky(origin.link, origin.sky) ||
         origin.hasDrafts ||
-        (!observer.visitOrigin.value?.hasExperiment && checkpoints?.unprotected(origin.link, true)))
+        (!observer.visitOrigin.value?.hasExperiment &&
+          checkpoints?.unprotected(origin.link, 'applied')))
     )
       sources.push({ link: origin.link, sky: origin.sky })
     if (!sources.length) return proceedWithChange()
@@ -841,7 +845,9 @@ export function useScenarioLibrary(
     const link = guard?.sources[0]?.link
     if (!link || !ui.canSave) return
     const drafts =
-      link === links.current.value ? observer.hasObservationDrafts(true) : links.origin()?.hasDrafts
+      link === links.current.value
+        ? observer.hasObservationDrafts(true) || observer.hasInvestigationDrafts()
+        : links.origin()?.hasDrafts
     // Pending private text needs the copy transaction, which commits both
     // records before continuing. Save changes alone only writes the sky.
     if (!link.record) begin('create')
