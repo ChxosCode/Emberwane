@@ -35,7 +35,7 @@ test('an empty module cannot silently open a blank Flight', async ({ page }) => 
 })
 
 // Exercise the links emitted by Vite. Development injects styles through JS.
-for (const file of ['index-*.js', 'three-core-*.js', 'index-*.css', 'pointerGesture-*.css']) {
+for (const file of ['index-*.js', 'three-core-*.js', 'index-*.css', 'registry-*.css']) {
   test('startup can recover from a missing ' + file, async ({ page }) => {
     let broken = true
     await page.route('**/assets/' + file, (route) =>
@@ -119,7 +119,8 @@ test('ordinary startup opens no database and fetches no scenario library assets'
   const files: string[] = []
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname
-    if (/\/assets\/(ScenarioLibrary|workspace)-[\w-]+\.(js|css)$/.test(path)) files.push(path)
+    if (/\/assets\/(ScenarioLibrary|workspace|workspaceRestore)-[\w-]+\.(js|css)$/.test(path))
+      files.push(path)
   })
   await page.addInitScript(() => {
     IDBFactory.prototype.open = new Proxy(IDBFactory.prototype.open, {

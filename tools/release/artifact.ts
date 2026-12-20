@@ -104,9 +104,9 @@ for (const subset of ['latin', 'latin-ext']) {
 }
 const styles = [
   'index',
-  // Vite names the shared startup chunk for the gesture module. The two
-  // deferred studies share the elapsed-time display and its controls.
-  'pointerGesture',
+  // Shared controls ship with the registry. The two deferred studies
+  // share the elapsed-time display and its controls.
+  'registry',
   'TimelineAge',
   // Shared chart presentation and study interpretations load with inspection.
   'studyInterpretation',
@@ -118,10 +118,9 @@ const styles = [
 ]
 const modules = [
   ...styles,
-  // Vue, landscape definitions and shower names are shared with the library.
-  'registry',
-  // Private input validation is deferred until library use or workspace capture.
+  // The private reader and reconstruction code load on demand.
   'workspace',
+  'workspaceRestore',
   'physics.worker',
   'visibility.worker',
   'three-core',

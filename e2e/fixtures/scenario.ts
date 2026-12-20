@@ -7,7 +7,11 @@ import { trackKeyboard } from '../../src/observer/keyboardViewport'
 
 type ScenarioControls = Pick<
   InstanceType<typeof App>,
-  'captureScenario' | 'captureWorkspace' | 'activateScenario' | 'cancelActivation'
+  | 'captureScenario'
+  | 'captureWorkspace'
+  | 'restoreWorkspace'
+  | 'activateScenario'
+  | 'cancelActivation'
 >
 declare global {
   interface Window {
@@ -18,7 +22,12 @@ declare global {
 // Only this development fixture exposes the mounted component to Playwright.
 const app = createApp(App)
 app.onUnmount(trackKeyboard())
-const { captureScenario, captureWorkspace, activateScenario, cancelActivation } = app.mount(
-  '#app',
-) as InstanceType<typeof App>
-window.scenarios = { captureScenario, captureWorkspace, activateScenario, cancelActivation }
+const { captureScenario, captureWorkspace, restoreWorkspace, activateScenario, cancelActivation } =
+  app.mount('#app') as InstanceType<typeof App>
+window.scenarios = {
+  captureScenario,
+  captureWorkspace,
+  restoreWorkspace,
+  activateScenario,
+  cancelActivation,
+}

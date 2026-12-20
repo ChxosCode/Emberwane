@@ -121,6 +121,13 @@ export function solutionPath(
   return { id: solution.entry.id, selected: true, path, begin, end }
 }
 
+// A sighting outlives the projected hit and needs neither screen coordinates nor a trace.
+// Legacy workspaces identify the crossing but lack a witnessed time and magnitude.
+export interface LastSighting {
+  readonly flight: Pick<SkyFlight, 'entry' | 'endMs'>
+  readonly instant: number
+  readonly mag: number | undefined
+}
 export interface ViewedFlight extends SkyPoint {
   readonly flight: SkyFlight
   readonly instant: number

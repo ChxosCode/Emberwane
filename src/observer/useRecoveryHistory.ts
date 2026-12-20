@@ -24,6 +24,9 @@ interface Result {
   readonly plot: MarginPlot | null
   readonly margin: ReturnType<typeof recoveryChart> | null
 }
+export type PreparedRecovery = Pick<Result, 'settings' | 'history' | 'margin'> & {
+  readonly failed: boolean
+}
 type MarginPlot = (
   history: PerceptionHistory,
   settings: PerceptionSettings,
@@ -57,11 +60,51 @@ export function useRecoveryHistory(
     hold?.(active)
   }
 
+  // The app installs a fully computed study before the first draw. Its queued
+  // watcher should take the handoff once, unless a newer edit superseded it.
+  let adopted: { request: PerceptionSettings; attempt: number } | undefined
+  function adopt(value: PreparedRecovery) {
+    const input = source.value
+    if (!input) throw new Error('Recovery requires a loaded meteor.')
+    if (hold) adopted = { request: requested.value, attempt: revision.value }
+    fallback = undefined
+    result.value = { ...value, source: input, plot: plot.value }
+    historyTask = undefined
+    prepared = value.failed ? undefined : value.history
+    failed.value = value.failed
+    updating.value = false
+    keepTime(value.failed)
+  }
+
+  // A parked study keeps inputs only. If its saved edit still fails on
+  // reopening, recompute the prior readings against this flight and mask.
+  let fallback:
+    { source: Source; request: PerceptionSettings; settings: PerceptionSettings } | undefined
+  function retain(settings: PerceptionSettings | null) {
+    const input = source.value
+    const request = requested.value
+    fallback =
+      input && settings && !sameSettings(request, settings)
+        ? { source: input, request, settings }
+        : undefined
+  }
+
   watch(
     [source, requested, revision, plot],
     ([input, next, attempt, chart], previous, cleanup) => {
       const slider = dragging
       dragging = false
+      const saved = adopted
+      adopted = undefined
+      if (input !== fallback?.source || next !== fallback.request) fallback = undefined
+      if (
+        saved &&
+        input === result.value?.source &&
+        chart === result.value.plot &&
+        next === saved.request &&
+        attempt === saved.attempt
+      )
+        return
       failed.value = false
       if (input !== previous[0]) result.value = null
       // A target or timeline change can reuse even a partially compiled
@@ -81,8 +124,31 @@ export function useRecoveryHistory(
 
       const context = input
       const { solution, observer, environment, flash, blocked } = context
-      const configured = configure(next)
       function* prepare(): Generator<void, Result> {
+        try {
+          return yield* calculate(next)
+        } catch (error) {
+          if (!fallback) throw error
+          historyTask = undefined
+          prepared = undefined
+          // Keep fallback work local. A change of target can replace this
+          // generator at any yield, including halfway through compilation.
+          const settings = fallback.settings
+          const configured = configure(settings)
+          const history = yield* perceptionSteps(
+            solution,
+            observer,
+            environment,
+            flash,
+            configured,
+            blocked,
+          )
+          const margin = chart ? yield* chart(history, configured) : null
+          return { source: context, settings, history, margin, plot: chart }
+        }
+      }
+      function* calculate(settings: PerceptionSettings): Generator<void, Result> {
+        const configured = configure(settings)
         if (!prepared) {
           historyTask ??= perceptionSteps(
             solution,
@@ -96,7 +162,7 @@ export function useRecoveryHistory(
           historyTask = undefined
         }
         const margin = chart ? yield* chart(prepared, configured) : null
-        return { source: context, settings: next, history: prepared, margin, plot: chart }
+        return { source: context, settings, history: prepared, margin, plot: chart }
       }
       const task = prepare()
       let timer: ReturnType<typeof setTimeout>
@@ -113,8 +179,10 @@ export function useRecoveryHistory(
             const step = task.next()
             if (step.done) {
               result.value = step.value
+              fallback = undefined
               updating.value = false
-              keepTime(false)
+              failed.value = step.value.settings !== next
+              keepTime(failed.value)
               return
             }
           } while (!hold || performance.now() < deadline)
@@ -148,11 +216,15 @@ export function useRecoveryHistory(
 
   if (hold) onScopeDispose(() => keepTime(false))
   return {
+    adopt,
+    retain,
     updating,
     failed,
     // An edit can arrive before the queued watcher runs. Check the source
     // itself so a slot or flight change never inherits unrelated readings.
     previousObserver() {
+      if (fallback && fallback.source === source.value && fallback.request === requested.value)
+        return fallback.settings
       const completed = result.value
       return completed &&
         completed.source === source.value &&

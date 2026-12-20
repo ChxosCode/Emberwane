@@ -2,12 +2,23 @@ import { onBeforeUnmount, ref } from 'vue'
 import { resolveScenario } from '../scenarios'
 import type { ActivationResult, Destination } from './scenarioActivation'
 import type { Playback } from './playback'
+import type { RestorableWorkspace } from './workspaceRestore'
 
 interface ActivationHooks {
   available(): boolean
-  confirm(destination: Destination, accept: () => void, decline: () => void): void
+  confirm(
+    destination: Destination,
+    accept: () => void,
+    decline: () => void,
+    workspace: boolean,
+  ): void
   dismiss(): void
-  prepare(destination: Destination, signal: AbortSignal, complete: () => void): Promise<void>
+  prepare(
+    destination: Destination,
+    signal: AbortSignal,
+    complete: () => void,
+    work?: RestorableWorkspace,
+  ): Promise<void>
   invalidate(): void
 }
 
@@ -17,31 +28,25 @@ export function useScenarioActivation(clock: Playback, hooks: ActivationHooks) {
   const activation = ref<'idle' | 'confirming' | 'preparing'>('idle')
   let interrupt: ((failure?: boolean) => void) | undefined
 
-  async function activateScenario(input: unknown): Promise<ActivationResult> {
+  function activate(input: unknown, privateWork: boolean): Promise<ActivationResult> {
     if (interrupt || !hooks.available())
-      return {
+      return Promise.resolve({
         ok: false,
         reason: 'unavailable',
         message: 'Open a scenario from a ready observation.',
-      }
-    const destination = resolveScenario(input)
-    if (!destination.ok) return { ok: false, reason: 'invalid', issues: destination.issues }
-
+      })
     return new Promise<ActivationResult>((resolve) => {
       const request = new AbortController()
       function finish(result: ActivationResult) {
         if (interrupt !== cancel) return
         interrupt = undefined
-        const held = activation.value === 'preparing'
         if (!result.ok) request.abort()
-        if (held) clock.release('scenario', performance.now())
+        clock.release('scenario', performance.now())
         activation.value = 'idle'
-        if (held) hooks.invalidate()
+        hooks.invalidate()
         resolve(result)
       }
       function cancel(failure = false) {
-        // Closing the work-protection dialog synchronously invokes decline.
-        // Settle our actual outcome first so it cannot mask graphics loss.
         const dismiss = activation.value === 'confirming' && interrupt === cancel
         finish(
           failure
@@ -54,29 +59,56 @@ export function useScenarioActivation(clock: Playback, hooks: ActivationHooks) {
         )
         if (dismiss) hooks.dismiss()
       }
+      function failed(error: unknown) {
+        finish({
+          ok: false,
+          reason: 'failed',
+          message:
+            error instanceof Error ? error.message : 'The opening sky could not be prepared.',
+        })
+      }
+      function open(destination: Destination, work?: RestorableWorkspace) {
+        if (interrupt !== cancel) return
+        activation.value = 'confirming'
+        hooks.confirm(
+          destination,
+          () => {
+            if (interrupt !== cancel) return
+            clock.hold('scenario', performance.now())
+            activation.value = 'preparing'
+            void hooks
+              .prepare(
+                destination,
+                request.signal,
+                () => finish({ ok: true, scenario: destination.scenario }),
+                work,
+              )
+              .catch(failed)
+          },
+          () => cancel(),
+          !!work,
+        )
+      }
       interrupt = cancel
-      activation.value = 'confirming'
-      hooks.confirm(
-        destination,
-        () => {
-          if (interrupt !== cancel) return
-          clock.hold('scenario', performance.now())
-          activation.value = 'preparing'
-          void hooks
-            .prepare(destination, request.signal, () =>
-              finish({ ok: true, scenario: destination.scenario }),
-            )
-            .catch((error: unknown) =>
-              finish({
-                ok: false,
-                reason: 'failed',
-                message:
-                  error instanceof Error ? error.message : 'The opening sky could not be prepared.',
-              }),
-            )
-        },
-        () => finish({ ok: false, reason: 'canceled', message: 'Scenario opening canceled.' }),
-      )
+      if (privateWork) {
+        // Claim the same lock before the lazy reader loads. A canceled import
+        // must never turn into a replacement prompt on a subsequent visit.
+        clock.hold('scenario', performance.now())
+        activation.value = 'preparing'
+        void import('./workspaceRestore')
+          .then(({ readWorkspace }) => {
+            if (interrupt !== cancel) return
+            const result = readWorkspace(input)
+            if (!result.ok) return finish(result)
+            open(result.destination, result)
+          })
+          .catch(failed)
+      } else {
+        const destination = resolveScenario(input)
+        if (!destination.ok)
+          return finish({ ok: false, reason: 'invalid', issues: destination.issues })
+        open(destination)
+      }
     })
   }
   function cancelActivation() {
@@ -85,7 +117,8 @@ export function useScenarioActivation(clock: Playback, hooks: ActivationHooks) {
   onBeforeUnmount(cancelActivation)
   return {
     activation,
-    activateScenario,
+    activateScenario: (input: unknown) => activate(input, false),
+    restoreWorkspace: (input: unknown) => activate(input, true),
     cancelActivation,
     graphicsInterrupted: () => interrupt?.(true),
   }

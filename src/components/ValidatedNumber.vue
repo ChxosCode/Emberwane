@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useWorkspaceDrafts } from '../observer/workspaceDrafts'
 import type { EditorDraft } from '../persistence/workspace'
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { quantity, unitName } from '../observer/controlSemantics'
 import { shouldCommitDraft } from '../observer/draftValidation'
 import { revealEditor } from '../observer/keyboardViewport'
@@ -33,7 +33,7 @@ const emit = defineEmits<{
 const id = useId()
 const field = useTemplateRef('field')
 const draft = ref<string | null>(null)
-useWorkspaceDrafts(props.draftScope, () =>
+const take = useWorkspaceDrafts(props.draftScope, () =>
   draft.value === null
     ? []
     : [{ editor: props.draftEditor, field: props.draftField, text: draft.value }],
@@ -41,6 +41,16 @@ useWorkspaceDrafts(props.draftScope, () =>
 const invalid = ref(false)
 const notice = ref('')
 watch(invalid, (value) => emit('invalidChange', value))
+const restored = take(props.draftEditor, props.draftField)
+if (restored !== undefined) {
+  draft.value = restored
+  onMounted(() => {
+    // Use the same native constraints as a live edit, without dispatching a
+    // commit, moving focus or marking an unsubmitted value as applied.
+    invalid.value = !field.value?.querySelector('input')?.validity.valid
+    emit('draft', true)
+  })
+}
 const format = (n: number) => String(props.integer || props.exact ? n : Number(n.toPrecision(7)))
 const text = computed(() => draft.value ?? format(props.value))
 const limit = (value: number) =>

@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
+import { guideScenario } from '../../e2e/fixtures/guideScenario'
+import { sampleFlight } from '../persistence/flightFixture'
+import { flightCompatibility, type FlightState } from '../persistence/flight'
 import { WGS84 } from '../astronomy/earth'
 import { createArrivals, entryRegion, ENTRY_KM } from '../simulation/arrivals'
 import { compositionProfiles } from '../simulation/composition'
@@ -20,6 +23,7 @@ import { defaultTrain, windProfiles } from '../simulation/trains'
 import { useExperimentHistory } from './experimentHistory'
 import { initialView } from './view'
 import { useFlightInspection } from './useFlightInspection'
+import { prepareFlight } from './prepareFlight'
 
 // Keep actual Vue reactivity. Only capture the lifecycle callback since
 // this Node test has no component instance or rendering environment.
@@ -225,6 +229,161 @@ describe('Physical request and response contracts', () => {
     expect(ui.trialStatus.value).toBe('ready')
     expect(ui.current.value).toBe('classical')
   })
+})
+
+describe('Preparing a private Flight before workspace activation', () => {
+  const scenario = guideScenario()
+  const saved = sampleFlight(scenario, true)
+  const previous = { experiment: { ...initialExperiment(first), massMg: 316 }, breakup: null }
+  const edit = {
+    model: 'experiment',
+    trial: { ...previous.experiment, massMg: 322 },
+    previous: { trial: previous, thermal: saved.settings },
+  } as const
+  function prepare(changes: Partial<FlightState> = {}, controller = new AbortController()) {
+    const state = { ...saved, ...changes }
+    const flight = { ...state, compatibility: flightCompatibility(scenario, state) }
+    return prepareFlight(
+      scenario,
+      { flight, train: null, recovery: null, drafts: [] },
+      controller.signal,
+    )
+  }
+
+  it('installs solved results once and rejects a different physical request before clearing', async () => {
+    const prepared = prepare(edit)
+    const worker = workers[0]!
+    worker.reply()
+    worker.reply()
+    worker.reply()
+    const result = await prepared
+    expect(worker.terminated).toBe(true)
+    expect(result.active?.experiment).toEqual(edit.trial)
+    const ui = useSolutions()
+    ui.load(result.entry, scenario.sky.model, result.profile, undefined, result.request, result)
+    expect(ui.active.value).toBe(result.active)
+    expect(ui.lastSuccessfulTrial.value).toEqual(edit.trial)
+    expect(ui.pending.value).toEqual([])
+    expect(workers).toHaveLength(1)
+    const changed = { ...result.request, trial: previous.experiment }
+    expect(() =>
+      ui.load(result.entry, scenario.sky.model, result.profile, undefined, changed, result),
+    ).toThrow(/no longer matches/)
+    expect(ui.active.value).toBe(result.active)
+    worker.fail()
+    expect(ui.trialStatus.value).toBe('ready')
+  })
+
+  it('reopens a failed trial, permits a manual retry and restores the prior mass', async () => {
+    const prepared = prepare(edit)
+    const worker = workers[0]!
+    worker.fail()
+    worker.reply()
+    worker.reply()
+    const result = await prepared
+    expect(worker.jobs.filter((job) => job.model === 'experiment')).toHaveLength(1)
+    expect(result.active).toBeNull()
+    const ui = useSolutions()
+    ui.load(result.entry, scenario.sky.model, result.profile, undefined, result.request, result)
+    expect(ui.activeBlocked.value).toBe(true)
+    expect(ui.errors.value.experiment).toBe('Solver failed')
+    expect(ui.trial.value?.massMg).toBe(322)
+    expect(ui.lastSuccessfulTrial.value?.massMg).toBe(316)
+    ui.retryTrial()
+    const next = workers[1]!
+    expect(next.jobs.at(-1)?.experiment?.massMg).toBe(322)
+    next.fail()
+    ui.restorePreviousTrial()
+    vi.advanceTimersByTime(65)
+    expect(next.jobs.at(-1)?.experiment?.massMg).toBe(316)
+    next.reply()
+    expect(ui.active.value?.experiment?.massMg).toBe(316)
+    expect(ui.activeBlocked.value).toBe(false)
+  })
+
+  it('rebuilds a stale Thermal preview without relabeling it as the failed edit', async () => {
+    const prepared = prepare({
+      settings: { camo: true, shell: false },
+      previous: { trial: null, thermal: saved.settings },
+    })
+    const worker = workers[0]!
+    worker.fail()
+    worker.reply()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(worker.jobs.map((job) => [job.model, job.camo])).toEqual([
+      ['thermal', true],
+      ['classical', false],
+      ['thermal', false],
+    ])
+    worker.reply()
+    const result = await prepared
+    const ui = useSolutions()
+    ui.load(result.entry, scenario.sky.model, result.profile, undefined, result.request, result)
+    expect(ui.errors.value.thermal).toBe('Solver failed')
+    expect(ui.active.value?.model).toBe('thermal')
+    expect(ui.appliedThermal.value).toEqual(saved.settings)
+    expect(ui.camo.value).toBe(true)
+    expect(ui.activeBlocked.value).toBe(true)
+    ui.revertThermal()
+    expect(ui.activeBlocked.value).toBe(false)
+    expect(ui.errors.value.thermal).toBeUndefined()
+    expect(workers).toHaveLength(1)
+  })
+
+  it('allows an unrelated model failure but refuses missing required comparisons and components', async () => {
+    for (const comparison of [false, true]) {
+      const prepared = prepare({ compare: comparison })
+      const worker = workers.at(-1)!
+      worker.reply()
+      worker.fail()
+      if (comparison) await expect(prepared).rejects.toThrow('Solver failed')
+      else expect((await prepared).active?.model).toBe('thermal')
+      expect(worker.terminated).toBe(true)
+    }
+    const missing = prepare({ componentId: saved.entry.id + '/dust/1/1' })
+    workers.at(-1)!.reply()
+    workers.at(-1)!.reply()
+    await expect(missing).rejects.toThrow(/component/)
+  })
+
+  it('protects a previously successful trial when its required result cannot be rebuilt', async () => {
+    const prepared = prepare({ ...edit, trial: previous.experiment })
+    workers[0]!.fail()
+    workers[0]!.reply()
+    workers[0]!.reply()
+    await expect(prepared).rejects.toThrow('Solver failed')
+  })
+
+  it('keeps a valid trial independent of a failed, unselected Thermal preview', async () => {
+    const prepared = prepare(edit)
+    workers[0]!.reply()
+    workers[0]!.fail()
+    workers[0]!.reply()
+    const result = await prepared
+    expect(result.active?.experiment).toEqual(edit.trial)
+    expect(result.failures.thermal?.message).toBe('Solver failed')
+    expect(result.appliedThermal).toBeNull()
+  })
+
+  it.each(['abort', 'stall'])(
+    'retires the detached worker on %s and ignores late replies',
+    async (mode) => {
+      const controller = new AbortController()
+      const prepared = prepare(edit, controller)
+      const worker = workers[0]!
+      if (mode === 'abort') {
+        controller.abort()
+        await expect(prepared).rejects.toMatchObject({ name: 'AbortError' })
+      } else {
+        vi.advanceTimersByTime(30000)
+        await expect(prepared).rejects.toThrow(/stopped responding/)
+      }
+      expect(worker.terminated).toBe(true)
+      worker.reply()
+      expect(worker.jobs).toHaveLength(1)
+      expect(vi.getTimerCount()).toBe(0)
+    },
+  )
 })
 
 describe('Restoring the last edited meteor', () => {

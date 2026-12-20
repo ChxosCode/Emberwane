@@ -124,6 +124,7 @@ watch(
   <div v-if="s.notice" class="recovery-update ui-panel">
     {{ s.notice }}
     <button v-if="s.failed" class="ui-button" @click="s.retry">Retry recovery</button>
+    <button v-if="s.canRevert" class="ui-button" @click="s.revert">Revert observer</button>
   </div>
   <div
     ref="root"

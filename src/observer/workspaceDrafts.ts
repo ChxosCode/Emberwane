@@ -6,39 +6,90 @@ import type { SetupDraft } from './setupDraft'
 type Context = 'observation' | 'investigation'
 type Scope = Context | 'current'
 type Reader = () => readonly EditorDraft[]
+type Editor = EditorDraft['editor']
 
 // Editors retain ownership of raw text. Read only on explicit capture, with
 // distinct buckets for parked map controls and active scientific controls.
 export function createDraftRegistry(inspecting: () => boolean) {
   const readers = new Map<Reader, Scope>()
+  const pending: Record<Context, EditorDraft[]> = { observation: [], investigation: [] }
+  let stagedSetup: SetupDraft | undefined
+  function contextOf(scope: Scope): Context {
+    return scope === 'current' ? (inspecting() ? 'investigation' : 'observation') : scope
+  }
   function register(scope: Scope, reader: Reader) {
     readers.set(reader, scope)
     return () => readers.delete(reader)
   }
   function capture(context: Context): readonly EditorDraft[] {
-    const current = inspecting() ? 'investigation' : 'observation'
-    const drafts: EditorDraft[] = []
+    const drafts = [...pending[context]]
     for (const [read, scope] of readers) {
-      if ((scope === 'current' ? current : scope) !== context) continue
+      if (contextOf(scope) !== context) continue
       for (const draft of read()) drafts.push(Object.freeze({ ...draft }))
     }
     return Object.freeze(drafts)
   }
-  return { register, capture }
+
+  // A restored field stays capturable until its editor claims it. From then on
+  // the mounted editor owns correction, validation, Escape and dismissal.
+  function restore(context: Context, rows: readonly EditorDraft[], setup?: SetupDraft) {
+    pending[context] = rows.map((row) => Object.freeze({ ...row }))
+    if (context === 'observation') stagedSetup = setup
+  }
+  function clear(context: Context, editor?: Editor) {
+    pending[context] = editor ? pending[context].filter((row) => row.editor !== editor) : []
+    if (context === 'observation' && (!editor || editor === 'setup')) stagedSetup = undefined
+  }
+  function take(scope: Scope, editor: Editor, field: string) {
+    const rows = pending[contextOf(scope)]
+    const index = rows.findIndex((row) => row.editor === editor && row.field === field)
+    if (index >= 0) return rows.splice(index, 1)[0]!.text
+  }
+  function takeSetup() {
+    const setup = stagedSetup
+    if (setup) {
+      stagedSetup = undefined
+      // Location and raw seed fields have their own readers in child editors.
+      for (const { field } of setupDrafts(setup)) take('observation', 'setup', field)
+    }
+    return setup
+  }
+  function has(context: Context, editor: Editor) {
+    return pending[context].some((row) => row.editor === editor)
+  }
+  function backup() {
+    const observation = capture('observation')
+    const investigation = capture('investigation')
+    const setup = stagedSetup
+    return () => {
+      restore('observation', observation, setup)
+      restore('investigation', investigation)
+    }
+  }
+  return { register, capture, restore, clear, take, takeSetup, has, backup }
 }
 
-const key: InjectionKey<ReturnType<typeof createDraftRegistry>['register']> =
-  Symbol('workspace drafts')
+const key: InjectionKey<ReturnType<typeof createDraftRegistry>> = Symbol('workspace drafts')
 
 export function provideWorkspaceDrafts(inspecting: () => boolean) {
-  const { register, capture } = createDraftRegistry(inspecting)
-  provide(key, register)
-  return capture
+  const registry = createDraftRegistry(inspecting)
+  provide(key, registry)
+  const { capture, restore, clear, backup } = registry
+  return Object.assign(capture, { restore, clear, backup })
 }
 
 export function useWorkspaceDrafts(scope: Scope, read: Reader) {
-  const register = inject(key, null)
-  if (register) onScopeDispose(register(scope, read))
+  const registry = inject(key, null)
+  if (registry) onScopeDispose(registry.register(scope, read))
+  return (editor: Editor, field: string) => registry?.take(scope, editor, field)
+}
+
+export function useStagedSetup() {
+  return inject(key, null)?.takeSetup
+}
+
+export function hasWorkspaceDrafts(context: Context, editor: Editor) {
+  return inject(key, null)?.has(context, editor) ?? false
 }
 
 // A valid edit inside Observation settings is still staged until Apply.

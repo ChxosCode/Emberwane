@@ -21,7 +21,12 @@ import {
 import { componentSolution, type Model } from '../simulation/solutions'
 import type { PathGuide, SkyPoint } from './flights'
 import { useTimelineSteps } from './timelineSteps'
-import { useSolutions, thermalLabel, type SolutionRestore } from './useSolutions'
+import {
+  useSolutions,
+  thermalLabel,
+  type SolutionRestore,
+  type PreparedFlight,
+} from './useSolutions'
 import { useAppearance } from './useAppearance'
 import { preparationMs } from './useRecovery'
 import { useTrain, trainDurationS } from './useTrain'
@@ -324,6 +329,7 @@ export function useFlightInspection(
     entry: Entry,
     asFlight: boolean,
     restore?: SolutionRestore & { readonly skyPeakMs: number | null },
+    prepared?: PreparedFlight,
   ) {
     assertEntryShower(shower.value, entry)
     const reason = asFlight && modelReason(shower.value, skyModel.value)
@@ -352,6 +358,7 @@ export function useFlightInspection(
         ? structuralSettings(entry, resolvedStructure.value, resolvedProfile.value)
         : undefined,
       restore,
+      prepared,
     )
     if (panel.value === 'entry' || panel.value === 'experiment') panel.value = null
   }

@@ -408,7 +408,21 @@ const windowRange = shallowRef<FlightRange>(null)
 function readFlightEditor() {
   return { metric: metric.value, folded: folded.value, graphRange: windowRange.value }
 }
-defineExpose({ workspaceKind: 'flight', readSnapshot, readFlightEditor })
+function restoreFlightEditor(saved: ReturnType<typeof readFlightEditor>) {
+  metric.value = saved.metric
+  const range = saved.graphRange
+  windowRange.value =
+    range &&
+    range[0] >= ui.start &&
+    range[1] <= ui.stop &&
+    range[0] <= ui.utcMs &&
+    range[1] >= ui.utcMs
+      ? range
+      : null
+  if (compact.value && ui.panel && saved.folded !== folded.value)
+    resize(saved.folded ? 'collapsed' : 'reopen')
+}
+defineExpose({ workspaceKind: 'flight', readSnapshot, readFlightEditor, restoreFlightEditor })
 const from = computed(() => windowRange.value?.[0] ?? ui.start)
 const to = computed(() => windowRange.value?.[1] ?? ui.stop)
 const zooming = ref(false)

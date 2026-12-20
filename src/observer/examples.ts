@@ -18,7 +18,7 @@ import {
 } from '../simulation/showers'
 import { defaultConditions, type Conditions } from '../simulation/visibility/environment'
 import type { SavedExperiment } from './experimentHistory'
-import type { ViewedFlight } from './inspectionView'
+import type { LastSighting } from './inspectionView'
 import type { SkyModel } from './skyReport'
 import { initialView, type View } from './view'
 import type { ScenarioOpening, ScenarioPresentation } from '../scenarios'
@@ -268,7 +268,7 @@ export type ObservationBookmark = ShowerConfiguration &
   ObservationControls & {
     allSky: boolean
     featured: FeaturedMeteor | null
-    recent: ViewedFlight | null
+    recent: LastSighting | null
     spectral: boolean
     optics: AppearanceSettings['optics']
     experiment: SavedExperiment | null

@@ -91,6 +91,14 @@ export function useWorkspaceModules(
     RecoveryInspector,
     pending,
     phase: timing.phase,
+    // Resolve the actual inspector before its destination can replace a live visit.
+    // Warming an import cannot mount anything or take ownership of playback.
+    async preload(kind: 'observation' | 'flight' | 'train' | 'recovery') {
+      if (kind === 'observation') return
+      FlightInspector.value ??= (await loaders.Flight()).default
+      if (kind === 'train') TrainInspector.value ??= (await loaders.Train()).default
+      if (kind === 'recovery') RecoveryInspector.value ??= (await loaders.Recovery()).default
+    },
     retry() {
       if (pending.value) void load(pending.value)
     },

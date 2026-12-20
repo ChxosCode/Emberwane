@@ -20,7 +20,7 @@ import type { FlightInspection } from './useFlightInspection'
 import type { SkyPoint } from './flights'
 import { recoveryChartSteps, type EyeMetric } from './recoveryPlot'
 import type { RecoveryWindow } from './timelineSteps'
-import { useRecoveryHistory } from './useRecoveryHistory'
+import { type PreparedRecovery, useRecoveryHistory } from './useRecoveryHistory'
 import { wrap, type View } from './view'
 
 export const recoveryRates = [0.01, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 120]
@@ -183,8 +183,26 @@ export function useRecovery(
     return (history: PerceptionHistory, configured: PerceptionSettings) =>
       recoveryChartSteps(flight, { ...eye, history, configured }, input.blocked, 'margin')
   })
-  const { settings, history, margin, updating, failed, previousObserver, retry, markDrag, flush } =
-    useRecoveryHistory(source, requested, marginPlot, responseSettings, hold)
+  const {
+    settings,
+    history,
+    margin,
+    updating,
+    failed,
+    previousObserver,
+    retry,
+    markDrag,
+    flush,
+    adopt,
+    retain,
+  } = useRecoveryHistory(source, requested, marginPlot, responseSettings, hold)
+  const canRevert = computed(() => failed.value && !!previousObserver())
+  function revert() {
+    const previous = previousObserver()
+    if (!failed.value || !previous) return
+    if (slot.value === 'A') a.value = previous
+    else b.value = previous
+  }
   const configured = computed(() => responseSettings(settings.value))
   const notice = computed(() => {
     if (!updating.value && !failed.value) return ''
@@ -331,7 +349,7 @@ export function useRecovery(
     }
   }
 
-  function restore(session: RecoverySession): number {
+  function restore(session: RecoverySession, prepared?: PreparedRecovery): number {
     const flight = ui.thermal!
     if (flight.entry.id !== session.entryId || showerKey(ui.shower) !== session.showerKey) {
       initialize()
@@ -351,6 +369,9 @@ export function useRecovery(
     Object.assign(view, session.view)
     ui.recoveryWindow = session.windowS
     ui.loop = session.loop
+    ui.panel = session.conditionsOpen ? 'conditions' : null
+    if (prepared) adopt(prepared)
+    else retain(session.previousObserver)
     return Math.max(ui.start, Math.min(ui.stop, flight.endMs + session.endOffsetMs))
   }
 
@@ -367,6 +388,8 @@ export function useRecovery(
     failed,
     notice,
     retry,
+    canRevert,
+    revert,
     adjust,
     flush,
     configured,

@@ -114,7 +114,7 @@ function preset(e: Event) {
 }
 const target = computed(() => s.readings?.target)
 const hip = ref('')
-useWorkspaceDrafts('investigation', () => {
+const take = useWorkspaceDrafts('investigation', () => {
   const selected = s.target.hip
   return hip.value === (selected === null ? '' : String(selected))
     ? []
@@ -129,6 +129,7 @@ watch(
   },
   { immediate: true },
 )
+hip.value = take('recovery', 'hip') ?? hip.value
 // Read the native text before numeric coercion. Only Find star applies it.
 function editHip(event: Event) {
   hip.value = (event.target as HTMLInputElement).value

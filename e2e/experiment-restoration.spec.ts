@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
+import { interceptFlightEdits } from './fixtures/experiment'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const time = (p: Page) => p.getByRole('slider', { name: 'Flight time' })
@@ -24,44 +25,6 @@ async function editMass(p: Page, value: string) {
   await mass(p).press('Enter')
 }
 
-// Count only the edited calculation across worker replacements. All other
-// requests, including the original solutions and successful retries, run normally.
-async function intercept(
-  p: Page,
-  target: 'CAMO' | '322 mg',
-  replies: ('hold' | 'reject' | 'solve')[],
-) {
-  await p.addInitScript(
-    ({ target, replies }) => {
-      let count = 0
-      Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {
-        apply(send, worker: Worker, args) {
-          const job = args[0]
-          const matches =
-            target === 'CAMO'
-              ? job?.model === 'thermal' && job.camo
-              : job?.model === 'experiment' && job.experiment.massMg === 322
-          if (matches) {
-            const reply = replies[count++]
-            if (reply === 'hold') return
-            if (reply !== 'solve') {
-              const error = 'Interrupted ' + target + ' request ' + count
-              queueMicrotask(() => {
-                worker.dispatchEvent(
-                  new MessageEvent('message', { data: { serial: job.serial, error } }),
-                )
-              })
-              return
-            }
-          }
-          return Reflect.apply(send, worker, args)
-        },
-      })
-    },
-    { target, replies },
-  )
-}
-
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
@@ -71,7 +34,7 @@ for (const state of ['pending', 'failed'] as const) {
   test(
     'a ' + state + ' Thermal edit survives confirmed replacement with Empirical selected',
     async ({ page: p }) => {
-      await intercept(
+      await interceptFlightEdits(
         p,
         'CAMO',
         state === 'pending' ? ['hold', 'solve'] : ['reject', 'reject', 'solve'],
@@ -109,7 +72,7 @@ for (const state of ['pending', 'failed'] as const) {
 test('a failed trial restores the latest request and can still revert to the prior successful mass', async ({
   page: p,
 }) => {
-  await intercept(p, '322 mg', ['reject', 'reject', 'reject'])
+  await interceptFlightEdits(p, '322 mg', ['reject', 'reject', 'reject'])
   await open(p)
   await click(p, 'Edit experiment')
   await editMass(p, '316')

@@ -25,10 +25,15 @@ import { obstructionFor, type Terrain } from './terrain'
 
 export type ActivationResult =
   | { readonly ok: true; readonly scenario: Scenario }
-  | { readonly ok: false; readonly reason: 'invalid'; readonly issues: readonly ScenarioIssue[] }
   | {
       readonly ok: false
-      readonly reason: 'unavailable' | 'canceled' | 'failed'
+      readonly reason: 'invalid'
+      readonly message?: string
+      readonly issues: readonly ScenarioIssue[]
+    }
+  | {
+      readonly ok: false
+      readonly reason: 'unavailable' | 'canceled' | 'failed' | 'incompatible'
       readonly message: string
     }
 
@@ -136,7 +141,13 @@ interface Preparation {
   readonly quality: LandscapeQuality
   readonly limit: number
   readonly signal: AbortSignal
-  readonly present: (layers: OpeningLayers, assets: InstalledLandscape | undefined) => void
+  /** A restored inspection can use a different panorama and UTC from its parked map. */
+  readonly inspectionLandscape?: LandscapeId
+  readonly coverageTime?: (config: Configuration) => Promise<number | null>
+  readonly present: (
+    layers: OpeningLayers,
+    assets: InstalledLandscape | undefined,
+  ) => void | Promise<void>
 }
 
 /** A candidate image belongs to this request until the renderer commits it.
@@ -147,7 +158,8 @@ export async function prepareOpening(destination: Destination, request: Preparat
     resolved,
   } = destination
   const { signal, limit, quality } = request
-  const { landscapeId: id, model, profile, structure, site, seed, minimumMg } = sky
+  const { model, profile, structure, site, seed, minimumMg } = sky
+  const id = request.inspectionLandscape ?? sky.landscapeId
   async function load(
     tier: LandscapeQuality,
     mask: LoadTerrain | Terrain,
@@ -164,24 +176,28 @@ export async function prepareOpening(destination: Destination, request: Preparat
     const terrain = staged ? staged.mask : request.terrain
     if (!terrain) throw new GraphicsError('horizon')
     const config = { shower: resolved.shower, site, terrain, model, profile, structure, seed }
-    const needsCoverage =
-      presentation.flights && model !== 'empirical' && !(opening.autoplay && opening.rate > 1)
-    const coverage = needsCoverage
-      ? await prepareScenarioCoverage(config, resolved.openingUtcMs, minimumMg, signal)
-      : undefined
+    const at = request.coverageTime
+      ? await request.coverageTime(config)
+      : presentation.flights && !(opening.autoplay && opening.rate > 1)
+        ? resolved.openingUtcMs
+        : null
+    const coverage =
+      at !== null && model !== 'empirical'
+        ? await prepareScenarioCoverage(config, at, minimumMg, signal)
+        : undefined
     signal.throwIfAborted()
-    if (coverage && !coverage.matches(config, resolved.openingUtcMs, minimumMg))
+    if (coverage && (at === null || !coverage.matches(config, at, minimumMg)))
       throw Error('Opening coverage does not match the scenario.')
     const layers = { ...openingLayers(destination, terrain, coverage), coverage, config }
     try {
-      request.present(layers, staged)
+      await request.present(layers, staged)
     } catch (error) {
       if (!(error instanceof LandscapeAllocationError) || staged?.tier !== 'high') throw error
       releaseLandscape(staged)
       staged = undefined
       staged = await load('compact', terrain, true)
       signal.throwIfAborted()
-      request.present(layers, staged)
+      await request.present(layers, staged)
     }
     staged = undefined
   } finally {

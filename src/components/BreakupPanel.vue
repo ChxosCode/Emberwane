@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { draftHint, retentionHint, useFeedback, useProtection } from '../observer/workProtection'
+import { hasWorkspaceDrafts } from '../observer/workspaceDrafts'
 
 import ValidatedNumber from './ValidatedNumber.vue'
 import { significant, standalone } from '../observer/measurements'
@@ -18,7 +19,7 @@ import type { FragmentSettings, FragmentMode, TriggerKind } from '../simulation/
 const { inspection: ui } = defineProps<{ inspection: FlightInspection }>()
 const emit = defineEmits<{ seek: [time: number]; center: []; replay: [] }>()
 const system = computed(() => ui.active?.system)
-const editing = ref(!system.value)
+const editing = ref(!system.value || hasWorkspaceDrafts('investigation', 'breakup'))
 const drafts = ref(new Set<string>())
 defineExpose({
   hasDraft: computed(() => drafts.value.size > 0),

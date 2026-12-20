@@ -260,7 +260,7 @@ export function createLandscapeController(
     },
     installed,
     // The scenario transaction already verified the upload and first frame.
-    adopt(assets: InstalledLandscape) {
+    adopt(assets: Pick<InstalledLandscape, 'id' | 'tier' | 'fallback'>) {
       state.id = assets.id
       installed(assets)
     },

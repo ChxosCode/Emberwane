@@ -15,6 +15,7 @@ import {
   meteor,
   nullable,
   oneOf,
+  optional,
   range,
   read,
   record,
@@ -87,6 +88,7 @@ function navigation(scenario: Scenario) {
     entriesExpanded: flag,
     selected: crossing,
     recent: crossing,
+    sighting: optional(record({ instant: finite, mag: finite })),
     featured: crossing,
     celestial: nullable(celestial),
     previousView: nullable(mapView),
@@ -96,12 +98,13 @@ function navigation(scenario: Scenario) {
     guides,
   })
 }
+type Navigation = ReturnType<ReturnType<typeof navigation>>
 export interface ObservationState {
   readonly utcMs: number
   readonly earliestUtcMs: number
   readonly view: Readonly<View>
   readonly rate: number
-  readonly navigation: ReturnType<ReturnType<typeof navigation>> | null
+  readonly navigation: (Omit<Navigation, 'sighting'> & Partial<Pick<Navigation, 'sighting'>>) | null
   readonly drafts: readonly EditorDraft[]
 }
 
@@ -165,6 +168,9 @@ function observation(sky: Scenario): Reader<ObservationState> {
         path + '.earliestUtcMs',
         'The earlier rewind boundary expires at the configured start.',
       )
+    const { recent, sighting } = result.navigation ?? {}
+    if (sighting && (!recent || sighting.instant < recent.utcMs || sighting.instant > result.utcMs))
+      invalid(path + '.navigation.sighting', 'The sighting does not belong to this observation.')
     for (const { editor } of result.drafts) {
       if (!['setup', 'camera', 'conditions', 'activity'].includes(editor)) invalid(path + '.drafts')
     }

@@ -4,10 +4,12 @@ import type { CompositionModel } from '../simulation/composition'
 import {
   compileTrain,
   defaultTrain,
+  type TrainRecord,
   type TrainSample,
   type TrainSettings,
 } from '../simulation/trains'
-import { minInspectionFov, maxFov } from './view'
+import type { FlightInspection } from './useFlightInspection'
+import { minInspectionFov, maxFov, type View } from './view'
 
 export const trainDurationS = 900
 export const trainRates = [1, 5, 10, 30, 60, 120]
@@ -20,13 +22,21 @@ export function useTrain(inventory: ComputedRef<CompositionModel | null>) {
   const trainMode = ref(false)
   const trainPanelOpen = ref<boolean | null>(null)
   const parkedTrain = shallowRef<TrainState | null>(null)
+  const trainReopen = ref(false)
   const trainSettings = shallowRef<TrainSettings>(defaultTrain)
   const trainTab = ref<TrainTab>('atmosphere')
   const trainTarget = ref<'centroid' | 'brightest'>('centroid')
   const trainSample = shallowRef<TrainSample | null>(null)
-  const trainRecord = computed(() =>
-    trainEnabled.value && inventory.value ? compileTrain(inventory.value) : null,
-  )
+  // A prepared train belongs only to the exact inventory installed with it.
+  // Changing composition or the physical solution creates a new inventory.
+  const prepared = new WeakMap<CompositionModel, TrainRecord>()
+  function adoptTrain(record: TrainRecord) {
+    if (inventory.value) prepared.set(inventory.value, record)
+  }
+  const trainRecord = computed(() => {
+    const model = trainEnabled.value && inventory.value
+    return model ? (prepared.get(model) ?? compileTrain(model)) : null
+  })
   function editTrain(change: Partial<TrainSettings>) {
     trainSettings.value = { ...trainSettings.value, ...change }
   }
@@ -35,6 +45,7 @@ export function useTrain(inventory: ComputedRef<CompositionModel | null>) {
     trainEnabled.value = false
     trainPanelOpen.value = null
     parkedTrain.value = null
+    trainReopen.value = false
     trainSettings.value = defaultTrain
     trainTab.value = 'atmosphere'
     trainTarget.value = 'centroid'
@@ -45,6 +56,8 @@ export function useTrain(inventory: ComputedRef<CompositionModel | null>) {
     trainMode,
     trainPanelOpen,
     parkedTrain,
+    trainReopen,
+    adoptTrain,
     trainRecord,
     trainSample,
     trainSettings,
@@ -53,6 +66,21 @@ export function useTrain(inventory: ComputedRef<CompositionModel | null>) {
     editTrain,
     clearTrain,
   }
+}
+
+/** A saved study already has its camera, including manually framed views.
+ * Move its signed offset with the current flight end after a physical edit. */
+export function restoreTrain(ui: FlightInspection, view: View, state: TrainState) {
+  ui.trainMode = true
+  ui.panel = state.conditionsOpen ? 'conditions' : null
+  ui.trainPanelOpen = state.panelOpen
+  ui.follow = state.follow
+  ui.paths = state.paths
+  ui.showComponents = false
+  ui.loop = state.loop
+  Object.assign(view, state.view)
+  const at = ui.thermal!.endMs + state.endOffsetMs
+  return { rate: state.rate, utcMs: Math.max(ui.start, Math.min(ui.stop, at)) }
 }
 
 /** Bound the luminous core around the spherical centroid. Preserve room

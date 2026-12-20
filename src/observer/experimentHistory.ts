@@ -3,7 +3,7 @@ import { sameSettings } from './workProtection'
 import type { Entry } from '../simulation/arrivals'
 import { modelReason, showerKey } from '../simulation/showers'
 import type { FlightInspection } from './useFlightInspection'
-import type { Numerical, SolutionRestore } from './useSolutions'
+import type { Numerical, PreparedFlight, SolutionRestore } from './useSolutions'
 import type { RecoverySession } from './useRecovery'
 import type { View } from './view'
 import { setupDate } from './setupDraft'
@@ -141,10 +141,10 @@ export function useExperimentHistory(ui: FlightInspection) {
       saved.settings.trainEnabled
     return !needsThermal || !modelReason(shower, 'thermal', entry.populationId)
   }
-  function apply(saved: SavedExperiment) {
+  function apply(saved: SavedExperiment, prepared?: PreparedFlight) {
     if (!compatible(saved)) return
     ui.panel = null
-    ui.select(saved.entry, true, saved)
+    ui.select(saved.entry, true, saved, prepared)
     // During a swap remember() already placed the other edited entry here.
     if (last.value === saved) last.value = null
     // Inherited optics on a later visit are not this meteor's original settings.

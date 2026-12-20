@@ -13,6 +13,10 @@ export interface WorkspaceSurface {
   panels(): { skyExpanded: boolean; entriesExpanded: boolean; returnLocal: boolean }
   flightEditor(): FlightEditor | undefined
   mounted(): WorkingSnapshot['kind']
+  preload?(kind: WorkingSnapshot['kind']): Promise<void>
+  backupPanels?(): () => void
+  restorePanels?(state: ObservationState['navigation']): void
+  restoreEditor?(editor: FlightEditor): void
 }
 export interface WorkspaceInputs {
   readonly scenario: Scenario

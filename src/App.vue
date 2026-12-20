@@ -125,6 +125,7 @@ const reader = useTemplateRef<
   SnapshotReader & {
     workspaceKind: 'flight' | 'train' | 'recovery'
     readFlightEditor?(): FlightEditor
+    restoreFlightEditor?(editor: FlightEditor): void
   }
 >('reader')
 const observer = useObserver(canvas, startInDemo, props.start, {
@@ -135,6 +136,30 @@ const observer = useObserver(canvas, startInDemo, props.start, {
   }),
   flightEditor: () => reader.value?.readFlightEditor?.(),
   mounted: () => reader.value?.workspaceKind ?? 'observation',
+  preload: (kind) => preloadWorkspace(kind),
+  restoreEditor: (editor) => reader.value?.restoreFlightEditor?.(editor),
+  backupPanels() {
+    const prior = {
+      savedPanels,
+      returnLocal,
+      sky: skyExpanded.value,
+      entries: entriesExpanded.value,
+    }
+    return () => {
+      savedPanels = prior.savedPanels
+      returnLocal = prior.returnLocal
+      skyExpanded.value = prior.sky
+      entriesExpanded.value = prior.entries
+    }
+  },
+  restorePanels(state) {
+    returnLocal = false
+    savedPanels = null
+    const keepSelectionVisible = (compact.value || narrowSky.value) && !!state?.celestial
+    skyExpanded.value = !keepSelectionVisible && !!state?.skyExpanded
+    entriesExpanded.value =
+      !keepSelectionVisible && !!state?.entriesExpanded && (!compact.value || !skyExpanded.value)
+  },
 })
 const {
   nav,
@@ -174,6 +199,7 @@ const {
   activation,
   captureScenario,
   captureWorkspace,
+  restoreWorkspace,
   activateScenario,
   cancelActivation,
   setupHasSavedWork,
@@ -235,7 +261,13 @@ const { feedback: saveMessage, notify: saved } = useFeedback()
 const { ui: library, sync: syncSky, protect: protectSky } = useScenarioLibrary(observer, saved)
 // Keep scenario operations on the mounted component. No route or browser
 // global is needed to invoke them from a host.
-defineExpose({ captureScenario, captureWorkspace, activateScenario, cancelActivation })
+defineExpose({
+  captureScenario,
+  captureWorkspace,
+  restoreWorkspace,
+  activateScenario,
+  cancelActivation,
+})
 provide(fireballCommand, tryFireball)
 watch(observationRevision, () => {
   if (!scenarioOpening.value) return
@@ -250,6 +282,7 @@ const {
   pending: loadingWorkspace,
   phase: workspacePhase,
   retry: retryWorkspace,
+  preload: preloadWorkspace,
 } = useWorkspaceModules(inspection, holdWorkspace, () => exampleStatus.value === 'loading')
 
 function leaveWorkspace() {
@@ -1380,6 +1413,7 @@ onBeforeUnmount(() => {
           terrain
         "
         :inspection="inspection"
+        :key="inspection.selected.id"
         :entry="inspection.selected"
         :read-assessment="readFlightAssessment"
         :hold-graph-zoom="holdGraphZoom"

@@ -53,7 +53,8 @@ const open = computed({
 })
 onMounted(() => {
   measure()
-  emit('frame')
+  if (ui.trainReopen) ui.trainReopen = false
+  else emit('frame')
 })
 const sample = computed(() => ui.trainSample)
 const timeline = useTemplateRef('timeline')

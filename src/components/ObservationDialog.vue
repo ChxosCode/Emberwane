@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { setupDrafts, useWorkspaceDrafts } from '../observer/workspaceDrafts'
+import { setupDrafts, useStagedSetup, useWorkspaceDrafts } from '../observer/workspaceDrafts'
 import { computed, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue'
 import { ChevronRight, Telescope } from '@lucide/vue'
 import { useLandscape } from '../observer/useLandscape'
@@ -52,6 +52,7 @@ const activating = computed(
   () => landscape.intent === 'setup' && !!(landscape.pending || landscape.failure),
 )
 const draft = shallowRef<SetupDraft>()
+const takeSetup = useStagedSetup()
 useWorkspaceDrafts('observation', () => (draft.value ? setupDrafts(draft.value) : []))
 const active = useShower()
 const shower = computed(() => draft.value?.current.shower ?? active.value)
@@ -117,7 +118,7 @@ function confidence(model: ShowerModel) {
 }
 function show(setup: ObservationSetup) {
   observerInvalid.value = simulationInvalid.value = false
-  draft.value = setupDraft(setup)
+  draft.value = takeSetup?.() ?? setupDraft(setup)
   dialog.value?.showModal()
   void nextTick(() => {
     fields.value?.scrollTo(0, 0)

@@ -6,6 +6,7 @@ import type { FragmentSettings } from '../simulation/fragmentation/types'
 import { STRUCTURE_VERSION } from '../simulation/fragmentation/settings'
 import type { SkyModel } from './skyReport'
 import { useCalculationTiming } from './calculationTiming'
+import { sameSettings } from './workProtection'
 import {
   decodeFlight,
   describeFailure,
@@ -56,6 +57,33 @@ export interface SolutionRestore {
     readonly trial: TrialInputs | null
   }
 }
+type Failure = { issue: CalculationFailure; message: string }
+type Failures = Partial<Record<Numerical, Failure | undefined>>
+
+/** A short-lived handoff between workspace preparation and the live inspector.
+ * These results never belong to a checkpoint or an experiment history record. */
+export interface PreparedFlight {
+  readonly entry: Entry
+  readonly profile: MaterialProfileId
+  readonly skyBreakup: FragmentSettings | null
+  readonly request: SolutionRestore
+  readonly active: FlightSolution | null
+  readonly solutions: readonly FlightSolution[]
+  readonly failures: Failures
+  readonly appliedThermal: ThermalOptions | null
+}
+
+function matchesRequest(a: SolutionRestore, b: SolutionRestore) {
+  return (
+    a.model === b.model &&
+    a.settings.camo === b.settings.camo &&
+    a.settings.shell === b.settings.shell &&
+    sameSettings(a.trial, b.trial) &&
+    sameSettings(a.breakup, b.breakup) &&
+    sameSettings(a.previous, b.previous)
+  )
+}
+
 export function initialExperiment(
   entry: Entry,
   profile: MaterialProfileId = 'reference',
@@ -74,6 +102,17 @@ export function useSolutions(
   onResetTrial?: () => void,
   shower: Readonly<Ref<ShowerDefinition>> = shallowRef(geminidShower),
 ) {
+  const queue = createSolutionQueue(shower, onResetTrial)
+  onBeforeUnmount(queue.dispose)
+  return queue.ui
+}
+
+/** Each queue owns its worker and cache. A detached workspace can prepare
+ * the same validated results without clearing the current inspector. */
+export function createSolutionQueue(
+  shower: Readonly<Ref<ShowerDefinition>>,
+  onResetTrial?: () => void,
+) {
   const revision = computed(() => showerKey(shower.value))
   const current = ref<Model>(shower.value.defaults.model)
   const empiricalDark = ref(false)
@@ -82,8 +121,7 @@ export function useSolutions(
   const activationRevision = ref(0)
   const active = computed(() => solutions.value.find((s) => s.model === current.value) ?? null)
   const pending = shallowRef<Numerical[]>([])
-  type Failure = { issue: CalculationFailure; message: string }
-  const failures = shallowRef<Partial<Record<Numerical, Failure | undefined>>>({})
+  const failures = shallowRef<Failures>({})
   function setFailure(model: Numerical, failure?: Failure) {
     failures.value = { ...failures.value, [model]: failure }
   }
@@ -390,12 +428,23 @@ export function useSolutions(
     materialProfile?: MaterialProfileId,
     breakup?: FragmentSettings,
     restore?: SolutionRestore,
+    prepared?: PreparedFlight,
   ) {
     assertEntryShower(shower.value, selected)
     const reason = modelReason(shower.value, skyModel, selected.populationId)
     if (reason) throw new RangeError(reason)
+    const resolved = materialProfile ?? resolveDefaults(shower.value, selected.populationId).profile
+    if (
+      prepared &&
+      (!restore ||
+        !matchesRequest(restore, prepared.request) ||
+        !sameSettings(selected, prepared.entry) ||
+        prepared.profile !== resolved ||
+        !sameSettings(breakup ?? null, prepared.skyBreakup))
+    )
+      throw new Error('The prepared flight no longer matches the selected meteor.')
     clear()
-    profile = materialProfile ?? resolveDefaults(shower.value, selected.populationId).profile
+    profile = resolved
     skyBreakup.value = breakup ? Object.freeze({ ...breakup }) : null
     entry = structuredClone(toRaw(selected))
     if (supported('thermal')) {
@@ -403,9 +452,11 @@ export function useSolutions(
       outsideTrialRange.value = !supportsExperiment(originalTrial.value)
     }
     if (supported('empirical')) {
-      const base = empiricalSolution(entry, shower.value)
-      if (base) install(base)
-      else empiricalDark.value = true
+      const base = prepared
+        ? prepared.solutions.find((s) => s.model === 'empirical')
+        : empiricalSolution(entry, shower.value)
+      if (!base) empiricalDark.value = true
+      else if (!prepared) install(base)
     }
     // A grazing entry can miss the luminous shell of a supported empirical
     // calibration. Keep the existing comparison behavior for such entries.
@@ -423,6 +474,15 @@ export function useSolutions(
       shell.value = restore.settings.shell
       trial.value = restore.trial
       trialBreakup.value = restore.breakup
+      if (prepared) {
+        if (prepared.appliedThermal)
+          lastThermal.value = appliedThermal.value = prepared.appliedThermal
+        if (restore.trial && prepared.solutions.some((s) => s.model === 'experiment'))
+          lastSuccessful.value = { experiment: restore.trial, breakup: restore.breakup }
+        failures.value = prepared.failures
+        solutions.value = prepared.solutions
+        return
+      }
       if (trial.value) request('experiment', 'restore')
     }
     if (current.value === 'classical') request('classical')
@@ -479,11 +539,11 @@ export function useSolutions(
     discardTrial()
     onResetTrial?.()
   }
-  onBeforeUnmount(() => {
+  function dispose() {
     clear()
     retire()
-  })
-  return {
+  }
+  const ui = {
     current,
     empiricalDark,
     outsideTrialRange,
@@ -523,4 +583,5 @@ export function useSolutions(
     resetBreakup,
     resetTrial,
   }
+  return { ui, failures, dispose }
 }

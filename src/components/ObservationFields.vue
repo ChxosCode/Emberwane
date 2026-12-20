@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { locationDrafts, useWorkspaceDrafts } from '../observer/workspaceDrafts'
-import { nextTick, reactive, useId } from 'vue'
+import { nextTick, onMounted, reactive, useId } from 'vue'
 import type { SetupDraft } from '../observer/setupDraft'
 import { quantity, unitName } from '../observer/controlSemantics'
 import { shouldCommitDraft } from '../observer/draftValidation'
@@ -61,7 +61,21 @@ function initial(key: FieldKey): FieldDraft {
 
 const rows = fields.map((field) => reactive({ ...field, ...initial(field.key) }))
 type Row = (typeof rows)[number]
-useWorkspaceDrafts('observation', () => locationDrafts(rows))
+const take = useWorkspaceDrafts('observation', () => locationDrafts(rows))
+for (const row of rows) {
+  const raw = take('setup', row.key)
+  if (raw === undefined) continue
+  row.raw = raw
+  row.committed = take('setup', 'committed.' + row.key) ?? raw
+}
+onMounted(() => {
+  for (const row of rows) {
+    if (row.raw === row.committed) continue
+    const input = document.getElementById(id + row.key)
+    row.invalid = !(input instanceof HTMLInputElement && input.validity.valid)
+    update(row)
+  }
+})
 
 function restoredValue({ unit, committed }: Row) {
   return unit ? quantity(Number(committed), unit) : committed + ' UTC'
