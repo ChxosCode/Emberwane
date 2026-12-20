@@ -1,22 +1,18 @@
 import { resolveTime, type Scenario } from '../scenarios'
 import {
-  checkpointVersion,
   checkRevision,
   failure,
   scenarioName,
   success,
-  validateCheckpoint,
   validateScenarioRecord,
   validateSky,
-  validateSnapshot,
-  type Checkpoint,
   type LibraryListing,
   type LibrarySummary,
   type LocalScenario,
   type Result,
-  type WorkingSnapshot,
 } from './contracts'
-import { connect, requestValue, transaction, type LibraryOptions, type Store } from './database'
+import { connect, requestValue, transaction, token, type LibraryOptions } from './database'
+import { checkpoint, workspaceStore } from './workspaceStore'
 
 export { scenarioName, suggestCopyName } from './contracts'
 export type {
@@ -27,16 +23,11 @@ export type {
   LocalScenario,
   Result,
   WorkingSnapshot,
+  WorkspaceSession,
+  NamedWorkspace,
+  OwnedCheckpoint,
 } from './contracts'
 export type { LibraryOptions } from './database'
-
-// IDs and write tokens must be independent of the simulation seeds and time.
-// getRandomValues also works on a development machine served over local HTTP.
-function token() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
-    n.toString(16).padStart(2, '0'),
-  ).join('')
-}
 
 async function saved(tx: IDBTransaction, id: string): Promise<Result<LocalScenario>> {
   const cursor = await requestValue(tx.objectStore('scenarios').openCursor(id))
@@ -69,46 +60,6 @@ function insert(tx: IDBTransaction, name: string, scenario: Scenario) {
   })
   tx.objectStore('scenarios').add(record, id)
   return record
-}
-
-function checkpointStores(owner: string | null): Store[] {
-  return owner === null ? ['session'] : ['scenarios', 'workspaces']
-}
-
-function slot(tx: IDBTransaction, owner: string | null) {
-  return {
-    store: tx.objectStore(owner === null ? 'session' : 'workspaces'),
-    key: owner ?? 'current',
-  }
-}
-
-async function checkpoint(
-  tx: IDBTransaction,
-  owner: string | null,
-): Promise<Result<Checkpoint | null>> {
-  // Check membership in the same transaction as the write. The current saved
-  // sky can be newer or incompatible without invalidating the private sky.
-  if (
-    owner !== null &&
-    (await requestValue(tx.objectStore('scenarios').getKey(owner))) === undefined
-  )
-    return failure('missing', 'The owner of this checkpoint no longer exists.')
-  const { store, key } = slot(tx, owner)
-  const cursor = await requestValue(store.openCursor(key))
-  return cursor ? validateCheckpoint(cursor.value, owner) : success(null)
-}
-
-function putCheckpoint(tx: IDBTransaction, owner: string | null, snapshot: WorkingSnapshot) {
-  const { store, key } = slot(tx, owner)
-  const value = Object.freeze({
-    owner,
-    version: checkpointVersion,
-    revision: token(),
-    modifiedAt: Date.now(),
-    snapshot,
-  })
-  store.put(value, key)
-  return value
 }
 
 function library(db: IDBDatabase) {
@@ -219,56 +170,7 @@ function library(db: IDBDatabase) {
       })
     },
 
-    readCheckpoint(owner: string | null) {
-      return transaction<Checkpoint>(db, checkpointStores(owner), 'readonly', async (tx) => {
-        const current = await checkpoint(tx, owner)
-        if (!current.ok) return current
-        return current.value ? success(current.value) : failure('missing', 'No checkpoint saved.')
-      })
-    },
-
-    writeCheckpoint(owner: string | null, expected: string | null, snapshot: WorkingSnapshot) {
-      return transaction<Checkpoint>(db, checkpointStores(owner), 'readwrite', async (tx) => {
-        const input = validateSnapshot(snapshot)
-        if (!input.ok) return input
-        const current = atRevision(await checkpoint(tx, owner), expected)
-        if (!current.ok) return current
-        return success(putCheckpoint(tx, owner, input.value))
-      })
-    },
-
-    clearCheckpoint(owner: string | null, expected: string) {
-      return transaction<void>(db, checkpointStores(owner), 'readwrite', async (tx) => {
-        const current = atRevision(await checkpoint(tx, owner), expected)
-        if (!current.ok) return current
-        const { store, key } = slot(tx, owner)
-        store.delete(key)
-        return success(undefined)
-      })
-    },
-
-    /** First save moves exactly the unnamed checkpoint the caller reviewed. */
-    promote(name: string, scenario: Scenario, expectedSession: string) {
-      return transaction<LocalScenario>(
-        db,
-        ['session', 'scenarios', 'workspaces'],
-        'readwrite',
-        async (tx) => {
-          const title = scenarioName(name)
-          if (!title.ok) return title
-          const sky = validateSky(scenario)
-          if (!sky.ok) return sky
-          const pending = atRevision(await checkpoint(tx, null), expectedSession)
-          if (!pending.ok) return pending
-          if (!pending.value) return failure('missing', 'No unnamed session to move.')
-          const record = insert(tx, title.value, sky.value)
-          putCheckpoint(tx, record.id, pending.value.snapshot)
-          const { store, key } = slot(tx, null)
-          store.delete(key)
-          return success(record)
-        },
-      )
-    },
+    ...workspaceStore(db, insert),
   }
 }
 

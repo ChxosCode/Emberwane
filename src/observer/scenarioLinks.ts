@@ -1,5 +1,5 @@
 import { shallowReactive, shallowRef } from 'vue'
-import type { LocalScenario } from '../persistence'
+import type { LocalScenario, WorkspaceSession } from '../persistence'
 import type { Scenario } from '../scenarios'
 import { sameSettings } from './workProtection'
 
@@ -8,6 +8,9 @@ import { sameSettings } from './workProtection'
 export function skyLink(baseline: Scenario | null, custom = false, temporary = false) {
   return shallowReactive({
     record: null as LocalScenario | null,
+    // Only acquisition, explicit resume or a committed transfer supplies this.
+    // Merely opening a named sky leaves its private work unclaimed.
+    session: null as WorkspaceSession | null,
     baseline,
     custom,
     temporary,
@@ -28,18 +31,34 @@ export function useScenarioLinks() {
   const current = shallowRef(skyLink(null))
   let origin: { link: SkyLink; sky: Scenario | null } | null = null
 
+  let release: ((session: WorkspaceSession) => void) | undefined
+  function onRelease(handler: (session: WorkspaceSession) => void) {
+    release = handler
+  }
+  // A parked origin is still recoverable in this visit. Only retire a link
+  // when the observer actually commits the change that removes it.
+  function retire(link: SkyLink) {
+    if (link.session) release?.(link.session)
+    link.session = null
+  }
+
   function start(baseline: Scenario | null, custom = false) {
+    retire(current.value)
+    if (origin) retire(origin.link)
     origin = null
     current.value = skyLink(baseline, custom)
   }
 
   function visit(sky: Scenario | null) {
-    origin ??= { link: current.value, sky }
+    if (origin) retire(current.value)
+    else origin = { link: current.value, sky }
     current.value = skyLink(null, false, true)
   }
 
   function leave() {
-    if (origin) current.value = origin.link
+    if (!origin) return
+    retire(current.value)
+    current.value = origin.link
     origin = null
   }
 
@@ -47,6 +66,7 @@ export function useScenarioLinks() {
     for (const link of [current.value, origin?.link]) {
       if (link?.record?.id === id) {
         link.record = null
+        retire(link)
         link.custom = true
       }
     }
@@ -63,5 +83,5 @@ export function useScenarioLinks() {
     }
   }
 
-  return { current, start, visit, leave, forget, rename, origin: () => origin }
+  return { current, start, visit, leave, forget, rename, onRelease, origin: () => origin }
 }

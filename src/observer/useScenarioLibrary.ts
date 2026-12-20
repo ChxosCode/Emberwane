@@ -5,7 +5,6 @@ import type { Scenario } from '../scenarios'
 import { showerRegistry } from '../simulation/showers'
 import { changedSky, type SkyLink } from './scenarioLinks'
 import type { LibraryAction, LibraryEdit, ScenarioLibraryController } from './libraryTypes'
-import { sameSettings } from './workProtection'
 import type { useObserver } from './useObserver'
 
 export type { ScenarioLibraryController } from './libraryTypes'
@@ -177,6 +176,7 @@ export function useScenarioLibrary(observer: Observer, notify: (message: string)
         }
         if (!result.ok) return failure(result)
         repository = result.value
+        links.onRelease(repository.releaseCheckpoint)
       }
       await action()
     } catch {
@@ -350,19 +350,19 @@ export function useScenarioLibrary(observer: Observer, notify: (message: string)
     writing = true
     let result: Result<LocalScenario>
     if (updating && record) result = await db.update(record.id, record.revision, sky)
-    else if (!record && !target.link.temporary && ui.page === 'create') {
-      const checkpoint = await db.readCheckpoint(null)
-      if (!checkpoint.ok && !['missing', 'invalid', 'incompatible'].includes(checkpoint.reason))
-        return failure(checkpoint)
-      // Only promote a matching unnamed sky. Leave unrelated or unreadable
-      // private work in place and save the new sky independently.
-      const pending =
-        checkpoint.ok &&
-        sameSettings(checkpoint.value.snapshot.scenario.sky, sky.sky) &&
-        sameSettings(checkpoint.value.snapshot.scenario.presentation, sky.presentation)
-      result = pending
-        ? await db.promote(ui.name, sky, checkpoint.value.revision)
-        : await db.create(ui.name, sky)
+    else if (target.link.session) {
+      const session = target.link.session
+      if (session.owner !== (record?.id ?? null)) {
+        ui.error = 'The working session belongs to a different sky.'
+        return
+      }
+      const transfer = record
+        ? await db.copyWithWorkspace(ui.name, sky, session)
+        : await db.promote(ui.name, sky, session)
+      // A missing checkpoint does not mean its parent scenario was removed.
+      if (!transfer.ok) return failure(transfer)
+      target.link.session = transfer.value.session
+      result = { ok: true, value: transfer.value.record }
     } else result = await db.create(ui.name, sky)
     if (!result.ok) return failure(result, record?.id)
     bind(target.link, result.value)

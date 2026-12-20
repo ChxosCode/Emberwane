@@ -147,7 +147,7 @@ export function createEntryLookup(seed: number, shower: Shower) {
   const prefix = [shower.id, shower.version, GENERATOR, seed].join('.')
   const streams = resolvePopulations(shower)
   let block: Block | undefined
-  return ({ id, populationId, utcMs }: Entry) => {
+  return ({ id, populationId, utcMs }: Pick<Entry, 'id' | 'populationId' | 'utcMs'>) => {
     const stream = streams.find((p) => p.id === populationId)
     const startMs = Math.floor(utcMs / BLOCK_MS) * BLOCK_MS
     const cell = [prefix, populationId, (startMs / BLOCK_MS).toString(36), ''].join('.')

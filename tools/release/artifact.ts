@@ -127,8 +127,8 @@ const modules = [
   'sky-names',
   // Flight and Recovery share calculation announcements and chart data.
   'calculationNotice',
-  'optics',
-  'recoveryPlot',
+  // Shared solver inputs, observation optics and study calculations.
+  'science',
 ]
 const required = new Set([
   'index.html',

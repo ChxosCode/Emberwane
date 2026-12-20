@@ -6,14 +6,19 @@ import { browserResult } from './selection.ts'
 
 export const storageCases = {
   roundTrip: 'reopen the Geminids and Perseids after reload',
+  legacy: 'read a legacy observation and upgrade it only on an authorized write',
   edit: 'keep the relative opening and list recent skies without private state',
   copy: 'rename and duplicate without copying private work',
+  variation: 'save the current investigation as an independent copy or roll back both writes',
   promote: 'promote a private session and retain its independent sky',
+  ownership: 'distinguish identical unnamed skies in different tabs',
   stale: 'protect concurrent scenario and workspace revisions across tabs',
+  retired: 'reject late writes after replacement, discard and promotion',
   remove: 'delete a scenario and its current workspace together',
   abort: 'roll back interrupted promotion and deletion',
   failures: 'report unavailable storage and quota failures without data loss',
   corrupt: 'isolate corrupt and incompatible records',
+  study: 'keep the saved observation usable when a private dependency changes',
   upgrade: 'handle blocked upgrades and retire older connections',
 } as const
 

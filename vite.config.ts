@@ -49,6 +49,9 @@ export default defineConfig({
               name: 'sky-names',
               test: /\/assets\/(stellar-identities\.csv|constellation-figures\.json)/,
             },
+            // The library validates the same model inputs as the sky and
+            // inspectors. Keep their shared calculations in a single chunk.
+            { name: 'science', test: /\/src\/simulation\/solutions\/index\.ts$/, minShareCount: 2 },
             { name: 'three-core', test: /\/three\/build\/three\.core\.js$/ },
             { name: 'three-webgl', test: /\/three\/build\/three\.module\.js$/ },
           ],

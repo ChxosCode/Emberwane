@@ -5,11 +5,12 @@ import { capture, settle, start } from './observerTestHarness'
 import { changedSky, skyLink } from './scenarioLinks'
 import { useScenarioLibrary } from './useScenarioLibrary'
 
-const { connect, read, create, promote, readCheckpoint } = vi.hoisted(() => ({
+const { connect, read, create, promote, copyWithWorkspace, readCheckpoint } = vi.hoisted(() => ({
   connect: vi.fn(),
   read: vi.fn(),
   create: vi.fn(),
   promote: vi.fn(),
+  copyWithWorkspace: vi.fn(),
   readCheckpoint: vi.fn(),
 }))
 vi.mock('../components/ScenarioLibrary.vue', () => ({
@@ -44,8 +45,10 @@ async function setup() {
     read,
     create,
     promote,
+    copyWithWorkspace,
     readCheckpoint,
     close: vi.fn(),
+    releaseCheckpoint: vi.fn(),
     list: async () => success({ items: [summary], problems: [] }),
   }
   connect.mockResolvedValue(success(repo))
@@ -53,7 +56,7 @@ async function setup() {
   create.mockImplementation((name: string, value: Scenario) => success(record(name, value)))
   readCheckpoint.mockResolvedValue({ ok: false, reason: 'missing' })
   const message = vi.fn()
-  return { ...useScenarioLibrary(app, message), app, sky, saved, summary, message }
+  return { ...useScenarioLibrary(app, message), app, sky, saved, summary, message, repo }
 }
 
 async function flush() {
@@ -127,25 +130,51 @@ it('cancels an outstanding read without a late activation', async () => {
   expect(ui.host).toBeNull()
 })
 
-it('moves an eligible unnamed checkpoint once and leaves an unrelated one alone', async () => {
-  const { ui, sky, saved, app } = await setup()
+it('never infers ownership of an unnamed study from an identical sky', async () => {
+  const { ui, sky } = await setup()
   readCheckpoint.mockResolvedValue(success({ revision: 'first', snapshot: { scenario: sky } }))
-  promote.mockResolvedValue(success(saved))
+  ui.begin('create')
+  await flush()
+  ui.submit()
+  await flush()
+  expect(create).toHaveBeenCalledOnce()
+  expect(readCheckpoint).not.toHaveBeenCalled()
+  expect(promote).not.toHaveBeenCalled()
+})
+
+it('moves and then forks only the explicitly owned private session', async () => {
+  const { ui, sky, saved, app, repo } = await setup()
+  const first = { owner: null, workspaceId: 'work', revision: 'first' }
+  const moved = { owner: saved.id, workspaceId: 'work', revision: 'second' }
+  const next = { owner: 'Variation', workspaceId: 'other', revision: 'new' }
+  app.links.current.value.session = first
+  promote.mockResolvedValue(success({ record: saved, session: moved }))
+  copyWithWorkspace.mockResolvedValue(success({ record: record('Variation', sky), session: next }))
   ui.begin('create')
   await flush()
   ui.name = 'Winter'
   ui.submit()
   await flush()
-  expect(promote).toHaveBeenCalledWith('Winter', sky, 'first')
-  expect(create).not.toHaveBeenCalled()
-  app.openMap({ ...app.observationSetup(), seed: 123 })
-  await settle()
-  ui.begin('create')
+  expect(promote).toHaveBeenCalledWith('Winter', sky, first)
+  expect(app.links.current.value.session).toBe(moved)
+  ui.begin('copy')
   await flush()
+  ui.name = 'Variation'
   ui.submit()
   await flush()
-  expect(promote).toHaveBeenCalledOnce()
-  expect(create).toHaveBeenCalledOnce()
+  expect(copyWithWorkspace).toHaveBeenCalledWith('Variation', sky, moved)
+  expect(app.links.current.value.session).toBe(next)
+  expect(create).not.toHaveBeenCalled()
+  app.launchExample('watchPerseids')
+  await settle()
+  expect(app.links.current.value.session).toBeNull()
+  app.leaveExample()
+  await settle()
+  expect(app.links.current.value.session).toBe(next)
+  expect(repo.releaseCheckpoint).not.toHaveBeenCalled()
+  app.links.forget('Variation')
+  expect(app.links.current.value.session).toBeNull()
+  expect(repo.releaseCheckpoint).toHaveBeenCalledWith(next)
 })
 
 it('protects the changes behind a temporary guide only for a permanent replacement', async () => {
@@ -231,4 +260,30 @@ it('keeps both a changed example and its parked original protected during replac
   expect(proceed).not.toHaveBeenCalled()
   expect(app.links.current.value.record.name).toBe('Summer')
   expect(app.links.origin()?.link.record).toEqual(saved)
+})
+
+it('a changed or missing private study cannot detach the named sky on copy failure', async () => {
+  const { app, saved, ui, repo } = await setup()
+  const session = { owner: saved.id, workspaceId: 'work', revision: 'old' }
+  const link = app.links.current.value
+  link.session = session
+  link.record = saved
+  copyWithWorkspace.mockResolvedValue({
+    ok: false,
+    reason: 'missing',
+    message: 'No checkpoint saved.',
+  })
+  ui.begin('copy')
+  await flush()
+  ui.submit()
+  await flush()
+  expect(ui.error).toBe('No checkpoint saved.')
+  expect(link.record).toBe(saved)
+  expect(ui.active).toBe(saved)
+  expect(link.session).toBe(session)
+  expect(repo.releaseCheckpoint).not.toHaveBeenCalled()
+  ui.back()
+  app.links.start(null)
+  expect(repo.releaseCheckpoint).toHaveBeenCalledWith(session)
+  expect(link.session).toBeNull()
 })

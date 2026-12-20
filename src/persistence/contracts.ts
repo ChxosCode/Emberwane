@@ -1,5 +1,8 @@
-import { resolveScenario, type Scenario, type ScenarioIssue } from '../scenarios'
-import type { View } from '../observer/view'
+import type { Scenario, ScenarioIssue } from '../scenarios'
+import { legacySnapshot, validateSnapshot, type WorkingSnapshot } from './workspace'
+import { read, scenarioValue } from './workspaceReader'
+export { validateSnapshot }
+export type { WorkingSnapshot }
 
 export interface LocalScenario {
   readonly id: string
@@ -10,22 +13,29 @@ export interface LocalScenario {
   readonly scenario: Scenario
 }
 
-/** This is the private working sky. Its opening remains independent of the cursor. */
-export interface WorkingSnapshot {
-  readonly scenario: Scenario
-  readonly utcMs: number
-  readonly view: Readonly<View>
-  readonly rate: number
+export const checkpointVersion = 2
+
+/** A session identifies one workspace incarnation. The last accepted revision
+ * belongs to that session, never to the scenario or to the latest list read. */
+export interface WorkspaceSession {
+  readonly owner: string | null
+  readonly workspaceId: string
+  readonly revision: string
 }
 
-export const checkpointVersion = 1
-export interface Checkpoint {
-  /** null is the single unnamed session. */
-  readonly owner: string | null
-  readonly version: typeof checkpointVersion
-  readonly revision: string
+export interface Checkpoint extends WorkspaceSession {
+  /** The source format on disk. The snapshot is always decoded for the current app. */
+  readonly version: 1 | typeof checkpointVersion
   readonly modifiedAt: number
   readonly snapshot: WorkingSnapshot
+}
+
+export interface OwnedCheckpoint {
+  readonly checkpoint: Checkpoint
+  readonly session: WorkspaceSession
+}
+export interface NamedWorkspace extends OwnedCheckpoint {
+  readonly record: LocalScenario
 }
 
 export interface LibrarySummary extends Omit<LocalScenario, 'scenario'> {
@@ -107,22 +117,7 @@ function timestamp(value: unknown): value is number {
 }
 
 export function validateSky(value: unknown): Result<Scenario> {
-  const result = resolveScenario(value)
-  if (result.ok) return success(result.scenario)
-  const incompatible = result.issues.some(
-    ({ code }) =>
-      code === 'unsupported-format' ||
-      code === 'unknown-resource' ||
-      code === 'unsupported-choice' ||
-      code === 'incompatible-revision',
-  )
-  return {
-    ...failure(
-      incompatible ? 'incompatible' : 'invalid',
-      result.issues[0]?.message ?? 'Invalid sky.',
-    ),
-    issues: result.issues,
-  }
+  return read(scenarioValue, value)
 }
 
 export function validateScenarioRecord(value: unknown, id: string): Result<LocalScenario> {
@@ -152,45 +147,34 @@ export function validateScenarioRecord(value: unknown, id: string): Result<Local
   )
 }
 
-export function validateSnapshot(value: unknown): Result<WorkingSnapshot> {
-  if (!fields(value, ['scenario', 'utcMs', 'view', 'rate']) || typeof value.utcMs !== 'number')
-    return failure('invalid', 'Invalid working observation.')
-  const sky = validateSky(value.scenario)
-  if (!sky.ok) return sky
-  // Validate a separate paused target with the same UTC margins, field of
-  // view, azimuth and speed limits that activation enforces. Keep the real
-  // opening (including any relative rule) on the saved snapshot.
-  const target = validateSky({
-    ...sky.value,
-    opening: {
-      time: { kind: 'absolute', utcMs: value.utcMs },
-      view: value.view,
-      rate: value.rate,
-      autoplay: false,
-    },
-  })
-  if (!target.ok) return target
-  const { view, rate } = target.value.opening
-  return success(Object.freeze({ scenario: sky.value, utcMs: value.utcMs, view, rate }))
-}
-
 export function validateCheckpoint(value: unknown, owner: string | null): Result<Checkpoint> {
+  const version =
+    value && typeof value === 'object'
+      ? (Object.getOwnPropertyDescriptor(value, 'version')?.value as unknown)
+      : undefined
+  if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)
+    return failure('invalid', 'Invalid checkpoint version.')
+  if (version !== 1 && version !== checkpointVersion)
+    return failure('incompatible', 'This checkpoint version is unsupported.')
+  const common = ['owner', 'version', 'revision', 'modifiedAt', 'snapshot'] as const
   if (
-    !fields(value, ['owner', 'version', 'revision', 'modifiedAt', 'snapshot']) ||
+    !fields(value, version === 1 ? common : [...common, 'workspaceId' as const]) ||
     (owner !== null && !identifier(owner)) ||
     value.owner !== owner ||
     !identifier(value.revision) ||
     !timestamp(value.modifiedAt)
   )
     return failure('invalid', 'Invalid local checkpoint.')
-  if (value.version !== checkpointVersion)
-    return failure('incompatible', 'This checkpoint version is unsupported.')
-  const snapshot = validateSnapshot(value.snapshot)
+  // Stable for the lifetime of the v1 record. No ID is allocated by a read.
+  const workspaceId = version === 1 ? 'legacy-' + value.revision : value.workspaceId
+  if (!identifier(workspaceId)) return failure('invalid', 'Invalid working-session identity.')
+  const snapshot = version === 1 ? legacySnapshot(value.snapshot) : validateSnapshot(value.snapshot)
   if (!snapshot.ok) return snapshot
   return success(
     Object.freeze({
       owner,
-      version: checkpointVersion,
+      version,
+      workspaceId,
       revision: value.revision,
       modifiedAt: value.modifiedAt,
       snapshot: snapshot.value,

@@ -1,6 +1,6 @@
 import type { FlightInspection } from './useFlightInspection'
-
-export const minimumSpanMs = 20
+import { minimumSpanMs } from './flightZoomLimits'
+export { minimumSpanMs }
 export const graphZoomStep = 1.5
 export type FlightRange = readonly [number, number] | null
 

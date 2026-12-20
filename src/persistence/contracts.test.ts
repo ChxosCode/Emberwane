@@ -82,10 +82,22 @@ it('retains the working sky independently of the latest saved sky and the openin
     const result = validateCheckpoint(input, owner)
     assert(result.ok)
     input.snapshot.view.fov = 90
-    expect(result.value).toStrictEqual(original)
+    expect(result.value).toMatchObject({
+      owner,
+      version: 1,
+      revision: original.revision,
+      modifiedAt: original.modifiedAt,
+    })
+    expect(result.value.snapshot).toMatchObject({
+      kind: 'observation',
+      scenario: snapshot.scenario,
+      observation: { utcMs: snapshot.utcMs, rate: snapshot.rate, view: snapshot.view },
+      investigation: null,
+      previous: null,
+    })
     expect(Object.isFrozen(result.value)).toBe(true)
     expect(Object.isFrozen(result.value.snapshot)).toBe(true)
-    expect(Object.isFrozen(result.value.snapshot.view)).toBe(true)
+    expect(Object.isFrozen(result.value.snapshot.observation.view)).toBe(true)
     const restored = resolveScenario(result.value.snapshot.scenario)
     assert(restored.ok)
     expect(restored.scenario.sky.shower.id).toBe('PER')

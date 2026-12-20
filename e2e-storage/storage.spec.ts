@@ -19,16 +19,26 @@ test.afterEach(async ({ page }) => {
 })
 
 test(storageCases.roundTrip, async ({ page }) => {
-  const { originals, checkpoint } = await page.evaluate(async () => {
-    const { db, ok, gem, per, snapshot } = window.storageTest
+  const { originals, checkpoints } = await page.evaluate(async () => {
+    const { db, ok, gem, per, snapshot, sampleWorkspace } = window.storageTest
     const opening = { ...per.opening, time: { kind: 'relative', offsetMs: 7000.125 } as const }
     const saved = [
       ok(await db.create('Winter', gem)),
       ok(await db.create('Summer', { ...per, opening })),
+      ok(await db.create('Train', gem)),
+      ok(await db.create('Recovery', gem)),
     ]
-    const checkpoint = ok(await db.writeCheckpoint(saved[1]!.id, null, snapshot))
+    const work = [
+      snapshot,
+      sampleWorkspace(gem, 'flight'),
+      sampleWorkspace(gem, 'train'),
+      sampleWorkspace(gem, 'recovery'),
+    ]
+    const checkpoints = await Promise.all(
+      saved.map(async (item, i) => ok(await db.acquireCheckpoint(item.id, work[i]!)).checkpoint),
+    )
     db.close()
-    return { originals: saved, checkpoint }
+    return { originals: saved, checkpoints }
   })
   await page.reload()
   await page.waitForFunction(() => !!window.storageTest)
@@ -36,12 +46,16 @@ test(storageCases.roundTrip, async ({ page }) => {
     async (ids) => {
       const { db, ok } = window.storageTest
       const restored = await Promise.all(ids.map(async (id) => ok(await db.read(id))))
-      return { restored, resumed: ok(await db.readCheckpoint(ids[1]!)) }
+      const resumed = await Promise.all(ids.map(async (id) => ok(await db.readCheckpoint(id))))
+      return { restored, resumed }
     },
     originals.map((item) => item.id),
   )
   expect(restored).toEqual(originals)
-  expect(resumed).toEqual(checkpoint)
+  expect(resumed).toEqual(checkpoints)
+  expect(resumed.map((item) => item.version)).toEqual([2, 2, 2, 2])
+  // A saved Perseid opening can own a study that still uses a Geminid.
+  expect(resumed[1]!.snapshot.scenario.sky.shower.id).toBe('GEM')
   expect(restored[0]!.scenario).toMatchObject({
     sky: { shower: { id: 'GEM' } },
     opening: { time: { kind: 'absolute' } },
@@ -50,6 +64,38 @@ test(storageCases.roundTrip, async ({ page }) => {
     sky: { shower: { id: 'PER' } },
     opening: { time: { kind: 'relative', offsetMs: 7000.125 } },
   })
+})
+
+test(storageCases.legacy, async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { db, ok, gem, snapshot, rawWorkspace } = window.storageTest
+    const { id } = ok(await db.create('First release', gem))
+    const { utcMs, view, rate } = snapshot.observation
+    const legacy = {
+      owner: id,
+      version: 1,
+      revision: 'v1-token',
+      modifiedAt: 123,
+      snapshot: { scenario: gem, utcMs, view, rate },
+    }
+    await rawWorkspace(id, legacy)
+    const first = ok(await db.readCheckpoint(id))
+    const resumed = ok(await db.resumeCheckpoint(id, first.revision))
+    const rejected = await db.writeCheckpoint({ ...resumed.session, revision: 'wrong' }, snapshot)
+    const before = await rawWorkspace(id)
+    const updated = ok(await db.writeCheckpoint(resumed.session, resumed.checkpoint.snapshot))
+    return { legacy, first, snapshot, rejected, before, updated, after: await rawWorkspace(id) }
+  })
+  expect(result.first).toMatchObject({
+    version: 1,
+    revision: 'v1-token',
+    snapshot: result.snapshot,
+  })
+  expect(result.rejected).toMatchObject(conflict)
+  expect(result.before).toEqual(result.legacy)
+  expect(result.after).toEqual(result.updated.checkpoint)
+  expect(result.updated.checkpoint).toMatchObject({ version: 2, snapshot: result.snapshot })
+  expect(result.updated.checkpoint.revision).not.toBe('v1-token')
 })
 
 test(storageCases.edit, async ({ page }) => {
@@ -63,7 +109,7 @@ test(storageCases.edit, async ({ page }) => {
     }
     const before = ok(await db.create('Winter', { ...gem, opening }))
     const other = ok(await db.create('Summer', per))
-    const work = ok(await db.writeCheckpoint(before.id, null, snapshot))
+    const work = ok(await db.acquireCheckpoint(before.id, snapshot)).checkpoint
     const moved = { ...gem, sky: { ...gem.sky, epochUtcMs: gem.sky.epochUtcMs + 60000 } }
     // Use explicit times for the sort assertion even with coarse browser timers.
     const now = Date.now
@@ -111,7 +157,7 @@ test(storageCases.copy, async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { db, ok, gem, snapshot } = window.storageTest
     const first = ok(await db.create('First', gem))
-    const work = ok(await db.writeCheckpoint(first.id, null, snapshot))
+    const work = ok(await db.acquireCheckpoint(first.id, snapshot)).checkpoint
     const renamed = ok(await db.rename(first.id, first.revision, '  Valley '))
     const copy = ok(await db.duplicate(first.id, renamed.revision, renamed.name))
     return {
@@ -133,26 +179,83 @@ test(storageCases.copy, async ({ page }) => {
   expect(result.copiedWork).toMatchObject(missing)
 })
 
+test(storageCases.variation, async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { db, ok, gem, per, sampleWorkspace, interrupt, raw, request } = window.storageTest
+    const sky = ok(await db.create('Original', gem))
+    const original = ok(await db.acquireCheckpoint(sky.id, sampleWorkspace(gem, 'flight')))
+    const latest = sampleWorkspace(gem, 'recovery')
+    const save = () => db.copyWithWorkspace('Variation', per, original.session, latest)
+    const abort = await interrupt('add', save)
+    const afterAbort = ok(await db.list()).items
+    const connection = await raw()
+    const privateRecords = await request(
+      connection.transaction('workspaces').objectStore('workspaces').count(),
+    )
+    connection.close()
+    const variation = ok(await save())
+    const queued = await db.writeCheckpoint(original.session, latest)
+    const resumed = ok(await db.resumeCheckpoint(sky.id, original.checkpoint.revision))
+    const pending = db.writeCheckpoint(resumed.session, latest)
+    db.releaseCheckpoint(resumed.session)
+    const released = await pending
+    const copied = ok(await db.readCheckpoint(variation.record.id))
+    const wrongOwner = await db.writeCheckpoint(
+      { ...variation.session, owner: sky.id, revision: original.session.revision },
+      latest,
+    )
+    ok(await db.clearCheckpoint(variation.session))
+    return {
+      abort,
+      afterAbort,
+      privateRecords,
+      original,
+      latest,
+      variation,
+      copied,
+      wrongOwner,
+      queued,
+      released,
+      source: ok(await db.readCheckpoint(sky.id)),
+      cleared: await db.readCheckpoint(variation.record.id),
+    }
+  })
+  expect(result.abort).toMatchObject(interrupted)
+  expect(result.afterAbort).toHaveLength(1)
+  expect(result.privateRecords).toBe(1)
+  expect(result.variation.record.scenario.sky.shower.id).toBe('PER')
+  expect(result.copied).toEqual(result.variation.checkpoint)
+  expect(result.copied.snapshot).toEqual(result.latest)
+  expect(result.copied.workspaceId).not.toBe(result.original.checkpoint.workspaceId)
+  expect(result.wrongOwner).toMatchObject(conflict)
+  expect(result.queued).toMatchObject(conflict)
+  expect(result.released).toMatchObject(conflict)
+  expect(result.cleared).toMatchObject(missing)
+  expect(result.source).toEqual(result.original.checkpoint)
+})
+
 test(storageCases.promote, async ({ page }) => {
   const result = await page.evaluate(async () => {
-    const { db, ok, per, gem, snapshot } = window.storageTest
-    const session = ok(await db.writeCheckpoint(null, null, snapshot))
-    const stale = await db.promote('Old', gem, 'expired')
-    const saved = ok(await db.promote('Summer', per, session.revision))
+    const { db, ok, per, gem, snapshot, sampleWorkspace } = window.storageTest
+    const { session } = ok(await db.acquireCheckpoint(null, snapshot))
+    const stale = await db.promote('Old', gem, { ...session, revision: 'expired' })
+    const latest = sampleWorkspace(gem, 'train')
+    const { record: saved, session: named } = ok(await db.promote('Summer', per, session, latest))
     const { id } = saved
     const updated = ok(
       await db.update(id, saved.revision, { ...gem, sky: { ...gem.sky, seed: 77 } }),
     )
     const work = ok(await db.readCheckpoint(id))
-    ok(await db.clearCheckpoint(id, work.revision))
+    ok(await db.clearCheckpoint(named))
     const sessionAfterSave = await db.readCheckpoint(null)
-    const next = ok(await db.writeCheckpoint(null, null, snapshot))
-    ok(await db.clearCheckpoint(null, next.revision))
+    const next = ok(await db.acquireCheckpoint(null, snapshot))
+    ok(await db.clearCheckpoint(next.session))
     return {
       stale,
       saved,
       updated,
-      snapshot,
+      session,
+      latest,
       work,
       count: ok(await db.list()).items.length,
       sessionAfterSave,
@@ -165,10 +268,61 @@ test(storageCases.promote, async ({ page }) => {
   expect(result.saved.scenario.sky.shower.id).toBe('PER')
   expect(result.updated.scenario.sky.seed).toBe(77)
   expect(result.updated.scenario.opening).toEqual(result.saved.scenario.opening)
-  expect(result.work).toMatchObject({ owner: result.saved.id, snapshot: result.snapshot })
+  expect(result.work).toMatchObject({
+    owner: result.saved.id,
+    workspaceId: result.session.workspaceId,
+    snapshot: result.latest,
+  })
+  expect(result.work.revision).not.toBe(result.session.revision)
   expect(result.sessionAfterSave).toMatchObject(missing)
   expect(result.sessionAfterClear).toMatchObject(missing)
   expect(result.cleared).toMatchObject(missing)
+})
+
+test(storageCases.ownership, async ({ page, context }) => {
+  const second = await context.newPage()
+  try {
+    await second.goto(page.url())
+    await second.waitForFunction(() => !!window.storageTest)
+    const first = await page.evaluate(async () => {
+      const { db, ok, snapshot } = window.storageTest
+      return ok(await db.acquireCheckpoint(null, snapshot)).checkpoint
+    })
+    const competing = await second.evaluate(async () => {
+      const { db, ok, snapshot, gem } = window.storageTest
+      const acquire = await db.acquireCheckpoint(null, snapshot)
+      const other = ok(await db.createWithWorkspace('Second tab', gem, snapshot))
+      // A matching definition and even a refreshed token are insufficient.
+      const { workspaceId, revision } = ok(await db.readCheckpoint(null))
+      const unowned = await db.writeCheckpoint({ owner: null, workspaceId, revision }, snapshot)
+      const impostor = { ...other.session, owner: null, revision }
+      return {
+        acquire,
+        unowned,
+        write: await db.writeCheckpoint(impostor, snapshot),
+        copy: await db.copyWithWorkspace('Not mine', gem, impostor),
+        promote: await db.promote('Wrong study', gem, impostor),
+        clear: await db.clearCheckpoint(impostor),
+        count: ok(await db.list()).items.length,
+      }
+    })
+    expect(competing).toMatchObject({
+      acquire: conflict,
+      unowned: conflict,
+      write: conflict,
+      copy: conflict,
+      promote: conflict,
+      clear: conflict,
+      count: 1,
+    })
+    const retained = await page.evaluate(async () => {
+      const { db, ok } = window.storageTest
+      return ok(await db.readCheckpoint(null))
+    })
+    expect(retained).toEqual(first)
+  } finally {
+    await second.close()
+  }
 })
 
 test(storageCases.stale, async ({ page, context }) => {
@@ -177,16 +331,33 @@ test(storageCases.stale, async ({ page, context }) => {
     await second.goto(page.url())
     await second.waitForFunction(() => !!window.storageTest)
     const original = await page.evaluate(async () => {
-      const { db, ok, gem } = window.storageTest
-      return ok(await db.create('Winter', gem))
+      const { db, ok, gem, snapshot } = window.storageTest
+      const sky = ok(await db.create('Winter', gem))
+      const work = ok(await db.acquireCheckpoint(sky.id, snapshot))
+      return { ...sky, checkpointRevision: work.checkpoint.revision }
     })
+    const tabs = [page, second]
+    await Promise.all(
+      tabs.map((tab) =>
+        tab.evaluate(async ({ id, checkpointRevision }) => {
+          const { db, ok } = window.storageTest
+          window.storageTest.session = ok(await db.resumeCheckpoint(id, checkpointRevision)).session
+        }, original),
+      ),
+    )
     const writes = await Promise.all(
-      [page, second].map((tab, i) =>
+      tabs.map((tab, i) =>
         tab.evaluate(
           async ({ id, revision, i }) => {
             const { db, snapshot } = window.storageTest
             const sky = await db.rename(id, revision, 'Tab ' + i)
-            const work = await db.writeCheckpoint(id, null, { ...snapshot, rate: i + 1 })
+            const updated = await db.writeCheckpoint(window.storageTest.session!, {
+              ...snapshot,
+              observation: { ...snapshot.observation, rate: i + 1 },
+            })
+            const work = updated.ok
+              ? { ok: true as const, value: updated.value.checkpoint }
+              : updated
             return { sky, work }
           },
           { id: original.id, revision: original.revision, i },
@@ -207,15 +378,68 @@ test(storageCases.stale, async ({ page, context }) => {
   }
 })
 
+test(storageCases.retired, async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { db, ok, gem, snapshot } = window.storageTest
+    const first = ok(await db.acquireCheckpoint(null, snapshot))
+    const late = () => db.writeCheckpoint(first.session, snapshot)
+    const next = ok(await db.replaceCheckpoint(null, first.checkpoint.revision, snapshot))
+    const replaced = await late()
+    const staleReplace = await db.replaceCheckpoint(null, first.checkpoint.revision, snapshot)
+    ok(await db.clearCheckpoint(next.session))
+    const discarded = await db.writeCheckpoint(next.session, snapshot)
+    const fresh = ok(await db.acquireCheckpoint(null, snapshot))
+    const previous = await late()
+    const moved = ok(await db.promote('Moved', gem, fresh.session))
+    const promoted = await db.writeCheckpoint(fresh.session, snapshot)
+    db.close()
+    const reopened = ok(await window.storageTest.open())
+    const before = ok(await reopened.readCheckpoint(moved.record.id))
+    const resumedWrite = ok(await reopened.writeCheckpoint(moved.session, snapshot))
+    const session = await reopened.readCheckpoint(null)
+    reopened.close()
+    return {
+      first,
+      next,
+      replaced,
+      staleReplace,
+      discarded,
+      previous,
+      promoted,
+      moved,
+      current: before,
+      resumedWrite,
+      session,
+    }
+  })
+  expect(result.next.checkpoint.workspaceId).not.toBe(result.first.checkpoint.workspaceId)
+  expect(result).toMatchObject({
+    replaced: conflict,
+    staleReplace: conflict,
+    discarded: missing,
+    previous: conflict,
+    promoted: missing,
+    session: missing,
+  })
+  expect(result.current).toEqual(result.moved.checkpoint)
+  expect(result.resumedWrite.session.workspaceId).toBe(result.moved.session.workspaceId)
+  expect(result.resumedWrite.session.revision).not.toBe(result.moved.session.revision)
+})
+
 test(storageCases.remove, async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { db, ok, gem, snapshot, raw, request } = window.storageTest
     const { id, revision } = ok(await db.create('One', gem))
-    const old = ok(await db.writeCheckpoint(id, null, snapshot))
-    const latest = ok(await db.writeCheckpoint(id, old.revision, { ...snapshot, rate: 5 }))
-    const stale = await db.remove(id, revision, old.revision)
-    ok(await db.remove(id, revision, latest.revision))
-    const late = await db.writeCheckpoint(id, latest.revision, snapshot)
+    const old = ok(await db.acquireCheckpoint(id, snapshot))
+    const latest = ok(
+      await db.writeCheckpoint(old.session, {
+        ...snapshot,
+        observation: { ...snapshot.observation, rate: 5 },
+      }),
+    )
+    const stale = await db.remove(id, revision, old.checkpoint.revision)
+    ok(await db.remove(id, revision, latest.checkpoint.revision))
+    const late = await db.writeCheckpoint(latest.session, snapshot)
     const connection = await raw()
     const orphaned = await request(
       connection.transaction('workspaces').objectStore('workspaces').count(id),
@@ -229,15 +453,17 @@ test(storageCases.remove, async ({ page }) => {
 test(storageCases.abort, async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { db, ok, gem, snapshot, interrupt } = window.storageTest
-    const session = ok(await db.writeCheckpoint(null, null, snapshot))
-    const promote = await interrupt(() => db.promote('Failed', gem, session.revision))
+    const { session, checkpoint: initial } = ok(await db.acquireCheckpoint(null, snapshot))
+    const promote = await interrupt('delete', () => db.promote('Failed', gem, session))
     const retained = ok(await db.readCheckpoint(null))
-    const saved = ok(await db.promote('Kept', gem, session.revision))
+    const { record: saved } = ok(await db.promote('Kept', gem, session))
     const work = ok(await db.readCheckpoint(saved.id))
-    const remove = await interrupt(() => db.remove(saved.id, saved.revision, work.revision))
+    const remove = await interrupt('delete', () =>
+      db.remove(saved.id, saved.revision, work.revision),
+    )
     return {
       promote,
-      session,
+      initial,
       retained,
       saved,
       work,
@@ -248,7 +474,7 @@ test(storageCases.abort, async ({ page }) => {
     }
   })
   expect(result).toMatchObject({ promote: interrupted, remove: interrupted, count: 1 })
-  expect(result.retained).toEqual(result.session)
+  expect(result.retained).toEqual(result.initial)
   expect(result.sky).toEqual(result.saved)
   expect(result.checkpoint).toEqual(result.work)
 })
@@ -285,7 +511,7 @@ test(storageCases.corrupt, async ({ page }) => {
     const good = ok(await db.create('Valid', gem))
     const broken = ok(await db.create('Broken', gem))
     const future = ok(await db.create('Incompatible', gem))
-    const checkpoint = ok(await db.writeCheckpoint(good.id, null, snapshot))
+    const { checkpoint } = ok(await db.acquireCheckpoint(good.id, snapshot))
     const connection = await raw()
     const tx = connection.transaction(['scenarios', 'workspaces'], 'readwrite')
     tx.objectStore('scenarios').put({ ...broken, scenario: {} }, broken.id)
@@ -310,6 +536,39 @@ test(storageCases.corrupt, async ({ page }) => {
   expect(result.problems.map((item) => item.reason).sort()).toEqual(['incompatible', 'invalid'])
   expect(result.recovered).toEqual(result.good)
   expect(result).toMatchObject({ broken: invalid, future: incompatible, work: incompatible })
+})
+
+test(storageCases.study, async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { db, ok, gem, sampleWorkspace, rawWorkspace } = window.storageTest
+    const sky = ok(await db.create('Winter', gem))
+    const train = sampleWorkspace(gem, 'train')
+    const { checkpoint, session } = ok(await db.acquireCheckpoint(sky.id, train))
+    const future = structuredClone(checkpoint)
+    if (!future.snapshot.investigation?.train) throw Error('Missing train inputs')
+    Object.assign(future.snapshot.investigation.train, { version: 999 })
+    await rawWorkspace(sky.id, future)
+    return {
+      sky,
+      future,
+      study: await db.readCheckpoint(sky.id),
+      resume: await db.resumeCheckpoint(sky.id, checkpoint.revision),
+      write: await db.writeCheckpoint(session, train),
+      clear: await db.clearCheckpoint(session),
+      remove: await db.remove(sky.id, sky.revision, checkpoint.revision),
+      retained: await rawWorkspace(sky.id),
+      stored: ok(await db.read(sky.id)),
+    }
+  })
+  expect(result).toMatchObject({
+    study: incompatible,
+    resume: incompatible,
+    write: incompatible,
+    clear: incompatible,
+    remove: incompatible,
+  })
+  expect(result.retained).toEqual(result.future)
+  expect(result.stored).toEqual(result.sky)
 })
 
 test(storageCases.upgrade, async ({ page }) => {

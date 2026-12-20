@@ -1,0 +1,242 @@
+import type { Scenario } from '../scenarios'
+import {
+  checkpointVersion,
+  checkRevision,
+  failure,
+  scenarioName,
+  success,
+  validateCheckpoint,
+  validateSky,
+  validateSnapshot,
+  type Checkpoint,
+  type LocalScenario,
+  type NamedWorkspace,
+  type OwnedCheckpoint,
+  type Result,
+  type WorkspaceSession,
+  type WorkingSnapshot,
+} from './contracts'
+import { requestValue, transaction, token, type Store } from './database'
+import { identifier, nullable, read, record } from './workspaceReader'
+
+type Owner = string | null
+const sessionFields = record<WorkspaceSession>({
+  owner: nullable(identifier),
+  workspaceId: identifier,
+  revision: identifier,
+})
+const stores = (owner: Owner): Store[] =>
+  owner === null ? ['session'] : ['scenarios', 'workspaces']
+
+function slot(tx: IDBTransaction, owner: Owner) {
+  return {
+    store: tx.objectStore(owner === null ? 'session' : 'workspaces'),
+    key: owner ?? 'current',
+  }
+}
+
+export async function checkpoint(
+  tx: IDBTransaction,
+  owner: Owner,
+): Promise<Result<Checkpoint | null>> {
+  // Membership matters even when the current saved sky has changed. Never
+  // recreate a private row for a deleted scenario.
+  if (
+    owner !== null &&
+    (await requestValue(tx.objectStore('scenarios').getKey(owner))) === undefined
+  )
+    return failure('missing', 'The owner of this checkpoint no longer exists.')
+  const { store, key } = slot(tx, owner)
+  const cursor = await requestValue(store.openCursor(key))
+  return cursor ? validateCheckpoint(cursor.value, owner) : success(null)
+}
+
+async function reviewed(
+  tx: IDBTransaction,
+  owner: Owner,
+  expected: string,
+): Promise<Result<Checkpoint>> {
+  const current = await checkpoint(tx, owner)
+  if (!current.ok) return current
+  if (!current.value) return failure('missing', 'No checkpoint saved.')
+  const matches = checkRevision(current.value.revision, expected)
+  return matches.ok ? success(current.value) : matches
+}
+
+type Insert = (tx: IDBTransaction, name: string, sky: Scenario) => LocalScenario
+type Transfer =
+  | { kind: 'new'; snapshot: WorkingSnapshot }
+  | { kind: 'move' | 'copy'; session: WorkspaceSession; snapshot: WorkingSnapshot | undefined }
+
+// A live tab may reconnect to its library, but neither reading a row nor
+// cloning a handle conveys ownership. Independent resumes can still race.
+// IndexedDB checks the persisted workspace ID and revision on every write.
+const issued = new WeakMap<WorkspaceSession, string>()
+function releaseCheckpoint(session: WorkspaceSession) {
+  issued.delete(session)
+}
+
+export function workspaceStore(db: IDBDatabase, insert: Insert) {
+  function owned(checkpoint: Checkpoint): OwnedCheckpoint {
+    const { owner, workspaceId, revision } = checkpoint
+    const session = Object.freeze({ owner, workspaceId, revision })
+    issued.set(session, db.name)
+    return { checkpoint, session }
+  }
+
+  function put(tx: IDBTransaction, owner: Owner, workspaceId: string, snapshot: WorkingSnapshot) {
+    const { store, key } = slot(tx, owner)
+    const value: Checkpoint = Object.freeze({
+      owner,
+      workspaceId,
+      version: checkpointVersion,
+      revision: token(),
+      modifiedAt: Date.now(),
+      snapshot,
+    })
+    store.put(value, key)
+    return owned(value)
+  }
+
+  async function authorize(
+    tx: IDBTransaction,
+    session: WorkspaceSession,
+    handle: WorkspaceSession,
+  ) {
+    const result = await reviewed(tx, session.owner, session.revision)
+    if (!result.ok) return result
+    if (issued.get(handle) !== db.name || result.value.workspaceId !== session.workspaceId)
+      return failure('conflict', 'This editing session no longer owns the workspace.')
+    return result
+  }
+
+  function claim(owner: Owner, expected: string | null, snapshot: WorkingSnapshot) {
+    return transaction<OwnedCheckpoint>(db, stores(owner), 'readwrite', async (tx) => {
+      if (owner !== null && (typeof owner !== 'string' || !owner.trim()))
+        return failure('invalid', 'Invalid workspace owner.')
+      const input = validateSnapshot(snapshot)
+      if (!input.ok) return input
+      const current = await checkpoint(tx, owner)
+      if (!current.ok) return current
+      const match = checkRevision(current.value?.revision ?? null, expected)
+      if (!match.ok) return match
+      return success(put(tx, owner, token(), input.value))
+    })
+  }
+
+  async function transfer(name: string, scenario: Scenario, operation: Transfer) {
+    const result = await transaction<NamedWorkspace>(
+      db,
+      ['scenarios', 'workspaces', 'session'],
+      'readwrite',
+      async (tx) => {
+        const title = scenarioName(name)
+        if (!title.ok) return title
+        const sky = validateSky(scenario)
+        if (!sky.ok) return sky
+        const latest =
+          operation.snapshot === undefined ? undefined : validateSnapshot(operation.snapshot)
+        if (latest && !latest.ok) return latest
+        let snapshot = latest?.value
+        let id = token()
+        if (operation.kind !== 'new') {
+          const session = read(sessionFields, operation.session)
+          if (!session.ok) return session
+          if (operation.kind === 'move' && session.value.owner !== null)
+            return failure('conflict', 'Only an unnamed workspace can be promoted.')
+          const source = await authorize(tx, session.value, operation.session)
+          if (!source.ok) return source
+          snapshot ??= source.value.snapshot
+          if (operation.kind === 'move') id = session.value.workspaceId
+        }
+        if (!snapshot) return failure('invalid', 'A working sky is required.')
+        const record = insert(tx, title.value, sky.value)
+        const next = put(tx, record.id, id, snapshot)
+        if (operation.kind === 'move') {
+          const { store, key } = slot(tx, null)
+          store.delete(key)
+        }
+        return success({ record, ...next })
+      },
+    )
+    if (result.ok && operation.kind !== 'new') issued.delete(operation.session)
+    return result
+  }
+
+  // Clearing is an explicit command. A missing or malformed snapshot passed
+  // to writeCheckpoint must never be interpreted as a request to delete.
+  async function mutate<T>(
+    handle: WorkspaceSession,
+    action: (tx: IDBTransaction, session: WorkspaceSession) => T,
+  ) {
+    const session = read(sessionFields, handle)
+    if (!session.ok) return session
+    const result = await transaction<T>(
+      db,
+      stores(session.value.owner),
+      'readwrite',
+      async (tx) => {
+        const current = await authorize(tx, session.value, handle)
+        if (!current.ok) return current
+        return success(action(tx, session.value))
+      },
+    )
+    if (result.ok) issued.delete(handle)
+    return result
+  }
+
+  return {
+    releaseCheckpoint,
+    readCheckpoint(owner: Owner) {
+      return transaction<Checkpoint>(db, stores(owner), 'readonly', async (tx) => {
+        const result = await checkpoint(tx, owner)
+        if (!result.ok) return result
+        return result.value ? success(result.value) : failure('missing', 'No checkpoint saved.')
+      })
+    },
+    acquireCheckpoint(owner: Owner, snapshot: WorkingSnapshot) {
+      return claim(owner, null, snapshot)
+    },
+    resumeCheckpoint(owner: Owner, expected: string) {
+      return transaction<OwnedCheckpoint>(db, stores(owner), 'readonly', async (tx) => {
+        const current = await reviewed(tx, owner, expected)
+        return current.ok ? success(owned(current.value)) : current
+      })
+    },
+    replaceCheckpoint(owner: Owner, expected: string, snapshot: WorkingSnapshot) {
+      return claim(owner, expected, snapshot)
+    },
+    async writeCheckpoint(session: WorkspaceSession, snapshot: WorkingSnapshot) {
+      const input = validateSnapshot(snapshot)
+      if (!input.ok) return input
+      return mutate(session, (tx, { owner, workspaceId }) =>
+        put(tx, owner, workspaceId, input.value),
+      )
+    },
+    clearCheckpoint(session: WorkspaceSession) {
+      return mutate(session, (tx, { owner }) => {
+        const { store, key } = slot(tx, owner)
+        store.delete(key)
+      })
+    },
+    promote(
+      name: string,
+      scenario: Scenario,
+      session: WorkspaceSession,
+      snapshot?: WorkingSnapshot,
+    ) {
+      return transfer(name, scenario, { kind: 'move', session, snapshot })
+    },
+    copyWithWorkspace(
+      name: string,
+      scenario: Scenario,
+      session: WorkspaceSession,
+      snapshot?: WorkingSnapshot,
+    ) {
+      return transfer(name, scenario, { kind: 'copy', session, snapshot })
+    },
+    createWithWorkspace(name: string, scenario: Scenario, snapshot: WorkingSnapshot) {
+      return transfer(name, scenario, { kind: 'new', snapshot })
+    },
+  }
+}
