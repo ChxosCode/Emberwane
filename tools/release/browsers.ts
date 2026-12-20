@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { sha256 } from './artifact.ts'
-import { checkEngine } from './browserEngine.ts'
-import { deviceCandidate, engines, engineResult } from './deviceCandidate.ts'
+import { checkEngines } from './browserEngine.ts'
+import { deviceCandidate, engineResult } from './deviceCandidate.ts'
 import { createRun, pass } from './record.ts'
 import { serve } from './server.ts'
 
@@ -40,12 +40,11 @@ async function main() {
       pass(build.base + ' · ' + build.id + ' · SHA-256 ' + build.inventory.digest),
     )
   }
-  for (const engine of engines)
-    await checkEngine(run, engine, {
-      config: 'playwright.browsers.config.ts',
-      env: ports,
-      inspect: engineResult,
-    })
+  await checkEngines(run, {
+    config: 'playwright.browsers.config.ts',
+    env: ports,
+    inspect: engineResult,
+  })
   await run.check('final-integrity', () => {
     const current = deviceCandidate(args)
     for (const name of ['release', 'pages'] as const)

@@ -3,8 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:f
 import { join, resolve } from 'node:path'
 import { createServer, type ViteDevServer } from 'vite'
 import { sha256 } from './artifact.ts'
-import { checkEngine } from './browserEngine.ts'
-import { engines } from './deviceCandidate.ts'
+import { checkEngines } from './browserEngine.ts'
 import { createRun, pass, save } from './record.ts'
 import {
   compareReplay,
@@ -113,13 +112,11 @@ async function main() {
     }))
   )
     return
-  for (const engine of engines) {
-    await checkEngine(run, engine, {
-      config: 'playwright.replay.config.ts',
-      env: { EMBER_REPLAY_PORT: String(port) },
-      inspect: (value, name) => replayBrowser(value, name, dir, rows),
-    })
-  }
+  await checkEngines(run, {
+    config: 'playwright.replay.config.ts',
+    env: { EMBER_REPLAY_PORT: String(port) },
+    inspect: (value, name) => replayBrowser(value, name, dir, rows),
+  })
   await run.check('parity', () => compareReplay(rows))
   await run.check('source-integrity', () => {
     if (git('rev-parse', 'HEAD') !== report.commit || sources() !== environment.sourceSHA256)
