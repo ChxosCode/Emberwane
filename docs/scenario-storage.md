@@ -71,6 +71,43 @@ Hold the returned handle on the [local sky link](../src/observer/scenarioLinks.t
 
 On first naming, only promote a checkpoint already owned by the current visit. Two identical default skies in separate tabs can have entirely different unfinished studies. Matching inputs, titles or timestamps confer no ownership. A visitor with new competing edits should retain them in memory until choosing a separate copy or explicitly replacing the reviewed checkpoint. That interaction is planned for 9B.3e.
 
+## Live workspace capture in 9B.3b
+
+Use `await observer.captureWorkspace()` or the same method on the mounted App. It reads an in-memory working position for one visit. **Save current sky** and **Save underlying sky** continue to call the separate synchronous [portable capture](scenario-architecture.md#observation-capture-in-9a3).
+
+```ts
+const result = await observer.captureWorkspace()
+if (result.ok) {
+  const { kind, observation, investigation } = result.snapshot
+  // The study, its Flight return and the parked sky have independent clocks.
+  const flightUtcMs = investigation?.flight.utcMs
+  const recoveryOffsetMs = investigation?.recovery?.endOffsetMs
+  console.log(kind, observation.utcMs, flightUtcMs, recoveryOffsetMs)
+}
+```
+
+The [capture adapter](../src/observer/workspaceCapture.ts) detaches the selected inputs synchronously, before waiting for the validator. Moving the camera or receiving a worker reply during that wait cannot change which instant was captured. The [private reader](../src/persistence/workspace.ts) derives the necessary scientific revisions for fresh input, checks the full record and freezes its detached values. Stored checkpoints still need their recorded revisions. Use `validateSnapshot` when checking an existing private snapshot.
+
+The result contains a snapshot only on success. An unsuccessful request returns a reason and a message. An elapsed-time demo, an unready renderer, an observation or landscape switch, and an inspector that has not mounted yet cannot supply a complete snapshot. Once the workspace is usable, pending or failed trial calculations can be captured. Leave any earlier checkpoint intact on failure and make a fresh request when ready.
+
+### What capture reads
+
+- **Observation** uses the last presented UTC or an explicit seek, the rewind boundary, the camera partway through a turn, panel and timeline choices, meteor references, celestial selection and guides. The scenario keeps the creator's opening rule. A guide contributes its own sky and excludes the original visit parked behind it.
+- **Flight** keeps the sky that Back to observation would restore. The [Flight adapter](../src/observer/flightCapture.ts) reads the meteor, original baseline, requested settings, last successful inputs, viewing conditions, comparison, appearance slots, editor, graph and zoom. A separate [history record](../src/observer/experimentHistory.ts) retains the previous edited meteor. Taking a snapshot leaves the existing swap and dirty baseline intact.
+- **Train and Recovery** retain the parked Flight position as well as the underlying Observation. The [study adapter](../src/observer/studyCapture.ts) reads the study's own camera, speed and offset from physical flight end. It keeps the Train wind profile and target, or both Recovery observers, defaults, target, gaze, markers and any distinct completed observer inputs for the same calculation context. A stored study can accompany a later Flight capture.
+
+### Staged settings and draft text
+
+[Draft readers](../src/observer/workspaceDrafts.ts) register by editor and field and retire with the component. Capture reads them on demand. It does not submit a form, focus a field, commit a number or extract the DOM. The observation and investigation have separate draft lists.
+
+While Observation settings is open, the observation list includes the selected shower, **all** staged shower choices keyed by shower revision, the shared settings, the site and time fields, and raw seed overrides. A location field can preserve a committed string beside different draft text. For example, if latitude was staged as 43° and the user then entered −91°, both values remain available while the applied sky retains its original latitude. Closing settings discards that form's drafts.
+
+Numeric fields supply the text exposed by the native input. Some browsers expose an incomplete number or date as an empty string. Keep that string as an unapplied draft. An invalid efficiency of `6` never becomes a trial setting. Drafts stay private and require field-specific interpretation during reconstruction.
+
+### Current boundary
+
+The mounted operation makes no IndexedDB request, claims no session and schedules no background write. Only the development test fixture exposes it through a browser global. A captured snapshot lives in memory. Reconstructing the editors, scheduling writes and presenting Resume work belong to [9B.3c–e](milestone-9.md#9b3-personal-workspace-capture-and-restoration).
+
 ## Records and ownership
 
 [Local contracts](../src/persistence/contracts.ts) keep library metadata and private values outside the [portable scenario](../src/scenarios/types.ts). The native IndexedDB database `emberwane-library` uses three object stores with separate keys.
@@ -137,4 +174,4 @@ IndexedDB belongs to the browser profile and origin. Paths on the same origin ca
 
 Run `npm test -- src/persistence src/observer/scenarioLibrary.test.ts tools/release/storageCases.test.ts` for the contracts and evidence checks. Run `npm run check:storage` for [real IndexedDB tests](../e2e-storage/storage.spec.ts) in Chromium, Firefox and WebKit. Each case has its own disposable database on a loopback fixture. Two pages share one database for the race test. The fixture exercises real transaction aborts and blocked upgrades, and simulates denied access and exhausted quota without filling the device.
 
-The command requires all cases in all three engines, records the input fingerprint and saves reports under `release-evidence/`. It requires no WebGL context. See [9B.1 verification](milestone-9.md#9b1-verification) for results. Closing and reopening the connection across page reloads is covered. [9B.2 verification](milestone-9.md#9b2-verification) adds a full Chromium restart and checks the library through the actual interface. [9B.3a verification](milestone-9.md#9b3a-verification) exercises all four destinations using typed fixtures, two-tab ownership, late writes and non-destructive migration. Live workspace restart testing belongs to 9B.3f. Cross-engine file transfer remains in 9B.6.
+The command requires all cases in all three engines, records the input fingerprint and saves reports under `release-evidence/`. It requires no WebGL context. See [9B.1 verification](milestone-9.md#9b1-verification) for results. Closing and reopening the connection across page reloads is covered. [9B.2 verification](milestone-9.md#9b2-verification) adds a full Chromium restart and checks the library through the actual interface. [9B.3a verification](milestone-9.md#9b3a-verification) exercises all four destinations using typed fixtures, two-tab ownership, late writes and non-destructive migration. [9B.3b verification](milestone-9.md#9b3b-verification) checks the [mounted application](../e2e/workspace-capture.spec.ts) alongside controlled worker and camera cases. Live workspace restart testing belongs to 9B.3f. Cross-engine file transfer remains in 9B.6.

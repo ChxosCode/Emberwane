@@ -2,7 +2,7 @@
 
 [Milestone 9](milestone-9.md#progress) · [9A architecture](scenario-architecture.md) · [Reference observations](#reference-observations) · [Gaps for later steps](#gaps-for-later-steps)
 
-**Baseline · December 19, 2026 · `d6dce8d`.** Emberwane can park a sky during a visit, restore a recent experiment and replay seeded events. This inventory records which of those behaviors a future scenario must preserve. The [9A.4 observer API](scenario-architecture.md#scenario-activation-in-9a4) now captures and opens a sky in memory. [9B.1](scenario-storage.md) can persist a working sky, UTC, camera and rate. [9B.2](scenario-storage.md#saving-and-opening-a-sky) provides explicit scenario saving in Explore. [9B.3a](scenario-storage.md#workspace-contracts-in-9b3a) defines private records and validates editor settings and unapplied drafts. Live capture and file exchange remain planned.
+**Baseline · December 19, 2026 · `d6dce8d`.** Emberwane can park a sky during a visit, restore a recent experiment and replay seeded events. This inventory records which of those behaviors a future scenario must preserve. The [9A.4 observer API](scenario-architecture.md#scenario-activation-in-9a4) now captures and opens a sky in memory. [9B.1](scenario-storage.md) can persist a working sky, UTC, camera and rate. [9B.2](scenario-storage.md#saving-and-opening-a-sky) provides explicit scenario saving in Explore. [9B.3a](scenario-storage.md#workspace-contracts-in-9b3a) defines private records and validates editor settings and unapplied drafts. [9B.3b](scenario-storage.md#live-workspace-capture-in-9b3b) reads live private state independently of the portable scenario. Reconstruction and file exchange remain planned.
 
 ## How to read the inventory
 
@@ -101,7 +101,7 @@ While playing above 1×, numerical flights suspend. The clock, sky and entry mar
 
 ## Private workspace and temporary state
 
-The groups below stay out of the shared sky. The [workspace types](../src/persistence/workspace.ts) can represent nested studies and both edited meteors. Current editor restoration is in memory. **Resume** describes the future workspace contract. The existence of a setting in a live editor does not imply it survives leaving the editor today.
+The groups below stay out of the shared sky. The [private capture guide](scenario-storage.md#what-capture-reads) describes which controls are available at the instant of a request. The [workspace types](../src/persistence/workspace.ts) can represent nested studies and both edited meteors. Current editor restoration is in memory. **Resume** describes the future workspace contract. The existence of a setting in a live editor does not imply it survives leaving the editor today.
 
 ### Observation and visits
 
