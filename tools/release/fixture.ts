@@ -1,0 +1,116 @@
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { createServer, type ViteDevServer } from 'vite'
+import { sha256 } from './artifact.ts'
+import { pass, type Run } from './record.ts'
+
+interface Fixture {
+  entry: 'scenario' | 'storage'
+  before?: () => Promise<void>
+  tests: (port: string) => Promise<void>
+}
+
+const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim()
+// Fingerprint the inputs served to each development fixture, including new
+// files while working on an uncommitted change.
+function sources(mode: string) {
+  const files = git(
+    'ls-files',
+    '--cached',
+    '--others',
+    '--exclude-standard',
+    '-z',
+    '--',
+    'src',
+    'public',
+    'e2e-' + mode,
+    'e2e/fixtures',
+    'e2e/tools.ts',
+    'tools/release',
+    'docs/gold/pre-gold/manifest.json',
+    'package.json',
+    'package-lock.json',
+    'vite.config.ts',
+    'playwright.' + mode + '.config.ts',
+    'tsconfig.json',
+  )
+    .split('\0')
+    .filter(Boolean)
+    .sort()
+  return sha256(JSON.stringify(files.map((file) => [file, sha256(readFileSync(file))])))
+}
+
+export async function runFixture(run: Run, fixture: Fixture) {
+  const { report } = run
+  const { mode, environment } = report
+  let server: ViteDevServer | undefined
+  let cacheDir: string | undefined
+  console.log('Evidence:', run.dir)
+  try {
+    if (
+      !(await run.check('environment', () => {
+        if (process.argv.length !== 2) throw Error('Run npm run check:' + mode + ' without filters')
+        report.commit = git('rev-parse', 'HEAD')
+        report.tree = git('rev-parse', 'HEAD^{tree}')
+        report.lockSHA256 = sha256(readFileSync('package-lock.json'))
+        environment.workingTree = git('status', '--porcelain') ? 'modified' : 'clean'
+        environment.playwright = JSON.parse(
+          readFileSync('node_modules/@playwright/test/package.json', 'utf8'),
+        ).version
+        environment.sourceSHA256 = sources(mode)
+        return pass(
+          'Tested sources · ' + environment.workingTree + ' · ' + environment.sourceSHA256,
+        )
+      }))
+    )
+      return
+    await fixture.before?.()
+    // The packaged browser suite intentionally has no development hooks. Give
+    // this fixture its own port and Vite cache, even when npm run dev is running.
+    let port: number | undefined
+    if (
+      !(await run.check('fixture', async () => {
+        const cache = resolve('node_modules/.cache')
+        mkdirSync(cache, { recursive: true })
+        cacheDir = mkdtempSync(join(cache, 'emberwane-' + mode + '-'))
+        server = await createServer({
+          base: '/',
+          cacheDir,
+          server: {
+            host: '127.0.0.1',
+            port: 0,
+            strictPort: true,
+            open: false,
+            hmr: false,
+            watch: null,
+          },
+          optimizeDeps: { entries: ['e2e/fixtures/' + fixture.entry + '.html'] },
+          logLevel: 'error',
+        })
+        await server.listen()
+        const address = server.httpServer?.address()
+        if (!address || typeof address === 'string') throw Error('Expected a loopback server')
+        port = address.port
+        return pass('Isolated Vite ' + fixture.entry + ' fixture on local port ' + port)
+      }))
+    )
+      return
+    await fixture.tests(String(port))
+    await run.check('source-integrity', () => {
+      if (git('rev-parse', 'HEAD') !== report.commit || sources(mode) !== environment.sourceSHA256)
+        throw Error('Revision or ' + mode + ' inputs changed during the run')
+      return pass('Revision and ' + mode + ' inputs unchanged')
+    })
+  } catch (error) {
+    await run.check('runner', () => {
+      throw error
+    })
+  } finally {
+    await run.check('cleanup', async () => {
+      await server?.close()
+      if (cacheDir) rmSync(cacheDir, { recursive: true, maxRetries: 3 })
+      return pass('Fixture stopped and temporary cache retired')
+    })
+  }
+}

@@ -9,6 +9,7 @@ import { pass, type Outcome, type Run } from './record.ts'
 interface EngineOptions {
   config: string
   env: NodeJS.ProcessEnv
+  graphics?: boolean
   inspect: (report: JSONReport, engine: Engine) => Outcome
 }
 
@@ -39,17 +40,19 @@ async function checkEngine(
   options: EngineOptions,
 ) {
   const type = { chromium, firefox, webkit }[engine]
-  const ready = await run.check(engine + '-graphics', async () => {
+  const graphics = options.graphics ?? true
+  const ready = await run.check(engine + (graphics ? '-graphics' : '-browser'), async () => {
     if (!existsSync(type.executablePath()) && engine !== 'chromium')
       return { status: 'incomplete', detail: 'Install the pinned ' + engine + ' browser' }
     try {
       const browser = await type.launch({
-        args: engine === 'chromium' ? ['--enable-unsafe-swiftshader'] : [],
+        args: graphics && engine === 'chromium' ? ['--enable-unsafe-swiftshader'] : [],
         env: { ...process.env, ...env },
       })
       try {
         const version = browser.version()
         run.report.environment[engine] = version
+        if (!graphics) return pass(version)
         const page = await browser.newPage()
         const caps = await page.evaluate(() => {
           const gl = document
@@ -74,7 +77,10 @@ async function checkEngine(
     } catch (error) {
       return {
         status: 'incomplete',
-        detail: 'Test browser could not start or probe WebGL. ' + String(error).slice(0, 350),
+        detail:
+          (graphics
+            ? 'Test browser could not start or probe WebGL. '
+            : 'Test browser could not start. ') + String(error).slice(0, 350),
       }
     }
   })

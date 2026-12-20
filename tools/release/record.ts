@@ -353,6 +353,18 @@ export function createRun(base: string, mode: string) {
     release: required,
     pages: pagesRequired,
     browsers: browserRequired,
+    storage: [
+      'environment',
+      'fixture',
+      'chromium-browser',
+      'chromium',
+      'firefox-browser',
+      'firefox',
+      'webkit-browser',
+      'webkit',
+      'source-integrity',
+      'cleanup',
+    ],
     replay: [
       'environment',
       'science',
