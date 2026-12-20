@@ -101,6 +101,8 @@ While playing above 1×, numerical flights suspend. The clock, sky and entry mar
 
 ## Private workspace and temporary state
 
+**9B.3f.** [Restart tests](scenario-storage.md#workspace-durability-in-9b3f) rebuild all four destinations from committed records. Train identifies presets by their wind values because reconstruction creates new vectors. Playback resumes only on request. A new browser process acquires fresh editing authority through Resume.
+
 **9B.3e.** Recovery previews show a destination, name, shower, landscape and time. The [summary](../src/persistence/workspaceListing.ts) carries the reviewed identity and revisions without conferring edit rights. On a successful resume, the visit keeps its working sky and camera opening while the named record retains its own definition. The writer accepts the newly issued handle after the first verified frame. Discarding the autosave leaves the live editor open. A new edit can start the next autosave.
 
 **9B.3d.** Editing can start a local checkpoint. A visit’s [link](../src/observer/scenarioLinks.ts) holds its latest issued session. A parked guide origin keeps that authority while the temporary visit starts unclaimed. [Change detection](../src/observer/checkpointSignals.ts) watches simulation inputs and controls independently of the frame clock. Only an already active workspace follows pauses and navigation. The scheduler, timers, storage session and captured write queue stay out of both serialized formats.
