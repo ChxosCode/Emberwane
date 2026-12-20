@@ -56,7 +56,7 @@ The [shared shower architecture](showers.md) and [Perseids](perseids/observing.m
 
 ## 9. Scenarios and Aurora
 
-**9B in progress.** [9A](scenario-architecture.md) established reproducible scenario definitions for both showers. [9B.1–9B.2](scenario-storage.md#saving-and-opening-a-sky) added the local library. [9B.3](milestone-9.md#9b3-personal-workspace-capture-and-restoration) is complete. [Restart verification](milestone-9.md#9b3f-verification) covers the private working sky, edited meteors and studies. Next, 9B.4 will let someone share a saved sky while keeping their workspace private. See the [9A–9I tracker](milestone-9.md#progress) and [state inventory](scenario-state.md).
+**9B in progress.** [9A](scenario-architecture.md) established reproducible scenario definitions for both showers. [9B.1–9B.2](scenario-storage.md#saving-and-opening-a-sky) added the local library. [9B.3](milestone-9.md#9b3-personal-workspace-capture-and-restoration) is complete. [Restart verification](milestone-9.md#9b3f-verification) covers the private working sky, edited meteors and studies. [9B.4](scenario-storage.md#portable-scenario-files-in-9b4) lets someone share a saved sky while keeping their workspace private. Next is 9B.5, workflow integration and recovery. See the [9A–9I tracker](milestone-9.md#progress) and [state inventory](scenario-state.md).
 
 A scenario is a complete, replayable sky. Its first release should support one generated meteor shower, one auroral system and multiple individually authored meteors. The existing Geminids and Perseids provide the starting showers. Simultaneous independent showers, multiple auroral systems and a general shower editor fall outside M9.
 
@@ -78,7 +78,7 @@ Save the observation and its opening together. Keep a separate personal workspac
 | Local library      | Organize, save and reopen complete skies in the browser. Individual reusable shower and meteor designs can come later.                                                                                                             |
 | Portable file      | Export the finished scenario for backup or exchange without an account. Keep private working state out of the file. Open imports at the chosen view, allow immediate exploration and editing, and save changes as a separate copy. |
 
-**Preview before sharing.** Show the included coordinates. Let the creator retain the original site or choose a substitute for the shared copy. Preview the resulting sky, including events that become obscured or leave the view. A substituted site can still leave clues about a private location in the placement of authored events.
+**Preview before sharing.** The current review shows the exact coordinates and elevation. In 9H, let the creator retain the original site or choose a substitute for the shared copy. Preview the resulting sky, including events that become obscured or leave the view. A substituted site can still leave clues about a private location in the placement of authored events.
 
 ### Apply to sky
 

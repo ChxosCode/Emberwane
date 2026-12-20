@@ -2,7 +2,7 @@
 
 [Milestone tracker](milestone-9.md#9b-scenario-library-and-persistence) · [Scenario definition](scenario-architecture.md#scenario-values-in-9a2) · [Private state inventory](scenario-state.md)
 
-**9B.3 complete.** [Restart verification](#workspace-durability-in-9b3f) covers all four destinations in the packaged app. Emberwane still starts in the live sky. Explore can offer a recent autosave. My scenarios lists saved skies alongside their private work. File exchange is [planned](milestone-9.md#9b-scenario-library-and-persistence).
+**9B.4 complete.** [Portable scenario files](#portable-scenario-files-in-9b4) transfer saved skies between compatible installations. [Resume work](#resume-work-in-9b3e) keeps its own browser-local state. Emberwane still starts in the live sky.
 
 ## Saving and opening a sky
 
@@ -28,6 +28,40 @@ The [library controller](../src/observer/useScenarioLibrary.ts) checks committed
 Before a destructive in-app switch, protect changed named skies, configured custom observations and substantive changes to ordinary unnamed skies. The current visit and its parked origin can each require a decision. **Save and continue** commits before proceeding. **Discard and continue** permits replacement without changing the saved version. **Cancel** keeps the original and its initiating surface. The observer separately checks for loss of experimental work. Showing a guide that parks the current sky is safe.
 
 If another tab has updated the same record, save the variation separately or explicitly reload the newer record. Failure to write leaves the live sky available. Close a failed library view or retry. Only a successful transaction establishes a new association. [Automatic checkpointing](#automatic-checkpointing-in-9b3d) uses separate private records and does not update the saved opening.
+
+## Portable scenario files in 9B.4
+
+From a dated observation, open **Explore → My scenarios**. Return to Observation first if you are inspecting a meteor. A `.emberwane.json` file describes one sky. No account, upload service or connection to the sender’s library is involved.
+
+**To share a sky**, save it explicitly, then choose **More actions → Export saved sky** on its row. Review the title, location, UTC and camera before choosing **Download file**. The editable public title starts from the saved name. Changing it affects only the file. The browser chooses where to put the download. A download request cannot confirm that the person kept the file.
+
+The review uses the stored definition, even when the current editor or an autosave has a different configuration. If the row changed before review, refresh the list. Once reviewed, the sky stays fixed through download even if another tab saves a new version. To include recent sky changes, cancel and use **Save changes** or **Save a copy** first.
+
+**Anyone with the file can read its title and exact observer latitude, longitude and elevation.** Choose a public title. To share a different place, prepare a separate observation there and check its view before exporting. The export never rounds the location or silently moves the observer. A site substitution preview remains planned for 9H.
+
+**To open a file**, choose **Open scenario file**, select one download, review it, then choose **Open sky**. Choosing the file alone leaves the current observation in place. On success the file replaces it as an independent observation. This ends a guided visit. Explore identifies the imported sky until it is saved or replaced. An unmodified file can be left without saving. Opening it again starts from the file’s opening, independently of local work.
+
+- **Save a copy** creates a new local record even if the title already exists. Keep the creator’s opening or check **Use current time and view** for a new paused opening. **Reset view** returns to the opening camera without rewinding.
+- Opening alone claims no checkpoint. A deliberate edit follows the normal [autosave rules](#automatic-checkpointing-in-9b3d). An occupied unnamed slot requires a decision. Save an independent copy to preserve both. A file cannot authorize editing a local record.
+- A denied database connection still allows file viewing. If a save fails, keep the tab open while deciding how to retain edits. The original file stays unchanged.
+- A valid sky can have daylight, a radiant below the horizon or hidden layers. The review presents viewing advice separately from compatibility. Above 1×, playing a numerical sky suspends the numerical flights until paused or slowed to 1×.
+
+### File contract
+
+The [file reader and writer](../src/scenarios/file.ts) use a single UTF-8 JSON object. These are the only four top-level fields.
+
+| Field         | Version 1 meaning                                                                                                                                                                               |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`        | Exactly `"emberwane-scenario"`                                                                                                                                                                  |
+| `fileVersion` | Integer `1` for the wrapper                                                                                                                                                                     |
+| `title`       | Reviewed single-line display title, at most 120 UTF-16 code units. The download filename uses a separate cleaned, bounded stem.                                                                 |
+| `scenario`    | The entire [Scenario](../src/scenarios/types.ts) with its own `formatVersion`, sky, presentation, opening and required [scientific revisions](scenario-architecture.md#compatibility-revisions) |
+
+The 64 KiB limit includes all encoded bytes and an optional UTF-8 BOM. Validate the size before reading and again after reading. Reject malformed encoding, duplicate keys, extra fields, invalid numbers, missing resources and unsupported versions. Treat the title as text. File contents cannot select an external resource, supply executable logic or define a new model. A local database row, checkpoint or bare scenario object is not a file. Exports omit local IDs, timestamps of edits, write permissions, workspace positions, experiments, drafts, renderer state and device preferences.
+
+Use `resolveScenario` on both paths. Preserve independent seeds, zero and automatic values, the original signed relative or absolute time rule, fractional milliseconds, playback intent, vertical field of view and the camera’s direction. A recipient’s display can change horizontal framing. Local motion preferences and graphics quality still apply. Compatible artwork changes are allowed. An unsupported scientific revision blocks the file without restamping it or substituting another model.
+
+The [review](../src/observer/scenarioFileReview.ts) estimates conditions at the opening without launching a trajectory worker. Version 1 allows only installed showers, mass cuts and model combinations. After confirmation, [activation](../src/observer/scenarioActivation.ts) prepares the required horizon and landscape, plus a bounded interval of numerical coverage when needed. It never simulates the entire time from the configured start. The previous sky stays held until the new frame is verified. A canceled selection, invalid file or failed preparation cannot install a partial sky. Retry a temporary failure or select a different compatible file. Any explicit save made while protecting existing work remains a save.
 
 ## Open and Resume work
 
@@ -225,7 +259,7 @@ The [automatic writer](../src/observer/automaticCheckpoints.ts) drains in-flight
 
 A working snapshot owns a complete validated scenario and a separate observation with `utcMs`, `view` and `rate`. The parked map uses the same timing margins, camera bounds and speeds as [activation](scenario-architecture.md#scenario-activation-in-9a4). The original opening retains its own absolute or relative rule, zoom, camera, rate and autoplay. The cursor preserves fractional milliseconds and can precede the configured start. The camera and modeled observer's gaze remain independent.
 
-A write takes a detached snapshot before the first asynchronous database read. On read and write, [`resolveScenario`](../src/scenarios/index.ts) checks the recorded scientific revisions against the installed definitions. Never re-stamp a stored sky with `createScenario`. Only the validated scenario belongs in a future portable file alongside approved file metadata. Exclude library IDs, write tokens, checkpoint contents, renderer state and derived calculations.
+A write takes a detached snapshot before the first asynchronous database read. On read and write, [`resolveScenario`](../src/scenarios/index.ts) checks the recorded scientific revisions against the installed definitions. Never re-stamp a stored sky with `createScenario`. The [portable file](#portable-scenario-files-in-9b4) wraps only the validated scenario with its public title and format identifiers. Exclude library IDs, write tokens, checkpoint contents, renderer state and derived calculations.
 
 ## Repository operations
 
@@ -277,13 +311,21 @@ A damaged or unsupported checkpoint is protected against replacement, clearing a
 
 Database version 1 creates the stores in the upgrade transaction. Later changes belong in the ordered upgrade path. Existing connections close on a version change. A newer database returns `incompatible` to an older client. Never delete the database as a recovery shortcut. The store layout and portable scenario both remain at version 1. The private checkpoint advances to version 2. Valid version 1 checkpoints decode as observation workspaces using the recorded position and a stable legacy identity. The returned version identifies the stored format. Reading or resuming leaves the original bytes alone. An authorized successful write upgrades just that record. Unknown versions remain protected.
 
-IndexedDB belongs to the browser profile and origin. Paths on the same origin can share storage. A different hostname, scheme or port requires explicit transfer. Clearing site data, ending private browsing or browser eviction can remove local records. See [MDN's storage and eviction guide](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria). A future exported scenario can transfer the saved sky between hosts. Private work requires a separate migration decision.
+IndexedDB belongs to the browser profile and origin. Paths on the same origin can share storage. A different hostname, scheme or port requires explicit transfer. Clearing site data, ending private browsing or browser eviction can remove local records. See [MDN's storage and eviction guide](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria). An exported scenario can transfer the saved sky between compatible hosts. Private work requires a separate migration decision.
 
 ## Verification
 
 Run `npm test -- src/persistence src/observer/scenarioLibrary.test.ts tools/release/storageCases.test.ts` for the contracts and evidence checks. Run `npm run check:storage` for [real IndexedDB tests](../e2e-storage/storage.spec.ts) in Chromium, Firefox and WebKit. Each case has its own disposable database on a loopback fixture. Two pages share one database for the race test. The fixture exercises real transaction aborts and blocked upgrades, and simulates denied access and exhausted quota without filling the device.
 
 The command requires all cases in all three engines, records the input fingerprint and saves reports under `release-evidence/`. It requires no WebGL context. See [9B.1 verification](milestone-9.md#9b1-verification) for results. Closing and reopening the connection across page reloads is covered. [9B.2 verification](milestone-9.md#9b2-verification) adds a full Chromium restart and checks the library through the actual interface. [9B.3a verification](milestone-9.md#9b3a-verification) exercises all four destinations using typed fixtures, two-tab ownership, late writes and non-destructive migration. [9B.3b verification](milestone-9.md#9b3b-verification) checks the [mounted application](../e2e/workspace-capture.spec.ts) alongside controlled worker and camera cases. [9B.3c verification](milestone-9.md#9b3c-verification) reloads the app with the snapshot retained by the test harness. [9B.3d verification](milestone-9.md#9b3d-verification) checks automatic writes in the ordinary application and records idle behavior and timing. [9B.3e verification](milestone-9.md#9b3e-verification) exercises recovery, confirmed discard and competing edits. [9B.3f](milestone-9.md#9b3f-verification) checks private workspaces through full Chromium restarts. Cross-engine file transfer remains in 9B.6.
+
+### Verify file exchange
+
+Run `npm run check:transfer` from the project root with the pinned Playwright engines installed. The [runner](../tools/release/transfer.ts) builds and inventories the root client. It serves those packaged files on loopback. No application fixture or internal capture hook transfers the sky.
+
+The [journeys](../e2e-transfer/transfer.spec.ts) download six files through Chromium with a private trial present. A fresh context opens each file, compares the camera, UTC, event and scientific readings, saves a personal variation, then opens the unchanged file again. Chromium covers both showers under Empirical, Classical and Thermal. Firefox and WebKit each repeat both Empirical examples and the Thermal Geminid. The [library journeys](../e2e/scenario-files.spec.ts) cover invalid files, cancellation, concurrent changes, occupied checkpoints, work protection, storage denial, openings and terrain failure.
+
+The ignored attempt directory contains `summary.md`, `transfer.md`, `measurements.json`, the downloaded `files/` and the packaged artifact. A complete run requires every expected case without retries, matching transfer measurements and unchanged file, source and build fingerprints. See [9B.4 verification](milestone-9.md#9b4-verification). Cross-version and broader device qualification remain separate.
 
 ### Workspace durability in 9B.3f
 

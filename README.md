@@ -4,7 +4,7 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-[Milestone 9 — Scenarios and Aurora](docs/milestone-9.md) is in progress on the feature branch. The [scenario library](docs/scenario-storage.md) saves skies in this browser. [Personal workspaces](docs/scenario-storage.md#resume-work-in-9b3e) keep unfinished studies separate. [9B.3f](docs/milestone-9.md#9b3f-verification) verified all four workspaces through Chromium restarts. File exchange follows in 9B.4. The [product roadmap](docs/roadmap.md) keeps Milestones 10–18 as proposals. The [feature backlog](docs/feature-backlog.md) distinguishes existing capabilities from future work. [Further shower catalog work](docs/milestone-8.md) remains deferred.
+[Milestone 9 — Scenarios and Aurora](docs/milestone-9.md) is in progress on the feature branch. The [scenario library](docs/scenario-storage.md) saves skies in this browser. [Personal workspaces](docs/scenario-storage.md#resume-work-in-9b3e) keep unfinished studies separate. [9B.3f](docs/milestone-9.md#9b3f-verification) verified all four workspaces through Chromium restarts. [9B.4](docs/milestone-9.md#9b4-verification) adds local file exchange. The [product roadmap](docs/roadmap.md) keeps Milestones 10–18 as proposals. The [feature backlog](docs/feature-backlog.md) distinguishes existing capabilities from future work. [Further shower catalog work](docs/milestone-8.md) remains deferred.
 
 Emberwane opens on a **simulated Geminid shower** at 1× over Chicago on December 14, 2026. Keep looking near the center for about seven seconds. The observer starts on **Open Prairie** with illustrative dark rural conditions, independent of actual Chicago sky brightness. Press **H** for an unobstructed view. Press **M** to configure the observation.
 
@@ -34,7 +34,13 @@ During Flight, Train or Recovery, choose **Save underlying sky** in the toolbar 
 
 An autosave can include observation coordinates, experiments and unfinished fields. There is one slot per named sky and one for unnamed work. A saved sky and a private autosave can differ. **Save a copy** keeps both versions. In a row’s menu, **Discard work** removes the autosave and keeps the saved sky. If another tab has competing edits, review them before resuming or replacing anything. [Recovery and privacy](docs/scenario-storage.md#resume-work-in-9b3e) explains how the local records work.
 
-The library uses this browser profile and site. Clearing site data or ending a private browsing session can remove local scenarios. A different browser, hostname or port has a separate library. There is no account, synchronization or file export yet.
+The library uses this browser profile and site. Clearing site data or ending a private browsing session can remove local scenarios. A different browser, hostname or port has a separate library. There is no account or automatic synchronization.
+
+## Share a saved sky
+
+In **Explore → My scenarios**, open **More actions** beside a saved sky and choose **Export saved sky**. Check the public title and **Included location** before selecting **Download file**. A `.emberwane.json` file contains the saved sky and its opening, including the exact latitude, longitude and elevation. Changing the public title leaves the local name alone. Anyone with the file can read those coordinates. Private studies, drafts, autosaves and unsaved changes stay in your browser.
+
+To try someone’s sky, select **Explore → My scenarios → Open scenario file**. Review the opening and choose **Open sky**. This replaces the observation after the sky is ready. Select **Explore → Save a copy** to keep your own version. The original file is unchanged. [File compatibility](docs/scenario-storage.md#portable-scenario-files-in-9b4) explains the size limit, supported versions and what to do if opening fails.
 
 ## Run locally
 
@@ -445,6 +451,7 @@ See [candidate verification](docs/gold/verification.md) for clean checkouts, req
 | `npm run check:replay`       | [Verify deterministic replay](docs/scenario-architecture.md#deterministic-replay-in-9a5) using Vitest and the local scenario fixture in Chromium, Firefox and WebKit.                            |
 | `npm run check:storage`      | [Exercise scenario storage](docs/scenario-storage.md#verification) with all four workspace types, version 1 migration, competing tabs and interrupted transfers in Chromium, Firefox and WebKit. |
 | `npm run check:durability`   | Build and [verify private workspaces](docs/scenario-storage.md#workspace-durability-in-9b3f) across full Chromium restarts, including recovery, competing edits and library growth.              |
+| `npm run check:transfer`     | Build and [test scenario downloads](docs/scenario-storage.md#verify-file-exchange) with private work present, then compare imports in fresh Chromium, Firefox and WebKit contexts.               |
 | `npm run check:performance`  | [Qualify desktop performance](docs/gold/verification.md#performance-qualification) using matching root, Pages and extended benchmark evidence.                                                   |
 | `npm run check:release`      | Verify a clean revision, including two-version recovery and performance evidence. Current builds require zero guide defects. Historical reports can still return exit 2 for reviewed blockers.   |
 
