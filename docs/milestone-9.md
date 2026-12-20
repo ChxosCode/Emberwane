@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 20, 2026 · 9B in progress.** [9B.3c](#9b3c-verification) restores captured private work in memory. [9B.3d](#9b3-personal-workspace-capture-and-restoration), automatic checkpointing, is next for discussion. The live library still saves skies explicitly. Automatic work recovery and file exchange remain planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
+**December 20, 2026 · 9B in progress.** [9B.3d](#9b3d-verification) saves private checkpoints automatically after edits. [9B.3e](#9b3-personal-workspace-capture-and-restoration), the Resume work and recovery interface, is next for discussion. Named scenario saves remain explicit. File exchange is planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
 
 ## What success looks like
 
@@ -206,6 +206,25 @@ The first integration run was stopped to correct how temporary visits retained d
 
 The reconstruction module loads only on request. Vite groups shared controls with the registry after reserving the Three.js modules. Compared with [9B.3b](#9b3b-verification), startup changed from nine JS and CSS files to eight. Their combined size grew from 1,571,838 to 1,581,908 bytes, or from 490,953 to 493,981 bytes when compressing each file separately with gzip. The production build contains 56 files totaling 8,661,077 bytes. These are file sizes. Browser restart with a live checkpoint and physical device testing remain separate checks.
 
+### 9B.3d verification
+
+**Local implementation `5f8ed95`.** [Automatic checkpoints](scenario-storage.md#automatic-checkpointing-in-9b3d) retain edits in the browser separately from saved scenarios. The first qualifying edit can claim an empty slot. A later tab cannot claim the same slot by opening the sky. Explicit naming moves owned work or starts a separate copy. No new recovery controls are active.
+
+The [scheduler tests](../src/observer/checkpointScheduler.test.ts) simulate 101 edits over ten seconds. They request three captures at 5,000, 10,000 and 10,700 ms, leaving no timer running. The [control tests](../src/observer/checkpointSignals.test.ts) check passive sky and inspector draws, guide setup, undo and camera movement. [Ownership tests](../src/observer/automaticCheckpoints.test.ts) cover stale writes, parking, quota, conflicts, correction, transfer, deletion and cleanup. The [browser journeys](../e2e/workspace-checkpoints.spec.ts) also check invalid fields, visibility, Train and Recovery settings, two tabs and transfer of an edited Flight.
+
+| Check                                    | Result                                                                                 | Local evidence                                                              |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `npm run check` with four Vitest workers | 1,477 cases in 204 files, lint, formatting, notices, strict types and production build | `release-evidence/b3d-verified-development.log`                             |
+| `npm run check:integration`              | 464 Chromium cases across 91 files, no resize errors                                   | `release-evidence/2026-12-20T18-32-14.853Z-integration-c651e37a/summary.md` |
+| `npm run test:accessibility`             | 48 development and four packaged journeys                                              | `release-evidence/b3d-verified-accessibility.log`                           |
+| `npm run check:storage`                  | 45 IndexedDB cases across Chromium, Firefox and WebKit                                 | `release-evidence/2026-12-20T18-23-35.551Z-storage-8a0dd819/summary.md`     |
+| `npm run check:production`               | 49 packaged browser cases, guide checks and final file hashes                          | `release-evidence/2026-12-20T18-25-21.919Z-production-3c2d1ebf/summary.md`  |
+| `npm run check:replay`                   | 12 focused unit cases, 12 browser journeys and six matching cross-engine comparisons   | `release-evidence/2026-12-20T18-27-35.950Z-replay-e79ac34a/summary.md`      |
+
+**Local measurements.** The Chromium run opened no database during 30 seconds of passive viewing, including an example. Three edits in 300 ms produced one commit and the next 62 seconds of playback produced no more writes under a controlled clock. On the real clock, a 316 mg Flight checkpoint serialized to 5,311 UTF-8 JSON bytes. Its IndexedDB transaction took 1.3 ms from start to completion, excluding capture and debounce. The JSON length is a payload estimate. Across 30 warm Recovery captures, median capture time was 0.40 ms and the 95th percentile was 0.90 ms, excluding storage and debounce. See the checkpoint annotations in the integration report’s `integration.json`. These measurements describe this run on the local browser. They exclude any guarantee of a final write on shutdown.
+
+Startup still uses eight JS and CSS files. Their combined size changed from 1,581,908 bytes in [9B.3c](#9b3c-verification) to 1,591,843 bytes, or from 493,981 to 497,672 bytes when compressing each file separately with gzip. The packaged startup check verifies that an edit can load the private store while the library interface and reconstruction module stay deferred. Durability after a full browser restart belongs to 9B.3f.
+
 ## Scope and sequence
 
 M9 supports one generated shower from the existing Geminids or Perseids, one optional auroral system and multiple individually authored meteors. The familiar opening remains available with the aurora off. Preserve Vue, TypeScript, Three.js, WebGL 2, the simulation boundary and the existing worker model. Extend shared behavior when two features actually need it.
@@ -214,7 +233,7 @@ Start with the [9A in-memory round trip](scenario-architecture.md). Use it for l
 
 ### 9B Scenario library and persistence
 
-Save a named sky explicitly. Automatically preserve private work once 9B.3 connects the editors. **Open** uses the creator's saved opening. **Resume work** uses a separate paused position in the working sky. A changed shower seed can remove an event from the saved sky while the checkpoint still reproduces the original. Keep the existing live startup.
+Save a named sky explicitly. Preserve private work automatically after edits. **Open** uses the creator's saved opening. **Resume work** uses a separate paused position in the working sky. A changed shower seed can remove an event from the saved sky while the checkpoint still reproduces the original. Keep the existing live startup.
 
 | Step                                                                                                 | Status      | Deliverable and acceptance                                                                                                                                                                                                                                        |
 | ---------------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -234,7 +253,7 @@ A hosting origin change requires an explicit transfer. The planned scenario file
 | [9B.3a · Workspace contracts and ownership](scenario-storage.md#workspace-contracts-in-9b3a) | Complete | [Verified](#9b3a-verification) private formats, dependency checks, legacy reads and safe concurrent storage.                                                                           |
 | [9B.3b · Complete workspace capture](scenario-storage.md#live-workspace-capture-in-9b3b)     | Complete | [Verified](#9b3b-verification) on-demand capture of the working sky, active and previous experiments, nested study positions, navigation and unapplied editor drafts.                  |
 | [9B.3c · Workspace reconstruction](scenario-storage.md#workspace-reconstruction-in-9b3c)     | Complete | [Verified](#9b3c-verification) paused restoration of the independent working sky and all three inspectors, exact sighting recall, staged forms, failed edits and rollback.             |
-| 9B.3d · Automatic checkpointing                                                              | Planned  | Acquire a slot on meaningful work. Coalesce edits and pause or visibility updates, flush at transitions and retire delayed writes. Measure overhead and idle behavior.                 |
+| [9B.3d · Automatic checkpointing](scenario-storage.md#automatic-checkpointing-in-9b3d)       | Complete | [Verified](#9b3d-verification) automatic saves on edits, bounded writes, pauses, navigation, visibility, transfers, conflicts and idle behavior.                                       |
 | 9B.3e · Resume work and recovery interface                                                   | Planned  | Surface private work in Explore and My scenarios, offer deliberate discard, distinguish workspace status from scenario saving, and resolve competing edits without silent replacement. |
 | 9B.3f · Durability and integration verification                                              | Planned  | Prove restart, two-tab conflicts, failed calculations, drafts, screen changes, efficient storage and deterministic replay through the live application.                                |
 
@@ -310,3 +329,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-20 | [9B.3a verified](#9b3a-verification) on `00d2a06`. Version 2 checkpoints track a separate workspace identity, its local editing session and the reviewed revision. Version 1 reads preserve the original record.                     | Discuss 9B.3b, side-effect-free capture of live work and both return positions.              |
 | 2026-12-20 | [9B.3b verified](#9b3b-verification) on `64dbfe0`. Keep all staged observation choices private. Capture Observation, Flight and study positions separately, including the last successful settings during pending or failed edits.   | Discuss 9B.3c, workspace reconstruction and safe fallback.                                   |
 | 2026-12-20 | [9B.3c verified](#9b3c-verification) on `729eb8c`. Rebuild all four destinations in memory, preserve original work on failure and retain exact Last meteor samples in new snapshots.                                                 | Discuss 9B.3d, automatic checkpointing and write scheduling.                                 |
+| 2026-12-20 | [9B.3d verified](#9b3d-verification) on `5f8ed95`. Protect edited work in local checkpoints. Keep ordinary playback idle and preserve existing work in competing tabs.                                                               | Discuss 9B.3e, Resume work and recovery controls.                                            |
