@@ -6,18 +6,22 @@ import {
   scenarioName,
   success,
   validateCheckpoint,
+  validateScenarioRecord,
   validateSky,
   validateSnapshot,
   type Checkpoint,
   type LocalScenario,
   type NamedWorkspace,
   type OwnedCheckpoint,
+  type ResumedWorkspace,
   type Result,
+  type WorkspaceSummary,
   type WorkspaceSession,
   type WorkingSnapshot,
 } from './contracts'
 import { requestValue, transaction, token, type Store } from './database'
-import { identifier, nullable, read, record } from './workspaceReader'
+import { listWorkspaces } from './workspaceListing'
+import { field, identifier, nullable, read, record } from './workspaceReader'
 
 type Owner = string | null
 const sessionFields = record<WorkspaceSession>({
@@ -25,6 +29,21 @@ const sessionFields = record<WorkspaceSession>({
   workspaceId: identifier,
   revision: identifier,
 })
+
+// Read only the identity the person reviewed. Neither a display name nor a
+// timestamp can authorize a replacement. Capture before the transaction waits.
+function reviewIdentity(summary: WorkspaceSummary) {
+  return read((value, path) => {
+    const owner = nullable(identifier)(field(value, 'owner', path), path + '.owner')
+    const revision = identifier(field(value, 'revision', path), path + '.revision')
+    const workspaceId = identifier(field(value, 'workspaceId', path), path + '.workspaceId')
+    const scenarioRevision = nullable(identifier)(
+      field(value, 'scenarioRevision', path),
+      path + '.scenarioRevision',
+    )
+    return { owner, revision, workspaceId, scenarioRevision }
+  }, summary)
+}
 const stores = (owner: Owner): Store[] =>
   owner === null ? ['session'] : ['scenarios', 'workspaces']
 
@@ -110,6 +129,38 @@ export function workspaceStore(db: IDBDatabase, insert: Insert) {
     return result
   }
 
+  // Review the saved sky and the private slot in the same transaction as
+  // the action. A renamed sky or a changed autosave requires a fresh choice.
+  async function withReview<T>(
+    summary: WorkspaceSummary,
+    mode: IDBTransactionMode,
+    action: (tx: IDBTransaction, work: Checkpoint, record: LocalScenario | null) => T,
+  ): Promise<Result<T>> {
+    const ticket = reviewIdentity(summary)
+    if (!ticket.ok) return ticket
+    const { owner, revision, workspaceId, scenarioRevision } = ticket.value
+    if ((owner === null) !== (scenarioRevision === null))
+      return failure('invalid', 'Invalid workspace owner.')
+    return transaction<T>(db, stores(owner), mode, async (tx) => {
+      const work = await reviewed(tx, owner, revision)
+      if (!work.ok) return work
+      if (work.value.workspaceId !== workspaceId)
+        return failure('conflict', 'This workspace was replaced. Review the latest work.')
+      let saved: LocalScenario | null = null
+      if (owner !== null) {
+        const record = validateScenarioRecord(
+          await requestValue(tx.objectStore('scenarios').get(owner)),
+          owner,
+        )
+        if (!record.ok) return record
+        const matches = checkRevision(record.value.revision, scenarioRevision)
+        if (!matches.ok) return matches
+        saved = record.value
+      }
+      return success(action(tx, work.value, saved))
+    })
+  }
+
   function claim(owner: Owner, expected: string | null, snapshot: WorkingSnapshot) {
     return transaction<OwnedCheckpoint>(db, stores(owner), 'readwrite', async (tx) => {
       if (owner !== null && (typeof owner !== 'string' || !owner.trim()))
@@ -187,6 +238,29 @@ export function workspaceStore(db: IDBDatabase, insert: Insert) {
 
   return {
     releaseCheckpoint,
+    listWorkspaces: () => listWorkspaces(db),
+    resumeWork(summary: WorkspaceSummary) {
+      return withReview<ResumedWorkspace>(summary, 'readonly', (_, work, record) => ({
+        ...owned(work),
+        record,
+      }))
+    },
+    discardWork(summary: WorkspaceSummary) {
+      return withReview<void>(summary, 'readwrite', (tx, work) => {
+        const { store, key } = slot(tx, work.owner)
+        store.delete(key)
+      })
+    },
+    async replaceWork(
+      summary: WorkspaceSummary,
+      snapshot: WorkingSnapshot,
+    ): Promise<Result<OwnedCheckpoint>> {
+      const input = validateSnapshot(snapshot)
+      if (!input.ok) return input
+      return withReview(summary, 'readwrite', (tx, work) =>
+        put(tx, work.owner, token(), input.value),
+      )
+    },
     readCheckpoint(owner: Owner) {
       return transaction<Checkpoint>(db, stores(owner), 'readonly', async (tx) => {
         const result = await checkpoint(tx, owner)

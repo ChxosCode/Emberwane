@@ -1,11 +1,20 @@
-import { computed, onBeforeUnmount, shallowReactive } from 'vue'
+import { computed, onBeforeUnmount, shallowReactive, watch } from 'vue'
 import { landscapes } from '../landscapes/registry'
-import type { Failure, Library, LibrarySummary, LocalScenario, Result } from '../persistence'
+import type {
+  Failure,
+  Library,
+  LibrarySummary,
+  LocalScenario,
+  Result,
+  WorkspaceSummary,
+} from '../persistence'
 import type { Scenario } from '../scenarios'
 import { showerRegistry } from '../simulation/showers'
 import { changedSky, type SkyLink } from './scenarioLinks'
 import type { LibraryAction, LibraryEdit, ScenarioLibraryController } from './libraryTypes'
 import type { AutomaticCheckpoints } from './automaticCheckpoints'
+import { resumeWorkspace, type ResumeResult } from './resumeWorkspace'
+import { issueText, statusText, workspaceDirectory } from './workspaceDirectory'
 import type { useObserver } from './useObserver'
 
 export type { ScenarioLibraryController } from './libraryTypes'
@@ -17,6 +26,7 @@ type Observer = Pick<
   | 'scenarioOpening'
   | 'captureScenario'
   | 'activateScenario'
+  | 'restoreReviewedWorkspace'
   | 'cancelActivation'
   | 'holdLibrary'
   | 'inspection'
@@ -44,6 +54,7 @@ export function useScenarioLibrary(
   checkpoints?: AutomaticCheckpoints,
 ) {
   const { links } = observer
+  const directory = workspaceDirectory(links, checkpoints)
   const demo = computed(() => !observer.snapshot.value)
   let panel: Panel | undefined
   let repository: Library | undefined
@@ -74,6 +85,81 @@ export function useScenarioLibrary(
     preparing: false,
     dirty: false,
     hasCheckpoint: false,
+    selectedWork: null,
+    get workspaces() {
+      return directory.listing.value.items
+    },
+    get workspaceProblems() {
+      return directory.listing.value.problems
+    },
+    get recentWork() {
+      return this.workspaces[0] ?? null
+    },
+    get workBusy() {
+      return directory.busy.value
+    },
+    get workError() {
+      return directory.error.value
+    },
+    get checkpointStatus() {
+      return statusText(checkpoints?.status.value)
+    },
+    get checkpointIssue() {
+      return issueText(checkpoints?.status.value)
+    },
+    get checkpointRetryable() {
+      const state = checkpoints?.status.value
+      return state?.phase === 'failed' && !state.blocked
+    },
+    get canResolve() {
+      return checkpoints?.status.value.phase === 'conflict'
+    },
+    get updateName() {
+      return (source?.link ?? links.current.value).record?.name ?? ''
+    },
+    get diverged() {
+      return (guard?.sources[0]?.link ?? links.current.value).diverged
+    },
+    get currentKind() {
+      const ui = observer.inspection
+      return ui.recoveryMode
+        ? 'recovery'
+        : ui.trainMode
+          ? 'train'
+          : ui.inspecting
+            ? 'flight'
+            : 'observation'
+    },
+    get progressText() {
+      const work = this.selectedWork
+      if (
+        this.page === 'discardWork' ||
+        this.page === 'replaceWork' ||
+        this.page === 'conflictWork'
+      )
+        return 'Checking your work…'
+      if (this.page !== 'resumeWork' || !work) return 'Preparing the opening sky…'
+      return work.kind === 'recovery'
+        ? 'Rebuilding the Recovery study…'
+        : work.kind === 'train'
+          ? 'Rebuilding the persistent train…'
+          : work.kind === 'flight'
+            ? 'Rebuilding the meteor flight…'
+            : 'Restoring the observation…'
+    },
+    isCurrent: (item) => !!checkpoints?.owns(item),
+    isParked: directory.isParked,
+    resume,
+    reviewDiscard,
+    reviewConflict,
+    reviewReplace() {
+      if (!ui.busy && ui.canResolve && ui.selectedWork && !ui.error) ui.page = 'replaceWork'
+    },
+    clearWork: () => void changeWork('discardWork'),
+    replaceWork: () => void changeWork('replaceWork'),
+    retryWork() {
+      if (checkpoints && ui.checkpointRetryable) void checkpoints.retry()
+    },
     conflict: false,
     get canReload() {
       return !observer.inspection.inspecting && !guard && !links.origin()
@@ -89,6 +175,9 @@ export function useScenarioLibrary(
       return observer.inspection.inspecting
     },
     get opening() {
+      if (this.page === 'update' && source?.link.record) {
+        return { ...source.sky, opening: source.link.record.scenario.opening }
+      }
       return this.currentView ? now : (source?.sky ?? null)
     },
     begin,
@@ -119,13 +208,20 @@ export function useScenarioLibrary(
   function bind(link: SkyLink, record: LocalScenario) {
     link.record = record
     link.custom = false
+    link.diverged = false
     if (link === links.current.value) {
       observer.scenarioOpening.value = record.scenario.opening
       sync()
     }
   }
 
-  function detach(id: string) {
+  function detach(id: string, deletedHere = false) {
+    // An external deletion removed the stored destination, not the visitor's
+    // unfinished trial. Keep that trial available for an independent save.
+    if (!deletedHere && repository && checkpoints) {
+      for (const link of [links.current.value, links.origin()?.link])
+        if (link?.record?.id === id) checkpoints.orphan(link, repository)
+    }
     if (ui.active?.id === id) observer.scenarioOpening.value = null
     links.forget(id)
     sync()
@@ -203,6 +299,8 @@ export function useScenarioLibrary(
       return false
     }
     const { items, problems } = result.value
+    await directory.load(repository!)
+    if (request !== sequence) return false
     ui.items = items
     ui.problems = problems
     ui.count = items.length
@@ -230,6 +328,7 @@ export function useScenarioLibrary(
     guard = source = undefined
     retry = () => {}
     ui.selected = null
+    ui.selectedWork = null
     now = null
     fromList = false
     reset()
@@ -243,10 +342,12 @@ export function useScenarioLibrary(
       guard = source = undefined
       ui.busy = false
       ui.page = 'list'
+      ui.selectedWork = null
       reset()
       return
     }
     dismiss()
+    if (exploring) void directory.load(repository)
   }
 
   function close() {
@@ -266,8 +367,9 @@ export function useScenarioLibrary(
   function begin(action: LibraryAction) {
     if (ui.busy) return
     if (!guard) fromList = ui.host === 'explore' && ui.page === 'list' && action !== 'list'
-    present(ui.host ?? (ui.inspecting ? 'standalone' : 'explore'))
+    present(ui.host ?? (ui.inspecting || !exploring ? 'standalone' : 'explore'))
     ui.page = action
+    ui.selectedWork = null
     ui.currentView = false
     ui.name = ''
     ui.selected = null
@@ -300,7 +402,7 @@ export function useScenarioLibrary(
         return
       }
       if (action === 'update') {
-        if (!ui.inspecting || guard) await save(target)
+        if ((!ui.inspecting || guard) && !target.link.diverged) await save(target)
         return
       }
       if (!(await refresh())) return
@@ -399,7 +501,7 @@ export function useScenarioLibrary(
       if (action === 'delete') {
         const result = await db.remove(item.id, item.revision, workspaceRevision)
         if (!result.ok) return failure(result, item.id)
-        detach(item.id)
+        detach(item.id, true)
       } else {
         const result =
           action === 'duplicate'
@@ -430,10 +532,17 @@ export function useScenarioLibrary(
     // last committed inputs for protection only. Saving still requires a
     // new successful capture from the live source.
     const sky = current.ok ? current.scenario : observer.underlyingSky()
-    if (sky && changedSky(links.current.value, sky))
+    if (
+      sky &&
+      (changedSky(links.current.value, sky) || checkpoints?.unprotected(links.current.value))
+    )
       sources.push({ link: links.current.value, sky })
     const origin = links.origin()
-    if (!visitOnly && origin?.sky && changedSky(origin.link, origin.sky))
+    if (
+      !visitOnly &&
+      origin?.sky &&
+      (changedSky(origin.link, origin.sky) || checkpoints?.unprotected(origin.link))
+    )
       sources.push({ link: origin.link, sky: origin.sky })
     if (!sources.length) return proceedWithChange()
     guard = { sources, proceed: proceedWithChange }
@@ -476,8 +585,147 @@ export function useScenarioLibrary(
   }
 
   function saveInstead() {
-    if (guard) begin(guard.sources[0]?.link.record ? 'update' : 'create')
+    const link = guard?.sources[0]?.link
+    if (link)
+      begin(
+        !link.record
+          ? 'create'
+          : checkpoints?.unprotected(link) || link.diverged
+            ? 'copy'
+            : 'update',
+      )
   }
+
+  function workPage(
+    page: 'discardWork' | 'resumeWork' | 'conflictWork',
+    item: WorkspaceSummary | null,
+  ) {
+    if (ui.page !== 'conflictWork' || !ui.host)
+      fromList = ui.host === 'explore' && ui.page === 'list'
+    present(ui.host ?? (exploring ? 'explore' : 'standalone'))
+    ui.page = page
+    ui.selectedWork = item
+    ui.selected = null
+    source = undefined
+    reset()
+  }
+
+  // A stale review never turns Retry into permission to remove or replace
+  // whatever was saved next. Return to fresh summaries for another decision.
+  function workFailure(problem: Exclude<ResumeResult, { ok: true }>) {
+    if (problem.reason === 'canceled') return back()
+    if (problem.reason === 'unavailable') {
+      repository?.close()
+      repository = undefined
+    }
+    const changed = problem.reason === 'missing' || problem.reason === 'conflict'
+    ui.error = changed
+      ? 'This work changed or was removed. Retry to review what is available now.'
+      : problem.message
+    if (ui.page === 'conflictWork' || ui.page === 'replaceWork' || ui.host === 'standalone')
+      retry = reviewConflict
+    else if (
+      ui.page === 'discardWork' ||
+      changed ||
+      problem.reason === 'invalid' ||
+      problem.reason === 'incompatible'
+    )
+      retry = () => begin('list')
+  }
+
+  function resume(item: WorkspaceSummary) {
+    if (
+      !checkpoints ||
+      ui.busy ||
+      ui.demo ||
+      ui.inspecting ||
+      ui.isCurrent(item) ||
+      ui.isParked(item)
+    )
+      return
+    workPage('resumeWork', item)
+    void run(async () => {
+      const request = sequence
+      const result = await resumeWorkspace(observer, checkpoints, repository!, item, () => {
+        if (request !== sequence) return false
+        ui.preparing = true
+        return true
+      })
+      if (request !== sequence) return
+      ui.preparing = false
+      if (!result.ok) return workFailure(result)
+      sync()
+      dismiss(true)
+      notify('Work resumed · Paused')
+    })
+  }
+
+  function reviewDiscard(item: WorkspaceSummary) {
+    if (!checkpoints || ui.busy) return
+    workPage('discardWork', item)
+    // No write until the separate destructive confirmation.
+    void run(async () => {}, false)
+  }
+  function reviewConflict() {
+    if (!checkpoints || ui.busy) return
+    workPage('conflictWork', null)
+    void run(async () => {
+      const request = sequence
+      await directory.load(repository!)
+      if (request !== sequence) return
+      const owner = links.current.value.record?.id ?? null
+      ui.selectedWork = ui.workspaces.find((work) => work.owner === owner) ?? null
+      if (!ui.selectedWork || ui.workError || !ui.canResolve) {
+        ui.error =
+          ui.workError ||
+          'The previous work is no longer available for replacement. Your current work is still in this tab.'
+        retry = reviewConflict
+      }
+    })
+  }
+
+  function changeWork(action: 'discardWork' | 'replaceWork') {
+    const item = ui.selectedWork
+    if (!checkpoints || !item || ui.page !== action || ui.busy || ui.error) return
+    void run(async () => {
+      writing = true
+      const result =
+        action === 'discardWork'
+          ? await checkpoints.discard(repository!, item)
+          : await checkpoints.replace(repository!, item)
+      if (!result.ok) return workFailure(result)
+      ui.selectedWork = null
+      const message =
+        action === 'discardWork'
+          ? 'Unfinished work discarded.'
+          : 'Previous work replaced. Current work autosaved.'
+      if (fromList) {
+        ui.page = 'list'
+        fromList = false
+        await refresh()
+        ui.notice = message
+      } else {
+        await directory.load(repository!)
+        dismiss(true)
+        notify(message)
+      }
+    })
+  }
+
+  // Discovery has its own cancellation token. A late preview cannot replace
+  // a list or interrupt an action that has taken over the dialog.
+  let exploring = false
+  function explore(open: boolean) {
+    exploring = open
+    if (!open) directory.cancel()
+    else void directory.load(repository)
+  }
+  watch(
+    () => links.current.value.session?.revision,
+    () => {
+      if (exploring && !ui.busy && (!ui.host || ui.page === 'list')) void directory.load(repository)
+    },
+  )
 
   function open(item: LibrarySummary) {
     openId(item.id)
@@ -512,7 +760,8 @@ export function useScenarioLibrary(
 
   onBeforeUnmount(() => {
     sequence++
+    directory.cancel()
     repository?.close()
   })
-  return { ui, sync, protect }
+  return { ui, sync, protect, explore }
 }

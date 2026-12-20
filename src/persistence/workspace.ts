@@ -22,6 +22,7 @@ import {
   scenarioValue,
   text,
   view,
+  type MeteorRef,
   type Reader,
 } from './workspaceReader'
 
@@ -80,8 +81,8 @@ const celestial: Reader<string> = (value, path) => {
 const mapView = view(minFov)
 const mapRate = oneOf(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 60, 600, 3600)
 
-function navigation(scenario: Scenario) {
-  const crossing = nullable(meteor(scenario))
+function navigation(entry: Reader<MeteorRef>) {
+  const crossing = nullable(entry)
   return record({
     allSky: flag,
     skyExpanded: flag,
@@ -147,7 +148,7 @@ function instant(start: number): Reader<number> {
   }
 }
 
-function observation(sky: Scenario): Reader<ObservationState> {
+function observation(sky: Scenario, crossing: Reader<MeteorRef>): Reader<ObservationState> {
   const start = sky.sky.epochUtcMs
   const utc = instant(start)
   const parse = record<ObservationState>({
@@ -155,7 +156,7 @@ function observation(sky: Scenario): Reader<ObservationState> {
     earliestUtcMs: utc,
     view: mapView,
     rate: mapRate,
-    navigation: nullable(navigation(sky)),
+    navigation: nullable(navigation(crossing)),
     drafts,
   })
   return (value, path) => {
@@ -178,10 +179,10 @@ function observation(sky: Scenario): Reader<ObservationState> {
   }
 }
 
-function investigation(scenario: Scenario): Reader<Investigation> {
+function investigation(scenario: Scenario, crossing: Reader<MeteorRef>): Reader<Investigation> {
   return (value, path) => {
     const study = field(value, 'train', path) !== null || field(value, 'recovery', path) !== null
-    const state = flight(scenario, study)(field(value, 'flight', path), path + '.flight')
+    const state = flight(scenario, study, crossing)(field(value, 'flight', path), path + '.flight')
     const parsed = record<Investigation>({
       flight: () => state,
       train: nullable(train(state.entry)),
@@ -201,9 +202,14 @@ function investigation(scenario: Scenario): Reader<Investigation> {
   }
 }
 
-const parseWorkspace: Reader<WorkingSnapshot> = (value, path) => {
+function parseWorkspace(
+  value: unknown,
+  path: string,
+  purpose: 'summary' | 'restore' = 'restore',
+): WorkingSnapshot {
   const scenario = scenarioValue(field(value, 'scenario', path), path + '.scenario')
-  const inspect = nullable(investigation(scenario))
+  const crossing = meteor(scenario, purpose)
+  const inspect = nullable(investigation(scenario, crossing))
   const {
     kind,
     investigation: current,
@@ -211,7 +217,7 @@ const parseWorkspace: Reader<WorkingSnapshot> = (value, path) => {
   } = record({
     kind: oneOf('observation', 'flight', 'train', 'recovery'),
     scenario: () => scenario,
-    observation: observation(scenario),
+    observation: observation(scenario, crossing),
     previous: inspect,
     investigation: inspect,
   })(value, path)
@@ -239,6 +245,8 @@ const parseWorkspace: Reader<WorkingSnapshot> = (value, path) => {
   })
 }
 export const validateSnapshot = (value: unknown) => read(parseWorkspace, value)
+export const previewSnapshot = (value: unknown) =>
+  read((v, p) => parseWorkspace(v, p, 'summary'), value)
 
 /** Construct a minimal observation without inventing an editor or play state. */
 export function observationWorkspace(

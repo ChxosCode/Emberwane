@@ -57,9 +57,17 @@ Open the shower panel to explore a minute. **Local entries** counts particles cr
 
 **Expected detections** adds the probabilities for the fixed reference field. **Simulated detections** counts what one simulated observer reports. Turning your camera leaves that field unchanged. The simulation seed determines the meteors. The observer seed determines the detection draws.
 
+## Open a sky or resume work
+
+1. Choose **Explore → My scenarios** in the same browser profile. **Open** starts at the saved sky’s opening. **Resume** reopens your autosaved observation or study, paused. A recent autosave may also appear directly in Explore.
+2. Look for **Unnamed sky** if you never named the observation. Autosave times use your local clock. UTC describes the simulated sky. Reopen **Observation settings** to finish an incomplete form.
+3. If the saved sky and working sky differ, choose **Save a copy** to keep both. To remove only the autosave, choose **More actions → Discard work** and confirm. The live view stays open. A new edit starts autosaving again.
+
+This site can store your observation location, unfinished fields and study settings in this browser. Clearing site data or leaving private browsing can remove them. **Delete** removes both a named scenario and its autosave.
+
 ## Protect your work
 
-Each observation can retain one previous edited meteor in this tab. After edits, this site may store a private checkpoint in your browser, including the observation location and unfinished fields. Keep this tab open to continue editing. Reloading starts a new sky, and you cannot reopen checkpoints yet. **Restore last experiment** in the shower panel returns to the retained flight, paused. If that panel is missing, open the date panel and turn flights back on.
+Each observation can retain one previous edited meteor in this tab. **Restore last experiment** in the shower panel returns to the retained flight, paused. If that panel is missing, open the date panel and turn flights back on.
 
 Starting a new observation or changing the simulation seed, mass cutoff or sky model can clear your experiment. Review any warning. Canceling lets you keep editing. Leaving an edited example can discard changes made during that visit.
 
@@ -68,4 +76,5 @@ Starting a new observation or changing the simulation seed, mass cutoff or sky m
 - **No streaks?** Check the date, flights switch and sunlight. Long quiet intervals can occur even near peak. Try **Local entries → Find a meteor** for the next simulated reference sighting.
 - **Wrong meteor?** **Last meteor** or **I** selects the latest qualifying event in your camera view. Use the featured **Inspect** for the original streak.
 - **Time navigation?** At speeds above 1×, Classical and Thermal suspend meteor playback. Pause or slow down to see flights.
+- **Work not autosaved?** Keep your tab open. Select **Retry autosave** or **Review work**. A separate copy keeps both versions. If another tab changes the autosave while you review it, check the latest version before making a new decision.
 - **Interrupted search?** Choose **Retry search**. If the model reached a calculation limit, try simpler breakup settings. Keep this tab open while recovering work.

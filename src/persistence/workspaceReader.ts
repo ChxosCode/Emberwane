@@ -154,10 +154,16 @@ const ref = record<MeteorRef>({
 
 /** Reproduce exactly one generator cell. The ID and UTC are independent
  * checks on the seed, stream, block and random arrival within that cell. */
-export function meteor(scenario: Scenario): Reader<MeteorRef> {
+export function meteor(
+  scenario: Scenario,
+  purpose: 'summary' | 'restore' = 'restore',
+): Reader<MeteorRef> {
   const { sky } = scenario
   const shower = showerRegistry.get(sky.shower.id, sky.shower.version)
-  const lookup = createEntryLookup(sky.seed, shower)
+  // Discovery can check the declared stream and revisions without generating
+  // arrivals for every entry in every checkpoint. Actions always verify the
+  // actual crossing before handing out work or changing a row.
+  let lookup: ReturnType<typeof createEntryLookup> | undefined
   return (value, path) => {
     const entry = ref(value, path)
     if (
@@ -172,6 +178,12 @@ export function meteor(scenario: Scenario): Reader<MeteorRef> {
     } catch {
       return invalid(path + '.utcMs')
     }
+    if (purpose === 'summary') {
+      if (!shower.populations.some((p) => p.id === entry.populationId))
+        invalid(path, 'Unknown meteor population.')
+      return entry
+    }
+    lookup ??= createEntryLookup(sky.seed, shower)
     const generated = lookup(entry)
     if (!generated || generated.massMg < sky.minimumMg)
       return invalid(path, 'This meteor is absent from the working sky.')

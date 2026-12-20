@@ -9,6 +9,7 @@ import {
   Flame,
   FolderOpen,
   Galaxy,
+  History,
   LogOut,
   Orbit,
   Save,
@@ -24,6 +25,7 @@ import { examples, type ExampleId, type ExampleStatus } from '../observer/exampl
 import type { CalculationPhase } from '../observer/calculationTiming'
 import type { LibraryAction, ScenarioLibraryController } from '../observer/libraryTypes'
 import PanelClose from './PanelClose.vue'
+import { autosavedAt, resumeLabel, showerName, skyName, workspaceLabel } from './workspaceLabels'
 
 const props = defineProps<{
   library: ScenarioLibraryController
@@ -97,11 +99,24 @@ const standalone = ref<HTMLDialogElement | null>(null)
 const listing = ref<HTMLButtonElement | null>(null)
 const fallback = ref<HTMLElement | null>(null)
 const inside = computed(() => props.library.host === 'explore')
+const recent = computed(() => {
+  const { library } = props
+  const work = library.recentWork
+  if (
+    !work ||
+    library.demo ||
+    library.canResolve ||
+    library.isCurrent(work) ||
+    library.isParked(work)
+  )
+    return null
+  return work
+})
 let restore: (() => void) | null = null
 
 // Keep the original choices mounted under the library. The outer scroll
 // area is used only when a very short viewport also needs to scroll the note.
-function visit(event: MouseEvent, action: LibraryAction) {
+function visit(event: MouseEvent, action: LibraryAction | (() => void)) {
   const button = event.currentTarget
   const group = options.value
   const parent = group?.parentElement
@@ -114,8 +129,34 @@ function visit(event: MouseEvent, action: LibraryAction) {
     const target = button.isConnected ? button : listing.value
     target?.focus({ preventScroll: true })
   }
-  props.library.begin(action)
+  if (typeof action === 'function') action()
+  else props.library.begin(action)
 }
+function resume(event: MouseEvent) {
+  const work = recent.value
+  if (work) visit(event, () => props.library.resume(work))
+}
+function retryWork() {
+  props.library.retryWork()
+  // A successful retry removes its own control. Keep keyboard focus inside
+  // Explore without taking it back from a visitor who has already moved on.
+  void nextTick(() => {
+    if (chooser.value?.open && !inside.value && document.activeElement === document.body)
+      listing.value?.focus()
+  })
+}
+// Discovery can finish after the visitor has moved down the options. Keep the
+// first choice still relative to the viewport, including when using Tab.
+watch([recent, () => props.library.checkpointIssue], async () => {
+  const group = options.value
+  if (!group || !chooser.value?.open || inside.value) return
+  const anchor = group.querySelector('.options')
+  if (!anchor || (!group.scrollTop && !group.querySelector('.options :is(:focus,:hover)'))) return
+  const top = anchor.getBoundingClientRect().top
+  await nextTick()
+  if (!inside.value && chooser.value?.open)
+    group.scrollTop += anchor.getBoundingClientRect().top - top
+})
 watch(
   () => props.library.host,
   async (host, previous) => {
@@ -237,10 +278,14 @@ watch(
           <div class="personal" role="group" aria-label="Your sky">
             <div class="identity">
               <strong>{{ library.active?.name ?? 'Your sky' }}</strong>
-              <span v-if="library.active">{{
-                library.dirty ? 'Unsaved changes' : 'Saved in this browser'
-              }}</span>
+              <span v-if="library.active">
+                {{ library.dirty ? 'Unsaved changes' : 'Sky saved in this browser' }}
+                <template v-if="library.diverged"> · Different sky configuration</template>
+              </span>
               <span v-else-if="library.demo">Start an observation to save a sky.</span>
+              <span v-if="library.checkpointStatus && !library.checkpointIssue" class="work-status">
+                {{ library.checkpointStatus }}
+              </span>
             </div>
             <div class="personal-actions">
               <button
@@ -254,7 +299,7 @@ watch(
               </button>
               <template v-else>
                 <button
-                  v-if="library.dirty"
+                  v-if="library.dirty && !library.diverged"
                   class="ui-primary"
                   aria-description="Update this scenario and keep its saved opening."
                   @click="visit($event, 'update')"
@@ -262,11 +307,19 @@ watch(
                   Save changes
                 </button>
                 <button
-                  class="ui-button"
+                  :class="library.diverged ? 'ui-primary' : 'ui-button'"
                   aria-description="Make an independent copy of the current sky."
                   @click="visit($event, 'copy')"
                 >
                   Save a copy
+                </button>
+                <button
+                  v-if="library.dirty && library.diverged"
+                  class="ui-button"
+                  aria-description="Review the changes before updating this saved sky."
+                  @click="visit($event, 'update')"
+                >
+                  Save changes
                 </button>
               </template>
               <button
@@ -284,6 +337,41 @@ watch(
                 <span v-if="library.count !== null">{{ library.count }}</span>
               </button>
             </div>
+          </div>
+          <div v-if="library.checkpointIssue" class="work-card issue">
+            <span role="alert">{{ library.checkpointIssue }}</span>
+            <button
+              v-if="library.canResolve"
+              class="ui-button"
+              @click="visit($event, library.reviewConflict)"
+            >
+              Resolve conflict
+            </button>
+            <button v-else-if="library.checkpointRetryable" class="ui-button" @click="retryWork">
+              Retry autosave
+            </button>
+          </div>
+          <div v-if="recent" class="work-card">
+            <div class="work-summary">
+              <strong :title="skyName(recent)">{{ skyName(recent) }}</strong>
+              <span>{{ workspaceLabel[recent.kind] }} · {{ showerName(recent.showerId) }}</span>
+              <span class="saved-at">{{ autosavedAt(recent) }}</span>
+              <span v-if="recent.diverged" class="difference"
+                >Uses a different sky configuration.</span
+              >
+            </div>
+            <button
+              class="ui-button"
+              :aria-label="resumeLabel(recent, true)"
+              :aria-description="
+                recent.diverged
+                  ? 'Opens paused with a different sky configuration.'
+                  : 'Opens paused at your working position.'
+              "
+              @click="resume"
+            >
+              <History :size="16" aria-hidden="true" /> Resume work
+            </button>
           </div>
           <div
             v-for="group in groups"
@@ -496,6 +584,61 @@ dialog {
   font-size: var(--size-note);
   color: var(--secondary);
 }
+.identity .work-status {
+  color: var(--mint);
+  flex-basis: 100%;
+}
+.work-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--selected);
+  font-size: var(--size-note);
+  overflow-wrap: anywhere;
+}
+.work-card.issue {
+  background: var(--rest);
+}
+.work-summary,
+.work-card.issue span {
+  flex: 1 1 134px;
+  min-width: 0;
+}
+.work-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+  color: var(--mint);
+}
+.work-summary strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--size-section);
+  font-weight: 550;
+  color: var(--text);
+}
+.work-summary .saved-at {
+  text-wrap: balance;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.work-summary .difference {
+  color: var(--action-hover);
+}
+.work-card button {
+  min-height: var(--target);
+  border-color: var(--selection-line);
+  color: var(--mint);
+  padding-inline: var(--space-3);
+}
 .personal-actions button {
   min-height: var(--target);
   border-color: var(--line);
@@ -517,9 +660,18 @@ dialog {
     flex-grow: 1;
     padding-inline: var(--space-2);
   }
+  .work-card {
+    padding: var(--space-2);
+    gap: var(--space-1) var(--space-2);
+  }
+  .work-card button {
+    flex-grow: 1;
+    padding-inline: var(--space-2);
+  }
 }
 @container chooser (max-width: 345px) {
-  .personal-actions svg {
+  .personal-actions svg,
+  .work-card svg {
     display: none;
   }
 }

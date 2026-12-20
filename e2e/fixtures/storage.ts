@@ -74,7 +74,8 @@ const fixture = {
   interrupt,
   request,
   rawWorkspace,
-  open: (factory?: IDBFactory) => openLibrary(factory ? { name, factory } : { name }),
+  open: (factory?: IDBFactory, existingOnly = false) =>
+    openLibrary({ name, existingOnly, ...(factory && { factory }) }),
   raw: (version?: number) => request(indexedDB.open(name, version)),
   cleanup() {
     db.close()

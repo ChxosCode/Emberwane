@@ -13,6 +13,9 @@ export function skyLink(baseline: Scenario | null, custom = false, temporary = f
     session: null as WorkspaceSession | null,
     baseline,
     custom,
+    // A resumed investigation can refer to an older definition and opening.
+    // Keep that distinction until the user explicitly saves the sky.
+    diverged: false,
     temporary,
   })
 }
@@ -23,7 +26,9 @@ export function changedSky(link: SkyLink, sky: Scenario) {
   const baseline = link.record?.scenario ?? link.baseline
   return (
     !!baseline &&
-    (!sameSettings(sky.sky, baseline.sky) || !sameSettings(sky.presentation, baseline.presentation))
+    (!sameSettings(sky.sky, baseline.sky) ||
+      !sameSettings(sky.presentation, baseline.presentation) ||
+      (link.diverged && !sameSettings(sky.opening, baseline.opening)))
   )
 }
 
@@ -58,6 +63,7 @@ export function useScenarioLinks() {
     if (link.record) return start(baseline, custom)
     if (origin) retire(origin.link)
     origin = null
+    link.diverged = false
     link.temporary = false
     link.baseline = baseline
     link.custom = custom
@@ -93,6 +99,7 @@ export function useScenarioLinks() {
     for (const link of [current.value, origin?.link]) {
       if (link?.record?.id === id) {
         link.record = null
+        link.diverged = false
         retire(link, true)
         link.custom = true
       }

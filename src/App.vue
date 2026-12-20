@@ -270,6 +270,7 @@ const checkpoints = props.manualCheckpoints
 const {
   ui: library,
   sync: syncSky,
+  explore: discoverWork,
   protect: protectSky,
 } = useScenarioLibrary(observer, saved, checkpoints)
 // Keep scenario operations on the mounted component. No route or browser
@@ -589,6 +590,16 @@ function openExplore() {
   cancelSearch()
   holdExplore(true)
   syncSky()
+  discoverWork(true)
+}
+function closeExplore() {
+  discoverWork(false)
+  holdExplore(false)
+}
+function checkWork() {
+  if (library.canResolve) library.reviewConflict()
+  else if (library.checkpointRetryable) library.retryWork()
+  else library.begin(library.active ? 'copy' : 'create')
 }
 function hideControls() {
   cancelSearch()
@@ -1090,7 +1101,7 @@ onBeforeUnmount(() => {
     <div
       v-if="ready"
       v-show="inspection.inspecting || (!hidden && !relationship.active)"
-      :inert="hidden || relationship.active || activation === 'preparing'"
+      :inert="hidden || relationship.active || (activation === 'preparing' && !library.host)"
       class="hud"
       :class="{
         'bright-sky': optics && optics.zenith.skyMag < 12,
@@ -1129,7 +1140,7 @@ onBeforeUnmount(() => {
           @restart="(which) => (which === 'physics' ? inspection.restartCalculation() : retrySky())"
           @settings="showSettings"
           @open="openExplore"
-          @close="holdExplore(false)"
+          @close="closeExplore"
           @launch="launch"
           @leave="leave"
           @retry="retryExample"
@@ -1184,14 +1195,46 @@ onBeforeUnmount(() => {
             <button
               v-if="inspection.inspecting"
               type="button"
-              :class="{ glass: !compact }"
-              title="Save underlying sky"
+              class="save-sky"
+              :class="{ glass: !compact, 'work-alert': !!library.checkpointIssue }"
+              :aria-description="library.checkpointIssue || library.checkpointStatus || undefined"
+              :title="
+                ['Save underlying sky', library.checkpointIssue || library.checkpointStatus]
+                  .filter(Boolean)
+                  .join(' · ')
+              "
               aria-label="Save underlying sky"
               aria-haspopup="dialog"
               @click="saveUnderlyingSky"
             >
               <Save aria-hidden="true" /><span v-if="compact">Save underlying sky</span>
+              <span
+                v-if="library.checkpointStatus || library.checkpointIssue"
+                class="work-mark"
+                aria-hidden="true"
+                >{{
+                  library.checkpointIssue
+                    ? '!'
+                    : checkpoints?.status.value.phase === 'saved'
+                      ? '✓'
+                      : '…'
+                }}</span
+              >
             </button>
+            <template v-if="compact && inspection.inspecting">
+              <span v-if="library.checkpointStatus || library.checkpointIssue" class="work-note">{{
+                library.checkpointIssue || library.checkpointStatus
+              }}</span>
+              <button type="button" v-if="library.checkpointIssue" @click="checkWork">
+                {{
+                  library.canResolve
+                    ? 'Resolve conflict'
+                    : library.checkpointRetryable
+                      ? 'Retry autosave'
+                      : 'Save a copy'
+                }}
+              </button>
+            </template>
             <button
               v-if="compact"
               type="button"
@@ -1486,6 +1529,15 @@ onBeforeUnmount(() => {
       :navigating="navigating"
       :hidden="hidden"
       :message="saveMessage || message || galaxyNotice"
+      :work-issue="library.checkpointIssue"
+      :work-action="
+        library.canResolve
+          ? 'Review work'
+          : library.checkpointRetryable
+            ? 'Retry autosave'
+            : 'Save a copy'
+      "
+      @work="checkWork"
       :inspecting="inspection.inspecting"
       :show-waiting="!inspection.trainMode || playing"
       @retry="restartSky"
@@ -1561,6 +1613,36 @@ onBeforeUnmount(() => {
   header .compass {
     max-width: calc(100% - 10 * var(--icon-size) - 8 * clamp(10px, 1.25vw, 20px) - 24px);
   }
+}
+.save-sky {
+  position: relative;
+}
+.work-mark {
+  display: grid;
+  place-items: center;
+  color: var(--mint);
+  font-size: var(--size-note);
+  font-weight: 600;
+  border-radius: 50%;
+  width: 17px;
+  height: 17px;
+  background: var(--panel);
+  margin-left: auto;
+}
+.save-sky.glass .work-mark {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  border: 1px solid var(--line-strong);
+}
+.work-alert .work-mark {
+  color: var(--accent);
+}
+.work-note {
+  color: var(--secondary);
+  padding-inline: var(--space-3);
+  font-size: var(--size-note);
+  overflow-wrap: anywhere;
 }
 .fullscreen-notice {
   position: absolute;

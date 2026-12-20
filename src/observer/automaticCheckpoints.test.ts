@@ -6,6 +6,7 @@ import type {
   OwnedCheckpoint,
   WorkingSnapshot,
   WorkspaceSession,
+  WorkspaceSummary,
 } from '../persistence'
 import { success, failure, checkpointVersion } from '../persistence/contracts'
 import { observationWorkspace } from '../persistence/workspace'
@@ -34,6 +35,20 @@ function owned(
     checkpoint: { ...session, snapshot, version: checkpointVersion, modifiedAt: 1 },
   }
 }
+function summary({ session, checkpoint }: OwnedCheckpoint): WorkspaceSummary {
+  const { owner } = session
+  return {
+    ...session,
+    name: owner,
+    scenarioRevision: owner ? 'v1' : null,
+    modifiedAt: checkpoint.modifiedAt,
+    kind: checkpoint.snapshot.kind,
+    showerId: sky.sky.shower.id,
+    landscapeId: sky.sky.landscapeId,
+    utcMs: checkpoint.snapshot.observation.utcMs,
+    diverged: false,
+  }
+}
 function later<T>() {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((done) => {
@@ -52,6 +67,8 @@ function setup() {
   )
   const copy = vi.fn<Library['copyWithWorkspace']>()
   const promote = vi.fn<Library['promote']>()
+  const discardWork = vi.fn<Library['discardWork']>(async () => success(undefined))
+  const replaceWork = vi.fn<Library['replaceWork']>()
   const createWithWorkspace = vi.fn<Library['createWithWorkspace']>()
   const create = vi.fn<Library['create']>()
   const release = vi.fn<(handle: WorkspaceSession) => void>()
@@ -62,6 +79,8 @@ function setup() {
     releaseCheckpoint: release,
     copyWithWorkspace: copy,
     promote,
+    discardWork,
+    replaceWork,
     createWithWorkspace,
     create,
     close,
@@ -72,6 +91,7 @@ function setup() {
     snapshot: flight,
   }))
   const checkpoints = createAutomaticCheckpoints(links, capture, connect)
+  links.onRelease(release)
   return {
     links,
     link,
@@ -79,6 +99,8 @@ function setup() {
     write,
     copy,
     promote,
+    discardWork,
+    replaceWork,
     createWithWorkspace,
     create,
     release,
@@ -355,4 +377,420 @@ it('shuts down both visit schedulers and releases a parked session on unmount', 
   expect(close).toHaveBeenCalledOnce()
   expect(acquire).toHaveBeenCalledOnce()
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('reports real changes in the active visit, including the last committed time through a failed write', async () => {
+  const { checkpoints, links, capture, write } = setup()
+  const { status } = checkpoints
+  expect(status.value).toMatchObject({ phase: 'idle', modifiedAt: null })
+  checkpoints.mark('edit')
+  expect(status.value.phase).toBe('pending')
+  await checkpoints.flush()
+  expect(status.value).toMatchObject({ phase: 'saved', modifiedAt: 1 })
+  capture.mockResolvedValue({ ok: true, snapshot: recovery })
+  const gate = later<Awaited<ReturnType<Library['writeCheckpoint']>>>()
+  write.mockReturnValueOnce(gate.promise)
+  checkpoints.mark('edit')
+  const writing = checkpoints.flush()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(status.value.phase).toBe('saving')
+  gate.resolve(failure('quota', 'Storage full'))
+  expect(await writing).toBe(false)
+  expect(status.value).toMatchObject({
+    phase: 'failed',
+    modifiedAt: 1,
+    issue: 'quota',
+    blocked: false,
+  })
+  links.visit(sky)
+  expect(status.value).toMatchObject({ phase: 'idle', modifiedAt: null })
+  links.leave()
+  expect(status.value.issue).toBe('quota')
+  const newer = owned(null, recovery, '2')
+  write.mockResolvedValueOnce(
+    success({ ...newer, checkpoint: { ...newer.checkpoint, modifiedAt: 45 } }),
+  )
+  expect(await checkpoints.retry()).toBe(true)
+  expect(status.value).toEqual({ phase: 'saved', modifiedAt: 45, issue: null, blocked: false })
+})
+
+it('keeps the original session while opening and retrying a temporarily blocked database', async () => {
+  const { checkpoints, links, link, db } = setup()
+  const open =
+    vi.fn<() => Promise<ReturnType<typeof success<Library>> | ReturnType<typeof failure>>>()
+  open
+    .mockResolvedValueOnce(failure('blocked', 'Storage blocked'))
+    .mockResolvedValueOnce(success(db))
+  const writer = createAutomaticCheckpoints(
+    links,
+    async () => ({ ok: true, snapshot: flight }),
+    open,
+  )
+  writer.mark('edit')
+  expect(await writer.flush()).toBe(false)
+  expect(writer.status.value).toMatchObject({ phase: 'failed', issue: 'blocked', blocked: false })
+  expect(link.session).toBeNull()
+  expect(await writer.retry()).toBe(true)
+  expect(writer.status.value.phase).toBe('saved')
+  expect(link.session).not.toBeNull()
+  expect(checkpoints.has(link)).toBe(false)
+})
+
+it.each([null, 'winter'])(
+  'adopts only the reviewed %s handle on a fresh active link and deduplicates the first flush',
+  async (owner) => {
+    const { checkpoints, link, links, connect, write, capture, acquire, release } = setup()
+    const work = owned(owner, flight)
+    const reviewed = summary(work)
+    if (owner) link.record = record(owner)
+    expect(
+      checkpoints.adopt(link, { ...work, session: { ...work.session, revision: 'different' } }),
+    ).toBe(false)
+    expect(checkpoints.adopt(link, owned(owner ? null : 'winter', flight))).toBe(false)
+    links.visit(sky)
+    expect(checkpoints.adopt(link, work)).toBe(false)
+    links.leave()
+    expect(checkpoints.adopt(link, work)).toBe(true)
+    expect(checkpoints.adopt(link, work)).toBe(false)
+    expect(checkpoints.owns(reviewed)).toBe(true)
+    expect(checkpoints.owns({ ...work.session, revision: 'changed' })).toBe(false)
+    expect(checkpoints.owns({ ...work.session, workspaceId: 'other' })).toBe(false)
+    expect(checkpoints.status.value).toMatchObject({ phase: 'saved', modifiedAt: 1 })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(capture).not.toHaveBeenCalled()
+    checkpoints.mark('progress')
+    await checkpoints.flush()
+    expect(connect).not.toHaveBeenCalled()
+    capture.mockResolvedValue({ ok: true, snapshot: recovery })
+    checkpoints.mark('edit')
+    expect(await checkpoints.flush()).toBe(true)
+    expect(write).toHaveBeenCalledExactlyOnceWith(work.session, recovery)
+    expect(acquire).not.toHaveBeenCalled()
+    const latest = link.session
+    links.start(sky)
+    expect(release).toHaveBeenCalledExactlyOnceWith(latest)
+    expect(checkpoints.status.value.phase).toBe('idle')
+  },
+)
+
+it('ignores stale discovery during a local write but flags a more recent competing version', async () => {
+  const { checkpoints, link, capture, write, db, createWithWorkspace } = setup()
+  const loaded = owned(null, flight)
+  checkpoints.adopt(link, loaded)
+  const before = link.session
+  capture.mockResolvedValue({ ok: true, snapshot: recovery })
+  await checkpoints.flush()
+  checkpoints.review(summary(loaded), before)
+  expect(checkpoints.status.value.phase).toBe('saved')
+  const newer = summary(owned(null, train, '3'))
+  checkpoints.mark('edit')
+  checkpoints.review(newer, link.session)
+  expect(checkpoints.status.value).toMatchObject({
+    phase: 'conflict',
+    issue: 'conflict',
+    blocked: true,
+  })
+  expect(checkpoints.owns(newer)).toBe(false)
+  expect(await checkpoints.retry()).toBe(false)
+  await vi.advanceTimersByTimeAsync(12000)
+  expect(write).toHaveBeenCalledOnce()
+  createWithWorkspace.mockResolvedValue(
+    success({ ...owned('copy', recovery), record: record('copy') }),
+  )
+  await checkpoints.name(link, db, 'copy', sky)
+  expect(createWithWorkspace).toHaveBeenCalledExactlyOnceWith('copy', sky, recovery)
+  expect(checkpoints.status.value.phase).toBe('saved')
+})
+
+it('discards a reviewed workspace without a pending validation or repeated page hides recreating it', async () => {
+  const { link, checkpoints, capture, db, discardWork, write, acquire, release } = setup()
+  const loaded = owned(null, flight)
+  checkpoints.adopt(link, loaded)
+  const gate = later<WorkspaceCapture>()
+  capture.mockReturnValueOnce(gate.promise)
+  const old = checkpoints.flush()
+  const removed = checkpoints.discard(db, summary(loaded))
+  expect(discardWork).not.toHaveBeenCalled()
+  checkpoints.mark('progress')
+  const hidden = checkpoints.flush()
+  gate.resolve({ ok: true, snapshot: train })
+  await Promise.all([old, hidden])
+  expect(await removed).toEqual(success(undefined))
+  checkpoints.mark('progress')
+  await checkpoints.flush()
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(discardWork).toHaveBeenCalledExactlyOnceWith(summary(loaded))
+  expect(release).toHaveBeenCalledExactlyOnceWith(loaded.session)
+  expect(write).not.toHaveBeenCalled()
+  expect(acquire).not.toHaveBeenCalled()
+  expect(link.session).toBeNull()
+  expect(checkpoints.has(link)).toBe(false)
+  expect(checkpoints.status.value.phase).toBe('idle')
+  checkpoints.mark('edit')
+  await vi.advanceTimersByTimeAsync(800)
+  expect(acquire).toHaveBeenCalledOnce()
+})
+
+it('waits for a preceding commit and requires renewed review when disk advanced during discard', async () => {
+  const { checkpoints, link, db, capture, write, discardWork, release } = setup()
+  const old = owned(null, flight)
+  const newer = owned(null, recovery, '2')
+  checkpoints.adopt(link, old)
+  capture.mockResolvedValue({ ok: true, snapshot: recovery })
+  const gate = later<Awaited<ReturnType<Library['writeCheckpoint']>>>()
+  write.mockReturnValueOnce(gate.promise)
+  const updating = checkpoints.flush()
+  await vi.advanceTimersByTimeAsync(0)
+  discardWork.mockResolvedValueOnce(failure('conflict', 'Newer version'))
+  const discarded = checkpoints.discard(db, summary(old))
+  expect(discardWork).not.toHaveBeenCalled()
+  gate.resolve(success(newer))
+  await updating
+  expect(await discarded).toMatchObject({ ok: false, reason: 'conflict' })
+  expect(link.session).toBe(newer.session)
+  expect(checkpoints.status.value.phase).toBe('saved')
+  expect(release).not.toHaveBeenCalled()
+  expect(await checkpoints.discard(db, summary(newer))).toMatchObject({ ok: true })
+  expect(link.session).toBeNull()
+})
+
+it('releases competing tabs’ local and parked writers for the discarded slot while leaving the live sky alone', async () => {
+  const { checkpoints, links, link, db, acquire, capture, release } = setup()
+  const original = owned(null, flight)
+  checkpoints.adopt(link, original)
+  links.visit(sky)
+  const guide = links.current.value
+  capture.mockResolvedValue({ ok: true, snapshot: train })
+  acquire.mockResolvedValueOnce(failure('conflict', 'Occupied'))
+  checkpoints.mark('edit')
+  await checkpoints.flush()
+  expect(checkpoints.status.value.phase).toBe('conflict')
+  expect(await checkpoints.discard(db, summary(original))).toMatchObject({ ok: true })
+  expect(release).toHaveBeenCalledExactlyOnceWith(original.session)
+  expect(checkpoints.has(guide)).toBe(false)
+  expect(checkpoints.status.value.phase).toBe('idle')
+  links.leave()
+  checkpoints.mark('progress')
+  await checkpoints.flush()
+  expect(checkpoints.has(link)).toBe(false)
+  expect(acquire).toHaveBeenCalledOnce()
+})
+
+it('replaces only after reviewing the competing slot and writes the exact latest snapshot', async () => {
+  const { checkpoints, link, db, acquire, capture, replaceWork, write } = setup()
+  const reviewed = summary(owned(null, train))
+  expect((await checkpoints.replace(db, reviewed)).ok).toBe(false)
+  acquire.mockResolvedValueOnce(failure('conflict', 'Occupied'))
+  checkpoints.mark('edit')
+  await checkpoints.flush()
+  expect(checkpoints.status.value.phase).toBe('conflict')
+  expect((await checkpoints.replace(db, summary(owned('different', flight)))).ok).toBe(false)
+  capture.mockResolvedValue({ ok: true, snapshot: recovery })
+  replaceWork.mockResolvedValueOnce(failure('conflict', 'Changed since review'))
+  expect(await checkpoints.replace(db, reviewed)).toMatchObject({ ok: false, reason: 'conflict' })
+  expect(link.session).toBeNull()
+  expect(checkpoints.status.value.phase).toBe('conflict')
+  const other = summary(owned(null, train, '2'))
+  const replacement = owned(null, recovery, '3', 'replacement')
+  replaceWork.mockResolvedValueOnce(success(replacement))
+  expect(await checkpoints.replace(db, other)).toEqual(success(undefined))
+  expect(replaceWork).toHaveBeenCalledTimes(2)
+  expect(replaceWork).toHaveBeenLastCalledWith(other, recovery)
+  expect(link.session).toBe(replacement.session)
+  expect(checkpoints.owns(summary(replacement))).toBe(true)
+  expect(checkpoints.status.value.phase).toBe('saved')
+  await checkpoints.flush()
+  expect(write).not.toHaveBeenCalled()
+  capture.mockResolvedValue({ ok: true, snapshot: train })
+  await checkpoints.flush()
+  expect(write).toHaveBeenCalledExactlyOnceWith(replacement.session, train)
+})
+
+it('leaves storage untouched after a failed capture, aborts duplicate decisions, and handles disposal during replacement', async () => {
+  const { checkpoints, link, db, capture, acquire, replaceWork, release } = setup()
+  const reviewed = summary(owned(null, train))
+  acquire.mockResolvedValueOnce(failure('conflict', 'Occupied'))
+  checkpoints.mark('edit')
+  await checkpoints.flush()
+  capture.mockResolvedValueOnce({ ok: false, reason: 'transition', message: 'Not ready.' })
+  expect(await checkpoints.replace(db, reviewed)).toMatchObject({
+    ok: false,
+    reason: 'interrupted',
+  })
+  expect(replaceWork).not.toHaveBeenCalled()
+  const gate = later<Awaited<ReturnType<Library['replaceWork']>>>()
+  replaceWork.mockReturnValueOnce(gate.promise)
+  const replaced = checkpoints.replace(db, reviewed)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(replaceWork).toHaveBeenCalledOnce()
+  expect(await checkpoints.discard(db, reviewed)).toMatchObject({
+    ok: false,
+    reason: 'interrupted',
+  })
+  checkpoints.close()
+  const late = owned(null, train, '2')
+  gate.resolve(success(late))
+  await replaced
+  expect(release).toHaveBeenCalledExactlyOnceWith(late.session)
+  expect(link.session).toBeNull()
+  expect(checkpoints.has(link)).toBe(false)
+})
+
+it.each([undefined, 'invalid', 'incompatible'] as const)(
+  'flags a removed or protected listing (%s) only for an affected editing visit',
+  async (reason) => {
+    const { checkpoints, link, capture, write, acquire, createWithWorkspace, db } = setup()
+    checkpoints.mark('edit')
+    checkpoints.review(undefined, null, reason)
+    expect(checkpoints.status.value.phase).toBe('pending')
+    expect(await checkpoints.flush()).toBe(true)
+    const before = link.session
+    capture.mockResolvedValue({ ok: true, snapshot: train })
+    await checkpoints.flush()
+    checkpoints.review(undefined, before, reason)
+    expect(checkpoints.status.value.phase).toBe('saved')
+    checkpoints.review(undefined, link.session, reason)
+    expect(checkpoints.status.value).toMatchObject({
+      phase: 'failed',
+      issue: reason ?? 'missing',
+      blocked: true,
+    })
+    expect(await checkpoints.retry()).toBe(false)
+    capture.mockResolvedValue({ ok: true, snapshot: recovery })
+    checkpoints.mark('edit')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(acquire).toHaveBeenCalledOnce()
+    expect(write).toHaveBeenCalledOnce()
+    createWithWorkspace.mockResolvedValue(
+      success({ ...owned('new', recovery), record: record('new') }),
+    )
+    await checkpoints.name(link, db, 'new', sky)
+    expect(createWithWorkspace).toHaveBeenCalledExactlyOnceWith('new', sky, recovery)
+  },
+)
+
+it('keeps a named sky and its divergence explicitly savable after discarding work', async () => {
+  const { checkpoints, link, db, create, acquire } = setup()
+  const loaded = owned('winter', flight)
+  const original = record('winter')
+  link.record = original
+  link.diverged = true
+  expect(checkpoints.adopt(link, loaded)).toBe(true)
+  expect(await checkpoints.discard(db, summary(loaded))).toEqual(success(undefined))
+  expect(link.record).toBe(original)
+  expect(link.diverged).toBe(true)
+  create.mockResolvedValue(success(record('new')))
+  expect(await checkpoints.name(link, db, 'new', sky)).toMatchObject({ ok: true })
+  expect(create).toHaveBeenCalledExactlyOnceWith('new', sky)
+  expect(acquire).not.toHaveBeenCalled()
+})
+
+it('shows the latest failed capture even after an earlier successful transaction', async () => {
+  const { checkpoints, capture, write, link } = setup()
+  const loaded = owned(null, flight)
+  checkpoints.adopt(link, loaded)
+  const gate = later<Awaited<ReturnType<Library['writeCheckpoint']>>>()
+  write.mockReturnValueOnce(gate.promise)
+  capture.mockResolvedValueOnce({ ok: true, snapshot: train })
+  const first = checkpoints.flush()
+  await vi.advanceTimersByTimeAsync(0)
+  capture.mockResolvedValueOnce({ ok: false, reason: 'invalid', message: 'Invalid.' })
+  const second = checkpoints.flush()
+  gate.resolve(success(owned(null, train, '2')))
+  await Promise.all([first, second])
+  expect(checkpoints.status.value).toMatchObject({
+    phase: 'failed',
+    issue: 'invalid',
+    blocked: false,
+  })
+  // The still valid snapshot matches disk and requires no redundant retry write.
+  capture.mockResolvedValueOnce({ ok: true, snapshot: train })
+  expect(await checkpoints.retry()).toBe(true)
+  expect(checkpoints.status.value.phase).toBe('saved')
+  expect(write).toHaveBeenCalledOnce()
+})
+
+it.each(['live', 'parked'])(
+  'saves the %s study as a new copy when its named scenario was deleted elsewhere',
+  async (which) => {
+    const {
+      checkpoints,
+      link,
+      links,
+      db,
+      capture,
+      write,
+      acquire,
+      createWithWorkspace,
+      release,
+      replaceWork,
+    } = setup()
+    const original = owned('winter', flight)
+    link.record = record('winter')
+    link.diverged = true
+    checkpoints.adopt(link, original)
+    capture.mockResolvedValue({ ok: true, snapshot: recovery })
+    checkpoints.mark('edit')
+    if (which === 'parked') {
+      checkpoints.depart()
+      links.visit(sky)
+      capture.mockResolvedValue({ ok: true, snapshot: train })
+    }
+    expect(checkpoints.orphan(link, db)).toBe(true)
+    expect(release).toHaveBeenCalledWith(original.session)
+    expect(link).toMatchObject({ record: null, session: null, custom: true, diverged: false })
+    expect(checkpoints.unprotected(link)).toBe(true)
+    const unrelated = summary(owned(null, plain, 'different', 'unrelated'))
+    if (which === 'live') {
+      checkpoints.review(unrelated, null)
+      expect(checkpoints.status.value).toMatchObject({
+        phase: 'failed',
+        blocked: true,
+        issue: 'missing',
+      })
+      expect((await checkpoints.replace(db, unrelated)).ok).toBe(false)
+      expect(replaceWork).not.toHaveBeenCalled()
+      expect((await checkpoints.discard(db, unrelated)).ok).toBe(true)
+      checkpoints.mark('edit')
+      await checkpoints.flush()
+    }
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(write).not.toHaveBeenCalled()
+    expect(acquire).not.toHaveBeenCalled()
+    createWithWorkspace.mockResolvedValue(
+      success({ ...owned('copy', recovery), record: record('copy') }),
+    )
+    expect((await checkpoints.name(link, db, 'copy', sky)).ok).toBe(true)
+    expect(createWithWorkspace).toHaveBeenCalledExactlyOnceWith('copy', sky, recovery)
+    expect(link.session?.owner).toBe('copy')
+    expect(checkpoints.unprotected(link)).toBe(false)
+    if (which === 'parked') expect(links.current.value.session).toBeNull()
+  },
+)
+
+it('guards a meaningful edit during a slow or failed save but permits navigation-only progress', async () => {
+  const { checkpoints, links, link, write, capture } = setup()
+  expect(checkpoints.unprotected(link)).toBe(false)
+  checkpoints.mark('progress')
+  expect(checkpoints.unprotected(link)).toBe(false)
+  checkpoints.adopt(link, owned(null, flight))
+  checkpoints.mark('progress')
+  expect(checkpoints.unprotected(link)).toBe(false)
+  await checkpoints.flush()
+  capture.mockResolvedValue({ ok: true, snapshot: train })
+  write.mockResolvedValueOnce(failure('quota', 'No space'))
+  checkpoints.mark('draft')
+  expect(checkpoints.unprotected(link)).toBe(false)
+  expect(checkpoints.unprotected(link, true)).toBe(true)
+  await checkpoints.flush()
+  expect(checkpoints.unprotected(link)).toBe(true)
+  links.visit(sky)
+  expect(checkpoints.unprotected(links.current.value)).toBe(false)
+  expect(checkpoints.unprotected(link)).toBe(true)
+  links.leave()
+  await checkpoints.retry()
+  expect(checkpoints.unprotected(link)).toBe(false)
+  checkpoints.mark('progress')
+  expect(checkpoints.unprotected(link)).toBe(false)
+  expect(checkpoints.unprotected(link, true)).toBe(false)
 })

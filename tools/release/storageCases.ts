@@ -7,6 +7,9 @@ import { browserResult } from './selection.ts'
 export const storageCases = {
   roundTrip: 'reopen the Geminids and Perseids after reload',
   legacy: 'read a legacy observation and upgrade it only on an authorized write',
+  discover: 'discover named and unnamed work without disclosing or claiming private inputs',
+  reviewed: 'resume, replace or discard only the reviewed workspace and saved sky revisions',
+  existing: 'avoid creating an empty library when discovery races deletion',
   edit: 'keep the relative opening and list recent skies without private state',
   copy: 'rename and duplicate without copying private work',
   variation: 'save the current investigation as an independent copy or roll back both writes',

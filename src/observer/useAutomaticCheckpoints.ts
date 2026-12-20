@@ -25,6 +25,13 @@ export function useAutomaticCheckpoints(
   })
 
   app.onCheckpointBoundary({
+    unprotected() {
+      const origin = app.links.origin()?.link
+      return (
+        checkpoints.unprotected(app.links.current.value, true) ||
+        (!!origin && checkpoints.unprotected(origin, true))
+      )
+    },
     depart() {
       edits.flush()
       checkpoints.depart()

@@ -185,7 +185,7 @@ function reload() {
     <div class="reload" v-if="warnReload">
       <p :id="warning">
         Reloading discards all experiments and unsaved changes from the active session. Saved skies
-        stay in this browser. You cannot reopen private checkpoints yet.
+        and completed autosaves stay in My scenarios. Changes since the last autosave may be lost.
       </p>
       <button class="ui-danger" :aria-describedby="warning" @click="reload">
         Reload and discard work

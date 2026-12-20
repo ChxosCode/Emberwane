@@ -477,13 +477,27 @@ defineExpose({ show })
               version.
             </p>
             <p>
-              This browser stores your scenarios for this site. After an edit, Emberwane can also
-              store a private checkpoint with your location, study settings and unfinished fields.
-              Clearing site data or ending a private browsing session can remove both.
+              <strong>Open</strong> starts at the saved opening. <strong>Resume</strong> returns to
+              your last autosave, paused. It can reopen Flight, Train or Recovery on a different
+              version of the sky. Choose <strong>Save a copy</strong> to keep both versions.
             </p>
             <p>
-              Keep this tab open to continue your work. Reloading starts a fresh sky. There is no
-              control to reopen a private checkpoint yet.
+              Reloading starts a fresh sky. Choose <strong>Explore → Resume work</strong> or find
+              your autosave in <strong>My scenarios</strong>, including under
+              <strong>Unnamed sky</strong>. The autosave time is local. Sky times use UTC. Reopen
+              Observation settings to see an unfinished form.
+            </p>
+            <p>
+              An autosave can include your observation location, study settings and unfinished
+              fields. This browser stores one per named sky and one for unnamed work on this site.
+              Clearing site data or ending a private browsing session can remove them.
+            </p>
+            <p>
+              If autosave stops, keep this tab open. Choose <strong>Retry autosave</strong> for a
+              temporary failure or <strong>Resolve conflict</strong> to review competing work.
+              Saving a separate copy keeps both versions. In a row’s menu,
+              <strong>Discard work</strong> removes only the autosave. Deleting a scenario also
+              removes its work.
             </p>
           </details>
           <details v-if="map">
@@ -513,7 +527,7 @@ defineExpose({ show })
             <p>
               Changing browser tabs pauses playback until you return. If graphics or a calculation
               are interrupted, try <strong>Retry</strong> first. Reloading ends the current editing
-              session. You can reopen saved skies from My scenarios.
+              session. My scenarios can reopen saved skies and resume the last successful autosave.
             </p>
             <p v-if="map">
               If a study cannot open, retry or return to the previous view. A failed guided example

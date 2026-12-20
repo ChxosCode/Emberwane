@@ -1,60 +1,13 @@
 import { expect, test, type Page } from '../tools/release/browser'
-import type { Checkpoint, LocalScenario } from '../src/persistence'
+import { libraryDatabaseName } from '../src/persistence/databaseName'
+import { nameSky, openSky, rows } from './fixtures/workspaceRows'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const polling = { timeout: 10_000 }
-const database = 'emberwane-library'
 
 async function click(page: Page, ...names: string[]) {
   for (const name of names) await button(page, name).click()
 }
-async function nameSky(page: Page, name: string) {
-  const field = page.getByRole('textbox', { name: 'Name', exact: true })
-  await field.fill(name)
-  await field.press('Enter')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-}
-async function openSky(page: Page, name: string) {
-  await click(page, 'Explore', 'My scenarios')
-  await page
-    .getByRole('group', { name, exact: true })
-    .getByRole('button', { name: 'Open', exact: true })
-    .click()
-  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15_000 })
-}
-
-// Observe the persisted rows directly without creating a database in an idle
-// visit. Read all three stores together to detect partial promotions and copies.
-async function rows(page: Page) {
-  return page.evaluate(async (name) => {
-    const exists = (await indexedDB.databases()).some((db) => db.name === name)
-    if (!exists) return { skies: [], named: [], unnamed: [] }
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(name)
-      request.onupgradeneeded = () => request.transaction?.abort()
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    try {
-      const tx = db.transaction(['scenarios', 'workspaces', 'session'], 'readonly')
-      const read = <T>(store: string) =>
-        new Promise<T[]>((resolve, reject) => {
-          const request = tx.objectStore(store).getAll()
-          request.onsuccess = () => resolve(request.result)
-          request.onerror = () => reject(request.error)
-        })
-      const [skies, named, unnamed] = await Promise.all([
-        read<LocalScenario>('scenarios'),
-        read<Checkpoint>('workspaces'),
-        read<Checkpoint>('session'),
-      ])
-      return { skies, named, unnamed }
-    } finally {
-      db.close()
-    }
-  }, database)
-}
-
 // The runner performs only readonly queries. Observe the application's writes
 // through transaction completion, including the conflict in a competing tab.
 async function measure(page: Page) {
@@ -80,7 +33,7 @@ async function measure(page: Page) {
         return tx
       },
     })
-  }, database)
+  }, libraryDatabaseName)
 }
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })

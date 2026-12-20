@@ -15,6 +15,7 @@ import { connect, requestValue, transaction, token, type LibraryOptions } from '
 import { checkpoint, workspaceStore } from './workspaceStore'
 
 export { scenarioName, suggestCopyName } from './contracts'
+export { libraryDatabaseName } from './databaseName'
 export type {
   Checkpoint,
   Failure,
@@ -24,6 +25,9 @@ export type {
   Result,
   WorkingSnapshot,
   WorkspaceSession,
+  WorkspaceSummary,
+  WorkspaceListing,
+  ResumedWorkspace,
   NamedWorkspace,
   OwnedCheckpoint,
 } from './contracts'

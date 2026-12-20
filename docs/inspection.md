@@ -144,7 +144,7 @@ During recalculation the previous trial disappears from the comparison. Only a s
 
 ### Restore last experiment
 
-The shower and entry UTC identify the retained experiment. **Help → Current view** lists it even with both layers off. Enable flights in the date panel to reach the Activity panel. Use **Restore value** to undo one invalid draft. A successful calculation applies the inputs in this tab. Reloading ends the live session. The browser can retain a [private checkpoint](scenario-storage.md#automatic-checkpointing-in-9b3d), but the controls to reopen it are still planned.
+The shower and entry UTC identify the retained experiment. **Help → Current view** lists it even with both layers off. Enable flights in the date panel to reach the Activity panel. Use **Restore value** to undo one invalid draft. A successful calculation applies the inputs in this tab. Reloading ends the live session. To continue from the last [private autosave](scenario-storage.md#automatic-checkpointing-in-9b3d), choose **Explore → Resume work** or **My scenarios → Resume**. The saved opening is still available through **Open**.
 
 Leave an edited meteor by switching entries or exiting inspection. Choose **Restore last experiment** from the active shower panel or **Experiment → Physical** to reopen its flight paused at the saved time, limited to the available flight interval. The inspector restores physical and breakup inputs, composition and emission, both appearance slots including illumination and surface settings, and the saved train and recovery configurations. Reopen Train or Recovery to resume those studies.
 

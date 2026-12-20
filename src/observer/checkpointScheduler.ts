@@ -4,12 +4,14 @@ import { sameSettings } from './workProtection'
 
 const quietMs = 700
 const maximumMs = 5000
+export type CheckpointActivity = 'pending' | 'saving' | 'settled'
 
 interface CheckpointHooks {
   capture(): Promise<WorkspaceCapture>
   write(snapshot: WorkingSnapshot, signal: AbortSignal): Promise<boolean>
   saved?: WorkingSnapshot
   onFailure?(failure: Exclude<WorkspaceCapture, { ok: true }> | Error): void
+  activity?(phase: CheckpointActivity, success?: boolean): void
 }
 
 export type CheckpointScheduler = ReturnType<typeof createCheckpointScheduler>
@@ -25,7 +27,7 @@ export function createCheckpointScheduler(hooks: CheckpointHooks) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let deadline = 0
   let due = 0
-  let queued: { capture: Promise<WorkingSnapshot | undefined>; revision: number } | undefined
+  let queued: { capture: Promise<WorkspaceCapture | Error>; revision: number } | undefined
   let running: Promise<boolean> | undefined
 
   // A drag can move the quiet deadline, but cannot continually postpone the
@@ -37,6 +39,7 @@ export function createCheckpointScheduler(hooks: CheckpointHooks) {
     if (timer === undefined) {
       deadline = now + maximumMs
       timer = setTimeout(tick, quietMs)
+      if (!running) hooks.activity?.('pending')
     }
     due = Math.min(deadline, now + quietMs)
   }
@@ -50,17 +53,14 @@ export function createCheckpointScheduler(hooks: CheckpointHooks) {
     timer = undefined
   }
 
-  function report(error: unknown) {
-    if (!signal.aborted)
-      hooks.onFailure?.(error instanceof Error ? error : new Error('Checkpoint interrupted.'))
+  function failure(error: unknown) {
+    return error instanceof Error ? error : new Error('Checkpoint interrupted.')
   }
   async function capture() {
     try {
-      const result = await hooks.capture()
-      if (result.ok) return result.snapshot
-      if (!signal.aborted) hooks.onFailure?.(result)
+      return await hooks.capture()
     } catch (error) {
-      report(error)
+      return failure(error)
     }
   }
 
@@ -71,21 +71,32 @@ export function createCheckpointScheduler(hooks: CheckpointHooks) {
     while (queued) {
       const next = queued
       queued = undefined
-      const snapshot = await next.capture
+      const result = await next.capture
       if (signal.aborted) break
       success = false
-      if (!snapshot) continue
+      // Report delayed failures in the same order as the writes. An earlier
+      // success must never clear the error for a more recent capture.
+      if (result instanceof Error || !result.ok) {
+        hooks.onFailure?.(result)
+        continue
+      }
+      const { snapshot } = result
       try {
-        success = sameSettings(saved, snapshot) || (await hooks.write(snapshot, signal))
+        success = sameSettings(saved, snapshot)
+        if (!success) {
+          hooks.activity?.('saving')
+          success = await hooks.write(snapshot, signal)
+        }
         if (success && !signal.aborted) {
           saved = snapshot
           applied = next.revision
         }
       } catch (error) {
-        report(error)
+        if (!signal.aborted) hooks.onFailure?.(failure(error))
       }
     }
     running = undefined
+    if (!signal.aborted) hooks.activity?.(timer === undefined ? 'settled' : 'pending', success)
     return success && !signal.aborted
   }
   function flush() {

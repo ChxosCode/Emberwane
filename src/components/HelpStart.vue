@@ -54,7 +54,7 @@ const shower = computed(() => ui.shower)
           </p>
           <p>
             The original sky stays unchanged. This tab can restore one previous edited meteor per
-            observation. Keep this tab open to continue editing.
+            observation. After a reload, look for <strong>Resume work</strong> in Explore.
           </p>
         </template>
       </template>

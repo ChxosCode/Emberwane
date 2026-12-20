@@ -259,10 +259,14 @@ const flightControls = {
   graphRange: nullable(record({ fromMs: finite, toMs: finite })),
 }
 
-export function flight(scenario: Scenario, needsThermal = false): Reader<FlightState> {
+export function flight(
+  scenario: Scenario,
+  needsThermal = false,
+  crossing = meteor(scenario),
+): Reader<FlightState> {
   const parse = record<FlightInputs & { compatibility: ReturnType<typeof compatibility> }>({
     ...flightControls,
-    entry: meteor(scenario),
+    entry: crossing,
     compatibility,
   })
   return (value, path) => {

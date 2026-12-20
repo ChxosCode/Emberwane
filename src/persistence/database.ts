@@ -1,9 +1,11 @@
 import { failure, success, type Failure, type Result } from './contracts'
+import { libraryDatabaseName } from './databaseName'
 
 export type Store = 'scenarios' | 'workspaces' | 'session'
 export interface LibraryOptions {
   readonly name?: string
   readonly factory?: IDBFactory
+  readonly existingOnly?: boolean
 }
 
 // Independent of both the portable format and the private checkpoint version.
@@ -38,10 +40,11 @@ function storageFailure(error: unknown, fallback: 'unavailable' | 'interrupted')
 
 export function connect(options: LibraryOptions): Promise<Result<IDBDatabase>> {
   return new Promise((resolve) => {
+    const existingOnly = options.existingOnly
     let request: IDBOpenDBRequest
     try {
       const factory = options.factory ?? globalThis.indexedDB
-      request = factory.open(options.name ?? 'emberwane-library', databaseVersion)
+      request = factory.open(options.name ?? libraryDatabaseName, databaseVersion)
     } catch (error) {
       resolve(storageFailure(error, 'unavailable'))
       return
@@ -50,15 +53,25 @@ export function connect(options: LibraryOptions): Promise<Result<IDBDatabase>> {
     // A blocked open request cannot be canceled directly. If it wakes after
     // the caller has received a failure, never let it upgrade or retain a handle.
     let retired = false
+    let missing = false
     request.onblocked = () => {
       retired = true
       resolve(failure('blocked', 'Close other Emberwane tabs and reopen the library.'))
     }
     request.onupgradeneeded = (event) => {
-      if (retired) request.transaction?.abort()
-      else upgrade(request.result, event.oldVersion)
+      // A library can disappear after databases() and before open(). Never
+      // create or migrate a library merely to look for autosaves.
+      if (existingOnly || retired) {
+        missing = event.oldVersion === 0
+        request.transaction?.abort()
+      } else upgrade(request.result, event.oldVersion)
     }
-    request.onerror = () => resolve(storageFailure(request.error, 'unavailable'))
+    request.onerror = () =>
+      resolve(
+        missing
+          ? failure('missing', 'No local library exists.')
+          : storageFailure(request.error, 'unavailable'),
+      )
     request.onsuccess = () => {
       const db = request.result
       if (retired) return db.close()

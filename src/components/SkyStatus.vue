@@ -12,10 +12,12 @@ const props = defineProps<{
   navigating: boolean
   hidden: boolean
   message: string
+  workIssue: string
+  workAction: string
   inspecting: boolean
   showWaiting: boolean
 }>()
-const emit = defineEmits<{ retry: [] }>()
+const emit = defineEmits<{ retry: []; work: [] }>()
 // A short-lived command result must never replace the only recovery action.
 const interrupted = computed(
   () =>
@@ -41,7 +43,7 @@ const waiting = computed(
 </script>
 <template>
   <div
-    v-if="interrupted || (!hidden && (navigating || waiting || message))"
+    v-if="interrupted || (!hidden && (navigating || waiting || message || workIssue))"
     class="sky-status ui-panel"
     :class="{ interrupted, inspecting }"
   >
@@ -64,6 +66,12 @@ const waiting = computed(
           ? 'The sky is taking longer than usual. Time is held.'
           : 'Preparing ' + model + ' sky…'
       }}</span>
+    </template>
+    <template v-else-if="workIssue">
+      <span role="alert" :aria-label="workIssue" :title="workIssue">Work not autosaved</span>
+      <button class="ui-button" type="button" :aria-description="workIssue" @click="emit('work')">
+        {{ workAction }}
+      </button>
     </template>
     <span v-else role="status">{{ message }}</span>
   </div>
@@ -92,6 +100,7 @@ const waiting = computed(
   border-color: var(--selection-line);
 }
 .sky-status button {
+  pointer-events: auto;
   flex: none;
   min-height: var(--target);
   color: var(--action);

@@ -161,7 +161,8 @@ export function useObserver(
   const exampleError = ref('')
   const scenarioOpening = shallowRef<ScenarioOpening | null>(null)
   const links = useScenarioLinks()
-  let checkpoint: { depart(): void; configured(custom: boolean): void } | undefined
+  let checkpoint:
+    { depart(): void; configured(custom: boolean): void; unprotected(): boolean } | undefined
   const priorObservation = shallowRef<ObservationBookmark | null>(null)
   const visitOrigin = computed(() => describeOrigin(priorObservation.value))
   let installing = false
@@ -2040,114 +2041,129 @@ export function useObserver(
     }
   }
 
-  const { activation, activateScenario, restoreWorkspace, cancelActivation, graphicsInterrupted } =
-    useScenarioActivation(clock, {
-      beforeChange: () => checkpoint?.depart(),
-      available: () =>
-        !!(
-          skyTime &&
-          ready.value &&
-          activeRenderer() &&
-          terrain.value &&
-          !installing &&
-          !inspection.inspecting &&
-          !confirmation.value &&
-          !guidedWorkspacePending &&
-          !scenery.pending &&
-          !scenery.failure &&
-          deferred.status.value === 'idle' &&
-          preparation.value === 'ready' &&
-          (exampleStatus.value === 'idle' || exampleStatus.value === 'ready')
-        ),
-      confirm(destination, accept, decline, workspace) {
-        // Retire pending search callbacks as well as camera movement. A
-        // delayed sighting cannot enter Flight behind a replacement prompt.
-        userNavigation()
-        const link = links.current.value
-        const sky = workspace && underlyingSky()
-        const origin = links.origin()
-        const protect =
-          sky &&
-          (changedSky(link, sky) ||
-            (origin?.sky && changedSky(origin.link, origin.sky)) ||
-            drafts('observation').length > 0)
-        ask(
-          setupHasSavedWork.value || !!protect,
-          protect
-            ? {
-                title: 'Resume this workspace?',
-                detail:
-                  'This replaces the current observation, including unsaved changes and experiments in this visit.',
-                action: 'Resume work',
-              }
-            : replacementPrompt(destination.resolved.shower.name),
-          accept,
-          decline,
+  const {
+    activation,
+    activateScenario,
+    restoreWorkspace,
+    restoreReviewedWorkspace,
+    cancelActivation,
+    graphicsInterrupted,
+  } = useScenarioActivation(clock, {
+    beforeChange: () => checkpoint?.depart(),
+    available: () =>
+      !!(
+        skyTime &&
+        ready.value &&
+        activeRenderer() &&
+        terrain.value &&
+        !installing &&
+        !inspection.inspecting &&
+        !confirmation.value &&
+        !guidedWorkspacePending &&
+        !scenery.pending &&
+        !scenery.failure &&
+        deferred.status.value === 'idle' &&
+        preparation.value === 'ready' &&
+        (exampleStatus.value === 'idle' || exampleStatus.value === 'ready')
+      ),
+    confirm(destination, accept, decline, workspace) {
+      // Retire pending search callbacks as well as camera movement. A
+      // delayed sighting cannot enter Flight behind a replacement prompt.
+      userNavigation()
+      const link = links.current.value
+      const sky = workspace && underlyingSky()
+      const origin = links.origin()
+      const protect =
+        sky &&
+        (changedSky(link, sky) ||
+          (origin?.sky && changedSky(origin.link, origin.sky)) ||
+          drafts('observation').length > 0 ||
+          checkpoint?.unprotected())
+      ask(
+        setupHasSavedWork.value || !!protect,
+        workspace
+          ? {
+              title: 'Resume this workspace?',
+              detail:
+                'This replaces the current observation, including unsaved changes and experiments in this visit.',
+              action: 'Resume work',
+            }
+          : replacementPrompt(destination.resolved.shower.name),
+        accept,
+        decline,
+      )
+    },
+    dismiss: () => resolveConfirmation(false),
+    invalidate: invalidateView,
+    prepare(destination, signal, complete, work, review) {
+      const { opening, presentation, sky } = destination.scenario
+      const revision = observationRevision.value
+      const current = terrain.value!
+      const request = {
+        signal,
+        terrain: current,
+        landscapeId: scenery.id,
+        quality: scenery.quality,
+        loadTerrain: horizons.load,
+        limit: maxTextureSize() ?? 4096,
+      }
+      function checkVisit() {
+        signal.throwIfAborted()
+        if (
+          revision !== observationRevision.value ||
+          current !== terrain.value ||
+          scenery.pending ||
+          inspection.inspecting
         )
-      },
-      dismiss: () => resolveConfirmation(false),
-      invalidate: invalidateView,
-      prepare(destination, signal, complete, work) {
-        const { opening, presentation, sky } = destination.scenario
-        const revision = observationRevision.value
-        const current = terrain.value!
-        const request = {
-          signal,
-          terrain: current,
-          landscapeId: scenery.id,
-          quality: scenery.quality,
-          loadTerrain: horizons.load,
-          limit: maxTextureSize() ?? 4096,
-        }
-        function checkVisit() {
-          signal.throwIfAborted()
-          if (
-            revision !== observationRevision.value ||
-            current !== terrain.value ||
-            scenery.pending ||
-            inspection.inspecting
-          )
-            throw new Error('The observation changed during preparation.')
-        }
-        if (work) {
-          const target = work.snapshot.observation.navigation?.celestial
-          if (
-            target &&
-            (target.startsWith('star:') || target.startsWith('constellation:')) &&
-            !nav.knowsTarget(target)
-          )
-            return Promise.reject(new Error('The selected celestial object is unavailable.'))
-          return work.prepare(work, recovery.ids, surface, request, (ready, layers, assets) => {
+          throw new Error('The observation changed during preparation.')
+      }
+      if (work) {
+        const target = work.snapshot.observation.navigation?.celestial
+        if (
+          target &&
+          (target.startsWith('star:') || target.startsWith('constellation:')) &&
+          !nav.knowsTarget(target)
+        )
+          return Promise.reject(new Error('The selected celestial object is unavailable.'))
+        // The calculations and downloads can outlast the review in another
+        // tab. Recheck both records before changing any live controls.
+        let reviewed = false
+        return work.prepare(work, recovery.ids, surface, request, async (ready, layers, assets) => {
+          checkVisit()
+          if (review && !reviewed) {
+            await review(signal)
+            reviewed = true
             checkVisit()
-            return presentWorkspace(work, ready, layers, assets, signal, complete)
-          })
-        }
-        return prepareOpening(destination, {
-          ...request,
-          present(layers, assets) {
-            checkVisit()
-            presentOpening(assets, (renderer) => {
-              layers.paint(
-                renderer,
-                stars.twinklingFor(presentation.twinkling),
-                scenery.grassMotionFor(sky.landscapeId, presentation.grassMotion),
-              )
-              signal.throwIfAborted()
-            })
-            // Discard private work only once the GPU accepts the exact opening.
-            if (assets) scenery.adopt(assets)
-            terrain.value = layers.config.terrain
-            endVisit()
-            installObservation(
-              { ...layers.controls, scenario: { opening, display: presentation } },
-              layers,
-            )
-            links.start(destination.scenario)
-            complete()
-          },
+          }
+          return presentWorkspace(work, ready, layers, assets, signal, complete)
         })
-      },
-    })
+      }
+      return prepareOpening(destination, {
+        ...request,
+        present(layers, assets) {
+          checkVisit()
+          presentOpening(assets, (renderer) => {
+            layers.paint(
+              renderer,
+              stars.twinklingFor(presentation.twinkling),
+              scenery.grassMotionFor(sky.landscapeId, presentation.grassMotion),
+            )
+            signal.throwIfAborted()
+          })
+          // Discard private work only once the GPU accepts the exact opening.
+          if (assets) scenery.adopt(assets)
+          terrain.value = layers.config.terrain
+          endVisit()
+          installObservation(
+            { ...layers.controls, scenario: { opening, display: presentation } },
+            layers,
+          )
+          links.start(destination.scenario)
+          complete()
+        },
+      })
+    },
+  })
 
   function openMap(settings: ObservationSetup, committed?: () => void) {
     if (activation.value !== 'idle') return
@@ -2481,7 +2497,7 @@ export function useObserver(
       links.leave()
       const record = links.current.value.record
       installObservation(
-        origin?.sky && record
+        origin?.sky && record && !origin.link.diverged
           ? {
               ...saved,
               scenario: { opening: record.scenario.opening, display: origin.sky.presentation },
@@ -2700,6 +2716,7 @@ export function useObserver(
     captureScenario,
     captureWorkspace,
     restoreWorkspace,
+    restoreReviewedWorkspace,
     activateScenario,
     cancelActivation,
     activation,

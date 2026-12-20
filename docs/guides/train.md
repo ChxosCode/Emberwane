@@ -57,7 +57,7 @@ With the sky focused, **J** steps back and **L** steps forward. Hold Alt for a o
 
 **Back to flight** keeps this study. Choose **After flight → Resume train** to return to the saved offset. **Reset** in Wind, Deposits or Light restores the default train settings. **End experiment** discards train edits and returns to Flight with your physical trial intact.
 
-The current observation can retain one previous edited meteor in this tab. Keep this tab open. The browser can store a private checkpoint, but you cannot reopen it yet. Use **Restore last experiment** in the shower panel to recover an edited flight, then resume its train. Check the entry time before replacing a stored experiment.
+The current observation can retain one previous edited meteor in this tab. After a reload, choose **Explore → My scenarios → Resume** beside a Train autosave. It reopens paused at the recorded offset from the end of flight. Use **Restore last experiment** in the shower panel to recover an edited flight, then resume its train. Check the entry time before replacing a stored experiment.
 
 During a visit, **View example sky** stays in the example. **Leave example** returns to the sky from before your visit and can discard example edits. Look under **Other exits** or **More** for these options.
 

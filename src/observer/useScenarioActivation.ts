@@ -4,6 +4,8 @@ import type { ActivationResult, Destination } from './scenarioActivation'
 import type { Playback } from './playback'
 import type { RestorableWorkspace } from './workspaceRestore'
 
+type CheckReview = (signal: AbortSignal) => Promise<void>
+
 interface ActivationHooks {
   beforeChange(): void
   available(): boolean
@@ -19,6 +21,7 @@ interface ActivationHooks {
     signal: AbortSignal,
     complete: () => void,
     work?: RestorableWorkspace,
+    review?: CheckReview,
   ): Promise<void>
   invalidate(): void
 }
@@ -29,7 +32,11 @@ export function useScenarioActivation(clock: Playback, hooks: ActivationHooks) {
   const activation = ref<'idle' | 'confirming' | 'preparing'>('idle')
   let interrupt: ((failure?: boolean) => void) | undefined
 
-  function activate(input: unknown, privateWork: boolean): Promise<ActivationResult> {
+  function activate(
+    input: unknown,
+    privateWork: boolean,
+    review?: CheckReview,
+  ): Promise<ActivationResult> {
     if (interrupt || !hooks.available())
       return Promise.resolve({
         ok: false,
@@ -84,6 +91,7 @@ export function useScenarioActivation(clock: Playback, hooks: ActivationHooks) {
                 request.signal,
                 () => finish({ ok: true, scenario: destination.scenario }),
                 work,
+                review,
               )
               .catch(failed)
           },
@@ -121,6 +129,8 @@ export function useScenarioActivation(clock: Playback, hooks: ActivationHooks) {
     activation,
     activateScenario: (input: unknown) => activate(input, false),
     restoreWorkspace: (input: unknown) => activate(input, true),
+    restoreReviewedWorkspace: (input: unknown, review: CheckReview) =>
+      activate(input, true, review),
     cancelActivation,
     graphicsInterrupted: () => interrupt?.(true),
   }

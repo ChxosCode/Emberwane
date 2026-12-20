@@ -1,5 +1,11 @@
 import type { Scenario, ScenarioIssue } from '../scenarios'
-import { legacySnapshot, validateSnapshot, type WorkingSnapshot } from './workspace'
+import { sameSettings } from '../observer/workProtection'
+import {
+  legacySnapshot,
+  previewSnapshot,
+  validateSnapshot,
+  type WorkingSnapshot,
+} from './workspace'
 import { read, scenarioValue } from './workspaceReader'
 export { validateSnapshot }
 export type { WorkingSnapshot }
@@ -36,6 +42,29 @@ export interface OwnedCheckpoint {
 }
 export interface NamedWorkspace extends OwnedCheckpoint {
   readonly record: LocalScenario
+}
+
+export interface ResumedWorkspace extends OwnedCheckpoint {
+  readonly record: LocalScenario | null
+}
+
+/** A read-only projection for discovery. The session-shaped fields identify
+ * the reviewed version. Listing never issues a live editing handle. */
+export interface WorkspaceSummary extends WorkspaceSession {
+  readonly name: string | null
+  readonly scenarioRevision: string | null
+  readonly modifiedAt: number
+  readonly kind: WorkingSnapshot['kind']
+  readonly showerId: string
+  readonly landscapeId: Scenario['sky']['landscapeId']
+  /** The private observation's UTC, distinct from the save date and opening. */
+  readonly utcMs: number
+  readonly diverged: boolean
+}
+
+export interface WorkspaceListing {
+  readonly items: readonly WorkspaceSummary[]
+  readonly problems: readonly (Failure & { readonly owner: string | null })[]
 }
 
 export interface LibrarySummary extends Omit<LocalScenario, 'scenario'> {
@@ -113,7 +142,12 @@ function identifier(value: unknown): value is string {
 }
 
 function timestamp(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+  return (
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    Number.isFinite(new Date(value).getTime())
+  )
 }
 
 export function validateSky(value: unknown): Result<Scenario> {
@@ -147,7 +181,11 @@ export function validateScenarioRecord(value: unknown, id: string): Result<Local
   )
 }
 
-export function validateCheckpoint(value: unknown, owner: string | null): Result<Checkpoint> {
+function decodeCheckpoint(
+  value: unknown,
+  owner: string | null,
+  parse: typeof validateSnapshot,
+): Result<Checkpoint> {
   const version =
     value && typeof value === 'object'
       ? (Object.getOwnPropertyDescriptor(value, 'version')?.value as unknown)
@@ -168,7 +206,7 @@ export function validateCheckpoint(value: unknown, owner: string | null): Result
   // Stable for the lifetime of the v1 record. No ID is allocated by a read.
   const workspaceId = version === 1 ? 'legacy-' + value.revision : value.workspaceId
   if (!identifier(workspaceId)) return failure('invalid', 'Invalid working-session identity.')
-  const snapshot = version === 1 ? legacySnapshot(value.snapshot) : validateSnapshot(value.snapshot)
+  const snapshot = version === 1 ? legacySnapshot(value.snapshot) : parse(value.snapshot)
   if (!snapshot.ok) return snapshot
   return success(
     Object.freeze({
@@ -178,6 +216,38 @@ export function validateCheckpoint(value: unknown, owner: string | null): Result
       revision: value.revision,
       modifiedAt: value.modifiedAt,
       snapshot: snapshot.value,
+    }),
+  )
+}
+
+export function validateCheckpoint(value: unknown, owner: string | null): Result<Checkpoint> {
+  return decodeCheckpoint(value, owner, validateSnapshot)
+}
+
+/** Compare the validated sky, opening and presentation by value. Storage
+ * key order, private cursors and experimental inputs cannot cause divergence. */
+export function summarizeCheckpoint(
+  value: unknown,
+  record: LocalScenario | null,
+): Result<WorkspaceSummary> {
+  const owner = record?.id ?? null
+  const decoded = decodeCheckpoint(value, owner, previewSnapshot)
+  if (!decoded.ok) return decoded
+  const { workspaceId, revision, modifiedAt, snapshot } = decoded.value
+  const { sky } = snapshot.scenario
+  return success(
+    Object.freeze({
+      owner,
+      workspaceId,
+      revision,
+      modifiedAt,
+      name: record?.name ?? null,
+      scenarioRevision: record?.revision ?? null,
+      kind: snapshot.kind,
+      showerId: sky.shower.id,
+      landscapeId: snapshot.investigation?.flight.landscapeId ?? sky.landscapeId,
+      utcMs: snapshot.observation.utcMs,
+      diverged: record !== null && !sameSettings(record.scenario, snapshot.scenario),
     }),
   )
 }
