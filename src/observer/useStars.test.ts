@@ -73,6 +73,26 @@ it('distinguishes an explicit still sky from one temporarily still under reduced
   still.scope.stop()
 })
 
+it('reads motion intent without redrawing when only the request changes', () => {
+  const { stars, scope, change } = session(false)
+  const redraw = vi.fn()
+  scope.run(() => watch(stars, redraw, { flush: 'sync' }))
+  expect(stars.twinklingIntent).toBeNull()
+  change(true)
+  expect(stars.twinklingIntent).toBeNull()
+  expect(redraw).toHaveBeenCalledOnce()
+
+  stars.twinkling = false
+  expect(stars.twinklingIntent).toBe(false)
+  change(false)
+  expect(stars.twinkling).toBe(false)
+  expect(redraw).toHaveBeenCalledOnce()
+  stars.twinkling = true
+  expect(stars.twinklingIntent).toBe(true)
+  expect(redraw).toHaveBeenCalledTimes(2)
+  scope.stop()
+})
+
 it('removes the motion preference listener on disposal', () => {
   const { stars, scope, change } = session(false)
   scope.stop()

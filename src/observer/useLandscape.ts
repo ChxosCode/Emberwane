@@ -48,7 +48,7 @@ export function createLandscapeController(
     requestedQuality: null as LandscapeQuality | null,
     activeQuality: 'compact' as ActiveQuality,
     fallback: false,
-    grassMotion: false,
+    grassMotion: null as boolean | null,
     pending: null as LandscapeId | null,
     failure: null as LandscapeId | null,
     failureHint: '',
@@ -191,7 +191,10 @@ export function createLandscapeController(
       return hooks.reducedMotion()
     },
     get grassMotion() {
-      return state.id === 'open-prairie' && state.grassMotion && !hooks.reducedMotion()
+      return state.id === 'open-prairie' && state.grassMotion === true && !hooks.reducedMotion()
+    },
+    get grassMotionIntent() {
+      return state.grassMotion
     },
     setGrassMotion(enabled: boolean) {
       state.grassMotion = enabled

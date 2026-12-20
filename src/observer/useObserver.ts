@@ -8,6 +8,9 @@ import { createFlight } from '../simulation/flights/model'
 import { provideCelestial, type SavedNavigation } from './useCelestial'
 import { provideRadiantStudy } from './useRadiantStudy'
 import { createCameraMotion } from './cameraMotion'
+import { captureObservation, type ObservationCapture } from './scenarioCapture'
+import type { ScenarioOpening } from '../scenarios'
+import type { WorkspaceRequest } from './useWorkspaceModules'
 import { provideStars } from './useStars'
 import { useReducedMotion } from './useReducedMotion'
 import { provideProtection, sameSettings, useFeedback } from './workProtection'
@@ -501,7 +504,10 @@ export function useObserver(
   // A paused sky with the meteor layers off otherwise reuses the current
   // pixels when the rate changes. Update its fast-forward attenuation too.
   watch(() => (scenery.grassMotion ? rate.value : null), invalidateView)
-  function holdWorkspace(active: boolean) {
+  // The guided calculation can finish before its inspector module loads.
+  let guidedWorkspacePending = false
+  function holdWorkspace(active: boolean, from?: WorkspaceRequest['from']) {
+    guidedWorkspacePending = active && from === 'guided'
     if (active) clock.hold('workspace', performance.now())
     else {
       clock.release('workspace', performance.now())
@@ -1391,6 +1397,49 @@ export function useObserver(
     }
   }
 
+  function captureScenario(chosenOpening?: ScenarioOpening): ObservationCapture {
+    if (
+      installing ||
+      deferred.status.value !== 'idle' ||
+      ((scenery.pending || scenery.failure) && !scenery.qualityChange) ||
+      exampleStatus.value === 'loading' ||
+      exampleStatus.value === 'failed' ||
+      guidedWorkspacePending
+    ) {
+      return {
+        ok: false,
+        reason: 'transition',
+        message: 'Finish or cancel the observation change before capturing.',
+      }
+    }
+    if (!ready.value || !activeRenderer())
+      return { ok: false, reason: 'not-ready', message: 'The sky is not ready to capture.' }
+    if (!skyTime)
+      return {
+        ok: false,
+        reason: 'demo',
+        message: 'Start an astronomical observation to capture a scenario.',
+      }
+
+    // Match Back to observation without leaving the study or completing a
+    // camera turn. priorObservation belongs to the visit's private return path.
+    const source = parked ?? { ...observationControls(), ...skyTime.bookmark() }
+    return captureObservation(
+      source,
+      configuration.value,
+      {
+        spectral: inspection.skySpectral,
+        optics: inspection.skyOptics,
+        appearance: stars.appearance,
+        milkyWay: stars.milkyWay,
+        planets: stars.planets,
+        twinkling: stars.twinklingIntent,
+        grassMotion: scenery.grassMotionIntent,
+      },
+      chosenOpening,
+    )
+  }
+
   function bookmarkObservation(): ObservationBookmark {
     camera.finish()
     return {
@@ -2020,6 +2069,7 @@ export function useObserver(
     // Read the same cached projection the renderer will use. A settings edit
     // can land between frames while the study is paused at the same UTC.
     currentTrainSample: () => train.value,
+    captureScenario,
     observationSetup,
     observationRevision,
     setupHasSavedWork,

@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 19, 2026 · 9A in progress.** [9A.2 scenario values and compatibility](scenario-architecture.md#scenario-values-in-9a2) are complete in memory. Next is 9A.3, capture of the committed observation. Storage and live activation remain planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
+**December 19, 2026 · 9A in progress.** [9A.3 observation capture](scenario-architecture.md#observation-capture-in-9a3) is complete in memory. Next is 9A.4, scenario activation and restoration. Saving and file exchange remain planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
 
 ## What success looks like
 
@@ -49,6 +49,23 @@ npm run check
 ```
 
 The development suite passed 1,276 tests across 179 files, lint, formatting, dependency notices, strict typing and production build. The final inventory matched all 53 files in [Gold C.5.5](gold/qualification.md#verification-and-local-evidence). An initial direct export let the bundler inline the generator token. Reading it through a function restored the original build while keeping one source of truth for entry IDs.
+
+### 9A.3 verification
+
+The [observer tests](../src/observer/scenarioCapture.test.ts) cover both reference skies, camera movement, requested motion, independent openings, private drafts, graphics recovery, incomplete landscape switches, guided module retries and incompatible scientific definitions. [Example tests](../src/observer/examples.test.ts) compare capture with **Back to observation** through Flight, Train and Recovery, including a private trial, an earlier cursor and a pending numerical seek. The [test harness](../src/observer/observerTestHarness.ts) drives the real observer with controlled frames, graphics and worker replies.
+
+The focused run passed 120 Vitest cases across 13 files. All 67 Chromium development cases passed on the existing IPv6 loopback server. These browser journeys exercise the existing controls and transitions. The capture operation itself is internal and tested in Vitest. Use the normal local server configuration to repeat the browser run.
+
+```sh
+npm test -- src/scenarios src/observer/{scenarioCapture,examples,useStars,useLandscape,observationTime,playbackHolds,cameraMotion,setupDraft,goldReplay,useSkyLifecycle}.test.ts
+npm run test:e2e -- --workers=2 e2e/galaxy-example.spec.ts e2e/numerical.spec.ts e2e/stellar-observation.spec.ts e2e/prairie-motion.spec.ts e2e/experiment-restoration.spec.ts e2e/guided.spec.ts e2e/landscape-replay.spec.ts e2e/workspace-continuity.spec.ts e2e/camera.spec.ts e2e/graphics-resources.spec.ts e2e/sky-resilience.spec.ts
+npm run check
+npm run check:production
+```
+
+The development suite passed 1,291 tests across 180 files, lint, formatting, dependency notices, strict typing and production build. All 45 packaged Chromium cases passed across seven files with zero ResizeObserver events. Distribution checks verified all four standalone guide downloads and the final root inventory `76f4a2e87f9e7068ecbfc25aa0ff824c3e461cf5d6f7ed874dbc67e99d3cf6d4`.
+
+The application now includes the synchronous scenario constructor and validator. Relative to [9A.2](#9a2-verification), the 53-file root distribution grew from 8,560,203 to 8,568,297 bytes. Summed JavaScript sizes after gzip grew by 2,823 bytes. The extra code runs on request. No new textures, guides or other assets were added.
 
 ## Scope and sequence
 
@@ -124,3 +141,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-19 | Created the local M9 branch from `d252506`. Recorded the agreed 9A–9I sequence and separated proposed 9A decisions from the implementation record.                                                                 | Discuss the scenario boundary, capture rules and replay guarantees before 9A implementation. |
 | 2026-12-19 | 9A.1 complete on baseline `d6dce8d`. [Regression checks](#9a1-verification) distinguish requested flights from suspension, camera from reference field, and display intent from temporary motion and tour effects. | Review 9A.2 values and compatibility using the two reference skies.                          |
 | 2026-12-19 | [9A.2 complete](#9a2-verification). Scenario values resolve in memory with independent scientific checks, compatible landscape updates and fixed or relative openings.                                             | Plan capture in 9A.3, including private work and motion intent.                              |
+| 2026-12-19 | [9A.3 complete](#9a3-verification) on the `1e9b633` baseline. Captures keep the visible direction, reject incomplete switches and match the underlying return sky during inspection.                               | Plan 9A.4 activation and restoration.                                                        |

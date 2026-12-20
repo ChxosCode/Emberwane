@@ -9,13 +9,13 @@ export interface StarPreferences {
   twinkling: boolean
 }
 
-const key: InjectionKey<StarPreferences> = Symbol('starPreferences')
+const key: InjectionKey<ReturnType<typeof createStarPreferences>> = Symbol('starPreferences')
 
 // Keep display choices outside the scientific observer, experiment and example bookmarks.
 // Follow the system motion preference until the user explicitly chooses a setting.
-export function createStarPreferences(reduced = useReducedMotion()): StarPreferences {
-  const override = ref<boolean>()
-  return reactive({
+export function createStarPreferences(reduced = useReducedMotion()) {
+  const override = ref<boolean | null>(null)
+  const preferences = {
     appearance: 'natural' as StarAppearance,
     milkyWay: true,
     planets: true,
@@ -23,7 +23,13 @@ export function createStarPreferences(reduced = useReducedMotion()): StarPrefere
       get: () => override.value ?? !reduced.value,
       set: (value: boolean) => (override.value = value),
     }),
-  })
+    get twinklingIntent() {
+      return override.value
+    },
+  }
+  // Only effective display changes should reach the observer's deep redraw watch.
+  Object.defineProperty(preferences, 'twinklingIntent', { enumerable: false })
+  return reactive(preferences)
 }
 
 export function provideStars(reduced: Ref<boolean>) {

@@ -1,139 +1,16 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, shallowRef } from 'vue'
+import { expect, it, vi } from 'vitest'
+import { capture, draw, jobs, readSky, setView, settle, start } from './observerTestHarness'
+import { nextTick } from 'vue'
 import { enuToHorizontal } from '../astronomy/frames'
-import { solveTrace } from '../simulation/solutions'
 import { defaultConditions } from '../simulation/visibility/environment'
 import { assessFlight, environmentAtPeak } from '../simulation/visibility/sightings'
 import { createFlightQuery } from '../simulation/flights/region'
 import { flightObserver } from '../simulation/flights/observer'
 import { maskFixture } from '../landscapes/maskFixture'
 import { obstructionFor } from '../landscapes/obstruction'
-import type { createSkyBuffer } from './skyBuffer'
-import type { Calculation, CalculationResult } from './useSolutions'
-import {
-  exampleEntry,
-  exampleObservation,
-  examples,
-  exampleView,
-  type ObservationStart,
-} from './examples'
-import { useObserver } from './useObserver'
+import { exampleEntry, exampleObservation, examples, exampleView } from './examples'
 import { createEntryView, ENTRY_SEED } from './entries'
 import { geminidShower, perseidShower } from '../simulation/showers'
-
-// Exercise the real clock, arrival stream, solvers and Vue observers. The test
-// drives each worker reply and presented frame explicitly.
-const mount = vi.hoisted(() => vi.fn<(setup: () => Promise<void>) => void>())
-const unmount = vi.hoisted(() => vi.fn<(cleanup: () => void) => void>())
-const setView = vi.hoisted(() => vi.fn())
-const readSky = vi.hoisted(() => vi.fn<ReturnType<typeof createSkyBuffer>['read']>(() => []))
-vi.mock('vue', async (original) => ({
-  ...(await original<typeof import('vue')>()),
-  onMounted: mount,
-  onBeforeUnmount: unmount,
-  provide: vi.fn(),
-}))
-vi.mock('../renderer/renderer', () => ({
-  createRenderer: async () => ({
-    assets: {
-      landscape: {
-        image: {},
-        tier: 'high',
-        fallback: false,
-        mask: { width: 1, height: 1, alpha: Uint8Array.of(0) },
-      },
-    },
-    setView,
-    setSceneTime() {},
-    render() {},
-    project: () => null,
-    catalog: [],
-    dispose() {},
-  }),
-}))
-vi.mock('./terrain', () => ({
-  obstructionFor: () => () => false,
-  terrainBlocks: () => false,
-}))
-vi.mock('./skyBuffer', () => ({
-  createSkyBuffer: () => ({ reset() {}, cancel() {}, read: readSky }),
-}))
-
-const jobs: { job: Calculation; reply: (fail?: boolean) => void }[] = []
-class Worker {
-  onmessage?: (e: { data: CalculationResult }) => void
-  terminate() {}
-  postMessage(job: Calculation) {
-    jobs.push({
-      job,
-      reply: (fail) => {
-        const { serial, entry, model, breakup, experiment, profile } = job
-        const data = fail
-          ? { serial, error: 'Failed test job' }
-          : {
-              serial,
-              profile,
-              showerKey: job.showerKey,
-              trace: solveTrace(entry, model, experiment, {
-                profile,
-                camo: job.camo,
-                surfaceMassFraction: job.shell ? 0.25 : 1,
-                ...(breakup && { breakup }),
-              }),
-            }
-        this.onmessage?.({ data })
-      },
-    })
-  }
-}
-let draw: () => void
-let scope = effectScope()
-beforeEach(() => {
-  scope = effectScope()
-  vi.useFakeTimers()
-  vi.stubGlobal('Worker', Worker)
-  vi.stubGlobal('window', { setTimeout, addEventListener() {}, removeEventListener() {} })
-  vi.stubGlobal('requestAnimationFrame', (request: () => void) => {
-    draw = request
-    return 1
-  })
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
-})
-afterEach(() => {
-  scope.stop()
-  for (const [cleanup] of unmount.mock.calls) cleanup()
-  mount.mockClear()
-  unmount.mockClear()
-  setView.mockClear()
-  readSky.mockClear()
-  jobs.length = 0
-  vi.useRealTimers()
-  vi.unstubAllGlobals()
-})
-
-async function start(startInDemo = false, initial?: ObservationStart) {
-  const surface = Object.assign(new EventTarget() as HTMLCanvasElement, {
-    width: 1280,
-    clientWidth: 1280,
-    clientHeight: 800,
-  })
-  const ui = scope.run(() => useObserver(shallowRef(surface), startInDemo, initial))!
-  vi.advanceTimersByTime(12_000)
-  await mount.mock.calls[0]![0]()
-  return ui
-}
-async function settle(fail?: Calculation['model']) {
-  await nextTick()
-  vi.runAllTimers()
-  while (jobs.length) {
-    const { job, reply } = jobs.shift()!
-    reply(job.model === fail)
-    await nextTick()
-    vi.runAllTimers()
-  }
-  draw()
-  await nextTick()
-}
 
 it('identifies the designated crossing by stream ID and UTC even with preceding arrivals', () => {
   const { site, epochUtcMs } = exampleObservation('watch')
@@ -190,6 +67,13 @@ it.each([
     expect(app.snapshot.value?.utcMs).toBe(utcMs)
     expect(app.navigating.value).toBe(flights)
     expect(readSky).not.toHaveBeenCalled()
+    const fast = capture(app)
+    expect(fast.presentation.flights).toBe(flights)
+    expect(fast.opening).toMatchObject({
+      time: { kind: 'absolute', utcMs },
+      rate: 60,
+      autoplay: false,
+    })
 
     app.launchExample('watchPerseids')
     await settle()
@@ -201,6 +85,7 @@ it.each([
     expect(app.playing.value).toBe(true)
     expect(app.rate.value).toBe(60)
     expect(app.navigating.value).toBe(flights)
+    expect(capture(app)).toStrictEqual(fast)
     expect(readSky).not.toHaveBeenCalled()
 
     // Pausing restores numerical coverage only when the layer was requested.
@@ -212,6 +97,72 @@ it.each([
     else expect(readSky).not.toHaveBeenCalled()
   },
 )
+
+it('captures an explicit seek without requesting or releasing pending numerical coverage', async () => {
+  const app = await start()
+  app.openMap({ ...app.observationSetup(), model: 'thermal' })
+  const utcMs = app.observationSetup().observation.epochUtcMs + 10_000.25
+  app.skip(10.00025)
+  readSky.mockReturnValueOnce(null)
+  draw()
+  expect(readSky).toHaveBeenLastCalledWith(utcMs, 0.2, true)
+  expect(app.preparation.value).toBe('waiting')
+  vi.advanceTimersByTime(2000)
+  expect(capture(app).opening.time).toEqual({ kind: 'absolute', utcMs })
+  expect(app.preparation.value).toBe('waiting')
+  expect(app.playing.value).toBe(true)
+  expect(readSky).toHaveBeenCalledTimes(1)
+  vi.advanceTimersByTime(1000)
+  draw()
+  expect(readSky).toHaveBeenLastCalledWith(utcMs, 0.2, true)
+  expect(app.preparation.value).toBe('ready')
+})
+
+it('captures the return sky throughout Flight, Train and Recovery without consuming private work', async () => {
+  const app = await start()
+  app.playing.value = false
+  app.rate.value = 5
+  Object.assign(app.view, { azimuth: 125, altitude: 37, fov: 81 })
+  await nextTick()
+  const original = capture(app)
+  const ui = app.inspection
+  app.inspectEntry(exampleEntry(app.entryWindow.value!.timeline)!)
+  await settle()
+  ui.experiment({ ...ui.originalTrial!, massMg: 316 })
+  ui.enhanced = true
+  ui.appearanceSlot = 'B'
+  ui.editExposure({ shutterMs: 16 })
+  app.conditions.value = { ...defaultConditions, skyMag: 17, observerSeed: 42 }
+  expect(capture(app)).toStrictEqual(original)
+  await settle()
+  ui.activate('experiment')
+  expect(ui.thermal?.experiment?.massMg).toBe(316)
+  app.beginTrain()
+  ui.editTrain({ afterglow: 0 })
+  await settle()
+  expect(capture(app)).toStrictEqual(original)
+  expect(ui.trainMode).toBe(true)
+  app.leaveTrain()
+  app.beginRecovery()
+  app.recovery.nextMag = 5
+  await settle()
+  const cursor = ui.utcMs
+  expect(capture(app)).toStrictEqual(original)
+  expect(ui.recoveryMode).toBe(true)
+  expect(ui.utcMs).toBe(cursor)
+  expect(app.conditions.value.skyMag).toBe(17)
+  app.exitFlight('return')
+  expect(capture(app)).toStrictEqual(original)
+  expect(app.canRestore.value).toBe(true)
+  app.restoreExperiment()
+  await settle()
+  expect(ui.trial?.massMg).toBe(316)
+  expect(ui.appearanceB.exposure.shutterMs).toBe(16)
+  expect(ui.trainSettings.afterglow).toBe(0)
+  app.beginRecovery()
+  expect(ui.recoveryMode).toBe(true)
+  expect(app.recovery.nextMag).toBe(5)
+})
 
 it.each(['Train', 'Recovery'] as const)(
   'rolls back an unopened %s to the exact Flight cursor and controls',
@@ -267,6 +218,9 @@ it('keeps a Recovery pre-roll exact through Continue and a guided visit, then cl
   expect(app.playing.value).toBe(false)
   expect(app.entryWindow.value!.utcMs).toBe(Math.floor(before))
   expect(app.observationSetup().observation).toEqual(observation)
+  const continued = capture(app)
+  expect(continued.sky.epochUtcMs).toBe(observation.epochUtcMs)
+  expect(continued.opening.time).toEqual({ kind: 'absolute', utcMs: before })
   app.launchExample('watchPerseids')
   await settle()
   app.leaveExample()
@@ -641,6 +595,7 @@ it('temporarily hides both meteor layers or visits the original demo without los
   expect(ui.playing.value).toBe(true)
   expect(ui.rate.value).toBe(1)
   expect(ui.seconds.value).toBe(0)
+  expect(ui.captureScenario()).toMatchObject({ ok: false, reason: 'demo' })
   ui.leaveExample()
   await settle()
   expect(ui.example.value).toBeNull()
@@ -763,7 +718,16 @@ it('isolates an edited example from the previous observation and its last experi
   ui.launchExample('fireball')
   await settle()
   expect(ui.canRestore.value).toBe(false)
+  const guided = capture(ui)
+  expect(guided.sky).toMatchObject({
+    model: 'thermal',
+    minimumMg: 0.2,
+    conditions: defaultConditions,
+  })
+  expect(guided.presentation).toMatchObject({ entries: false, enhanced: false, spectral: false })
+  expect(guided.opening.view).toEqual(exampleView)
   ui.exitFlight('return')
+  expect(capture(ui)).toStrictEqual(guided)
   // A generated example without user changes has no new work to save.
   expect(ui.canRestore.value).toBe(false)
   ui.leaveExample()
@@ -785,11 +749,14 @@ it('isolates an edited example from the previous observation and its last experi
 it('retries failed launches and ignores late solutions after exit or an explicit seek', async () => {
   const ui = await start()
   ui.launchExample('fireball')
+  expect(ui.captureScenario()).toMatchObject({ ok: false, reason: 'transition' })
   await settle('experiment')
   expect(ui.exampleStatus.value).toBe('failed')
+  expect(ui.captureScenario()).toMatchObject({ ok: false, reason: 'transition' })
   ui.retryExample()
   await settle()
   expect(ui.exampleStatus.value).toBe('ready')
+  expect(capture(ui).sky.model).toBe('thermal')
   ui.launchExample('train')
   expect(jobs.length).toBeGreaterThan(0)
   ui.leaveExample()

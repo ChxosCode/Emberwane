@@ -21,7 +21,7 @@ export interface WorkspaceRequest {
 
 export function useWorkspaceModules(
   ui: FlightInspection,
-  hold: (held: boolean) => void,
+  hold: (held: boolean, from?: WorkspaceRequest['from']) => void,
   launchingExample: () => boolean,
 ) {
   const FlightInspector = shallowRef<Inspector<'Flight'>>()
@@ -46,7 +46,7 @@ export function useWorkspaceModules(
       failed: false,
     }
     pending.value = owner
-    hold(true)
+    hold(true, owner.from)
     timing.begin()
     try {
       const result = await loaders[name]()

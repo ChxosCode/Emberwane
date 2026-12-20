@@ -2,7 +2,7 @@
 
 [Milestone 9](milestone-9.md#progress) · [9A architecture](scenario-architecture.md) · [Reference observations](#reference-observations) · [Gaps for later steps](#gaps-for-later-steps)
 
-**Baseline · December 19, 2026 · `d6dce8d`.** Emberwane can park a sky during a visit, restore a recent experiment and replay seeded events. This inventory records which of those behaviors a future scenario must preserve. The app has no scenario capture, file format or persistent workspace yet.
+**Baseline · December 19, 2026 · `d6dce8d`.** Emberwane can park a sky during a visit, restore a recent experiment and replay seeded events. This inventory records which of those behaviors a future scenario must preserve. The [9A.3 observer API](scenario-architecture.md#observation-capture-in-9a3) now captures a sky in memory. File exchange and persistent workspaces remain planned.
 
 ## How to read the inventory
 
@@ -81,7 +81,7 @@ The live `conditions` value uses [Conditions](../src/simulation/visibility/envir
 
 Two skies can look still for different reasons. A recipient's explicit local controls and accessibility protections take precedence over imported suggestions. Preserve the current difference between the controls. A local user can opt into twinkling under reduced motion. The prairie breeze remains suppressed while reduced motion is active.
 
-| Case                                                                      | What the viewer sees now | What later capture should remember                             |
+| Case                                                                      | What the viewer sees now | Capture contract                                               |
 | ------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------- |
 | Automatic twinkling under reduced motion                                  | Still stars              | No creator preference                                          |
 | Twinkling explicitly switched off                                         | Still stars              | Suggested off                                                  |
@@ -141,7 +141,7 @@ The [study transitions](../src/observer/useObserver.ts) retain a Flight return p
 
 | Action                                                     | Preserve                                                                                                                           | Replace or recompute                                                                                                                                                                                |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Capture or open a scenario (future)                        | Committed inputs and chosen opening, with no camera jump or alias to mutable drafts.                                               | Resolve versions and prepare required resources before replacing the active sky. A rejected or superseded open must preserve existing work.                                                         |
+| Capture now or open in 9A.4                                | Committed inputs and chosen opening, with no camera jump or alias to mutable drafts.                                               | Resolve versions and prepare required resources before replacing the active sky. A rejected or superseded open must preserve existing work.                                                         |
 | Explicit observation restart today                         | Selected zoom and play intent. Preserve direction when the new radiant is unavailable or below the horizon.                        | Return to the configured start at 1×, center a visible radiant and clear selection, recent and featured state after work protection. Closing settings alone leaves the sky intact.                  |
 | Leave an example or return from Flight                     | Parked UTC, view, controls, rate and play intent. A guided visit also protects the prior example origin and compatible experiment. | Rebuild the active observation. **Continue from here** instead retains the chosen inspection instant and direction, restores sky zoom and rate and stays paused.                                    |
 | Change camera, star styling or gain                        | Scientific field, seed, arrivals and emitted power.                                                                                | Reproject and redraw. An in-view event search can change with the camera. A fixed-field detection cannot.                                                                                           |
@@ -192,6 +192,6 @@ Match IDs and crossing instants exactly. The table shows peak times at the manif
 ## Gaps for later steps
 
 1. **Resolved in 9A.2.** [Scenario values](scenario-architecture.md#scenario-values-in-9a2) carry explicit fields and check calibration, generator, model and horizon revisions. Missing, zero, false and automatic values have distinct meanings.
-2. **9A.3 · Capture.** The visit bookmark finishes camera motion and includes personal work. The public motion getters expose effective values. They cannot distinguish every requested preference in the motion table. Capture will need access to intent separately, without mutating playback or exposing private drafts. Today's ordinary settings cannot express an independent creator opening.
+2. **Resolved in 9A.3.** [Observation capture](scenario-architecture.md#observation-capture-in-9a3) reads the underlying sky without completing camera motion. It uses `twinklingIntent` and `grassMotionIntent` for requested settings and accepts a separate chosen opening. Private drafts and the prior visit stay local.
 3. **9A.4 · Activation.** The restart path recenters and clears work. Test a separate opening path that preserves the previous sky until the requested one is usable. Include failed terrain loads, stale replies, canceled transitions and reduced quality on a second device.
 4. **9A.5 and 9B · Verification and durability.** These observations establish current behavior. Repeating them through an actual scenario round trip, resuming private work after reload and opening a shared file in a fresh browser require later implementation.

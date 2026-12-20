@@ -64,11 +64,13 @@ it('keeps a session breeze behind the prairie and system preferences without a r
   let reduced = false
   const { controller, loads, mask, apply, hold } = setup(8192, () => reduced)
   expect(controller.id).toBe(prairie)
+  expect(controller.grassMotionIntent).toBeNull()
   expect(controller.grassMotion).toBe(false)
   controller.setGrassMotion(true)
   expect(controller.grassMotion).toBe(true)
   reduced = true
   expect(controller.grassMotion).toBe(false)
+  expect(controller.grassMotionIntent).toBe(true)
   reduced = false
   expect(controller.grassMotion).toBe(true)
   expect(loads).toHaveLength(0)
@@ -79,11 +81,17 @@ it('keeps a session breeze behind the prairie and system preferences without a r
   loads[0]!.finish()
   await Promise.resolve()
   expect(controller.grassMotion).toBe(false)
+  expect(controller.grassMotionIntent).toBe(true)
   controller.switchTo(prairie)
   loads[1]!.finish()
   await Promise.resolve()
   expect(controller.grassMotion).toBe(true)
-  expect(setup().controller.grassMotion).toBe(false)
+  const fresh = setup().controller
+  expect(fresh.grassMotionIntent).toBeNull()
+  expect(fresh.grassMotion).toBe(false)
+  controller.setGrassMotion(false)
+  expect(controller.grassMotionIntent).toBe(false)
+  expect(controller.grassMotion).toBe(false)
 })
 
 it('publishes one coherent selection after rapid changes and releases abandoned images', async () => {
