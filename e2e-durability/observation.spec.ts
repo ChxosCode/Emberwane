@@ -9,6 +9,7 @@ async function sighting(p: Page, time: string, mag: string, id: string) {
   await expect(field(p, 'Flight time')).toHaveAttribute('aria-valuetext', time + ' UTC')
   await expect(p.getByTestId('received-mag')).toHaveText(mag)
   const result = await readings(p)
+  expect(result['Captured UTC']).toBe('2026-12-14 ' + time + ' UTC')
   expect(result.Entry).toBe(id)
   expect(result['Flight model']).toBe('Empirical')
   return result

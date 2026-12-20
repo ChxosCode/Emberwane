@@ -3,7 +3,31 @@ import type { JSONReport } from '@playwright/test/reporter'
 import { durabilityEvidence, restarts } from './durability.ts'
 
 function report() {
+  const sample = {
+    Entry: 'meteor',
+    'Captured UTC': '08:01:27.837 UTC',
+    'Flight model': 'Experiment',
+    'Emitted optical power': '5 W',
+    'Received magnitude': '+6.93 mag',
+    'Simulated outcome': 'Missed',
+    'Received · persistent': '0.1',
+    'Mean drift': '30 m',
+    Observer: 'A',
+    'Sensitivity loss': '0 mag',
+    'Effective margin': '+1 mag',
+  }
   const evidence = {
+    savedSeed: 37,
+    workingSeed: 837294,
+    witnessed: sample,
+    peak: { ...sample, Entry: 'other', 'Captured UTC': '08:01:27.462 UTC' },
+    before: sample,
+    after: sample,
+    baseline: sample,
+    still: sample,
+    a: sample,
+    b: sample,
+    changed: sample,
     checkpointBytes: 1000,
     transactionMs: 0.8,
     passiveSeconds: 62,
@@ -44,6 +68,25 @@ it('requires every packaged restart journey once and distinguishes launches from
   expect(() => durabilityEvidence(value)).toThrow(/every durability case/)
   specs.pop()
   expect(() => durabilityEvidence(value)).toThrow(/every durability case/)
+})
+
+it.each(['Observation', 'Flight', 'Train', 'Recovery'])(
+  'rejects %s checkpoint sizes alone without scientific readings',
+  (title) => {
+    const value = report()
+    const samples = value.suites[0]!.specs.find((s) => s.title === title)!.tests[0]!.annotations
+    samples[1]!.description = JSON.stringify({ checkpointBytes: 1000 })
+    expect(() => durabilityEvidence(value)).toThrow('Missing ' + title)
+  },
+)
+
+it('rejects different scientific results after reopening the same experiment', () => {
+  const value = report()
+  const samples = value.suites[0]!.specs.find((s) => s.title === 'Flight')!.tests[0]!.annotations
+  const data = JSON.parse(samples[1]!.description!)
+  data.after['Received magnitude'] = 'No light'
+  samples[1]!.description = JSON.stringify(data)
+  expect(() => durabilityEvidence(value)).toThrow(/Flight changed after restart/)
 })
 
 it('rejects absent measurements and incomplete library growth coverage', () => {

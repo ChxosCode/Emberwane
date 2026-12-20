@@ -85,6 +85,7 @@ export async function readings(p: Page) {
   await p.keyboard.press('s')
   const snapshot = p.getByRole('region', { name: 'Current view', exact: true })
   await expect(snapshot).toBeVisible()
+  const stamp = await snapshot.locator('.snapshot-head .ui-number').innerText()
   const values = await snapshot.locator('dt').evaluateAll((terms) => {
     const data: Record<string, string> = {}
     for (const term of terms) {
@@ -97,5 +98,6 @@ export async function readings(p: Page) {
   })
   await p.keyboard.press('Escape')
   await expect(snapshot).toHaveCount(0)
+  values['Captured UTC'] = stamp
   return values
 }

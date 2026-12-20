@@ -74,6 +74,46 @@ export function durabilityEvidence(report: JSONReport) {
         'Missing checkpoint size for ' + title,
       )
     }
+    // Keep the scientific evidence useful independently of the UI assertions.
+    function reading(key: string, fields: string[]) {
+      const sample = evidence[key] as Record<string, unknown> | undefined
+      for (const field of ['Entry', 'Captured UTC', ...fields]) {
+        const value = sample?.[field]
+        assert(
+          typeof value === 'string' && value.trim(),
+          'Missing ' + title + ' ' + key + ' ' + field,
+        )
+      }
+      return sample!
+    }
+    if (title === 'Observation') {
+      const last = reading('witnessed', ['Received magnitude'])
+      const peak = reading('peak', ['Received magnitude'])
+      assert.notEqual(last.Entry, peak.Entry)
+      assert.notEqual(last['Captured UTC'], peak['Captured UTC'])
+    }
+    if (title === 'Flight') {
+      const baseline = reading('before', [
+        'Flight model',
+        'Emitted optical power',
+        'Received magnitude',
+        'Simulated outcome',
+      ])
+      assert.deepEqual(evidence.after, baseline, 'Flight changed after restart')
+      assert(
+        typeof evidence.savedSeed === 'number' &&
+          typeof evidence.workingSeed === 'number' &&
+          evidence.savedSeed !== evidence.workingSeed,
+        'Expected independent sky seeds',
+      )
+    }
+    if (title === 'Train') {
+      for (const key of ['baseline', 'still']) reading(key, ['Received · persistent', 'Mean drift'])
+    }
+    if (title === 'Recovery') {
+      for (const key of ['a', 'b', 'changed'])
+        reading(key, ['Observer', 'Sensitivity loss', 'Effective margin'])
+    }
     if (title === 'Idle playback') {
       assert(
         typeof evidence.transactionMs === 'number' &&
