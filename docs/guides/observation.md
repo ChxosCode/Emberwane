@@ -73,6 +73,17 @@ This site can store your observation location, unfinished fields and study setti
 
 To try a file, select **Explore → My scenarios → Open scenario file**. Review the opening UTC, camera, location and any viewing warnings. **Open sky** replaces the current observation after preparation succeeds. **Cancel** keeps your sky. Choose **Explore → Save a copy** to keep an independent version in this browser. Leave **Use current time and view** unchecked to keep the original opening.
 
+## If autosaving stops
+
+Keep your tab open. **Saved sky** is the version you deliberately saved. **Autosaved** describes your private study or working sky. An open tab can have more recent changes than either one.
+
+- For a temporary failure, use **Retry autosave** or **Retry storage** once access returns. If storage is full, free space without clearing Emberwane’s site data. If another tab blocks the library, protect its work before closing it.
+- If another tab saved a different version, choose **Review work** or **Explore → Resolve conflict**. Save a separate copy to keep both. If the sky was deleted elsewhere, keep your edits in a new copy when storage is available.
+- In **Explore → My scenarios**, an unavailable autosave appears beside its saved sky or under **Unnamed sky**. Choose **Review work → Keep work** to leave it intact. Another version of Emberwane may be able to open it. A compatible saved sky can still be opened or exported. Files exclude private work.
+- Only if you no longer want the unavailable work, select **Discard unavailable autosave** and confirm **Discard autosave**. This permanently removes that one autosave. If another tab changes it, review again. Your open sky stays intact. A new edit starts a new autosave. Save a separate copy to keep current work immediately.
+
+If a calculation or landscape fails to load, retry opening it. A temporary interruption does not mean your autosave is damaged.
+
 ## Protect your work
 
 Each observation can retain one previous edited meteor in this tab. **Restore last experiment** in the shower panel returns to the retained flight, paused. If that panel is missing, open the date panel and turn flights back on.
@@ -85,5 +96,5 @@ Starting a new observation or changing the simulation seed, mass cutoff or sky m
 - **Wrong meteor?** **Last meteor** or **I** selects the latest qualifying event in your camera view. Use the featured **Inspect** for the original streak.
 - **Time navigation?** At speeds above 1×, Classical and Thermal suspend meteor playback. Pause or slow down to see flights.
 - **File won’t open?** Choose the original Emberwane download. Files must be valid UTF-8 JSON, 64 KiB or smaller, with compatible versions of the sky and simulation. If opening is interrupted, use **Retry**. A compatibility error requires a compatible application or a different file.
-- **Work not autosaved?** Keep your tab open. Select **Retry autosave** or **Review work**. A separate copy keeps both versions. If another tab changes the autosave while you review it, check the latest version before making a new decision.
+- **Work not autosaved?** Keep your tab open and follow [If autosaving stops](#if-autosaving-stops).
 - **Interrupted search?** Choose **Retry search**. If the model reached a calculation limit, try simpler breakup settings. Keep this tab open while recovering work.

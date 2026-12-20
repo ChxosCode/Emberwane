@@ -49,7 +49,16 @@ function report() {
             type: 'browser-launches',
             description: JSON.stringify(Array(count + 1).fill({ width: 1280, height: 800 })),
           },
-          { type: 'workspace-evidence', description: JSON.stringify(evidence) },
+          {
+            type: 'workspace-evidence',
+            description: JSON.stringify(
+              title === 'Unavailable named work'
+                ? { fault: 'future', unrelatedStudies: 1, recoveredMg: 710 }
+                : title === 'Unavailable unnamed work'
+                  ? { fault: 'damaged', liveMg: 420, recoveredMg: 880 }
+                  : evidence,
+            ),
+          },
         ],
       },
     ],
@@ -98,3 +107,15 @@ it('rejects absent measurements and incomplete library growth coverage', () => {
   samples.pop()
   expect(() => durabilityEvidence(value)).toThrow(/workspace-evidence/)
 })
+
+it.each(['Unavailable named work', 'Unavailable unnamed work'])(
+  'requires the expected fresh edit after discarding %s',
+  (title) => {
+    const value = report()
+    const samples = value.suites[0]!.specs.find((s) => s.title === title)!.tests[0]!.annotations
+    const data = JSON.parse(samples[1]!.description!)
+    data.recoveredMg = 316
+    samples[1]!.description = JSON.stringify(data)
+    expect(() => durabilityEvidence(value)).toThrow(/recovery evidence/)
+  },
+)

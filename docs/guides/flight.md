@@ -59,6 +59,8 @@ Detection covers the whole event. **Watching best path** assumes you look at the
 
 ## Protect your work
 
+If autosave stops, keep this tab open. Retry when storage is available or use **Review work**. **Keep work** preserves an unavailable autosave. If a separate copy is available, use it to preserve your current edits. Exporting the underlying sky excludes this experiment.
+
 **Back to observation** restores the original time and view. **Continue from here** keeps the inspected time and direction, paused, with the original sky model. In a guided visit, **View example sky** stays in the example. **Leave example** returns to the observation from before the visit and can discard edits made in the example. Check **Other exits** or **More** for these choices.
 
 When you leave an edited meteor, choose **Restore last experiment** from the shower panel or **Experiment → Physical** to reopen it paused. Check the shower and entry time. Restoring from another edited meteor swaps the two. Leaving a different edited meteor normally asks before replacing the retained one.

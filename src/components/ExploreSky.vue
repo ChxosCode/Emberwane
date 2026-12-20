@@ -136,14 +136,18 @@ function resume(event: MouseEvent) {
   const work = recent.value
   if (work) visit(event, () => props.library.resume(work))
 }
-function retryWork() {
-  props.library.retryWork()
-  // A successful retry removes its own control. Keep keyboard focus inside
-  // Explore without taking it back from a visitor who has already moved on.
-  void nextTick(() => {
-    if (chooser.value?.open && !inside.value && document.activeElement === document.body)
-      listing.value?.focus()
-  })
+async function retryWork() {
+  const origin = document.activeElement
+  await props.library.retryWork()
+  await nextTick()
+  // The retry control can disappear well after the first render.
+  if (
+    chooser.value?.open &&
+    !inside.value &&
+    !origin?.isConnected &&
+    (document.activeElement === document.body || document.activeElement === chooser.value)
+  )
+    listing.value?.focus()
 }
 // Discovery can finish after the visitor has moved down the options. Keep the
 // first choice still relative to the viewport, including when using Tab.
@@ -293,7 +297,7 @@ watch(
             </div>
             <div class="personal-actions">
               <button
-                v-if="!library.active && !library.importedTitle"
+                v-if="library.canSave && !library.active && !library.importedTitle"
                 class="ui-button"
                 :disabled="library.demo"
                 aria-description="Save the observation and opening view in this browser."
@@ -301,7 +305,7 @@ watch(
               >
                 <Save :size="16" aria-hidden="true" />Save current sky
               </button>
-              <template v-else>
+              <template v-else-if="library.canSave">
                 <button
                   v-if="library.active && library.dirty && !library.diverged"
                   class="ui-primary"
@@ -342,17 +346,21 @@ watch(
               </button>
             </div>
           </div>
-          <div v-if="library.checkpointIssue" class="work-card issue">
-            <span role="alert">{{ library.checkpointIssue }}</span>
+          <div v-if="library.checkpointIssue || library.storageError" class="work-card issue">
+            <span role="alert">{{ library.checkpointIssue || library.storageError }}</span>
             <button
-              v-if="library.canResolve"
+              v-if="library.checkpointAction === 'Review work'"
               class="ui-button"
-              @click="visit($event, library.reviewConflict)"
+              @click="visit($event, library.checkWork)"
             >
-              Resolve conflict
+              {{ library.canResolve ? 'Resolve conflict' : 'Review work' }}
             </button>
-            <button v-else-if="library.checkpointRetryable" class="ui-button" @click="retryWork">
-              Retry autosave
+            <button
+              v-else-if="library.checkpointAction.startsWith('Retry')"
+              class="ui-button"
+              @click="retryWork"
+            >
+              {{ library.checkpointAction }}
             </button>
           </div>
           <div v-if="recent" class="work-card">
@@ -515,6 +523,9 @@ dialog {
   width: min(458px, 94vw);
   overflow: auto;
   overscroll-behavior: contain;
+}
+.library[open]:has(.recovery-review) {
+  width: min(500px, 94vw);
 }
 .library[open]:has(.file-review) {
   width: min(540px, 94vw);

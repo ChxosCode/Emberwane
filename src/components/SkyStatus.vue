@@ -58,6 +58,18 @@ const waiting = computed(
         {{ preparation === 'failed' ? 'Retry sky' : 'Restart sky' }}
       </button>
     </template>
+    <template v-else-if="workIssue">
+      <span role="alert">{{ workIssue }}</span>
+      <button
+        v-if="workAction"
+        class="ui-button"
+        type="button"
+        :aria-description="workIssue"
+        @click="emit('work')"
+      >
+        {{ workAction }}
+      </button>
+    </template>
     <span v-else-if="navigating" role="status">Time navigation · Pause for meteors</span>
     <template v-else-if="waiting">
       <span class="spinner" aria-hidden="true"></span>
@@ -66,12 +78,6 @@ const waiting = computed(
           ? 'The sky is taking longer than usual. Time is held.'
           : 'Preparing ' + model + ' sky…'
       }}</span>
-    </template>
-    <template v-else-if="workIssue">
-      <span role="alert" :aria-label="workIssue" :title="workIssue">Work not autosaved</span>
-      <button class="ui-button" type="button" :aria-description="workIssue" @click="emit('work')">
-        {{ workAction }}
-      </button>
     </template>
     <span v-else role="status">{{ message }}</span>
   </div>

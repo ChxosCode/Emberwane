@@ -64,7 +64,19 @@ export interface WorkspaceSummary extends WorkspaceSession {
 
 export interface WorkspaceListing {
   readonly items: readonly WorkspaceSummary[]
-  readonly problems: readonly (Failure & { readonly owner: string | null })[]
+  readonly problems: readonly (Failure & {
+    readonly owner: string | null
+    readonly reviewable: boolean
+  })[]
+}
+
+/** No private inputs and no reusable write authority. Only the connection
+ * that issued this exact object can consume it for a single discard. */
+export interface UnavailableReview {
+  readonly owner: string | null
+  readonly name: string | null
+  readonly reason: 'invalid' | 'incompatible'
+  readonly modifiedAt: number | null
 }
 
 export interface LibrarySummary extends Omit<LocalScenario, 'scenario'> {
@@ -141,7 +153,7 @@ function identifier(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
 }
 
-function timestamp(value: unknown): value is number {
+export function timestamp(value: unknown): value is number {
   return (
     typeof value === 'number' &&
     Number.isSafeInteger(value) &&
@@ -166,9 +178,17 @@ export function validateScenarioRecord(value: unknown, id: string): Result<Local
   )
     return failure('invalid', 'Invalid saved scenario record.')
   const name = scenarioName(value.name)
-  if (!name.ok) return name
+  if (!name.ok) return failure('invalid', 'This saved sky could not be read.')
   const sky = validateSky(value.scenario)
-  if (!sky.ok) return sky
+  // Validation diagnostics can contain unexpected stored keys or revision
+  // strings. Neither belongs in the public list or a failed Open message.
+  if (!sky.ok)
+    return failure(
+      sky.reason,
+      sky.reason === 'incompatible'
+        ? 'This saved sky requires another version of Emberwane.'
+        : 'This saved sky could not be read.',
+    )
   return success(
     Object.freeze({
       id,
@@ -207,7 +227,13 @@ function decodeCheckpoint(
   const workspaceId = version === 1 ? 'legacy-' + value.revision : value.workspaceId
   if (!identifier(workspaceId)) return failure('invalid', 'Invalid working-session identity.')
   const snapshot = version === 1 ? legacySnapshot(value.snapshot) : parse(value.snapshot)
-  if (!snapshot.ok) return snapshot
+  if (!snapshot.ok)
+    return failure(
+      snapshot.reason,
+      snapshot.reason === 'incompatible'
+        ? 'This autosave requires another version of Emberwane.'
+        : 'This autosave could not be read.',
+    )
   return success(
     Object.freeze({
       owner,

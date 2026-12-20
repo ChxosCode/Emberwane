@@ -9,6 +9,7 @@ import {
   type WorkspaceSummary,
 } from './contracts'
 import { requestValue, transaction } from './database'
+import { identifiable } from './unavailable'
 
 /** Read rows without acquiring sessions. Fetch the parent only for a slot
  * that exists, so a library of untouched skies costs no scenario reads. */
@@ -31,29 +32,43 @@ export function listWorkspaces(db: IDBDatabase) {
 
       // Internal validation errors may contain field names from corrupted
       // records. Expose only the affected owner and a safe explanation.
-      function problem(owner: string | null, reason: Failure['reason']) {
-        const message =
-          reason === 'incompatible'
-            ? 'This workspace requires another version of Emberwane.'
-            : reason === 'missing'
-              ? 'The saved sky for this workspace is missing.'
-              : 'This workspace could not be read.'
-        problems.push({ ...failure(reason, message), owner })
+      function problem(
+        owner: string | null,
+        reason: Failure['reason'],
+        message: string,
+        reviewable = false,
+      ) {
+        problems.push({ ...failure(reason, message), owner, reviewable })
       }
       function add(value: unknown, record: LocalScenario | null) {
         const result = summarizeCheckpoint(value, record)
         if (result.ok) items.push(result.value)
-        else problem(record?.id ?? null, result.reason)
+        else {
+          const owner = record?.id ?? null
+          const reviewable = identifiable(value, owner)
+          const message = !reviewable
+            ? 'This autosave cannot be safely identified. It is protected.'
+            : result.reason === 'incompatible'
+              ? 'This workspace requires another version of Emberwane.'
+              : 'This workspace could not be read.'
+          problem(owner, result.reason, message, reviewable)
+        }
       }
       if (unnamed) add(unnamed.value, null)
       for (const [index, key] of keys.entries()) {
         const id = typeof key === 'string' ? key : ''
-        if (!id.trim()) problem(id, 'invalid')
-        else if (parents[index] === undefined) problem(id, 'missing')
+        if (!id.trim()) problem(id, 'invalid', 'This autosave cannot be safely identified.')
+        else if (parents[index] === undefined)
+          problem(id, 'missing', 'The saved sky for this workspace is missing.')
         else {
           const record = validateScenarioRecord(parents[index], id)
           if (record.ok) add(rows[index], record.value)
-          else problem(id, record.reason)
+          else
+            problem(
+              id,
+              record.reason,
+              'The saved sky could not be verified. Its work is protected.',
+            )
         }
       }
       // Stable ties keep the unnamed slot first, then IndexedDB key order.

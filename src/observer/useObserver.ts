@@ -2079,7 +2079,7 @@ export function useObserver(
       const protect =
         sky &&
         (changedSky(link, sky) ||
-          (origin?.sky && changedSky(origin.link, origin.sky)) ||
+          (origin?.sky && (origin.hasDrafts || changedSky(origin.link, origin.sky))) ||
           drafts('observation').length > 0 ||
           checkpoint?.unprotected())
       ask(
@@ -2424,13 +2424,14 @@ export function useObserver(
     const previous = priorObservation.value ? null : underlyingSky()
     const settings = initialObservation(id)
     scenery.navigate(settings.landscapeId, () => {
+      const hasDrafts = !priorObservation.value && drafts('observation').length > 0
       if (!priorObservation.value)
         parkedNavigation = {
           ...nav.save(),
-          ...(reconstructed && { restoreDrafts: drafts.backup() }),
+          ...((reconstructed || hasDrafts) && { restoreDrafts: drafts.backup() }),
         }
       priorObservation.value = saved
-      links.visit(previous)
+      links.visit(previous, hasDrafts)
       onStart?.()
       startExample(id, settings)
     })
@@ -2687,7 +2688,8 @@ export function useObserver(
     resolveConfirmation,
     protectExample,
     experimentNeedsConfirmation,
-    hasObservationDrafts: () => drafts('observation').length > 0,
+    hasObservationDrafts: (applying = false) =>
+      drafts('observation').some((d) => !applying || d.editor !== 'setup'),
     userNavigation,
     navigating,
     numerical,

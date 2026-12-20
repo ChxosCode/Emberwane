@@ -5,6 +5,7 @@ import type {
   LocalScenario,
   OwnedCheckpoint,
   Result,
+  UnavailableReview,
   WorkingSnapshot,
   WorkspaceSession,
   WorkspaceSummary,
@@ -21,11 +22,18 @@ import type { WorkspaceCapture } from './workspaceCapture'
 type Links = ReturnType<typeof useScenarioLinks>
 type Open = () => Promise<Result<Library>>
 type Issue = Failure['reason'] | 'not-ready' | 'transition' | 'demo'
+type Scope = 'library' | 'workspace' | 'capture'
+type Decision =
+  | { action: 'discard' | 'replace'; review: WorkspaceSummary }
+  | { action: 'unavailable'; review: UnavailableReview }
+
 export interface CheckpointStatus {
   readonly phase: 'idle' | 'pending' | 'saving' | 'saved' | 'failed' | 'conflict'
   readonly modifiedAt: number | null
   readonly issue: Issue | null
   readonly blocked: boolean
+  readonly scope?: Scope
+  readonly unsaved?: boolean
 }
 interface Visit {
   link: SkyLink
@@ -34,6 +42,8 @@ interface Visit {
   substantive: boolean
   unsavedEdit: boolean
   orphaned: boolean
+  awaitingEdit: boolean
+  scope: Scope
   blocked: boolean
   locked: boolean
   changedWhileLocked: boolean
@@ -45,7 +55,13 @@ interface Visit {
 
 function statusFor(work: Visit | undefined): CheckpointStatus {
   const { modifiedAt = null, issue = null, blocked = false } = work ?? {}
-  const state = { modifiedAt, issue, blocked }
+  const state = {
+    modifiedAt,
+    issue,
+    blocked,
+    ...(issue && work && { scope: work.scope }),
+    ...(work?.awaitingEdit && work.unsavedEdit && { unsaved: true }),
+  }
   if (issue === 'conflict') return { ...state, phase: 'conflict' }
   if (!blocked && work && work.activity !== 'settled') return { ...state, phase: work.activity }
   if (issue === 'not-ready' || issue === 'transition') return { ...state, phase: 'pending' }
@@ -100,13 +116,14 @@ export function createAutomaticCheckpoints(
   const visits = shallowReactive(new Map<SkyLink, Visit>())
   const status = computed(() => statusFor(visits.get(links.current.value)))
   const issue = computed(() => status.value.issue)
-  const suspended = new Set<string | null>()
+  const suspended = new Map<string | null, Visit[]>()
   let connection: Promise<Result<Library>> | undefined
   let disposed = false
 
-  function report(link: SkyLink, work: Visit, reason: Issue | null, storage = true) {
+  function report(link: SkyLink, work: Visit, reason: Issue | null, scope: Scope = 'workspace') {
     if (visits.get(link) !== work) return
-    work.blocked = storage && storageBlocks(reason)
+    work.blocked = scope !== 'capture' && storageBlocks(reason)
+    work.scope = scope
     work.issue = reason
   }
 
@@ -139,8 +156,11 @@ export function createAutomaticCheckpoints(
           return result
         },
         onFailure(error) {
-          if (!work.blocked)
-            report(link, work, error instanceof Error ? 'interrupted' : error.reason, false)
+          if (work.blocked) return
+          // read() converts capture errors to typed failures. An exception
+          // here interrupted the storage operation.
+          if (error instanceof Error) report(link, work, 'interrupted', 'library')
+          else report(link, work, error.reason, 'capture')
         },
         async write(snapshot, signal) {
           if (signal.aborted || work.blocked || suspended.has(link.record?.id ?? null)) return false
@@ -168,7 +188,7 @@ export function createAutomaticCheckpoints(
           }
           if (!result.ok) {
             if (connection === pending) connection = undefined
-            report(link, work, result.reason)
+            report(link, work, result.reason, 'library')
             return false
           }
           const db = result.value
@@ -189,7 +209,12 @@ export function createAutomaticCheckpoints(
               db.close()
               connection = undefined
             }
-            report(link, work, response.reason)
+            report(
+              link,
+              work,
+              response.reason,
+              storageBlocks(response.reason) ? 'workspace' : 'library',
+            )
             return false
           }
           if (signal.aborted || session !== link.session || owner !== (link.record?.id ?? null)) {
@@ -205,6 +230,8 @@ export function createAutomaticCheckpoints(
       substantive: !!saved,
       unsavedEdit: false,
       orphaned: false,
+      awaitingEdit: false,
+      scope: 'workspace',
       ...(saved && { latest: Promise.resolve({ ok: true as const, snapshot: saved }) }),
       blocked: false,
       locked: false,
@@ -222,14 +249,18 @@ export function createAutomaticCheckpoints(
     if (disposed) return
     const link = links.current.value
     let work = visits.get(link)
-    if (suspended.has(link.record?.id ?? null)) {
-      if (work && kind !== 'progress') work.changedWhileLocked = true
-      return
-    }
+    if (kind === 'progress' && (work?.awaitingEdit || (!work && !link.session))) return
     if (!work) {
-      if (kind === 'progress' && !link.session) return
       work = schedule(link)
+      // A previously passive visit may receive its first edit while a
+      // decision on the same slot is still committing.
+      const writers = suspended.get(link.record?.id ?? null)
+      if (writers) {
+        work.locked = true
+        writers.push(work)
+      }
     }
+    work.awaitingEdit = false
     if (kind === 'edit') work.substantive = true
     if (kind !== 'progress') work.unsavedEdit = true
     if (work.locked) work.changedWhileLocked = true
@@ -240,6 +271,7 @@ export function createAutomaticCheckpoints(
   function flush(link = links.current.value) {
     const work = visits.get(link)
     if (!work || disposed) return Promise.resolve(true)
+    if (work.awaitingEdit) return Promise.resolve(false)
     if (
       work.locked ||
       suspended.has(link.record?.id ?? null) ||
@@ -253,11 +285,13 @@ export function createAutomaticCheckpoints(
   function retry() {
     const work = visits.get(links.current.value)
     if (!work || disposed || work.blocked || work.locked) return Promise.resolve(false)
+    if (work.activity === 'saving') return work.scheduler.drain()
     return flush()
   }
 
   function owns(summary: WorkspaceSession) {
-    return matches(links.current.value.session, summary)
+    const link = links.current.value
+    return !visits.get(link)?.blocked && matches(link.session, summary)
   }
 
   // Ordinary Apply can itself be a draft awaiting the quiet deadline. A
@@ -268,7 +302,9 @@ export function createAutomaticCheckpoints(
     // A temporarily unmounted inspector reports 'transition' until the
     // destination is ready. This is still pending, not a failed save.
     return (
-      work.blocked || (work.unsavedEdit && (includePending || statusFor(work).phase === 'failed'))
+      work.blocked ||
+      (work.unsavedEdit &&
+        (includePending || work.awaitingEdit || statusFor(work).phase === 'failed'))
     )
   }
 
@@ -296,6 +332,7 @@ export function createAutomaticCheckpoints(
     summary: WorkspaceSession | undefined,
     before: WorkspaceSession | null,
     problem?: Failure['reason'],
+    verified = false,
   ) {
     const link = links.current.value
     const work = visits.get(link)
@@ -303,14 +340,24 @@ export function createAutomaticCheckpoints(
       before !== link.session ||
       !work ||
       work.orphaned ||
+      (work.scope === 'library' && work.blocked) ||
       (!before && !work.blocked) ||
       work.locked ||
       work.activity === 'saving' ||
-      (summary && (summary.owner !== (link.record?.id ?? null) || matches(before, summary)))
+      (summary && summary.owner !== (link.record?.id ?? null))
     )
       return
+    if (summary && !problem) {
+      // A lightweight listing can miss an invalid crossing. It cannot
+      // overturn a failed full read or authorize replay of that checkpoint.
+      const unavailable =
+        work.blocked && (work.issue === 'invalid' || work.issue === 'incompatible')
+      if (unavailable ? !verified : matches(before, summary)) return
+      // Even if a repaired record reused the same identity, its contents
+      // were previously unreadable. Require a fresh explicit decision.
+    }
     work.scheduler.cancelPending()
-    report(link, work, summary ? 'conflict' : (problem ?? 'missing'))
+    report(link, work, problem ?? (summary ? 'conflict' : 'missing'))
   }
 
   // Called after the observer verifies the new workspace. A failed or
@@ -334,41 +381,42 @@ export function createAutomaticCheckpoints(
   // A pending write may have committed between the review and confirmation.
   // Drain those transactions and let storage compare the reviewed identities
   // again. Pause all other writers to this slot until the decision settles.
-  async function mutate(
-    db: Library,
-    summary: WorkspaceSummary,
-    replace: boolean,
-  ): Promise<Result<void>> {
+  async function mutate(db: Library, decision: Decision): Promise<Result<void>> {
     const link = links.current.value
     const active = visits.get(link)
-    const { owner } = summary
+    const { owner } = decision.review
     const writers = Array.from(visits.values()).filter(
       (w) => !w.orphaned && (w.link.record?.id ?? null) === owner,
     )
     if (disposed || suspended.has(owner) || writers.some((w) => w.locked)) return interrupted()
     if (
-      replace &&
-      (!active || active.orphaned || (link.record?.id ?? null) !== owner || owns(summary))
+      decision.action === 'replace' &&
+      (!active || active.orphaned || (link.record?.id ?? null) !== owner || owns(decision.review))
     )
       return interrupted('Review the competing work before replacing it.')
 
-    suspended.add(owner)
+    suspended.set(owner, writers)
     for (const work of writers) {
       work.locked = true
       work.changedWhileLocked = false
       work.scheduler.cancelPending()
     }
     try {
-      const fresh = replace && active ? read(link, active) : undefined
+      const fresh = decision.action === 'replace' && active ? read(link, active) : undefined
       await Promise.all(writers.map((w) => w.scheduler.drain()))
       const result = await fresh
       if (disposed || links.current.value !== link) return interrupted()
       if (result && !result.ok) return interrupted(result.message)
-      if (replace && (active !== visits.get(link) || (link.record?.id ?? null) !== owner))
-        return interrupted()
-      const change = result
-        ? await db.replaceWork(summary, result.snapshot)
-        : await db.discardWork(summary)
+      let change: Result<void | OwnedCheckpoint>
+      if (decision.action === 'replace') {
+        if (!result || active !== visits.get(link) || (link.record?.id ?? null) !== owner)
+          return interrupted()
+        change = await db.replaceWork(decision.review, result.snapshot)
+      } else if (decision.action === 'unavailable') {
+        change = await db.discardUnavailable(decision.review)
+      } else {
+        change = await db.discardWork(decision.review)
+      }
       if (!change.ok) return change
 
       for (const work of writers) {
@@ -378,6 +426,16 @@ export function createAutomaticCheckpoints(
         visits.delete(target)
         if (target.session) db.releaseCheckpoint(target.session)
         target.session = null
+        // Removing unreadable storage does not discard a competing edit
+        // in this tab. Keep it guardable and explicitly savable, even when
+        // it belongs to an observation parked behind a guide.
+        if (decision.action === 'unavailable' && (work.unsavedEdit || work.substantive)) {
+          const retained = schedule(target)
+          retained.awaitingEdit = true
+          retained.unsavedEdit = work.unsavedEdit
+          retained.substantive = work.substantive
+          if (work.latest) retained.latest = work.latest
+        }
       }
       // After a discard, progress and visibility signals alone cannot
       // acquire a new slot. A fresh edit can start a new workspace.
@@ -415,7 +473,7 @@ export function createAutomaticCheckpoints(
     if (!work) return
     // A conflicting visit can still be explicitly saved as a separate copy.
     // Capture before parking it, even when further writes would be refused.
-    if (work.blocked) {
+    if (work.blocked || work.awaitingEdit) {
       work.latest = read(link, work)
       return
     }
@@ -550,8 +608,10 @@ export function createAutomaticCheckpoints(
     unprotected,
     review,
     adopt,
-    discard: (db: Library, summary: WorkspaceSummary) => mutate(db, summary, false),
-    replace: (db: Library, summary: WorkspaceSummary) => mutate(db, summary, true),
+    discard: (db: Library, review: WorkspaceSummary) => mutate(db, { action: 'discard', review }),
+    discardUnavailable: (db: Library, review: UnavailableReview) =>
+      mutate(db, { action: 'unavailable', review }),
+    replace: (db: Library, review: WorkspaceSummary) => mutate(db, { action: 'replace', review }),
     depart,
     selected,
     status,

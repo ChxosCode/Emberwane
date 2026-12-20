@@ -7,12 +7,13 @@ export { downloadBlob } from '../observer/download'
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { ArrowLeft, Check, Ellipsis, FileUp, FolderOpen, Save } from '@lucide/vue'
+import { ArrowLeft, Check, Ellipsis, FileUp, FolderOpen, Save, TriangleAlert } from '@lucide/vue'
 import { landscapes } from '../landscapes/registry'
 import { revealEditor, trackEditorFocus } from '../observer/keyboardViewport'
 import type { LibraryEdit, ScenarioLibraryController } from '../observer/libraryTypes'
 import { setupDate } from '../observer/setupDraft'
 import type { LibrarySummary, WorkspaceSummary } from '../persistence'
+import { unavailableMessage } from '../observer/workspaceFeedback'
 import { resolveTime } from '../scenarios'
 import { useShower } from '../observer/shower'
 import { autosavedAt, resumeLabel, showerName, skyName, workspaceLabel } from './workspaceLabels'
@@ -32,6 +33,8 @@ const titles = {
   delete: 'Delete scenario?',
   guard: 'Unsaved sky',
   resumeWork: 'Resume work',
+  unavailableWork: 'Unavailable autosave',
+  discardUnavailable: 'Discard unavailable autosave?',
   discardWork: 'Discard work?',
   conflictWork: 'Unfinished work',
   replaceWork: 'Replace previous work?',
@@ -60,26 +63,34 @@ interface LibraryRow {
   name: string
   sky: LibrarySummary | null
   work: WorkspaceSummary | null
+  problem: ScenarioLibraryController['workspaceProblems'][number] | undefined
 }
 // Keep the saved order independent of writes to a private workspace.
 const rows = computed(() => {
   const work = new Map(library.workspaces.map((item) => [item.owner, item]))
+  const unavailable = new Map(library.workspaceProblems.map((problem) => [problem.owner, problem]))
   const result: LibraryRow[] = library.items.map((sky) => ({
     key: 'sky-' + sky.id,
     name: sky.name,
     sky,
     work: work.get(sky.id) ?? null,
+    problem: unavailable.get(sky.id),
   }))
   const unnamed = work.get(null)
-  if (unnamed) result.unshift({ key: 'unnamed', name: skyName(unnamed), sky: null, work: unnamed })
+  const problem = unavailable.get(null)
+  if (unnamed || problem)
+    result.unshift({
+      key: 'unnamed',
+      name: 'Unnamed sky',
+      sky: null,
+      work: unnamed ?? null,
+      problem,
+    })
   return result
 })
 const problems = computed(() => {
-  const names = new Map(library.items.map((item) => [item.id, item.name]))
-  return library.workspaceProblems.map(({ owner, message }) => ({
-    name: owner === null ? 'Unnamed sky' : (names.get(owner) ?? 'Unknown sky'),
-    detail: message,
-  }))
+  const parents = new Set(library.items.map((item) => item.id))
+  return library.workspaceProblems.filter(({ owner }) => owner !== null && !parents.has(owner))
 })
 function resumeHint(work: WorkspaceSummary) {
   const note = work.diverged ? 'Uses a different sky configuration. ' : ''
@@ -134,22 +145,24 @@ function submit() {
 
 // Lists are re-sorted on save. Use the local ID for focus restoration even
 // if another sky has the same name. After deletion, prefer the adjacent row.
-type RowAction = 'more' | 'open' | 'resume'
+type RowAction = 'more' | 'open' | 'resume' | 'review'
 let origin: { id: string; action: RowAction; index: number; offset: number; outer: number } | null =
   null
 function choose(
   item: LibraryRow,
-  action: LibraryEdit | 'open' | 'resume' | 'discardWork' | 'exportFile',
+  action: LibraryEdit | 'open' | 'resume' | 'discardWork' | 'exportFile' | 'review',
 ) {
   expanded.value = null
   origin = {
     id: item.key,
-    action: action === 'open' || action === 'resume' ? action : 'more',
+    action: action === 'open' || action === 'resume' || action === 'review' ? action : 'more',
     index: rows.value.indexOf(item),
     offset: list.value?.scrollTop ?? 0,
     outer: root.value?.scrollTop ?? 0,
   }
-  if (action === 'resume') {
+  if (action === 'review') {
+    if (item.problem?.reviewable) library.reviewUnavailable(item.problem.owner)
+  } else if (action === 'resume') {
     if (item.work) library.resume(item.work)
   } else if (action === 'discardWork') {
     if (item.work) library.reviewDiscard(item.work)
@@ -176,12 +189,12 @@ function escape(event: KeyboardEvent) {
   rowButton(expanded.value, 'more')?.focus()
   expanded.value = null
 }
-function retryWork() {
-  library.retryWork()
-  void nextTick(() => {
-    if (root.value?.closest('dialog[open]') && document.activeElement === document.body)
-      cancel.value?.focus()
-  })
+async function retryWork() {
+  if (!library.checkpointAction.startsWith('Retry')) return library.checkWork()
+  await library.retryWork()
+  await nextTick()
+  if (root.value?.closest('dialog[open]') && document.activeElement === document.body)
+    cancel.value?.focus()
 }
 async function focusPage() {
   await nextTick()
@@ -197,8 +210,14 @@ async function focusPage() {
     if (list.value) list.value.scrollTop = fileOrigin.offset
     fileOrigin = null
     importButton.value?.focus()
-  } else if (library.error) root.value.querySelector<HTMLButtonElement>('.problem button')?.focus()
-  else if (library.busy) return
+  } else if (library.error) {
+    const target =
+      root.value.querySelector<HTMLButtonElement>('.problem button:enabled') ??
+      cancel.value ??
+      back.value ??
+      root.value.querySelector<HTMLButtonElement>('.heading button:enabled')
+    target?.focus()
+  } else if (library.busy) return
   else if (filePage.value) {
     const input = root.value.querySelector<HTMLInputElement>('#file-title')
     if (input) {
@@ -212,6 +231,7 @@ async function focusPage() {
       const fallback = rows.value[Math.min(origin.index, rows.value.length - 1)]
       const focus =
         rowButton(origin.id, origin.action) ??
+        rowButton(origin.id, 'review') ??
         rowButton(origin.id, 'more') ??
         (fallback && rowButton(fallback.key, 'more'))
       origin = null
@@ -309,7 +329,9 @@ watch(
             <button @click="library.conflictCopy()">Save a copy</button>
             <button v-if="library.canReload" @click="library.reload()">Reload</button>
           </template>
-          <button v-else :disabled="library.busy" @click="library.retry()">Retry</button>
+          <button v-else-if="library.retryLabel" :disabled="library.busy" @click="library.retry()">
+            {{ library.retryLabel }}
+          </button>
           <button v-if="library.page === 'resumeWork'" @click="library.back()">Back</button>
         </div>
       </div>
@@ -330,7 +352,7 @@ watch(
             <FileUp :size="16" aria-hidden="true" /> Open scenario file
           </button>
           <button
-            v-if="!library.demo && !library.conflict"
+            v-if="!library.demo && !library.conflict && library.canSave"
             :disabled="library.busy"
             @click="library.begin(library.active ? 'copy' : 'create')"
           >
@@ -342,7 +364,7 @@ watch(
           <p v-if="library.demo">Start an astronomical observation to open or save a sky.</p>
           <p v-if="library.busy" role="status">Loading scenarios…</p>
           <p v-else-if="library.workBusy" role="status">Checking autosaves…</p>
-          <div v-else-if="library.workError" class="problem">
+          <div v-else-if="library.workError && !library.error" class="problem">
             <p role="alert">{{ library.workError }}</p>
             <button @click="library.begin('list')">Retry autosaves</button>
           </div>
@@ -383,7 +405,14 @@ watch(
                 </p>
                 <p>Sky · {{ stamp(item.work.utcMs) }}</p>
               </template>
-              <div v-if="item.work" class="autosave">
+              <div v-if="item.problem" class="autosave blocked-autosave">
+                <strong
+                  ><TriangleAlert :size="15" aria-hidden="true" /> Autosave unavailable</strong
+                >
+                <p>{{ item.problem.message }}</p>
+                <p v-if="item.sky">You can still open or export the saved sky.</p>
+              </div>
+              <div v-else-if="item.work" class="autosave">
                 <span>
                   {{ workspaceLabel[item.work.kind] }}
                   <template v-if="library.isCurrent(item.work)"> · Current work</template>
@@ -410,6 +439,16 @@ watch(
                 {{ item.sky.id === library.active?.id ? 'Reopen' : 'Open' }}
               </button>
               <button
+                v-if="item.problem?.reviewable"
+                class="review-button"
+                :data-review="item.key"
+                :aria-description="'Review the unavailable autosave for ' + item.name"
+                :disabled="library.busy || library.workBusy"
+                @click="choose(item, 'review')"
+              >
+                Review work
+              </button>
+              <button
                 v-if="item.work && !library.isCurrent(item.work) && !library.isParked(item.work)"
                 class="resume"
                 :data-resume="item.key"
@@ -422,6 +461,7 @@ watch(
               </button>
             </div>
             <button
+              v-if="item.sky || item.work"
               class="ui-icon"
               :data-more="item.key"
               :aria-label="'More actions for ' + item.name"
@@ -451,7 +491,7 @@ watch(
                 Discard work
               </button>
               <button
-                v-if="item.sky"
+                v-if="item.sky && !item.problem && !library.workError"
                 class="ui-danger"
                 :aria-description="
                   item.work ? 'Delete this saved sky and its autosave.' : 'Delete this saved sky.'
@@ -463,13 +503,84 @@ watch(
             </div>
           </div>
           <p v-for="(problem, i) in problems" :key="'work-' + i" class="unavailable">
-            Autosave unavailable for {{ problem.name }}. {{ problem.detail }}
+            Autosave unavailable. {{ problem.message }}
           </p>
           <p v-for="(problem, i) in library.problems" :key="i" class="unavailable">
             Unavailable scenario · {{ problem.message }}
           </p>
         </div>
       </template>
+      <div
+        v-else-if="library.page === 'unavailableWork' || library.page === 'discardUnavailable'"
+        class="editor recovery-review"
+      >
+        <p v-if="library.busy" role="status">
+          {{
+            library.page === 'discardUnavailable'
+              ? 'Discarding the reviewed autosave…'
+              : 'Checking the autosave…'
+          }}
+        </p>
+        <template v-else>
+          <div v-if="library.unavailable" id="autosave-review-details">
+            <div class="preview">
+              <span>Private autosave</span>
+              <strong>{{ library.unavailable.name ?? 'Unnamed sky' }}</strong>
+              <p v-if="library.unavailable.modifiedAt !== null">
+                {{ autosavedAt({ modifiedAt: library.unavailable.modifiedAt }) }}
+              </p>
+            </div>
+            <p v-if="library.page === 'unavailableWork'">
+              {{ unavailableMessage(library.unavailable.reason) }}
+            </p>
+            <p v-else class="difference">
+              This permanently removes only this autosave, including any experiments, studies and
+              drafts it contains. This cannot be undone.
+            </p>
+            <p v-if="library.unavailable.owner !== null">
+              The saved sky stays available. Exporting it cannot back up this private work.
+            </p>
+            <p v-else>The current sky and all named scenarios stay unchanged.</p>
+            <p v-if="library.canPreserveLive">
+              Your current edits are only in this tab. Save a separate copy to keep them.
+            </p>
+            <p v-if="library.page === 'discardUnavailable'">
+              After removal, the next edit can start a new autosave.
+            </p>
+          </div>
+          <div class="buttons">
+            <button
+              ref="cancel"
+              class="ui-primary"
+              :aria-describedby="library.unavailable ? 'autosave-review-details' : undefined"
+              @click="library.keepWork()"
+            >
+              Keep work
+            </button>
+            <template v-if="library.unavailable">
+              <template v-if="library.page === 'unavailableWork'">
+                <button
+                  v-if="library.canPreserveLive"
+                  @click="library.begin(library.active ? 'copy' : 'create')"
+                >
+                  Save a copy
+                </button>
+                <button class="ui-danger" @click="library.confirmUnavailable()">
+                  Discard unavailable autosave
+                </button>
+              </template>
+              <button
+                v-else
+                class="ui-danger"
+                aria-describedby="autosave-review-details"
+                @click="library.discardUnavailable()"
+              >
+                Discard autosave
+              </button>
+            </template>
+          </div>
+        </template>
+      </div>
       <div
         v-else-if="
           library.page === 'discardWork' ||
@@ -520,6 +631,7 @@ watch(
           </p>
           <div class="buttons choices">
             <button
+              v-if="library.canSave"
               class="ui-primary"
               :disabled="library.busy"
               @click="library.begin(library.active ? 'copy' : 'create')"
@@ -598,12 +710,20 @@ watch(
       </div>
       <div v-else-if="library.page === 'guard'" class="editor">
         <p>{{ library.warning }}</p>
+        <p v-if="!library.canSave" class="difference">
+          {{ library.checkpointIssue || library.storageError }} Cancel to keep this sky open.
+        </p>
         <div class="buttons decision">
           <button ref="cancel" @click="library.back()">Cancel</button>
           <button class="ui-danger" :disabled="library.busy" @click="library.discard()">
             Discard and continue
           </button>
-          <button class="ui-primary" :disabled="library.busy" @click="library.saveInstead()">
+          <button
+            v-if="library.canSave"
+            class="ui-primary"
+            :disabled="library.busy"
+            @click="library.saveInstead()"
+          >
             Save and continue
           </button>
         </div>
@@ -672,27 +792,22 @@ watch(
         </template>
         <div
           v-if="
-            saving && library.inspecting && (library.checkpointStatus || library.checkpointIssue)
+            saving &&
+            !library.error &&
+            library.inspecting &&
+            (library.checkpointStatus || library.checkpointIssue)
           "
           class="work-state"
         >
           <template v-if="library.checkpointIssue">
             <p role="alert">{{ library.checkpointIssue }}</p>
             <button
-              v-if="library.canResolve"
-              :disabled="library.busy"
-              @click="library.reviewConflict()"
-              type="button"
-            >
-              Resolve conflict
-            </button>
-            <button
-              v-else-if="library.checkpointRetryable"
+              v-if="library.checkpointAction && library.checkpointAction !== 'Save a copy'"
               :disabled="library.busy"
               @click="retryWork"
               type="button"
             >
-              Retry autosave
+              {{ library.canResolve ? 'Resolve conflict' : library.checkpointAction }}
             </button>
           </template>
           <p v-else>{{ library.checkpointStatus }}</p>
@@ -705,6 +820,7 @@ watch(
           <button
             v-if="
               library.page === 'update' &&
+              library.canSave &&
               (library.inspecting || library.diverged) &&
               !library.conflict
             "
@@ -849,8 +965,39 @@ button.ui-icon {
   color: var(--mint);
   font-size: var(--size-note);
 }
-.difference {
+.difference,
+.blocked-autosave,
+.review-button {
   color: var(--action-hover);
+}
+.blocked-autosave {
+  border-inline-start-color: var(--action);
+}
+.blocked-autosave strong {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--size-body);
+}
+.blocked-autosave p:last-child {
+  color: var(--text);
+}
+.recovery-review p {
+  margin: 0;
+}
+.recovery-review p + p {
+  margin-block-start: var(--space-2);
+}
+.recovery-review .buttons {
+  justify-content: start;
+}
+.recovery-review .ui-danger {
+  margin-inline-start: auto;
+}
+@media (max-width: 520px) {
+  .recovery-review .buttons button {
+    width: 100%;
+  }
 }
 .name {
   gap: var(--space-1) var(--space-2);
@@ -1024,6 +1171,19 @@ strong {
 /* Leave a short input and the actions together when the keyboard pans the
    viewport. Longer explanations can scroll above the action row. */
 @media (max-height: 450px) {
+  .library-view:has(.recovery-review) {
+    scroll-padding-block-end: 0;
+  }
+  .recovery-review .preview {
+    margin-bottom: var(--space-2);
+    padding-block: var(--space-2);
+  }
+  .recovery-review p + p {
+    margin-block-start: var(--space-1);
+  }
+  .recovery-review .buttons {
+    margin-top: var(--space-2);
+  }
   .library-view {
     scroll-padding-block-end: calc(var(--target) + var(--space-4));
   }

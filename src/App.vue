@@ -8,7 +8,7 @@ import SkyInterruption from './components/SkyInterruption.vue'
 import { useWorkspaceModules } from './observer/useWorkspaceModules'
 import { useAutomaticCheckpoints } from './observer/useAutomaticCheckpoints'
 import { useScenarioLibrary } from './observer/useScenarioLibrary'
-import { sameSettings, useFeedback } from './observer/workProtection'
+import { useFeedback } from './observer/workProtection'
 import LandscapeTransition from './components/LandscapeTransition.vue'
 import { landscapes } from './landscapes/registry'
 import ConfirmChange from './components/ConfirmChange.vue'
@@ -597,10 +597,31 @@ function closeExplore() {
   holdExplore(false)
 }
 function checkWork() {
-  if (library.canResolve) library.reviewConflict()
-  else if (library.checkpointRetryable) library.retryWork()
-  else library.begin(library.active ? 'copy' : 'create')
+  library.checkWork()
 }
+// A successful retry or discard removes its launcher. Don't send keyboard
+// users to the document body or steal focus from a new editor or dialog.
+watch(
+  [() => library.host, () => library.checkpointAction],
+  async ([host, action], [prior, oldAction]) => {
+    if (
+      host ||
+      !(
+        prior === 'standalone' ||
+        (oldAction && !action && document.activeElement?.closest('.sky-status, #more-display'))
+      )
+    )
+      return
+    await nextTick()
+    if (document.activeElement !== document.body || hidden.value) return
+    const moreSave = document.querySelector<HTMLButtonElement>('dialog[open] .save-sky')
+    if (moreSave) moreSave.focus()
+    else if (!document.querySelector('dialog[open]'))
+      focusHeader(
+        inspection.inspecting ? (compact.value ? 'More' : 'Save underlying sky') : 'Explore',
+      )
+  },
+)
 function hideControls() {
   cancelSearch()
   // An open native popover lives in the top layer. Close it before making
@@ -658,14 +679,7 @@ function configure(setup: ObservationSetup) {
       skyExpanded.value = entriesExpanded.value = !compact.value
       settings.value?.dismiss()
     })
-  if (
-    !library.active &&
-    !library.importedTitle &&
-    !example.value &&
-    sameSettings(setup, observationSetup())
-  )
-    apply()
-  else protectSky(apply)
+  protectSky(apply, false, true)
 }
 function inspectSighting(entry: Entry, ms: number) {
   returnLocal = !allSky.value
@@ -1231,14 +1245,8 @@ onBeforeUnmount(() => {
               <span v-if="library.checkpointStatus || library.checkpointIssue" class="work-note">{{
                 library.checkpointIssue || library.checkpointStatus
               }}</span>
-              <button type="button" v-if="library.checkpointIssue" @click="checkWork">
-                {{
-                  library.canResolve
-                    ? 'Resolve conflict'
-                    : library.checkpointRetryable
-                      ? 'Retry autosave'
-                      : 'Save a copy'
-                }}
+              <button type="button" v-if="library.checkpointAction" @click="checkWork">
+                {{ library.canResolve ? 'Resolve conflict' : library.checkpointAction }}
               </button>
             </template>
             <button
@@ -1536,13 +1544,7 @@ onBeforeUnmount(() => {
       :hidden="hidden"
       :message="saveMessage || message || galaxyNotice"
       :work-issue="library.checkpointIssue"
-      :work-action="
-        library.canResolve
-          ? 'Review work'
-          : library.checkpointRetryable
-            ? 'Retry autosave'
-            : 'Save a copy'
-      "
+      :work-action="library.checkpointAction"
       @work="checkWork"
       :inspecting="inspection.inspecting"
       :show-waiting="!inspection.trainMode || playing"

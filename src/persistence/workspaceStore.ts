@@ -15,11 +15,13 @@ import {
   type OwnedCheckpoint,
   type ResumedWorkspace,
   type Result,
+  type UnavailableReview,
   type WorkspaceSummary,
   type WorkspaceSession,
   type WorkingSnapshot,
 } from './contracts'
 import { requestValue, transaction, token, type Store } from './database'
+import { describeUnavailable, sameStoredData } from './unavailable'
 import { listWorkspaces } from './workspaceListing'
 import { field, identifier, nullable, read, record } from './workspaceReader'
 
@@ -96,6 +98,22 @@ function releaseCheckpoint(session: WorkspaceSession) {
 }
 
 export function workspaceStore(db: IDBDatabase, insert: Insert) {
+  // The ticket carries only the display summary. Keep the detached IndexedDB
+  // values private and local to this connection until the review is released.
+  const tickets = new WeakMap<UnavailableReview, { work: unknown; parent: unknown }>()
+
+  async function inspectUnavailable(tx: IDBTransaction, owner: Owner) {
+    const { store, key } = slot(tx, owner)
+    const cursor = await requestValue(store.openCursor(key))
+    if (!cursor) return failure('missing', 'The autosave no longer exists.')
+    const parent =
+      owner === null ? null : await requestValue(tx.objectStore('scenarios').get(owner))
+    const work: unknown = cursor.value
+    const review = describeUnavailable(owner, work, parent)
+    if (!review.ok) return review
+    return success({ work, parent, review: review.value })
+  }
+
   function owned(checkpoint: Checkpoint): OwnedCheckpoint {
     const { owner, workspaceId, revision } = checkpoint
     const session = Object.freeze({ owner, workspaceId, revision })
@@ -239,6 +257,39 @@ export function workspaceStore(db: IDBDatabase, insert: Insert) {
   return {
     releaseCheckpoint,
     listWorkspaces: () => listWorkspaces(db),
+    async reviewUnavailable(owner: Owner): Promise<Result<UnavailableReview>> {
+      if (owner !== null && (typeof owner !== 'string' || !owner.trim()))
+        return failure('invalid', 'This autosave cannot be safely identified.')
+      const result = await transaction(db, stores(owner), 'readonly', (tx) =>
+        inspectUnavailable(tx, owner),
+      )
+      if (!result.ok) return result
+      const { review, work, parent } = result.value
+      tickets.set(review, { work, parent })
+      return success(review)
+    },
+    async discardUnavailable(review: UnavailableReview): Promise<Result<void>> {
+      const previous = tickets.get(review)
+      const stale = failure('conflict', 'This work changed. Review the latest version.')
+      if (!previous) return stale
+      // Consume before the first await. Even an aborted transaction requires
+      // another deliberate review. A clone cannot stand in for this object.
+      tickets.delete(review)
+      const { owner } = review
+      return transaction<void>(db, stores(owner), 'readwrite', async (tx) => {
+        const current = await inspectUnavailable(tx, owner)
+        if (
+          !current.ok ||
+          current.value.review.reason !== review.reason ||
+          !sameStoredData(previous.work, current.value.work) ||
+          !sameStoredData(previous.parent, current.value.parent)
+        )
+          return stale
+        const { store, key } = slot(tx, owner)
+        store.delete(key)
+        return success(undefined)
+      })
+    },
     resumeWork(summary: WorkspaceSummary) {
       return withReview<ResumedWorkspace>(summary, 'readonly', (_, work, record) => ({
         ...owned(work),

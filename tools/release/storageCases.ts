@@ -22,6 +22,10 @@ export const storageCases = {
   failures: 'report unavailable storage and quota failures without data loss',
   corrupt: 'isolate corrupt and incompatible records',
   study: 'keep the saved observation usable when a private dependency changes',
+  recover: 'review and discard just the unavailable autosave after a failed crossing check',
+  recoverUnnamed: 'free an unnamed slot without a revision and reject an interrupted discard',
+  changedReview: 'refuse a stale discard when another tab edits, repairs or renames the work',
+  unsafeReview: 'protect misfiled work and work with missing or unreadable parents',
   upgrade: 'handle blocked upgrades and retire older connections',
 } as const
 

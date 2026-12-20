@@ -57,6 +57,8 @@ The study uses the selected flight’s physical flash. A visible persistent trai
 
 ## Protect your work
 
+If autosave stops, keep this tab open. Retry when storage is available or use **Review work**. **Keep work** preserves an unavailable autosave. If a separate copy is available, use it to preserve your current edits. Exporting the underlying sky excludes this observer comparison.
+
 **Back to flight** or **O** keeps the study. Reopen it from After flight to resume paused. If you change mass or breakup, Emberwane recalculates the study and keeps the same offset from the new flight end where possible.
 
 **Reset** in the observer panel affects the selected slot. **To B** or **To A** copies the current observer into the other slot. Both share one target. **Reset study** restores both observers, the target and the initial timeline.

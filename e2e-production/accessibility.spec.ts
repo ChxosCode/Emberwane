@@ -1,4 +1,6 @@
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
+import { makeUnavailable } from '../e2e/fixtures/unavailableWork'
+import { rows } from '../e2e/fixtures/workspaceRows'
 import { scanAccessibility } from '../tools/release/accessibility'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -322,4 +324,48 @@ test('autosave, Resume and deliberate discard remain accessible in the packaged 
   await button(page, 'Explore').click()
   await expect(resume).toHaveCount(0)
   await expect(page.getByRole('dialog')).toContainText(/Autosaved /)
+})
+
+test('unavailable autosave recovery keeps a keyboard-safe default and returns to a usable control', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await button(page, 'Pause').click()
+  await page.keyboard.press('t')
+  await expect.poll(async () => (await rows(page)).unnamed.length, { timeout: 10000 }).toBe(1)
+  await makeUnavailable(page)
+  await page.reload()
+  await button(page, 'Pause').click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button(page, 'Explore').press('Enter')
+  await button(page, 'My scenarios').press('Enter')
+  const row = group(page, 'Unnamed sky')
+  const review = row.getByRole('button', { name: 'Review work' })
+  await expect(review).toBeEnabled()
+  await expect(row).toContainText('Autosave unavailable')
+  await verifySurface(page, 'Unavailable unnamed work')
+  await review.press('Enter')
+  const keep = button(page, 'Keep work')
+  await expect(keep).toBeFocused()
+  await verifySurface(page, 'Review unavailable autosave')
+  await page.keyboard.press('Enter')
+  await expect(review).toBeFocused()
+  await review.press('Enter')
+  await button(page, 'Discard unavailable autosave').press('Enter')
+  await page.setViewportSize({ width: 568, height: 320 })
+  await expect(keep).toBeFocused()
+  await expect(keep).toBeInViewport()
+  await verifySurface(page, 'Confirm removal of unavailable autosave')
+  await page.keyboard.press('Escape')
+  await expect(keep).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(button(page, 'Discard unavailable autosave')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(keep).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(button(page, 'Discard autosave')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Unavailable autosave discarded.')).toBeVisible()
+  await expect(button(page, 'Back to Explore')).toBeFocused()
+  await expect(row).toHaveCount(0)
 })

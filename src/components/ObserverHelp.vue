@@ -504,11 +504,34 @@ defineExpose({ show })
               Clearing site data or ending a private browsing session can remove them.
             </p>
             <p>
-              If autosave stops, keep this tab open. Choose <strong>Retry autosave</strong> for a
-              temporary failure or <strong>Resolve conflict</strong> to review competing work.
-              Saving a separate copy keeps both versions. In a row’s menu,
-              <strong>Discard work</strong> removes only the autosave. Deleting a scenario also
+              <strong>Discard work</strong> removes the autosave alone. Deleting a scenario also
               removes its work.
+            </p>
+          </details>
+          <details v-if="map">
+            <summary>When autosave stops</summary>
+            <p>
+              Keep this tab open. If storage is full, free space without clearing this site's data.
+              For a temporary problem, choose <strong>Retry autosave</strong> or
+              <strong>Retry storage</strong> when access returns.
+            </p>
+            <p>
+              If another tab saved a different version, choose <strong>Review work</strong> or
+              <strong>Explore → Resolve conflict</strong>. Save your edits as a separate copy to
+              keep both.
+            </p>
+            <p>
+              For an unavailable autosave, choose
+              <strong>Explore → My scenarios → Review work</strong> beside its sky, including
+              <strong>Unnamed sky</strong>. Choose <strong>Keep work</strong>
+              if you may need it later. You can still open or export a compatible saved sky. An
+              exported file cannot recover private studies or drafts.
+            </p>
+            <p>
+              To free that one slot permanently, choose
+              <strong>Discard unavailable autosave</strong> and confirm
+              <strong>Discard autosave</strong>. The current sky stays open. Make a new edit to
+              start autosaving again.
             </p>
           </details>
           <details v-if="map">

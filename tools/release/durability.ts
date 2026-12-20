@@ -17,6 +17,8 @@ export const restarts = {
   Recovery: 2,
   'Competing studies': 2,
   'Aborted write': 1,
+  'Unavailable named work': 2,
+  'Unavailable unnamed work': 2,
   'Idle playback': 1,
   'Library growth': 3,
 }
@@ -114,6 +116,18 @@ export function durabilityEvidence(report: JSONReport) {
       for (const key of ['a', 'b', 'changed'])
         reading(key, ['Observer', 'Sensitivity loss', 'Effective margin'])
     }
+    if (title === 'Unavailable named work')
+      assert(
+        evidence.fault === 'future' &&
+          evidence.unrelatedStudies === 1 &&
+          evidence.recoveredMg === 710,
+        'Missing named recovery evidence',
+      )
+    if (title === 'Unavailable unnamed work')
+      assert(
+        evidence.fault === 'damaged' && evidence.liveMg === 420 && evidence.recoveredMg === 880,
+        'Missing unnamed recovery evidence',
+      )
     if (title === 'Idle playback') {
       assert(
         typeof evidence.transactionMs === 'number' &&
@@ -159,6 +173,8 @@ export function reportDurability(dir: string) {
       '',
       detail +
         '. Each row uses one disposable profile and the same origin across full browser launches.',
+      '',
+      'Unavailable work cases change one real autosave before restart. Each checks that keeping it leaves it intact, then discards it through the interface and recovers a fresh Flight edit after the next restart.',
       '',
       '| Journey | Viewports in launch order | Checkpoint bytes |',
       '| --- | --- | ---: |',

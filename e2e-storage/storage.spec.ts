@@ -761,6 +761,231 @@ test(storageCases.study, async ({ page }) => {
   expect(result.stored).toEqual(result.sky)
 })
 
+test(storageCases.recover, async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { db, ok, gem, per, snapshot, sampleWorkspace, rawWorkspace, open } = window.storageTest
+    const keep = ok(await db.createWithWorkspace('Winter', per, snapshot))
+    const { record, checkpoint } = ok(
+      await db.createWithWorkspace('Winter', gem, sampleWorkspace(gem, 'flight')),
+    )
+    const { id } = record
+    const valid = await db.reviewUnavailable(id)
+    const broken = structuredClone(checkpoint)
+    if (!broken.snapshot.investigation) throw Error('Expected a flight')
+    const { entry } = broken.snapshot.investigation.flight
+    Object.assign(entry, { utcMs: entry.utcMs + 1 })
+    await rawWorkspace(id, broken)
+    const summary = ok(await db.listWorkspaces()).items.find((c) => c.owner === id)!
+    const resume = await db.resumeWork(summary)
+    const ordinary = await db.discardWork(summary)
+    const review = ok(await db.reviewUnavailable(id))
+    const other = ok(await open())
+    const foreign = await other.discardUnavailable(review)
+    other.close()
+    const clone = await db.discardUnavailable({ ...review })
+    const retained = await rawWorkspace(id)
+    ok(await db.discardUnavailable(review))
+    return {
+      review,
+      record,
+      valid,
+      broken,
+      retained,
+      resume,
+      ordinary,
+      foreign,
+      clone,
+      saved: ok(await db.read(id)),
+      empty: await db.readCheckpoint(id),
+      alreadyRemoved: await db.discardUnavailable(review),
+      kept: keep.checkpoint,
+      untouched: ok(await db.readCheckpoint(keep.record.id)),
+    }
+  })
+  expect(result).toMatchObject({
+    valid: conflict,
+    resume: invalid,
+    ordinary: invalid,
+    foreign: conflict,
+    clone: conflict,
+    empty: missing,
+    alreadyRemoved: conflict,
+  })
+  expect(result.review).toEqual({
+    owner: result.record.id,
+    name: 'Winter',
+    reason: 'invalid',
+    modifiedAt: result.broken.modifiedAt,
+  })
+  expect(result.retained).toEqual(result.broken)
+  expect(result.saved).toEqual(result.record)
+  expect(result.untouched).toEqual(result.kept)
+})
+
+test(storageCases.recoverUnnamed, async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { db, ok, gem, snapshot, raw, interrupt } = window.storageTest
+    const { record } = ok(await db.createWithWorkspace('Named', gem, snapshot))
+    const { session } = ok(await db.acquireCheckpoint(null, snapshot))
+    const corrupted = { owner: null, version: 1, snapshot: { draft: 'private' } }
+    const connection = await raw()
+    const tx = connection.transaction('session', 'readwrite')
+    tx.objectStore('session').put(corrupted, 'current')
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+    })
+    connection.close()
+    const listed = ok(await db.listWorkspaces())
+    const review = ok(await db.reviewUnavailable(null))
+    const abort = await interrupt('delete', () => db.discardUnavailable(review))
+    const retry = await db.discardUnavailable(review)
+    const protectedSlot = await db.acquireCheckpoint(null, snapshot)
+    const fresh = ok(await db.reviewUnavailable(null))
+    ok(await db.discardUnavailable(fresh))
+    const empty = await db.reviewUnavailable(null)
+    const late = await db.writeCheckpoint(session, snapshot)
+    const anew = ok(await db.acquireCheckpoint(null, snapshot))
+    return {
+      listed,
+      review,
+      abort,
+      retry,
+      protectedSlot,
+      empty,
+      late,
+      record,
+      anew: anew.checkpoint,
+      remaining: ok(await db.listWorkspaces()),
+      saved: ok(await db.read(record.id)),
+    }
+  })
+  expect(result.listed.problems).toMatchObject([{ ...invalid, owner: null, reviewable: true }])
+  expect(JSON.stringify(result.listed)).not.toContain('private')
+  expect(result.review).toEqual({ owner: null, name: null, reason: 'invalid', modifiedAt: null })
+  expect(result).toMatchObject({
+    abort: interrupted,
+    retry: conflict,
+    protectedSlot: invalid,
+    empty: missing,
+    late: missing,
+  })
+  expect(result.anew.owner).toBeNull()
+  expect(result.remaining.problems).toEqual([])
+  expect(result.remaining.items).toHaveLength(2)
+  expect(result.saved).toEqual(result.record)
+})
+
+test(storageCases.changedReview, async ({ page, context }) => {
+  const other = await context.newPage()
+  try {
+    await other.goto(page.url())
+    await other.waitForFunction(() => !!window.storageTest)
+    const { record, checkpoint } = await page.evaluate(async () => {
+      const { db, ok, gem, snapshot, rawWorkspace } = window.storageTest
+      const { record, checkpoint } = ok(await db.createWithWorkspace('Winter', gem, snapshot))
+      await rawWorkspace(record.id, { ...checkpoint, version: 999 })
+      return { record, checkpoint }
+    })
+    const review = () =>
+      page.evaluateHandle(async (id) => {
+        const { db, ok } = window.storageTest
+        return ok(await db.reviewUnavailable(id))
+      }, record.id)
+    const discard = async (handle: Awaited<ReturnType<typeof review>>) => {
+      const refused = await page.evaluate(
+        (ticket) => window.storageTest.db.discardUnavailable(ticket),
+        handle,
+      )
+      await handle.dispose()
+      expect(refused).toMatchObject(conflict)
+    }
+    const ticket = await review()
+    const updated = await other.evaluate(
+      async ({ record, checkpoint }) => {
+        const { rawWorkspace } = window.storageTest
+        const changed = {
+          ...checkpoint,
+          version: 999,
+          snapshot: { ...checkpoint.snapshot, privateDraft: 'changed' },
+        }
+        await rawWorkspace(record.id, changed)
+        return changed
+      },
+      { record, checkpoint },
+    )
+    await discard(ticket)
+    expect(await page.evaluate((id) => window.storageTest.rawWorkspace(id), record.id)).toEqual(
+      updated,
+    )
+    const renamed = await review()
+    await other.evaluate(async ({ id, revision }) => {
+      const { db, ok } = window.storageTest
+      ok(await db.rename(id, revision, 'Renamed'))
+    }, record)
+    await discard(renamed)
+    const repaired = await review()
+    await other.evaluate(
+      async ({ record, checkpoint }) => {
+        await window.storageTest.rawWorkspace(record.id, checkpoint)
+      },
+      { record, checkpoint },
+    )
+    await discard(repaired)
+    expect(await page.evaluate((id) => window.storageTest.rawWorkspace(id), record.id)).toEqual(
+      checkpoint,
+    )
+  } finally {
+    await other.close()
+  }
+})
+
+test(storageCases.unsafeReview, async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { db, ok, gem, snapshot, raw } = window.storageTest
+    const records = await Promise.all(
+      ['Missing', 'Damaged', 'Wrong owner', 'Future'].map(async (name) =>
+        ok(await db.createWithWorkspace(name, gem, snapshot)),
+      ),
+    )
+    const [removed, damaged, wrong, future] = records
+    const connection = await raw()
+    const tx = connection.transaction(['scenarios', 'workspaces'], 'readwrite')
+    const skies = tx.objectStore('scenarios')
+    skies.delete(removed!.record.id)
+    const compatibility = { ...gem.compatibility, generator: 'private' }
+    skies.put({ ...damaged!.record, scenario: { ...gem, compatibility } }, damaged!.record.id)
+    tx.objectStore('workspaces').put({ ...wrong!.checkpoint, owner: 'private' }, wrong!.record.id)
+    tx.objectStore('workspaces').put({ ...future!.checkpoint, version: 999 }, future!.record.id)
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+    })
+    connection.close()
+    const blocked = await Promise.all(
+      records.slice(0, 3).map(({ record }) => db.reviewUnavailable(record.id)),
+    )
+    const listing = ok(await db.listWorkspaces())
+    const skyProblem = ok(await db.list()).problems
+    const ticket = ok(await db.reviewUnavailable(future!.record.id))
+    ok(await db.discardUnavailable(ticket))
+    return {
+      listing,
+      skyProblem,
+      blocked,
+      ticket,
+      retained: ok(await db.listWorkspaces()).problems,
+    }
+  })
+  expect(result.blocked).toMatchObject([invalid, invalid, invalid])
+  expect(result.listing.problems.filter((p) => p.reviewable)).toMatchObject([
+    { ...incompatible, owner: result.ticket.owner },
+  ])
+  expect(result.retained).toEqual(result.listing.problems.filter((p) => !p.reviewable))
+  expect(result.retained).toHaveLength(3)
+  expect(JSON.stringify(result)).not.toContain('private')
+})
+
 test(storageCases.upgrade, async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { db, ok, gem, open, raw, request } = window.storageTest

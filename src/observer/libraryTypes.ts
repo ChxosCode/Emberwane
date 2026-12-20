@@ -6,8 +6,10 @@ import type {
   WorkspaceSummary,
   WorkspaceListing,
   WorkingSnapshot,
+  UnavailableReview,
 } from '../persistence'
 import type { Scenario } from '../scenarios'
+import type { WorkAction } from './workspaceFeedback'
 import type { ScenarioFile } from '../scenarios/file'
 
 export type LibraryEdit = 'rename' | 'duplicate' | 'delete'
@@ -22,6 +24,8 @@ export type LibraryPage =
   | 'conflictWork'
   | 'replaceWork'
   | 'resumeWork'
+  | 'unavailableWork'
+  | 'discardUnavailable'
 
 export interface ScenarioLibraryController {
   host: 'explore' | 'standalone' | null
@@ -61,7 +65,17 @@ export interface ScenarioLibraryController {
   selectedWork: WorkspaceSummary | null
   checkpointStatus: string
   checkpointIssue: string
-  checkpointRetryable: boolean
+  checkpointAction: WorkAction
+  canSave: boolean
+  storageError: string
+  retryLabel: string
+  unavailable: UnavailableReview | null
+  canPreserveLive: boolean
+  reviewUnavailable(owner: string | null): void
+  confirmUnavailable(): void
+  discardUnavailable(): void
+  keepWork(): void
+  checkWork(): void
   workBusy: boolean
   workError: string
   progressText: string
@@ -77,7 +91,7 @@ export interface ScenarioLibraryController {
   reviewReplace(): void
   clearWork(): void
   replaceWork(): void
-  retryWork(): void
+  retryWork(): Promise<void>
   component: Component | null
   closeSignal: number
   begin(action: LibraryAction): void

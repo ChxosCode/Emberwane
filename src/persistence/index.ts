@@ -27,6 +27,7 @@ export type {
   WorkspaceSession,
   WorkspaceSummary,
   WorkspaceListing,
+  UnavailableReview,
   ResumedWorkspace,
   NamedWorkspace,
   OwnedCheckpoint,

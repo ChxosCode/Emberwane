@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, shallowReactive, watch } from 'vue'
+import { computed, onBeforeUnmount, shallowReactive, shallowRef, watch } from 'vue'
 import { landscapes } from '../landscapes/registry'
 import type {
   Failure,
@@ -15,7 +15,8 @@ import { sameSettings } from './workProtection'
 import type { LibraryAction, LibraryEdit, ScenarioLibraryController } from './libraryTypes'
 import type { AutomaticCheckpoints } from './automaticCheckpoints'
 import { resumeWorkspace, type ResumeResult } from './resumeWorkspace'
-import { issueText, statusText, workspaceDirectory } from './workspaceDirectory'
+import { statusText, workspaceDirectory } from './workspaceDirectory'
+import { storageMessage, versionProblem, workAdvice } from './workspaceFeedback'
 import type { useObserver } from './useObserver'
 
 export type { ScenarioLibraryController } from './libraryTypes'
@@ -59,15 +60,21 @@ export function useScenarioLibrary(
 ) {
   const { links } = observer
   const directory = workspaceDirectory(links, checkpoints)
+  const advice = computed(() => workAdvice(checkpoints?.status.value))
   const demo = computed(() => !observer.snapshot.value)
   let panel: Panel | undefined
   let repository: Library | undefined
   let guard: Guard | undefined
   let source: Source | undefined
+  // Reviewing from Save underlying sky must not throw away a typed name or
+  // capture the guide's camera again when the visitor chooses Keep work.
+  let editorReturn: { page: 'create' | 'copy' | 'update'; source: Source } | undefined
   let now: Scenario | null = null
   let workspaceRevision: string | null = null
   let fromList = false
   let listError = ''
+  let listRetry = 'Retry'
+  const storageError = shallowRef('')
   let sequence = 0
   let retry: () => void = () => {}
   let writing = false
@@ -102,6 +109,31 @@ export function useScenarioLibrary(
     dirty: false,
     hasCheckpoint: false,
     selectedWork: null,
+    unavailable: null,
+    retryLabel: 'Retry',
+    get canSave() {
+      return !storageError.value && advice.value.canSave
+    },
+    get canPreserveLive() {
+      return (
+        !!this.unavailable &&
+        this.unavailable.owner === (this.active?.id ?? null) &&
+        !this.demo &&
+        this.canSave &&
+        !!checkpoints?.unprotected(links.current.value, true)
+      )
+    },
+    reviewUnavailable,
+    confirmUnavailable,
+    discardUnavailable,
+    keepWork,
+    checkWork() {
+      if (ui.canResolve) return reviewConflict()
+      const action = ui.checkpointAction
+      if (action === 'Review work') return reviewUnavailable(ui.active?.id ?? null)
+      if (action === 'Save a copy') return begin(ui.active ? 'copy' : 'create')
+      if (action) ui.retryWork()
+    },
     get workspaces() {
       return directory.listing.value.items
     },
@@ -120,12 +152,14 @@ export function useScenarioLibrary(
     get checkpointStatus() {
       return statusText(checkpoints?.status.value)
     },
-    get checkpointIssue() {
-      return issueText(checkpoints?.status.value)
+    get storageError() {
+      return storageError.value
     },
-    get checkpointRetryable() {
-      const state = checkpoints?.status.value
-      return state?.phase === 'failed' && !state.blocked
+    get checkpointIssue() {
+      return advice.value.message
+    },
+    get checkpointAction() {
+      return advice.value.action
     },
     get canResolve() {
       return checkpoints?.status.value.phase === 'conflict'
@@ -175,8 +209,9 @@ export function useScenarioLibrary(
     },
     clearWork: () => void changeWork('discardWork'),
     replaceWork: () => void changeWork('replaceWork'),
-    retryWork() {
-      if (checkpoints && ui.checkpointRetryable) void checkpoints.retry()
+    async retryWork() {
+      if (checkpoints && ui.checkpointAction.startsWith('Retry') && (await checkpoints.retry()))
+        storageError.value = ''
     },
     conflict: false,
     get canReload() {
@@ -211,9 +246,11 @@ export function useScenarioLibrary(
     reload: () => {
       const active = ui.active
       if (!active || !ui.canReload) return
-      // Reload is explicit consent to use the newer copy in place of the
-      // conflicted sky. Private experiments still have their own confirmation.
-      openId(active.id, true)
+      // Reload already covers the stale sky. Protect separate drafts or
+      // failed writes before handing off to the observer.
+      if (observer.hasObservationDrafts() || checkpoints?.unprotected(links.current.value, true))
+        protect(() => openId(active.id, true))
+      else openId(active.id, true)
     },
   })
 
@@ -247,7 +284,21 @@ export function useScenarioLibrary(
   }
 
   function failure(error: Failure, id?: string) {
-    ui.error = error.message
+    const reason = error.reason
+    if (
+      reason === 'quota' ||
+      reason === 'blocked' ||
+      reason === 'unavailable' ||
+      reason === 'interrupted'
+    ) {
+      ui.error = storageMessage(reason)
+    } else if (versionProblem(reason)) {
+      ui.error =
+        reason === 'incompatible'
+          ? 'This saved item requires another version of Emberwane.'
+          : 'The saved item or current settings could not be verified. Your sky is still here.'
+      ui.retryLabel = ''
+    } else ui.error = error.message
     if (error.reason === 'missing' && id) {
       detach(id)
       ui.error = 'This scenario was removed in another tab. Your sky is still here.'
@@ -265,6 +316,7 @@ export function useScenarioLibrary(
       }
     }
     if (error.reason === 'unavailable') {
+      storageError.value = ui.error
       repository?.close()
       repository = undefined
     }
@@ -272,6 +324,7 @@ export function useScenarioLibrary(
 
   function reset() {
     ui.error = ui.notice = ''
+    ui.retryLabel = 'Retry'
     ui.conflict = false
   }
 
@@ -294,7 +347,12 @@ export function useScenarioLibrary(
           if (result.ok) result.value.close()
           return
         }
-        if (!result.ok) return failure(result)
+        if (!result.ok) {
+          ui.error = storageError.value = storageMessage(result.reason)
+          if (versionProblem(result.reason)) ui.retryLabel = ''
+          return
+        }
+        storageError.value = ''
         repository = result.value
         links.onRelease(repository.releaseCheckpoint)
       }
@@ -343,9 +401,12 @@ export function useScenarioLibrary(
     ui.fileTitle = ''
     ui.fileChanged = false
     listError = ''
+    listRetry = 'Retry'
   }
 
   function dismiss(closeExplore = false) {
+    ui.unavailable = null
+    editorReturn = undefined
     clearFile()
     sequence++
     if (ui.host === 'standalone') observer.holdLibrary(false)
@@ -364,6 +425,20 @@ export function useScenarioLibrary(
   function back() {
     if (ui.preparing) return observer.cancelActivation()
     if (writing) return
+    if (ui.page === 'discardUnavailable') {
+      ui.page = 'unavailableWork'
+      return
+    }
+    ui.unavailable = null
+    if (editorReturn && ui.page === 'unavailableWork') {
+      sequence++
+      ui.busy = false
+      ui.page = editorReturn.page
+      source = editorReturn.source
+      editorReturn = undefined
+      reset()
+      return
+    }
     if (fromList && ui.page !== 'list') {
       sequence++
       const review = guard?.file
@@ -374,6 +449,7 @@ export function useScenarioLibrary(
       reset()
       if (!review) {
         ui.error = listError
+        ui.retryLabel = listRetry
         retry = () => begin('list')
         clearFile()
       }
@@ -399,6 +475,9 @@ export function useScenarioLibrary(
 
   function begin(action: LibraryAction) {
     if (ui.busy) return
+    if (editorReturn && ui.page === 'unavailableWork' && editorReturn.page !== 'update')
+      return back()
+    editorReturn = undefined
     // A file has an opening but no record to update. All save routes,
     // including the inspector and conflict dialog, create a local copy.
     const savingLink = guard?.sources[0]?.link ?? links.current.value
@@ -406,6 +485,7 @@ export function useScenarioLibrary(
     if (!guard) fromList = ui.host === 'explore' && ui.page === 'list' && action !== 'list'
     present(ui.host ?? (ui.inspecting || !exploring ? 'standalone' : 'explore'))
     ui.page = action
+    ui.unavailable = null
     ui.selectedWork = null
     ui.currentView = ui.canUseCurrentView = false
     ui.name = ''
@@ -461,8 +541,10 @@ export function useScenarioLibrary(
   // confirmation. It carries no workspace, database revision or write token.
   function reviewFile(page: 'importFile' | 'exportFile') {
     if (ui.busy || ui.host !== 'explore' || ui.inspecting) return false
-    if (ui.page === 'list') listError = ui.error
-    else if (ui.page !== 'importFile' || page !== 'importFile') return false
+    if (ui.page === 'list') {
+      listError = ui.error
+      listRetry = ui.retryLabel
+    } else if (ui.page !== 'importFile' || page !== 'importFile') return false
     fromList = true
     ui.page = page
     ui.fileTitle = ''
@@ -557,7 +639,11 @@ export function useScenarioLibrary(
         links.current.value.importedTitle = file.title
         sync()
         dismiss(true)
-        notify('Opened from file · Save a copy to keep this sky.')
+        notify(
+          ui.canSave
+            ? 'Opened from file · Save a copy to keep this sky.'
+            : 'Opened from file. Local saving is unavailable.',
+        )
       }, false)
     })
   }
@@ -588,7 +674,8 @@ export function useScenarioLibrary(
       if (checkpoint.ok) {
         ui.hasCheckpoint = true
         workspaceRevision = checkpoint.value.revision
-      } else if (checkpoint.reason !== 'missing') failure(checkpoint, item.id)
+      } else if (versionProblem(checkpoint.reason)) await readUnavailable(item.id, request)
+      else if (checkpoint.reason !== 'missing') failure(checkpoint, item.id)
     })
   }
 
@@ -624,6 +711,14 @@ export function useScenarioLibrary(
     } else result = await db.create(ui.name, sky)
     if (!result.ok) return failure(result, record?.id)
     bind(target.link, result.value)
+    // Explicit Save can beat the autosave debounce. Settle that pending
+    // capture against the committed definition before the next navigation.
+    if (
+      updating &&
+      target.link === links.current.value &&
+      checkpoints?.unprotected(target.link, true)
+    )
+      await checkpoints.flush()
     if (!updating && ui.count !== null) ui.count++
     notify('Saved “' + result.value.name + '” in this browser.')
     if (guard) proceed()
@@ -670,7 +765,7 @@ export function useScenarioLibrary(
 
   // Protect the active visit and the parked original separately. No discard
   // takes effect until the observer actually commits a replacement.
-  function protect(proceedWithChange: () => void, visitOnly = false) {
+  function protect(proceedWithChange: () => void, visitOnly = false, applying = false) {
     const file = ui.page === 'importFile' && !!ui.filePreview
     const sources: Source[] = []
     const current = sync()
@@ -685,8 +780,8 @@ export function useScenarioLibrary(
     if (
       sky &&
       (changedSky(links.current.value, sky) ||
-        (file && observer.hasObservationDrafts()) ||
-        (!warnsAboutExperiment && checkpoints?.unprotected(links.current.value, file)))
+        observer.hasObservationDrafts(applying) ||
+        (!warnsAboutExperiment && checkpoints?.unprotected(links.current.value, !applying)))
     )
       sources.push({ link: links.current.value, sky })
     const origin = links.origin()
@@ -694,7 +789,8 @@ export function useScenarioLibrary(
       !visitOnly &&
       origin?.sky &&
       (changedSky(origin.link, origin.sky) ||
-        (!observer.visitOrigin.value?.hasExperiment && checkpoints?.unprotected(origin.link, file)))
+        origin.hasDrafts ||
+        (!observer.visitOrigin.value?.hasExperiment && checkpoints?.unprotected(origin.link, true)))
     )
       sources.push({ link: origin.link, sky: origin.sky })
     if (!sources.length) return proceedWithChange()
@@ -706,7 +802,11 @@ export function useScenarioLibrary(
 
   function showGuard() {
     const first = guard!.sources[0]!
-    const sky = first.link.record ? '“' + first.link.record.name + '”' : 'this unnamed sky'
+    const sky = first.link.record
+      ? '“' + first.link.record.name + '”'
+      : first.link.importedTitle
+        ? '“' + first.link.importedTitle + '” from a file'
+        : 'this unnamed sky'
     ui.warning =
       (first.link !== links.current.value
         ? 'Your previous observation has changes to '
@@ -739,18 +839,18 @@ export function useScenarioLibrary(
 
   function saveInstead() {
     const link = guard?.sources[0]?.link
-    if (link)
-      begin(
-        !link.record
-          ? 'create'
-          : checkpoints?.unprotected(link, guard?.file) || link.diverged
-            ? 'copy'
-            : 'update',
-      )
+    if (!link || !ui.canSave) return
+    const drafts =
+      link === links.current.value ? observer.hasObservationDrafts(true) : links.origin()?.hasDrafts
+    // Pending private text needs the copy transaction, which commits both
+    // records before continuing. Save changes alone only writes the sky.
+    if (!link.record) begin('create')
+    else if (drafts || checkpoints?.unprotected(link) || link.diverged) begin('copy')
+    else begin('update')
   }
 
   function workPage(
-    page: 'discardWork' | 'resumeWork' | 'conflictWork',
+    page: 'discardWork' | 'resumeWork' | 'conflictWork' | 'unavailableWork',
     item: WorkspaceSummary | null,
   ) {
     if (ui.page !== 'conflictWork' || !ui.host)
@@ -761,6 +861,98 @@ export function useScenarioLibrary(
     ui.selected = null
     source = undefined
     reset()
+  }
+
+  // Reading a problem or pressing Resume never grants permission to remove it.
+  // Only the dedicated storage review can issue this one-use reference.
+  async function readUnavailable(owner: string | null, request: number) {
+    ui.page = 'unavailableWork'
+    ui.unavailable = null
+    ui.selectedWork = null
+    const result = await repository!.reviewUnavailable(owner)
+    if (request !== sequence) return
+    if (!result.ok) {
+      if (result.reason === 'conflict' || result.reason === 'missing') {
+        ui.error = 'This work changed. Return to My scenarios to check its current status.'
+        ui.retryLabel = ''
+        await directory.load(repository!)
+      } else if (versionProblem(result.reason)) {
+        ui.error = 'This autosave cannot be safely identified. Its contents are protected.'
+        ui.retryLabel = ''
+      } else {
+        failure(result)
+        retry = () => refreshReview(owner)
+      }
+      return
+    }
+    ui.unavailable = result.value
+    directory.flag(result.value)
+  }
+  function refreshReview(owner: string | null) {
+    ui.page = 'unavailableWork'
+    ui.unavailable = null
+    void run(() => readUnavailable(owner, sequence))
+  }
+  function reviewUnavailable(owner: string | null) {
+    if (!checkpoints || ui.busy) return
+    if (ui.host && source && (ui.page === 'create' || ui.page === 'copy' || ui.page === 'update'))
+      editorReturn = { page: ui.page, source }
+    workPage('unavailableWork', null)
+    refreshReview(owner)
+  }
+  function confirmUnavailable() {
+    if (ui.page === 'unavailableWork' && ui.unavailable && !ui.busy && !ui.error)
+      ui.page = 'discardUnavailable'
+  }
+  function keepWork() {
+    if (writing) return
+    if (ui.page === 'discardUnavailable') ui.page = 'unavailableWork'
+    back()
+  }
+  function discardUnavailable() {
+    const review = ui.unavailable
+    if (!checkpoints || !review || ui.busy || ui.page !== 'discardUnavailable' || ui.error) return
+    void run(async () => {
+      const request = sequence
+      writing = true
+      ui.unavailable = null
+      // Even an unexpected rejection must never retry a destructive operation.
+      retry = () => refreshReview(review.owner)
+      const result = await checkpoints.discardUnavailable(repository!, review)
+      if (request !== sequence) return
+      if (!result.ok) {
+        ui.page = 'unavailableWork'
+        if (result.reason === 'unavailable') {
+          repository?.close()
+          repository = undefined
+        }
+        ui.error =
+          result.reason === 'conflict' || result.reason === 'missing'
+            ? 'This work changed. Review it again before deciding what to discard.'
+            : 'The autosave was not discarded. ' + storageMessage(result.reason)
+        ui.retryLabel = 'Review again'
+        retry = () => refreshReview(review.owner)
+        if (repository) await directory.load(repository)
+        return
+      }
+      const message = 'Unavailable autosave discarded.'
+      retry = () => begin('list')
+      if (editorReturn) {
+        await directory.load(repository!)
+        writing = false
+        keepWork()
+        ui.notice = message
+      } else if (fromList) {
+        fromList = false
+        ui.page = 'list'
+        await refresh()
+        ui.notice = message
+      } else {
+        await directory.load(repository!)
+        dismiss(true)
+        notify(message + ' Your next edit starts a new autosave.')
+      }
+    })
   }
 
   // A stale review never turns Retry into permission to remove or replace
@@ -806,7 +998,10 @@ export function useScenarioLibrary(
       })
       if (request !== sequence) return
       ui.preparing = false
-      if (!result.ok) return workFailure(result)
+      if (!result.ok) {
+        if (versionProblem(result.reason)) return readUnavailable(item.owner, request)
+        return workFailure(result)
+      }
       sync()
       dismiss(true)
       notify('Work resumed · Paused')
@@ -827,6 +1022,8 @@ export function useScenarioLibrary(
       await directory.load(repository!)
       if (request !== sequence) return
       const owner = links.current.value.record?.id ?? null
+      if (ui.workspaceProblems.some((p) => p.owner === owner && p.reviewable))
+        return readUnavailable(owner, request)
       ui.selectedWork = ui.workspaces.find((work) => work.owner === owner) ?? null
       if (!ui.selectedWork || ui.workError || !ui.canResolve) {
         ui.error =
@@ -846,7 +1043,13 @@ export function useScenarioLibrary(
         action === 'discardWork'
           ? await checkpoints.discard(repository!, item)
           : await checkpoints.replace(repository!, item)
-      if (!result.ok) return workFailure(result)
+      if (!result.ok) {
+        if (versionProblem(result.reason)) {
+          writing = false
+          return readUnavailable(item.owner, sequence)
+        }
+        return workFailure(result)
+      }
       ui.selectedWork = null
       const message =
         action === 'discardWork'
@@ -875,7 +1078,8 @@ export function useScenarioLibrary(
   }
   watch(
     () => links.current.value.session?.revision,
-    () => {
+    (revision) => {
+      if (revision) storageError.value = ''
       if (exploring && !ui.busy && (!ui.host || ui.page === 'list')) void directory.load(repository)
     },
   )

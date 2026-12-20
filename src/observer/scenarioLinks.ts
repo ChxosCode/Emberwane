@@ -37,7 +37,7 @@ export function changedSky(link: SkyLink, sky: Scenario) {
 
 export function useScenarioLinks() {
   const current = shallowRef(skyLink(null))
-  let origin: { link: SkyLink; sky: Scenario | null } | null = null
+  let origin: { link: SkyLink; sky: Scenario | null; hasDrafts: boolean } | null = null
 
   let release: ((session: WorkspaceSession) => void) | undefined
   type Retirement = (link: SkyLink, removed: boolean, release: () => void) => void
@@ -86,9 +86,9 @@ export function useScenarioLinks() {
     current.value = skyLink(baseline, custom)
   }
 
-  function visit(sky: Scenario | null) {
+  function visit(sky: Scenario | null, hasDrafts = false) {
     if (origin) retire(current.value)
-    else origin = { link: current.value, sky }
+    else origin = { link: current.value, sky, hasDrafts }
     current.value = skyLink(null, false, true)
   }
 

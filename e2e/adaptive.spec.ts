@@ -139,7 +139,7 @@ test('the Train rail shows both signed wind inputs and preserves its model conte
   await expect(panel).toContainText('Synthetic winds')
   await expect(panel).toContainText('relative source light')
   await expect(panel).toContainText('received light at your site')
-  await expect(panel).toContainText('Reloading ends this session')
+  await expect(panel).toContainText('After reloading, use Resume work')
   for (const [direction, value] of [
     ['East', '-15'],
     ['North', '12'],
