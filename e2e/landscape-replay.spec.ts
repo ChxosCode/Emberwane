@@ -264,9 +264,13 @@ test('graphics recovery uses the currently installed prairie and releases the pr
   await expect(p.getByTestId('reference')).toHaveText('Seen')
   const peak = p.locator('.peak-guide')
   await expect(peak).toBeVisible()
+  // "Seen" can be ready before the Flight deck has taken its place.
+  // Measure both labels after the same two-frame draw as the pixel check.
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await p.evaluate(() => document.fonts.ready.then(() => undefined))
+  const original = await picture(p)
   const label = await peak.innerText()
   const position = await peak.boundingBox()
-  const original = await picture(p)
   await p.evaluate(() => {
     const gl = document.querySelector('canvas')!.getContext('webgl2')!
     const extension = gl.getExtension('WEBGL_lose_context')!
@@ -279,8 +283,9 @@ test('graphics recovery uses the currently installed prairie and releases the pr
   await expect(p.getByTestId('reference')).toHaveText('Seen')
   await expect(peak).toBeVisible()
   await expect(peak).toHaveText(label)
+  const recovered = await picture(p)
   expect(await peak.boundingBox()).toEqual(position)
-  expect((await picture(p)).equals(original)).toBe(true)
+  expect(recovered.equals(original)).toBe(true)
 })
 
 test('a live switch holds running playback until publication and restores the parked landscape when leaving an example', async ({
