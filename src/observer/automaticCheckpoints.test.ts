@@ -794,3 +794,22 @@ it('guards a meaningful edit during a slow or failed save but permits navigation
   expect(checkpoints.unprotected(link)).toBe(false)
   expect(checkpoints.unprotected(link, true)).toBe(false)
 })
+
+it('distinguishes a pending inspector handoff from a failed save when leaving an example', async () => {
+  const { checkpoints, links, capture } = setup()
+  links.visit(sky)
+  const guide = links.current.value
+  checkpoints.mark('draft')
+  capture.mockResolvedValueOnce({
+    ok: false,
+    reason: 'transition',
+    message: 'The study is mounting.',
+  })
+  await checkpoints.flush()
+  expect(checkpoints.status.value.phase).toBe('pending')
+  expect(checkpoints.unprotected(guide)).toBe(false)
+  expect(checkpoints.unprotected(guide, true)).toBe(true)
+  capture.mockResolvedValueOnce({ ok: false, reason: 'unavailable', message: 'Storage failed.' })
+  await checkpoints.flush()
+  expect(checkpoints.unprotected(guide)).toBe(true)
+})

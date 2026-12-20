@@ -264,7 +264,12 @@ export function createAutomaticCheckpoints(
   // destructive Resume additionally protects pending edits, even in guides.
   function unprotected(link: SkyLink, includePending = false) {
     const work = visits.get(link)
-    return !!work && (work.blocked || (work.unsavedEdit && (includePending || !!work.issue)))
+    if (!work) return false
+    // A temporarily unmounted inspector reports 'transition' until the
+    // destination is ready. This is still pending, not a failed save.
+    return (
+      work.blocked || (work.unsavedEdit && (includePending || statusFor(work).phase === 'failed'))
+    )
   }
 
   // External removal differs from deliberate deletion. Keep this visit's

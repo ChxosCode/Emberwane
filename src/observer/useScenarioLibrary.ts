@@ -22,6 +22,7 @@ export type { ScenarioLibraryController } from './libraryTypes'
 type Observer = Pick<
   ReturnType<typeof useObserver>,
   | 'links'
+  | 'exampleNeedsConfirmation'
   | 'underlyingSky'
   | 'scenarioOpening'
   | 'captureScenario'
@@ -532,9 +533,13 @@ export function useScenarioLibrary(
     // last committed inputs for protection only. Saving still requires a
     // new successful capture from the live source.
     const sky = current.ok ? current.scenario : observer.underlyingSky()
+    // The example dialog already identifies any experiment being left.
+    // A failed autosave for that same trial needs no second sky warning.
+    const warnsAboutExperiment = visitOnly && observer.exampleNeedsConfirmation()
     if (
       sky &&
-      (changedSky(links.current.value, sky) || checkpoints?.unprotected(links.current.value))
+      (changedSky(links.current.value, sky) ||
+        (!warnsAboutExperiment && checkpoints?.unprotected(links.current.value)))
     )
       sources.push({ link: links.current.value, sky })
     const origin = links.origin()
