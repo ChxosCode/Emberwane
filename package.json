@@ -32,6 +32,7 @@
     "check:production": "node tools/release/check.ts production",
     "check:performance": "node tools/release/performance/qualify.ts",
     "check:replay": "node tools/release/replay.ts",
+    "check:durability": "node tools/release/check.ts durability",
     "check:storage": "node tools/release/storage.ts",
     "check:browsers": "node tools/release/browsers.ts",
     "check:pages": "node tools/release/check.ts pages",

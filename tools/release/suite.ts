@@ -5,6 +5,7 @@ import { checkGuides, checkDocumentation } from './guides.ts'
 import { compareVisual } from './visual.ts'
 import { pass, save, type Run, type Outcome } from './record.ts'
 import { readTests } from './selection.ts'
+import { reportDurability } from './durability.ts'
 import { verifyServed } from './server.ts'
 
 const npm = (script: string, ...args: string[]) => [
@@ -17,7 +18,7 @@ const bin = (name: string) => resolve('node_modules/.bin', name)
 function tasks(run: Run) {
   const { dir, report, command, check } = run
   async function browser(
-    suite: 'integration' | 'production' | 'upgrade' | 'pages',
+    suite: 'integration' | 'production' | 'upgrade' | 'pages' | 'durability',
     env: NodeJS.ProcessEnv = {},
   ) {
     const file = join(dir, suite + '.json')
@@ -292,8 +293,16 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
   }
   if (mode === 'visual') return visual()
   if (full && !(await engineering())) return
+  // Build before the restart journeys so standalone qualification cannot
+  // silently use a stale dist. The build also runs the full notice audit.
+  if (
+    mode === 'durability' &&
+    !(await run.command('build', npm('build'), { env: { VITE_BASE_PATH: '/' } }))
+  )
+    return
   if (
     !full &&
+    mode !== 'durability' &&
     !(await run.command('licenses', [
       process.execPath,
       'tools/generate-license-notices.mjs',
@@ -303,6 +312,12 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
     return
   const dist = await distribution(run)
   if (!dist) return
+  if (mode === 'durability') {
+    if (await browser('durability', { EMBER_DIST: dist })) {
+      await check('measurements', () => reportDurability(run.dir))
+    }
+    return
+  }
   if (mode === 'pages') {
     await documentation()
     await browser('pages', { EMBER_DIST: dist })

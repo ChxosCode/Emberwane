@@ -149,6 +149,10 @@ export function createRun(base: string, mode: string) {
       ),
       '',
       ...report.warnings.map((w) => '- ' + w),
+      ...(mode === 'durability' &&
+      report.steps.some((step) => step.id === 'measurements' && step.status === 'pass')
+        ? ['[Workspace restarts](durability.md) · [Measurements](measurements.json)', '']
+        : []),
       ...(mode === 'replay'
         ? [
             '[Replay matrix and sky captures](replay.md) · [Measurement pairs](measurements.json)',
@@ -352,6 +356,19 @@ export function createRun(base: string, mode: string) {
   const stages: Record<string, string[]> = {
     release: required,
     pages: pagesRequired,
+    durability: [
+      'environment',
+      'inputs',
+      'browser',
+      'build',
+      'distribution',
+      'delivery',
+      'download-links',
+      'durability',
+      'measurements',
+      'final-integrity',
+      'cleanup',
+    ],
     browsers: browserRequired,
     storage: [
       'environment',

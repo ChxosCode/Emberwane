@@ -1,5 +1,5 @@
+import { measureCheckpoints } from './fixtures/checkpointTransactions'
 import { expect, test, type Page } from '../tools/release/browser'
-import { libraryDatabaseName } from '../src/persistence/databaseName'
 import { nameSky, openSky, rows } from './fixtures/workspaceRows'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -8,40 +8,13 @@ const polling = { timeout: 10_000 }
 async function click(page: Page, ...names: string[]) {
   for (const name of names) await button(page, name).click()
 }
-// The runner performs only readonly queries. Observe the application's writes
-// through transaction completion, including the conflict in a competing tab.
-async function measure(page: Page) {
-  await page.addInitScript((name) => {
-    IDBDatabase.prototype.transaction = new Proxy(IDBDatabase.prototype.transaction, {
-      apply(start, db: IDBDatabase, args) {
-        const tx: IDBTransaction = Reflect.apply(start, db, args)
-        if (
-          db.name !== name ||
-          tx.mode !== 'readwrite' ||
-          !(tx.objectStoreNames.contains('workspaces') || tx.objectStoreNames.contains('session'))
-        )
-          return tx
-        const data = document.documentElement.dataset
-        const at = performance.now()
-        tx.addEventListener('complete', () => {
-          data.checkpointCommits = String(Number(data.checkpointCommits ?? 0) + 1)
-          data.checkpointDuration = (performance.now() - at).toFixed(1)
-        })
-        tx.addEventListener('abort', () => {
-          data.checkpointAborted = 'true'
-        })
-        return tx
-      },
-    })
-  }, libraryDatabaseName)
-}
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 
 test('watching skies stays idle, rapid edits coalesce, pause and pagehide save the owned sky', async ({
   page,
 }) => {
-  await measure(page)
+  await measureCheckpoints(page)
   const epoch = new Date('2026-01-01T00:00:00Z')
   await page.clock.install({ time: epoch })
   await page.clock.pauseAt(new Date(+epoch + 1000))
@@ -99,7 +72,7 @@ test('a guided Flight edit is promoted on naming, then forked on copy without ch
   page,
 }) => {
   test.slow()
-  await measure(page)
+  await measureCheckpoints(page)
   await page.goto('/')
   await click(page, 'Pause', 'Explore', 'Inspect a Geminid')
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15_000 })
@@ -182,7 +155,7 @@ test('a second tab viewing the same named sky cannot replace the first private e
   await nameSky(page, 'Shared sky')
   const other = await context.newPage()
   try {
-    await measure(other)
+    await measureCheckpoints(other)
     await other.goto('/')
     await click(other, 'Pause')
     await openSky(other, 'Shared sky')
@@ -206,7 +179,7 @@ test('a second tab viewing the same named sky cannot replace the first private e
 test('an unfinished form and its applied custom observation share one private slot across a guided restart', async ({
   page,
 }) => {
-  await measure(page)
+  await measureCheckpoints(page)
   await page.goto('/')
   await click(page, 'Pause', 'Explore', 'Watch Perseids', 'Pause', 'Observation settings')
   const dialog = page.getByRole('dialog', { name: 'Observation settings' })

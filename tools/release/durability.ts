@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { JSONReport } from '@playwright/test/reporter'
+import { pass, save } from './record.ts'
+
+// The ordinary browser gate already rejects failed, retried and filtered
+// cases. Require each journey and its restart evidence even after test edits.
+export const restarts = {
+  Observation: 2,
+  'Staged settings': 2,
+  Flight: 2,
+  'Previous experiment': 2,
+  'Failed trial': 2,
+  'Required solution': 1,
+  Train: 2,
+  Recovery: 2,
+  'Competing studies': 2,
+  'Aborted write': 1,
+  'Idle playback': 1,
+  'Library growth': 3,
+}
+
+interface Viewport {
+  width: number
+  height: number
+}
+interface Measurement {
+  count: number
+  exploreMs: number
+  libraryMs: number
+  totalCheckpointBytes: number
+}
+
+export function durabilityEvidence(report: JSONReport) {
+  const tests = report.suites.flatMap((s) =>
+    s.specs.flatMap((spec) =>
+      spec.tests.map((test) => ({ title: spec.title, annotations: test.annotations })),
+    ),
+  )
+  assert.deepEqual(
+    tests.map((t) => t.title).sort(),
+    Object.keys(restarts).sort(),
+    'Expected every durability case once',
+  )
+  return Object.entries(restarts).map(([title, count]) => {
+    const { annotations } = tests.find((t) => t.title === title)!
+    function read(type: string) {
+      const matches = annotations.filter((a) => a.type === type)
+      assert(
+        matches.length === 1 && matches[0]?.description,
+        'Missing or duplicate ' + type + ' for ' + title,
+      )
+      return JSON.parse(matches[0].description)
+    }
+    const launches: Viewport[] = read('browser-launches')
+    assert(
+      Array.isArray(launches) &&
+        launches.length === count + 1 &&
+        launches.every((v) => v.width > 0 && v.height > 0),
+      'Unexpected browser launches for ' + title,
+    )
+    const evidence: Record<string, unknown> = read('workspace-evidence')
+    assert(
+      evidence &&
+        typeof evidence === 'object' &&
+        !Array.isArray(evidence) &&
+        Object.keys(evidence).length,
+      'Missing measurements for ' + title,
+    )
+    if (['Observation', 'Flight', 'Train', 'Recovery'].includes(title)) {
+      assert(
+        typeof evidence.checkpointBytes === 'number' && evidence.checkpointBytes > 0,
+        'Missing checkpoint size for ' + title,
+      )
+    }
+    if (title === 'Idle playback') {
+      assert(
+        typeof evidence.transactionMs === 'number' &&
+          evidence.transactionMs >= 0 &&
+          evidence.passiveSeconds === 62 &&
+          evidence.idleWrites === 0 &&
+          evidence.pauseWrites === 1,
+        'Missing idle playback evidence',
+      )
+    }
+    if (title === 'Library growth') {
+      const sizes = evidence.measurements as Measurement[]
+      assert.deepEqual(
+        sizes.map((m) => m.count),
+        [1, 25, 100],
+        'Missing library sizes',
+      )
+      for (const m of sizes) {
+        assert(
+          m.totalCheckpointBytes > 0 &&
+            [m.exploreMs, m.libraryMs].every((n) => Number.isFinite(n) && n >= 0),
+          'Missing library measurements',
+        )
+      }
+    }
+    return { title, launches, evidence }
+  })
+}
+
+export function reportDurability(dir: string) {
+  const results = durabilityEvidence(JSON.parse(readFileSync(join(dir, 'durability.json'), 'utf8')))
+  const count = results.reduce((n, r) => n + r.launches.length - 1, 0)
+  const sizes = results.find((r) => r.title === 'Library growth')!.evidence
+    .measurements as Measurement[]
+  const idle = results.find((r) => r.title === 'Idle playback')!.evidence
+  const detail = results.length + ' packaged journeys · ' + count + ' Chromium restarts'
+  save(dir, 'measurements.json', JSON.stringify(results, null, 2) + '\n')
+  save(
+    dir,
+    'durability.md',
+    [
+      '# Workspace durability',
+      '',
+      detail +
+        '. Each row uses one disposable profile and the same origin across full browser launches.',
+      '',
+      '| Journey | Viewports in launch order | Checkpoint bytes |',
+      '| --- | --- | ---: |',
+      ...results.map(
+        (r) =>
+          '| ' +
+          r.title +
+          ' | ' +
+          r.launches.map((v) => v.width + ' × ' + v.height).join(' → ') +
+          ' | ' +
+          (r.evidence.checkpointBytes ?? '—') +
+          ' |',
+      ),
+      '',
+      '## Local storage measurements',
+      '',
+      '| Flight studies | Explore (ms) | My scenarios (ms) | Total checkpoint bytes |',
+      '| ---: | ---: | ---: | ---: |',
+      ...sizes.map(
+        (m) =>
+          '| ' + [m.count, m.exploreMs, m.libraryMs, m.totalCheckpointBytes].join(' | ') + ' |',
+      ),
+      '',
+      'First click to enabled actions in the DOM after each restart. Byte counts estimate UTF-8 JSON payloads. Timings describe this run only.',
+      '',
+      'Observation write took ' +
+        idle.transactionMs +
+        ' ms from transaction start to completion. The resumed sky made ' +
+        idle.idleWrites +
+        ' writes during ' +
+        idle.passiveSeconds +
+        ' seconds of controlled playback and ' +
+        idle.pauseWrites +
+        ' on pause.',
+      '',
+      '[Scientific readings and recovery measurements](measurements.json) · [Browser results](durability.json) · [Build and environment](manifest.json)',
+      '',
+      'Applies to completed writes in this Chromium profile. Mobile layouts use emulated viewports. Forced shutdown, storage eviction and physical devices are outside this check.',
+      '',
+    ].join('\n'),
+  )
+  return pass(detail)
+}

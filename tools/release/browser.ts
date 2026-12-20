@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Page, type TestInfo } from '@playwright/test'
 import { listenForResizeErrors, type ResizeDiagnostic } from './resizeDiagnostics'
 
 export { expect, type Page }
@@ -10,15 +10,17 @@ export function allowFault(page: Page, url: string) {
   intentional.get(page)?.add(url)
 }
 
-export const test = base.extend({
-  page: async ({ page, baseURL, javaScriptEnabled }, use, info) => {
+// Explicitly launched persistent contexts and additional tabs can report to the
+// same test without losing errors when a process is closed.
+export function browserDiagnostics(info: TestInfo, baseURL?: string, javaScriptEnabled = true) {
+  const errors: string[] = []
+  const notes = new Set<string>()
+  // The browser dispatches a Window error, which need not reach pageerror
+  // or the console. Store reports outside the page to survive navigation.
+  const resize: ResizeDiagnostic[] = []
+  async function observe(page: Page) {
     const faults = new Set<string>()
     intentional.set(page, faults)
-    const errors: string[] = []
-    const notes = new Set<string>()
-    // The browser dispatches a Window error, which need not reach pageerror
-    // or the console. Store reports outside the page to survive navigation.
-    const resize: ResizeDiagnostic[] = []
     await page.exposeFunction('reportResizeError', (issue: ResizeDiagnostic) => {
       resize.push(issue)
     })
@@ -66,7 +68,8 @@ export const test = base.extend({
       else if (detail === 'net::ERR_ABORTED') note('Canceled', request.url())
       else report(detail, request.url())
     })
-    await use(page)
+  }
+  async function verify() {
     info.annotations.push({ type: 'resize-events', description: String(resize.length) })
     if (errors.length || notes.size || resize.length)
       await info.attach('Browser diagnostics', {
@@ -75,5 +78,14 @@ export const test = base.extend({
       })
     expect(resize, 'Unexpected ResizeObserver events').toEqual([])
     expect(errors, 'Unexpected browser or resource errors').toEqual([])
+  }
+  return { observe, verify }
+}
+export const test = base.extend({
+  page: async ({ page, baseURL, javaScriptEnabled }, use, info) => {
+    const diagnostics = browserDiagnostics(info, baseURL, javaScriptEnabled)
+    await diagnostics.observe(page)
+    await use(page)
+    await diagnostics.verify()
   },
 })

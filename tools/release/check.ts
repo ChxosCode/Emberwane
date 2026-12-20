@@ -10,7 +10,16 @@ import { createRun, pass, type Run } from './record.ts'
 import { sha256 } from './artifact.ts'
 
 const source = process.cwd()
-const modes = ['integration', 'assets', 'production', 'pages', 'release', 'visual', 'science']
+const modes = [
+  'durability',
+  'integration',
+  'assets',
+  'production',
+  'pages',
+  'release',
+  'visual',
+  'science',
+]
 const previous = '29191c8b6f3d0b169880af71f8a66201d278ece2'
 const { values, positionals } = parseArgs({
   allowPositionals: true,

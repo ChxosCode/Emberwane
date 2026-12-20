@@ -2,7 +2,12 @@
 import { quantity, type ControlUnit } from '../observer/controlSemantics'
 import { significant } from '../observer/measurements'
 import ValidatedNumber from './ValidatedNumber.vue'
-import { compactRetentionHint, retentionHint, useFeedback } from '../observer/workProtection'
+import {
+  compactRetentionHint,
+  retentionHint,
+  sameSettings,
+  useFeedback,
+} from '../observer/workProtection'
 import { computed, ref, watch } from 'vue'
 import { ArrowUp, RotateCcw } from '@lucide/vue'
 import {
@@ -144,7 +149,7 @@ function angle(v: WindVector) {
         <button
           v-for="(name, key) in windNames"
           :key="key"
-          :aria-pressed="s.wind === windProfiles[key]"
+          :aria-pressed="sameSettings(s.wind, windProfiles[key])"
           @click="chooseWind(key)"
         >
           {{ name }}
