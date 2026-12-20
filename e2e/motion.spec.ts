@@ -106,11 +106,15 @@ test('saving during a turn preserves the displayed direction while canceling let
   await button(p, 'Save current sky').click()
   await p.clock.fastForward(900)
   await button(p, 'Save').click()
+  await expect(p.locator('dialog[open]')).toHaveCount(0)
   await expect(button(p, 'Explore')).toBeVisible()
   await p.clock.fastForward(900)
   await button(p, 'Explore').click()
   await button(p, 'My scenarios').click()
   await button(p, 'Reopen').click()
+  // Play is visible behind the modal while IndexedDB is still reading.
+  // Wait for the committed opening before comparing all three coordinates.
+  await expect(p.locator('dialog[open]')).toHaveCount(0)
   await expect(button(p, 'Play')).toBeVisible()
   expect(await position(p)).toEqual(visible)
 })
