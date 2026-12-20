@@ -17,7 +17,7 @@
 | In progress | Work has started and there is an active record in the project tracker.                  |
 | Deferred    | Work was explicitly set aside. Resume from its existing record.                         |
 
-[Gold](gold/README.md#progress-tracker) remains the current release priority. [M9 · Scenarios and Aurora](roadmap.md#9-scenarios-and-aurora) is planned after Gold. Work has yet to start. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
+[M9 · Scenarios and Aurora](milestone-9.md#progress) is in planning on a separate branch. The agreed M9 features remain planned while [9A](scenario-architecture.md) is under discussion. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
 
 The [roadmap](roadmap.md#three-ways-to-enjoy-one-sky) sets the product direction. For each major feature, identify what someone can observe, discover and create in its first release. Keep established behavior in the technical guides and future extensions here.
 

@@ -1,0 +1,102 @@
+# Milestone 9 — Scenarios and Aurora
+
+[Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture discussion](scenario-architecture.md) · [Gold release tracker](gold/README.md)
+
+**December 19, 2026 · Planning.** The scope and nine phases below are agreed. We are discussing 9A. No M9 features have shipped or been implemented. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
+
+## What success looks like
+
+Open directly into the Geminids over Open Prairie. Choose Mountain Valley and an auroral display. Watch a faint meteor cross a bright curtain, then inspect why it was difficult to see. Change its mass and breakup, apply it to the sky and add a second fireball. Set the opening a few seconds before the pair arrive.
+
+A friend can open that night from a file, watch both flashes light the valley, rewind, turn away from the meteors and see the valley respond again. They can soften the aurora to study the original meteor or save a personal variation. The creator can resume an unfinished study privately.
+
+This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sky) test for M9. Keep the familiar sky available without requiring a project, account or mode selection.
+
+## Progress
+
+| Phase                                                                                                   | Status                    | Evidence needed to finish                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [9A · Scenario architecture and simulation state](scenario-architecture.md)                             | Planned · discussion open | Reconstruct both existing showers in memory with the same event identities, time, observing conditions and chosen view. Protect the current workspace on failure. |
+| [9B · Scenario library and persistence](#9b-scenario-library-and-persistence)                           | Planned                   | Reopen after a browser restart and transfer a complete sky to another browser without personal editing state.                                                     |
+| [9C · Authored meteors and experiment application](#9c-authored-meteors-and-experiment-application)     | Planned                   | Apply, reschedule, duplicate, relocate and restore an edited meteor. Regenerate the shower without losing or doubling the event.                                  |
+| [9D · Multi-event playback and illumination](#9d-multi-event-playback-and-illumination)                 | Planned                   | Replay overlapping fireballs and recover their combined lighting on a direct seek, including a source behind the observer.                                        |
+| [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Planned                   | Approve the visual direction and a measured rendering approach on both landscapes.                                                                                |
+| [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Planned                   | Recover the same evolving display in either hemisphere through camera turns, varied frame rates, pause, acceleration and seeks.                                   |
+| [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Planned                   | Demonstrate simulated effects on visibility and terrain. Show that appearance-only changes preserve readings.                                                     |
+| [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Planned                   | Compose, preview, exchange and remix a night across desktop and phone layouts.                                                                                    |
+| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Planned                   | Pass the complete replay exercise, existing Gold regressions and the agreed performance and accessibility checks.                                                 |
+
+Use this table for delivery status. Record each material decision, verification result, revision and remaining issue in the [progress log](#progress-log). The [roadmap](roadmap.md) owns product direction and the [backlog](feature-backlog.md) retains ideas beyond the agreed scope.
+
+## Scope and sequence
+
+M9 supports one generated shower from the existing Geminids or Perseids, one optional auroral system and multiple individually authored meteors. The familiar opening remains available with the aurora off. Preserve Vue, TypeScript, Three.js, WebGL 2, the simulation boundary and the existing worker model. Extend shared behavior when two features actually need it.
+
+Start with the [9A in-memory round trip](scenario-architecture.md). Use it for local persistence in 9B and authored events in 9C–9D. Visual research in 9E can proceed independently once agreed. Its results inform 9F. Combine the two strands in 9G–9H and qualify them together in 9I. Each phase should leave a working simulator.
+
+### 9B Scenario library and persistence
+
+Save complete scenarios locally. Support naming, saving a copy, renaming, duplicating, deleting, opening and resuming work. Keep a private workspace per scenario, separate from the opening a recipient sees. Preserve unfinished work across a browser restart.
+
+Deliver portable import and export alongside local saving. Use the same versioned scenario definition for both. Validate compatibility, resources, numeric bounds and computational cost before replacing anything. Test interrupted writes, unavailable storage, corrupt or unsupported files and cancellation. A failed operation must leave a usable original. A change of hosting origin requires an explicit transfer of browser-local work.
+
+### 9C Authored meteors and experiment application
+
+Make **Apply to sky** explicit. Unapplied trials remain private. Preserve the original generated event for restoration and keep the applied event independent of the active shower. Separate its authored identity, its source entry and the physical realization that determines its behavior. A duplicate has its own identity without claiming the same replacement.
+
+Follow the [time and location rules](roadmap.md#apply-to-sky). Support fixed UTC and offsets from the configured start. Moving the observer changes what they can see. Relocation changes where the event occurs. Test seed and shower changes in both directions. Reconcile playback, inspection, searches and sighting reports so a replaced source appears only once. Distinguish authored events from the generated population in statistics.
+
+### 9D Multi-event playback and illumination
+
+Carry trajectory, composition, emission, fragmentation, flares and applicable appearance choices into ordinary playback. Prepare bounded intervals around the cursor and reconstruct them after a seek. Measure expensive simultaneous cases before setting supported limits.
+
+Combine atmospheric and terrain light from active authored sources in linear light before presentation gain. Include off-camera sources and avoid counting an inspected source twice. Verify two overlapping flashes against each isolated contribution. Preserve the [existing Train study](trains.md) and [numerical playback limits](numerical-sky.md) while testing what users can see at each speed.
+
+### 9E Aurora visual research and artistic direction
+
+Compare quiet arcs, draped curtains, active bands, overhead coronas and extreme displays. Review stills and motion over Open Prairie and Mountain Valley. Look for depth when turning toward the zenith, fine rays, slowly evolving structure, legible stars, natural darkness and readable controls.
+
+Compare a procedural sky shader with three-dimensional curtains and procedural shading under matched cameras, exposures and workloads. The hybrid approach is a candidate. Select the technique after reviewing the appearance, motion, memory and frame costs. Review licenses and attribution before incorporating references, data or assets.
+
+### 9F Aurora simulation and rendering
+
+Use site, approximate geomagnetic conditions and activity to inform plausible placement in either hemisphere. Explain the approximation and avoid forecasting claims. Use a dedicated seed and simulation time for movement at several timescales. Preserve the same structure when rewinding or turning the camera. Test horizon and zenith views, long intervals and changes of rendering quality.
+
+### 9G Aurora controls and environmental interaction
+
+Start with approachable presets, activity, coverage, brightness, movement and seed. Offer deeper placement, altitude, height, thickness, folds, rays, bands, color and variation controls. Allow fictional placement anywhere. Distinguish modeled light from artistic treatment at the point of adjustment.
+
+Share broad directional brightness between rendering, stellar contrast and automatic meteor detection. Keep fine detail affordable. A bright curtain should reduce local meteor contrast without altering the meteor's trajectory, emitted power or direct received light. Respect a manual visibility limit. Strong auroras should cast a subtle ambient glow on terrain. Explain why the display and meteor are visible from the site.
+
+### 9H Scenario composition and sharing experience
+
+Make the authored event list easy to reach from the existing sky. Let a creator watch, inspect and manage events and choose opening time, camera, field of view, speed and autoplay. Default to a paused view at the saved instant. Preview framing on different screen shapes. Preserve keyboard, touch and nonvisual access.
+
+Preview the location included in a shared copy. Offer a substitute site and explain hidden events and any location clues retained by geographically fixed meteors. Preserve the original. A recipient can explore immediately and save a personal copy. Include a guided example combining all three pillars.
+
+### 9I Integration, optimization and qualification
+
+Run the [Gold verification procedures](gold/verification.md) against the new candidate. Compare against the [C.5.5 desktop baseline](gold/qualification.md) under matched conditions. Check default startup and the aurora-off path, a standard display with a shower, overlapping flashes, repeated scenario switches, expensive seeks, paused idle and graphics recovery. Aim for 60 submissions/s on the reference desktop and qualify the 30 FPS phone target separately on hardware. Record limits explicitly.
+
+Review scientific consistency, file compatibility, import failures, privacy, readability over bright backgrounds, reduced motion, keyboard navigation and responsive editing. Keep hosted publication and its approvals separate.
+
+## End-to-end replay exercise
+
+1. Save a seeded aurora and two overlapping authored fireballs. Give one a fixed UTC and the other an offset from the scenario start. Leave an unrelated study unfinished.
+2. Open the file in a fresh browser on a second device. Verify the intended opening, exactly two events, both flashes and the same broad auroral structure. Check that the private study is absent.
+3. Watch, rewind, turn away and seek directly to the overlap. Compare event times, geometry, emitted light, terrain response and sighting results at matching instants.
+4. Change the generated shower seed, switch showers and return to the original. Check for duplicates in the sky, event list and reports. Move the start and verify that only the relative event moves in time.
+5. Change simulated auroral brightness, then change only the display tint. Check the expected differences in visibility and the unchanged physical readings.
+6. Save a variation, reopen the original and resume the creator's workspace independently.
+
+## Deferred scope
+
+Keep [8C–8E](milestone-8.md) deferred. Ordinary persistent trains belong to [M10](roadmap.md#10-natural-observation-and-persistent-trains), shower editing to [M11](roadmap.md#11-meteor-shower-creator), and concurrent generated showers and storms to [M12](roadmap.md#12-meteor-artistry-and-storms). Lighting every generated meteor remains a [separate idea](feature-backlog.md#315-meteor-and-fireball-illumination).
+
+Additional auroral systems, live space weather, clouds, new landscapes, audio, cinematic capture, accounts, cloud storage, WebGPU migration and a general timeline editor are outside M9. [Gold D](gold/gold-d.md) remains an independent release decision.
+
+## Progress log
+
+| Date       | Decision and evidence                                                                                                                              | Next step                                                                                    |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 2026-12-19 | Created the local M9 branch from `d252506`. Recorded the agreed 9A–9I sequence and separated proposed 9A decisions from the implementation record. | Discuss the scenario boundary, capture rules and replay guarantees before 9A implementation. |

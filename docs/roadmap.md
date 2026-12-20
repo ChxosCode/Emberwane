@@ -1,6 +1,6 @@
 # Emberwane product roadmap
 
-**Working roadmap · December 19, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](#9-scenarios-and-aurora) is the chosen expansion after Gold. Development has yet to begin. Milestones 10–18 are flexible proposals with no delivery dates.
+**Working roadmap · December 19, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](milestone-9.md) is in planning on a separate feature branch. Milestones 10–18 are flexible proposals with no delivery dates.
 
 ## Product vision
 
@@ -43,7 +43,7 @@ The [shared shower architecture](showers.md) and [Perseids](perseids/observing.m
 | Milestone                                           | Direction                                  | What someone could do                                                                             |
 | --------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | [8C–8E](milestone-8.md)                             | Additional showers · **Deferred**          | Observe the Leonids, Alpha Capricornids and Eta Aquariids. Catalog work can resume independently. |
-| [9](#9-scenarios-and-aurora)                        | Scenarios and Aurora · **Next after Gold** | Compose a night with an aurora and several authored meteors, then save and share it.              |
+| [9](#9-scenarios-and-aurora)                        | Scenarios and Aurora · **9A design draft** | Compose a night with an aurora and several authored meteors, then save and share it.              |
 | [10](#10-natural-observation-and-persistent-trains) | Natural Observation and Persistent Trains  | Revisit a missed crossing and watch its train drift as new meteors arrive.                        |
 | [11](#11-meteor-shower-creator)                     | Meteor Shower Creator                      | Create or duplicate a shower and tune its radiant, activity and populations.                      |
 | [12](#12-meteor-artistry-and-storms)                | Meteor Artistry and Storms                 | Reuse designs, shape light curves and combine streams during an exceptional storm.                |
@@ -56,7 +56,9 @@ The [shared shower architecture](showers.md) and [Perseids](perseids/observing.m
 
 ## 9. Scenarios and Aurora
 
-**Planned after Gold.** A scenario is a complete, replayable sky. Its first release should support one generated meteor shower, one auroral system and multiple individually authored meteors. The existing Geminids and Perseids provide the starting showers. Simultaneous independent showers, multiple auroral systems and a general shower editor fall outside M9.
+**Planned.** See the [9A–9I tracker](milestone-9.md#progress) and the [9A architecture discussion](scenario-architecture.md).
+
+A scenario is a complete, replayable sky. Its first release should support one generated meteor shower, one auroral system and multiple individually authored meteors. The existing Geminids and Perseids provide the starting showers. Simultaneous independent showers, multiple auroral systems and a general shower editor fall outside M9.
 
 ### A night someone could make
 
