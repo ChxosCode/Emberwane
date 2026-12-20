@@ -5,6 +5,7 @@ import type { Scenario } from '../scenarios'
 import { showerRegistry } from '../simulation/showers'
 import { changedSky, type SkyLink } from './scenarioLinks'
 import type { LibraryAction, LibraryEdit, ScenarioLibraryController } from './libraryTypes'
+import type { AutomaticCheckpoints } from './automaticCheckpoints'
 import type { useObserver } from './useObserver'
 
 export type { ScenarioLibraryController } from './libraryTypes'
@@ -37,7 +38,11 @@ function title({ sky, presentation }: Scenario) {
 
 /** Route explicit user actions. Nothing opens the database or watches the
  * frame clock at startup. The observer remains the only live copy of the sky. */
-export function useScenarioLibrary(observer: Observer, notify: (message: string) => void) {
+export function useScenarioLibrary(
+  observer: Observer,
+  notify: (message: string) => void,
+  checkpoints?: AutomaticCheckpoints,
+) {
   const { links } = observer
   const demo = computed(() => !observer.snapshot.value)
   let panel: Panel | undefined
@@ -328,6 +333,9 @@ export function useScenarioLibrary(observer: Observer, notify: (message: string)
     workspaceRevision = null
     void run(async () => {
       const request = sequence
+      // Freeze the reviewed revision after our own outstanding writes.
+      if (ui.active?.id === item.id) await checkpoints?.flush()
+      if (sequence !== request) return
       const checkpoint = await repository!.readCheckpoint(item.id)
       if (request !== sequence) return
       if (checkpoint.ok) {
@@ -350,7 +358,10 @@ export function useScenarioLibrary(observer: Observer, notify: (message: string)
     writing = true
     let result: Result<LocalScenario>
     if (updating && record) result = await db.update(record.id, record.revision, sky)
-    else if (target.link.session) {
+    else if (checkpoints?.has(target.link)) {
+      result = await checkpoints.name(target.link, db, ui.name, sky)
+      if (!result.ok) return failure(result)
+    } else if (target.link.session) {
       const session = target.link.session
       if (session.owner !== (record?.id ?? null)) {
         ui.error = 'The working session belongs to a different sky.'

@@ -54,6 +54,13 @@ export default defineConfig({
             { name: 'science', test: /\/src\/simulation\/solutions\/index\.ts$/, minShareCount: 2 },
             { name: 'three-core', test: /\/three\/build\/three\.core\.js$/ },
             { name: 'three-webgl', test: /\/three\/build\/three\.module\.js$/ },
+            // Checkpoint writes and explicit library actions share one lazy
+            // reader. Keep these rules out of the ordinary observing code.
+            {
+              name: 'workspace',
+              test: /\/src\/persistence\/(?!flightVersions)[^/]+\.ts$/,
+              includeDependenciesRecursively: false,
+            },
             // Group the shared observer and UI code after reserving Three's
             // cacheable modules. Workspace validation and reconstruction stay lazy.
             { name: 'registry', minShareCount: 4 },

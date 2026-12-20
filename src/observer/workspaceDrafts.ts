@@ -1,5 +1,6 @@
-import { inject, onScopeDispose, provide, type InjectionKey } from 'vue'
+import { inject, onMounted, onScopeDispose, provide, watch, type InjectionKey } from 'vue'
 import type { EditorDraft } from '../persistence/workspace'
+import { sameSettings } from './workProtection'
 import { showerKey } from '../simulation/showers'
 import type { SetupDraft } from './setupDraft'
 
@@ -89,9 +90,31 @@ export function provideWorkspaceDrafts(inspecting: () => boolean) {
   return Object.assign(capture, { restore, clear, backup })
 }
 
-export function useWorkspaceDrafts(scope: Scope, read: Reader) {
+export const draftActivity: InjectionKey<(editing: boolean) => void> = Symbol(
+  'workspace draft activity',
+)
+
+export function useWorkspaceDrafts(scope: Scope, read: Reader, form = false) {
   const registry = inject(key, null)
   if (registry) onScopeDispose(registry.register(scope, read))
+  const activity = inject(draftActivity, null)
+  // Start after initialization so reopening a form or restoring saved text
+  // never counts as typing. Closing a form can clear already captured drafts.
+  if (activity)
+    onScopeDispose(() => {
+      if (read().length) activity(false)
+    })
+  if (activity)
+    onMounted(() => {
+      watch(
+        read,
+        (next, previous) => {
+          if ((form && !previous.length) || sameSettings(next, previous)) return
+          activity(next.length > 0)
+        },
+        { flush: 'sync' },
+      )
+    })
   return (editor: Editor, field: string) => registry?.take(scope, editor, field)
 }
 

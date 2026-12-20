@@ -6,6 +6,7 @@ import RadiantStudy from './components/RadiantStudy.vue'
 import CelestialSelection from './components/CelestialSelection.vue'
 import SkyInterruption from './components/SkyInterruption.vue'
 import { useWorkspaceModules } from './observer/useWorkspaceModules'
+import { useAutomaticCheckpoints } from './observer/useAutomaticCheckpoints'
 import { useScenarioLibrary } from './observer/useScenarioLibrary'
 import { sameSettings, useFeedback } from './observer/workProtection'
 import LandscapeTransition from './components/LandscapeTransition.vue'
@@ -89,7 +90,7 @@ import {
   stepZoom,
 } from './observer/view'
 
-const props = defineProps<{ start?: ObservationStart }>()
+const props = defineProps<{ start?: ObservationStart; manualCheckpoints?: boolean }>()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const help = ref<InstanceType<typeof ObserverHelp> | null>(null)
 const settings = ref<InstanceType<typeof ObservationDialog> | null>(null)
@@ -258,7 +259,19 @@ const {
   exitFlight,
 } = observer
 const { feedback: saveMessage, notify: saved } = useFeedback()
-const { ui: library, sync: syncSky, protect: protectSky } = useScenarioLibrary(observer, saved)
+const checkpoints = props.manualCheckpoints
+  ? undefined
+  : useAutomaticCheckpoints(observer, () => ({
+      sky: skyExpanded.value,
+      entries: entriesExpanded.value,
+      workspace: reader.value?.workspaceKind,
+      editor: reader.value?.readFlightEditor?.(),
+    }))
+const {
+  ui: library,
+  sync: syncSky,
+  protect: protectSky,
+} = useScenarioLibrary(observer, saved, checkpoints)
 // Keep scenario operations on the mounted component. No route or browser
 // global is needed to invoke them from a host.
 defineExpose({

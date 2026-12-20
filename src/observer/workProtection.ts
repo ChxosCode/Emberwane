@@ -1,8 +1,9 @@
 import { inject, onBeforeUnmount, provide, ref, shallowRef, type InjectionKey } from 'vue'
 
 export const retentionHint =
-  'This tab can restore one previous edited meteor per observation. Reloading clears edits.'
-export const compactRetentionHint = 'One edited meteor per sky in this tab. Reloading clears edits.'
+  'This tab can restore one previous edited meteor per observation. Reloading ends this session.'
+export const compactRetentionHint =
+  'One edited meteor per sky in this tab. Reloading ends this session.'
 
 export const draftHint =
   'Unapplied edits. Leave a valid field or press Enter to apply. Escape reverts.'

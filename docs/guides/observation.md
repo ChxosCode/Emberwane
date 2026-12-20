@@ -59,7 +59,7 @@ Open the shower panel to explore a minute. **Local entries** counts particles cr
 
 ## Protect your work
 
-Each observation can retain one previous edited meteor in this tab. Reloading clears the work. **Restore last experiment** in the shower panel returns to the retained flight, paused. If that panel is missing, open the date panel and turn flights back on.
+Each observation can retain one previous edited meteor in this tab. After edits, this site may store a private checkpoint in your browser, including the observation location and unfinished fields. Keep this tab open to continue editing. Reloading starts a new sky, and you cannot reopen checkpoints yet. **Restore last experiment** in the shower panel returns to the retained flight, paused. If that panel is missing, open the date panel and turn flights back on.
 
 Starting a new observation or changing the simulation seed, mass cutoff or sky model can clear your experiment. Review any warning. Canceling lets you keep editing. Leaving an edited example can discard changes made during that visit.
 

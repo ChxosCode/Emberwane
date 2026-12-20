@@ -462,7 +462,8 @@ defineExpose({ show })
             <p v-if="inspection.inspecting">
               Choose <strong>Save underlying sky</strong> in the toolbar or More. This saves the
               observation that Back to observation would restore. Your trial, Train and Recovery
-              settings stay in this tab. Return to observation before opening another sky.
+              settings stay separate from the saved sky. Return to observation before opening
+              another sky.
             </p>
             <p v-else>
               Rewind before a meteor you want to see again. Choose
@@ -476,16 +477,20 @@ defineExpose({ show })
               version.
             </p>
             <p>
-              Scenarios are stored in this browser on this site. Clearing site data or ending a
-              private browsing session may remove them. Experiments and unsaved changes are lost on
-              reload.
+              This browser stores your scenarios for this site. After an edit, Emberwane can also
+              store a private checkpoint with your location, study settings and unfinished fields.
+              Clearing site data or ending a private browsing session can remove both.
+            </p>
+            <p>
+              Keep this tab open to continue your work. Reloading starts a fresh sky. There is no
+              control to reopen a private checkpoint yet.
             </p>
           </details>
           <details v-if="map">
             <summary>Protect and restore experiments</summary>
             <p>
-              This tab keeps one previous edited meteor per observation. Reloading clears
-              experiments. Saving a scenario preserves the underlying sky.
+              This tab keeps one previous edited meteor per observation. Saving a scenario preserves
+              the underlying sky.
             </p>
             <p>
               Open the shower’s Activity panel or the Flight experiment editor and choose
@@ -507,8 +512,8 @@ defineExpose({ show })
             <summary>Troubleshooting and controls</summary>
             <p>
               Changing browser tabs pauses playback until you return. If graphics or a calculation
-              are interrupted, try <strong>Retry</strong> first. Reloading clears experiments and
-              unsaved settings. You can reopen saved skies from My scenarios.
+              are interrupted, try <strong>Retry</strong> first. Reloading ends the current editing
+              session. You can reopen saved skies from My scenarios.
             </p>
             <p v-if="map">
               If a study cannot open, retry or return to the previous view. A failed guided example

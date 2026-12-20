@@ -161,6 +161,7 @@ export function useObserver(
   const exampleError = ref('')
   const scenarioOpening = shallowRef<ScenarioOpening | null>(null)
   const links = useScenarioLinks()
+  let checkpoint: { depart(): void; configured(custom: boolean): void } | undefined
   const priorObservation = shallowRef<ObservationBookmark | null>(null)
   const visitOrigin = computed(() => describeOrigin(priorObservation.value))
   let installing = false
@@ -2041,6 +2042,7 @@ export function useObserver(
 
   const { activation, activateScenario, restoreWorkspace, cancelActivation, graphicsInterrupted } =
     useScenarioActivation(clock, {
+      beforeChange: () => checkpoint?.depart(),
       available: () =>
         !!(
           skyTime &&
@@ -2160,6 +2162,7 @@ export function useObserver(
         !skyTime ||
         links.current.value.custom ||
         !sameSettings(observationSetup(), settings)
+      if (links.current.value.record) checkpoint?.depart()
       const previous = bookmarkObservation()
       const original = priorObservation.value ?? previous
       scenery.switchTo(settings.landscapeId, () => {
@@ -2178,8 +2181,9 @@ export function useObserver(
           experiment: null,
         })
         centerRadiant()
-        links.start(underlyingSky(), custom)
+        links.configure(underlyingSky(), custom)
         committed?.()
+        checkpoint?.configured(custom)
       })
     })
   }
@@ -2200,6 +2204,7 @@ export function useObserver(
     )
   }
   function finishReturnToDemo() {
+    checkpoint?.depart()
     scenery.navigate(defaultLandscape, restoreDemo)
   }
   function restoreDemo() {
@@ -2395,6 +2400,7 @@ export function useObserver(
     if (activation.value !== 'idle') return
     if (!ready.value || (inspection.inspecting && !priorObservation.value)) return
     if (id !== 'demo' && !prepareTerrain(() => launchExample(id, onStart))) return
+    checkpoint?.depart()
     const saved = priorObservation.value ?? bookmarkObservation()
     const previous = priorObservation.value ? null : underlyingSky()
     const settings = initialObservation(id)
@@ -2467,6 +2473,7 @@ export function useObserver(
     if (activation.value !== 'idle') return
     const saved = priorObservation.value
     if (!saved) return
+    checkpoint?.depart()
     scenery.navigate(saved.landscapeId, () => {
       const navigation = parkedNavigation
       const origin = links.origin()
@@ -2635,6 +2642,7 @@ export function useObserver(
 
   return {
     nav,
+    stars,
     relationship,
     view,
     allSky,
@@ -2680,6 +2688,9 @@ export function useObserver(
     holdExplore: (active: boolean) => holdControls('explore', active),
     holdLibrary: (active: boolean) => holdControls('library', active),
     links,
+    onCheckpointBoundary(hooks: NonNullable<typeof checkpoint>) {
+      checkpoint = hooks
+    },
     underlyingSky,
     holdCamera: (active: boolean) => holdControls('camera', active),
     holdGraphZoom: (active: boolean) => holdControls('graphZoom', active),

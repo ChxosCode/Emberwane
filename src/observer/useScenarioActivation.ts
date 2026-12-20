@@ -5,6 +5,7 @@ import type { Playback } from './playback'
 import type { RestorableWorkspace } from './workspaceRestore'
 
 interface ActivationHooks {
+  beforeChange(): void
   available(): boolean
   confirm(
     destination: Destination,
@@ -35,6 +36,7 @@ export function useScenarioActivation(clock: Playback, hooks: ActivationHooks) {
         reason: 'unavailable',
         message: 'Open a scenario from a ready observation.',
       })
+    hooks.beforeChange()
     return new Promise<ActivationResult>((resolve) => {
       const request = new AbortController()
       function finish(result: ActivationResult) {

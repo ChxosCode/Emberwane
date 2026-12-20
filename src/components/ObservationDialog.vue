@@ -53,7 +53,7 @@ const activating = computed(
 )
 const draft = shallowRef<SetupDraft>()
 const takeSetup = useStagedSetup()
-useWorkspaceDrafts('observation', () => (draft.value ? setupDrafts(draft.value) : []))
+useWorkspaceDrafts('observation', () => (draft.value ? setupDrafts(draft.value) : []), true)
 const active = useShower()
 const shower = computed(() => draft.value?.current.shower ?? active.value)
 provide(showerContext, shower)

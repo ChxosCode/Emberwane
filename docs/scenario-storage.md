@@ -2,7 +2,7 @@
 
 [Milestone tracker](milestone-9.md#9b-scenario-library-and-persistence) · [Scenario definition](scenario-architecture.md#scenario-values-in-9a2) · [Private state inventory](scenario-state.md)
 
-**9B.2 connects the library to Explore.** Emberwane still starts in the live sky. The library view and IndexedDB adapter load on demand. The user explicitly saves a scenario. Automatic workspace recovery and file exchange belong to [9B.3–9B.6](milestone-9.md#9b-scenario-library-and-persistence).
+**9B.3d adds automatic private checkpoints.** Emberwane still starts in the live sky. The library view and IndexedDB adapter load on demand. Saving a named scenario remains explicit. The controls to resume a checkpoint and exchange files are [planned](milestone-9.md#9b-scenario-library-and-persistence).
 
 ## Saving and opening a sky
 
@@ -27,7 +27,7 @@ The [library controller](../src/observer/useScenarioLibrary.ts) checks committed
 
 Before a destructive in-app switch, protect changed named skies, configured custom observations and substantive changes to ordinary unnamed skies. The current visit and its parked origin can each require a decision. **Save and continue** commits before proceeding. **Discard and continue** permits replacement without changing the saved version. **Cancel** keeps the original and its initiating surface. The observer separately checks for loss of experimental work. Showing a guide that parks the current sky is safe.
 
-If another tab has updated the same record, save the variation separately or explicitly reload the newer record. Failure to write leaves the live sky available. Close a failed library view or retry. Only a successful transaction establishes a new association. The app currently makes no automatic checkpoints or writes during playback. The [9B.3a contracts](#workspace-contracts-in-9b3a) support future capture and recovery.
+If another tab has updated the same record, save the variation separately or explicitly reload the newer record. Failure to write leaves the live sky available. Close a failed library view or retry. Only a successful transaction establishes a new association. [Automatic checkpointing](#automatic-checkpointing-in-9b3d) uses separate private records and does not update the saved opening.
 
 ## Open and Resume work
 
@@ -40,7 +40,7 @@ The storage foundation defines a checkpoint as a single replaceable working posi
 
 ## Workspace contracts in 9B.3a
 
-The repository can now round-trip all four private destinations. These are internal contracts. Automatic saving and the **Resume work** controls remain [later steps](milestone-9.md#9b3-personal-workspace-capture-and-restoration). Saving a sky today still leaves experiments in memory.
+The repository can now round-trip all four private destinations. These are internal contracts. The app writes these records on meaningful edits. The **Resume work** controls remain a [later step](milestone-9.md#9b3-personal-workspace-capture-and-restoration).
 
 ### Return paths and private inputs
 
@@ -122,7 +122,7 @@ if (capture.ok) {
 }
 ```
 
-The [test fixture](../e2e/fixtures/scenario.ts) exposes these calls to Playwright. The production app has no equivalent browser global. Neither operation opens IndexedDB, takes ownership of a checkpoint or writes a record. Automatic checkpointing follows in 9B.3d. The **Resume work** interface follows in 9B.3e.
+The [test fixture](../e2e/fixtures/scenario.ts) exposes these calls to Playwright. The production app has no equivalent browser global. Neither operation takes ownership of the supplied checkpoint. The separate [automatic writer](#automatic-checkpointing-in-9b3d) can save an outgoing visit before replacement. The **Resume work** interface follows in 9B.3e.
 
 ### What comes back
 
@@ -153,6 +153,35 @@ Ordinary activation and reconstruction share a single [request](../src/observer/
 | `invalid` or `incompatible` | Keep the checkpoint intact. Inspect the reason and check the saved inputs and model revisions.                                                                    |
 | `canceled`                  | Continue the current visit. Late replies have no authority to switch the workspace.                                                                               |
 | `failed`                    | Preserve the checkpoint. Retry after the blocked resource, worker or graphics context recovers. The caller can still open a compatible saved scenario separately. |
+
+## Automatic checkpointing in 9B.3d
+
+**Keep the tab open to continue a study.** Emberwane now tries to save a separate private checkpoint in IndexedDB after meaningful work. The **Resume work** controls are planned for 9B.3e. Opening a saved scenario or reloading the app still starts an observation without restoring a private study.
+
+### When work is saved
+
+| Action                                                                               | Checkpoint behavior                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Watch the opening, pan, change speed, visit an example or inspect a crossing         | Viewing alone leaves storage unopened. The elapsed-time demo has no eligible working sky.                                                                                                     |
+| Configure a custom observation, change sky settings, edit a meteor or adjust a study | Start protecting that visit. A guided example can have its own edits. The observation parked behind it keeps its own identity.                                                                |
+| Type an unfinished number or edit Observation settings                               | Preserve the draft separately from applied values. Merely opening the form does not count. Dismissing or correcting a draft can remove it from the next capture.                              |
+| Edit continuously                                                                    | Wait 700 ms after the latest input. Request a snapshot within five seconds of the first edit in a burst even if input continues. Browser throttling and storage latency can delay completion. |
+| Change the graph, seek, pause, leave a study or hide the page                        | Update an already active workspace. Pausing, a workspace switch and the first hide event request an immediate capture. Ordinary playback has no periodic save.                                |
+| Open a named sky for viewing                                                         | Preserve its existing checkpoint. Only new work in an empty slot or an issued editing session can start automatic writes.                                                                     |
+
+The [signals](../src/observer/checkpointSignals.ts) watch editor inputs and separate them from navigation and solver progress. The [application](../src/observer/useAutomaticCheckpoints.ts) listens for pause, workspace changes, visibility changes and page hiding. Each capture uses the existing observer method and stores its detached inputs. A transition or unavailable renderer leaves the last valid record intact.
+
+The [scheduler](../src/observer/checkpointScheduler.ts) runs at most one writer per visit. Later requests can replace the waiting snapshot. Identical snapshots skip the write. There is no timer during idle viewing. A final page hide is a best effort. A browser that closes before the transaction completes can lose the latest changes.
+
+### One slot per owner
+
+The [coordinator](../src/observer/automaticCheckpoints.ts) claims an empty slot on the first eligible write. Each successful transaction supplies the handle for the next revision. Applying a draft from an unnamed visit continues its own slot, including when an example becomes a custom sky. Starting from a named sky keeps that record independent. An example cannot borrow the parked observation’s session.
+
+A switch captures the departing work before the destination replaces its controls. The outgoing writer may finish an explicitly requested final capture. Retired timers cannot read the next visit. Deleting a linked record retires the writer and invalidates its handle. Naming waits for outstanding writes. It moves an owned unnamed checkpoint or forks an owned named checkpoint with the latest inputs. **Duplicate** still copies only the saved sky.
+
+A conflicting tab or an occupied, damaged or incompatible slot stops automatic writes for that visit. The existing record stays intact. A separate explicit save can keep the current edits with a new record. A temporary storage or capture failure can retry on a later change without a polling loop. Explicit scenario saving and private checkpoints have separate outcomes.
+
+The private snapshot can include the site, unfinished fields and study settings. It stays in this browser profile on this origin. The portable scenario still excludes private history. The [browser tests](../e2e/workspace-checkpoints.spec.ts) use the ordinary app and real IndexedDB. The [in-memory fixture](../e2e/fixtures/scenario.ts) turns off automatic scheduling to isolate manual capture, reconstruction and scientific replay.
 
 ## Records and ownership
 

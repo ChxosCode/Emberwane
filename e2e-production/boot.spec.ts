@@ -136,7 +136,12 @@ test('ordinary startup opens no database and fetches no scenario library assets'
   await expect(root).not.toHaveAttribute('data-database-opened', 'true')
   expect(files).toEqual([])
 
-  // Also prove both probes can observe the real lazy path.
+  // The first deliberate edit needs only the private store. The dialog and
+  // reconstruction code should remain deferred.
+  await page.keyboard.press('t')
+  await expect(root).toHaveAttribute('data-database-opened', 'true')
+  expect(files.some((path) => path.includes('/workspace-') && path.endsWith('.js'))).toBe(true)
+  expect(files.some((path) => /ScenarioLibrary|workspaceRestore/.test(path))).toBe(false)
   await choose(page, 'My scenarios')
   await expect(button(page, 'Close library')).toBeVisible()
   await expect(root).toHaveAttribute('data-database-opened', 'true')

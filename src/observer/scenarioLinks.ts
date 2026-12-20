@@ -32,14 +32,41 @@ export function useScenarioLinks() {
   let origin: { link: SkyLink; sky: Scenario | null } | null = null
 
   let release: ((session: WorkspaceSession) => void) | undefined
+  type Retirement = (link: SkyLink, removed: boolean, release: () => void) => void
+  let onRetirement: Retirement | undefined
+  function onRetire(handler: Retirement) {
+    onRetirement = handler
+  }
   function onRelease(handler: (session: WorkspaceSession) => void) {
     release = handler
   }
   // A parked origin is still recoverable in this visit. Only retire a link
   // when the observer actually commits the change that removes it.
-  function retire(link: SkyLink) {
-    if (link.session) release?.(link.session)
-    link.session = null
+  function retire(link: SkyLink, removed = false) {
+    const finish = () => {
+      if (link.session) release?.(link.session)
+      link.session = null
+    }
+    if (onRetirement) onRetirement(link, removed, finish)
+    else finish()
+  }
+
+  // Applying a draft continues its own unnamed slot, including a temporary
+  // guide becoming a custom sky. A named or parked slot never moves here.
+  function configure(baseline: Scenario | null, custom: boolean) {
+    const link = current.value
+    if (link.record) return start(baseline, custom)
+    if (origin) retire(origin.link)
+    origin = null
+    link.temporary = false
+    link.baseline = baseline
+    link.custom = custom
+  }
+
+  function dispose() {
+    retire(current.value, true)
+    if (origin) retire(origin.link, true)
+    origin = null
   }
 
   function start(baseline: Scenario | null, custom = false) {
@@ -66,7 +93,7 @@ export function useScenarioLinks() {
     for (const link of [current.value, origin?.link]) {
       if (link?.record?.id === id) {
         link.record = null
-        retire(link)
+        retire(link, true)
         link.custom = true
       }
     }
@@ -83,5 +110,17 @@ export function useScenarioLinks() {
     }
   }
 
-  return { current, start, visit, leave, forget, rename, onRelease, origin: () => origin }
+  return {
+    current,
+    start,
+    configure,
+    visit,
+    leave,
+    forget,
+    rename,
+    onRelease,
+    onRetire,
+    dispose,
+    origin: () => origin,
+  }
 }

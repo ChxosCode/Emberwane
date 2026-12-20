@@ -377,6 +377,7 @@ export function useRecovery(
 
   return reactive({
     catalog,
+    inputs,
     edited,
     overwrites,
     other,

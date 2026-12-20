@@ -20,7 +20,9 @@ declare global {
 }
 
 // Only this development fixture exposes the mounted component to Playwright.
-const app = createApp(App)
+// Exercise the in-memory API independently of automatic persistence. The
+// checkpoint journeys use the normal entry point and real IndexedDB.
+const app = createApp(App, { manualCheckpoints: true })
 app.onUnmount(trackKeyboard())
 const { captureScenario, captureWorkspace, restoreWorkspace, activateScenario, cancelActivation } =
   app.mount('#app') as InstanceType<typeof App>

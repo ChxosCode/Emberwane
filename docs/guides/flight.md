@@ -2,7 +2,7 @@
 
 Flight lets you stop a meteor in midair. You can examine its last few milliseconds, compare predictions for the same incoming particle or change its mass and watch a hypothetical flight.
 
-**Before editing**, keep this tab open. Emberwane can retain one previous edited meteor in the current observation. Reloading clears your work. Choosing a model or moving the time cursor is safe while you explore.
+**Before editing**, keep this tab open. Emberwane can retain one previous edited meteor in the current observation. This browser can store a private checkpoint after edits, but you cannot reopen it yet. Choosing a model or moving the time cursor is safe while you explore.
 
 ## Compare two predictions in one minute
 
