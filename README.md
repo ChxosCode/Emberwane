@@ -4,7 +4,7 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-[Milestone 9 — Scenarios and Aurora](docs/milestone-9.md) is in progress on the feature branch. The [9A observer API](docs/scenario-architecture.md#scenario-activation-in-9a4) captures and restores observations in memory. [Replay verification](docs/milestone-9.md#9a5-verification) covers both showers across three browser engines. [9B.1](docs/scenario-storage.md) adds an internal IndexedDB repository. Library controls, automatic recovery and file sharing remain planned. The [product roadmap](docs/roadmap.md) keeps Milestones 10–18 as proposals. The [feature backlog](docs/feature-backlog.md) distinguishes existing capabilities from future work. [Further shower catalog work](docs/milestone-8.md) remains deferred.
+[Milestone 9 — Scenarios and Aurora](docs/milestone-9.md) is in progress on the feature branch. The [9A observer API](docs/scenario-architecture.md#scenario-activation-in-9a4) captures and restores observations in memory. [Replay verification](docs/milestone-9.md#9a5-verification) covers both showers across three browser engines. [9B.2](docs/scenario-storage.md#saving-and-opening-a-sky) adds explicit saving and a browser-local scenario library. Automatic recovery and file exchange remain planned. The [product roadmap](docs/roadmap.md) keeps Milestones 10–18 as proposals. The [feature backlog](docs/feature-backlog.md) distinguishes existing capabilities from future work. [Further shower catalog work](docs/milestone-8.md) remains deferred.
 
 Emberwane opens on a **simulated Geminid shower** at 1× over Chicago on December 14, 2026. Keep looking near the center for about seven seconds. The observer starts on **Open Prairie** with illustrative dark rural conditions, independent of actual Chicago sky brightness. Press **H** for an unobstructed view. Press **M** to configure the observation.
 
@@ -19,6 +19,18 @@ Choose **Explore → View the Milky Way** for a dark July night in northern Chil
 Choose **Explore → Moonlit Geminids** to see a meteor pass beneath a nearly full Moon and Jupiter. Turn **Moonlight** off in Sky conditions and choose **Watch again** to compare. Expand **Astronomical details** in the date panel for planet bearings. The [Moon and atmosphere guide](docs/moon-and-atmosphere.md) and [planet guide](docs/planets.md) cover the calculations, controls and reference observations.
 
 Press **N** or open the date panel and choose **Find in sky**. Try `Castor`, `α Gem`, `66 Gem`, `HIP 36850` or `Gemini`. **Sky guides → Show shower guide → Frame shower guide** shows the Geminid radiant relative to Castor and Pollux. For a flight comparison choose **Explore → Inspect a Geminid → Overview → Show radiant relationship**. See [navigation and meteor geometry](docs/sky-navigation.md) and the [catalog sources](docs/sky-catalog.md).
+
+## Save a sky
+
+1. Choose the view and time your sky should open on. To catch a meteor you just saw, rewind a few seconds first.
+2. Choose **Explore → Save current sky**. Check the opening UTC and name, then select **Save**. Explore holds the displayed instant and camera. Closing it lets your original observation continue.
+3. Choose **Explore → My scenarios → Open** in the same browser. A newly saved sky opens paused at the recorded time, direction and zoom. **Reset view** restores the camera alone. **Reopen** returns to the saved sky and its opening.
+
+**Save changes** updates the committed sky and keeps the original opening. **Save a copy** makes your current variation active under a new name. Check **Use current time and view** to start the copy at a different moment. The row menu can rename, duplicate the saved version or delete it. Deleting the current scenario leaves the sky on screen.
+
+During Flight, Train or Recovery, choose **Save underlying sky** in the toolbar or **More**. This saves the observation you would return to. Experimental changes and unfinished studies last only in this tab. A saved example opens later as an ordinary observation. The elapsed-time fictional demo requires switching to an astronomical observation before saving or opening.
+
+The library uses this browser profile and site. Clearing site data or ending a private browsing session can remove local scenarios. A different browser, hostname or port has a separate library. There is no account, synchronization or file export yet.
 
 ## Run locally
 
@@ -38,7 +50,7 @@ Open the local address printed by Vite. The app loads its font, shaders and land
 - If the application cannot start, check the connection and choose **Reload**. A slow download can finish while the recovery button is visible.
 - Observation starts after the first frame with the verified stellar catalog and horizon. The Milky Way can finish loading while you watch. The fictional demo checks the horizon when you first open astronomical settings or a guided sky.
 - If the horizon check fails, choose **Retry** to check it again or **Stay here** to keep watching the demo. A failed landscape change keeps the current panorama and observation.
-- If Flight, Train or Recovery cannot open, retry or return to your previous view. A failed guided launch can return directly to the observation you parked. After repeated failures, **Reload and discard work** starts a fresh session and removes all edits and saved experiments.
+- If Flight, Train or Recovery cannot open, retry or return to your previous view. A failed guided launch can return directly to the observation you parked. After repeated failures, **Reload and discard work** starts a fresh session and clears unsaved changes and in-tab experiments. Scenarios already saved to the local library remain available.
 - Switching tabs or locking the device freezes the sky at the last displayed instant. Returning resumes the previous speed if playback was running. A paused observation stays paused.
 - If you see **Illustrative Milky Way**, open the date panel, choose **Sky conditions** and use **Retry** beside the Milky Way setting. The sky remains usable with an approximate band.
 - If the sky loses its graphics context, wait for the redraw. **Retry** can rebuild the graphics without replacing your open experiment. Reload only if you accept losing this session.
@@ -108,7 +120,7 @@ For **Inspect a split** and **Inspect grain lag** under **Compare**, open **Appe
 
 With three or more destinations, use **Other exits** for secondary actions. On small displays, look at the top of **More**. **I** returns from inspection to the current observation or example sky. Escape dismisses one layer at a time, starting with a draft, menu or panel.
 
-**Custom observation** starts from the visible astronomical example. Cancel to resume it. Applying those settings creates a new custom sky and ends the visit. Emberwane asks before discarding saved experiments in either observation.
+**Custom observation** starts from the visible astronomical example. Cancel to resume it. Applying those settings creates a new custom sky and ends the visit. Emberwane asks before replacing a changed sky or discarding experiments in either observation. Saving a sky leaves experimental edits in the tab.
 
 ### Compare landscapes
 
@@ -297,7 +309,7 @@ Choose **Restore last experiment** in the active shower panel or the flight insp
 
 Restoration tries the latest valid settings once, including any pending or failed change. If that attempt fails, you can retry or go back to the last successful settings. Returning to the sky preserves the configured start even when a fading entry or a Recovery study took you to an earlier instant.
 
-**Reset entire experiment** clears only the selected meteor’s work. A different saved meteor remains available. A new observation, returning to the demo or changing the simulation seed, minimum mass, sky model, material profile or sky breakup policy can clear saved work. You’ll be asked first if anything would be lost. **Reloading the page clears all in-memory work.**
+**Reset entire experiment** clears only the selected meteor’s work. A different saved meteor remains available. A new observation, returning to the demo or changing the simulation seed, minimum mass, sky model, material profile or sky breakup policy can clear saved work. You’ll be asked first if anything would be lost. **Reloading the page clears in-memory edits.** Named scenarios remain in **My scenarios**.
 
 See the [inspection guide](docs/inspection.md), [trajectory sampling and performance](docs/solutions.md) and [selected-flight exposure](docs/observer-solutions.md). The timeline and expected counts use the active sky model, independent of inspector comparisons.
 

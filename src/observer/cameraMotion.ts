@@ -5,6 +5,7 @@ type Transition = {
   origin: View
   target: View
   frame?: number
+  pause?: () => (() => void) | undefined
   arrived: (() => void) | undefined
 }
 
@@ -39,9 +40,22 @@ export function createCameraMotion(view: View, reduced: () => boolean) {
     cancel()
     active = motion
     if (reduced()) return finish()
-    const started = performance.now()
+    let started = performance.now()
+    let heldAt: number | undefined
+    function resume() {
+      if (heldAt === undefined || active !== motion) return
+      started += performance.now() - heldAt
+      heldAt = undefined
+      motion.frame = requestAnimationFrame(advance)
+    }
+    motion.pause = () => {
+      if (heldAt !== undefined || active !== motion) return
+      heldAt = performance.now()
+      if (motion.frame !== undefined) cancelAnimationFrame(motion.frame)
+      return resume
+    }
     function advance(now: number) {
-      if (motion !== active) return
+      if (motion !== active || heldAt !== undefined) return
       const t = Math.max(0, (now - started) / duration)
       if (t >= 1) return finish()
       Object.assign(view, turn(from, motion.target, t))
@@ -65,5 +79,8 @@ export function createCameraMotion(view: View, reduced: () => boolean) {
   function enterFlight(from: View) {
     start(from, { origin: from, target: { ...view }, arrived: undefined }, 240, flightTurn)
   }
-  return { point, enterFlight, finish, cancel }
+  function pause() {
+    return active?.pause?.()
+  }
+  return { point, enterFlight, finish, cancel, pause }
 }

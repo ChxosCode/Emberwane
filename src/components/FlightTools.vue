@@ -196,7 +196,7 @@ dialog[open] {
    breakpoints, including the point where the icons return. */
 @media (max-width: 1499px) {
   .strip button {
-    padding-inline: var(--space-1);
+    padding-inline: 3px;
   }
 }
 @media (max-width: 980px) and (min-width: 761px), (max-width: 580px) {

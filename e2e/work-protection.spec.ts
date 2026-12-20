@@ -61,7 +61,7 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
     ratio: 1,
   })
   await expect(button(p, 'Restart observation')).toBeInViewport({ ratio: 1 })
-  await click(p, 'Restart observation')
+  await click(p, 'Restart observation', 'Discard and continue')
   await expect(prompt).toBeVisible()
   await expect(prompt).toContainText(identity)
   await p.keyboard.press('Escape')

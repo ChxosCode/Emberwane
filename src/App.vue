@@ -6,7 +6,8 @@ import RadiantStudy from './components/RadiantStudy.vue'
 import CelestialSelection from './components/CelestialSelection.vue'
 import SkyInterruption from './components/SkyInterruption.vue'
 import { useWorkspaceModules } from './observer/useWorkspaceModules'
-import { useFeedback } from './observer/workProtection'
+import { useScenarioLibrary } from './observer/useScenarioLibrary'
+import { sameSettings, useFeedback } from './observer/workProtection'
 import LandscapeTransition from './components/LandscapeTransition.vue'
 import { landscapes } from './landscapes/registry'
 import ConfirmChange from './components/ConfirmChange.vue'
@@ -58,6 +59,7 @@ import SkyTimeline from './components/SkyTimeline.vue'
 import {
   Ellipsis,
   SlidersHorizontal,
+  Save,
   Crosshair,
   EyeOff,
   NotebookText,
@@ -118,6 +120,7 @@ const message = ref('')
 let messageTimer = 0
 const fullscreen = ref(false)
 const supportsFullscreen = document.fullscreenEnabled
+const observer = useObserver(canvas, startInDemo, props.start)
 const {
   nav,
   relationship,
@@ -211,13 +214,15 @@ const {
   frameFlight,
   centerMeteor,
   exitFlight,
-} = useObserver(canvas, startInDemo, props.start)
+} = observer
+const { feedback: saveMessage, notify: saved } = useFeedback()
+const { ui: library, sync: syncSky, protect: protectSky } = useScenarioLibrary(observer, saved)
 // Keep scenario operations on the mounted component. No route or browser
 // global is needed to invoke them from a host.
 defineExpose({ captureScenario, activateScenario, cancelActivation })
 provide(fireballCommand, tryFireball)
-watch(scenarioOpening, (opening) => {
-  if (!opening) return
+watch(observationRevision, () => {
+  if (!scenarioOpening.value) return
   savedPanels = null
   returnLocal = false
 })
@@ -467,19 +472,26 @@ watch([workspace, exampleStatus, loadingWorkspace], async ([destination]) => {
 })
 
 function launch(id: ExampleId, accept: () => void) {
-  protectExample(() => {
-    accept()
-    launchExample(id, () => {
-      savedPanels ??= { sky: skyExpanded.value, entries: entriesExpanded.value }
-      skyExpanded.value = entriesExpanded.value = false
-    })
-  }, id)
+  const start = () =>
+    protectExample(() => {
+      accept()
+      launchExample(id, () => {
+        savedPanels ??= { sky: skyExpanded.value, entries: entriesExpanded.value }
+        skyExpanded.value = entriesExpanded.value = false
+      })
+    }, id)
+  if (example.value) protectSky(start, true)
+  else start()
 }
 function leave(accept?: () => void) {
-  protectExample(() => {
-    accept?.()
-    leaveExample(finishLeave)
-  })
+  protectSky(
+    () =>
+      protectExample(() => {
+        accept?.()
+        leaveExample(finishLeave)
+      }),
+    true,
+  )
 }
 function chooseExit(action: Exit) {
   if (action === 'leave') leave()
@@ -508,9 +520,14 @@ function finishLeave() {
 function cancelSearch() {
   inspection.navigationRevision++
 }
+function saveUnderlyingSky() {
+  cancelSearch()
+  library.begin(library.active ? 'update' : 'create')
+}
 function openExplore() {
   cancelSearch()
   holdExplore(true)
+  syncSky()
 }
 function hideControls() {
   cancelSearch()
@@ -561,13 +578,16 @@ function showSettings() {
   settings.value.show(observationSetup())
 }
 function configure(setup: ObservationSetup) {
-  openMap(setup, () => {
-    savedPanels = null
-    returnLocal = false
-    homeView.value = initialView
-    skyExpanded.value = entriesExpanded.value = !compact.value
-    settings.value?.dismiss()
-  })
+  const apply = () =>
+    openMap(setup, () => {
+      savedPanels = null
+      returnLocal = false
+      homeView.value = initialView
+      skyExpanded.value = entriesExpanded.value = !compact.value
+      settings.value?.dismiss()
+    })
+  if (!library.active && !example.value && sameSettings(setup, observationSetup())) apply()
+  else protectSky(apply)
 }
 function inspectSighting(entry: Entry, ms: number) {
   returnLocal = !allSky.value
@@ -685,8 +705,10 @@ function look(az: number, alt: number) {
   view.altitude = alt
 }
 
-const defaultView = computed(() =>
-  example.value ? exampleHomeView(example.value) : (scenarioOpening.value?.view ?? homeView.value),
+const defaultView = computed(
+  () =>
+    scenarioOpening.value?.view ??
+    (example.value ? exampleHomeView(example.value) : homeView.value),
 )
 const resetDescription = computed(() => {
   const { azimuth, altitude, fov } = defaultView.value
@@ -1033,6 +1055,7 @@ onBeforeUnmount(() => {
           :azimuth="view.azimuth"
         />
         <ExploreSky
+          :library="library"
           :map="!!snapshot"
           :flights="inspection.flightsEnabled"
           :inspecting="inspection.inspecting"
@@ -1097,6 +1120,17 @@ onBeforeUnmount(() => {
             <Ellipsis :size="18" /> More
           </button>
           <Teleport defer to="#more-display" :disabled="!compact">
+            <button
+              v-if="inspection.inspecting"
+              type="button"
+              :class="{ glass: !compact }"
+              title="Save underlying sky"
+              aria-label="Save underlying sky"
+              aria-haspopup="dialog"
+              @click="saveUnderlyingSky"
+            >
+              <Save aria-hidden="true" /><span v-if="compact">Save underlying sky</span>
+            </button>
             <button
               v-if="compact"
               type="button"
@@ -1209,7 +1243,7 @@ onBeforeUnmount(() => {
           :view="view"
           @center="centerRadiant"
           @look="look"
-          @demo="returnToDemo"
+          @demo="protectSky(returnToDemo)"
         />
         <EntryPanel
           v-if="snapshot && entryWindow && optics && terrain"
@@ -1389,7 +1423,7 @@ onBeforeUnmount(() => {
       :timing="skyTiming"
       :navigating="navigating"
       :hidden="hidden"
-      :message="message || galaxyNotice"
+      :message="saveMessage || message || galaxyNotice"
       :inspecting="inspection.inspecting"
       :show-waiting="!inspection.trainMode || playing"
       @retry="restartSky"
@@ -1497,6 +1531,13 @@ header {
 }
 .inspecting .tools button {
   border-color: var(--line-strong);
+}
+/* Keep the full strip and the save action reachable with expanded text spacing. */
+@media (min-width: 1180px) and (max-width: 1559px) {
+  .inspecting header,
+  .inspecting header .tools {
+    gap: var(--space-1);
+  }
 }
 @media (max-width: 1119px) and (min-width: 761px) {
   header:has(.exits) .compass {

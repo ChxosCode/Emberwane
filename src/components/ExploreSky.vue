@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { useShower } from '../observer/shower'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   ArrowRight,
   ChartScatter,
   ChevronDown,
   Crosshair,
   Flame,
+  FolderOpen,
   Galaxy,
   LogOut,
   Orbit,
+  Save,
   Telescope,
   Wind,
   Mountain,
@@ -20,9 +22,11 @@ import {
 } from '@lucide/vue'
 import { examples, type ExampleId, type ExampleStatus } from '../observer/examples'
 import type { CalculationPhase } from '../observer/calculationTiming'
+import type { LibraryAction, ScenarioLibraryController } from '../observer/libraryTypes'
 import PanelClose from './PanelClose.vue'
 
 const props = defineProps<{
+  library: ScenarioLibraryController
   inspecting: boolean
   map: boolean
   example: ExampleId | null
@@ -89,6 +93,47 @@ const mode = computed(() =>
   !props.map ? 'Demo shower' : props.flights ? shower.value.name : 'Sky map',
 )
 const options = ref<HTMLElement | null>(null)
+const standalone = ref<HTMLDialogElement | null>(null)
+const listing = ref<HTMLButtonElement | null>(null)
+const fallback = ref<HTMLElement | null>(null)
+const inside = computed(() => props.library.host === 'explore')
+let restore: (() => void) | null = null
+
+// Keep the original choices mounted under the library. The outer scroll
+// area is used only when a very short viewport also needs to scroll the note.
+function visit(event: MouseEvent, action: LibraryAction) {
+  const button = event.currentTarget
+  const group = options.value
+  const parent = group?.parentElement
+  if (!(button instanceof HTMLButtonElement) || !group || !parent) return
+  const top = group.scrollTop
+  const outer = parent.scrollTop
+  restore = () => {
+    parent.scrollTop = outer
+    group.scrollTop = top
+    const target = button.isConnected ? button : listing.value
+    target?.focus({ preventScroll: true })
+  }
+  props.library.begin(action)
+}
+watch(
+  () => props.library.host,
+  async (host, previous) => {
+    if (host === 'standalone') standalone.value?.showModal()
+    else standalone.value?.close()
+    if (previous === 'explore' && !host) {
+      await nextTick()
+      if (chooser.value?.open) restore?.()
+      restore = null
+    }
+  },
+  { flush: 'post' },
+)
+watch(fallback, (panel) => panel?.querySelector('button')?.focus(), { flush: 'post' })
+watch(
+  () => props.library.closeSignal,
+  () => close(),
+)
 let holding = false
 function show() {
   if (!chooser.value || chooser.value.open) return
@@ -157,13 +202,15 @@ watch(
     <dialog
       ref="chooser"
       class="chooser"
-      aria-label="Explore the sky"
-      aria-describedby="visit-note"
-      @click.self="close()"
-      @cancel.prevent="close()"
+      :class="{ library: inside, catalog: inside && library.page === 'list' }"
+      :aria-label="inside ? undefined : 'Explore the sky'"
+      :aria-labelledby="inside ? 'scenario-library-title' : undefined"
+      :aria-describedby="inside ? undefined : 'visit-note'"
+      @click.self="inside ? library.back() : close()"
+      @cancel.prevent="inside ? library.back() : close()"
       @close="!chooser?.open && release()"
     >
-      <div class="heading">
+      <div v-show="!inside" class="heading">
         <div>
           <h2>Explore</h2>
           <p v-if="example" class="current">{{ examples[example].label }}</p>
@@ -178,14 +225,66 @@ watch(
         </button>
         <PanelClose label="Close Explore" autofocus @click="close()" />
       </div>
-      <div class="destinations">
+      <div v-show="!inside" class="destinations">
         <p id="visit-note">
           <template v-if="example">Leave to restore {{ origin }}</template>
           <template v-else
-            >Examples are temporary. Leave an example to restore your sky and saved work.</template
+            >Examples are temporary. Leave an example to return to your sky and work in this
+            tab.</template
           >
         </p>
         <div ref="options" class="groups">
+          <div class="personal" role="group" aria-label="Your sky">
+            <div class="identity">
+              <strong>{{ library.active?.name ?? 'Your sky' }}</strong>
+              <span v-if="library.active">{{
+                library.dirty ? 'Unsaved changes' : 'Saved in this browser'
+              }}</span>
+              <span v-else-if="library.demo">Start an observation to save a sky.</span>
+            </div>
+            <div class="personal-actions">
+              <button
+                v-if="!library.active"
+                class="ui-button"
+                :disabled="library.demo"
+                aria-description="Save the observation and opening view in this browser."
+                @click="visit($event, 'create')"
+              >
+                <Save :size="16" aria-hidden="true" />Save current sky
+              </button>
+              <template v-else>
+                <button
+                  v-if="library.dirty"
+                  class="ui-primary"
+                  aria-description="Update this scenario and keep its saved opening."
+                  @click="visit($event, 'update')"
+                >
+                  Save changes
+                </button>
+                <button
+                  class="ui-button"
+                  aria-description="Make an independent copy of the current sky."
+                  @click="visit($event, 'copy')"
+                >
+                  Save a copy
+                </button>
+              </template>
+              <button
+                ref="listing"
+                class="ui-button browse"
+                aria-label="My scenarios"
+                :aria-description="
+                  library.count === null
+                    ? 'Open and manage skies stored in this browser.'
+                    : library.count + ' saved in this browser.'
+                "
+                @click="visit($event, 'list')"
+              >
+                <FolderOpen :size="16" aria-hidden="true" />My scenarios
+                <span v-if="library.count !== null">{{ library.count }}</span>
+              </button>
+            </div>
+          </div>
           <div
             v-for="group in groups"
             :key="group.title"
@@ -215,7 +314,27 @@ watch(
           </div>
         </div>
       </div>
+      <Teleport v-if="library.host" defer to="#scenario-standalone" :disabled="inside">
+        <component :is="library.component" v-if="library.component" :library="library" />
+        <section v-else ref="fallback">
+          <h2 id="scenario-library-title">Scenario library</h2>
+          <p v-if="library.error" role="alert">{{ library.error }}</p>
+          <p v-else role="status">Loading the library…</p>
+          <div class="progress-actions">
+            <button class="ui-button" @click="library.back()">Cancel</button>
+            <button v-if="library.error" class="ui-primary" @click="library.retry()">Retry</button>
+          </div>
+        </section>
+      </Teleport>
     </dialog>
+    <dialog
+      ref="standalone"
+      id="scenario-standalone"
+      class="library"
+      :aria-labelledby="library.host === 'standalone' ? 'scenario-library-title' : undefined"
+      @click.self="library.back()"
+      @cancel.prevent="library.back()"
+    ></dialog>
     <dialog ref="progress" aria-labelledby="loading-title" @cancel.prevent="emit('leave', close)">
       <section>
         <h2 id="loading-title">{{ example ? examples[example].label : 'Explore' }}</h2>
@@ -224,7 +343,7 @@ watch(
           No calculation progress for 30 seconds. You can wait or restart.
         </p>
         <p v-else-if="slow" role="status">
-          This example is taking longer than usual. Your observation is saved.
+          This example is taking longer than usual. Your observation is held in this tab.
         </p>
         <p v-else role="status">
           {{ example === 'demo' ? 'Preparing the demo…' : 'Preparing the sky…' }}
@@ -296,6 +415,18 @@ dialog {
   width: min(824px, 94vw);
   overflow: hidden;
 }
+.library[open] {
+  /* The sky HUD becomes inert while a scenario prepares. Its modal still
+     owns the cancellation action and remains visible above the held sky. */
+  visibility: visible;
+  pointer-events: auto;
+  width: min(458px, 94vw);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.library[open].catalog {
+  width: min(650px, 94vw);
+}
 .heading {
   flex: none;
   display: grid;
@@ -338,6 +469,59 @@ dialog {
   scrollbar-width: thin;
   padding: var(--space-4) var(--inset) var(--inset);
   scroll-padding-block: var(--space-2);
+}
+.personal,
+.personal-actions,
+.identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+.personal {
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+.identity {
+  min-width: 0;
+  font-size: var(--size-section);
+  flex: 1 1 120px;
+}
+.identity strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+}
+.identity span {
+  font-size: var(--size-note);
+  color: var(--secondary);
+}
+.personal-actions button {
+  min-height: var(--target);
+  border-color: var(--line);
+  padding-inline: var(--space-3);
+}
+.browse {
+  color: var(--mint);
+}
+.browse span {
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+@container chooser (max-width: 490px) {
+  .identity,
+  .personal-actions {
+    flex-basis: 100%;
+  }
+  .personal-actions button {
+    flex-grow: 1;
+    padding-inline: var(--space-2);
+  }
+}
+@container chooser (max-width: 345px) {
+  .personal-actions svg {
+    display: none;
+  }
 }
 .options {
   display: grid;

@@ -7,6 +7,7 @@ type Hold =
   | 'workspace'
   | 'landscape'
   | 'explore'
+  | 'library'
   | 'settings'
   | 'camera'
   | 'graphZoom'

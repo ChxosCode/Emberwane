@@ -396,9 +396,9 @@ defineExpose({ show })
                 <strong>Twinkling</strong> starts off if your device requests reduced motion.
               </p>
               <p>
-                These choices last until you reload and leave meteor brightness, observer thresholds
-                and sighting counts unchanged. <strong>View the Milky Way</strong> turns the glow on
-                just for that example.
+                Saved scenarios keep these choices. Meteor brightness, observer thresholds and
+                sighting counts stay unchanged. <strong>View the Milky Way</strong> turns the glow
+                on just for that example.
               </p>
               <p>
                 The sky opens while the detailed Milky Way loads. If you see
@@ -458,10 +458,34 @@ defineExpose({ show })
             </details>
           </template>
           <details v-if="map">
+            <summary>Save a sky and open it again</summary>
+            <p v-if="inspection.inspecting">
+              Choose <strong>Save underlying sky</strong> in the toolbar or More. This saves the
+              observation that Back to observation would restore. Your trial, Train and Recovery
+              settings stay in this tab. Return to observation before opening another sky.
+            </p>
+            <p v-else>
+              Rewind before a meteor you want to see again. Choose
+              <strong>Explore → Save current sky</strong>, check the time and name, then save. New
+              skies open paused at that time and view. Saving an example keeps your way back.
+            </p>
+            <p>
+              Choose <strong>Explore → My scenarios</strong> to open or manage skies.
+              <strong>Save changes</strong> keeps the original opening. <strong>Save a copy</strong>
+              creates a variation and can use your current time and view. Duplicate copies the saved
+              version.
+            </p>
+            <p>
+              Scenarios are stored in this browser on this site. Clearing site data or ending a
+              private browsing session may remove them. Experiments and unsaved changes are lost on
+              reload.
+            </p>
+          </details>
+          <details v-if="map">
             <summary>Protect and restore experiments</summary>
             <p>
-              This tab keeps one previous edited meteor per observation. Reloading clears all your
-              work. A successful calculation applies your changes for this session.
+              This tab keeps one previous edited meteor per observation. Reloading clears
+              experiments. Saving a scenario preserves the underlying sky.
             </p>
             <p>
               Open the shower’s Activity panel or the Flight experiment editor and choose
@@ -484,7 +508,7 @@ defineExpose({ show })
             <p>
               Changing browser tabs pauses playback until you return. If graphics or a calculation
               are interrupted, try <strong>Retry</strong> first. Reloading clears experiments and
-              settings.
+              unsaved settings. You can reopen saved skies from My scenarios.
             </p>
             <p v-if="map">
               If a study cannot open, retry or return to the previous view. A failed guided example

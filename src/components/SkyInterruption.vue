@@ -184,7 +184,8 @@ function reload() {
     </div>
     <div class="reload" v-if="warnReload">
       <p :id="warning">
-        Reloading the page discards all experiments, settings and saved work in this session.
+        Reloading the page discards all experiments and unsaved changes in this tab. Saved scenarios
+        stay in this browser.
       </p>
       <button class="ui-danger" :aria-describedby="warning" @click="reload">
         Reload and discard work

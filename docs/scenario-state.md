@@ -2,7 +2,7 @@
 
 [Milestone 9](milestone-9.md#progress) · [9A architecture](scenario-architecture.md) · [Reference observations](#reference-observations) · [Gaps for later steps](#gaps-for-later-steps)
 
-**Baseline · December 19, 2026 · `d6dce8d`.** Emberwane can park a sky during a visit, restore a recent experiment and replay seeded events. This inventory records which of those behaviors a future scenario must preserve. The [9A.4 observer API](scenario-architecture.md#scenario-activation-in-9a4) now captures and opens a sky in memory. [9B.1](scenario-storage.md) can persist a working sky, UTC, camera and rate. Editor checkpoints and file exchange remain planned.
+**Baseline · December 19, 2026 · `d6dce8d`.** Emberwane can park a sky during a visit, restore a recent experiment and replay seeded events. This inventory records which of those behaviors a future scenario must preserve. The [9A.4 observer API](scenario-architecture.md#scenario-activation-in-9a4) now captures and opens a sky in memory. [9B.1](scenario-storage.md) can persist a working sky, UTC, camera and rate. [9B.2](scenario-storage.md#saving-and-opening-a-sky) provides explicit scenario saving in Explore. Editor checkpoints and file exchange remain planned.
 
 ## How to read the inventory
 

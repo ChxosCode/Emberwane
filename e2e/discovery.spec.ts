@@ -76,6 +76,7 @@ test('reopening setup previews the new observation and supports cancel or restar
   await button(page, 'Observation settings').click()
   await edit()
   await button(page, 'Restart observation').click()
+  await button(page, 'Discard and continue').click()
   await expect(field(page, 'Simulation seed')).toHaveValue('37')
   await expect(button(page, 'Enhanced')).toHaveAttribute('aria-pressed', 'true')
   await expect(field(page, 'Simulation UTC')).toContainText('08:00:00')

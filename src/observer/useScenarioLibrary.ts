@@ -1,0 +1,507 @@
+import { computed, onBeforeUnmount, shallowReactive } from 'vue'
+import { landscapes } from '../landscapes/registry'
+import type { Failure, Library, LibrarySummary, LocalScenario, Result } from '../persistence'
+import type { Scenario } from '../scenarios'
+import { showerRegistry } from '../simulation/showers'
+import { changedSky, type SkyLink } from './scenarioLinks'
+import type { LibraryAction, LibraryEdit, ScenarioLibraryController } from './libraryTypes'
+import { sameSettings } from './workProtection'
+import type { useObserver } from './useObserver'
+
+export type { ScenarioLibraryController } from './libraryTypes'
+
+type Observer = Pick<
+  ReturnType<typeof useObserver>,
+  | 'links'
+  | 'underlyingSky'
+  | 'scenarioOpening'
+  | 'captureScenario'
+  | 'activateScenario'
+  | 'cancelActivation'
+  | 'holdLibrary'
+  | 'inspection'
+  | 'lastViewed'
+  | 'snapshot'
+>
+
+type Source = { link: SkyLink; sky: Scenario }
+type Guard = { sources: Source[]; proceed: () => void }
+type Panel = typeof import('../components/ScenarioLibrary.vue')
+
+function title({ sky, presentation }: Scenario) {
+  const name =
+    presentation.entries || presentation.flights
+      ? showerRegistry.get(sky.shower.id, sky.shower.version).name
+      : 'Night sky'
+  return name + ' over ' + landscapes[sky.landscapeId].name
+}
+
+/** Route explicit user actions. Nothing opens the database or watches the
+ * frame clock at startup. The observer remains the only live copy of the sky. */
+export function useScenarioLibrary(observer: Observer, notify: (message: string) => void) {
+  const { links } = observer
+  const demo = computed(() => !observer.snapshot.value)
+  let panel: Panel | undefined
+  let repository: Library | undefined
+  let guard: Guard | undefined
+  let source: Source | undefined
+  let now: Scenario | null = null
+  let workspaceRevision: string | null = null
+  let fromList = false
+  let sequence = 0
+  let retry: () => void = () => {}
+  let writing = false
+
+  const ui = shallowReactive<ScenarioLibraryController>({
+    host: null,
+    page: 'list',
+    component: null,
+    closeSignal: 0,
+    count: null,
+    items: [],
+    problems: [],
+    selected: null,
+    name: '',
+    currentView: false,
+    error: '',
+    warning: '',
+    notice: '',
+    busy: false,
+    preparing: false,
+    dirty: false,
+    hasCheckpoint: false,
+    conflict: false,
+    get canReload() {
+      return !observer.inspection.inspecting && !guard && !links.origin()
+    },
+    recent: false,
+    get active() {
+      return links.current.value.record
+    },
+    get demo() {
+      return demo.value
+    },
+    get inspecting() {
+      return observer.inspection.inspecting
+    },
+    get opening() {
+      return this.currentView ? now : (source?.sky ?? null)
+    },
+    begin,
+    edit,
+    open,
+    submit,
+    back,
+    close,
+    saveInstead,
+    discard: proceed,
+    retry: () => retry(),
+    conflictCopy: () => begin('copy'),
+    reload: () => {
+      const active = ui.active
+      if (!active || !ui.canReload) return
+      // Reload is explicit consent to use the newer copy in place of the
+      // conflicted sky. Private experiments still have their own confirmation.
+      openId(active.id, true)
+    },
+  })
+
+  function sync() {
+    const result = observer.captureScenario()
+    ui.dirty = result.ok && changedSky(links.current.value, result.scenario)
+    return result
+  }
+
+  function bind(link: SkyLink, record: LocalScenario) {
+    link.record = record
+    link.custom = false
+    if (link === links.current.value) {
+      observer.scenarioOpening.value = record.scenario.opening
+      sync()
+    }
+  }
+
+  function detach(id: string) {
+    if (ui.active?.id === id) observer.scenarioOpening.value = null
+    links.forget(id)
+    sync()
+  }
+
+  function failure(error: Failure, id?: string) {
+    ui.error = error.message
+    if (error.reason === 'missing' && id) {
+      detach(id)
+      ui.error = 'This scenario was removed in another tab. Your sky is still here.'
+      if (ui.page === 'update') {
+        ui.page = 'create'
+        if (source) ui.name = title(source.sky)
+        retry = submit
+      }
+    }
+    if (error.reason === 'conflict' && id) {
+      if (ui.page === 'update') ui.conflict = true
+      else {
+        ui.error = 'The saved record changed in another tab. Retry to refresh the library.'
+        retry = () => begin('list')
+      }
+    }
+    if (error.reason === 'unavailable') {
+      repository?.close()
+      repository = undefined
+    }
+  }
+
+  function reset() {
+    ui.error = ui.notice = ''
+    ui.conflict = false
+  }
+
+  // A canceled loader cannot install a view, present a stale sky or claim
+  // the next dialog. Writes settle before their owning surface can close.
+  async function run(action: () => Promise<void>, needsStorage = true) {
+    if (ui.busy) return
+    reset()
+    const request = ++sequence
+    retry = () => void run(action, needsStorage)
+    ui.busy = true
+    try {
+      const module = panel ?? (await import('../components/ScenarioLibrary.vue'))
+      if (sequence !== request) return
+      panel = module
+      ui.component = module.default
+      if (needsStorage && !repository) {
+        const result = await module.openLibrary()
+        if (sequence !== request) {
+          if (result.ok) result.value.close()
+          return
+        }
+        if (!result.ok) return failure(result)
+        repository = result.value
+      }
+      await action()
+    } catch {
+      if (request === sequence)
+        ui.error = panel
+          ? 'The library operation could not finish. Your sky is still here.'
+          : 'The scenario library could not load. Retry or return to your sky.'
+    } finally {
+      if (request === sequence) ui.busy = writing = ui.preparing = false
+    }
+  }
+
+  async function refresh() {
+    const request = sequence
+    const result = await repository!.list()
+    if (request !== sequence) return false
+    if (!result.ok) {
+      failure(result)
+      return false
+    }
+    const { items, problems } = result.value
+    ui.items = items
+    ui.problems = problems
+    ui.count = items.length
+    for (const link of [links.current.value, links.origin()?.link]) {
+      const id = link?.record?.id
+      if (id && !items.some((row) => row.id === id) && !problems.some((row) => row.id === id)) {
+        detach(id)
+        ui.notice = 'A linked scenario was removed in another tab. Your sky is still here.'
+      }
+    }
+    return true
+  }
+
+  function present(host: 'standalone' | 'explore') {
+    if (host === 'standalone' && !ui.host) observer.holdLibrary(true)
+    ui.host = host
+  }
+
+  function dismiss(closeExplore = false) {
+    sequence++
+    if (ui.host === 'standalone') observer.holdLibrary(false)
+    else if (closeExplore && ui.host === 'explore') ui.closeSignal++
+    ui.host = null
+    ui.busy = ui.preparing = writing = false
+    guard = source = undefined
+    retry = () => {}
+    ui.selected = null
+    now = null
+    fromList = false
+    reset()
+  }
+
+  function back() {
+    if (ui.preparing) return observer.cancelActivation()
+    if (writing) return
+    if (fromList && ui.page !== 'list') {
+      sequence++
+      guard = source = undefined
+      ui.busy = false
+      ui.page = 'list'
+      reset()
+      return
+    }
+    dismiss()
+  }
+
+  function close() {
+    if (ui.preparing) return observer.cancelActivation()
+    if (!writing) dismiss(true)
+  }
+
+  function capture() {
+    const current = sync()
+    if (!current.ok) {
+      ui.error = current.message
+      return
+    }
+    return { link: links.current.value, sky: current.scenario }
+  }
+
+  function begin(action: LibraryAction) {
+    if (ui.busy) return
+    if (!guard) fromList = ui.host === 'explore' && ui.page === 'list' && action !== 'list'
+    present(ui.host ?? (ui.inspecting ? 'standalone' : 'explore'))
+    ui.page = action
+    ui.currentView = false
+    ui.name = ''
+    ui.selected = null
+    source = undefined
+    now = null
+    ui.recent = false
+    if (action === 'list') {
+      void run(async () => {
+        await refresh()
+      })
+      return
+    }
+    const pending = guard?.sources[0]
+    const target = pending && pending.link !== links.current.value ? pending : capture()
+    const visible = observer.captureScenario(null)
+    if (target) {
+      source = target
+      now = target.link === links.current.value && visible.ok ? visible.scenario : target.sky
+      const last = observer.lastViewed.value?.flight
+      if (last && now.opening.time.kind === 'absolute' && !ui.inspecting) {
+        const since = now.opening.time.utcMs - last.endMs
+        ui.recent = since >= 0 && since <= 30000
+      }
+    }
+    const unavailable = ui.error
+    void run(async () => {
+      if (!target) {
+        ui.error = unavailable
+        retry = () => begin(action)
+        return
+      }
+      if (action === 'update') {
+        if (!ui.inspecting || guard) await save(target)
+        return
+      }
+      if (!(await refresh())) return
+      const names = ui.items.map((item) => item.name)
+      const base = title(target.sky)
+      if (action === 'copy' || names.includes(base))
+        ui.name = panel!.suggestCopyName(
+          action === 'copy' ? (target.link.record?.name ?? base) : base,
+          names,
+        )
+      else ui.name = base
+    })
+  }
+
+  function edit(action: LibraryEdit, item: LibrarySummary) {
+    if (ui.busy) return
+    reset()
+    fromList = true
+    ui.page = action
+    ui.selected = item
+    ui.name =
+      action === 'duplicate'
+        ? panel!.suggestCopyName(
+            item.name,
+            ui.items.map((row) => row.name),
+          )
+        : item.name
+    if (action !== 'delete') return
+    ui.hasCheckpoint = false
+    workspaceRevision = null
+    void run(async () => {
+      const request = sequence
+      const checkpoint = await repository!.readCheckpoint(item.id)
+      if (request !== sequence) return
+      if (checkpoint.ok) {
+        ui.hasCheckpoint = true
+        workspaceRevision = checkpoint.value.revision
+      } else if (checkpoint.reason !== 'missing') failure(checkpoint, item.id)
+    })
+  }
+
+  async function save(target: Source) {
+    const record = target.link.record
+    const sky = ui.opening
+    if (!sky) return
+    const db = repository!
+    const updating = ui.page === 'update'
+    if (updating && !record) {
+      ui.error = 'This sky needs a new name. Save it as a new scenario.'
+      return
+    }
+    writing = true
+    let result: Result<LocalScenario>
+    if (updating && record) result = await db.update(record.id, record.revision, sky)
+    else if (!record && !target.link.temporary && ui.page === 'create') {
+      const checkpoint = await db.readCheckpoint(null)
+      if (!checkpoint.ok && !['missing', 'invalid', 'incompatible'].includes(checkpoint.reason))
+        return failure(checkpoint)
+      // Only promote a matching unnamed sky. Leave unrelated or unreadable
+      // private work in place and save the new sky independently.
+      const pending =
+        checkpoint.ok &&
+        sameSettings(checkpoint.value.snapshot.scenario.sky, sky.sky) &&
+        sameSettings(checkpoint.value.snapshot.scenario.presentation, sky.presentation)
+      result = pending
+        ? await db.promote(ui.name, sky, checkpoint.value.revision)
+        : await db.create(ui.name, sky)
+    } else result = await db.create(ui.name, sky)
+    if (!result.ok) return failure(result, record?.id)
+    bind(target.link, result.value)
+    if (!updating && ui.count !== null) ui.count++
+    notify('Saved “' + result.value.name + '” in this browser.')
+    if (guard) proceed()
+    else dismiss(true)
+  }
+
+  function submit() {
+    if (ui.busy || ui.conflict) return
+    const target = source
+    if (target) {
+      void run(() => save(target))
+      return
+    }
+    const item = ui.selected
+    if (!item) return
+    const action = ui.page
+    void run(async () => {
+      const db = repository!
+      writing = true
+      if (action === 'delete') {
+        const result = await db.remove(item.id, item.revision, workspaceRevision)
+        if (!result.ok) return failure(result, item.id)
+        detach(item.id)
+      } else {
+        const result =
+          action === 'duplicate'
+            ? await db.duplicate(item.id, item.revision, ui.name)
+            : await db.rename(item.id, item.revision, ui.name)
+        if (!result.ok) return failure(result, item.id)
+        if (action === 'rename') links.rename(result.value, item.revision)
+      }
+      ui.page = 'list'
+      const refreshed = await refresh()
+      retry = () => begin('list')
+      if (refreshed)
+        ui.notice =
+          action === 'delete'
+            ? 'Scenario deleted.'
+            : action === 'duplicate'
+              ? 'Scenario duplicated.'
+              : 'Scenario renamed.'
+    })
+  }
+
+  // Protect the active visit and the parked original separately. No discard
+  // takes effect until the observer actually commits a replacement.
+  function protect(proceedWithChange: () => void, visitOnly = false) {
+    const sources: Source[] = []
+    const current = sync()
+    // Capture can be temporarily blocked by a pending landscape. Use the
+    // last committed inputs for protection only. Saving still requires a
+    // new successful capture from the live source.
+    const sky = current.ok ? current.scenario : observer.underlyingSky()
+    if (sky && changedSky(links.current.value, sky))
+      sources.push({ link: links.current.value, sky })
+    const origin = links.origin()
+    if (!visitOnly && origin?.sky && changedSky(origin.link, origin.sky))
+      sources.push({ link: origin.link, sky: origin.sky })
+    if (!sources.length) return proceedWithChange()
+    guard = { sources, proceed: proceedWithChange }
+    fromList = ui.host === 'explore' && ui.page === 'list'
+    present(ui.host ?? 'standalone')
+    showGuard()
+  }
+
+  function showGuard() {
+    const first = guard!.sources[0]!
+    const sky = first.link.record ? '“' + first.link.record.name + '”' : 'this unnamed sky'
+    ui.warning =
+      (first.link !== links.current.value
+        ? 'Your previous observation has changes to '
+        : 'You have changes to ') +
+      sky +
+      '. Continuing without saving will discard them. Meteor experiments are separate.'
+    ui.page = 'guard'
+    void run(async () => {}, false)
+  }
+
+  function proceed() {
+    if (!guard) return
+    guard.sources.shift()
+    source = undefined
+    if (guard.sources.length) {
+      ui.busy = writing = false
+      showGuard()
+      return
+    }
+    const action = guard.proceed
+    if (fromList) {
+      sequence++
+      guard = source = undefined
+      ui.busy = writing = false
+      ui.page = 'list'
+      reset()
+    } else dismiss()
+    action()
+  }
+
+  function saveInstead() {
+    if (guard) begin(guard.sources[0]?.link.record ? 'update' : 'create')
+  }
+
+  function open(item: LibrarySummary) {
+    openId(item.id)
+  }
+
+  function openId(id: string, approved = false) {
+    void run(async () => {
+      const request = sequence
+      const result = await repository!.read(id)
+      if (request !== sequence) return
+      if (!result.ok) return failure(result, id)
+      if (!approved) {
+        ui.busy = false
+        protect(() => openId(id, true))
+        return
+      }
+      ui.preparing = true
+      const activated = await observer.activateScenario(result.value.scenario)
+      if (request !== sequence) return
+      if (!activated.ok) {
+        if (activated.reason !== 'canceled')
+          ui.error =
+            activated.reason === 'invalid'
+              ? (activated.issues[0]?.message ?? 'Invalid scenario.')
+              : activated.message
+        return
+      }
+      bind(links.current.value, result.value)
+      dismiss(true)
+    })
+  }
+
+  onBeforeUnmount(() => {
+    sequence++
+    repository?.close()
+  })
+  return { ui, sync, protect }
+}

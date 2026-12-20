@@ -15,6 +15,7 @@ const studies = [
   'Follow a persistent train',
 ]
 const comparisons = ['Compare landscapes', 'Inspect a split', 'Inspect grain lag']
+const personal = ['Save current sky', 'My scenarios']
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 test.beforeEach(async ({ page }) => {
@@ -30,6 +31,7 @@ test('all fourteen destinations follow visual and keyboard order and explain the
   await expect(dialog).toHaveAccessibleDescription(/temporary/)
   await expect(choice(page, 'Close Explore')).toBeFocused()
   const groups = [
+    ['Your sky', personal],
     ['Primary choices', [...watch, custom]],
     ['Explore the sky', skies],
     ['Investigate meteors', studies],
@@ -43,6 +45,10 @@ test('all fourteen destinations follow visual and keyboard order and explain the
       await page.keyboard.press('Tab')
       const option = group.getByRole('button', { name: label, exact: true })
       await expect(option).toBeFocused()
+      if (personal.includes(label)) {
+        await expect(option).toHaveAccessibleDescription(/\S/)
+        continue
+      }
       await expect(option).toHaveAccessibleDescription(
         label === custom
           ? /Choose a shower/

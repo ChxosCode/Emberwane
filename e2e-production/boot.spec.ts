@@ -1,4 +1,5 @@
 import { allowFault, expect, test, type Page, type Route } from '../tools/release/browser'
+import { waitForSurvey } from '../e2e/tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const interruption = (page: Page) => page.locator('dialog[data-interruption]')
@@ -111,6 +112,82 @@ async function peak(page: Page) {
     { timeout: 15000 },
   )
 }
+
+test('ordinary startup opens no database and fetches no scenario library assets', async ({
+  page,
+}) => {
+  const files: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (/\/assets\/ScenarioLibrary-[\w-]+\.(js|css)$/.test(path)) files.push(path)
+  })
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = new Proxy(IDBFactory.prototype.open, {
+      apply(open, factory, args) {
+        document.documentElement.dataset.databaseOpened = 'true'
+        return Reflect.apply(open, factory, args)
+      },
+    })
+  })
+  await opening(page)
+  await waitForSurvey(page)
+  const root = page.locator('html')
+  await expect(root).not.toHaveAttribute('data-database-opened', 'true')
+  expect(files).toEqual([])
+
+  // Also prove both probes can observe the real lazy path.
+  await choose(page, 'My scenarios')
+  await expect(button(page, 'Close library')).toBeVisible()
+  await expect(root).toHaveAttribute('data-database-opened', 'true')
+  expect(files.some((path) => path.endsWith('.js'))).toBe(true)
+  expect(files.some((path) => path.endsWith('.css'))).toBe(true)
+})
+
+test('a temporary library stylesheet failure recovers without losing the held sky', async ({
+  page,
+}) => {
+  await opening(page)
+  let broken = true
+  await page.route('**/assets/ScenarioLibrary-*.css', (route) =>
+    broken ? fault(page, route) : route.continue(),
+  )
+  await choose(page, 'My scenarios')
+  await expect(page.getByRole('alert')).toBeVisible()
+  broken = false
+  const loaded = page.waitForResponse(
+    (response) => /\/ScenarioLibrary-[\w-]+\.css$/.test(response.url()) && response.ok(),
+  )
+  await button(page, 'Retry').click()
+  await loaded
+  await button(page, 'Close library').click()
+  await expect(button(page, 'Explore')).toBeFocused()
+  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
+    'datetime',
+    '2026-12-14T08:01:20.000Z',
+  )
+  await expect(button(page, 'Play')).toBeVisible()
+})
+
+test('a retired library module leaves the original observation accessible without a reload', async ({
+  page,
+}) => {
+  await opening(page)
+  await page.keyboard.press('ArrowRight')
+  await page.route('**/assets/ScenarioLibrary-*.js', (route) => fault(page, route))
+  await choose(page, 'My scenarios')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await button(page, 'Retry').click()
+  await button(page, 'Cancel').click()
+  await expect(button(page, 'My scenarios')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Explore')).toBeFocused()
+  await expect(button(page, 'Play')).toBeVisible()
+  await expect(page.getByTestId('azimuth')).toHaveText('354°')
+  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
+    'datetime',
+    '2026-12-14T08:01:20.000Z',
+  )
+})
 
 test('a temporary loss of a shared stylesheet recovers the selected flight', async ({ page }) => {
   let broken = true

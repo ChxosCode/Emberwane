@@ -155,6 +155,7 @@ test('moonlight and daylight overrides restore the same astronomical sky', async
   await page.keyboard.press('m')
   await page.getByLabel('Start time (UTC)').fill('17:00:00')
   await button(page, 'Restart observation').click()
+  await button(page, 'Discard and continue').click()
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
     'datetime',
     '2024-12-14T17:00:00.000Z',

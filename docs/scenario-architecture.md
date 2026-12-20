@@ -127,7 +127,7 @@ See the [capture verification](milestone-9.md#9a3-verification) and [behavioral 
 
 ## Scenario activation in 9A.4
 
-Use the [observer](../src/observer/useObserver.ts) or the mounted [App component](../src/App.vue) to replace a live sky with an in-memory scenario. Capture remains synchronous. Activation returns a promise. There is no Open button, library, file input or production window API.
+Use the [observer](../src/observer/useObserver.ts) or the mounted [App component](../src/App.vue) to replace a live sky with an in-memory scenario. Capture remains synchronous. Activation returns a promise. The [9B.2 library](scenario-storage.md#saving-and-opening-a-sky) calls this operation after validating the local record and protecting unsaved changes. The mounted component API stays in memory.
 
 ```ts
 const saved = observer.captureScenario()
@@ -284,7 +284,7 @@ Use these as behavioral tests. Existing workers may retire or rebuild their cach
 | 9A.4 | [Scenario activation and restoration](#scenario-activation-in-9a4) · Complete.                                        | Success restores the chosen instant and framing. Cancellation, missing terrain, superseded loads and stale worker replies preserve the correct sky and work.             |
 | 9A.5 | [Deterministic replay](#deterministic-replay-in-9a5) · Complete. See [verification](milestone-9.md#9a5-verification). | Recover each crossing after turning away, compare direct seeks with continuous playback and verify earlier openings, private work and return paths.                      |
 
-See [9B](milestone-9.md#9b-scenario-library-and-persistence) for the storage foundation and planned library, workspace recovery and file exchange. Keep replacement rules, full event playback and auroral rendering in their respective [M9 phases](milestone-9.md#progress).
+See [9B](milestone-9.md#9b-scenario-library-and-persistence) for the library and planned workspace recovery and file exchange. Keep replacement rules, full event playback and auroral rendering in their respective [M9 phases](milestone-9.md#progress).
 
 ## Agreed boundaries
 

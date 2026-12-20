@@ -313,7 +313,7 @@ test('a live switch holds running playback until publication and restores the pa
   await click(p, 'Other exits', 'Leave example')
   await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
   await expect(button(p, 'Play')).toBeVisible()
-  await click(p, 'Return to demo')
+  await click(p, 'Return to demo', 'Discard and continue')
   await expect(button(p, 'Explore')).toContainText('Demo shower')
 })
 

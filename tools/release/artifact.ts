@@ -113,9 +113,13 @@ const styles = [
   'FlightInspector',
   'TrainInspector',
   'RecoveryInspector',
+  // Local scenario controls and storage load only on request.
+  'ScenarioLibrary',
 ]
 const modules = [
   ...styles,
+  // Vue, landscape definitions and shower names are shared with the library.
+  'registry',
   'physics.worker',
   'visibility.worker',
   'three-core',

@@ -69,6 +69,31 @@ describe('camera transitions', () => {
     frame(240)
     expect(view).toEqual(target)
   })
+  it('suspends a turn at its visible frame and resumes only the same turn', () => {
+    const view = { ...home }
+    const motion = createCameraMotion(view, () => false)
+    const arrived = vi.fn()
+    motion.point(jupiter, arrived)
+    frame(100)
+    const held = { ...view }
+    vi.mocked(performance.now).mockReturnValue(100)
+    const resume = motion.pause()!
+    frame(5000)
+    expect(view).toEqual(held)
+    vi.mocked(performance.now).mockReturnValue(5000)
+    resume()
+    frame(5000)
+    expect(view).toEqual(held)
+    frame(5800)
+    expect(arrived).toHaveBeenCalledOnce()
+    motion.point(home, arrived)
+    const superseded = motion.pause()!
+    motion.cancel()
+    superseded()
+    frame(6000)
+    expect(arrived).toHaveBeenCalledOnce()
+    expect(view).toEqual(jupiter)
+  })
   it('finishes synchronously without frames under reduced motion', () => {
     const view = { ...home }
     const motion = createCameraMotion(view, () => true)

@@ -75,6 +75,7 @@ test('a cancelled landscape request preserves the current map and the next setup
   await dialog(p).getByLabel('Start time (UTC)').fill('15:56:10')
   await land(p).selectOption('mountain-valley')
   await action(p).click()
+  await button(p, 'Discard and continue').click()
   await expect(button(p, 'Cancel landscape change')).toBeVisible()
   await p.keyboard.press('Escape')
   await expect(action(p)).toBeFocused()

@@ -2,16 +2,41 @@
 
 [Milestone tracker](milestone-9.md#9b-scenario-library-and-persistence) · [Scenario definition](scenario-architecture.md#scenario-values-in-9a2) · [Private state inventory](scenario-state.md)
 
-**9B.1 provides the storage layer.** Only development tests call it today. The application still starts in the live sky with no database connection. Library controls, automatic checkpoints, editor restoration and file exchange follow in [9B.2–9B.6](milestone-9.md#9b-scenario-library-and-persistence).
+**9B.2 connects the library to Explore.** Emberwane still starts in the live sky. The library view and IndexedDB adapter load on demand. The user explicitly saves a scenario. Automatic workspace recovery and file exchange belong to [9B.3–9B.6](milestone-9.md#9b-scenario-library-and-persistence).
+
+## Saving and opening a sky
+
+Choose **Explore → Save current sky**. The clock and any automatic turn hold at the visible frame. The name form suggests a shower or night sky and landscape. Matching names are allowed. Review the opening UTC. If the meteor has passed, cancel and rewind before saving. A first save keeps the camera, field of view and speed and opens paused.
+
+| Action         | Effect                                                                                                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Save changes   | Update the linked definition, keeping the original opening rule. Ordinary panning, zoom, speed and time changes leave the saved version clean.                    |
+| Save a copy    | Work on a new local record using the live settings. Keep the saved opening or choose the current instant and view as a new paused opening.                        |
+| Duplicate      | Make a separate copy of the stored version from its row menu. Leave the current sky and private work in place.                                                    |
+| Rename         | Update the title and revision while retaining any changes to the live sky.                                                                                        |
+| Delete         | Confirm removal of the named record and its checkpoint. An active sky becomes unnamed and stays visible.                                                          |
+| Open or Reopen | Load the latest compatible saved sky at its opening. The observer commits the replacement only after a successful first draw. Reset view changes only the camera. |
+
+A guided example parks the original sky and its [local association](../src/observer/scenarioLinks.ts). Saving the example creates an independent record for the rest of the visit. Leaving restores the original association. Opening the saved copy later gives an ordinary observation with no visit history, featured replay prompt or onboarding. Starting a custom observation ends the visit and breaks the previous link.
+
+In Flight, Train and Recovery, **Save underlying sky** uses the same parked observation as **Back to observation**. A first save binds the new record without activating a different sky, closing the inspector or making a trial part of ordinary playback. Return to observation to open another scenario. The fictional demo lacks an astronomical UTC and supports library management only.
+
+### Protection and recovery
+
+The [library controller](../src/observer/useScenarioLibrary.ts) checks committed sky and presentation values on demand. Reversing an edit clears the change indicator. Changes to working camera, playback, device quality, reduced motion or an experimental study leave the definition alone.
+
+Before a destructive in-app switch, protect changed named skies, configured custom observations and substantive changes to ordinary unnamed skies. The current visit and its parked origin can each require a decision. **Save and continue** commits before proceeding. **Discard and continue** permits replacement without changing the saved version. **Cancel** keeps the original and its initiating surface. The observer separately checks for loss of experimental work. Showing a guide that parks the current sky is safe.
+
+If another tab has updated the same record, save the variation separately or explicitly reload the newer record. Failure to write leaves the live sky available. Close a failed library view or retry. Only a successful transaction establishes a new association. The app currently makes no automatic checkpoints or writes during playback.
 
 ## Open and Resume work
 
 A creator saves a Geminid over the valley with an opening at 08:01:20 UTC. They continue observing until 08:06:12, leave a private checkpoint, then change the saved shower seed. The earlier meteor may no longer exist in the new shower.
 
 - **Open** reads the latest saved sky with its original opening. Looking around or showing the sky to a friend leaves the private work alone.
-- **Resume work** reads the independent working sky with the original seed, cursor, camera and playback rate. The intended return is paused. The future editor can reconstruct a study against the meteor it actually used.
+- **Resume work** (planned for 9B.3) will read the independent working sky with the original seed, cursor, camera and playback rate. The intended return is paused. The future editor can reconstruct a study against the meteor it actually used.
 
-A checkpoint is a single replaceable working position. There is no history of saved revisions. A new unnamed observation has its own recovery slot. Naming that observation moves the reviewed checkpoint to the new local copy in one transaction.
+The storage foundation defines a checkpoint as a single replaceable working position. There is no history of saved revisions. There is a single recovery slot for an unnamed observation. Naming that observation moves the reviewed checkpoint to the new local copy in one transaction.
 
 ## Records and ownership
 

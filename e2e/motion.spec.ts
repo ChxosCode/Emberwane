@@ -86,6 +86,35 @@ test('Camera preserves the return until a real edit and holds a draft through an
   expect(await position(p)).toEqual(initial)
 })
 
+test('saving during a turn preserves the displayed direction while canceling lets the turn finish', async ({
+  page: p,
+}) => {
+  await openMap(p)
+  const home = await position(p)
+  await startReturn(p)
+  await button(p, 'Explore').click()
+  await button(p, 'Save current sky').click()
+  await p.keyboard.press('Escape')
+  await expect(button(p, 'Save current sky')).toBeFocused()
+  await p.keyboard.press('Escape')
+  await p.clock.fastForward(900)
+  expect(await position(p)).toEqual(home)
+  await startReturn(p)
+  const visible = await position(p)
+  expect(visible).not.toEqual(home)
+  await button(p, 'Explore').click()
+  await button(p, 'Save current sky').click()
+  await p.clock.fastForward(900)
+  await button(p, 'Save').click()
+  await expect(button(p, 'Explore')).toBeVisible()
+  await p.clock.fastForward(900)
+  await button(p, 'Explore').click()
+  await button(p, 'My scenarios').click()
+  await button(p, 'Reopen').click()
+  await expect(button(p, 'Play')).toBeVisible()
+  expect(await position(p)).toEqual(visible)
+})
+
 test('retargeting remembers the last settled sky and a manual takeover retains Back', async ({
   page: p,
 }) => {

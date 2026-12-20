@@ -131,6 +131,7 @@ test('loop and follow the same event, then return to free playback', async ({ pa
   await page.keyboard.press('g')
   await expect(button('Inspect entry')).toBeHidden()
   await button('Return to demo').click()
+  await button('Discard and continue').click()
   await expect(page.getByLabel('Elapsed time')).toBeVisible()
 })
 

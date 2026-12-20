@@ -78,6 +78,37 @@ async function verifySurface(page: Page, state: string) {
 
 test.use({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
 
+test('packaged library forms, saved skies and compact actions have accessible names', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await button(page, 'Pause').click()
+  await button(page, 'Explore').click()
+  await button(page, 'My scenarios').click()
+  await expect(button(page, 'Save current sky')).toBeVisible()
+  await verifySurface(page, 'Empty scenario library')
+  await button(page, 'Save current sky').click()
+  const name = page.getByRole('textbox', { name: 'Name', exact: true })
+  await name.fill('Winter over the Valley')
+  await verifySurface(page, 'Save scenario')
+  await name.press('Enter')
+  await expect(button(page, 'Explore')).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button(page, 'Explore').click()
+  await button(page, 'My scenarios').click()
+  await expect(button(page, 'Reopen')).toBeVisible()
+  await verifySurface(page, 'Saved scenario')
+  const more = button(page, 'More actions for Winter over the Valley')
+  await more.click()
+  await expect(button(page, 'Rename')).toBeVisible()
+  await verifySurface(page, 'Scenario actions')
+  await button(page, 'Delete').click()
+  await expect(button(page, 'Cancel')).toBeVisible()
+  await verifySurface(page, 'Delete scenario')
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+})
+
 test('packaged controls keep names and label references across observation, inspection and studies', async ({
   page,
 }) => {

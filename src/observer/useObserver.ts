@@ -11,6 +11,7 @@ import { createCameraMotion } from './cameraMotion'
 import { captureObservation, type ObservationCapture } from './scenarioCapture'
 import { prepareOpening, type OpeningLayers } from './scenarioActivation'
 import { useScenarioActivation } from './useScenarioActivation'
+import { useScenarioLinks } from './scenarioLinks'
 import type { ScenarioOpening } from '../scenarios'
 import type { WorkspaceRequest } from './useWorkspaceModules'
 import { provideStars } from './useStars'
@@ -128,6 +129,7 @@ export function useObserver(
   const exampleStatus = ref<ExampleStatus>('idle')
   const exampleError = ref('')
   const scenarioOpening = shallowRef<ScenarioOpening | null>(null)
+  const links = useScenarioLinks()
   const priorObservation = shallowRef<ObservationBookmark | null>(null)
   const visitOrigin = computed(() => describeOrigin(priorObservation.value))
   let installing = false
@@ -445,6 +447,7 @@ export function useObserver(
       if (!startInDemo) {
         if (!terrain.value) throw new GraphicsError('horizon')
         installObservation(opening)
+        links.start(underlyingSky())
         if (!start) pinned.value = featuredMeteor(null, featuredFlight.value)
       }
       draw(sky)
@@ -522,11 +525,20 @@ export function useObserver(
 
   // Controls can hand off to another surface before the first one closes.
   // Opening a view control must not consume an in-progress camera return.
-  function holdControls(reason: 'settings' | 'explore' | 'camera' | 'graphZoom', active: boolean) {
+  let continueTurn: (() => void) | undefined
+  function holdControls(
+    reason: 'settings' | 'explore' | 'camera' | 'graphZoom' | 'library',
+    active: boolean,
+  ) {
     if (active) {
-      if (reason === 'explore' || reason === 'settings') camera.finish()
+      if (reason === 'settings') camera.finish()
+      if (reason === 'explore') continueTurn = camera.pause()
       clock.hold(reason, performance.now())
     } else {
+      if (reason === 'explore') {
+        continueTurn?.()
+        continueTurn = undefined
+      }
       clock.release(reason, performance.now())
       invalidateView()
     }
@@ -1403,7 +1415,7 @@ export function useObserver(
     }
   }
 
-  function captureScenario(chosenOpening?: ScenarioOpening): ObservationCapture {
+  function captureScenario(chosenOpening?: ScenarioOpening | null): ObservationCapture {
     if (
       activation.value !== 'idle' ||
       installing ||
@@ -1421,6 +1433,17 @@ export function useObserver(
     }
     if (!ready.value || !activeRenderer())
       return { ok: false, reason: 'not-ready', message: 'The sky is not ready to capture.' }
+    return readSky(chosenOpening)
+  }
+
+  // Installation and guided handoff already own a committed source. Read it
+  // before switching layers, independently of the readiness of the next sky.
+  function underlyingSky() {
+    const result = readSky()
+    return result.ok ? result.scenario : null
+  }
+
+  function readSky(chosenOpening?: ScenarioOpening | null): ObservationCapture {
     if (!skyTime)
       return {
         ok: false,
@@ -1443,7 +1466,7 @@ export function useObserver(
         twinkling: stars.twinklingIntent,
         grassMotion: scenery.grassMotionIntent,
       },
-      chosenOpening === undefined ? (scenarioOpening.value ?? undefined) : chosenOpening,
+      (chosenOpening === undefined ? scenarioOpening.value : chosenOpening) ?? undefined,
     )
   }
 
@@ -1674,6 +1697,7 @@ export function useObserver(
               { ...layers.controls, scenario: { opening, display: presentation } },
               layers,
             )
+            links.start(destination.scenario)
             complete()
           },
         })
@@ -1688,6 +1712,11 @@ export function useObserver(
     if (!settings.shower.massThresholds.includes(settings.minimumMg))
       throw new RangeError('Invalid minimum mass for this shower')
     ask(setupHasSavedWork.value, replacementPrompt(settings.shower.name), () => {
+      const custom =
+        !!example.value ||
+        !skyTime ||
+        links.current.value.custom ||
+        !sameSettings(observationSetup(), settings)
       const previous = bookmarkObservation()
       const original = priorObservation.value ?? previous
       scenery.switchTo(settings.landscapeId, () => {
@@ -1706,6 +1735,7 @@ export function useObserver(
           experiment: null,
         })
         centerRadiant()
+        links.start(underlyingSky(), custom)
         committed?.()
       })
     })
@@ -1735,6 +1765,7 @@ export function useObserver(
     if (!destination) return
     endVisit()
     installObservation(destination)
+    links.start(null)
     demo = undefined
   }
 
@@ -1922,10 +1953,12 @@ export function useObserver(
     if (!ready.value || (inspection.inspecting && !priorObservation.value)) return
     if (id !== 'demo' && !prepareTerrain(() => launchExample(id, onStart))) return
     const saved = priorObservation.value ?? bookmarkObservation()
+    const previous = priorObservation.value ? null : underlyingSky()
     const settings = initialObservation(id)
     scenery.navigate(settings.landscapeId, () => {
       if (!priorObservation.value) parkedNavigation = nav.save()
       priorObservation.value = saved
+      links.visit(previous)
       onStart?.()
       startExample(id, settings)
     })
@@ -1989,8 +2022,19 @@ export function useObserver(
     if (!saved) return
     scenery.navigate(saved.landscapeId, () => {
       const navigation = parkedNavigation
+      const origin = links.origin()
       endVisit()
-      installObservation(saved)
+      links.leave()
+      const record = links.current.value.record
+      installObservation(
+        origin?.sky && record
+          ? {
+              ...saved,
+              scenario: { opening: record.scenario.opening, display: origin.sky.presentation },
+            }
+          : saved,
+      )
+      if (!record && links.current.value.custom) scenarioOpening.value = null
       nav.restore(navigation)
       after?.()
     })
@@ -2183,6 +2227,9 @@ export function useObserver(
     holdWorkspace,
     holdSettings: (active: boolean) => holdControls('settings', active),
     holdExplore: (active: boolean) => holdControls('explore', active),
+    holdLibrary: (active: boolean) => holdControls('library', active),
+    links,
+    underlyingSky,
     holdCamera: (active: boolean) => holdControls('camera', active),
     holdGraphZoom: (active: boolean) => holdControls('graphZoom', active),
     // Read the same cached projection the renderer will use. A settings edit

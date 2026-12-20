@@ -172,6 +172,7 @@ test('the UTC map locates the radiant, rewinds Earth rotation and restores the p
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(utc).not.toHaveAttribute('datetime', '2026-12-14T08:00:00.000Z')
   await panel.getByRole('button', { name: 'Return to demo' }).click()
+  await page.getByRole('button', { name: 'Discard and continue' }).click()
   await expect(page.getByLabel('Elapsed time')).toHaveText('00:00:00')
   await expect(page.getByRole('combobox')).toHaveValue('1')
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
@@ -203,6 +204,7 @@ test('map inputs respect UTC midnight, location, seasonal coverage and validatio
   await dialog.getByLabel('Longitude (°)').fill('179.9')
   await expect(dialog).toContainText('Out of season')
   await dialog.getByRole('button', { name: 'Restart observation', exact: true }).click()
+  await page.getByRole('button', { name: 'Discard and continue' }).click()
   await page.keyboard.press('l')
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
     'datetime',
@@ -283,6 +285,7 @@ test('inspect and replay Geminid entries independently of camera, seed filters a
   await expect(inspector).toBeHidden()
   await expect(sky).not.toContainText('GMN')
   await sky.getByRole('button', { name: 'Return to demo' }).click()
+  await page.getByRole('button', { name: 'Discard and continue' }).click()
   await expect(page.getByLabel('Elapsed time')).toBeVisible()
 })
 
@@ -341,6 +344,7 @@ test.describe('entry inspector on touch screens', () => {
     await expect(page.locator('.entry-point.picked')).toBeInViewport({ ratio: 1 })
     await page.getByRole('button', { name: /14 Dec 2026/ }).tap()
     await page.getByRole('button', { name: 'Return to demo' }).tap()
+    await page.getByRole('button', { name: 'Discard and continue' }).tap()
     await expect(page.getByLabel('Elapsed time')).toBeVisible()
   })
 })

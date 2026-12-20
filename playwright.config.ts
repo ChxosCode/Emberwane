@@ -12,7 +12,8 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
+    command:
+      'npm run dev -- --config playwright.vite.config.ts --host 127.0.0.1 --port 5173 --strictPort',
     url: baseURL,
     reuseExistingServer: !process.env.CI,
   },
