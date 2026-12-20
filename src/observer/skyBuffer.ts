@@ -3,13 +3,60 @@ import { motionSolution, traceBytes, type MotionSolution } from '../simulation/s
 import type { SkyService, CancelSkyRequest } from './skyService'
 import { validateMotionTrace, validateTimeline } from '../simulation/solutions/validation'
 import { entryOrder } from '../simulation/flights/discovery'
-import type { ExposurePriority } from './skyProtocol'
+import { skyStamp, type Configuration, type ExposurePriority } from './skyProtocol'
 import { calculationFailure, type CalculationFailure } from './calculationFailure'
 import { useCalculationTiming } from './calculationTiming'
 
 const SPAN = 1000
 const MEMORY = 16 * 1024 * 1024
 type Stored = { motion: MotionSolution; bytes: number }
+
+export interface PreparedCoverage {
+  readonly motions: readonly MotionSolution[]
+  matches(config: Configuration, utcMs: number, minimumMg: number): boolean
+}
+
+// The opening frame only sees the active subset. A first second can include
+// later flights, so transfer the entire validated page when committing it.
+const pages = new WeakMap<
+  PreparedCoverage,
+  { start: number; minimumMg: number; group: Stored[]; stamp: string }
+>()
+function exposureStamp(config: Configuration, startMs: number, minimumMg: number) {
+  // A handoff crosses workers. All physical inputs must match, independent
+  // of worker generation and of the terrain revision used only for reports.
+  return skyStamp(
+    config,
+    { kind: 'exposure', startMs, endMs: startMs + SPAN, minimumMg, known: [] },
+    0,
+    0,
+  )
+}
+
+function opening(
+  config: Configuration,
+  utcMs: number,
+  minimumMg: number,
+  group: Stored[],
+  motions: MotionSolution[],
+): PreparedCoverage {
+  const start = Math.floor(utcMs / SPAN) * SPAN
+  const stamp = exposureStamp(config, start, minimumMg)
+  const prepared: PreparedCoverage = Object.freeze({
+    motions: Object.freeze(motions),
+    matches(next: Configuration, at: number, cut: number) {
+      return (
+        pages.has(prepared) &&
+        at === utcMs &&
+        cut === minimumMg &&
+        exposureStamp(next, start, cut) === stamp
+      )
+    },
+  })
+  pages.set(prepared, { start, minimumMg, group, stamp })
+  return prepared
+}
+
 // One-second coverage intervals include the full preceding shutter and wake.
 // Intervals share the same immutable traces, including long grazing passes.
 export function createSkyBuffer(
@@ -188,6 +235,9 @@ export function createSkyBuffer(
         }
       }
     }
+    return visible(page, utcMs)
+  }
+  function visible(page: Stored[], utcMs: number) {
     const result: MotionSolution[] = []
     for (const { motion } of page) {
       if (motion.onsetMs <= utcMs && motion.endMs >= utcMs - LIGHT_HISTORY_MS) result.push(motion)
@@ -196,6 +246,22 @@ export function createSkyBuffer(
   }
   return {
     read,
+    prepared(config: Configuration, utcMs: number, minimumMg: number) {
+      if (generation !== service.generation || threshold !== minimumMg) return null
+      const group = windows.get(Math.floor(utcMs / SPAN) * SPAN)
+      return group ? opening(config, utcMs, minimumMg, group, visible(group, utcMs)) : null
+    },
+    install(prepared: PreparedCoverage, config: Configuration) {
+      const page = pages.get(prepared)
+      if (!page || exposureStamp(config, page.start, page.minimumMg) !== page.stamp) return false
+      pages.delete(prepared)
+      reset()
+      current = page.start
+      threshold = page.minimumMg
+      windows.set(current, page.group)
+      prune()
+      return true
+    },
     timing: timing.phase,
     reset,
     cancel,

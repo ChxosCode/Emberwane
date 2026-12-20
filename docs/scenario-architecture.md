@@ -2,7 +2,7 @@
 
 [Milestone 9 tracker](milestone-9.md#progress) · [Scenario decisions](roadmap.md#what-a-scenario-keeps) · [Current architecture](architecture.md#ownership)
 
-**9A.3 complete · December 19, 2026.** The [observer can capture a committed sky](#observation-capture-in-9a3) as an independent [scenario](../src/scenarios/index.ts) in memory. The [state inventory](scenario-state.md) identifies the source of each input. Activation, storage and file exchange remain future work.
+**9A.4 complete · December 19, 2026.** The observer can [capture](#observation-capture-in-9a3) and [open](#scenario-activation-in-9a4) a scenario in memory. See the [state inventory](scenario-state.md) for input ownership. Full replay qualification, persistent storage and file exchange remain future work.
 
 ## Scenario values in 9A.2
 
@@ -77,7 +77,7 @@ Developers maintain the scientific revisions independently of the app version an
 
 ## Observation capture in 9A.3
 
-[The live observer](../src/observer/useObserver.ts) exposes one synchronous operation. Call it when a snapshot is needed. It returns an independent scenario in memory. There is no Save control, storage or live activation yet.
+[The live observer](../src/observer/useObserver.ts) exposes one synchronous operation. Call it when a snapshot is needed. It returns an independent scenario in memory. There is no Save control or persistent storage.
 
 ```ts
 const first = observer.captureScenario()
@@ -92,7 +92,7 @@ if (first.ok) {
 }
 ```
 
-With no argument, the new opening uses fixed UTC, the observation camera, its vertical field of view and its playback rate. Autoplay defaults to false. The live observation keeps playing if it was playing. To keep an existing opening, pass it explicitly. Capture preserves the entire rule, including a relative offset, framing, rate and autoplay. It never infers a new offset from the working cursor.
+With no argument, the new opening uses fixed UTC, the observation camera, its vertical field of view and its playback rate. Autoplay defaults to false. The live observation keeps playing if it was playing. After activation, capture keeps the active opening by default. Pass a different opening explicitly to override it. Capture preserves the entire rule, including a relative offset, framing, rate and autoplay. It never infers a new offset from the working cursor.
 
 ### Choosing the source
 
@@ -123,7 +123,62 @@ A failed request returns immediately and leaves all work in place. After recover
 
 [Twinkling](../src/observer/useStars.ts) and [grass movement](../src/observer/useLandscape.ts) expose intent separately from visible motion. Untouched controls produce `null`. Explicit on and off choices produce `true` and `false`. A breeze requested on Open Prairie remains a suggestion on Mountain Valley. An automatic still sky under reduced motion never becomes an explicit off choice. Device preferences remain local.
 
-See the [capture verification](milestone-9.md#9a3-verification) and [behavioral contracts](scenario-state.md#behavioral-contracts). 9A.4 will own installation of a captured sky.
+See the [capture verification](milestone-9.md#9a3-verification) and [behavioral contracts](scenario-state.md#behavioral-contracts). See [scenario activation](#scenario-activation-in-9a4) for installation and recovery.
+
+## Scenario activation in 9A.4
+
+Use the [observer](../src/observer/useObserver.ts) or the mounted [App component](../src/App.vue) to replace a live sky with an in-memory scenario. Capture remains synchronous. Activation returns a promise. There is no Open button, library, file input or production window API.
+
+```ts
+const saved = observer.captureScenario()
+if (saved.ok) {
+  // After exploring a different sky, restore the chosen opening.
+  const result = await observer.activateScenario(saved.scenario)
+  if (!result.ok) {
+    if (result.reason === 'invalid') console.warn(result.issues)
+    else console.warn(result.message)
+  }
+}
+```
+
+The caller can use `cancelActivation()` during confirmation or preparation. Escape also cancels preparation. The [activation controller](../src/observer/useScenarioActivation.ts) owns one request at a time. It reports `idle`, `confirming` or `preparing`. While a request owns the switch, capture returns `transition` and a second activation returns `unavailable`.
+
+| Result        | What the caller can expect                                                                                                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ok: true`    | The destination drew at the resolved opening. It replaces the current observation. The result contains the validated scenario.                                                                            |
+| `unavailable` | Start from an ordinary or ready guided UTC observation. Leave Flight, Train or Recovery first. Resolve a pending switch or graphics interruption before trying again. The demo uses elapsed time.         |
+| `invalid`     | The [9A.2 reader](#validation-and-errors) returns field issues. No replacement prompt or asset request has begun.                                                                                         |
+| `canceled`    | The user declined replacement or the request was canceled. Keep the previous sky and work, including a guided sky’s route back.                                                                           |
+| `failed`      | A required resource, calculation or presentation failed. The original observation remains the source for recovery. If the graphics context was lost, wait for the existing recovery flow before retrying. |
+
+### What changes on success
+
+The operation asks for confirmation only when replacement would discard substantive edits. This includes the previous experiment behind a guided visit. Confirmation permits a successful replacement. A failed attempt still leaves that work accessible.
+
+The clock holds the last presented instant throughout preparation. A three-second wait at 60× does not consume three simulated minutes. The renderer submits the exact opening before releasing the hold. Other active holds still apply. Failure or cancellation preserves the original play intent and rate.
+
+Success ends any guided visit. The observer drops the previous selection, recent and featured meteor, saved experiment and pending navigation. **Reset view** restores the creator’s camera without changing time or transport. The configured epoch remains the minute grid origin even if the opening precedes it. The temporary earlier rewind range expires when playback reaches the epoch.
+
+The observer retains the creator's complete opening rule for subsequent captures, including a relative offset, speed and autoplay. Moving the camera and advancing the clock leave that rule intact. A supplied opening can explicitly replace it for a new capture. Visiting a guide temporarily parks the active scenario association. Returning restores it. Starting a custom observation clears it and preserves the usual restart behavior.
+
+The local viewer’s explicit motion choices take precedence. Reduced motion suppresses motion suggested by a scenario. A local twinkling override still works as before, and the breeze still requires Open Prairie and no reduced motion. Recapture preserves the suggestion independently of those effective settings. An explicit local edit while exploring an active scenario updates that choice for the next capture. The original immutable value remains unchanged.
+
+### Preparing the opening frame
+
+[Preparation](../src/observer/scenarioActivation.ts) uses the existing sky geometry, entry query, flight sampler, optics and renderer. It prepares values separately from the live observation so cancellation needs no second renderer and no public copy of private work.
+
+| Destination                                    | Numerical preparation                                                                    |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Empirical or flights disabled                  | No numerical worker page.                                                                |
+| Classical or Thermal, paused                   | Require the opening second, even at a selected rate above 1×.                            |
+| Classical or Thermal, autoplay at 1× or slower | Require the opening second before advancing.                                             |
+| Classical or Thermal, autoplay above 1×        | Use existing time navigation. Preserve the requested layer for pause or slower playback. |
+
+A [short-lived worker](../src/observer/scenarioCoverage.ts) calculates one interval without speculative lookahead. An empty validated result is ready. A missing result is pending. The [sky buffer](../src/observer/skyBuffer.ts) checks physical inputs, opening UTC and mass cut. It transfers the full page once, including meteors that start later in that second. Aborting or finishing closes the temporary worker and its timer. Late replies cannot replace the active sky.
+
+A same-landscape activation keeps the existing resources. For a new landscape, load its mask and the locally selected panorama tier. A High allocation failure permits one Compact retry using the same mask and prepared coverage. Optional Milky Way and lunar detail retain their existing fallback behavior.
+
+The [renderer](../src/renderer/renderer.ts) keeps the previous texture and decoded image while a provisional texture is bound. The [sky lifecycle](../src/observer/useSkyLifecycle.ts) checks the opening draw before committing the swap. A failed draw rolls the texture back and redraws the old sky or invokes graphics recovery. Only success releases the previous panorama. This temporarily increases memory during a switch. See the [9A.4 measurements and verification](milestone-9.md#9a4-verification).
 
 ## Live replay goal for 9A.5
 
@@ -175,10 +230,7 @@ For example, set the start to 08:00:00, an opening to 08:01:20 and a working cur
 
 ## Opening safely
 
-1. Validate finite values, units, bounds, revisions, available resources and model compatibility without touching live state. Reuse the domain validators. A new observation may choose a supported default. A recorded observation already made that choice.
-2. Protect substantive edits before replacement. Prepare the target landscape and horizon through the [existing loader](../src/observer/useLandscape.ts). Associate the operation with the latest request so canceled or superseded loads cannot install a sky.
-3. Reuse the guarded installation in [useObserver](../src/observer/useObserver.ts). Keep the current observation recoverable through preparation and first usable presentation. An invalid input, failed preparation or cancellation should leave the prior sky, camera, playback intent and work intact. Avoid running two complete renderers.
-4. Release temporary holds only when the required resources and numerical coverage are ready. Preserve existing retry and return paths. Reject late replies for a replaced configuration through the [sky service](../src/observer/skyService.ts) and [response validation](../src/observer/skyValidation.ts).
+Use the [activation operation](#scenario-activation-in-9a4) for scenario replacement. The ordinary observation settings still use the explicit restart path. Release temporary holds only after the required resources and numerical coverage are ready. The [sky service](../src/observer/skyService.ts) and [response validation](../src/observer/skyValidation.ts) continue to reject late results.
 
 ### Recompute only what changed
 
@@ -201,7 +253,7 @@ Use these as behavioral tests. Existing workers may retire or rebuild their cach
 | 9A.1 | [State inventory](scenario-state.md) · Complete. See [verification](milestone-9.md#9a1-verification). | Both showers, a sky with flights hidden, a numerical case and a modified observation have reproducible expected results before changes.                                  |
 | 9A.2 | [Scenario values and compatibility](#scenario-values-in-9a2) · Complete.                              | Round-trip plain values in memory. Reject unsupported inputs. Verify absolute and relative scheduling against the same clock without introducing a general event engine. |
 | 9A.3 | [Observation capture](#observation-capture-in-9a3) · Complete.                                        | No camera jump, playback change, live reference alias, private experiment or temporary quality choice leaks into the capture.                                            |
-| 9A.4 | Prepare and open the captured sky using existing restoration mechanisms.                              | Success restores the chosen instant and framing. Cancellation, missing terrain, superseded loads and stale worker replies preserve the correct sky and work.             |
+| 9A.4 | [Scenario activation and restoration](#scenario-activation-in-9a4) · Complete.                        | Success restores the chosen instant and framing. Cancellation, missing terrain, superseded loads and stale worker replies preserve the correct sky and work.             |
 | 9A.5 | Verify replay, isolation and integration.                                                             | Run the first proof for both showers, compare direct seeks with continuous playback, test pre-start recovery and exercise existing demo, example and study return paths. |
 
 Keep storage, browser import, migration UI, permanent workspace recovery and sharing in 9B or later. Keep replacement rules, full event playback and auroral rendering in their respective [M9 phases](milestone-9.md#progress).

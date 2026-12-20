@@ -150,37 +150,65 @@ function assemble(
   const bandBounds = { value: new Vector2() }
   const prairieLighting = { value: false }
   const artificialLight = { value: 0 }
-  function orientLandscape() {
+  function orientLandscape(landscape: InstalledLandscape, texture: Texture) {
+    definition = landscapes[landscape.id]
+    ridgeline.value = texture
     const { projection, centerAzimuthDeg, lighting } = definition
     centerBearing.value = MathUtils.degToRad(centerAzimuthDeg)
     bandBounds.value.set(projection.bottomDeg, projection.topDeg)
     prairieLighting.value = lighting.material === 'prairie'
   }
-  orientLandscape()
+  orientLandscape(assets.landscape, initialPanorama)
+  let pending: { rollback(): void } | undefined
+  let disposed = false
   resources.push({
     dispose() {
+      disposed = true
+      pending?.rollback()
       ridgeline.value.dispose()
     },
   })
 
   const limits = drawingLimits(renderer.getContext())
-  // Upload and check the replacement before touching the uniforms. Only
-  // two textures coexist during the commit; the frame loop never polls GL.
-  function setLandscape(next: InstalledLandscape) {
+  // Keep both textures just through the synchronous opening draw. Recovery
+  // reads the committed assets. The caller owns the new image until commit.
+  function stageLandscape(next: InstalledLandscape) {
+    if (disposed || pending) throw new GraphicsError('renderer')
     const texture = uploadPanorama(renderer, next)
     const previous = ridgeline.value
-    definition = landscapes[next.id]
-    if (next.image !== assets.landscape.image) releaseLandscape(assets.landscape)
-    assets = { ...assets, landscape: next }
-    ridgeline.value = texture
-    orientLandscape()
-    previous.dispose()
+    const swap = {
+      commit() {
+        if (pending !== swap) return
+        pending = undefined
+        if (next.image !== assets.landscape.image) releaseLandscape(assets.landscape)
+        assets = { ...assets, landscape: next }
+        previous.dispose()
+      },
+      rollback() {
+        if (pending !== swap) return
+        pending = undefined
+        orientLandscape(assets.landscape, previous)
+        texture.dispose()
+      },
+    }
+    pending = swap
+    orientLandscape(next, texture)
+    return swap
+  }
+  function setLandscape(next: InstalledLandscape) {
+    stageLandscape(next).commit()
   }
 
   // Three reports shader link failures through this hook rather than throwing.
   let shaderFailed = false
   renderer.debug.onShaderError = () => {
     shaderFailed = true
+  }
+  // Only inspect GL on scenario activation, including same-landscape opens.
+  function verifyOpeningFrame() {
+    if (disposed) throw new GraphicsError('lost')
+    validateUpload(renderer.getContext())
+    if (shaderFailed) throw new GraphicsError('shader')
   }
   // Our GLSL layers already produce display values. Copy the cached sky unchanged.
   renderer.outputColorSpace = LinearSRGBColorSpace
@@ -427,6 +455,8 @@ function assemble(
     get maxTextureSize() {
       return renderer.capabilities.maxTextureSize
     },
+    stageLandscape,
+    verifyOpeningFrame,
     setLandscape,
     get galaxyReady() {
       return sky.galaxyReady

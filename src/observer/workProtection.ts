@@ -26,7 +26,7 @@ export interface Confirmation {
 }
 
 type Commit = () => void
-type Ask = (needed: boolean, prompt: Confirmation, commit: Commit) => void
+type Ask = (needed: boolean, prompt: Confirmation, commit: Commit, decline?: Commit) => void
 interface WorkProtection {
   ask: Ask
   resetExperiment: (draft: boolean, commit: Commit) => void
@@ -43,12 +43,12 @@ export function provideProtection(
   savedExperiment: () => string,
 ) {
   const confirmation = shallowRef<Confirmation | null>(null)
-  let pending: Commit | null = null
-  const ask: Ask = (needed, prompt, commit) => {
+  let pending: ((accept: boolean) => void) | null = null
+  const ask: Ask = (needed, prompt, commit, decline) => {
     if (pending) return
     if (!needed) return commit()
     hold(true)
-    pending = commit
+    pending = (accept) => (accept ? commit() : decline?.())
     confirmation.value = prompt
   }
   function resolveConfirmation(accept: boolean) {
@@ -57,7 +57,7 @@ export function provideProtection(
     pending = null
     confirmation.value = null
     hold(false)
-    if (accept) commit()
+    commit(accept)
   }
   provide(protectionKey, {
     ask,

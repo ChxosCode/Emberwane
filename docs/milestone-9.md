@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 19, 2026 · 9A in progress.** [9A.3 observation capture](scenario-architecture.md#observation-capture-in-9a3) is complete in memory. Next is 9A.4, scenario activation and restoration. Saving and file exchange remain planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
+**December 19, 2026 · 9A in progress.** [9A.4 scenario activation and restoration](scenario-architecture.md#scenario-activation-in-9a4) is complete in memory. Next is 9A.5, deterministic replay and integration verification. Saving and file exchange remain planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
 
 ## What success looks like
 
@@ -66,6 +66,25 @@ npm run check:production
 The development suite passed 1,291 tests across 180 files, lint, formatting, dependency notices, strict typing and production build. All 45 packaged Chromium cases passed across seven files with zero ResizeObserver events. Distribution checks verified all four standalone guide downloads and the final root inventory `76f4a2e87f9e7068ecbfc25aa0ff824c3e461cf5d6f7ed874dbc67e99d3cf6d4`.
 
 The application now includes the synchronous scenario constructor and validator. Relative to [9A.2](#9a2-verification), the 53-file root distribution grew from 8,560,203 to 8,568,297 bytes. Summed JavaScript sizes after gzip grew by 2,823 bytes. The extra code runs on request. No new textures, guides or other assets were added.
+
+### 9A.4 verification
+
+On the `d188816` baseline, 189 focused Vitest cases passed across 18 files. The full development check passed all 1,329 tests across 185 files, lint, formatting, dependency notices, strict typing and build. The first Chromium run passed 85 of 86 development cases. After isolating the label rasterization described below, the complete rerun passed all 86 with no retries or skips. The run used the existing Vite server on IPv6 loopback. The commands below use the default server configuration.
+
+All 45 packaged Chromium cases passed with zero ResizeObserver events. The four guide downloads and distribution hashes also passed. The 53-file root inventory was 8,576,707 bytes, up 8,410 bytes from 9A.3. Summed gzipped JavaScript grew by 2,810 bytes. Styles differed only in generated scope identifiers. The test fixture is absent from the package. The verified SHA-256 inventory digest was `acab203a8d2f35bc2f76793c30534c05cdf6e2d6467f3ed9801b3d7828914a98`.
+
+The [observer tests](../src/observer/scenarioActivation.test.ts) open both showers, verify exact openings and rollback, and protect private work behind a guide. The [display checks](../src/observer/scenarioPresentation.test.ts) verify local motion preferences and later recapture. Separate suites exercise [preparation and Compact fallback](../src/observer/prepareOpening.test.ts), [worker cancellation and page transfer](../src/observer/scenarioCoverage.test.ts) and [reversible texture swaps](../src/renderer/renderer.test.ts).
+
+The [Chromium scenarios](../e2e/scenario-activation.spec.ts) use a separate [development fixture](../e2e/fixtures/scenario.ts) to drive the real component, renderer and workers. A paused Thermal opening at 60× matched the original meteor pixels and remained inspectable. A rejected draw after upload restored the old sky pixels without another panorama download. The existing prairie graphics recovery check now compares the sky beneath the timestamp and verifies the label separately. Investigation located a two-pixel rasterization difference on the rounded label edge despite identical layout.
+
+[Three landscape round trips](../e2e/scenario-resources.spec.ts) at 1280 × 720, DPR 1, retained nine tracked textures at each destination. Tracked texture storage was 90.94 MiB on Open Prairie and 107.70 MiB on Mountain Valley. It peaked at 175.94 MiB while both panoramas were resident. The separate decoded bitmap estimate peaked at 114.94 MiB. Each return matched the starting texture and bitmap counts in bytes. These are local Chromium measurements, excluding driver and worker memory. The Gold C.5.5 timing run used different drawing dimensions.
+
+```sh
+npm test -- src/scenarios src/observer/{scenarioActivation,scenarioCapture,scenarioCoverage,scenarioPresentation,prepareOpening,examples,observationTime,playbackHolds,skyBuffer,skyIntegrity,skyService,useLandscape,useStars,useSkyLifecycle}.test.ts src/renderer/renderer.test.ts
+npm run test:e2e -- --workers=2 e2e/galaxy-example.spec.ts e2e/numerical.spec.ts e2e/stellar-observation.spec.ts e2e/prairie-motion.spec.ts e2e/experiment-restoration.spec.ts e2e/guided.spec.ts e2e/landscape-replay.spec.ts e2e/workspace-continuity.spec.ts e2e/camera.spec.ts e2e/graphics-resources.spec.ts e2e/sky-resilience.spec.ts e2e/scenario-activation.spec.ts e2e/scenario-resources.spec.ts e2e/work-protection.spec.ts e2e/terrain-resources.spec.ts
+npm run check
+npm run check:production
+```
 
 ## Scope and sequence
 
@@ -142,3 +161,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-19 | 9A.1 complete on baseline `d6dce8d`. [Regression checks](#9a1-verification) distinguish requested flights from suspension, camera from reference field, and display intent from temporary motion and tour effects. | Review 9A.2 values and compatibility using the two reference skies.                          |
 | 2026-12-19 | [9A.2 complete](#9a2-verification). Scenario values resolve in memory with independent scientific checks, compatible landscape updates and fixed or relative openings.                                             | Plan capture in 9A.3, including private work and motion intent.                              |
 | 2026-12-19 | [9A.3 complete](#9a3-verification) on the `1e9b633` baseline. Captures keep the visible direction, reject incomplete switches and match the underlying return sky during inspection.                               | Plan 9A.4 activation and restoration.                                                        |
+| 2026-12-19 | [9A.4 activation and restoration](#9a4-verification) on the `d188816` baseline. Replaced ordinary and guided skies, tested recovery and measured temporary resource overlap.                                       | Qualify deterministic replay and integration in 9A.5.                                        |

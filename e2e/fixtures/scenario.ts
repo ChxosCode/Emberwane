@@ -1,0 +1,24 @@
+import { createApp } from 'vue'
+import '@fontsource-variable/outfit'
+import '../../src/style.css'
+import '../../src/styles/editors.css'
+import App from '../../src/App.vue'
+import { trackKeyboard } from '../../src/observer/keyboardViewport'
+
+type ScenarioControls = Pick<
+  InstanceType<typeof App>,
+  'captureScenario' | 'activateScenario' | 'cancelActivation'
+>
+declare global {
+  interface Window {
+    scenarios: ScenarioControls
+  }
+}
+
+// Only this development fixture exposes the mounted component to Playwright.
+const app = createApp(App)
+app.onUnmount(trackKeyboard())
+const { captureScenario, activateScenario, cancelActivation } = app.mount('#app') as InstanceType<
+  typeof App
+>
+window.scenarios = { captureScenario, activateScenario, cancelActivation }

@@ -93,6 +93,47 @@ it('reads motion intent without redrawing when only the request changes', () => 
   scope.stop()
 })
 
+it('applies suggested twinkling only when motion is allowed and keeps the original intent', () => {
+  const { stars, scope, change } = session(true)
+  expect(stars.twinklingSuggestion).toBeUndefined()
+  stars.setTwinklingSuggestion(true)
+  expect(stars.twinkling).toBe(false)
+  expect(stars.twinklingIntent).toBe(true)
+  change(false)
+  expect(stars.twinkling).toBe(true)
+  stars.setTwinklingSuggestion(false)
+  expect(stars.twinkling).toBe(false)
+  const saved = stars.twinklingSuggestion
+  stars.setTwinklingSuggestion(undefined)
+  expect(stars.twinklingIntent).toBeNull()
+  expect(stars.twinkling).toBe(true)
+  stars.setTwinklingSuggestion(saved)
+  expect(stars.twinkling).toBe(false)
+  scope.stop()
+})
+
+it('honors local choices without copying them to a scenario until the viewer edits it', () => {
+  const { stars, scope } = session(true)
+  stars.twinkling = true
+  const redraw = vi.fn()
+  scope.run(() => watch(stars, redraw, { flush: 'sync' }))
+  stars.setTwinklingSuggestion(null)
+  expect(stars.twinklingIntent).toBeNull()
+  stars.setTwinklingSuggestion(false)
+  expect(stars.twinkling).toBe(true)
+  expect(stars.twinklingIntent).toBe(false)
+  expect(redraw).not.toHaveBeenCalled()
+  stars.setTwinklingSuggestion(true)
+  stars.twinkling = false
+  expect(stars.twinklingSuggestion).toBe(false)
+  expect(stars.twinklingIntent).toBe(false)
+  expect(redraw).toHaveBeenCalledOnce()
+  stars.setTwinklingSuggestion(true)
+  expect(stars.twinkling).toBe(false)
+  expect(stars.twinklingIntent).toBe(true)
+  scope.stop()
+})
+
 it('removes the motion preference listener on disposal', () => {
   const { stars, scope, change } = session(false)
   scope.stop()

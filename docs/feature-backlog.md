@@ -17,7 +17,7 @@
 | In progress | Work has started and there is an active record in the project tracker.                  |
 | Deferred    | Work was explicitly set aside. Resume from its existing record.                         |
 
-[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.3](scenario-architecture.md#observation-capture-in-9a3) captures committed observations using the [9A.2 scenario module](scenario-architecture.md#scenario-values-in-9a2). The user-facing M9 features below remain planned. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
+[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.4](scenario-architecture.md#scenario-activation-in-9a4) can activate [captured observations](scenario-architecture.md#observation-capture-in-9a3) in memory. The user-facing M9 features below remain planned. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
 
 The [roadmap](roadmap.md#three-ways-to-enjoy-one-sky) sets the product direction. For each major feature, identify what someone can observe, discover and create in its first release. Keep established behavior in the technical guides and future extensions here.
 

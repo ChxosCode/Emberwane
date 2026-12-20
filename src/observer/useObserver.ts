@@ -9,6 +9,8 @@ import { provideCelestial, type SavedNavigation } from './useCelestial'
 import { provideRadiantStudy } from './useRadiantStudy'
 import { createCameraMotion } from './cameraMotion'
 import { captureObservation, type ObservationCapture } from './scenarioCapture'
+import { prepareOpening, type OpeningLayers } from './scenarioActivation'
+import { useScenarioActivation } from './useScenarioActivation'
 import type { ScenarioOpening } from '../scenarios'
 import type { WorkspaceRequest } from './useWorkspaceModules'
 import { provideStars } from './useStars'
@@ -125,6 +127,7 @@ export function useObserver(
   const example = ref<ExampleId | null>(null)
   const exampleStatus = ref<ExampleStatus>('idle')
   const exampleError = ref('')
+  const scenarioOpening = shallowRef<ScenarioOpening | null>(null)
   const priorObservation = shallowRef<ObservationBookmark | null>(null)
   const visitOrigin = computed(() => describeOrigin(priorObservation.value))
   let installing = false
@@ -429,6 +432,7 @@ export function useObserver(
     canvasKey,
     maxTextureSize,
     publishLandscape,
+    presentOpening,
   } = useSkyLifecycle(canvas, clock, {
     openingTerrain: startInDemo ? null : horizons.load,
     landscapeReady(assets) {
@@ -451,6 +455,7 @@ export function useObserver(
       camera.finish()
       galaxy.interrupt(graphicsLost)
       if (graphicsLost) {
+        graphicsInterrupted()
         deferred.interrupt()
         scenery.interrupt()
         lunarSurface.interrupt()
@@ -938,6 +943,7 @@ export function useObserver(
     targetMs?: number,
     saved?: SavedExperiment,
   ) {
+    if (activation.value !== 'idle') return
     const identity = showerKey(shower.value)
     const visit = () => {
       if (
@@ -1399,6 +1405,7 @@ export function useObserver(
 
   function captureScenario(chosenOpening?: ScenarioOpening): ObservationCapture {
     if (
+      activation.value !== 'idle' ||
       installing ||
       deferred.status.value !== 'idle' ||
       ((scenery.pending || scenery.failure) && !scenery.qualityChange) ||
@@ -1436,7 +1443,7 @@ export function useObserver(
         twinkling: stars.twinklingIntent,
         grassMotion: scenery.grassMotionIntent,
       },
-      chosenOpening,
+      chosenOpening === undefined ? (scenarioOpening.value ?? undefined) : chosenOpening,
     )
   }
 
@@ -1452,12 +1459,24 @@ export function useObserver(
       spectral: inspection.skySpectral,
       optics: inspection.skyOptics,
       experiment: history.last.value,
+      ...(scenarioOpening.value && {
+        scenario: {
+          opening: scenarioOpening.value,
+          display: {
+            appearance: stars.appearance,
+            milkyWay: stars.milkyWay,
+            planets: stars.planets,
+            twinkling: stars.twinklingIntent,
+            grassMotion: scenery.grassMotionIntent,
+          },
+        },
+      }),
     }
   }
 
   // Replace all fields as one transaction. Layer and population watchers
   // must not clear a just-restored experiment or start an intermediate sky.
-  function installObservation(saved: ObservationBookmark) {
+  function installObservation(saved: ObservationBookmark, prepared?: OpeningLayers) {
     const unsupported = modelReason(saved.shower, saved.model)
     if (unsupported) throw new RangeError(unsupported)
     camera.cancel()
@@ -1471,6 +1490,15 @@ export function useObserver(
     buffer.reset()
     installing = true
     try {
+      scenarioOpening.value = saved.scenario?.opening ?? null
+      const display = saved.scenario?.display
+      stars.setTwinklingSuggestion(display?.twinkling)
+      scenery.setGrassMotionSuggestion(display?.grassMotion)
+      if (display) {
+        stars.appearance = display.appearance
+        stars.milkyWay = display.milkyWay
+        stars.planets = display.planets
+      }
       shower.value = saved.shower
       conditions.value = saved.conditions
       seed.value = saved.seed
@@ -1501,8 +1529,25 @@ export function useObserver(
         clock.seek(saved.elapsedSeconds, now)
         seconds.value = Math.floor(saved.elapsedSeconds)
       }
-      snapshot.value = null
-      refreshLayers()
+      if (prepared) {
+        // Transfer the verified opening page before live playback requests lookahead.
+        service.close()
+        configureSky()
+        if (prepared.coverage) buffer.install(prepared.coverage, prepared.config)
+        resumeClock(now)
+        entryWindow.value = prepared.window
+        nav.overlay = null
+        sampleEntries = prepared.sampleEntries
+        flightView = prepared.flightView
+        snapshot.value = prepared.snapshot
+        seconds.value = prepared.tick
+        points.value = []
+        marker.value = null
+        invalidateView()
+      } else {
+        snapshot.value = null
+        refreshLayers()
+      }
       observationRevision.value++
     } finally {
       installing = false
@@ -1541,13 +1586,7 @@ export function useObserver(
   const setupHasSavedWork = computed(
     () => !!history.last.value || !!priorObservation.value?.experiment || edited(),
   )
-  function openMap(settings: ObservationSetup, committed?: () => void) {
-    if (!prepareTerrain(() => openMap(settings, committed))) return
-    const unsupported = modelReason(settings.shower, settings.model)
-    if (unsupported) throw new RangeError(unsupported)
-    if (!settings.shower.massThresholds.includes(settings.minimumMg))
-      throw new RangeError('Invalid minimum mass for this shower')
-    const next = settings.shower.name
+  function replacementPrompt(next: string) {
     const lost: string[] = []
     if (history.last.value)
       lost.push('your saved ' + describeExperiment(shower.value, history.last.value.entry))
@@ -1562,40 +1601,118 @@ export function useObserver(
           ) +
           ' in your previous observation',
       )
-    ask(
-      setupHasSavedWork.value,
-      {
-        title: 'Change the observation?',
-        detail:
-          'Opening ' + next + ' will discard ' + lost.join(' and ') + '. This cannot be undone.',
-        action: 'Open ' + next,
+    return {
+      title: 'Change the observation?',
+      detail:
+        'Opening ' + next + ' will discard ' + lost.join(' and ') + '. This cannot be undone.',
+      action: 'Open ' + next,
+    }
+  }
+  const { activation, activateScenario, cancelActivation, graphicsInterrupted } =
+    useScenarioActivation(clock, {
+      available: () =>
+        !!(
+          skyTime &&
+          ready.value &&
+          activeRenderer() &&
+          terrain.value &&
+          !installing &&
+          !inspection.inspecting &&
+          !confirmation.value &&
+          !guidedWorkspacePending &&
+          !scenery.pending &&
+          !scenery.failure &&
+          deferred.status.value === 'idle' &&
+          preparation.value === 'ready' &&
+          (exampleStatus.value === 'idle' || exampleStatus.value === 'ready')
+        ),
+      confirm(destination, accept, decline) {
+        // Retire pending search callbacks as well as camera movement. A
+        // delayed sighting cannot enter Flight behind a replacement prompt.
+        userNavigation()
+        ask(
+          setupHasSavedWork.value,
+          replacementPrompt(destination.resolved.shower.name),
+          accept,
+          decline,
+        )
       },
-      () => {
-        const previous = bookmarkObservation()
-        const original = priorObservation.value ?? previous
-        scenery.switchTo(settings.landscapeId, () => {
-          if (!original.observation && startInDemo) demo = original
-          endVisit()
-          installObservation({
-            ...settings,
-            ...skyStart(settings.observation),
-            rate: 1,
-            playing: previous.playing,
-            view: previous.view,
-            allSky: false,
-            featured: null,
-            selected: null,
-            recent: null,
-            experiment: null,
-          })
-          centerRadiant()
-          committed?.()
+      dismiss: () => resolveConfirmation(false),
+      invalidate: invalidateView,
+      prepare(destination, signal, complete) {
+        const { opening, presentation, sky } = destination.scenario
+        const revision = observationRevision.value
+        const current = terrain.value!
+        return prepareOpening(destination, {
+          signal,
+          terrain: current,
+          landscapeId: scenery.id,
+          quality: scenery.quality,
+          loadTerrain: horizons.load,
+          limit: maxTextureSize() ?? 4096,
+          present(layers, assets) {
+            if (
+              revision !== observationRevision.value ||
+              current !== terrain.value ||
+              scenery.pending ||
+              inspection.inspecting
+            )
+              throw new Error('The observation changed during preparation.')
+            presentOpening(assets, (renderer) => {
+              layers.paint(
+                renderer,
+                stars.twinklingFor(presentation.twinkling),
+                scenery.grassMotionFor(sky.landscapeId, presentation.grassMotion),
+              )
+              signal.throwIfAborted()
+            })
+            // Discard private work only once the GPU accepts the exact opening.
+            if (assets) scenery.adopt(assets)
+            terrain.value = layers.config.terrain
+            endVisit()
+            installObservation(
+              { ...layers.controls, scenario: { opening, display: presentation } },
+              layers,
+            )
+            complete()
+          },
         })
       },
-    )
+    })
+
+  function openMap(settings: ObservationSetup, committed?: () => void) {
+    if (activation.value !== 'idle') return
+    if (!prepareTerrain(() => openMap(settings, committed))) return
+    const unsupported = modelReason(settings.shower, settings.model)
+    if (unsupported) throw new RangeError(unsupported)
+    if (!settings.shower.massThresholds.includes(settings.minimumMg))
+      throw new RangeError('Invalid minimum mass for this shower')
+    ask(setupHasSavedWork.value, replacementPrompt(settings.shower.name), () => {
+      const previous = bookmarkObservation()
+      const original = priorObservation.value ?? previous
+      scenery.switchTo(settings.landscapeId, () => {
+        if (!original.observation && startInDemo) demo = original
+        endVisit()
+        installObservation({
+          ...settings,
+          ...skyStart(settings.observation),
+          rate: 1,
+          playing: previous.playing,
+          view: previous.view,
+          allSky: false,
+          featured: null,
+          selected: null,
+          recent: null,
+          experiment: null,
+        })
+        centerRadiant()
+        committed?.()
+      })
+    })
   }
 
   function returnToDemo() {
+    if (activation.value !== 'idle') return
     ask(
       setupHasSavedWork.value,
       {
@@ -1801,6 +1918,7 @@ export function useObserver(
   )
 
   function launchExample(id: ExampleId, onStart?: () => void) {
+    if (activation.value !== 'idle') return
     if (!ready.value || (inspection.inspecting && !priorObservation.value)) return
     if (id !== 'demo' && !prepareTerrain(() => launchExample(id, onStart))) return
     const saved = priorObservation.value ?? bookmarkObservation()
@@ -1866,6 +1984,7 @@ export function useObserver(
   }
 
   function leaveExample(after?: () => void) {
+    if (activation.value !== 'idle') return
     const saved = priorObservation.value
     if (!saved) return
     scenery.navigate(saved.landscapeId, () => {
@@ -2070,6 +2189,10 @@ export function useObserver(
     // can land between frames while the study is paused at the same UTC.
     currentTrainSample: () => train.value,
     captureScenario,
+    activateScenario,
+    cancelActivation,
+    activation,
+    scenarioOpening,
     observationSetup,
     observationRevision,
     setupHasSavedWork,

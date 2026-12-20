@@ -1,0 +1,149 @@
+import { Mesh, ShaderMaterial, type Scene, type Texture } from 'three'
+import { expect, it, vi } from 'vitest'
+import { createRenderer } from './renderer'
+import { LandscapeAllocationError, type InstalledLandscape } from './skyAssets'
+
+const createGPU = vi.hoisted(() => vi.fn())
+vi.mock('three', async (original) => ({
+  ...(await original<typeof import('three')>()),
+  WebGLRenderer: createGPU,
+}))
+
+function panorama(id: InstalledLandscape['id'], tier: InstalledLandscape['tier'] = 'high') {
+  return {
+    id,
+    mask: null,
+    tier,
+    fallback: tier === 'compact',
+    image: { width: tier === 'high' ? 8192 : 4096, close: vi.fn() } as unknown as ImageBitmap,
+  } satisfies InstalledLandscape
+}
+
+// Build the regular Three scene. Observe texture lifetimes and the actual
+// uniforms bound at each draw without a browser or asynchronous GL driver.
+async function setup() {
+  const gl = {
+    NO_ERROR: 0,
+    OUT_OF_MEMORY: 1285,
+    MAX_VIEWPORT_DIMS: 1,
+    getParameter: (key: number) => (key === 1 ? [8192, 8192] : 8192),
+    isContextLost: vi.fn(() => false),
+    getError: vi.fn(() => 0),
+  }
+  const disposed: Texture[] = []
+  const textures: Texture[] = []
+  const gpu = {
+    getContext: () => gl,
+    capabilities: { maxTextureSize: 8192 },
+    initTexture(texture: Texture) {
+      textures.push(texture)
+      texture.addEventListener('dispose', () => disposed.push(texture))
+    },
+    properties: { has: () => true },
+    extensions: { has: () => false },
+    debug: { onShaderError() {} },
+    setRenderTarget() {},
+    render: vi.fn((_scene: Scene) => {}),
+    dispose() {},
+  }
+  createGPU.mockImplementationOnce(function () {
+    return gpu
+  })
+  const canvas = { getContext: () => gl } as unknown as HTMLCanvasElement
+  const source = panorama('open-prairie')
+  const target = panorama('mountain-valley')
+  const renderer = await createRenderer(canvas, new AbortController().signal, vi.fn(), null, {
+    catalog: [],
+    landscape: source,
+  })
+  function terrain() {
+    renderer.render([])
+    const scene = gpu.render.mock.lastCall![0]
+    for (const child of scene.children) {
+      if (child instanceof Mesh && child.material instanceof ShaderMaterial) {
+        const { ridgeline, bandBounds, prairieLighting } = child.material.uniforms
+        if (ridgeline)
+          return {
+            texture: ridgeline.value,
+            band: bandBounds!.value.toArray(),
+            prairie: prairieLighting!.value,
+          }
+      }
+    }
+    throw Error('Missing terrain layer')
+  }
+  return { gl, gpu, source, target, renderer, textures, disposed, terrain }
+}
+
+it('keeps the previous landscape through a trial draw and rolls back without another upload', async () => {
+  const { renderer, terrain, source, target, textures, disposed, gl } = await setup()
+  const before = terrain()
+  const swap = renderer.stageLandscape(target)
+  expect(terrain()).toEqual({ texture: textures[1], band: [-54, 36], prairie: false })
+  expect(renderer.assets.landscape).toBe(source)
+  expect(() => renderer.setLandscape(source)).toThrow('renderer')
+  gl.getError.mockReturnValueOnce(1282)
+  expect(() => renderer.verifyOpeningFrame()).toThrow('renderer')
+  swap.rollback()
+  expect(terrain()).toEqual(before)
+  expect(textures).toHaveLength(2)
+  expect(disposed).toEqual([textures[1]])
+  expect(source.image.close).not.toHaveBeenCalled()
+  expect(target.image.close).not.toHaveBeenCalled()
+  renderer.dispose()
+  expect(disposed).toEqual([textures[1], textures[0]])
+})
+
+it('publishes a successful opening once and still supports immediate swaps', async () => {
+  const { renderer, terrain, source, target, textures, disposed, gl } = await setup()
+  const swap = renderer.stageLandscape(target)
+  gl.getError.mockClear()
+  terrain()
+  expect(gl.getError).not.toHaveBeenCalled()
+  renderer.verifyOpeningFrame()
+  expect(disposed).toEqual([])
+  swap.commit()
+  swap.rollback()
+  swap.commit()
+  expect(renderer.assets.landscape).toBe(target)
+  expect(disposed).toEqual([textures[0]])
+  expect(source.image.close).toHaveBeenCalledOnce()
+  renderer.setLandscape(target)
+  expect(disposed).toEqual([textures[0], textures[1]])
+  expect(target.image.close).not.toHaveBeenCalled()
+  renderer.dispose()
+})
+
+it('keeps the current landscape intact on a failed upload and permits a compact retry', async () => {
+  const { renderer, source, target, textures, disposed, gl } = await setup()
+  gl.getError.mockReturnValueOnce(gl.OUT_OF_MEMORY)
+  expect(() => renderer.stageLandscape(target)).toThrow(LandscapeAllocationError)
+  expect(disposed).toEqual([textures[1]])
+  expect(renderer.assets.landscape).toBe(source)
+  expect(source.image.close).not.toHaveBeenCalled()
+  renderer.setLandscape(panorama(target.id, 'compact'))
+  expect(renderer.assets.landscape.tier).toBe('compact')
+  expect(source.image.close).toHaveBeenCalledOnce()
+  renderer.dispose()
+})
+
+it('drops both textures on loss during a staged opening but retains the committed bitmap', async () => {
+  const { renderer, source, target, textures, disposed, gl } = await setup()
+  const swap = renderer.stageLandscape(target)
+  gl.isContextLost.mockReturnValue(true)
+  expect(() => renderer.verifyOpeningFrame()).toThrow('lost')
+  renderer.dispose()
+  swap.rollback()
+  swap.commit()
+  expect(disposed).toEqual([textures[1], textures[0]])
+  expect(renderer.assets.landscape).toBe(source)
+  expect(source.image.close).not.toHaveBeenCalled()
+  expect(target.image.close).not.toHaveBeenCalled()
+})
+
+it('also rejects a failed shader on a same-landscape opening', async () => {
+  const { renderer, gpu } = await setup()
+  gpu.debug.onShaderError()
+  expect(() => renderer.verifyOpeningFrame()).toThrow('shader')
+  renderer.dispose()
+})

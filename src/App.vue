@@ -152,6 +152,11 @@ const {
   currentTrainSample,
   observationSetup,
   observationRevision,
+  scenarioOpening,
+  activation,
+  captureScenario,
+  activateScenario,
+  cancelActivation,
   setupHasSavedWork,
   snapshot,
   conditions,
@@ -207,7 +212,15 @@ const {
   centerMeteor,
   exitFlight,
 } = useObserver(canvas, startInDemo, props.start)
+// Keep scenario operations on the mounted component. No route or browser
+// global is needed to invoke them from a host.
+defineExpose({ captureScenario, activateScenario, cancelActivation })
 provide(fireballCommand, tryFireball)
+watch(scenarioOpening, (opening) => {
+  if (!opening) return
+  savedPanels = null
+  returnLocal = false
+})
 
 const {
   FlightInspector,
@@ -673,7 +686,7 @@ function look(az: number, alt: number) {
 }
 
 const defaultView = computed(() =>
-  example.value ? exampleHomeView(example.value) : homeView.value,
+  example.value ? exampleHomeView(example.value) : (scenarioOpening.value?.view ?? homeView.value),
 )
 const resetDescription = computed(() => {
   const { azimuth, altitude, fov } = defaultView.value
@@ -736,6 +749,13 @@ function suppressRepeatedEscape(event: KeyboardEvent) {
   }
 }
 function handleShortcut(event: KeyboardEvent) {
+  if (activation.value === 'preparing') {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      cancelActivation()
+    }
+    return
+  }
   const key = shortcutKey(event, shortcuts.value, inspection.inspecting)
   if (
     !key ||
@@ -967,7 +987,8 @@ onBeforeUnmount(() => {
       :key="canvasKey"
       aria-label="Night sky"
       :data-milky-way="galaxyStatus"
-      :aria-busy="preparation === 'waiting'"
+      :aria-busy="preparation === 'waiting' || activation === 'preparing'"
+      :inert="activation === 'preparing'"
       :tabindex="hidden ? 0 : undefined"
       :aria-description="
         hidden
@@ -986,7 +1007,7 @@ onBeforeUnmount(() => {
     <div
       v-if="ready"
       v-show="inspection.inspecting || (!hidden && !relationship.active)"
-      :inert="hidden || relationship.active"
+      :inert="hidden || relationship.active || activation === 'preparing'"
       class="hud"
       :class="{
         'bright-sky': optics && optics.zenith.skyMag < 12,

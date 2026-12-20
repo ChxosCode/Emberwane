@@ -49,6 +49,9 @@ export function createLandscapeController(
     activeQuality: 'compact' as ActiveQuality,
     fallback: false,
     grassMotion: null as boolean | null,
+    // An ordinary observation has no suggestion. A scenario can explicitly
+    // leave motion automatic (null), independent of the viewer's preference.
+    grassMotionSuggestion: undefined as boolean | null | undefined,
     pending: null as LandscapeId | null,
     failure: null as LandscapeId | null,
     failureHint: '',
@@ -101,6 +104,11 @@ export function createLandscapeController(
   function installed({ tier, fallback }: LandscapeTier) {
     state.activeQuality = tier
     state.fallback = fallback
+  }
+  function grassMotionFor(id: LandscapeId, suggestion: boolean | null | undefined) {
+    return (
+      id === 'open-prairie' && (state.grassMotion ?? suggestion) === true && !hooks.reducedMotion()
+    )
   }
   function begin(id: LandscapeId, intent: Intent, commit?: Commit, preference?: LandscapeQuality) {
     const displayOnly = id === state.id
@@ -191,13 +199,23 @@ export function createLandscapeController(
       return hooks.reducedMotion()
     },
     get grassMotion() {
-      return state.id === 'open-prairie' && state.grassMotion === true && !hooks.reducedMotion()
+      return grassMotionFor(state.id, state.grassMotionSuggestion)
+    },
+    grassMotionFor,
+    get grassMotionSuggestion() {
+      return state.grassMotionSuggestion
+    },
+    setGrassMotionSuggestion(value: boolean | null | undefined) {
+      state.grassMotionSuggestion = value
     },
     get grassMotionIntent() {
-      return state.grassMotion
+      return state.grassMotionSuggestion === undefined
+        ? state.grassMotion
+        : state.grassMotionSuggestion
     },
     setGrassMotion(enabled: boolean) {
       state.grassMotion = enabled
+      if (state.grassMotionSuggestion !== undefined) state.grassMotionSuggestion = enabled
     },
     get qualityChange() {
       return state.pending === state.id || state.failure === state.id
@@ -241,6 +259,11 @@ export function createLandscapeController(
       if (state.failure || timing.phase.value === 'stalled') repeat?.()
     },
     installed,
+    // The scenario transaction already verified the upload and first frame.
+    adopt(assets: InstalledLandscape) {
+      state.id = assets.id
+      installed(assets)
+    },
     cancel,
     interrupt: failed,
   }

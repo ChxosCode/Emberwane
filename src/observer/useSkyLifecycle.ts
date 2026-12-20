@@ -116,6 +116,41 @@ export function useSkyLifecycle(
     if (graphics.value.stage === 'ready' || graphics.value.stage === 'drawing')
       frame = requestAnimationFrame(draw)
   }
+  // A normal animation callback handles draw failures internally. Activation
+  // needs a synchronous acknowledgement before it can release the old sky.
+  function presentOpening(next: InstalledLandscape | undefined, paint: (target: Renderer) => void) {
+    const target = renderer
+    if (
+      !target ||
+      hidden ||
+      disposed ||
+      graphics.value.stage !== 'ready' ||
+      !surface?.clientWidth ||
+      !surface.clientHeight
+    )
+      throw new Error('The sky is not available for presentation.')
+    const change = next && target.stageLandscape(next)
+    try {
+      paint(target)
+      target.verifyOpeningFrame()
+      if (renderer !== target || graphics.value.stage !== 'ready') throw new GraphicsError('lost')
+      change?.commit()
+      assets = target.assets
+    } catch (error) {
+      change?.rollback()
+      // No live observation fields have changed. Redraw synchronously while
+      // still held, or let the normal recovery path rebuild the retained sky.
+      if (target === renderer) {
+        if (error instanceof GraphicsError && ['lost', 'shader'].includes(error.issue)) {
+          fail(error, 'draw')
+        } else {
+          ui.invalidate()
+          flushFrame()
+        }
+      }
+      throw error
+    }
+  }
   function detach() {
     surface?.removeEventListener('webglcontextlost', lost)
     surface?.removeEventListener('webglcontextrestored', restored)
@@ -216,6 +251,7 @@ export function useSkyLifecycle(
     ready,
     canvasKey,
     maxTextureSize: () => renderer?.maxTextureSize,
+    presentOpening,
     publishLandscape(next: InstalledLandscape) {
       if (!renderer || graphics.value.stage !== 'ready') throw new Error('Graphics unavailable')
       renderer.setLandscape(next)

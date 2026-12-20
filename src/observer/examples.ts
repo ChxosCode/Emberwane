@@ -21,6 +21,7 @@ import type { SavedExperiment } from './experimentHistory'
 import type { ViewedFlight } from './inspectionView'
 import type { SkyModel } from './skyReport'
 import { initialView, type View } from './view'
+import type { ScenarioOpening, ScenarioPresentation } from '../scenarios'
 import type { AppearanceSettings } from '../simulation/appearance'
 import { ENTRY_SEED } from './entries'
 
@@ -271,6 +272,13 @@ export type ObservationBookmark = ShowerConfiguration &
     spectral: boolean
     optics: AppearanceSettings['optics']
     experiment: SavedExperiment | null
+    scenario?: {
+      opening: ScenarioOpening
+      display: Pick<
+        ScenarioPresentation,
+        'appearance' | 'milkyWay' | 'planets' | 'twinkling' | 'grassMotion'
+      >
+    }
   }
 
 export interface ObservationStart {

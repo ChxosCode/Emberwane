@@ -94,6 +94,47 @@ it('keeps a session breeze behind the prairie and system preferences without a r
   expect(controller.grassMotion).toBe(false)
 })
 
+it('keeps a suggested breeze behind local motion and terrain constraints', async () => {
+  let reduced = true
+  const { controller, loads } = setup(8192, () => reduced)
+  expect(controller.grassMotionSuggestion).toBeUndefined()
+  controller.setGrassMotionSuggestion(true)
+  expect(controller.grassMotion).toBe(false)
+  expect(controller.grassMotionIntent).toBe(true)
+  reduced = false
+  expect(controller.grassMotion).toBe(true)
+  const saved = controller.grassMotionSuggestion
+  controller.setGrassMotionSuggestion(undefined)
+  expect(controller.grassMotion).toBe(false)
+  expect(controller.grassMotionIntent).toBeNull()
+  controller.setGrassMotionSuggestion(saved)
+  expect(controller.grassMotion).toBe(true)
+  controller.switchTo(valley)
+  loads[0]!.finish()
+  await Promise.resolve()
+  expect(controller.grassMotion).toBe(false)
+  expect(controller.grassMotionIntent).toBe(true)
+})
+
+it('keeps prior local breeze choices out of the scenario and records new edits', () => {
+  const { controller } = setup()
+  controller.setGrassMotion(true)
+  controller.setGrassMotionSuggestion(null)
+  expect(controller.grassMotionIntent).toBeNull()
+  controller.setGrassMotionSuggestion(false)
+  expect(controller.grassMotion).toBe(true)
+  expect(controller.grassMotionIntent).toBe(false)
+  controller.setGrassMotionSuggestion(true)
+  controller.setGrassMotion(false)
+  expect(controller.grassMotionSuggestion).toBe(false)
+  expect(controller.grassMotionIntent).toBe(false)
+  controller.setGrassMotionSuggestion(true)
+  expect(controller.grassMotion).toBe(false)
+  expect(controller.grassMotionIntent).toBe(true)
+  controller.setGrassMotionSuggestion(undefined)
+  expect(controller.grassMotionIntent).toBe(false)
+})
+
 it('publishes one coherent selection after rapid changes and releases abandoned images', async () => {
   const { controller, loads, hold, apply } = setup()
   const start = vi.fn()

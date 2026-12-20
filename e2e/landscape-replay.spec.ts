@@ -38,7 +38,12 @@ async function picture(p: Page) {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   )
-  return p.screenshot({ clip: { x: 470, y: 180, width: 340, height: 275 } })
+  // Chromium can rasterize the rounded edge of the HTML timestamp differently
+  // after context loss. Compare the sky underneath it, including the meteor.
+  return p.screenshot({
+    clip: { x: 470, y: 180, width: 340, height: 275 },
+    style: '.peak-guide { visibility: hidden !important }',
+  })
 }
 test.afterEach(async ({ page: p }) => {
   expect(await p.pageErrors()).toEqual([])
@@ -257,6 +262,10 @@ test('graphics recovery uses the currently installed prairie and releases the pr
   await openValley(p)
   await click(p, 'Explore', 'Compare landscapes')
   await expect(p.getByTestId('reference')).toHaveText('Seen')
+  const peak = p.locator('.peak-guide')
+  await expect(peak).toBeVisible()
+  const label = await peak.innerText()
+  const position = await peak.boundingBox()
   const original = await picture(p)
   await p.evaluate(() => {
     const gl = document.querySelector('canvas')!.getContext('webgl2')!
@@ -268,6 +277,9 @@ test('graphics recovery uses the currently installed prairie and releases the pr
   await p.evaluate(() => window.dispatchEvent(new Event('test-restore')))
   await expect(p.getByText('Graphics interrupted')).toBeHidden()
   await expect(p.getByTestId('reference')).toHaveText('Seen')
+  await expect(peak).toBeVisible()
+  await expect(peak).toHaveText(label)
+  expect(await peak.boundingBox()).toEqual(position)
   expect((await picture(p)).equals(original)).toBe(true)
 })
 

@@ -11,6 +11,9 @@ import { useObserver } from './useObserver'
 const mount = vi.hoisted(() => vi.fn<(setup: () => Promise<void>) => void>())
 const unmount = vi.hoisted(() => vi.fn<(cleanup: () => void) => void>())
 const setView = vi.hoisted(() => vi.fn())
+const render = vi.hoisted(() => vi.fn())
+const verifyOpeningFrame = vi.hoisted(() => vi.fn())
+const stageLandscape = vi.hoisted(() => vi.fn(() => ({ commit: vi.fn(), rollback: vi.fn() })))
 const readSky = vi.hoisted(() => vi.fn<ReturnType<typeof createSkyBuffer>['read']>(() => []))
 vi.mock('vue', async (original) => ({
   ...(await original<typeof import('vue')>()),
@@ -29,10 +32,13 @@ vi.mock('../renderer/renderer', () => ({
       },
     },
     setView,
+    stageLandscape,
+    verifyOpeningFrame,
+    setGuides: () => null,
     setSceneTime() {},
     setLandscape() {},
     maxTextureSize: 8192,
-    render() {},
+    render,
     project: () => null,
     catalog: [],
     dispose() {},
@@ -100,6 +106,9 @@ afterEach(() => {
   mount.mockClear()
   unmount.mockClear()
   setView.mockClear()
+  render.mockReset()
+  verifyOpeningFrame.mockReset()
+  stageLandscape.mockReset()
   readSky.mockClear()
   jobs.length = 0
   vi.useRealTimers()
@@ -141,4 +150,4 @@ export function capture(app: ReturnType<typeof useObserver>) {
   return result.scenario
 }
 
-export { draw, jobs, readSky, setView }
+export { draw, jobs, readSky, setView, render, verifyOpeningFrame, stageLandscape }

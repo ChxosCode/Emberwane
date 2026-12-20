@@ -1,0 +1,190 @@
+import { observeAt } from '../astronomy/observation'
+import type { LandscapeId } from '../landscapes/registry'
+import type { createRenderer } from '../renderer/renderer'
+import {
+  GraphicsError,
+  LandscapeAllocationError,
+  loadLandscape,
+  panoramaSource,
+  releaseLandscape,
+  type InstalledLandscape,
+  type LandscapeQuality,
+  type LoadTerrain,
+} from '../renderer/skyAssets'
+import type { Scenario, ScenarioIssue, ScenarioResult } from '../scenarios'
+import { defaultAppearance } from '../simulation/appearance'
+import { compileEmission, emissionProfiles } from '../simulation/emission'
+import { resolveDefaults } from '../simulation/showers'
+import { environment } from '../simulation/visibility/environment'
+import { createEntryView, streamSky } from './entries'
+import type { ObservationBookmark } from './examples'
+import { createFlightView } from './flights'
+import { prepareScenarioCoverage, type PreparedCoverage } from './scenarioCoverage'
+import type { Configuration } from './skyProtocol'
+import { obstructionFor, type Terrain } from './terrain'
+
+export type ActivationResult =
+  | { readonly ok: true; readonly scenario: Scenario }
+  | { readonly ok: false; readonly reason: 'invalid'; readonly issues: readonly ScenarioIssue[] }
+  | {
+      readonly ok: false
+      readonly reason: 'unavailable' | 'canceled' | 'failed'
+      readonly message: string
+    }
+
+export type Destination = Extract<ScenarioResult, { ok: true }>
+type Renderer = Awaited<ReturnType<typeof createRenderer>>
+
+/** Compute the opening from the resolved inputs without changing the active
+ * observer, its worker or its private visit. Reuse these queries after the draw. */
+function openingLayers(
+  { scenario, resolved }: Destination,
+  terrain: Terrain,
+  coverage?: PreparedCoverage,
+) {
+  const { sky, presentation, opening } = scenario
+  const { shower, openingUtcMs: utcMs } = resolved
+  const { site, epochUtcMs, model, seed, minimumMg, profile, structure } = sky
+  const { entries, flights, enhanced, spectral, optics, paths } = presentation
+  const observation = { epochUtcMs, site }
+  const earliestUtcMs = Math.min(epochUtcMs, utcMs)
+  const controls: ObservationBookmark = {
+    observation,
+    utcMs,
+    earliestUtcMs,
+    shower,
+    seed,
+    model,
+    minimumMg,
+    profile,
+    structure,
+    conditions: sky.conditions,
+    landscapeId: sky.landscapeId,
+    entries,
+    flights,
+    enhanced,
+    spectral,
+    optics,
+    paths,
+    rate: opening.rate,
+    playing: opening.autoplay,
+    view: opening.view,
+    allSky: false,
+    selected: null,
+    featured: null,
+    recent: null,
+    experiment: null,
+  }
+  const tick = Math.floor((utcMs - epochUtcMs) / 1000)
+  const calendar = observeAt(observation, tick, shower)
+  const sampleEntries =
+    entries || flights
+      ? createEntryView(site, epochUtcMs, seed, model === 'empirical', shower)
+      : null
+  const snapshot = sampleEntries ? streamSky(calendar, shower) : calendar
+  const window =
+    sampleEntries?.(Math.floor(utcMs), snapshot.solarLongitudeJ2000Deg, minimumMg, earliestUtcMs) ??
+    null
+  const flightView = flights ? createFlightView(site, seed, shower) : null
+  const light =
+    flightView &&
+    (model === 'empirical'
+      ? flightView.sample(utcMs, minimumMg, enhanced)
+      : { flights: coverage?.motions ?? [], observer: flightView.observer, utcMs, enhanced })
+  const spectra = spectral
+    ? new Map(
+        shower.populations.map(({ id }) => [
+          id,
+          compileEmission(emissionProfiles[resolveDefaults(shower, id).emission]),
+        ]),
+      )
+    : null
+  const frame = light
+    ? {
+        ...light,
+        blocked: obstructionFor(terrain),
+        appearance: { ...defaultAppearance, optics },
+        emissionFor: (id: string) => spectra?.get(id),
+      }
+    : undefined
+  const env = environment(snapshot, sky.conditions)
+  return {
+    controls,
+    sampleEntries,
+    flightView,
+    snapshot,
+    window,
+    tick,
+    paint(renderer: Renderer, twinkling: boolean, grassMotion: boolean) {
+      renderer.setView(opening.view, snapshot, env)
+      renderer.setSceneTime(utcMs, opening.rate, { ...presentation, twinkling }, grassMotion)
+      renderer.setGuides(null)
+      renderer.render([], frame)
+    },
+  }
+}
+
+export type OpeningLayers = ReturnType<typeof openingLayers> & {
+  config: Configuration
+  coverage: PreparedCoverage | undefined
+}
+
+interface Preparation {
+  readonly landscapeId: LandscapeId
+  readonly terrain: Terrain
+  readonly loadTerrain: LoadTerrain
+  readonly quality: LandscapeQuality
+  readonly limit: number
+  readonly signal: AbortSignal
+  readonly present: (layers: OpeningLayers, assets: InstalledLandscape | undefined) => void
+}
+
+/** A candidate image belongs to this request until the renderer commits it.
+ * Retain the same mask and numerical page for a compact GPU allocation retry. */
+export async function prepareOpening(destination: Destination, request: Preparation) {
+  const {
+    scenario: { sky, opening, presentation },
+    resolved,
+  } = destination
+  const { signal, limit, quality } = request
+  const { landscapeId: id, model, profile, structure, site, seed, minimumMg } = sky
+  async function load(
+    tier: LandscapeQuality,
+    mask: LoadTerrain | Terrain,
+    fallback = false,
+  ): Promise<InstalledLandscape> {
+    const source = panoramaSource(id, limit, tier)
+    const asset = await loadLandscape(id, signal, source.image, mask)
+    return { ...asset, tier: source.tier, fallback: fallback || source.fallback }
+  }
+  let staged: InstalledLandscape | undefined
+  try {
+    if (request.landscapeId !== id) staged = await load(quality, request.loadTerrain)
+    signal.throwIfAborted()
+    const terrain = staged ? staged.mask : request.terrain
+    if (!terrain) throw new GraphicsError('horizon')
+    const config = { shower: resolved.shower, site, terrain, model, profile, structure, seed }
+    const needsCoverage =
+      presentation.flights && model !== 'empirical' && !(opening.autoplay && opening.rate > 1)
+    const coverage = needsCoverage
+      ? await prepareScenarioCoverage(config, resolved.openingUtcMs, minimumMg, signal)
+      : undefined
+    signal.throwIfAborted()
+    if (coverage && !coverage.matches(config, resolved.openingUtcMs, minimumMg))
+      throw Error('Opening coverage does not match the scenario.')
+    const layers = { ...openingLayers(destination, terrain, coverage), coverage, config }
+    try {
+      request.present(layers, staged)
+    } catch (error) {
+      if (!(error instanceof LandscapeAllocationError) || staged?.tier !== 'high') throw error
+      releaseLandscape(staged)
+      staged = undefined
+      staged = await load('compact', terrain, true)
+      signal.throwIfAborted()
+      request.present(layers, staged)
+    }
+    staged = undefined
+  } finally {
+    if (staged) releaseLandscape(staged)
+  }
+}
