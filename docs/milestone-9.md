@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 19, 2026 · 9B in progress.** [9B.1](#9b1-verification) verified the local storage foundation. [9B.2](#9b-scenario-library-and-persistence) is next for discussion. The live app still has no library, automatic recovery or file exchange. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
+**December 19, 2026 · 9B in progress.** [9B.2](#9b2-verification) delivers the local library on the feature branch. [9B.3](#9b-scenario-library-and-persistence) is next for discussion. Automatic private workspace recovery and file exchange remain planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
 
 ## What success looks like
 
@@ -114,6 +114,38 @@ The full `npm run check` passed 1,355 Vitest cases in 190 files, lint, formattin
 
 After sharing the isolated development fixture runner with the new storage check, `npm run check:replay` passed the 12 focused unit cases, 12 live browser journeys and six comparisons of event identity and displayed readings. See `release-evidence/2026-12-20T03-58-28.523Z-replay-6ac8db71/replay.md` for measurements.
 
+### 9B.2 verification
+
+**Local implementation `7369682` · final test revision `0a81758`.** [Explore and My scenarios](scenario-storage.md#saving-and-opening-a-sky) support explicit saving, a preserved opening, independent copies and management. Automatic recovery is still planned. The [library journeys](../e2e/scenario-library.spec.ts) include a full Chromium restart using a disposable persistent profile. The saved sky opens paused at 08:01:24 UTC. After 3.462 simulated seconds the original Geminid can be inspected at its 08:01:27.462 peak.
+
+The first integration run exposed a Flight toolbar overlap at increased text spacing. Tighter gaps and button padding kept all tools accessible at 1180, 1260, 1420 and 1500 px. Editing during that run also caused live reloads. The run was stopped and restarted on the fixed revision. Playwright now uses a separate Vite cache when starting its own server, so a local server on IPv6 can keep running.
+
+Two subsequent integration attempts each passed 439 of 440 cases. The erosion example was still preparing when the first attempt hit a five-second test limit. The test now waits for the numerical sky using the existing 15-second readiness budget and verifies the restored model and breakup. All nine concurrent inspection repeats passed. The second attempt sampled a peak label 18 px apart across graphics recovery. The test now measures the label after the same two-frame draw on each side. Six repeats passed with exact geometry and pixel checks. Neither test adjustment changes runtime behavior.
+
+All four automated checks below passed on the final test revision. The development check passed 1,364 Vitest cases in 191 files, formatting, lint, notices, strict typing and the production build. One numerical test timed out while browser runs shared the machine. The successful run used the release suite's four-worker setting with the same assertions and time limits. `npm run test:accessibility` passed 48 development and four packaged tests, including scans of the library controls and forms.
+
+| Check                       | Result                                                                       | Local evidence                                                              |
+| --------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `npm run check:storage`     | 30 cases in Chromium, Firefox and WebKit                                     | `release-evidence/2026-12-20T05-27-12.067Z-storage-9d7404d4/summary.md`     |
+| `npm run check:integration` | 440 cases in 85 files, no resize diagnostics                                 | `release-evidence/2026-12-20T05-27-27.057Z-integration-e3cd4ad4/summary.md` |
+| `npm run check:replay`      | 12 unit cases, 12 browser journeys and six matching cross-engine comparisons | `release-evidence/2026-12-20T05-22-26.063Z-replay-32c7750c/summary.md`      |
+| `npm run check:production`  | 49 packaged Chromium cases and distribution integrity                        | `release-evidence/2026-12-20T05-20-05.664Z-production-777c8727/summary.md`  |
+
+### 9B.2 startup comparison
+
+Compare [9B.1](#9b1-verification) with the new packaged sky in a fresh Chromium 160 profile at 1280 × 800 and DPR 1. Pause when available and wait for network idle. Counts use uncompressed resource bodies. The gzip estimate compresses each script or stylesheet independently.
+
+| Metric                                        |      9B.1 |      9B.2 |
+| --------------------------------------------- | --------: | --------: |
+| Startup requests                              |        15 |        16 |
+| Startup bytes                                 | 5,271,594 | 5,287,542 |
+| Initial JS and CSS bytes                      | 1,548,338 | 1,564,207 |
+| Initial JS and CSS estimated gzip bytes       |   483,224 |   489,281 |
+| Library requests / IndexedDB opens on startup |     0 / 0 |     0 / 0 |
+| Distribution bytes                            | 8,576,707 | 8,616,275 |
+
+The shared registry accounts for the additional request. The dedicated library script and stylesheet total 23,411 bytes and load on demand. The [packaged tests](../e2e-production/boot.spec.ts) cover unavailable code and stylesheet recovery. The 56-file inventory digest is `9f73b8daf5d10ccbc818b929cb8a80ad3adec56ddb585d3b047d00b85abf0683`. These measurements do not establish a startup time or qualify physical devices.
+
 ## Scope and sequence
 
 M9 supports one generated shower from the existing Geminids or Perseids, one optional auroral system and multiple individually authored meteors. The familiar opening remains available with the aurora off. Preserve Vue, TypeScript, Three.js, WebGL 2, the simulation boundary and the existing worker model. Extend shared behavior when two features actually need it.
@@ -124,14 +156,14 @@ Start with the [9A in-memory round trip](scenario-architecture.md). Use it for l
 
 Save a named sky explicitly. Automatically preserve private work once 9B.3 connects the editors. **Open** uses the creator's saved opening. **Resume work** uses a separate paused position in the working sky. A changed shower seed can remove an event from the saved sky while the checkpoint still reproduces the original. Keep the existing live startup.
 
-| Step                                                                       | Status   | Deliverable and acceptance                                                                                                                                                                                                                                        |
-| -------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [9B.1 · Persistence contracts and storage foundation](scenario-storage.md) | Complete | [Verify](#9b1-verification) isolated native storage, independent revisions and atomic recovery across three engines.                                                                                                                                              |
-| 9B.2 · Scenario saving and local library                                   | Planned  | Reach saved skies from Explore. Name, open, update, save a copy, rename, duplicate and delete. Keep the creator's first opening through later saves. Bind the local copy after a successful write without interrupting an inspection.                             |
-| 9B.3 · Personal workspace capture and restoration                          | Planned  | Checkpoint the working observation, active study, drafts, prior experiment, Train and Recovery. Protect one unnamed session. Demonstrating the saved opening leaves the unfinished study available to resume.                                                     |
-| 9B.4 · Portable scenario files and compatibility                           | Planned  | Exchange versioned `.emberwane.json` files without private work. Show included coordinates and elevation. Check compatibility, resources, bounds and cost before replacing anything. Open a validated import temporarily and let recipients save a separate copy. |
-| 9B.5 · Workflow integration and recovery                                   | Planned  | Explain conflicts, failed writes, unavailable storage and incompatible checkpoints. Design deliberate recovery for a blocked slot. Protect work across cancellation, touch, keyboard and compact layouts. Update Help.                                            |
-| 9B.6 · Persistence and transfer verification                               | Planned  | Restart the browser, exchange skies with an empty library across engines and verify scientific replay, privacy, failed imports and upgrade behavior in the packaged app.                                                                                          |
+| Step                                                                                     | Status   | Deliverable and acceptance                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [9B.1 · Persistence contracts and storage foundation](scenario-storage.md)               | Complete | [Verify](#9b1-verification) isolated native storage, independent revisions and atomic recovery across three engines.                                                                                                                                              |
+| [9B.2 · Scenario saving and local library](scenario-storage.md#saving-and-opening-a-sky) | Complete | [Verified](#9b2-verification) explicit saving, reopening after Chromium restart, independent variations, safe replacement and preservation of active inspections.                                                                                                 |
+| 9B.3 · Personal workspace capture and restoration                                        | Planned  | Checkpoint the working observation, active study, drafts, prior experiment, Train and Recovery. Protect one unnamed session. Demonstrating the saved opening leaves the unfinished study available to resume.                                                     |
+| 9B.4 · Portable scenario files and compatibility                                         | Planned  | Exchange versioned `.emberwane.json` files without private work. Show included coordinates and elevation. Check compatibility, resources, bounds and cost before replacing anything. Open a validated import temporarily and let recipients save a separate copy. |
+| 9B.5 · Workflow integration and recovery                                                 | Planned  | Explain conflicts, failed writes, unavailable storage and incompatible checkpoints. Design deliberate recovery for a blocked slot. Protect work across cancellation, touch, keyboard and compact layouts. Update Help.                                            |
+| 9B.6 · Persistence and transfer verification                                             | Planned  | Restart the browser, exchange skies with an empty library across engines and verify scientific replay, privacy, failed imports and upgrade behavior in the packaged app.                                                                                          |
 
 A hosting origin change requires an explicit transfer. The planned scenario file carries the saved sky alone. Decide how to retain local private work before any migration. Alternate-site and authored-event privacy previews belong to [9H](#9h-scenario-composition-and-sharing-experience).
 
@@ -201,3 +233,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-19 | [9A.4 activation and restoration](#9a4-verification) on the `d188816` baseline. Replaced ordinary and guided skies, tested recovery and measured temporary resource overlap.                                                         | Qualify deterministic replay and integration in 9A.5.                                        |
 | 2026-12-19 | [9A.5 verification](#9a5-verification) on `c309167` completed 9A. Both showers replayed through the live observer and across the agreed Playwright matrix.                                                                           | Discuss 9B, local scenario storage and file exchange.                                        |
 | 2026-12-19 | [9B.1 storage](#9b1-verification) on `98373c3`. Separate private checkpoints survive saved sky changes. First save can move the unnamed session atomically. Matching names are allowed. Revision conflicts protect concurrent edits. | Discuss 9B.2, library controls and binding a successful save to the live observation.        |
+| 2026-12-19 | [9B.2 verified](#9b2-verification) through `0a81758`. Save and reopen named skies from Explore. A guided copy keeps its own link. Study saves preserve the underlying observation and leave trials in memory.                        | Discuss 9B.3, personal workspace capture and restoration.                                    |
