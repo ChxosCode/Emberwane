@@ -368,7 +368,7 @@ export function useObserver(
       edited() || (!!history.last.value && history.last.value.entry.id === inspection.selected?.id),
     () => restoreLabel.value,
   )
-  function exampleNeedsConfirmation() {
+  function experimentNeedsConfirmation() {
     return edited() || canRestore.value
   }
   function protectExample(commit: () => void, target: ExampleId | null = null) {
@@ -376,7 +376,7 @@ export function useObserver(
     const origin = visitOrigin.value
     if (!current || !origin || exampleStatus.value !== 'ready') return commit()
     ask(
-      exampleNeedsConfirmation(),
+      experimentNeedsConfirmation(),
       exampleConfirmation(current, target, origin, restoreLabel.value),
       commit,
     )
@@ -2686,7 +2686,7 @@ export function useObserver(
     confirmation,
     resolveConfirmation,
     protectExample,
-    exampleNeedsConfirmation,
+    experimentNeedsConfirmation,
     userNavigation,
     navigating,
     numerical,
