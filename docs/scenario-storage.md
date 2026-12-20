@@ -27,7 +27,7 @@ The [library controller](../src/observer/useScenarioLibrary.ts) checks committed
 
 Before a destructive in-app switch, protect changed named skies, configured custom observations and substantive changes to ordinary unnamed skies. The current visit and its parked origin can each require a decision. **Save and continue** commits before proceeding. **Discard and continue** permits replacement without changing the saved version. **Cancel** keeps the original and its initiating surface. The observer separately checks for loss of experimental work. Showing a guide that parks the current sky is safe.
 
-If another tab has updated the same record, save the variation separately or explicitly reload the newer record. Failure to write leaves the live sky available. Close a failed library view or retry. Only a successful transaction establishes a new association. The app currently makes no automatic checkpoints or writes during playback.
+If another tab has updated the same record, save the variation separately or explicitly reload the newer record. Failure to write leaves the live sky available. Close a failed library view or retry. Only a successful transaction establishes a new association. The app currently makes no automatic checkpoints or writes during playback. The [9B.3a contracts](#workspace-contracts-in-9b3a) support future capture and recovery.
 
 ## Open and Resume work
 
@@ -36,19 +36,52 @@ A creator saves a Geminid over the valley with an opening at 08:01:20 UTC. They 
 - **Open** reads the latest saved sky with its original opening. Looking around or showing the sky to a friend leaves the private work alone.
 - **Resume work** (planned for 9B.3) will read the independent working sky with the original seed, cursor, camera and playback rate. The intended return is paused. The future editor can reconstruct a study against the meteor it actually used.
 
-The storage foundation defines a checkpoint as a single replaceable working position. There is no history of saved revisions. There is a single recovery slot for an unnamed observation. Naming that observation moves the reviewed checkpoint to the new local copy in one transaction.
+The storage foundation defines a checkpoint as a single replaceable working position. There is no history of saved revisions. There is a single recovery slot for an unnamed observation. Naming an observation with an explicitly owned checkpoint moves it to the new local copy in one transaction.
+
+## Workspace contracts in 9B.3a
+
+The repository can now round-trip all four private destinations. These are internal contracts. Automatic capture, live reconstruction and **Resume work** remain [later steps](milestone-9.md#9b3-personal-workspace-capture-and-restoration). Saving a sky today still leaves experiments in memory.
+
+### Return paths and private inputs
+
+The [workspace reader](../src/persistence/workspace.ts) uses a discriminated union. Every branch carries a complete independent working scenario and the parked observation. A separate optional `previous` investigation preserves the other edited meteor available through **Restore last experiment**.
+
+| Destination | What the record adds                                                                                                                                                                                                             |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Observation | Absolute UTC with fractional milliseconds, earliest rewind position, map camera and speed, optional celestial selection and guides, local or all-sky region, meteor references, panels and unapplied drafts.                     |
+| Flight      | The [selected entry and inspector](../src/persistence/flight.ts), private landscape and conditions, cursor, camera, speed, graph selection and zoom, comparison, panels, experimental inputs, optional studies and their drafts. |
+| Train       | The same Flight return point plus an enabled [train](../src/persistence/studies.ts) with deposit, wind, diffusion, chemistry, view, playback and timeline controls.                                                              |
+| Recovery    | The same Flight return point plus [both observer configurations](../src/persistence/studies.ts), original defaults, previous observer inputs, selected slot, target, gaze, markers, chart, panels, camera and transport.         |
+
+A study can use a 1° field of view and a 120× rate. Applying map limits to the study would discard valid work. Keep the observation cursor, Flight cursor and signed study offset from physical flight end separate. The future restoration path will open paused, rebuild the necessary solutions, then clamp to the actual physical study interval. Check catalog membership when the star catalog is available.
+
+Store drafts as editor, semantic field key and raw text within the relevant observation or investigation. An invalid efficiency draft of `6` can coexist with an applied value of `0.7`. Drafts never supply simulation inputs. The [private readers](../src/persistence/workspaceReader.ts) reject unexpected properties and accessors and return detached, frozen records. Exclude workers, solutions, perception histories, rendering resources, temporary holds, dialogs and browser focus.
+
+### Scientific compatibility
+
+Validate the working scenario using the existing portable reader. A [meteor reference](../src/persistence/workspaceReader.ts) stores shower ID and version, population, entry ID and crossing UTC. The [arrival lookup](../src/simulation/arrivals/index.ts) reconstructs one generator cell using the working seed and checks the exact crossing and mass cut. The immutable crossing and profile determine the original body. Keep the [trial baseline, requested experiment and previous successful inputs](../src/persistence/experiments.ts) distinct.
+
+Each investigation checks its own dependencies. An Empirical observation can contain a Thermal study. Derive required model, material, breakup, composition, emission, appearance, illumination and terrain revisions from the actual configuration. Check Train and perception revisions for retained studies. Advance the private illumination revision when the flash or surface calculations change and the perception revision when observer response or target visibility changes. Do not update a stored revision merely to pass validation. An incompatible study stays protected while the compatible saved sky remains independently accessible.
+
+### Checkpoint ownership
+
+The library ID identifies a named sky. A separate `workspaceId` identifies a particular investigation in its named or unnamed slot. The checkpoint revision changes on every successful write. The [workspace store](../src/persistence/workspaceStore.ts) issues a frozen, in-memory session handle on acquisition, explicit resume or successful transfer. Opening a scenario or reading checkpoint metadata gives no write access. A copied object with the same fields cannot stand in for a live handle.
+
+Hold the returned handle on the [local sky link](../src/observer/scenarioLinks.ts). A guide parks its origin's link and begins unclaimed. On a committed departure, release abandoned handles. A failed transfer leaves the old handle usable. A reconnect in the same tab can use its original handle for the same database. A browser restart requires a fresh explicit resume.
+
+On first naming, only promote a checkpoint already owned by the current visit. Two identical default skies in separate tabs can have entirely different unfinished studies. Matching inputs, titles or timestamps confer no ownership. A visitor with new competing edits should retain them in memory until choosing a separate copy or explicitly replacing the reviewed checkpoint. That interaction is planned for 9B.3e.
 
 ## Records and ownership
 
 [Local contracts](../src/persistence/contracts.ts) keep library metadata and private values outside the [portable scenario](../src/scenarios/types.ts). The native IndexedDB database `emberwane-library` uses three object stores with separate keys.
 
-| Store        | Key             | Contents                                                                                     |
-| ------------ | --------------- | -------------------------------------------------------------------------------------------- |
-| `scenarios`  | Random local ID | Trimmed nonempty name, ID, revision, created and modified times, complete versioned scenario |
-| `workspaces` | Owning local ID | Owner, checkpoint version, independent revision, modified time and working snapshot          |
-| `session`    | `current`       | The same checkpoint with a null owner                                                        |
+| Store        | Key             | Contents                                                                                          |
+| ------------ | --------------- | ------------------------------------------------------------------------------------------------- |
+| `scenarios`  | Random local ID | Trimmed nonempty name, ID, revision, created and modified times, complete versioned scenario      |
+| `workspaces` | Owning local ID | Owner, workspace ID, checkpoint version, independent revision, modified time and working snapshot |
+| `session`    | `current`       | The same checkpoint with a null owner                                                             |
 
-A working snapshot owns a complete validated scenario and a separate absolute `utcMs`, `view` and `rate`. A paused target must satisfy the same timing margins, camera bounds and speeds as [activation](scenario-architecture.md#scenario-activation-in-9a4). The original opening retains its own absolute or relative rule, zoom, camera, rate and autoplay. The cursor preserves fractional milliseconds and can precede the configured start. The camera and modeled observer's gaze remain independent.
+A working snapshot owns a complete validated scenario and a separate observation with `utcMs`, `view` and `rate`. The parked map uses the same timing margins, camera bounds and speeds as [activation](scenario-architecture.md#scenario-activation-in-9a4). The original opening retains its own absolute or relative rule, zoom, camera, rate and autoplay. The cursor preserves fractional milliseconds and can precede the configured start. The camera and modeled observer's gaze remain independent.
 
 A write takes a detached snapshot before the first asynchronous database read. On read and write, [`resolveScenario`](../src/scenarios/index.ts) checks the recorded scientific revisions against the installed definitions. Never re-stamp a stored sky with `createScenario`. Only the validated scenario belongs in a future portable file alongside approved file metadata. Exclude library IDs, write tokens, checkpoint contents, renderer state and derived calculations.
 
@@ -56,19 +89,27 @@ A write takes a detached snapshot before the first asynchronous database read. O
 
 Import [`openLibrary`](../src/persistence/index.ts) from `src/persistence`. Await it and check `result.ok`. Successful operations expose `value`. Failures expose `reason`, `message` and any scientific validation issues. Call `close()` when the owner retires the connection. Tests can supply an isolated database name or an IndexedDB factory.
 
-| Operation                                    | Contract                                                                                                                                                                      |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list()`                                     | Return healthy summaries by descending modification time and separate problems by ID. Summaries include shower, landscape and resolved opening UTC. No private store is read. |
-| `read(id)`                                   | Return the local record with its validated, frozen scenario. Opening it is a separate observer operation.                                                                     |
-| `create(name, scenario)`                     | Save a new independent sky or variation without claiming an unnamed session. Use `promote` for a first save with an existing checkpoint.                                      |
-| `update(id, revision, scenario)`             | Save the new sky and presentation. Keep the existing opening and validate it against the new epoch. Leave the workspace untouched.                                            |
-| `rename(id, revision, name)`                 | Change the title and advance the saved revision. Matching names are allowed.                                                                                                  |
-| `duplicate(id, revision, name)`              | Copy the stored definition to a new ID without its workspace. `suggestCopyName` offers an unused display name.                                                                |
-| `readCheckpoint(owner)`                      | Read the private snapshot by ID or use `null` for the unnamed session. An empty slot returns `missing`.                                                                       |
-| `writeCheckpoint(owner, revision, snapshot)` | Supply `null` as the expected revision only to insert into an empty slot. For replacement, supply the checkpoint's current revision.                                          |
-| `clearCheckpoint(owner, revision)`           | Clear only the specified checkpoint.                                                                                                                                          |
-| `promote(name, scenario, sessionRevision)`   | Create the named sky, move the private snapshot under its ID and clear the unnamed slot together. Read the named checkpoint for its new revision.                             |
-| `remove(id, revision, workspaceRevision)`    | Delete both records together. Supply the reviewed checkpoint revision, or `null` if no checkpoint was present.                                                                |
+| Operation                                               | Contract                                                                                                                                                                      |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list()`                                                | Return healthy summaries by descending modification time and separate problems by ID. Summaries include shower, landscape and resolved opening UTC. No private store is read. |
+| `read(id)`                                              | Return the local record with its validated, frozen scenario. Opening it is a separate observer operation.                                                                     |
+| `create(name, scenario)`                                | Save a new independent sky or variation without claiming an unnamed session. Use `promote` on first save only when this visit owns the unnamed checkpoint.                    |
+| `update(id, revision, scenario)`                        | Save the new sky and presentation. Keep the existing opening and validate it against the new epoch. Leave the workspace untouched.                                            |
+| `rename(id, revision, name)`                            | Change the title and advance the saved revision. Matching names are allowed.                                                                                                  |
+| `duplicate(id, revision, name)`                         | Copy the stored definition to a new ID without its workspace. `suggestCopyName` offers an unused display name.                                                                |
+| `readCheckpoint(owner)`                                 | Read a validated record without taking ownership. Use the scenario ID or `null` for the unnamed slot.                                                                         |
+| `acquireCheckpoint(owner, snapshot)`                    | Claim only an empty slot. An occupied slot returns a conflict.                                                                                                                |
+| `resumeCheckpoint(owner, revision)`                     | Review the expected revision and obtain a local session without rewriting the checkpoint.                                                                                     |
+| `writeCheckpoint(session, snapshot)`                    | Require the issued handle, correct workspace ID, revision and owner. Use the returned session for the next write.                                                             |
+| `replaceCheckpoint(owner, revision, snapshot)`          | Deliberately replace the reviewed checkpoint with a new workspace identity.                                                                                                   |
+| `clearCheckpoint(session)`                              | Remove exactly this checkpoint. Keep the named scenario.                                                                                                                      |
+| `releaseCheckpoint(session)`                            | Invalidate local authority without deleting stored data.                                                                                                                      |
+| `promote(name, scenario, session, snapshot?)`           | Move an owned unnamed checkpoint and its identity under a new named record. Clear the unnamed slot in the same transaction.                                                   |
+| `copyWithWorkspace(name, scenario, session, snapshot?)` | Keep the original checkpoint intact. Continue in a new local record with a fresh workspace ID.                                                                                |
+| `createWithWorkspace(name, scenario, snapshot)`         | Save caller-supplied work independently, including a detached variation after a conflict. Never claim another slot.                                                           |
+| `remove(id, revision, workspaceRevision)`               | Delete both records together. Supply the reviewed checkpoint revision, or `null` if no checkpoint was present.                                                                |
+
+A successful acquisition, resume, replacement or write returns `{ session, checkpoint }`. Promotion and the two copy operations also return the new `record`. Supplying the optional latest snapshot to a transfer validates it before writing. Otherwise the operation uses the reviewed checkpoint. Preserve the original session until the transaction succeeds.
 
 ### Concurrent edits and failure recovery
 
@@ -88,12 +129,12 @@ A damaged or unsupported checkpoint is protected against replacement, clearing a
 
 ### Versioning and durability
 
-Database version 1 creates the stores in the upgrade transaction. Later changes belong in the ordered upgrade path. Existing connections close on a version change. A newer database returns `incompatible` to an older client. Never delete the database as a recovery shortcut. Checkpoint version 1, portable scenario format 1 and the scientific compatibility revisions evolve independently.
+Database version 1 creates the stores in the upgrade transaction. Later changes belong in the ordered upgrade path. Existing connections close on a version change. A newer database returns `incompatible` to an older client. Never delete the database as a recovery shortcut. The store layout and portable scenario both remain at version 1. The private checkpoint advances to version 2. Valid version 1 checkpoints decode as observation workspaces using the recorded position and a stable legacy identity. The returned version identifies the stored format. Reading or resuming leaves the original bytes alone. An authorized successful write upgrades just that record. Unknown versions remain protected.
 
 IndexedDB belongs to the browser profile and origin. Paths on the same origin can share storage. A different hostname, scheme or port requires explicit transfer. Clearing site data, ending private browsing or browser eviction can remove local records. See [MDN's storage and eviction guide](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria). A future exported scenario can transfer the saved sky between hosts. Private work requires a separate migration decision.
 
 ## Verification
 
-Run `npm test -- src/persistence tools/release/storageCases.test.ts` for the contracts and evidence checks. Run `npm run check:storage` for [real IndexedDB tests](../e2e-storage/storage.spec.ts) in Chromium, Firefox and WebKit. Each case has its own disposable database on a loopback fixture. Two pages share one database for the race test. The fixture exercises real transaction aborts and blocked upgrades, and simulates denied access and exhausted quota without filling the device.
+Run `npm test -- src/persistence src/observer/scenarioLibrary.test.ts tools/release/storageCases.test.ts` for the contracts and evidence checks. Run `npm run check:storage` for [real IndexedDB tests](../e2e-storage/storage.spec.ts) in Chromium, Firefox and WebKit. Each case has its own disposable database on a loopback fixture. Two pages share one database for the race test. The fixture exercises real transaction aborts and blocked upgrades, and simulates denied access and exhausted quota without filling the device.
 
-The command requires all cases in all three engines, records the input fingerprint and saves reports under `release-evidence/`. It requires no WebGL context. See [9B.1 verification](milestone-9.md#9b1-verification) for results. Closing and reopening the connection across page reloads is covered. [9B.2 verification](milestone-9.md#9b2-verification) adds a full Chromium restart and checks the library through the actual interface. Restart qualification across engines and file transfer remain in 9B.6.
+The command requires all cases in all three engines, records the input fingerprint and saves reports under `release-evidence/`. It requires no WebGL context. See [9B.1 verification](milestone-9.md#9b1-verification) for results. Closing and reopening the connection across page reloads is covered. [9B.2 verification](milestone-9.md#9b2-verification) adds a full Chromium restart and checks the library through the actual interface. [9B.3a verification](milestone-9.md#9b3a-verification) exercises all four destinations using typed fixtures, two-tab ownership, late writes and non-destructive migration. Live workspace restart testing belongs to 9B.3f. Cross-engine file transfer remains in 9B.6.

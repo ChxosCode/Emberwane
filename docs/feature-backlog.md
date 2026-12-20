@@ -64,7 +64,7 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 ### 3.20 Expanded sandbox controls
 
-**Partial.** Layer switches, time controls, seeded playback, individual resets, the [fictional demo](../src/simulation/index.ts) and one in-memory experiment restore exist. The [9B.1 storage layer](scenario-storage.md) can save and retrieve complete skies and separate private checkpoints. [9B.2](scenario-storage.md#saving-and-opening-a-sky) lets users save, reopen and manage named skies from Explore and save an underlying observation from a study.
+**Partial.** Layer switches, time controls, seeded playback, individual resets, the [fictional demo](../src/simulation/index.ts) and one in-memory experiment restore exist. The [9B.1 storage layer](scenario-storage.md) can save and retrieve complete skies and separate private checkpoints. [9B.2](scenario-storage.md#saving-and-opening-a-sky) lets users save, reopen and manage named skies from Explore and save an underlying observation from a study. [9B.3a](scenario-storage.md#workspace-contracts-in-9b3a) defines private study records and verifies ownership across tabs. Automatic editor capture and restoration remain planned.
 
 **Planned for M9.** Exchange complete scenarios through portable files. Offer one recoverable unnamed observation and a private checkpoint per local copy. Save applied changes and the creator’s opening. Keep unfinished trials and editor state in the private workspace. Let creators preview a different shared site and flag hidden events. Recipients can experiment immediately and save a separate version. See [the scenario and sharing rules](roadmap.md#what-a-scenario-keeps).
 
