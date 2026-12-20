@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 20, 2026 · 9B in progress.** [9B.3b](#9b3b-verification) captures private work in memory. [9B.3c](#9b3-personal-workspace-capture-and-restoration) is next for discussion. The live library still saves skies explicitly. Automatic work recovery and file exchange remain planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
+**December 20, 2026 · 9B in progress.** [9B.3c](#9b3c-verification) restores captured private work in memory. [9B.3d](#9b3-personal-workspace-capture-and-restoration), automatic checkpointing, is next for discussion. The live library still saves skies explicitly. Automatic work recovery and file exchange remain planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
 
 ## What success looks like
 
@@ -182,6 +182,30 @@ Two initial test expectations were corrected. The working clock advances between
 
 The deferred validator is shared by the library and workspace capture. Compared with [9B.3a](#9b3a-verification), initial JS and CSS stayed at nine files, growing from 1,563,920 to 1,571,838 uncompressed bytes. The estimated gzip size, compressing each file separately, went from 488,414 to 490,953 bytes. The distribution comprises 56 files and 8,639,924 bytes. These file measurements do not qualify device performance.
 
+### 9B.3c verification
+
+**Local implementation `538ef8c` and follow-up `729eb8c`.** [Workspace reconstruction](scenario-storage.md#workspace-reconstruction-in-9b3c) restores a supplied snapshot to a ready observation. The app rebuilds the selected destination paused and keeps the shared opening separate. No background writes or public **Resume work** controls are active.
+
+The [observer checks](../src/observer/workspaceRestore.test.ts) cover three guided skies, pre-start rewind, legacy records, exact sightings, incompatible private inputs, late responses, interrupted graphics and rollback. The browser checks reload a fresh app with the test runner retaining the snapshot in memory.
+
+- [Observation](../e2e/workspace-observation.spec.ts) returns to the witnessed meteor at 08:01:27.837 UTC while the featured Geminid still opens at 08:01:27.462 UTC. A compact screen keeps the selected constellation visible. A valley inspection returns to the prairie.
+- [Flight](../e2e/workspace-flight.spec.ts) restores the graph window and swaps two edited meteors. An unsuccessful 322 mg request is attempted once on restore, with the successful 316 mg settings available for recovery.
+- [Studies](../e2e/workspace-studies.spec.ts) recover Train and Recovery readings and distinct return positions. A missing target leaves the earlier sky intact.
+- [Drafts](../e2e/workspace-drafts.spec.ts) survive reload, another capture and a temporary guided visit. The controls retain the committed and invalid values separately.
+
+The first integration run was stopped to correct how temporary visits retained drafts and how a changed landscape affected the parked sighting. A clean run on the follow-up commit supersedes that attempt. Ordinary in-tab experiment swaps continue to leave invalid text behind.
+
+| Check                                    | Result                                                                                 | Local evidence                                                              |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `npm run check` with four Vitest workers | 1,443 cases in 201 files, lint, formatting, notices, strict types and production build | `release-evidence/b3c-verified-development.log`                             |
+| `npm run check:integration`              | 456 Chromium cases in 90 files, no resize errors                                       | `release-evidence/2026-12-20T17-16-59.369Z-integration-92b77755/summary.md` |
+| `npm run test:accessibility`             | 48 development and four packaged journeys                                              | `release-evidence/b3c-verified-accessibility.log`                           |
+| `npm run check:storage`                  | 45 IndexedDB cases across Chromium, Firefox and WebKit                                 | `release-evidence/2026-12-20T17-08-14.474Z-storage-fedc33f3/summary.md`     |
+| `npm run check:production`               | 49 packaged browser cases, all guide links and final hashes verified                   | `release-evidence/2026-12-20T17-10-09.320Z-production-596d503d/summary.md`  |
+| `npm run check:replay`                   | 12 focused unit cases, 12 browser journeys and six matching cross-engine comparisons   | `release-evidence/2026-12-20T17-12-21.565Z-replay-cc85a755/summary.md`      |
+
+The reconstruction module loads only on request. Vite groups shared controls with the registry after reserving the Three.js modules. Compared with [9B.3b](#9b3b-verification), startup changed from nine JS and CSS files to eight. Their combined size grew from 1,571,838 to 1,581,908 bytes, or from 490,953 to 493,981 bytes when compressing each file separately with gzip. The production build contains 56 files totaling 8,661,077 bytes. These are file sizes. Browser restart with a live checkpoint and physical device testing remain separate checks.
+
 ## Scope and sequence
 
 M9 supports one generated shower from the existing Geminids or Perseids, one optional auroral system and multiple individually authored meteors. The familiar opening remains available with the aurora off. Preserve Vue, TypeScript, Three.js, WebGL 2, the simulation boundary and the existing worker model. Extend shared behavior when two features actually need it.
@@ -209,7 +233,7 @@ A hosting origin change requires an explicit transfer. The planned scenario file
 | -------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [9B.3a · Workspace contracts and ownership](scenario-storage.md#workspace-contracts-in-9b3a) | Complete | [Verified](#9b3a-verification) private formats, dependency checks, legacy reads and safe concurrent storage.                                                                           |
 | [9B.3b · Complete workspace capture](scenario-storage.md#live-workspace-capture-in-9b3b)     | Complete | [Verified](#9b3b-verification) on-demand capture of the working sky, active and previous experiments, nested study positions, navigation and unapplied editor drafts.                  |
-| 9B.3c · Workspace reconstruction                                                             | Planned  | Rebuild the exact meteor and required solutions, restore nested return points and open paused. Keep the original checkpoint on cancellation, failure or an unsupported study.          |
+| [9B.3c · Workspace reconstruction](scenario-storage.md#workspace-reconstruction-in-9b3c)     | Complete | [Verified](#9b3c-verification) paused restoration of the independent working sky and all three inspectors, exact sighting recall, staged forms, failed edits and rollback.             |
 | 9B.3d · Automatic checkpointing                                                              | Planned  | Acquire a slot on meaningful work. Coalesce edits and pause or visibility updates, flush at transitions and retire delayed writes. Measure overhead and idle behavior.                 |
 | 9B.3e · Resume work and recovery interface                                                   | Planned  | Surface private work in Explore and My scenarios, offer deliberate discard, distinguish workspace status from scenario saving, and resolve competing edits without silent replacement. |
 | 9B.3f · Durability and integration verification                                              | Planned  | Prove restart, two-tab conflicts, failed calculations, drafts, screen changes, efficient storage and deterministic replay through the live application.                                |
@@ -285,3 +309,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-19 | [9B.2 verified](#9b2-verification) through `0a81758`. Save and reopen named skies from Explore. A guided copy keeps its own link. Study saves preserve the underlying observation and leave trials in memory.                        | Discuss 9B.3, personal workspace capture and restoration.                                    |
 | 2026-12-20 | [9B.3a verified](#9b3a-verification) on `00d2a06`. Version 2 checkpoints track a separate workspace identity, its local editing session and the reviewed revision. Version 1 reads preserve the original record.                     | Discuss 9B.3b, side-effect-free capture of live work and both return positions.              |
 | 2026-12-20 | [9B.3b verified](#9b3b-verification) on `64dbfe0`. Keep all staged observation choices private. Capture Observation, Flight and study positions separately, including the last successful settings during pending or failed edits.   | Discuss 9B.3c, workspace reconstruction and safe fallback.                                   |
+| 2026-12-20 | [9B.3c verified](#9b3c-verification) on `729eb8c`. Rebuild all four destinations in memory, preserve original work on failure and retain exact Last meteor samples in new snapshots.                                                 | Discuss 9B.3d, automatic checkpointing and write scheduling.                                 |

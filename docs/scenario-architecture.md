@@ -2,7 +2,7 @@
 
 [Milestone 9 tracker](milestone-9.md#progress) · [Scenario decisions](roadmap.md#what-a-scenario-keeps) · [Current architecture](architecture.md#ownership)
 
-**9A complete · December 19, 2026.** The observer can [capture](#observation-capture-in-9a3) and [open](#scenario-activation-in-9a4) a scenario in memory. See the [state inventory](scenario-state.md) for input ownership. [Replay verification](#deterministic-replay-in-9a5) covers both showers. The [9B.1 repository](scenario-storage.md) stores these values separately from private checkpoints. [9B.3a](scenario-storage.md#workspace-contracts-in-9b3a) adds version 2 private checkpoints. The portable definition remains at version 1. See [9B.3b](scenario-storage.md#live-workspace-capture-in-9b3b) for the separate private capture method.
+**9A complete · December 19, 2026.** The observer can [capture](#observation-capture-in-9a3) and [open](#scenario-activation-in-9a4) a scenario in memory. See the [state inventory](scenario-state.md) for input ownership. [Replay verification](#deterministic-replay-in-9a5) covers both showers. The [9B.1 repository](scenario-storage.md) stores these values separately from private checkpoints. [9B.3a](scenario-storage.md#workspace-contracts-in-9b3a) adds version 2 private checkpoints. The portable definition remains at version 1. See [9B.3b capture](scenario-storage.md#live-workspace-capture-in-9b3b) and [9B.3c reconstruction](scenario-storage.md#workspace-reconstruction-in-9b3c) for the private workspace API.
 
 ## Scenario values in 9A.2
 
@@ -179,6 +179,12 @@ A [short-lived worker](../src/observer/scenarioCoverage.ts) calculates one inter
 A same-landscape activation keeps the existing resources. For a new landscape, load its mask and the locally selected panorama tier. A High allocation failure permits one Compact retry using the same mask and prepared coverage. Optional Milky Way and lunar detail retain their existing fallback behavior.
 
 The [renderer](../src/renderer/renderer.ts) keeps the previous texture and decoded image while a provisional texture is bound. The [sky lifecycle](../src/observer/useSkyLifecycle.ts) checks the opening draw before committing the swap. A failed draw rolls the texture back and redraws the old sky or invokes graphics recovery. Only success releases the previous panorama. This temporarily increases memory during a switch. See the [9A.4 measurements and verification](milestone-9.md#9a4-verification).
+
+### Reconstructing a private workspace
+
+[Workspace reconstruction](scenario-storage.md#workspace-reconstruction-in-9b3c) shares the activation lock, clock hold, landscape preparation and graphics checks. A workspace can have a different camera, sky time and active study from the portable opening. The [reconstruction adapter](../src/observer/workspaceRestore.ts) prepares numerical coverage for the active cursor when needed. The original opening remains available to Reset view and later scenario captures.
+
+The [Flight queue](../src/observer/useSolutions.ts) can run in a separate scope. Reuse a prepared result only for the matching entry, material, breakup, previous solution inputs and requested settings. The old visit keeps its library association until the new editor has mounted and the renderer accepts the frame. Cancellation or failure releases temporary resources and restores the previous session. This path does not acquire a library session.
 
 ## Deterministic replay in 9A.5
 
