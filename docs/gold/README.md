@@ -1,6 +1,6 @@
 # Emberwane — Gold MVP release plan
 
-**Current decision · December 19, 2026.** The [C.5.4 light pass](gold-c.md#c54-light-pass) is complete locally. C.5.5 performance qualification is next. The newcomer study and remaining C.4.5 device tests are [deferred](#deferred-checks). The [tester site](https://chxoscode.github.io/Emberwane/) serves `117b597`, including the [verified Mac Safari fix](gold-c.md#c45-local-verification). The [C.2 motion gallery](gold-c.md#motion-review) still awaits human review. [C.3.5](gold-c.md#c35-verification) passed in the agreed scope with VoiceOver skipped.
+**Current decision · December 19, 2026.** The [C.5.5 desktop qualification](qualification.md) is in progress on `55d7dcf`. The newcomer study and remaining C.4.5 device tests are [deferred](#deferred-checks). The [tester site](https://chxoscode.github.io/Emberwane/) serves `117b597`, including the [verified Mac Safari fix](gold-c.md#c45-local-verification). The [C.2 motion gallery](gold-c.md#motion-review) still awaits human review. [C.3.5](gold-c.md#c35-verification) passed in the agreed scope with VoiceOver skipped.
 
 The goal is a first production release that a newcomer can open, enjoy and understand, and that an experienced observer can trust. A visitor should be able to catch the opening meteor, replay it, inspect the science, recover from mistakes and return to the sky with their work intact.
 
@@ -51,7 +51,7 @@ This table is the current status record. The linked plans contain the detailed a
 | [C.5.2 — Startup and resource loading](loading.md)                                                                 | Complete            | [Local results](loading.md#results-on-the-reference-mac) and retained Flight behavior.                                |
 | [C.5.3 — Rendering and frame pacing](pacing.md)                                                                    | Complete            | [Measured results](pacing.md#measured-results) and limits on the reference Mac.                                       |
 | [C.5.4 — Memory, computation and sustained observation](gold-c.md#c54-light-pass)                                  | Complete            | Light pass. Longer sessions, energy and device memory pressure remain for future review.                              |
-| [C.5.5 — Performance qualification](gold-c.md#c5-performance)                                                      | Proposed            | Repeat on the selected candidate and record outstanding hardware evidence.                                            |
+| [C.5.5 — Performance qualification](qualification.md)                                                              | In progress         | Verify recovery and a second shower against the tested distribution.                                                  |
 | [Gold D](gold-d.md)                                                                                                | Awaiting discussion | Review the candidate, hosting, security and distribution plan.                                                        |
 | Initial production release                                                                                         | On hold             | Explicit owner approval of the verified candidate.                                                                    |
 
@@ -156,6 +156,7 @@ Add a dated entry below for each material change. Include the phase, decision or
 | 2026-12-19 | C.5.2 verification   | [Local candidate](loading.md#verification-and-local-evidence) `9576f4b` reduced the mask and overlapped decoding. The existing guided scheduling performed as well as or better than both trials.                   | Discuss C.5.3. Keep the current tester deployment.                                                    |
 | 2026-12-19 | C.5.3 verification   | [Local candidate](pacing.md#verification-and-evidence) `b4349c5` reduced the High valley callback gap to 27.8 ms and raised the low-radiant 3600× rate to 41.8 draws/s in paired runs.                              | Review C.5.4. Keep device sign-off open.                                                              |
 | 2026-12-19 | C.5.4 light pass     | [Three comparison cycles](gold-c.md#c54-light-pass) reduced median return time to 100 ms and released 31 MiB of tracked textures on dismissal. A one-minute Thermal check passed.                                   | Review C.5.5. Retain existing deferments.                                                             |
+| 2026-12-19 | C.5.5 candidate      | [Local checks](qualification.md) on `55d7dcf` passed for both build paths, three browser engines, the extended benchmark and the scientific and visual references.                                                  | Complete the supplemental desktop checks.                                                             |
 
 ## Release scope
 

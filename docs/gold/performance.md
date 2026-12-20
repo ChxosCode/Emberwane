@@ -10,6 +10,8 @@ The [C.5.2 loading study](loading.md) extends this baseline with individual reso
 
 The [C.5.3 frame pacing study](pacing.md) adds controlled landscape switches at both quality settings, a low radiant at 3600× and a touch viewport with slower CPU execution.
 
+The [C.5.5 desktop qualification](qualification.md) repeats these measurements on the selected production build and adds separate checks for erosion, seeks and graphics recovery.
+
 ## Reference results
 
 **December 19, 2026 · C.5.1.** The benchmark ran on an Apple M5 MacBook Air with Playwright 1.66.0, Chromium 160.0.8195.19, ANGLE Metal and Node 26.13.1. A clean local checkout of `fed33f1` produced 53 files totaling 8,921,802 bytes. The root inventory digest `87415f2108ec3ef018186b8a35c6d92afcd633fe66177c7634fbe08174a90775` matches the [C.4.5 root build](gold-c.md#c45-local-verification). These are local measurements. The Pages deployment and physical phones were outside the assessment.

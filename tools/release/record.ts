@@ -115,7 +115,9 @@ export function createRun(base: string, mode: string) {
         ? '**Release · ' + result.release + '**'
         : mode === 'browsers'
           ? 'Browser preparation only. Native browsers, physical devices and hosted delivery require separate checks.'
-          : 'Standalone run. Full release verification remains outstanding.',
+          : mode === 'qualification'
+            ? 'Desktop performance qualification. Physical device and hosted checks remain separate.'
+            : 'Standalone run. Full release verification remains outstanding.',
       '',
       'Exit code ' + result.code + ' · ' + (report.finishedUtc ?? 'Incomplete run'),
       '',

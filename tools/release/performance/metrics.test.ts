@@ -11,6 +11,7 @@ import {
   validateReading,
   type Reading,
 } from './metrics.ts'
+import { continuous, feedback, missedStartup, pacing, requireExtended } from './qualification.ts'
 import type { Sample } from './probe.ts'
 import { report } from './report.ts'
 
@@ -193,5 +194,64 @@ describe('performance measurements', () => {
     expect(partial).toContain('Measurement run · fail')
     expect(partial).toContain('sky')
     expect(partial).not.toContain('NaN')
+  })
+})
+
+describe('desktop qualification', () => {
+  it('requires the full workload and actual repeats', () => {
+    const full = options(['--cycles=20', '--minutes=30'])
+    expect(() => requireExtended(full)).not.toThrow()
+    for (const change of [{ only: 'soak' }, { minutes: 29 }, { cycles: 19 }, { repeats: 2 }])
+      expect(() => requireExtended({ ...full, ...change })).toThrow(/full benchmark/)
+  })
+  it('flags individual startup misses even when the median meets the target', () => {
+    for (const [phase, mbps, limit] of [
+      ['P01', 10, 3000],
+      ['P01', 4, 5000],
+      ['P02', 4, 1000],
+    ] as const) {
+      expect(missedStartup({ phase, mbps, usableMs: limit - 1 })).toBe(false)
+      expect(missedStartup({ phase, mbps, usableMs: limit })).toBe(true)
+    }
+  })
+  it('distinguishes a camera p95 from a late first response to a single control', () => {
+    const times = [...Array.from({ length: 19 }, () => 50), 101]
+    expect(feedback(times, 50, false).status).toBe('pass')
+    expect(feedback(times, 100, true).status).toBe('review required')
+    expect(() => feedback([], 100, true)).toThrow()
+  })
+  it('reports repeated stalls even when the median rate looks healthy', () => {
+    const steady = cadence(
+      Array.from({ length: 60 }, (_, i) => (i * 1000) / 60),
+      0,
+      1000,
+    )
+    const gap = { ...steady, over33: 1, gapMs: 43 }
+    expect(pacing([steady, steady, gap]).status).toBe('pass')
+    expect(pacing([steady, gap, gap]).status).toBe('review required')
+    expect(pacing([{ ...steady, perSecond: 57.9 }]).status).toBe('review required')
+    expect(pacing([{ ...steady, p95: 20.1 }]).status).toBe('review required')
+    expect(() => pacing([cadence([], 0, 10)])).toThrow()
+  })
+  it('joins boundary gaps across samples and rejects unrelated minutes', () => {
+    const first = reading('P15 Minute 1', { catalog: [60050, 60070] })
+    const second = reading('P15 Minute 2', {
+      start: 60100,
+      end: 120100,
+      utc: first.raw.endUtc,
+      endUtc: '2026-12-14T08:03:20.000Z',
+      catalog: [60130, 60150],
+    })
+    expect(continuous([first, second]).data).toMatchObject({ drift: 0, frames: { over33: 3 } })
+    second.raw.utc = initial
+    expect(() => continuous([first, second])).toThrow(/Discontinuous/)
+  })
+  it('reviews accumulated drift on an otherwise smooth observation', () => {
+    const smooth = reading('P15 Minute 1', {
+      catalog: Array.from({ length: 3600 }, (_, i) => 100 + (i * 1000) / 60),
+    })
+    expect(continuous([smooth]).status).toBe('pass')
+    smooth.raw.endUtc = '2026-12-14T08:02:18.000Z'
+    expect(continuous([smooth]).status).toBe('review required')
   })
 })

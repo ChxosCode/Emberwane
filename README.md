@@ -426,6 +426,7 @@ See [candidate verification](docs/gold/verification.md) for clean checkouts, req
 | `npm run check:visual`       | Compare all desktop reference stills and sky controls with pre-Gold.                                                                                                                           |
 | `npm run check:production`   | Exercise public journeys and interrupted resources against an isolated copy of the current build.                                                                                              |
 | `npm run check:browsers`     | [Check the same packaged candidate](docs/gold/verification.md#cross-browser-preparation) on Playwright Chromium, Firefox and WebKit. Pass the release and Pages evidence directories.          |
+| `npm run check:performance`  | [Qualify desktop performance](docs/gold/verification.md#performance-qualification) using matching root, Pages and extended benchmark evidence.                                                 |
 | `npm run check:release`      | Verify a clean revision, including two-version recovery and performance evidence. Current builds require zero guide defects. Historical reports can still return exit 2 for reviewed blockers. |
 
 The offline Perseid commands use Python 3.9+ and its standard library.

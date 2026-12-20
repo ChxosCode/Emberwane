@@ -33,6 +33,27 @@ Standalone commands help investigate a working directory. For a targeted browser
 
 Run [the C.5.1 benchmark](performance.md) separately from browser tests and captures. It exercises a copy of a root production build. Its network profiles, clock comparisons, resource estimates and GPU timing pass have a different purpose from the single cold visits and controlled visual comparisons in `check:release`. Keep both records. An assessment can finish successfully with timings that warrant investigation.
 
+### Performance qualification
+
+Use the same clean commit and lockfile for all three input directories. Run each command to completion before starting the next. Keep the computer awake and leave the test browser undisturbed. Use the full local directory paths printed by each run in place of the three placeholders.
+
+```sh
+npm run check:release
+VITE_BASE_PATH=/Emberwane/ npm run check
+npm run check:pages
+npm run check:browsers -- <release> <pages>
+npm run bench:performance -- --cycles=20 --minutes=30 --repeats=3
+npm run check:performance -- <release> <pages> <performance>
+```
+
+The benchmark rebuilds the root app after the Pages checks. [Browser preparation](#cross-browser-preparation) is an independent functional check. Keep that report alongside the timed evidence. No command publishes the app.
+
+[The qualification runner](../../tools/release/performance/qualify.ts) verifies both mounts, the benchmark distribution against the root inventory, the scientific and visual checks and the full [measurement sequence](performance.md#reproduce-the-assessment). A later tooling revision may review a retained build with the same lockfile. The report identifies the candidate separately from the runner. Short or filtered benchmarks cannot substitute for the extended run.
+
+The runner serves the recorded root files on loopback for a separate Thermal erosion observation, paused seeks, graphics recovery and five minutes of Perseids with a one-minute settled pause. Keep the new `summary.md`, `manifest.json`, `recovery.json` and `perseids.json` together under `release-evidence/`. The original benchmark retains its detailed `performance.md` and `measurements.json`.
+
+An exit of 0 means the local checks met their thresholds. Exit 1 indicates a failed assertion or invalid evidence. Exit 3 requires review of a timing or resource signal or incomplete evidence. Record the reason and any repeat alongside the original run. Physical phone performance, energy use and real background behavior require [separate device checks](device-journeys.md). See the [C.5.5 findings](qualification.md) for the limits of this assessment.
+
 ### Accessibility evidence
 
 Keep the [manual review record](accessibility.md#decision-record) with the identified build. The development and production suites cover complementary journeys. In the release evidence directory, check `integration.log` for the keyboard, touch and accessibility tree cases and `production.log` for the packaged app. The corresponding Playwright JSON reports include individual steps. Review the [scanner evidence](accessibility.md#scanner-results) in the production and Pages reports. Device checks remain separate. VoiceOver was skipped for C.3.5.

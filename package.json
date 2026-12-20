@@ -30,6 +30,7 @@
     "check:assets": "node tools/release/check.ts assets",
     "check:visual": "node tools/release/check.ts visual",
     "check:production": "node tools/release/check.ts production",
+    "check:performance": "node tools/release/performance/qualify.ts",
     "check:browsers": "node tools/release/browsers.ts",
     "check:pages": "node tools/release/check.ts pages",
     "check:release": "node tools/release/check.ts release",
