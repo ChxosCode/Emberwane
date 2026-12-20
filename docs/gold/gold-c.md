@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**Remaining C.4.5 checks deferred · December 19, 2026.** See the [deferred checks](README.md#deferred-checks). The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
+**Desktop performance qualified · December 19, 2026.** See the [desktop results](qualification.md) and the [deferred checks](README.md#deferred-checks). The [local motion gallery](#motion-review) awaits human approval. All six [C.1.2 refinements](#c12-verification) are implemented. The [newcomer study](gold-b.md#b56-newcomer-study) remains deferred.
 
 Make Observation, Flight, Experiment, Train and Recovery feel consistent and usable across supported devices. Preserve the open sky, amber and teal palette, scientific color conventions and existing navigation. Gold A addresses loading and recovery. Gold B defines the user journeys and wording. Gold C verifies those journeys on real hardware and records remaining limits for Gold D.
 
@@ -419,7 +419,7 @@ The [remaining checks](README.md#deferred-checks) include iPhone Safari, iPad Sa
 
 ## C.5 Performance
 
-**[C.5.5 desktop qualification](qualification.md) in progress · December 19, 2026.** The [loading study](loading.md) and [frame pacing report](pacing.md) extend the [desktop reference](performance.md). The physical device deferral stands.
+**[C.5.5 desktop qualification](qualification.md) passed locally · December 19, 2026.** The [loading study](loading.md) and [frame pacing report](pacing.md) extend the [desktop reference](performance.md). The physical device deferral stands.
 
 Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 Mbps in [B.5](gold-b.md#b5-engineering-verification), down from 4.49 and 7.21 seconds in the [initial review](review.md#performance-evidence). The [benchmark](../../tools/bench-startup.mjs) observes the Pause button on one cold visit per profile. C.5.1 adds three cold and warm pairs per profile and verifies a changed camera draw. Retain the earlier single-visit metric for continuity.
 
@@ -436,7 +436,7 @@ Playback controls appeared after 2.25 seconds at 10 Mbps and 2.87 seconds at 4 M
 - [x] **C.5.2.** The High startup margin at 4 Mbps grew from 83 to 307 ms. Match the selected quality from the first frame. [The two Flight experiments](loading.md#experiments-left-out) did not improve readiness consistently. Retain the original scheduling and memory policy.
 - [x] **C.5.3.** Reduced horizon processing and retested ordinary and accelerated playback. The [paired study](pacing.md#switching-landscapes) found no browser long tasks during the candidate landscape switches. High panorama decoding remains the longest stage.
 - [x] **C.5.4 · Light pass.** [Reused the whole-flight assessment and released inactive Train storage](#c54-light-pass). A short Thermal observation passed. Longer sessions, battery use and device memory pressure remain for future review.
-- [ ] **C.5.5.** Stress [landscape swaps](../panorama-production.md), [Thermal and erosion](../perseids/numerical-sky.md), seeks and graphics recovery separately from natural playback. Verify the agreed budgets and rerun scientific and visual checks before handoff.
+- [x] **C.5.5 · Desktop.** [Qualified the selected build](qualification.md) against the startup, observation, idle and resource targets. Measured landscape swaps, Thermal, erosion, seeks and graphics recovery separately. Scientific and visual references passed. The phone target remains open under C.4.5.
 
 ### C.5.2 verification
 
@@ -473,4 +473,10 @@ The texture estimates cover requested WebGL storage. They exclude browser and dr
 
 **Verification.** One minute of 1× Thermal Geminids over Chicago advanced the whole-second UTC clock by 60 seconds. Each 20-second window averaged about 60 catalog submissions per second. No coverage waits or long tasks were recorded. After settling, a five-second pause had zero draws and no clock movement. Local measurements and profiles are in `release-evidence/c54-20261219T2314/`.
 
-The development check passed all 1,247 unit tests, lint, formatting, notices, strict typing and production build. Eight focused Chromium cases passed against the packaged app, covering observer settings, terrain, train replay, touch and study restoration. Full candidate qualification remains in C.5.5.
+The development check passed all 1,247 unit tests, lint, formatting, notices, strict typing and production build. Eight focused Chromium cases passed against the packaged app, covering observer settings, terrain, train replay, touch and study restoration. See the [C.5.5 candidate results](qualification.md) for the extended run.
+
+### C.5.5 performance qualification
+
+On the [reference Mac](qualification.md), all 24 startup visits met their targets. The default sky averaged 60.00 submissions/s over 30 minutes. No gaps exceeded 33.3 ms. A separate five-minute Perseids session matched that rate. Both settled pauses recorded zero draws. After warm-up, 19 returns to the same prairie checkpoint retained identical tracked textures and worker counts.
+
+The [erosion test](qualification.md#thermal-erosion-and-graphics-recovery) recovered the same paused sky after four seeks and a graphics interruption. A 192 ms playback gap and one 3.72 s seek warrant future numerical profiling. The [verification procedure](verification.md#performance-qualification) preserves the evidence for later comparisons. The C.2 motion review and [deferred checks](README.md#deferred-checks) remain open for release review.
