@@ -149,6 +149,12 @@ export function createRun(base: string, mode: string) {
       ),
       '',
       ...report.warnings.map((w) => '- ' + w),
+      ...(mode === 'replay'
+        ? [
+            '[Replay matrix and sky captures](replay.md) · [Measurement pairs](measurements.json)',
+            '',
+          ]
+        : []),
       '',
       ...(report.steps.some((s) => s.id === 'download-links')
         ? ['[Guide findings](guides.json)', '']
@@ -347,6 +353,20 @@ export function createRun(base: string, mode: string) {
     release: required,
     pages: pagesRequired,
     browsers: browserRequired,
+    replay: [
+      'environment',
+      'science',
+      'fixture',
+      'chromium-graphics',
+      'chromium',
+      'firefox-graphics',
+      'firefox',
+      'webkit-graphics',
+      'webkit',
+      'parity',
+      'source-integrity',
+      'cleanup',
+    ],
   }
   persist()
   return {
