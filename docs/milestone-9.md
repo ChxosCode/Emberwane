@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 19, 2026 · 9A in progress.** [9A.4 scenario activation and restoration](scenario-architecture.md#scenario-activation-in-9a4) is complete in memory. Next is 9A.5, deterministic replay and integration verification. Saving and file exchange remain planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
+**December 19, 2026 · 9A complete.** [Deterministic replay](#9a5-verification) passed the agreed local matrix for both showers. [9B](#9b-scenario-library-and-persistence) is next for discussion. Saving, importing and exporting scenarios remain planned. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
 
 ## What success looks like
 
@@ -14,17 +14,17 @@ This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sk
 
 ## Progress
 
-| Phase                                                                                                   | Status      | Evidence needed to finish                                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [9A · Scenario architecture and simulation state](scenario-architecture.md)                             | In progress | Reconstruct both existing showers in memory with the same event identities, time, observing conditions and chosen view. Protect the current workspace on failure. |
-| [9B · Scenario library and persistence](#9b-scenario-library-and-persistence)                           | Planned     | Reopen after a browser restart and transfer a complete sky to another browser without personal editing state.                                                     |
-| [9C · Authored meteors and experiment application](#9c-authored-meteors-and-experiment-application)     | Planned     | Apply, reschedule, duplicate, relocate and restore an edited meteor. Regenerate the shower without losing or doubling the event.                                  |
-| [9D · Multi-event playback and illumination](#9d-multi-event-playback-and-illumination)                 | Planned     | Replay overlapping fireballs and recover their combined lighting on a direct seek, including a source behind the observer.                                        |
-| [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Planned     | Approve the visual direction and a measured rendering approach on both landscapes.                                                                                |
-| [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Planned     | Recover the same evolving display in either hemisphere through camera turns, varied frame rates, pause, acceleration and seeks.                                   |
-| [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Planned     | Demonstrate simulated effects on visibility and terrain. Show that appearance-only changes preserve readings.                                                     |
-| [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Planned     | Compose, preview, exchange and remix a night across desktop and phone layouts.                                                                                    |
-| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Planned     | Pass the complete replay exercise, existing Gold regressions and the agreed performance and accessibility checks.                                                 |
+| Phase                                                                                                   | Status   | Evidence needed to finish                                                                                                        |
+| ------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| [9A · Scenario architecture and simulation state](scenario-architecture.md)                             | Complete | [9A.5 verified](#9a5-verification) capture, activation and replay for both showers, including previously unseen crossings.       |
+| [9B · Scenario library and persistence](#9b-scenario-library-and-persistence)                           | Planned  | Reopen after a browser restart and transfer a complete sky to another browser without personal editing state.                    |
+| [9C · Authored meteors and experiment application](#9c-authored-meteors-and-experiment-application)     | Planned  | Apply, reschedule, duplicate, relocate and restore an edited meteor. Regenerate the shower without losing or doubling the event. |
+| [9D · Multi-event playback and illumination](#9d-multi-event-playback-and-illumination)                 | Planned  | Replay overlapping fireballs and recover their combined lighting on a direct seek, including a source behind the observer.       |
+| [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Planned  | Approve the visual direction and a measured rendering approach on both landscapes.                                               |
+| [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Planned  | Recover the same evolving display in either hemisphere through camera turns, varied frame rates, pause, acceleration and seeks.  |
+| [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Planned  | Demonstrate simulated effects on visibility and terrain. Show that appearance-only changes preserve readings.                    |
+| [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Planned  | Compose, preview, exchange and remix a night across desktop and phone layouts.                                                   |
+| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Planned  | Pass the complete replay exercise, existing Gold regressions and the agreed performance and accessibility checks.                |
 
 Use this table for delivery status. Record each material decision, verification result, revision and remaining issue in the [progress log](#progress-log). The [roadmap](roadmap.md) owns product direction and the [backlog](feature-backlog.md) retains ideas beyond the agreed scope.
 
@@ -85,6 +85,24 @@ npm run test:e2e -- --workers=2 e2e/galaxy-example.spec.ts e2e/numerical.spec.ts
 npm run check
 npm run check:production
 ```
+
+### 9A.5 verification
+
+**Passed locally on `c309167`.** The [replay command and acceptance criteria](scenario-architecture.md#deterministic-replay-in-9a5) cover 12 focused Vitest cases and 12 live browser journeys. The source and lockfile were recorded and the input hash matched at completion. No scientific references or shipping code changed.
+
+| Playwright engine      | Journeys | Result                                              |
+| ---------------------- | -------: | --------------------------------------------------- |
+| Chromium 160.0.8195.19 |        6 | Both showers under Empirical, Classical and Thermal |
+| Firefox 162.0          |        3 | Both Empirical guides and the Thermal Geminid       |
+| WebKit 27.2            |        3 | Both Empirical guides and the Thermal Geminid       |
+
+Each journey recovered the intended entry through Last meteor after the off-camera pass. All direct and replayed peak images matched within their respective engines. The six shared comparisons with Chromium agreed on the displayed scientific readings. The [reference table](scenario-state.md#two-known-crossings) records the event IDs and peak times. Camera position and working UTC were checked independently of the preserved opening.
+
+`npm run check` passed 1,344 tests across 188 files, lint, formatting, dependency notices, strict type checking and the production build. All 53 files (8,576,707 bytes) matched the [9A.4 distribution](#9a4-verification) byte for byte. `npm run check:production` passed all 45 packaged Chromium cases and the final integrity check. The local report is in `release-evidence/2026-12-20T03-24-48.328Z-production-71d2b142/summary.md`.
+
+The first run of the broader Chromium selection listed under 9A.4 passed 85 of 86 cases. The [Camera test](../e2e/camera.spec.ts) read 1× after closing Camera with 10× selected. Six diagnostic runs and five isolated repeats preserved 10×. The unchanged selection then passed all 86 cases with no skips or retries. The initial mismatch remains unexplained. The original failure and successful rerun are retained locally in `release-evidence/m9a5-fzC79K/`.
+
+Run `npm run check:replay` to produce a fresh report. The verified local evidence is under `release-evidence/2026-12-20T03-18-51.497Z-replay-2b1fbe55/`. Start with `summary.md` and `replay.md`. An earlier attempt under `release-evidence/2026-12-20T03-12-12.538Z-replay-15596bbe/` stopped during cleanup after Firefox. macOS created a temporary Documents folder with a delete restriction. The driver now prepares the folder before launching Firefox and retires the profile after the engine loop. The historical Gold browser suite also passed its 24 cases against the retained Gold builds after this correction.
 
 ## Scope and sequence
 
@@ -162,3 +180,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-19 | [9A.2 complete](#9a2-verification). Scenario values resolve in memory with independent scientific checks, compatible landscape updates and fixed or relative openings.                                             | Plan capture in 9A.3, including private work and motion intent.                              |
 | 2026-12-19 | [9A.3 complete](#9a3-verification) on the `1e9b633` baseline. Captures keep the visible direction, reject incomplete switches and match the underlying return sky during inspection.                               | Plan 9A.4 activation and restoration.                                                        |
 | 2026-12-19 | [9A.4 activation and restoration](#9a4-verification) on the `d188816` baseline. Replaced ordinary and guided skies, tested recovery and measured temporary resource overlap.                                       | Qualify deterministic replay and integration in 9A.5.                                        |
+| 2026-12-19 | [9A.5 verification](#9a5-verification) on `c309167` completed 9A. Both showers replayed through the live observer and across the agreed Playwright matrix.                                                         | Discuss 9B, local scenario storage and file exchange.                                        |

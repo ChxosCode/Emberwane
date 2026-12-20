@@ -2,7 +2,7 @@
 
 [Milestone 9 tracker](milestone-9.md#progress) · [Scenario decisions](roadmap.md#what-a-scenario-keeps) · [Current architecture](architecture.md#ownership)
 
-**9A.4 complete · December 19, 2026.** The observer can [capture](#observation-capture-in-9a3) and [open](#scenario-activation-in-9a4) a scenario in memory. See the [state inventory](scenario-state.md) for input ownership. Full replay qualification, persistent storage and file exchange remain future work.
+**9A complete · December 19, 2026.** The observer can [capture](#observation-capture-in-9a3) and [open](#scenario-activation-in-9a4) a scenario in memory. See the [state inventory](scenario-state.md) for input ownership. [Replay verification](#deterministic-replay-in-9a5) covers both showers. Persistent storage and file exchange belong to 9B.
 
 ## Scenario values in 9A.2
 
@@ -180,11 +180,39 @@ A same-landscape activation keeps the existing resources. For a new landscape, l
 
 The [renderer](../src/renderer/renderer.ts) keeps the previous texture and decoded image while a provisional texture is bound. The [sky lifecycle](../src/observer/useSkyLifecycle.ts) checks the opening draw before committing the swap. A failed draw rolls the texture back and redraws the old sky or invokes graphics recovery. Only success releases the previous panorama. This temporarily increases memory during a switch. See the [9A.4 measurements and verification](milestone-9.md#9a4-verification).
 
-## Live replay goal for 9A.5
+## Deterministic replay in 9A.5
 
-Pause the opening Geminids just before the featured meteor. Turn the camera away, change the zoom and capture the observation in memory. Visit the Perseids, then reopen the captured sky. The same meteor should cross behind the viewer at the same UTC. Rewind, turn and inspect it. Check the entry ID, flight and visibility against the original. Repeat in the other direction.
+Run the qualification from the repository root with the pinned Playwright browsers installed. It uses the existing development fixture, its own loopback Vite server and cache, and one browser worker per engine. No production route or file exchange is involved.
 
-This exercise should work through the existing observer before adding a library, file picker, authored meteor or aurora. It should also work with no meteor layers visible.
+```sh
+npm run check:replay
+```
+
+### What the command proves
+
+| Check                                                     | Inputs and method                                                                                                                                                                                                                               | Required result                                                                                                                                                                                             |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Scientific replay](../src/scenarios/determinism.test.ts) | Both [reference crossings](scenario-state.md#two-known-crossings) with their default mass cuts under Empirical, Classical and Thermal. Compare a direct solve with restored motion at three exact instants during brightening, peak and fading. | Match the entry, motion and visibility through steady 60 Hz sampling, irregular 8/41/17/26 ms intervals, rewind and direct seeks in reverse order after leaving the cached minute.                          |
+| [Gold references](../src/observer/goldReplay.test.ts)     | Independent pinned readings, cache eviction, worker interruption and a transferred Thermal trace.                                                                                                                                               | Keep the existing scientific tolerances and predictions.                                                                                                                                                    |
+| [Live observer](../src/observer/scenarioReplay.test.ts)   | Capture with a narrow camera looking away, switch showers, reopen and check the Empirical flight passed to the renderer at the same UTC. Use the actual sky projection with controlled frames and a renderer spy.                               | A single matching trajectory exists outside the field of view. Rewind, turn and recover that entry. Repeated switches also preserve earlier openings, disabled layers and isolation of a discarded trial.   |
+| [Browser replay](../e2e-replay/replay.spec.ts)            | Drive the mounted application, graphics and workers. Chromium covers both showers and all three models. Firefox and WebKit each cover both Empirical guides and the Thermal Geminid.                                                            | Recover the expected entry after the second pass. Compare the direct and recovered peak readings and centered image within each engine. Compare displayed measurements for each shared case across engines. |
+
+### Watching the missed meteor
+
+1. Pause the guide at its configured start. Set the desired model, inspect the local entry and record the peak. Use the **100 mg** mass cut for this browser journey to isolate Last meteor from nearby faint events. Both reference entries exceed it. The science tests retain the original 0.2 mg and 0.022 mg cuts.
+2. Return to the guide. Set a 20° view toward the opposite horizon and capture it. Visit the other shower, reactivate the capture and check the actual UTC, camera angles, zoom, speed and model. A recapture alone could return the creator’s opening while the live cursor was wrong.
+3. Play at 1× past the crossing. Confirm **Last meteor** is unavailable. Rewind ten seconds to the configured boundary, turn toward the path and watch the same interval again. The observer test separately confirms that the first pass contained the meteor.
+4. Inspect **Last meteor**. Its initial cursor depends on when a frame caught the meteor. Jump to the model’s emission peak and center the meteor. Read the full entry ID and measurements from **Current view**. The peak timestamp must agree with the [original manifest](gold/pre-gold/manifest.json) at millisecond precision.
+
+Compare received magnitude at the same cursor, and the reference chance and seeded outcome across the whole flight. The guided Perseids field points south. The Gold reference uses a north-facing field. Their detection results can legitimately differ. The science cases compare numerical optical power within 10⁻⁷ relative tolerance and received magnitude within 10⁻⁸ absolute tolerance.
+
+At a matched viewport, zoom, orientation and survey state, compare 160 × 160 sky crops without the interface. Require a bright meteor core at the center so matching empty images cannot pass. Across engines compare the scientific readouts. Pixel comparisons stay within each engine. The browser checks cover selected desktop Playwright configurations. Native Safari, physical phones and persistent storage have separate acceptance criteria.
+
+### Reading the evidence
+
+The [runner](../tools/release/replay.ts) prints an ignored `release-evidence/<attempt>/` directory. Start with `summary.md` and `replay.md`. The latter links to the recovered sky crops. `measurements.json` pairs the direct and recovered readings. `manifest.json` records the commit, working tree state, source and lockfile hashes, engine versions and stage outcomes. Each browser report retains the original attachments. Failure traces and screenshots remain in that attempt’s engine directory.
+
+Exit 0 requires all 12 focused Vitest cases, all 12 browser journeys, six cross-engine comparisons and unchanged inputs. Exit 1 signals a failure. Exit 3 means evidence is incomplete or requires review. Missing browsers, required cases or captures cannot count as success. Preserve the original attempt and investigate failures before rerunning. This qualification is independent of [packaged browser checks](gold/verification.md#cross-browser-preparation) and cannot authorize publication.
 
 ## What belongs where
 
@@ -248,13 +276,13 @@ Use these as behavioral tests. Existing workers may retire or rebuild their cach
 
 ## Implementation order
 
-| Step | Deliverable                                                                                           | Acceptance check                                                                                                                                                         |
-| ---- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 9A.1 | [State inventory](scenario-state.md) · Complete. See [verification](milestone-9.md#9a1-verification). | Both showers, a sky with flights hidden, a numerical case and a modified observation have reproducible expected results before changes.                                  |
-| 9A.2 | [Scenario values and compatibility](#scenario-values-in-9a2) · Complete.                              | Round-trip plain values in memory. Reject unsupported inputs. Verify absolute and relative scheduling against the same clock without introducing a general event engine. |
-| 9A.3 | [Observation capture](#observation-capture-in-9a3) · Complete.                                        | No camera jump, playback change, live reference alias, private experiment or temporary quality choice leaks into the capture.                                            |
-| 9A.4 | [Scenario activation and restoration](#scenario-activation-in-9a4) · Complete.                        | Success restores the chosen instant and framing. Cancellation, missing terrain, superseded loads and stale worker replies preserve the correct sky and work.             |
-| 9A.5 | Verify replay, isolation and integration.                                                             | Run the first proof for both showers, compare direct seeks with continuous playback, test pre-start recovery and exercise existing demo, example and study return paths. |
+| Step | Deliverable                                                                                                           | Acceptance check                                                                                                                                                         |
+| ---- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 9A.1 | [State inventory](scenario-state.md) · Complete. See [verification](milestone-9.md#9a1-verification).                 | Both showers, a sky with flights hidden, a numerical case and a modified observation have reproducible expected results before changes.                                  |
+| 9A.2 | [Scenario values and compatibility](#scenario-values-in-9a2) · Complete.                                              | Round-trip plain values in memory. Reject unsupported inputs. Verify absolute and relative scheduling against the same clock without introducing a general event engine. |
+| 9A.3 | [Observation capture](#observation-capture-in-9a3) · Complete.                                                        | No camera jump, playback change, live reference alias, private experiment or temporary quality choice leaks into the capture.                                            |
+| 9A.4 | [Scenario activation and restoration](#scenario-activation-in-9a4) · Complete.                                        | Success restores the chosen instant and framing. Cancellation, missing terrain, superseded loads and stale worker replies preserve the correct sky and work.             |
+| 9A.5 | [Deterministic replay](#deterministic-replay-in-9a5) · Complete. See [verification](milestone-9.md#9a5-verification). | Recover each crossing after turning away, compare direct seeks with continuous playback and verify earlier openings, private work and return paths.                      |
 
 Keep storage, browser import, migration UI, permanent workspace recovery and sharing in 9B or later. Keep replacement rules, full event playback and auroral rendering in their respective [M9 phases](milestone-9.md#progress).
 

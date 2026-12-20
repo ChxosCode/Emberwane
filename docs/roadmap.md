@@ -43,7 +43,7 @@ The [shared shower architecture](showers.md) and [Perseids](perseids/observing.m
 | Milestone                                           | Direction                                 | What someone could do                                                                             |
 | --------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | [8C–8E](milestone-8.md)                             | Additional showers · **Deferred**         | Observe the Leonids, Alpha Capricornids and Eta Aquariids. Catalog work can resume independently. |
-| [9](#9-scenarios-and-aurora)                        | Scenarios and Aurora · **9A.4 completed** | Compose a night with an aurora and several authored meteors, then save and share it.              |
+| [9](#9-scenarios-and-aurora)                        | Scenarios and Aurora · **9A complete**    | Compose a night with an aurora and several authored meteors, then save and share it.              |
 | [10](#10-natural-observation-and-persistent-trains) | Natural Observation and Persistent Trains | Revisit a missed crossing and watch its train drift as new meteors arrive.                        |
 | [11](#11-meteor-shower-creator)                     | Meteor Shower Creator                     | Create or duplicate a shower and tune its radiant, activity and populations.                      |
 | [12](#12-meteor-artistry-and-storms)                | Meteor Artistry and Storms                | Reuse designs, shape light curves and combine streams during an exceptional storm.                |
@@ -56,7 +56,7 @@ The [shared shower architecture](showers.md) and [Perseids](perseids/observing.m
 
 ## 9. Scenarios and Aurora
 
-**9A in progress.** See the [9A–9I tracker](milestone-9.md#progress), [scenario values](scenario-architecture.md#scenario-values-in-9a2) and [state inventory](scenario-state.md). [9A.4](scenario-architecture.md#scenario-activation-in-9a4) supports internal capture and activation. The local library remains planned.
+**9A complete.** See the [9A–9I tracker](milestone-9.md#progress), [scenario values](scenario-architecture.md#scenario-values-in-9a2) and [state inventory](scenario-state.md). [9A.5](milestone-9.md#9a5-verification) verified replay across the Geminids and Perseids. [9B](milestone-9.md#9b-scenario-library-and-persistence) will address the local library and portable files.
 
 A scenario is a complete, replayable sky. Its first release should support one generated meteor shower, one auroral system and multiple individually authored meteors. The existing Geminids and Perseids provide the starting showers. Simultaneous independent showers, multiple auroral systems and a general shower editor fall outside M9.
 
