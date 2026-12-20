@@ -65,6 +65,14 @@ Open the shower panel to explore a minute. **Local entries** counts particles cr
 
 This site can store your observation location, unfinished fields and study settings in this browser. Clearing site data or leaving private browsing can remove them. **Delete** removes both a named scenario and its autosave.
 
+## Share a saved sky
+
+1. In **Explore → My scenarios**, open the saved sky’s **More actions** menu and choose **Export saved sky**. Unsaved changes, private studies and drafts stay out of the file.
+2. Check the title, opening and **Included location**. Anyone with the file can read the exact latitude, longitude and elevation. Edit the public title without renaming your local sky. If you prefer another location, cancel and save a separate observation at that site first.
+3. Choose **Download file**. Share the resulting `.emberwane.json` file or keep it as a backup of this saved sky.
+
+To try a file, select **Explore → My scenarios → Open scenario file**. Review the opening UTC, camera, location and any viewing warnings. **Open sky** replaces the current observation after preparation succeeds. **Cancel** keeps your sky. Choose **Explore → Save a copy** to keep an independent version in this browser. Leave **Use current time and view** unchecked to keep the original opening.
+
 ## Protect your work
 
 Each observation can retain one previous edited meteor in this tab. **Restore last experiment** in the shower panel returns to the retained flight, paused. If that panel is missing, open the date panel and turn flights back on.
@@ -76,5 +84,6 @@ Starting a new observation or changing the simulation seed, mass cutoff or sky m
 - **No streaks?** Check the date, flights switch and sunlight. Long quiet intervals can occur even near peak. Try **Local entries → Find a meteor** for the next simulated reference sighting.
 - **Wrong meteor?** **Last meteor** or **I** selects the latest qualifying event in your camera view. Use the featured **Inspect** for the original streak.
 - **Time navigation?** At speeds above 1×, Classical and Thermal suspend meteor playback. Pause or slow down to see flights.
+- **File won’t open?** Choose the original Emberwane download. Files must be valid UTF-8 JSON, 64 KiB or smaller, with compatible versions of the sky and simulation. If opening is interrupted, use **Retry**. A compatibility error requires a compatible application or a different file.
 - **Work not autosaved?** Keep your tab open. Select **Retry autosave** or **Review work**. A separate copy keeps both versions. If another tab changes the autosave while you review it, check the latest version before making a new decision.
 - **Interrupted search?** Choose **Retry search**. If the model reached a calculation limit, try simpler breakup settings. Keep this tab open while recovering work.

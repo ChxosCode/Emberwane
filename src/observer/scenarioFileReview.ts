@@ -1,0 +1,51 @@
+import { observeAt } from '../astronomy/observation'
+import { landscapes } from '../landscapes/registry'
+import { resolveTime, type ScenarioValues } from '../scenarios'
+import { isScenarioStart } from '../scenarios/time'
+import { showerRegistry, streamMetrics } from '../simulation/showers'
+import { environment } from '../simulation/visibility/environment'
+import { streamSky } from './entries'
+import { assess, setupDate } from './setupDraft'
+
+function stamp(utc: number) {
+  const ms = Math.floor(utc)
+  const iso = new Date(ms).toISOString().replace(/(\.000)?Z$/, '')
+  if (!isScenarioStart(ms)) return iso.replace('T', ' ') + ' UTC'
+  return setupDate(ms) + ' · ' + iso.slice(11) + ' UTC'
+}
+
+// The opening can be on another day, even just outside the editor's years.
+// Match the opening frame's sampling grid. Reviewing a file never requests
+// trajectories, changes the live observer or allocates a new landscape.
+function conditionsAtOpening({ sky, presentation }: ScenarioValues, utc: number) {
+  const unavailable = ['Viewing conditions unavailable for this date']
+  if (!isScenarioStart(Math.floor(utc))) return unavailable
+  try {
+    const shower = showerRegistry.get(sky.shower.id, sky.shower.version)
+    const tick = Math.floor((utc - sky.epochUtcMs) / 1000)
+    const calendar = observeAt(sky, tick, shower)
+    const frame = presentation.flights || presentation.entries ? streamSky(calendar) : calendar
+    const { activity } = streamMetrics(shower, frame.solarLongitudeJ2000Deg, sky.minimumMg)
+    return assess(environment(frame, sky.conditions), activity, presentation).warnings
+  } catch {
+    // The advisory estimate is independent of the activation checks.
+    return unavailable
+  }
+}
+
+/** Only called for a resolved file. Coordinates use the same precision as JSON. */
+export function scenarioFileReview(values: ScenarioValues) {
+  const { sky, opening, presentation } = values
+  const { latitudeDeg: lat, longitudeDeg: lon, elevationM } = sky.site
+  const utc = resolveTime(sky.epochUtcMs, opening.time)
+  return {
+    landscape: landscapes[sky.landscapeId].name,
+    latitude: Math.abs(lat) + '° ' + (lat < 0 ? 'S' : 'N'),
+    longitude: Math.abs(lon) + '° ' + (lon < 0 ? 'W' : 'E'),
+    elevation: elevationM + ' m',
+    opening: stamp(utc),
+    start: stamp(sky.epochUtcMs),
+    warnings: conditionsAtOpening(values, utc),
+    fast: presentation.flights && sky.model !== 'empirical' && opening.rate > 1,
+  }
+}

@@ -477,6 +477,17 @@ defineExpose({ show })
               version.
             </p>
             <p>
+              In <strong>My scenarios</strong>, choose
+              <strong>More actions → Export saved sky</strong>. Review the title and exact location
+              before choosing <strong>Download file</strong>. The file excludes unsaved changes,
+              experiments and private studies.
+            </p>
+            <p>
+              To try a shared sky, choose <strong>Open scenario file</strong>, review its opening
+              and select <strong>Open sky</strong>. This replaces the observation. Choose
+              <strong>Explore → Save a copy</strong> to keep a local version.
+            </p>
+            <p>
               <strong>Open</strong> starts at the saved opening. <strong>Resume</strong> returns to
               your last autosave, paused. It can reopen Flight, Train or Recovery on a different
               version of the sky. Choose <strong>Save a copy</strong> to keep both versions.

@@ -277,11 +277,15 @@ watch(
         <div ref="options" class="groups">
           <div class="personal" role="group" aria-label="Your sky">
             <div class="identity">
-              <strong>{{ library.active?.name ?? 'Your sky' }}</strong>
+              <strong>{{ library.active?.name ?? library.importedTitle ?? 'Your sky' }}</strong>
               <span v-if="library.active">
                 {{ library.dirty ? 'Unsaved changes' : 'Sky saved in this browser' }}
                 <template v-if="library.diverged"> · Different sky configuration</template>
               </span>
+              <span v-else-if="library.importedTitle"
+                >Opened from file ·
+                {{ library.dirty ? 'Unsaved changes' : 'Not in your library' }}</span
+              >
               <span v-else-if="library.demo">Start an observation to save a sky.</span>
               <span v-if="library.checkpointStatus && !library.checkpointIssue" class="work-status">
                 {{ library.checkpointStatus }}
@@ -289,7 +293,7 @@ watch(
             </div>
             <div class="personal-actions">
               <button
-                v-if="!library.active"
+                v-if="!library.active && !library.importedTitle"
                 class="ui-button"
                 :disabled="library.demo"
                 aria-description="Save the observation and opening view in this browser."
@@ -299,7 +303,7 @@ watch(
               </button>
               <template v-else>
                 <button
-                  v-if="library.dirty && !library.diverged"
+                  v-if="library.active && library.dirty && !library.diverged"
                   class="ui-primary"
                   aria-description="Update this scenario and keep its saved opening."
                   @click="visit($event, 'update')"
@@ -314,7 +318,7 @@ watch(
                   Save a copy
                 </button>
                 <button
-                  v-if="library.dirty && library.diverged"
+                  v-if="library.active && library.dirty && library.diverged"
                   class="ui-button"
                   aria-description="Review the changes before updating this saved sky."
                   @click="visit($event, 'update')"
@@ -511,6 +515,9 @@ dialog {
   width: min(458px, 94vw);
   overflow: auto;
   overscroll-behavior: contain;
+}
+.library[open]:has(.file-review) {
+  width: min(540px, 94vw);
 }
 .library[open].catalog {
   width: min(650px, 94vw);

@@ -1,11 +1,13 @@
 <script lang="ts">
 // The controller defers both the repository and its views until first use.
 export { openLibrary, suggestCopyName } from '../persistence'
+export { readScenarioFile, reviewSavedSky, encodeScenarioFile } from '../scenarios/file'
+export { downloadBlob } from '../observer/download'
 </script>
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { ArrowLeft, Check, Ellipsis, FolderOpen, Save } from '@lucide/vue'
+import { ArrowLeft, Check, Ellipsis, FileUp, FolderOpen, Save } from '@lucide/vue'
 import { landscapes } from '../landscapes/registry'
 import { revealEditor, trackEditorFocus } from '../observer/keyboardViewport'
 import type { LibraryEdit, ScenarioLibraryController } from '../observer/libraryTypes'
@@ -15,10 +17,13 @@ import { resolveTime } from '../scenarios'
 import { useShower } from '../observer/shower'
 import { autosavedAt, resumeLabel, showerName, skyName, workspaceLabel } from './workspaceLabels'
 import PanelClose from './PanelClose.vue'
+import ScenarioFileReview from './ScenarioFileReview.vue'
 
 const { library } = defineProps<{ library: ScenarioLibraryController }>()
 const titles = {
   list: 'My scenarios',
+  importFile: 'Open scenario file',
+  exportFile: 'Export saved sky',
   create: 'Save scenario',
   copy: 'Save a copy',
   update: 'Save underlying sky',
@@ -87,6 +92,24 @@ const field = useTemplateRef('field')
 const cancel = useTemplateRef('cancel')
 const stop = useTemplateRef('stop')
 const back = useTemplateRef('back')
+const picker = useTemplateRef('picker')
+const importButton = useTemplateRef('importButton')
+const filePage = computed(() => library.page === 'exportFile' || library.page === 'importFile')
+function chooseFile() {
+  picker.value?.click()
+}
+let fileOrigin: { offset: number; outer: number } | null = null
+function picked() {
+  const input = picker.value
+  const file = input?.files?.[0]
+  if (!input || !file) return
+  input.value = ''
+  if (library.page === 'list') {
+    origin = null
+    fileOrigin = { offset: list.value?.scrollTop ?? 0, outer: root.value?.scrollTop ?? 0 }
+  }
+  library.reviewImport(file)
+}
 const invalid = ref(false)
 const expanded = ref<string | null>(null)
 
@@ -96,7 +119,8 @@ watch(root, (panel, _, onCleanup) => {
   if (!panel) return
   onCleanup(
     trackEditorFocus(panel, () => {
-      if (field.value && document.activeElement === field.value) revealEditor(field.value)
+      const input = field.value ?? panel.querySelector<HTMLInputElement>('#file-title')
+      if (input && document.activeElement === input) revealEditor(input)
     }),
   )
 })
@@ -113,7 +137,10 @@ function submit() {
 type RowAction = 'more' | 'open' | 'resume'
 let origin: { id: string; action: RowAction; index: number; offset: number; outer: number } | null =
   null
-function choose(item: LibraryRow, action: LibraryEdit | 'open' | 'resume' | 'discardWork') {
+function choose(
+  item: LibraryRow,
+  action: LibraryEdit | 'open' | 'resume' | 'discardWork' | 'exportFile',
+) {
   expanded.value = null
   origin = {
     id: item.key,
@@ -128,6 +155,7 @@ function choose(item: LibraryRow, action: LibraryEdit | 'open' | 'resume' | 'dis
     if (item.work) library.reviewDiscard(item.work)
   } else if (item.sky) {
     if (action === 'open') library.open(item.sky)
+    else if (action === 'exportFile') library.reviewExport(item.sky)
     else library.edit(action, item.sky)
   }
 }
@@ -158,10 +186,26 @@ function retryWork() {
 async function focusPage() {
   await nextTick()
   if (!root.value?.closest('dialog[open]')) return
-  if (library.preparing || (library.page === 'resumeWork' && !library.error)) stop.value?.focus()
-  else if (library.error) root.value.querySelector<HTMLButtonElement>('.problem button')?.focus()
+  if (
+    library.preparing ||
+    (filePage.value && library.busy) ||
+    (library.page === 'resumeWork' && !library.error)
+  )
+    stop.value?.focus()
+  else if (fileOrigin && library.page === 'list' && !library.busy) {
+    root.value.scrollTop = fileOrigin.outer
+    if (list.value) list.value.scrollTop = fileOrigin.offset
+    fileOrigin = null
+    importButton.value?.focus()
+  } else if (library.error) root.value.querySelector<HTMLButtonElement>('.problem button')?.focus()
   else if (library.busy) return
-  else if (library.page === 'list') {
+  else if (filePage.value) {
+    const input = root.value.querySelector<HTMLInputElement>('#file-title')
+    if (input) {
+      input.focus()
+      input.select()
+    } else root.value.querySelector<HTMLElement>('[data-file-summary]')?.focus()
+  } else if (library.page === 'list') {
     if (origin && list.value) {
       root.value.scrollTop = origin.outer
       list.value.scrollTop = origin.offset
@@ -204,6 +248,14 @@ watch(
 
 <template>
   <div ref="root" class="library-view ui-controls" @keydown.esc="escape">
+    <input
+      ref="picker"
+      hidden
+      type="file"
+      accept=".json,application/json"
+      aria-label="Scenario file"
+      @change="picked"
+    />
     <div class="heading">
       <button
         ref="back"
@@ -228,7 +280,11 @@ watch(
       />
     </div>
     <div
-      v-if="library.preparing || (library.page === 'resumeWork' && !library.error)"
+      v-if="
+        library.preparing ||
+        (filePage && library.busy) ||
+        (library.page === 'resumeWork' && !library.error)
+      "
       class="progress"
     >
       <strong v-if="library.selectedWork">{{ skyName(library.selectedWork) }}</strong>
@@ -240,6 +296,11 @@ watch(
       </p>
       <button ref="stop" @click="library.back()">Cancel</button>
     </div>
+    <ScenarioFileReview
+      v-else-if="library.page === 'importFile' || library.page === 'exportFile'"
+      :library="library"
+      @choose="chooseFile"
+    />
     <template v-else>
       <div v-if="library.error" class="problem">
         <p role="alert">{{ library.error }}</p>
@@ -261,12 +322,20 @@ watch(
             >Stored in this browser
           </p>
           <button
+            ref="importButton"
+            v-if="!library.demo"
+            :disabled="library.busy"
+            @click="chooseFile"
+          >
+            <FileUp :size="16" aria-hidden="true" /> Open scenario file
+          </button>
+          <button
             v-if="!library.demo && !library.conflict"
             :disabled="library.busy"
             @click="library.begin(library.active ? 'copy' : 'create')"
           >
             <Save :size="16" aria-hidden="true" />
-            {{ library.active ? 'Save a copy' : 'Save current sky' }}
+            {{ library.active || library.importedTitle ? 'Save a copy' : 'Save current sky' }}
           </button>
         </div>
         <div ref="list" class="list">
@@ -366,6 +435,7 @@ watch(
               <template v-if="item.sky">
                 <button @click="choose(item, 'rename')">Rename</button>
                 <button @click="choose(item, 'duplicate')">Duplicate</button>
+                <button @click="choose(item, 'exportFile')">Export saved sky</button>
               </template>
               <button
                 v-if="item.work"
@@ -572,7 +642,7 @@ watch(
           <p v-else-if="library.page === 'update' && library.active && !library.error">
             Save changes to “{{ library.active?.name }}” and keep its opening.
           </p>
-          <label v-if="library.page === 'copy'" class="check">
+          <label v-if="library.page === 'copy' && library.canUseCurrentView" class="check">
             <input type="checkbox" v-model="library.currentView" :disabled="library.busy" />
             Use current time and view
           </label>
@@ -585,7 +655,12 @@ watch(
             </p>
             <p>
               {{ library.opening.opening.autoplay ? 'Plays' : 'Opens paused' }} at
-              {{ library.page === 'update' ? 'the saved' : 'this' }} time and view.
+              {{
+                library.page === 'update' || (library.page === 'copy' && !library.currentView)
+                  ? 'the saved'
+                  : 'this'
+              }}
+              time and view.
             </p>
           </div>
           <p v-if="library.inspecting">
@@ -727,12 +802,28 @@ button.ui-icon {
 .tools-row button {
   color: var(--mint);
 }
+/* On a short screen scroll the library as a whole. Two independently
+   scrolling areas would leave only a sliver of the scenario actions. */
+@media (max-height: 450px) {
+  .library-view:has(.tools-row) .list {
+    flex: none;
+    overflow: visible;
+  }
+}
+@media (min-width: 451px) and (max-width: 640px) {
+  .tools-row p {
+    flex-basis: 100%;
+  }
+}
 .tools-row p,
 .row p,
 .storage-note {
   font-size: var(--size-note);
   margin: 0;
   font-variant-numeric: tabular-nums;
+}
+.tools-row p {
+  margin-inline-end: auto;
 }
 .list {
   min-height: var(--target);
@@ -1007,8 +1098,12 @@ strong {
   .actions button:last-child:not(:only-child) {
     margin-inline-start: 0;
   }
+  .tools-row p {
+    flex-basis: 100%;
+  }
   .tools-row button {
-    width: 100%;
+    flex: 1 1 130px;
+    padding-inline: var(--space-2);
   }
 }
 @media (max-width: 360px) {

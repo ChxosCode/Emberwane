@@ -12,6 +12,7 @@ import { sha256 } from './artifact.ts'
 const source = process.cwd()
 const modes = [
   'durability',
+  'transfer',
   'integration',
   'assets',
   'production',

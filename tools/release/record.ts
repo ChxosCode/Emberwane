@@ -149,6 +149,13 @@ export function createRun(base: string, mode: string) {
       ),
       '',
       ...report.warnings.map((w) => '- ' + w),
+      ...(mode === 'transfer' &&
+      report.steps.some((step) => step.id === 'exchange' && step.status === 'pass')
+        ? [
+            '[Shared skies and replay comparisons](transfer.md) · [Measurements](measurements.json)',
+            '',
+          ]
+        : []),
       ...(mode === 'durability' &&
       report.steps.some((step) => step.id === 'measurements' && step.status === 'pass')
         ? ['[Workspace restarts](durability.md) · [Measurements](measurements.json)', '']
@@ -356,6 +363,25 @@ export function createRun(base: string, mode: string) {
   const stages: Record<string, string[]> = {
     release: required,
     pages: pagesRequired,
+    transfer: [
+      'environment',
+      'inputs',
+      'browser',
+      'build',
+      'distribution',
+      'delivery',
+      'download-links',
+      'chromium-graphics',
+      'chromium',
+      'firefox-graphics',
+      'firefox',
+      'webkit-graphics',
+      'webkit',
+      'exchange',
+      'source-integrity',
+      'final-integrity',
+      'cleanup',
+    ],
     durability: [
       'environment',
       'inputs',

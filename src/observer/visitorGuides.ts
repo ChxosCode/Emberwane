@@ -1,3 +1,4 @@
+import { downloadBlob } from './download'
 import observation from '../../docs/guides/observation.md?url&no-inline'
 import flight from '../../docs/guides/flight.md?url&no-inline'
 import train from '../../docs/guides/train.md?url&no-inline'
@@ -37,13 +38,5 @@ export async function fetchGuide(guide: VisitorGuide, signal: AbortSignal) {
 }
 
 export function requestDownload(guide: VisitorGuide, file: Blob) {
-  const link = document.createElement('a')
-  link.download = 'Emberwane-' + guide.name + '.md'
-  link.href = URL.createObjectURL(file)
-  try {
-    link.click()
-  } finally {
-    // Leave time for the browser to start reading the Blob after the click.
-    window.setTimeout(() => URL.revokeObjectURL(link.href), 30_000)
-  }
+  downloadBlob('Emberwane-' + guide.name + '.md', file)
 }

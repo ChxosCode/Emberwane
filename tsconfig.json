@@ -27,6 +27,7 @@
     "e2e-replay/**/*.ts",
     "e2e-storage/**/*.ts",
     "e2e-durability/**/*.ts",
+    "e2e-transfer/**/*.ts",
     "e2e-pages/**/*.ts",
     "e2e-upgrade/**/*.ts",
     "tools/release/**/*.ts",

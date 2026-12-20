@@ -13,8 +13,9 @@ const { connect, read, create, promote, copyWithWorkspace, readCheckpoint } = vi
   copyWithWorkspace: vi.fn(),
   readCheckpoint: vi.fn(),
 }))
-vi.mock('../components/ScenarioLibrary.vue', () => ({
+vi.mock('../components/ScenarioLibrary.vue', async () => ({
   default: {},
+  reviewSavedSky: (await import('../scenarios/file')).reviewSavedSky,
   openLibrary: connect,
   suggestCopyName: (name: string) => name + ' copy',
 }))
@@ -286,4 +287,31 @@ it('a changed or missing private study cannot detach the named sky on copy failu
   app.links.start(null)
   expect(repo.releaseCheckpoint).toHaveBeenCalledWith(session)
   expect(link.session).toBeNull()
+})
+
+it('compares the reviewed definition with a stale live sky even after refreshing the listing', async () => {
+  const { ui, app, saved, sky, summary, explore, sync } = await setup()
+  app.links.current.value.record = saved
+  app.scenarioOpening.value = sky.opening
+  app.view.azimuth = 100
+  sync()
+  expect(ui.dirty).toBe(false)
+  explore(true)
+  ui.begin('list')
+  await flush()
+  const other = { ...saved, revision: 'next', name: 'Another title' }
+  const refreshed = { ...summary, revision: 'next', name: other.name }
+  read.mockResolvedValueOnce(success(other))
+  ui.reviewExport(refreshed)
+  await flush()
+  expect(ui.fileChanged).toBe(false)
+  ui.back()
+  const revised = { ...sky, sky: { ...sky.sky, seed: 37 } }
+  read.mockResolvedValueOnce(success({ ...other, scenario: revised }))
+  ui.reviewExport(refreshed)
+  await flush()
+  expect(ui.filePreview?.scenario).toEqual(revised)
+  expect(ui.fileChanged).toBe(true)
+  expect(ui.active).toBe(saved)
+  expect(app.seed.value).toBe(sky.sky.seed)
 })

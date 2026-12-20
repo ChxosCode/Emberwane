@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import type { JSONReport } from '@playwright/test/reporter'
+import { sha256 } from './artifact.ts'
+import { checkEngines } from './browserEngine.ts'
+import { engines, type Engine } from './deviceCandidate.ts'
+import { sources } from './fixture.ts'
+import { pass, save, type Run } from './record.ts'
+import { readings, replayMatrix } from './replayCases.ts'
+import { browserResult } from './selection.ts'
+import { serve } from './server.ts'
+import { transferCases, type TransferSample } from './transferCases.ts'
+
+export { sources }
+
+type Samples = Map<string, TransferSample>
+
+export function inspectTransfer(
+  report: JSONReport,
+  engine: Engine,
+  files: string,
+  samples: Samples,
+) {
+  assert.equal(report.config.rootDir, resolve('e2e-transfer'), 'Unexpected transfer test directory')
+  const outcome = browserResult(report, ['transfer.spec.ts'], engine)
+  if (outcome.status !== 'pass') return outcome
+  const tests = report.suites.flatMap((suite) =>
+    suite.specs.flatMap((spec) => spec.tests.map((test) => ({ title: spec.title, test }))),
+  )
+  const cases = transferCases(engine)
+  assert.deepEqual(
+    tests.map((t) => t.title).sort(),
+    cases.map((c) => c.test).sort(),
+    'Expected each transfer case once in ' + engine,
+  )
+  for (const c of cases) {
+    const { test } = tests.find((t) => t.title === c.test)!
+    assert.equal(test.projectName, engine, 'Wrong transfer engine')
+    const measurements = test.annotations.filter((a) => a.type === 'scenario-transfer')
+    assert(
+      measurements.length === 1 && measurements[0]?.description,
+      'Missing transfer measurements for ' + c.test,
+    )
+    const sample: TransferSample = JSON.parse(measurements[0].description)
+    const bytes = readFileSync(join(files, c.file))
+    assert(bytes.length > 0 && bytes.length <= 65536, 'Invalid size for ' + c.file)
+    assert.equal(sample.bytes, bytes.length)
+    assert.equal(sample.sha256, sha256(bytes), 'Changed download for ' + c.file)
+    assert.equal(sample.openingUtc, c.openingUtc)
+    assert.deepEqual(sample.view, c.view, 'Changed opening camera for ' + c.title)
+    assert.equal(sample.peakUtc, c.peakUtc)
+    assert.equal(sample.readings.Entry, c.entry)
+    assert.equal(sample.readings['Flight model']?.toLowerCase(), c.model)
+    for (const key of [...readings, 'Landscape']) {
+      assert(sample.readings[key]?.trim(), 'Missing ' + key + ' for ' + c.title)
+      if (!['Flight model', 'Simulated outcome', 'Landscape'].includes(key))
+        assert.match(sample.readings[key]!, /\d/, 'No measurement for ' + key)
+    }
+    assert.match(sample.readings['Simulated outcome']!, /^(Seen|Missed)$/)
+    samples.set(engine + ' ' + c.test, sample)
+  }
+  return outcome
+}
+
+// A matching recipient alone cannot establish the provenance of the file.
+// Compare against the original observation and the actual bytes downloaded.
+export function exchange(dir: string, samples: Samples) {
+  const rows = [
+    '# Scenario transfer',
+    '',
+    'Chromium exported each saved sky while keeping its private trial local. Each recipient opened the downloaded file in an empty browser context, saved a variation and reopened the original. See [measurements](measurements.json) and [execution summary](summary.md).',
+    '',
+    '| File | Bytes | Peak UTC | Received magnitude | Matching recipients |',
+    '| --- | ---: | --- | --- | --- |',
+  ]
+  let count = 0
+  for (const c of transferCases('chromium').filter((c) => c.action === 'export')) {
+    const source = samples.get('chromium ' + c.test)
+    assert(source, 'Missing download for ' + c.title)
+    assert.equal(
+      source.sha256,
+      sha256(readFileSync(join(dir, 'files', c.file))),
+      'Changed file ' + c.file,
+    )
+    const recipients = engines.filter((engine) =>
+      transferCases(engine).some((t) => t.action === 'open' && t.title === c.title),
+    )
+    for (const engine of recipients) {
+      assert.deepEqual(
+        samples.get(engine + ' open ' + c.title),
+        source,
+        'Unmatched transfer to ' + engine + ' for ' + c.title,
+      )
+      count++
+    }
+    rows.push(
+      '| [' +
+        c.title +
+        '](files/' +
+        c.file +
+        ') | ' +
+        [
+          source.bytes,
+          source.peakUtc,
+          source.readings['Received magnitude'],
+          recipients.join(', '),
+        ].join(' | ') +
+        ' |',
+    )
+  }
+  save(dir, 'measurements.json', JSON.stringify(Object.fromEntries(samples), null, 2) + '\n')
+  save(dir, 'transfer.md', rows.join('\n') + '\n')
+  return pass(
+    replayMatrix.length +
+      ' exports · ' +
+      count +
+      ' matching imports with the same file bytes, opening, meteor and scientific readings',
+  )
+}
+
+export async function verifyTransfer(run: Run, dist: string) {
+  const samples: Samples = new Map()
+  const files = join(run.dir, 'files')
+  mkdirSync(files)
+  const server = await serve(dist, 0, '/', run.report.artifact!.digest)
+  try {
+    const address = server.address()
+    assert(address && typeof address !== 'string', 'Expected an isolated local server')
+    await checkEngines(run, {
+      config: 'playwright.transfer.config.ts',
+      env: { EMBER_TRANSFER_PORT: String(address.port), EMBER_TRANSFER_FILES: files },
+      inspect: (report, engine) => inspectTransfer(report, engine, files, samples),
+    })
+    await run.check('exchange', () => exchange(run.dir, samples))
+  } finally {
+    server.close()
+  }
+  await run.check('source-integrity', () => {
+    assert.equal(
+      execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+      run.report.commit,
+      'Revision changed during transfer',
+    )
+    assert.equal(
+      sources('transfer'),
+      run.report.environment.sourceSHA256,
+      'Transfer inputs changed during the run',
+    )
+    return pass('Revision and transfer inputs unchanged')
+  })
+}

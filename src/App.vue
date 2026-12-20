@@ -658,7 +658,13 @@ function configure(setup: ObservationSetup) {
       skyExpanded.value = entriesExpanded.value = !compact.value
       settings.value?.dismiss()
     })
-  if (!library.active && !example.value && sameSettings(setup, observationSetup())) apply()
+  if (
+    !library.active &&
+    !library.importedTitle &&
+    !example.value &&
+    sameSettings(setup, observationSetup())
+  )
+    apply()
   else protectSky(apply)
 }
 function inspectSighting(entry: Entry, ms: number) {

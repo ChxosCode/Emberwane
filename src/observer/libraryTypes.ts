@@ -8,12 +8,15 @@ import type {
   WorkingSnapshot,
 } from '../persistence'
 import type { Scenario } from '../scenarios'
+import type { ScenarioFile } from '../scenarios/file'
 
 export type LibraryEdit = 'rename' | 'duplicate' | 'delete'
 export type LibraryAction = 'list' | 'create' | 'update' | 'copy'
 export type LibraryPage =
   | LibraryAction
   | LibraryEdit
+  | 'importFile'
+  | 'exportFile'
   | 'guard'
   | 'discardWork'
   | 'conflictWork'
@@ -24,6 +27,14 @@ export interface ScenarioLibraryController {
   host: 'explore' | 'standalone' | null
   page: LibraryPage
   active: LocalScenario | null
+  readonly importedTitle: string | null
+  filePreview: ScenarioFile | null
+  fileTitle: string
+  fileChanged: boolean
+  reviewImport(file: Blob): void
+  reviewExport(item: LibrarySummary): void
+  downloadFile(): void
+  openFile(): void
   dirty: boolean
   count: number | null
   items: LibraryListing['items']
@@ -31,6 +42,7 @@ export interface ScenarioLibraryController {
   selected: LibrarySummary | null
   name: string
   currentView: boolean
+  canUseCurrentView: boolean
   opening: Scenario | null
   recent: boolean
   inspecting: boolean

@@ -11,6 +11,7 @@ import type {
 import type { Scenario } from '../scenarios'
 import { showerRegistry } from '../simulation/showers'
 import { changedSky, type SkyLink } from './scenarioLinks'
+import { sameSettings } from './workProtection'
 import type { LibraryAction, LibraryEdit, ScenarioLibraryController } from './libraryTypes'
 import type { AutomaticCheckpoints } from './automaticCheckpoints'
 import { resumeWorkspace, type ResumeResult } from './resumeWorkspace'
@@ -23,6 +24,7 @@ type Observer = Pick<
   ReturnType<typeof useObserver>,
   | 'links'
   | 'experimentNeedsConfirmation'
+  | 'hasObservationDrafts'
   | 'visitOrigin'
   | 'underlyingSky'
   | 'scenarioOpening'
@@ -37,7 +39,7 @@ type Observer = Pick<
 >
 
 type Source = { link: SkyLink; sky: Scenario }
-type Guard = { sources: Source[]; proceed: () => void }
+type Guard = { sources: Source[]; proceed: () => void; file: boolean }
 type Panel = typeof import('../components/ScenarioLibrary.vue')
 
 function title({ sky, presentation }: Scenario) {
@@ -65,6 +67,7 @@ export function useScenarioLibrary(
   let now: Scenario | null = null
   let workspaceRevision: string | null = null
   let fromList = false
+  let listError = ''
   let sequence = 0
   let retry: () => void = () => {}
   let writing = false
@@ -72,6 +75,16 @@ export function useScenarioLibrary(
   const ui = shallowReactive<ScenarioLibraryController>({
     host: null,
     page: 'list',
+    filePreview: null,
+    fileTitle: '',
+    fileChanged: false,
+    get importedTitle() {
+      return links.current.value.importedTitle
+    },
+    reviewImport,
+    reviewExport,
+    downloadFile,
+    openFile,
     component: null,
     closeSignal: 0,
     count: null,
@@ -80,6 +93,7 @@ export function useScenarioLibrary(
     selected: null,
     name: '',
     currentView: false,
+    canUseCurrentView: false,
     error: '',
     warning: '',
     notice: '',
@@ -133,6 +147,8 @@ export function useScenarioLibrary(
             : 'observation'
     },
     get progressText() {
+      if (this.page === 'importFile' && !this.preparing) return 'Checking scenario file…'
+      if (this.page === 'exportFile') return 'Reading the saved sky…'
       const work = this.selectedWork
       if (
         this.page === 'discardWork' ||
@@ -209,6 +225,7 @@ export function useScenarioLibrary(
 
   function bind(link: SkyLink, record: LocalScenario) {
     link.record = record
+    link.importedTitle = null
     link.custom = false
     link.diverged = false
     if (link === links.current.value) {
@@ -321,7 +338,15 @@ export function useScenarioLibrary(
     ui.host = host
   }
 
+  function clearFile() {
+    ui.filePreview = null
+    ui.fileTitle = ''
+    ui.fileChanged = false
+    listError = ''
+  }
+
   function dismiss(closeExplore = false) {
+    clearFile()
     sequence++
     if (ui.host === 'standalone') observer.holdLibrary(false)
     else if (closeExplore && ui.host === 'explore') ui.closeSignal++
@@ -341,11 +366,17 @@ export function useScenarioLibrary(
     if (writing) return
     if (fromList && ui.page !== 'list') {
       sequence++
+      const review = guard?.file
       guard = source = undefined
       ui.busy = false
-      ui.page = 'list'
+      ui.page = review ? 'importFile' : 'list'
       ui.selectedWork = null
       reset()
+      if (!review) {
+        ui.error = listError
+        retry = () => begin('list')
+        clearFile()
+      }
       return
     }
     dismiss()
@@ -368,11 +399,15 @@ export function useScenarioLibrary(
 
   function begin(action: LibraryAction) {
     if (ui.busy) return
+    // A file has an opening but no record to update. All save routes,
+    // including the inspector and conflict dialog, create a local copy.
+    const savingLink = guard?.sources[0]?.link ?? links.current.value
+    if (action === 'create' && savingLink.importedTitle) action = 'copy'
     if (!guard) fromList = ui.host === 'explore' && ui.page === 'list' && action !== 'list'
     present(ui.host ?? (ui.inspecting || !exploring ? 'standalone' : 'explore'))
     ui.page = action
     ui.selectedWork = null
-    ui.currentView = false
+    ui.currentView = ui.canUseCurrentView = false
     ui.name = ''
     ui.selected = null
     source = undefined
@@ -389,9 +424,12 @@ export function useScenarioLibrary(
     const visible = observer.captureScenario(null)
     if (target) {
       source = target
-      now = target.link === links.current.value && visible.ok ? visible.scenario : target.sky
+      // A parked sky can be saved during a replacement warning. The view
+      // currently on screen belongs to the guide, never the parked original.
+      now = target.link === links.current.value && visible.ok ? visible.scenario : null
+      ui.canUseCurrentView = !!now
       const last = observer.lastViewed.value?.flight
-      if (last && now.opening.time.kind === 'absolute' && !ui.inspecting) {
+      if (last && now?.opening.time.kind === 'absolute' && !ui.inspecting) {
         const since = now.opening.time.utcMs - last.endMs
         ui.recent = since >= 0 && since <= 30000
       }
@@ -409,13 +447,118 @@ export function useScenarioLibrary(
       }
       if (!(await refresh())) return
       const names = ui.items.map((item) => item.name)
-      const base = title(target.sky)
-      if (action === 'copy' || names.includes(base))
+      const base = target.link.importedTitle ?? title(target.sky)
+      if ((action === 'copy' && !target.link.importedTitle) || names.includes(base))
         ui.name = panel!.suggestCopyName(
           action === 'copy' ? (target.link.record?.name ?? base) : base,
           names,
         )
       else ui.name = base
+    })
+  }
+
+  // Keep the selected, validated definition fixed from review through
+  // confirmation. It carries no workspace, database revision or write token.
+  function reviewFile(page: 'importFile' | 'exportFile') {
+    if (ui.busy || ui.host !== 'explore' || ui.inspecting) return false
+    if (ui.page === 'list') listError = ui.error
+    else if (ui.page !== 'importFile' || page !== 'importFile') return false
+    fromList = true
+    ui.page = page
+    ui.fileTitle = ''
+    ui.filePreview = null
+    ui.fileChanged = false
+    return true
+  }
+
+  function reviewImport(file: Blob) {
+    if (ui.demo || !reviewFile('importFile')) return
+    // Reading a file needs no local library connection, including when
+    // My scenarios has already reported that storage is unavailable.
+    void run(async () => {
+      const request = sequence
+      const result = await panel!.readScenarioFile(file)
+      if (request !== sequence) return
+      if (result.ok) ui.filePreview = result.value
+      else ui.error = result.message
+    }, false)
+  }
+
+  function reviewExport(item: LibrarySummary) {
+    if (!reviewFile('exportFile')) return
+    void run(async () => {
+      const request = sequence
+      const result = await repository!.read(item.id)
+      if (request !== sequence) return
+      if (!result.ok) return failure(result, item.id)
+      const saved = result.value
+      if (saved.revision !== item.revision) {
+        ui.error = 'The saved sky changed. Refresh the library and review it again.'
+        retry = () => begin('list')
+        return
+      }
+      const origin = links.origin()
+      ui.filePreview = panel!.reviewSavedSky(saved.name, saved.scenario)
+      ui.fileTitle = ui.filePreview.title
+      // A different tab can change the saved definition before listing.
+      // Compare to the version being shared, not just our old baseline.
+      const working =
+        ui.active?.id === item.id
+          ? observer.underlyingSky()
+          : origin?.link.record?.id === item.id
+            ? origin.sky
+            : null
+      ui.fileChanged =
+        !!(working && !sameSettings(working, saved.scenario)) ||
+        ui.workspaces.some((work) => work.owner === item.id && work.diverged)
+    })
+  }
+
+  function downloadFile() {
+    if (ui.busy || ui.page !== 'exportFile' || !ui.filePreview) return
+    retry = downloadFile
+    try {
+      const result = panel!.encodeScenarioFile(ui.fileTitle, ui.filePreview.scenario)
+      if (!result.ok) {
+        ui.error = result.message
+        return
+      }
+      // Dispatch directly from the click, while browser user activation is live.
+      panel!.downloadBlob(result.filename, result.blob)
+      back()
+      ui.notice = 'Download requested · ' + result.filename
+    } catch {
+      ui.error = 'The download could not start. Try again or cancel.'
+    }
+  }
+
+  function openFile() {
+    const file = ui.filePreview
+    if (ui.busy || ui.page !== 'importFile' || !file || ui.demo || ui.inspecting) return
+    protect(() => {
+      if (ui.filePreview !== file) return
+      void run(async () => {
+        const request = sequence
+        ui.preparing = true
+        const result = await observer.activateScenario(file.scenario)
+        if (request !== sequence) return
+        ui.preparing = false
+        if (!result.ok) {
+          retry = openFile
+          if (result.reason !== 'canceled')
+            ui.error =
+              result.reason === 'invalid'
+                ? 'This file no longer matches the available sky.'
+                : result.message
+          return
+        }
+        // Activation gives this visit a fresh, unclaimed baseline. Only an
+        // explicit save can attach it to a record, even for identical names.
+        links.current.value.importedTitle = file.title
+        sync()
+        dismiss(true)
+        notify('Opened from file · Save a copy to keep this sky.')
+      }, false)
     })
   }
 
@@ -528,6 +671,7 @@ export function useScenarioLibrary(
   // Protect the active visit and the parked original separately. No discard
   // takes effect until the observer actually commits a replacement.
   function protect(proceedWithChange: () => void, visitOnly = false) {
+    const file = ui.page === 'importFile' && !!ui.filePreview
     const sources: Source[] = []
     const current = sync()
     // Capture can be temporarily blocked by a pending landscape. Use the
@@ -541,7 +685,8 @@ export function useScenarioLibrary(
     if (
       sky &&
       (changedSky(links.current.value, sky) ||
-        (!warnsAboutExperiment && checkpoints?.unprotected(links.current.value)))
+        (file && observer.hasObservationDrafts()) ||
+        (!warnsAboutExperiment && checkpoints?.unprotected(links.current.value, file)))
     )
       sources.push({ link: links.current.value, sky })
     const origin = links.origin()
@@ -549,12 +694,12 @@ export function useScenarioLibrary(
       !visitOnly &&
       origin?.sky &&
       (changedSky(origin.link, origin.sky) ||
-        (!observer.visitOrigin.value?.hasExperiment && checkpoints?.unprotected(origin.link)))
+        (!observer.visitOrigin.value?.hasExperiment && checkpoints?.unprotected(origin.link, file)))
     )
       sources.push({ link: origin.link, sky: origin.sky })
     if (!sources.length) return proceedWithChange()
-    guard = { sources, proceed: proceedWithChange }
-    fromList = ui.host === 'explore' && ui.page === 'list'
+    guard = { sources, proceed: proceedWithChange, file }
+    fromList = ui.host === 'explore' && (ui.page === 'list' || file)
     present(ui.host ?? 'standalone')
     showGuard()
   }
@@ -581,12 +726,12 @@ export function useScenarioLibrary(
       showGuard()
       return
     }
-    const action = guard.proceed
+    const { proceed: action, file } = guard
     if (fromList) {
       sequence++
       guard = source = undefined
       ui.busy = writing = false
-      ui.page = 'list'
+      ui.page = file ? 'importFile' : 'list'
       reset()
     } else dismiss()
     action()
@@ -598,7 +743,7 @@ export function useScenarioLibrary(
       begin(
         !link.record
           ? 'create'
-          : checkpoints?.unprotected(link) || link.diverged
+          : checkpoints?.unprotected(link, guard?.file) || link.diverged
             ? 'copy'
             : 'update',
       )

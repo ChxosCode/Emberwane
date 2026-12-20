@@ -293,16 +293,14 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
   }
   if (mode === 'visual') return visual()
   if (full && !(await engineering())) return
-  // Build before the restart journeys so standalone qualification cannot
+  const transfer = mode === 'transfer' ? await import('./transfer.ts') : undefined
+  if (transfer) report.environment.sourceSHA256 = transfer.sources(mode)
+  // Build before the restart and file journeys so standalone qualification cannot
   // silently use a stale dist. The build also runs the full notice audit.
-  if (
-    mode === 'durability' &&
-    !(await run.command('build', npm('build'), { env: { VITE_BASE_PATH: '/' } }))
-  )
-    return
-  if (
+  if (mode === 'durability' || transfer) {
+    if (!(await run.command('build', npm('build'), { env: { VITE_BASE_PATH: '/' } }))) return
+  } else if (
     !full &&
-    mode !== 'durability' &&
     !(await run.command('licenses', [
       process.execPath,
       'tools/generate-license-notices.mjs',
@@ -312,6 +310,7 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
     return
   const dist = await distribution(run)
   if (!dist) return
+  if (transfer) return transfer.verifyTransfer(run, dist)
   if (mode === 'durability') {
     if (await browser('durability', { EMBER_DIST: dist })) {
       await check('measurements', () => reportDurability(run.dir))

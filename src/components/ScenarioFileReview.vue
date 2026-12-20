@@ -1,0 +1,319 @@
+<script setup lang="ts">
+import { computed, useTemplateRef } from 'vue'
+import { Check, ChevronDown, Download, MapPin } from '@lucide/vue'
+import { compassDirection } from '../observer/activityReadings'
+import { conditionsSummary } from '../observer/conditionPresets'
+import type { ScenarioLibraryController } from '../observer/libraryTypes'
+import { modelLabels } from '../observer/plot'
+import { scenarioFileReview } from '../observer/scenarioFileReview'
+import { maxTitleLength, scenarioTitleError } from '../scenarios/file'
+import { structureLabels } from '../simulation/fragmentation/settings'
+import { materialProfiles } from '../simulation/materials'
+import { showerName } from './workspaceLabels'
+
+const { library } = defineProps<{ library: ScenarioLibraryController }>()
+defineEmits<{ choose: [] }>()
+const exporting = computed(() => library.page === 'exportFile')
+const scenario = computed(() => library.filePreview?.scenario)
+const review = computed(() => scenario.value && scenarioFileReview(scenario.value))
+const titleError = computed(() => (exporting.value ? scenarioTitleError(library.fileTitle) : ''))
+const location = useTemplateRef('location')
+
+// Enter on the title dismisses the phone keyboard and reveals the disclosure.
+// Downloading always takes a separate deliberate action.
+function reviewLocation(event: KeyboardEvent) {
+  if (event.isComposing || titleError.value) return
+  location.value?.focus()
+  location.value?.scrollIntoView({ block: 'nearest' })
+}
+const camera = computed(() => {
+  if (!scenario.value) return ''
+  const { azimuth, altitude, fov } = scenario.value.opening.view
+  const bearing = Number(azimuth.toFixed(2)) % 360
+  return (
+    compassDirection(bearing) +
+    ' · ' +
+    bearing +
+    '° azimuth · ' +
+    Number(altitude.toFixed(2)) +
+    '° altitude · ' +
+    Number(fov.toFixed(2)) +
+    '° field of view'
+  )
+})
+</script>
+
+<template>
+  <div class="file-review">
+    <div v-if="library.error" class="problem">
+      <p role="alert">{{ library.error }}</p>
+      <div class="buttons">
+        <button v-if="exporting || scenario" :disabled="library.busy" @click="library.retry()">
+          Retry
+        </button>
+        <button v-if="!exporting" :disabled="library.busy" @click="$emit('choose')">
+          Choose another file
+        </button>
+        <button @click="library.back()">Cancel</button>
+      </div>
+    </div>
+    <template v-else-if="scenario && review">
+      <div v-if="exporting" class="field">
+        <label for="file-title">Scenario title</label>
+        <input
+          id="file-title"
+          v-model="library.fileTitle"
+          class="ui-field"
+          dir="auto"
+          enterkeyhint="done"
+          autocomplete="off"
+          :maxlength="maxTitleLength"
+          :readonly="library.busy"
+          :aria-invalid="!!titleError"
+          :aria-describedby="titleError ? 'file-title-error' : 'file-title-hint'"
+          @keydown.enter="reviewLocation"
+        />
+        <p v-if="titleError" id="file-title-error" role="alert">{{ titleError }}</p>
+        <p v-else id="file-title-hint">Changing the title here only affects the file.</p>
+      </div>
+      <div v-else>
+        <h3 data-file-summary tabindex="-1" dir="auto">{{ library.filePreview?.title }}</h3>
+        <p class="compatible">
+          <Check :size="15" aria-hidden="true" /> Compatible with this version
+        </p>
+      </div>
+      <p v-if="exporting && library.fileChanged" class="warning">
+        The saved version differs from the working sky. Your current changes are excluded.
+      </p>
+      <div class="summary">
+        <div class="opening">
+          <strong>{{ showerName(scenario.sky.shower.id) }} · {{ review.landscape }}</strong>
+          <p>{{ review.opening }}</p>
+          <p>
+            {{ modelLabels[scenario.sky.model] }} ·
+            {{ scenario.opening.autoplay ? 'Plays' : 'Paused' }} at {{ scenario.opening.rate }}×
+          </p>
+          <p>{{ camera }}</p>
+        </div>
+        <div
+          ref="location"
+          class="location"
+          role="group"
+          aria-labelledby="file-location"
+          tabindex="-1"
+        >
+          <strong id="file-location">
+            <MapPin :size="15" aria-hidden="true" /> Included location
+          </strong>
+          <p id="file-coordinates">
+            <span class="ui-sr-only">Latitude </span>{{ review.latitude }} ·
+            <span class="ui-sr-only">Longitude </span>{{ review.longitude }} ·
+            <span class="ui-sr-only">Elevation </span>{{ review.elevation }}
+          </p>
+          <p v-if="exporting">Anyone with this file can see the exact location.</p>
+        </div>
+      </div>
+      <div v-if="review.warnings.length || review.fast">
+        <p v-if="review.warnings.length" class="warning">{{ review.warnings.join(' · ') }}</p>
+        <p v-if="review.fast" class="warning">
+          {{ scenario.opening.autoplay ? 'Autoplay hides' : 'Playing at this speed hides' }}
+          {{ modelLabels[scenario.sky.model] }} flights. Pause or slow to 1× to see them.
+        </p>
+      </div>
+      <details>
+        <summary>Scenario details <ChevronDown :size="15" aria-hidden="true" /></summary>
+        <dl>
+          <dt>Observation start</dt>
+          <dd>{{ review.start }}</dd>
+          <dt>Opening time</dt>
+          <dd v-if="scenario.opening.time.kind === 'relative'">
+            {{ scenario.opening.time.offsetMs }} ms from start
+          </dd>
+          <dd v-else>Fixed UTC</dd>
+          <dt>Sky conditions</dt>
+          <dd>{{ conditionsSummary(scenario.sky.conditions) }}</dd>
+          <dt>Minimum mass</dt>
+          <dd>{{ scenario.sky.minimumMg }} mg</dd>
+          <template v-if="scenario.sky.model !== 'empirical'">
+            <dt>Material</dt>
+            <dd>
+              {{
+                scenario.sky.profile === 'population'
+                  ? 'Population defaults'
+                  : materialProfiles[scenario.sky.profile].name
+              }}
+            </dd>
+          </template>
+          <template v-if="scenario.sky.model === 'thermal'">
+            <dt>Breakup</dt>
+            <dd>
+              {{
+                scenario.sky.structure === 'population'
+                  ? 'Population defaults'
+                  : structureLabels[scenario.sky.structure]
+              }}
+            </dd>
+          </template>
+          <dt>Simulation seed</dt>
+          <dd>{{ scenario.sky.seed }}</dd>
+          <dt>Observer seed</dt>
+          <dd>{{ scenario.sky.conditions.observerSeed }}</dd>
+        </dl>
+      </details>
+      <p id="file-consequences" v-if="exporting">
+        Private experiments, studies and unfinished edits stay out of the file.
+      </p>
+      <p id="file-consequences" v-else>
+        Opening this file replaces your current observation. Save a copy afterward to keep it in
+        this browser.
+      </p>
+      <div class="buttons">
+        <button :disabled="library.busy" @click="library.back()">Cancel</button>
+        <button
+          v-if="exporting"
+          class="ui-primary"
+          :disabled="library.busy || !!titleError"
+          aria-describedby="file-coordinates file-consequences"
+          @click="library.downloadFile()"
+        >
+          <Download :size="16" aria-hidden="true" /> Download file
+        </button>
+        <button
+          v-else
+          class="ui-primary"
+          :disabled="library.busy"
+          aria-describedby="file-consequences"
+          @click="library.openFile()"
+        >
+          Open sky
+        </button>
+      </div>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.file-review,
+.summary,
+.field,
+.problem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.file-review {
+  flex: none;
+  padding: var(--inset);
+  line-height: 1.4;
+}
+.field {
+  gap: var(--space-1);
+}
+.field label,
+.location strong {
+  color: var(--action-hover);
+  font-weight: 500;
+}
+.field input {
+  min-height: var(--target);
+  font-size: 16px;
+  user-select: text;
+}
+h3 {
+  font-weight: 550;
+  font-size: var(--size-title);
+  margin: 0;
+}
+.compatible,
+.location strong,
+summary,
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.compatible,
+summary {
+  color: var(--mint);
+}
+p {
+  margin: 0;
+  font-size: var(--size-note);
+  line-height: 1.4;
+}
+.opening,
+.location {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  font-variant-numeric: tabular-nums;
+}
+.opening {
+  background: var(--selected);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+}
+.opening strong,
+#file-coordinates {
+  color: var(--text);
+  font-size: var(--size-section);
+  font-weight: 500;
+}
+#file-coordinates {
+  user-select: text;
+}
+.warning {
+  color: var(--action-hover);
+}
+[role='alert'] {
+  color: var(--error);
+  font-size: var(--size-body);
+}
+details {
+  border-block: 1px solid var(--line);
+}
+summary {
+  min-height: var(--target);
+  justify-content: space-between;
+  cursor: pointer;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+details[open] svg {
+  transform: rotate(180deg);
+}
+dl {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  margin: 0 0 var(--space-3);
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--size-note);
+  color: var(--secondary);
+}
+dd {
+  color: var(--text);
+}
+.buttons {
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+button {
+  min-height: var(--target);
+  padding-inline: var(--space-3);
+}
+svg {
+  flex: none;
+}
+@media (min-width: 540px) and (max-height: 450px) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+}
+@media (max-width: 400px), (max-height: 450px) {
+  .file-review {
+    gap: var(--space-2);
+  }
+}
+</style>

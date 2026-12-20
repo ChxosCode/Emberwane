@@ -2687,6 +2687,7 @@ export function useObserver(
     resolveConfirmation,
     protectExample,
     experimentNeedsConfirmation,
+    hasObservationDrafts: () => drafts('observation').length > 0,
     userNavigation,
     navigating,
     numerical,

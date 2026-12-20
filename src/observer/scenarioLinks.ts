@@ -8,6 +8,9 @@ import { sameSettings } from './workProtection'
 export function skyLink(baseline: Scenario | null, custom = false, temporary = false) {
   return shallowReactive({
     record: null as LocalScenario | null,
+    // Display provenance belongs to this visit only. It never identifies a
+    // local record or authorizes an update to a similarly named scenario.
+    importedTitle: null as string | null,
     // Only acquisition, explicit resume or a committed transfer supplies this.
     // Merely opening a named sky leaves its private work unclaimed.
     session: null as WorkspaceSession | null,
@@ -65,6 +68,7 @@ export function useScenarioLinks() {
     origin = null
     link.diverged = false
     link.temporary = false
+    link.importedTitle = null
     link.baseline = baseline
     link.custom = custom
   }

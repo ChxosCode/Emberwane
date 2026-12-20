@@ -104,10 +104,10 @@ export interface ObservationAssessment {
   favorable: boolean
 }
 
-function assess(
+export function assess(
   { sky, conditions, zenith }: Environment,
   activity: number,
-  { flights, entries }: SetupDraft['options'],
+  { flights, entries }: Pick<SetupDraft['options'], 'flights' | 'entries'>,
 ): ObservationAssessment {
   const season = activity > 0 ? 'active' : 'inactive'
   const layers = flights ? 'flights' : entries ? 'markers' : 'sky'

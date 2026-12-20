@@ -12,9 +12,9 @@ interface Fixture {
 }
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim()
-// Fingerprint the inputs served to each development fixture, including new
-// files while working on an uncommitted change.
-function sources(mode: string) {
+// Fingerprint the inputs used by each fixture or transfer build, including
+// new files while working on an uncommitted change.
+export function sources(mode: string) {
   const files = git(
     'ls-files',
     '--cached',
@@ -24,6 +24,7 @@ function sources(mode: string) {
     '--',
     'src',
     'public',
+    ...(mode === 'transfer' ? ['.nvmrc', 'index.html', 'docs/guides'] : []),
     'e2e-' + mode,
     'e2e/fixtures',
     'e2e/tools.ts',
