@@ -17,7 +17,7 @@
 | In progress | Work has started and there is an active record in the project tracker.                  |
 | Deferred    | Work was explicitly set aside. Resume from its existing record.                         |
 
-[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.5](milestone-9.md#9a5-verification) verified in-memory capture and replay. [9B](milestone-9.md#9b-scenario-library-and-persistence) is next for discussion. The user-facing M9 features below remain planned. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
+[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.5](milestone-9.md#9a5-verification) verified in-memory capture and replay. [9B](milestone-9.md#9b-scenario-library-and-persistence) is in progress. The user-facing M9 features below remain planned. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
 
 The [roadmap](roadmap.md#three-ways-to-enjoy-one-sky) sets the product direction. For each major feature, identify what someone can observe, discover and create in its first release. Keep established behavior in the technical guides and future extensions here.
 
@@ -64,9 +64,9 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 ### 3.20 Expanded sandbox controls
 
-**Partial.** Layer switches, time controls, seeded playback, individual resets, the [fictional demo](../src/simulation/index.ts) and one in-memory experiment restore exist. A general library of saved skies does not.
+**Partial.** Layer switches, time controls, seeded playback, individual resets, the [fictional demo](../src/simulation/index.ts) and one in-memory experiment restore exist. The [9B.1 storage layer](scenario-storage.md) can save and retrieve complete skies and separate private checkpoints. The live observer still has no library controls or automatic saving.
 
-**Planned for M9.** Store complete scenarios in a local browser library and exchange them through portable files. Save applied changes and the creator’s opening. Keep unfinished trials and editor state in the private workspace. Let creators preview a different shared site and flag hidden events. Recipients can experiment immediately and save a separate version. See [the scenario and sharing rules](roadmap.md#what-a-scenario-keeps).
+**Planned for M9.** Connect the library to Explore and exchange complete scenarios through portable files. Offer one recoverable unnamed observation and a private checkpoint per local copy. Save applied changes and the creator’s opening. Keep unfinished trials and editor state in the private workspace. Let creators preview a different shared site and flag hidden events. Recipients can experiment immediately and save a separate version. See [the scenario and sharing rules](roadmap.md#what-a-scenario-keeps).
 
 **Proposed checks.** Reopen the file on another device with an empty library. Recompute derived histories from the saved settings. Verify site, UTC, model choices, independent seeds, event timing, camera direction and overrides on compatible versions. A narrower screen can change framing. Validate imports, explain missing data or incompatible versions and protect the recipient’s existing work. Flag location clues in event positions as well as the chosen site.
 

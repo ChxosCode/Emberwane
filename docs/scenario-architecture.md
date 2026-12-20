@@ -2,7 +2,7 @@
 
 [Milestone 9 tracker](milestone-9.md#progress) · [Scenario decisions](roadmap.md#what-a-scenario-keeps) · [Current architecture](architecture.md#ownership)
 
-**9A complete · December 19, 2026.** The observer can [capture](#observation-capture-in-9a3) and [open](#scenario-activation-in-9a4) a scenario in memory. See the [state inventory](scenario-state.md) for input ownership. [Replay verification](#deterministic-replay-in-9a5) covers both showers. Persistent storage and file exchange belong to 9B.
+**9A complete · December 19, 2026.** The observer can [capture](#observation-capture-in-9a3) and [open](#scenario-activation-in-9a4) a scenario in memory. See the [state inventory](scenario-state.md) for input ownership. [Replay verification](#deterministic-replay-in-9a5) covers both showers. The [9B.1 repository](scenario-storage.md) stores these values separately from private checkpoints. File exchange remains planned.
 
 ## Scenario values in 9A.2
 
@@ -77,7 +77,7 @@ Developers maintain the scientific revisions independently of the app version an
 
 ## Observation capture in 9A.3
 
-[The live observer](../src/observer/useObserver.ts) exposes one synchronous operation. Call it when a snapshot is needed. It returns an independent scenario in memory. There is no Save control or persistent storage.
+[The live observer](../src/observer/useObserver.ts) exposes one synchronous operation. Call it when a snapshot is needed. It returns an independent scenario in memory. Capture makes no storage request. A caller can pass the returned scenario to the [local repository](scenario-storage.md#repository-operations).
 
 ```ts
 const first = observer.captureScenario()
@@ -284,7 +284,7 @@ Use these as behavioral tests. Existing workers may retire or rebuild their cach
 | 9A.4 | [Scenario activation and restoration](#scenario-activation-in-9a4) · Complete.                                        | Success restores the chosen instant and framing. Cancellation, missing terrain, superseded loads and stale worker replies preserve the correct sky and work.             |
 | 9A.5 | [Deterministic replay](#deterministic-replay-in-9a5) · Complete. See [verification](milestone-9.md#9a5-verification). | Recover each crossing after turning away, compare direct seeks with continuous playback and verify earlier openings, private work and return paths.                      |
 
-Keep storage, browser import, migration UI, permanent workspace recovery and sharing in 9B or later. Keep replacement rules, full event playback and auroral rendering in their respective [M9 phases](milestone-9.md#progress).
+See [9B](milestone-9.md#9b-scenario-library-and-persistence) for the storage foundation and planned library, workspace recovery and file exchange. Keep replacement rules, full event playback and auroral rendering in their respective [M9 phases](milestone-9.md#progress).
 
 ## Agreed boundaries
 
