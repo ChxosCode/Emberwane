@@ -1,6 +1,6 @@
 # Emberwane product roadmap
 
-**Working roadmap · December 19, 2026.** [Gold MVP](gold/README.md#release-scope) is the current release priority. [Milestone 9 — Scenarios and Aurora](#9-scenarios-and-aurora) is the chosen expansion after Gold. Development has yet to begin. Milestones 10–18 are flexible proposals with no delivery dates.
+**Working roadmap · December 19, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](#9-scenarios-and-aurora) is the chosen expansion after Gold. Development has yet to begin. Milestones 10–18 are flexible proposals with no delivery dates.
 
 ## Product vision
 

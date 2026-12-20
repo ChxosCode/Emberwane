@@ -2,7 +2,7 @@
 
 [Gold MVP release plan and progress](README.md)
 
-**Proposed · Awaiting phase discussion.**
+**Deferred · December 19, 2026.** Resume when the owner decides to prepare a production release. Start by discussing the proposed scope below and reviewing the [outstanding checks](README.md#deferred-checks) against the intended candidate. The [launch criteria](README.md#launch-decision) still apply.
 
 **Objective.** Select a production host, publish the reviewed Emberwane build, verify what visitors receive and prepare a way to recover if a release fails.
 

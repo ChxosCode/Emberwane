@@ -2,7 +2,7 @@
 
 A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite, Three.js, WebGL 2 and GLSL.
 
-[Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. The [deferred release checks](docs/gold/README.md#deferred-checks) cover the newcomer study and remaining physical device tests.
+[Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
 The [product roadmap](docs/roadmap.md) names [Milestone 9 — Scenarios and Aurora](docs/roadmap.md#9-scenarios-and-aurora) as the next expansion after Gold. Milestones 10–18 remain proposals. The [feature backlog](docs/feature-backlog.md) distinguishes existing capabilities from future work. [Further shower catalog work](docs/milestone-8.md) remains deferred.
 
