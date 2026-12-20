@@ -424,6 +424,7 @@ export function useFlightInspection(
     profile,
     material,
     navigationRevision,
+    editorRevision: ref(0),
     entryMinute,
     inspecting,
     reading,

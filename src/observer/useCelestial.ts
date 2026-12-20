@@ -384,6 +384,9 @@ function navigation(bridge: Bridge) {
     identifyCenter: bridge.identifyCenter,
     dismissChoices,
     attach,
+    knowsTarget(id: string) {
+      return !!targets.value?.resolve(id)
+    },
     render,
     pick,
     save,

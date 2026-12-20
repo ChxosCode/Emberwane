@@ -62,6 +62,14 @@ test('settings wait for the next visit and restore both shower choices and raw o
   const parked = await capture(page)
   expect(parked.observation.drafts).toEqual(original.observation.drafts)
   expect(parked.scenario).toEqual(original.scenario)
+  // A temporary visit may neither claim the form nor discard its pending rows.
+  await click(page, 'Explore', 'Watch Perseids')
+  await expect(page.getByRole('button', { name: 'Leave example', exact: true })).toBeVisible()
+  expect((await capture(page)).observation.drafts).toEqual([])
+  await click(page, 'Leave example')
+  const returned = await capture(page)
+  expect(returned.observation.drafts).toEqual(original.observation.drafts)
+  expect(returned.scenario).toEqual(original.scenario)
 
   // The staged form is still private. A malformed replacement cannot
   // consume it, even when the replacement carries an otherwise valid sky.

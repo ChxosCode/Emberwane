@@ -61,9 +61,20 @@ export function createDraftRegistry(inspecting: () => boolean) {
     const observation = capture('observation')
     const investigation = capture('investigation')
     const setup = stagedSetup
+    const original = new WeakSet(readers.keys())
     return () => {
-      restore('observation', observation, setup)
-      restore('investigation', investigation)
+      // A switch can be rolled back before Vue unmounts the old editors.
+      // Those readers still own their fields, so never queue duplicate drafts.
+      function unclaimed(context: Context, rows: readonly EditorDraft[]) {
+        const live = Array.from(readers).flatMap(([read, scope]) =>
+          original.has(read) && contextOf(scope) === context ? read() : [],
+        )
+        return rows.filter(
+          (d) => !live.some((row) => row.editor === d.editor && row.field === d.field),
+        )
+      }
+      restore('observation', unclaimed('observation', observation), setup)
+      restore('investigation', unclaimed('investigation', investigation))
     }
   }
   return { register, capture, restore, clear, take, takeSetup, has, backup }

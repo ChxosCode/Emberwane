@@ -114,6 +114,7 @@ import { obstructionFor, terrainBlocks, type Terrain } from './terrain'
 type InspectionBookmark = SkyPosition &
   ObservationControls & {
     navigation: ObservationState['navigation']
+    recent: LastSighting | null
   }
 type InspectionExit = 'return' | 'continue'
 
@@ -456,7 +457,7 @@ export function useObserver(
     pause: seekFlight,
     invalidate: invalidateView,
   })
-  let parkedNavigation: SavedNavigation | undefined
+  let parkedNavigation: (SavedNavigation & { restoreDrafts?: () => void }) | undefined
   const horizons = createTerrainLoader()
   const deferred = useDeferredHorizon(
     horizons,
@@ -1091,6 +1092,7 @@ export function useObserver(
         landscapeId: sourceLandscape,
         ...skyTime.bookmark(),
         navigation: observationNavigation(),
+        recent: lastViewed.value,
       }
       rate.value = 0.1
       view.fov = 30
@@ -1098,8 +1100,14 @@ export function useObserver(
     }
     focusOnLoad = null
     rememberExperiment(sourceLandscape)
-    studyText = []
-    drafts.restore('investigation', saved?.investigation?.drafts ?? [])
+    const text = saved?.investigation?.drafts ?? []
+    // In-tab swaps still discard invalid trial text. Only a reconstructed
+    // investigation carries pending fields into its next editor.
+    studyText = reconstructed
+      ? []
+      : text.filter((d) => d.editor === 'train' || d.editor === 'recovery')
+    drafts.restore('investigation', reconstructed ? text : [])
+    if (reconstructed && saved) inspection.editorRevision++
     recoverySession = null
     restoring = null
     trainOffset = 60_000
@@ -1303,6 +1311,7 @@ export function useObserver(
       entriesEnabled.value = saved.entries
       inspection.flightsEnabled = saved.flights
       inspection.selected = saved.selected
+      lastViewed.value = saved.recent
     } else {
       // Discard any extra study pre-roll beyond the chosen instant.
       skyTime?.seek(cursor, now, saved.earliestUtcMs)
@@ -1905,6 +1914,7 @@ export function useObserver(
       ...skyTime.bookmark(),
       landscapeId: controls.landscapeId,
       navigation,
+      recent: controls.recent,
     }
     drafts.restore('investigation', text)
     conditions.value = flight.conditions
@@ -2097,11 +2107,19 @@ export function useObserver(
           )
             throw new Error('The observation changed during preparation.')
         }
-        if (work)
+        if (work) {
+          const target = work.snapshot.observation.navigation?.celestial
+          if (
+            target &&
+            (target.startsWith('star:') || target.startsWith('constellation:')) &&
+            !nav.knowsTarget(target)
+          )
+            return Promise.reject(new Error('The selected celestial object is unavailable.'))
           return work.prepare(work, recovery.ids, surface, request, (ready, layers, assets) => {
             checkVisit()
             return presentWorkspace(work, ready, layers, assets, signal, complete)
           })
+        }
         return prepareOpening(destination, {
           ...request,
           present(layers, assets) {
@@ -2381,7 +2399,11 @@ export function useObserver(
     const previous = priorObservation.value ? null : underlyingSky()
     const settings = initialObservation(id)
     scenery.navigate(settings.landscapeId, () => {
-      if (!priorObservation.value) parkedNavigation = nav.save()
+      if (!priorObservation.value)
+        parkedNavigation = {
+          ...nav.save(),
+          ...(reconstructed && { restoreDrafts: drafts.backup() }),
+        }
       priorObservation.value = saved
       links.visit(previous)
       onStart?.()
@@ -2459,7 +2481,10 @@ export function useObserver(
             }
           : saved,
       )
-      if (!record && links.current.value.custom) scenarioOpening.value = null
+      if (navigation?.restoreDrafts) {
+        reconstructed = true
+        navigation.restoreDrafts()
+      } else if (!record && links.current.value.custom) scenarioOpening.value = null
       nav.restore(navigation)
       after?.()
     })

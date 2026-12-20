@@ -1413,7 +1413,7 @@ onBeforeUnmount(() => {
           terrain
         "
         :inspection="inspection"
-        :key="inspection.selected.id"
+        :key="inspection.editorRevision"
         :entry="inspection.selected"
         :read-assessment="readFlightAssessment"
         :hold-graph-zoom="holdGraphZoom"

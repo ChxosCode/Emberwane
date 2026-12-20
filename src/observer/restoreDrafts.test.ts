@@ -139,3 +139,18 @@ it('keeps inactive editor values scoped, replaced and individually clearable', (
   inspecting = false
   expect(registry.take('current', 'camera', 'azimuth')).toBe('-3')
 })
+
+it('rolls back each draft once on either side of the editor remount', () => {
+  const registry = createDraftRegistry(() => false)
+  const seed = { editor: 'activity', field: 'seed', text: '-1' } as const
+  const unmount = registry.register('observation', () => [seed])
+  const undo = registry.backup()
+  registry.clear('observation')
+  undo()
+  expect(registry.capture('observation')).toEqual([seed])
+  unmount()
+  const discard = registry.register('observation', () => [{ ...seed, text: '-2' }])
+  undo()
+  discard()
+  expect(registry.capture('observation')).toEqual([seed])
+})

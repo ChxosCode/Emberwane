@@ -93,6 +93,11 @@ it('preserves compatibility with a version 1 observation with no timeline or rec
 it.each([true, false])(
   'resolves a recent crossing with witnessed time present = %s',
   async (exact) => {
+    vi.spyOn(assets, 'loadLandscape').mockImplementation(async (id) => ({
+      id,
+      image: { close: vi.fn() } as unknown as ImageBitmap,
+      mask: clearHorizon,
+    }))
     const ui = await start()
     const saved = await read(ui)
     const entry = exampleEntry(ui.entryWindow.value!.timeline)!
@@ -113,6 +118,15 @@ it.each([true, false])(
     expect(ui.inspectRecent()).toBe(true)
     await settle()
     expect(ui.inspection.utcMs).toBe(exact ? instant : flight.peakMs)
+    // A different study terrain invalidates projections, but the witnessed
+    // sample still belongs to the observation underneath.
+    ui.scenery.switchTo('mountain-valley')
+    await nextTick()
+    expect(ui.scenery.id).toBe('mountain-valley')
+    ui.exitFlight('return')
+    await nextTick()
+    expect(ui.scenery.id).toBe('open-prairie')
+    expect((await read(ui)).observation.navigation).toEqual(navigation)
   },
 )
 
@@ -123,6 +137,7 @@ it('rejects invalid sightings, forged entries, editor keys and incompatible prio
   const nav = observation.navigation!
   const recent = nav.featured!
   for (const patch of [
+    { celestial: 'star:99999999' },
     { sighting: { instant: recent.utcMs, mag: 3 } },
     { recent: { ...recent, utcMs: recent.utcMs + 1 } },
     { recent, sighting: { instant: recent.utcMs + 8000, mag: 1 } },
