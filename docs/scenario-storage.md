@@ -2,7 +2,7 @@
 
 [Milestone tracker](milestone-9.md#9b-scenario-library-and-persistence) · [Scenario definition](scenario-architecture.md#scenario-values-in-9a2) · [Private state inventory](scenario-state.md)
 
-**9B.3d adds automatic private checkpoints.** Emberwane still starts in the live sky. The library view and IndexedDB adapter load on demand. Saving a named scenario remains explicit. The controls to resume a checkpoint and exchange files are [planned](milestone-9.md#9b-scenario-library-and-persistence).
+**9B.3e adds [Resume work](#resume-work-in-9b3e).** Emberwane still starts in the live sky. Explore can offer a recent autosave. My scenarios lists saved skies alongside their private work. File exchange is [planned](milestone-9.md#9b-scenario-library-and-persistence).
 
 ## Saving and opening a sky
 
@@ -34,13 +34,13 @@ If another tab has updated the same record, save the variation separately or exp
 A creator saves a Geminid over the valley with an opening at 08:01:20 UTC. They continue observing until 08:06:12, leave a private checkpoint, then change the saved shower seed. The earlier meteor may no longer exist in the new shower.
 
 - **Open** reads the latest saved sky with its original opening. Looking around or showing the sky to a friend leaves the private work alone.
-- **Resume work** (interface planned for 9B.3e) will use the independent working sky. [Reconstruction](#workspace-reconstruction-in-9b3c) already restores the original seed, cursor, camera and playback rate in memory. The study opens paused on its original meteor.
+- **Resume work** uses the independent working sky. [Reconstruction](#workspace-reconstruction-in-9b3c) restores the original seed, cursor, camera and playback rate. The study opens paused on its original meteor.
 
 The storage foundation defines a checkpoint as a single replaceable working position. There is no history of saved revisions. There is a single recovery slot for an unnamed observation. Naming an observation with an explicitly owned checkpoint moves it to the new local copy in one transaction.
 
 ## Workspace contracts in 9B.3a
 
-The repository can now round-trip all four private destinations. These are internal contracts. The app writes these records on meaningful edits. The **Resume work** controls remain a [later step](milestone-9.md#9b3-personal-workspace-capture-and-restoration).
+The repository can now round-trip all four private destinations. These are internal contracts. The app writes these records on meaningful edits. [Resume work](#resume-work-in-9b3e) uses these records.
 
 ### Return paths and private inputs
 
@@ -69,7 +69,7 @@ The library ID identifies a named sky. A separate `workspaceId` identifies a par
 
 Hold the returned handle on the [local sky link](../src/observer/scenarioLinks.ts). A guide parks its origin's link and begins unclaimed. On a committed departure, release abandoned handles. A failed transfer leaves the old handle usable. A reconnect in the same tab can use its original handle for the same database. A browser restart requires a fresh explicit resume.
 
-On first naming, only promote a checkpoint already owned by the current visit. Two identical default skies in separate tabs can have entirely different unfinished studies. Matching inputs, titles or timestamps confer no ownership. A visitor with new competing edits should retain them in memory until choosing a separate copy or explicitly replacing the reviewed checkpoint. That interaction is planned for 9B.3e.
+On first naming, only promote a checkpoint already owned by the current visit. Two identical default skies in separate tabs can have entirely different unfinished studies. Matching inputs, titles or timestamps confer no ownership. A visitor with new competing edits should retain them in memory until choosing a separate copy or explicitly replacing the reviewed checkpoint. See [Safe recovery](#safe-recovery).
 
 ## Live workspace capture in 9B.3b
 
@@ -122,7 +122,7 @@ if (capture.ok) {
 }
 ```
 
-The [test fixture](../e2e/fixtures/scenario.ts) exposes these calls to Playwright. The production app has no equivalent browser global. Neither operation takes ownership of the supplied checkpoint. The separate [automatic writer](#automatic-checkpointing-in-9b3d) can save an outgoing visit before replacement. The **Resume work** interface follows in 9B.3e.
+The [test fixture](../e2e/fixtures/scenario.ts) exposes these calls to Playwright. The production app has no equivalent browser global. Neither operation takes ownership of the supplied checkpoint. The separate [automatic writer](#automatic-checkpointing-in-9b3d) can save an outgoing visit before replacement. The [Resume work interface](#resume-work-in-9b3e) adds the storage handoff.
 
 ### What comes back
 
@@ -156,7 +156,7 @@ Ordinary activation and reconstruction share a single [request](../src/observer/
 
 ## Automatic checkpointing in 9B.3d
 
-**Keep the tab open to continue a study.** Emberwane now tries to save a separate private checkpoint in IndexedDB after meaningful work. The **Resume work** controls are planned for 9B.3e. Opening a saved scenario or reloading the app still starts an observation without restoring a private study.
+Emberwane tries to save a separate private checkpoint in IndexedDB after meaningful work. If autosaving fails, keep the tab open to protect your changes. Opening a saved scenario or reloading the app still starts an observation without restoring a private study.
 
 ### When work is saved
 
@@ -182,6 +182,36 @@ A switch captures the departing work before the destination replaces its control
 A conflicting tab or an occupied, damaged or incompatible slot stops automatic writes for that visit. The existing record stays intact. A separate explicit save can keep the current edits with a new record. A temporary storage or capture failure can retry on a later change without a polling loop. Explicit scenario saving and private checkpoints have separate outcomes.
 
 The private snapshot can include the site, unfinished fields and study settings. It stays in this browser profile on this origin. The portable scenario still excludes private history. The [browser tests](../e2e/workspace-checkpoints.spec.ts) use the ordinary app and real IndexedDB. The [in-memory fixture](../e2e/fixtures/scenario.ts) turns off automatic scheduling to isolate manual capture, reconstruction and scientific replay.
+
+## Resume work in 9B.3e
+
+Open **Explore** to continue the most recent available work, or choose **My scenarios** to see all autosaves. An **Unnamed sky** can appear even if there are no named scenarios. The usual startup stays unchanged. A saved sky is available through **Open** even if its private work cannot be resumed.
+
+| Action          | What happens                                                                                                                                                     |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open or Reopen  | Show the saved definition at its creator’s opening. Leave the associated private work available.                                                                 |
+| Resume          | Open the working Observation, Flight, Train or Recovery paused, with its own camera, speed and return points. Reopen Observation settings for any staged fields. |
+| Save a copy     | Save a separate sky and carry the current work into its own slot. The original remains available.                                                                |
+| Discard work    | Confirm removal of the reviewed autosave only. Leave the current sky and editor intact. New edits can start autosaving again.                                    |
+| Delete scenario | Remove the named definition and its reviewed autosave together.                                                                                                  |
+
+The time beside **Autosaved** is the local time of a successful write. The opening and sky times use simulated UTC. A sky can have unsaved changes while the private work is already autosaved. A different sky configuration indicates a change to the saved definition, presentation or opening. **Save a copy** preserves both versions. Updating the named sky requires a separate confirmation and retains its saved opening.
+
+### Safe recovery
+
+**Current work** identifies an autosave owned by this visit. For a parked autosave behind a guide, use **Leave example**. To resume another investigation from an inspector, first return to observation. Canceling during preparation keeps the prior visit, playback state and work available.
+
+A temporary storage failure offers **Retry autosave**. A conflict suspends automatic writes. Choose **Review work** on the sky or **Resolve conflict** in Explore to compare the two versions. The current tab can keep a separate copy, resume the previous work after protecting live edits, replace the reviewed version after confirmation, or decide later. If the saved sky was deleted elsewhere, keep the tab open and save a copy to preserve the current investigation.
+
+**Storage scope.** Work is local to this browser profile and origin. Anyone with access to the same profile can reopen a study, including observation coordinates and drafts. Discovery omits those details from previews. A damaged or incompatible record stays protected. Recovery of a blocked slot is planned for 9B.5.
+
+### Discovery and handoff
+
+The [directory](../src/observer/workspaceDirectory.ts) checks for an existing database when Explore opens. Browsers without database enumeration can still use **My scenarios**. The [summary reader](../src/persistence/workspaceListing.ts) validates structure and compatibility without generating arrivals or loading inspectors. It reads the current stores on demand and keeps the saved scenario order independent of autosave activity. Only summary fields reach the list.
+
+The [resume controller](../src/observer/resumeWorkspace.ts) reads the selected checkpoint, validates the full crossing and prepares the study. [Storage](../src/persistence/workspaceStore.ts) rechecks the owner, workspace identity, checkpoint revision and parent revision in one transaction before installation. A canceled or failed restore releases any provisional handle. Only a verified frame and editor handoff attach the issued session to the live visit. The restored definition retains its working seed and opening.
+
+The [automatic writer](../src/observer/automaticCheckpoints.ts) drains in-flight operations and suspends competing timers before discard or replacement. A stale decision requires a fresh review. Discard retires the writer without changing the live controls. Page hiding, navigation and paused playback alone cannot recreate the discarded record.
 
 ## Records and ownership
 
@@ -209,6 +239,10 @@ Import [`openLibrary`](../src/persistence/index.ts) from `src/persistence`. Awai
 | `update(id, revision, scenario)`                        | Save the new sky and presentation. Keep the existing opening and validate it against the new epoch. Leave the workspace untouched.                                            |
 | `rename(id, revision, name)`                            | Change the title and advance the saved revision. Matching names are allowed.                                                                                                  |
 | `duplicate(id, revision, name)`                         | Copy the stored definition to a new ID without its workspace. `suggestCopyName` offers an unused display name.                                                                |
+| `listWorkspaces()`                                      | Return summaries in descending save time, including the unnamed slot. Keep separate problem entries for unavailable work.                                                     |
+| `resumeWork(summary)`                                   | Recheck the reviewed workspace and parent before issuing an editing session. Return the named record if there is one.                                                         |
+| `discardWork(summary)`                                  | Remove only the reviewed private workspace after confirmation.                                                                                                                |
+| `replaceWork(summary, snapshot)`                        | Replace only the reviewed work with a new workspace identity for the supplied snapshot.                                                                                       |
 | `readCheckpoint(owner)`                                 | Read a validated record without taking ownership. Use the scenario ID or `null` for the unnamed slot.                                                                         |
 | `acquireCheckpoint(owner, snapshot)`                    | Claim only an empty slot. An occupied slot returns a conflict.                                                                                                                |
 | `resumeCheckpoint(owner, revision)`                     | Review the expected revision and obtain a local session without rewriting the checkpoint.                                                                                     |
@@ -249,4 +283,4 @@ IndexedDB belongs to the browser profile and origin. Paths on the same origin ca
 
 Run `npm test -- src/persistence src/observer/scenarioLibrary.test.ts tools/release/storageCases.test.ts` for the contracts and evidence checks. Run `npm run check:storage` for [real IndexedDB tests](../e2e-storage/storage.spec.ts) in Chromium, Firefox and WebKit. Each case has its own disposable database on a loopback fixture. Two pages share one database for the race test. The fixture exercises real transaction aborts and blocked upgrades, and simulates denied access and exhausted quota without filling the device.
 
-The command requires all cases in all three engines, records the input fingerprint and saves reports under `release-evidence/`. It requires no WebGL context. See [9B.1 verification](milestone-9.md#9b1-verification) for results. Closing and reopening the connection across page reloads is covered. [9B.2 verification](milestone-9.md#9b2-verification) adds a full Chromium restart and checks the library through the actual interface. [9B.3a verification](milestone-9.md#9b3a-verification) exercises all four destinations using typed fixtures, two-tab ownership, late writes and non-destructive migration. [9B.3b verification](milestone-9.md#9b3b-verification) checks the [mounted application](../e2e/workspace-capture.spec.ts) alongside controlled worker and camera cases. [9B.3c verification](milestone-9.md#9b3c-verification) reloads the app with the snapshot retained by the test harness. [9B.3d verification](milestone-9.md#9b3d-verification) checks automatic writes in the ordinary application and records idle behavior and timing. Live workspace restart testing belongs to 9B.3f. Cross-engine file transfer remains in 9B.6.
+The command requires all cases in all three engines, records the input fingerprint and saves reports under `release-evidence/`. It requires no WebGL context. See [9B.1 verification](milestone-9.md#9b1-verification) for results. Closing and reopening the connection across page reloads is covered. [9B.2 verification](milestone-9.md#9b2-verification) adds a full Chromium restart and checks the library through the actual interface. [9B.3a verification](milestone-9.md#9b3a-verification) exercises all four destinations using typed fixtures, two-tab ownership, late writes and non-destructive migration. [9B.3b verification](milestone-9.md#9b3b-verification) checks the [mounted application](../e2e/workspace-capture.spec.ts) alongside controlled worker and camera cases. [9B.3c verification](milestone-9.md#9b3c-verification) reloads the app with the snapshot retained by the test harness. [9B.3d verification](milestone-9.md#9b3d-verification) checks automatic writes in the ordinary application and records idle behavior and timing. [9B.3e verification](milestone-9.md#9b3e-verification) exercises recovery, confirmed discard and competing edits. Live workspace restart testing belongs to 9B.3f. Cross-engine file transfer remains in 9B.6.

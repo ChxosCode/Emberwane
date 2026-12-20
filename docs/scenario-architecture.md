@@ -2,7 +2,7 @@
 
 [Milestone 9 tracker](milestone-9.md#progress) · [Scenario decisions](roadmap.md#what-a-scenario-keeps) · [Current architecture](architecture.md#ownership)
 
-**9A complete · December 19, 2026.** The observer can [capture](#observation-capture-in-9a3) and [open](#scenario-activation-in-9a4) a scenario in memory. See the [state inventory](scenario-state.md) for input ownership. [Replay verification](#deterministic-replay-in-9a5) covers both showers. The [9B.1 repository](scenario-storage.md) stores these values separately from private checkpoints. [9B.3a](scenario-storage.md#workspace-contracts-in-9b3a) adds version 2 private checkpoints. The portable definition remains at version 1. See [9B.3b capture](scenario-storage.md#live-workspace-capture-in-9b3b) and [9B.3c reconstruction](scenario-storage.md#workspace-reconstruction-in-9b3c) for the private workspace API. [9B.3d](scenario-storage.md#automatic-checkpointing-in-9b3d) connects that capture API to a separate automatic writer.
+**9A complete · December 19, 2026.** The observer can [capture](#observation-capture-in-9a3) and [open](#scenario-activation-in-9a4) a scenario in memory. See the [state inventory](scenario-state.md) for input ownership. [Replay verification](#deterministic-replay-in-9a5) covers both showers. The [9B.1 repository](scenario-storage.md) stores these values separately from private checkpoints. [9B.3a](scenario-storage.md#workspace-contracts-in-9b3a) adds version 2 private checkpoints. The portable definition remains at version 1. See [9B.3b capture](scenario-storage.md#live-workspace-capture-in-9b3b) and [9B.3c reconstruction](scenario-storage.md#workspace-reconstruction-in-9b3c) for the private workspace API. [9B.3d](scenario-storage.md#automatic-checkpointing-in-9b3d) connects that capture API to a separate automatic writer. [9B.3e](scenario-storage.md#resume-work-in-9b3e) adds the reviewed handoff and recovery interface.
 
 ## Scenario values in 9A.2
 
@@ -185,6 +185,12 @@ The [renderer](../src/renderer/renderer.ts) keeps the previous texture and decod
 [Workspace reconstruction](scenario-storage.md#workspace-reconstruction-in-9b3c) shares the activation lock, clock hold, landscape preparation and graphics checks. A workspace can have a different camera, sky time and active study from the portable opening. The [reconstruction adapter](../src/observer/workspaceRestore.ts) prepares numerical coverage for the active cursor when needed. The original opening remains available to Reset view and later scenario captures.
 
 The [Flight queue](../src/observer/useSolutions.ts) can run in a separate scope. Reuse a prepared result only for the matching entry, material, breakup, previous solution inputs and requested settings. The old visit keeps its library association until the new editor has mounted and the renderer accepts the frame. Cancellation or failure releases temporary resources and restores the previous session. Reconstructing a snapshot does not acquire a library session. In the ordinary app, the [writer](../src/observer/automaticCheckpoints.ts) can flush the departing visit before the activation lock is taken. The manual replay fixture isolates capture and reconstruction from storage.
+
+### Resuming reviewed work
+
+The [library](../src/observer/useScenarioLibrary.ts) presents summaries without claiming private work. [Resume](../src/observer/resumeWorkspace.ts) validates the selected snapshot. After the required calculations and downloads, a final read verifies the same checkpoint identity, revision and parent revision. A stale choice returns to review. The provisional handle is released on cancellation or failure.
+
+Only a successful restoration attaches the named record and the new editing session. This keeps the working sky’s original seed and opening separate from the saved definition, including after a temporary guide. If the two differ, updating the definition needs confirmation. A separate copy can preserve both.
 
 ## Deterministic replay in 9A.5
 
