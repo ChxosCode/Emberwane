@@ -60,6 +60,9 @@ test('aurora controls work with flights hidden and keep the current clock, camer
 test('Explore opens the same live editor and nested settings preserve keyboard navigation', async ({
   page,
 }) => {
+  // Keep the storm playing throughout the keyboard journey. Software WebGL
+  // under the full three-worker suite can take over 30 s for these inputs.
+  test.setTimeout(60_000)
   await page.goto('/')
   await button(page, 'Explore').click()
   await page
