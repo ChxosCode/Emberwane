@@ -49,6 +49,9 @@ export function sources(mode: string) {
 export async function runFixture(run: Run, fixture: Fixture) {
   const { report } = run
   const { mode, environment } = report
+  // Vite sets NODE_ENV when the caller has not selected a mode. Do not leak
+  // development settings into a later build in the same qualification run.
+  const nodeEnv = process.env.NODE_ENV
   let server: ViteDevServer | undefined
   let cacheDir: string | undefined
   console.log('Evidence:', run.dir)
@@ -117,5 +120,7 @@ export async function runFixture(run: Run, fixture: Fixture) {
       if (cacheDir) rmSync(cacheDir, { recursive: true, maxRetries: 3 })
       return pass('Fixture stopped and temporary cache retired')
     })
+    if (nodeEnv === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = nodeEnv
   }
 }

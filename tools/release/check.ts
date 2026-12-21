@@ -144,6 +144,7 @@ async function execute(mode: string) {
       if (
         await run.command('prior-build', ['npm', 'run', 'build'], {
           cwd: folder,
+          env: { NODE_ENV: 'production' },
           prerequisite: mode === 'persistence',
         })
       )

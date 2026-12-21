@@ -300,7 +300,12 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
   // Build before the restart and file journeys so standalone qualification cannot
   // silently use a stale dist. The build also runs the full notice audit.
   if (mode === 'durability' || transfer) {
-    if (!(await run.command('build', npm('build'), { env: { VITE_BASE_PATH: '/' } }))) return
+    if (
+      !(await run.command('build', npm('build'), {
+        env: { VITE_BASE_PATH: '/', NODE_ENV: 'production' },
+      }))
+    )
+      return
   } else if (
     !full &&
     !(await run.command('licenses', [
