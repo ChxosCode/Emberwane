@@ -101,6 +101,8 @@ While playing above 1×, numerical flights suspend. The clock, sky and entry mar
 
 ## Private workspace and temporary state
 
+**9C.2.** [Apply to sky](authored-meteors.md#apply-to-sky-in-9c2) promotes a reviewed definition into the working observation. A named save and a private checkpoint can contain different applied versions, and the active Flight can hold yet another private trial. Undo covers one authored operation in memory. A private reset restores the applied version.
+
 **9C.1.** A [separate Flight projection](authored-meteors.md#capture-and-reconstruction) reads only the verified whole trial and its active color recipe. Explicit custom optics can carry four fields from one chosen look. This produces an in-memory definition without writing to the sky or its workspace. The existing capture paths remain separate.
 
 **9B.5.** An [unavailable autosave review](scenario-storage.md#workflow-integration-and-recovery-in-9b5) is a short-lived decision in one library connection. It cannot authorize edits, survive a restart or travel in a scenario file. Retain the current and parked drafts separately when visiting an example. A deliberate discard retires affected writers, while live unsaved edits can still be preserved in a separate copy.

@@ -4,6 +4,12 @@
 
 **9B complete.** [Persistence qualification](#persistence-qualification-in-9b6) covers file exchange, private studies and application upgrades. [Workflow recovery](#workflow-integration-and-recovery-in-9b5) protects local edits and lets you review one unavailable autosave. [Portable files](#portable-scenario-files-in-9b4) transfer saved skies. [Resume work](#resume-work-in-9b3e) reopens a private workspace in this browser.
 
+## Authored events in 9C.2
+
+[Apply to sky](authored-meteors.md#apply-to-sky-in-9c2) changes the working observation and schedules a private checkpoint. An explicit save includes the applied definitions. The named opening remains independent. A later preview, private diagnostics and solver buffers never enter that saved definition.
+
+[Local compatibility](authored-meteors.md#local-compatibility) adds version 2 scenarios with an authored collection and version 3 checkpoints for those working skies. Generated skies keep the established version 1 definition and version 2 checkpoint. An earlier client cannot open a newer record. The store layout stays at version 1. Authored skies have a **Local only** label. The export blocker protects them from incomplete downloads.
+
 ## Saving and opening a sky
 
 Choose **Explore → Save current sky**. The clock and any automatic turn hold at the visible frame. The name form suggests a shower or night sky and landscape. Matching names are allowed. Review the opening UTC. If the meteor has passed, cancel and rewind before saving. A first save keeps the camera, field of view and speed and opens paused.
@@ -19,7 +25,7 @@ Choose **Explore → Save current sky**. The clock and any automatic turn hold a
 
 A guided example parks the original sky and its [local association](../src/observer/scenarioLinks.ts). Saving the example creates an independent record for the rest of the visit. Leaving restores the original association. Opening the saved copy later gives an ordinary observation with no visit history, featured replay prompt or onboarding. Starting a custom observation ends the visit and breaks the previous link.
 
-In Flight, Train and Recovery, **Save underlying sky** uses the same parked observation as **Back to observation**. A first save binds the new record without activating a different sky, closing the inspector or making a trial part of ordinary playback. Return to observation to open another scenario. The fictional demo lacks an astronomical UTC and supports library management only.
+In Flight, Train and Recovery, **Save underlying sky** uses the same parked observation as **Back to observation**. A first save binds the new record without activating a different sky or closing the inspector. Only an explicitly applied meteor joins ordinary playback. Return to observation to open another scenario. The fictional demo lacks an astronomical UTC and supports library management only.
 
 ### Protection and recovery
 
@@ -93,7 +99,7 @@ Store drafts as editor, semantic field key and raw text within the relevant obse
 
 ### Scientific compatibility
 
-Validate the working scenario using the existing portable reader. A [meteor reference](../src/persistence/workspaceReader.ts) stores shower ID and version, population, entry ID and crossing UTC. The [arrival lookup](../src/simulation/arrivals/index.ts) reconstructs one generator cell using the working seed and checks the exact crossing and mass cut. The immutable crossing and profile determine the original body. Keep the [trial baseline, requested experiment and previous successful inputs](../src/persistence/experiments.ts) distinct.
+Validate the working scenario using the versioned scenario reader. For an authored ID, require the matching event, entry time, source shower and population in the working definition. Use that source to derive the material and flight dependencies. A [meteor reference](../src/persistence/workspaceReader.ts) stores shower ID and version, population, entry ID and crossing UTC. For generated references the [arrival lookup](../src/simulation/arrivals/index.ts) reconstructs one generator cell using the working seed and checks the exact crossing and mass cut. The immutable crossing and profile determine the original body. Keep the [trial baseline, requested experiment and previous successful inputs](../src/persistence/experiments.ts) distinct.
 
 Each investigation checks its own dependencies. An Empirical observation can contain a Thermal study. Derive required model, material, breakup, composition, emission, appearance, illumination and terrain revisions from the actual configuration. Check Train and perception revisions for retained studies. Advance the private illumination revision when the flash or surface calculations change and the perception revision when observer response or target visibility changes. Do not update a stored revision merely to pass validation. An incompatible study stays protected while the compatible saved sky remains independently accessible.
 
@@ -340,7 +346,7 @@ A damaged or unsupported checkpoint is protected against ordinary replacement, c
 
 ### Versioning and durability
 
-Database version 1 creates the stores in the upgrade transaction. Later changes belong in the ordered upgrade path. Existing connections close on a version change. A newer database returns `incompatible` to an older client. Never delete the database as a recovery shortcut. The store layout and portable scenario both remain at version 1. The private checkpoint advances to version 2. Valid version 1 checkpoints decode as observation workspaces using the recorded position and a stable legacy identity. The returned version identifies the stored format. Reading or resuming leaves the original bytes alone. An authorized successful write upgrades just that record. Unknown versions remain protected.
+Database version 1 creates the stores in the upgrade transaction. Later changes belong in the ordered upgrade path. Existing connections close on a version change. A newer database returns `incompatible` to an older client. Never delete the database as a recovery shortcut. The store layout and portable scenario both remain at version 1. The private checkpoint advances to version 2 for ordinary skies and version 3 for [authored skies](#authored-events-in-9c2). Valid version 1 checkpoints decode as observation workspaces using the recorded position and a stable legacy identity. The returned version identifies the stored format. Reading or resuming leaves the original bytes alone. An authorized successful write upgrades just that record. Unknown versions remain protected.
 
 IndexedDB belongs to the browser profile and origin. Paths on the same origin can share storage. A different hostname, scheme or port requires explicit transfer. Clearing site data, ending private browsing or browser eviction can remove local records. See [MDN's storage and eviction guide](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria). An exported scenario can transfer the saved sky between compatible hosts. Private work requires a separate migration decision.
 

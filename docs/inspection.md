@@ -1,5 +1,7 @@
 # Inspect a meteor
 
+**Apply to sky** adds a completed experiment to the working observation. Check [the application and restoration walkthrough](authored-meteors.md#apply-to-sky-in-9c2) for the differences between a private preview, an applied meteor and the generated original. Authored skies can be saved and resumed locally.
+
 For a standalone walkthrough, open **Help → All guides** or read the [Flight visitor guide](guides/flight.md).
 
 To study the opening meteor, choose **Inspect** just after it crosses the sky. The same action stays beside **Watch again** in the **Geminids** panel, even after the timeline moves on. It opens the 110.734 mg Geminid at its Empirical emission peak of 08:01:27.462 UTC. **Back to observation** restores the observation you were using. A much fainter flight peaks 375 ms later and can become **Last meteor**.
@@ -140,7 +142,7 @@ Edits use the original crossing location, time and direction, a uniform body and
 
 During recalculation the previous trial disappears from the comparison. Only a successful result can supply experiment readings, replay, illumination, Train or Recovery. For an interrupted calculation, **Retry** resubmits the same inputs. If a numerical step or time limit is reached, adjust the settings. For a complex breakup, try fewer mass bins or release batches. **Edit breakup** opens those controls from Physical. The application preserves the requested values until you change or restore them. **Restore previous settings** recalculates the last successful combination of physical and breakup settings, or returns to Thermal if none succeeded. A zero-efficiency trial remains a physical trajectory with no optical peak. **Loop experiment** starts at the shared entry.
 
-**Reset breakup** in the Breakup panel restores the entry’s sky policy while preserving the edited physical inputs. **Reset entire experiment** restores the selected meteor’s original model, physics, breakup, emission, composition, both appearance slots, illumination and surface settings. It removes that meteor’s Train, Recovery and saved work. The clock stays at the inspected time, limited to the original flight interval. An unrelated saved meteor remains available. Neither changes the shower or the observer’s sighting history.
+On an authored meteor **Reset breakup** restores the applied breakup rule and **Reset entire experiment** returns to the applied version. To remove a replacement, choose **Restore original meteor** and confirm. On a generated meteor **Reset breakup** in the Breakup panel restores the entry’s sky policy while preserving the edited physical inputs. **Reset entire experiment** restores the selected meteor’s original model, physics, breakup, emission, composition, both appearance slots, illumination and surface settings. It removes that meteor’s Train, Recovery and saved work. The clock stays at the inspected time, limited to the original flight interval. An unrelated saved meteor remains available. Neither changes the shower or the observer’s sighting history.
 
 ### Restore last experiment
 
@@ -148,7 +150,7 @@ The shower and entry UTC identify the retained experiment. **Help → Current vi
 
 Leave an edited meteor by switching entries or exiting inspection. Choose **Restore last experiment** from the active shower panel or **Experiment → Physical** to reopen its flight paused at the saved time, limited to the available flight interval. The inspector restores physical and breakup inputs, composition and emission, both appearance slots including illumination and surface settings, and the saved train and recovery configurations. Reopen Train or Recovery to resume those studies.
 
-Restoring a pending or failed change tries the latest valid settings once. If it fails again, **Retry** repeats an interrupted trial and **Restore previous settings** recalculates the last successful trial and its breakup. For example, after a successful 316 mg trial and a failed 322 mg replacement, Retry uses 322 mg and Restore previous settings uses 316 mg. For a Thermal change, **Retry Thermal** and **Revert settings** act on the requested and previous Thermal options. Reset entire experiment returns to the original meteor.
+Restoring a pending or failed change tries the latest valid settings once. If it fails again, **Retry** repeats an interrupted trial and **Restore previous settings** recalculates the last successful trial and its breakup. For example, after a successful 316 mg trial and a failed 322 mg replacement, Retry uses 322 mg and Restore previous settings uses 316 mg. For a Thermal change, **Retry Thermal** and **Revert settings** act on the requested and previous Thermal options. Reset entire experiment returns to the current meteor’s baseline.
 
 Switching graphs or appearance slots, moving the camera and scrubbing the timeline do not replace saved work. A shutter edit remains recoverable through either restore route. Returning every substantive setting to its original value clears the edited state. Invalid text stays local to the current editor.
 

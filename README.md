@@ -4,7 +4,7 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-[Milestone 9 — Scenarios and Aurora](docs/milestone-9.md) is in progress on the feature branch. The [scenario library](docs/scenario-storage.md) saves skies in this browser. [Personal workspaces](docs/scenario-storage.md#resume-work-in-9b3e) keep unfinished studies separate. [9B.3f](docs/milestone-9.md#9b3f-verification) verified all four workspaces through Chromium restarts. [9B.4](docs/milestone-9.md#9b4-verification) adds local file exchange. [9B.5](docs/milestone-9.md#9b5-verification) protects work when storage or an autosave is unavailable. [9B.6](docs/milestone-9.md#9b6-verification) completes the library with verified transfers, restarts and upgrades. [9C.1](docs/authored-meteors.md) adds the internal authored meteor model. The **Apply to sky** action is planned for 9C.2. The [product roadmap](docs/roadmap.md) keeps Milestones 10–18 as proposals. The [feature backlog](docs/feature-backlog.md) distinguishes existing capabilities from future work. [Further shower catalog work](docs/milestone-8.md) remains deferred.
+[Milestone 9 — Scenarios and Aurora](docs/milestone-9.md) is in progress on the feature branch. The [scenario library](docs/scenario-storage.md) saves skies in this browser. [Personal workspaces](docs/scenario-storage.md#resume-work-in-9b3e) keep unfinished studies separate. [9B.3f](docs/milestone-9.md#9b3f-verification) verified all four workspaces through Chromium restarts. [9B.4](docs/milestone-9.md#9b4-verification) adds local file exchange. [9B.5](docs/milestone-9.md#9b5-verification) protects work when storage or an autosave is unavailable. [9B.6](docs/milestone-9.md#9b6-verification) completes the library with verified transfers, restarts and upgrades. [9C.1](docs/authored-meteors.md) adds the internal authored meteor model. [9C.2](docs/authored-meteors.md#apply-to-sky-in-9c2) lets you apply experiments to the observation, replay them and save the resulting sky locally. The [product roadmap](docs/roadmap.md) keeps Milestones 10–18 as proposals. The [feature backlog](docs/feature-backlog.md) distinguishes existing capabilities from future work. [Further shower catalog work](docs/milestone-8.md) remains deferred.
 
 Emberwane opens on a **simulated Geminid shower** at 1× over Chicago on December 14, 2026. Keep looking near the center for about seven seconds. The observer starts on **Open Prairie** with illustrative dark rural conditions, independent of actual Chicago sky brightness. Press **H** for an unobstructed view. Press **M** to configure the observation.
 
@@ -20,6 +20,14 @@ Choose **Explore → Moonlit Geminids** to see a meteor pass beneath a nearly fu
 
 Press **N** or open the date panel and choose **Find in sky**. Try `Castor`, `α Gem`, `66 Gem`, `HIP 36850` or `Gemini`. **Sky guides → Show shower guide → Frame shower guide** shows the Geminid radiant relative to Castor and Pollux. For a flight comparison choose **Explore → Inspect a Geminid → Overview → Show radiant relationship**. See [navigation and meteor geometry](docs/sky-navigation.md) and the [catalog sources](docs/sky-catalog.md).
 
+## Apply a meteor to your sky
+
+Choose **Explore → Inspect a Geminid → Experiment → Physical**. On a phone open **Tools** first. Set Mass to 316 mg. Once the trial is ready, scroll to **Apply to sky**. Replace the original or keep it and add a second meteor. Confirm and choose **Watch in sky**.
+
+**Explore → Authored meteors** lists your creations, including dark or hidden events. Inspect one to try more edits. **Update meteor** changes the working sky. Reset returns to the applied version. **Restore original meteor** removes a replacement. **Remove meteor** deletes an independent addition. One-step undo is available in this visit.
+
+Play at 1× or slower to see authored flights. The current timelines and searches cover the remaining generated meteors. [Authored meteor details and limits](docs/authored-meteors.md#preparing-and-presenting-the-working-sky) explain the playback, private editing and reporting rules.
+
 ## Save a sky
 
 1. Choose the view and time your sky should open on. To catch a meteor you just saw, rewind a few seconds first.
@@ -28,7 +36,7 @@ Press **N** or open the date panel and choose **Find in sky**. Try `Castor`, `α
 
 **Save changes** updates the committed sky and keeps the original opening. **Save a copy** makes your current variation active under a new name. Check **Use current time and view** to start the copy at a different moment. The row menu can rename, duplicate the saved version or delete it. Deleting the current scenario leaves the sky on screen.
 
-During Flight, Train or Recovery, choose **Save underlying sky** in the toolbar or **More**. This saves the observation you would return to. The trial and study stay separate from the saved sky. A saved example opens later as an ordinary observation. The elapsed-time fictional demo requires switching to an astronomical observation before saving or opening.
+During Flight, Train or Recovery, choose **Save underlying sky** in the toolbar or **More**. This saves the observation you would return to. Applied meteors are included. Unapplied trials and studies stay private. A saved example opens later as an ordinary observation. The elapsed-time fictional demo requires switching to an astronomical observation before saving or opening.
 
 **Resume your work.** Before closing the browser, wait for **Autosaved**. An edit that is still pending can be lost. Restarting Emberwane opens a fresh sky. Choose **Explore → Resume work** for recent work or **Explore → My scenarios → Resume** beside an autosave. An observation, Flight, Train or Recovery study opens paused. Look under **Unnamed sky** if you never saved a named scenario. Reopen Observation settings to finish a staged form.
 
@@ -43,6 +51,8 @@ Keep the tab open. **Retry autosave** or **Retry storage** can help after a temp
 In **Explore → My scenarios**, choose **Review work** beside an unavailable autosave. **Keep work** leaves it intact. A compatible saved sky can still be opened or exported. An export excludes private work. Only if you no longer need that autosave, choose **Discard unavailable autosave** and then **Discard autosave**. This permanently frees just its slot. An open investigation stays in the tab. The next edit can begin autosaving again. See [recovery and safeguards](docs/scenario-storage.md#workflow-integration-and-recovery-in-9b5).
 
 ## Share a saved sky
+
+**Skies with authored meteors stay local.** Save them in this browser. Export is unavailable for these skies until authored file exchange is supported.
 
 In **Explore → My scenarios**, open **More actions** beside a saved sky and choose **Export saved sky**. Check the public title and **Included location** before selecting **Download file**. A `.emberwane.json` file contains the saved sky and its opening, including the exact latitude, longitude and elevation. Changing the public title leaves the local name alone. Anyone with the file can read those coordinates. Private studies, drafts, autosaves and unsaved changes stay in your browser.
 
@@ -335,7 +345,7 @@ See the [inspection guide](docs/inspection.md), [trajectory sampling and perform
 - **Watching best path** estimates detection if you watch the most detectable part of the path. **Reference field** uses a simulated observer looking in a fixed direction. Its probability goes with the simulated result. The camera controls your view. The simulation seed selects the meteors and the observer seed selects the detection draws.
 - **Overview → Observation** shows both probabilities for the whole flight, even with a fragment selected. The compact readout pairs the reference field probability with its result. For example, choose **Explore → Inspect a Perseid**, jump to the Thermal emission peak and change **Observing conditions → Field azimuth** from south to north. The field chance falls from 100% to 1.81% and the result changes to Missed. Watching the best path still gives 100%.
 - **Emission peak** jumps to maximum emitted optical power. **Received peak** finds maximum brightness reaching the site after distance and atmospheric loss. **Best contrast** considers the sky behind the meteor. Lower magnitude is brighter. On the Classical Perseid these instants are 08:18:22.357, 08:18:22.364 and 08:18:22.363 UTC respectively.
-- **Compare** uses the selected measurement at the cursor. When graphing illumination, a surface or elements, the comparison cards show **Emitted power at cursor**. The sky continues to use its own model and settings. An edited trial leaves the original sky and sighting statistics unchanged.
+- **Compare** uses the selected measurement at the cursor. When graphing illumination, a surface or elements, the comparison cards show **Emitted power at cursor**. The sky continues to use its own model and settings. A private trial leaves the observation unchanged until you choose **Apply to sky**.
 - **Train** charts relative light at the source. Data shows the portion received at your site. **Recovery** is an illustrative study with a separate fixed gaze for each simulated observer. Its hypothetical meteor comparison uses a fully adapted baseline, even when the selected observer begins with a sensitivity loss. Use **Help → Current view** for a snapshot of the applied settings.
 
 ### Compare the same meteor under different skies
