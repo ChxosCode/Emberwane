@@ -390,8 +390,14 @@ test('concurrent opening edits preserve the winning tab and allow an independent
       .poll(async () => (await rows(page)).skies[0]?.scenario.opening.view.azimuth)
       .toBe(17)
     await click(other, 'Save changes')
-    await expect(other.getByRole('alert')).toContainText(/changed|newer|updated/)
-    await click(other, 'Save a copy')
+    // The independently owned checkpoint may also announce its own conflict.
+    const conflict = other
+      .getByRole('dialog')
+      .filter({ has: other.getByRole('button', { name: 'Close library' }) })
+    await expect(conflict.getByRole('alert').filter({ hasText: /newer version/ })).toHaveText(
+      'A newer version is already saved in this browser.',
+    )
+    await conflict.getByRole('button', { name: 'Save a copy', exact: true }).click()
     await nameSky(other, 'Second opening')
     const list = await rows(other)
     expect(list.skies.find((s) => s.name === 'Original sky')?.scenario.opening.view.azimuth).toBe(
@@ -484,7 +490,15 @@ test('two coincident entries remain accessible and report numerical suspension a
     .last()
     .getByRole('button', { name: 'Inspect', exact: true })
     .click()
-  await expect(button(page, 'Back to observation')).toBeVisible({ timeout: 15000 })
+  // The preparation dialog also offers Back while the flight is loading.
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+  const flight = page.getByRole('region', { name: 'Flight inspection', exact: true })
+  await expect(
+    flight.getByRole('button', { name: 'Back to observation', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Through the veil · Authored Geminid 2 of 2', { exact: true }),
+  ).toBeVisible()
 })
 
 test('the keyboard can cover a portrait preview without hiding the opening field or its error', async ({
