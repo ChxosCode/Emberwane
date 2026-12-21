@@ -34,7 +34,13 @@ export async function open(p: Page, file: ScenarioFile) {
 }
 export const crop = async (p: Page, clip = center) => {
   await settled(p)
-  return p.screenshot({ clip, style: '.hud {visibility:hidden !important}', scale: 'css' })
+  // The short file-open confirmation sits outside the HUD. Its shadow
+  // reaches the top of the terrain crop. Leave alerts and interruptions visible.
+  return p.screenshot({
+    clip,
+    style: '.hud, .sky-status:has([role=status]) {visibility:hidden !important}',
+    scale: 'css',
+  })
 }
 
 export async function setFlashes(p: Page, enabled: boolean) {
