@@ -4,23 +4,36 @@ import { expect, test, type Page } from '../tools/release/browser'
 import { sha256 } from '../tools/release/artifact'
 import { engines } from '../tools/release/deviceCandidate'
 import { readings } from '../tools/release/replayCases'
-import { transferCases, type Transfer, type TransferSample } from '../tools/release/transferCases'
+import {
+  transferCases,
+  transferStages,
+  type Transfer,
+  type TransferSample,
+} from '../tools/release/transferCases'
 import { nameSky, rows } from '../e2e/fixtures/workspaceRows'
 import manifest from '../docs/gold/pre-gold/manifest.json' with { type: 'json' }
 
 const engine = engines.find((e) => e === process.env.EMBER_ENGINE)
-if (!engine) throw Error('Select a transfer engine')
+const stage = transferStages.find((s) => s === process.env.EMBER_TRANSFER_STAGE)
+if (!engine || !stage) throw Error('Select a transfer engine and stage')
 const directory = process.env.EMBER_TRANSFER_FILES!
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const field = (p: Page, name: string) => p.getByLabel(name, { exact: true })
 const empty = { skies: [], named: [], unnamed: [] }
 const localName = 'Private rehearsal'
+const privateSeed = 68432109
+const invalidDraft = '4610735928'
 async function click(p: Page, ...labels: string[]) {
   for (const label of labels) await button(p, label).click()
 }
 async function activity(p: Page, c: Transfer) {
   const toggle = button(p, c.name + ' activity')
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+}
+async function conditions(p: Page) {
+  const map = p.getByRole('button', { name: /^Sky map .*2026$/ })
+  if ((await map.getAttribute('aria-expanded')) === 'false') await map.click()
+  await click(p, 'Sky conditions')
 }
 
 async function opening(p: Page, c: Transfer) {
@@ -83,9 +96,7 @@ async function peak(p: Page, c: Transfer) {
 async function create(p: Page, c: Transfer, path: string) {
   await click(p, 'Explore', 'Watch ' + c.name, 'Pause', 'Rewind 10 seconds')
   if (c.landscapeId === 'mountain-valley') {
-    const map = p.getByRole('button', { name: /^Sky map .*2026$/ })
-    if ((await map.getAttribute('aria-expanded')) === 'false') await map.click()
-    await click(p, 'Sky conditions')
+    await conditions(p)
     const terrain = p.getByRole('combobox', { name: 'Landscape', exact: true })
     await terrain.selectOption(c.landscapeId)
     await expect(terrain).toHaveAttribute('aria-busy', 'false')
@@ -103,6 +114,7 @@ async function create(p: Page, c: Transfer, path: string) {
   expect(saved.scenario.sky).toMatchObject({
     site: manifest.guidedObservations.site,
     seed: manifest.guidedObservations.seed,
+    conditions: { observerSeed: 1 },
     landscapeId: c.landscapeId,
     shower: { id: c.shower },
     model: c.model,
@@ -122,27 +134,62 @@ async function create(p: Page, c: Transfer, path: string) {
   await mass.fill('316')
   await mass.press('Enter')
   await expect(button(p, 'Loop experiment')).toBeEnabled()
-  await click(p, 'Close panel', 'View example sky')
+  await click(p, 'Close panel')
+  const study = c.producer === 'chromium' && c.shower === 'GEM' && c.model === 'thermal'
+  if (study) {
+    await click(
+      p,
+      'After flight',
+      'Study recovery',
+      'Observer B',
+      'Stars',
+      'Custom at gaze',
+      'Back to flight',
+    )
+  }
+  await click(p, 'View example sky')
+
+  // A working sky with a different applied seed and an unfinished draft must
+  // never become the source of the file, even when it is the visible sky.
+  await conditions(p)
+  const observer = field(p, 'Observer seed')
+  await observer.fill(String(privateSeed))
+  await observer.press('Enter')
+  await observer.fill(invalidDraft)
+  await observer.press('Enter')
+  await expect(observer).toHaveAttribute('aria-invalid', 'true')
   await expect
-    .poll(async () => (await rows(p)).named[0]?.snapshot.previous?.flight.trial?.massMg)
-    .toBe(316)
+    .poll(async () => (await rows(p)).named[0]?.snapshot)
+    .toMatchObject({
+      previous: {
+        flight: { trial: { massMg: 316 } },
+        ...(study ? { recovery: { slot: 'B', target: { hip: null } } } : {}),
+      },
+      scenario: { sky: { conditions: { observerSeed: privateSeed } } },
+      observation: {
+        drafts: [{ editor: 'conditions', field: 'observerSeed', text: invalidDraft }],
+      },
+    })
   const before = await rows(p)
   await click(p, 'Explore', 'My scenarios', 'More actions for ' + localName, 'Export saved sky')
+  await expect(p.getByRole('dialog')).toContainText('Your current changes are excluded')
   const title = p.getByRole('textbox', { name: 'Scenario title', exact: true })
+  await expect(title).toHaveValue(localName)
   await title.fill(c.title)
   const pending = p.waitForEvent('download')
   await click(p, 'Download file')
   const file = await pending
   expect(file.suggestedFilename()).toBe(c.file)
   await file.saveAs(path)
-  // Match the entire envelope. Additional keys, local identity, changed title,
-  // private checkpoint fields or a live cursor would all fail this assertion.
-  expect(JSON.parse(readFileSync(path, 'utf8'))).toStrictEqual({
+  // Compare the raw bytes, since JSON.parse alone could hide a second copy
+  // of a field. Expected data comes from the initial save before any trial.
+  const expected = {
     type: 'emberwane-scenario',
     fileVersion: 1,
     title: c.title,
     scenario: saved.scenario,
-  })
+  }
+  expect(readFileSync(path)).toEqual(Buffer.from(JSON.stringify(expected, null, 2) + '\n'))
   expect(await rows(p)).toEqual(before)
   return { ...sample, ...initial }
 }
@@ -185,13 +232,31 @@ async function receive(p: Page, c: Transfer, path: string) {
   return { ...sample, ...initial }
 }
 
-for (const c of transferCases(engine)) {
+for (const c of transferCases(engine, stage)) {
   test(c.test, async ({ page: p }, info) => {
+    // The common browser fixture checks origins. An upload to this origin
+    // could otherwise look like an ordinary local application request.
+    const unexpected: string[] = []
+    p.context().on('request', (request) => {
+      const url = new URL(request.url())
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return
+      const headers = JSON.stringify(request.headers())
+      if (
+        request.method() !== 'GET' ||
+        request.postDataBuffer() ||
+        url.search ||
+        [localName, String(privateSeed), invalidDraft].some(
+          (s) => headers.includes(s) || url.href.includes(s),
+        )
+      )
+        unexpected.push(request.resourceType())
+    })
     await p.goto('/')
     await click(p, 'Pause', 'Rewind 10 seconds')
     expect(await rows(p)).toEqual(empty)
     const path = join(directory, c.file)
     const result = c.action === 'export' ? await create(p, c, path) : await receive(p, c, path)
+    expect(unexpected, 'Only static files may be requested').toEqual([])
     const bytes = readFileSync(path)
     const evidence: TransferSample = {
       ...result,

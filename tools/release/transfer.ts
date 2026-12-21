@@ -8,10 +8,15 @@ import { checkEngines } from './browserEngine.ts'
 import { engines, type Engine } from './deviceCandidate.ts'
 import { sources } from './fixture.ts'
 import { pass, save, type Run } from './record.ts'
-import { readings, replayMatrix } from './replayCases.ts'
+import { readings } from './replayCases.ts'
 import { browserResult } from './selection.ts'
 import { serve } from './server.ts'
-import { transferCases, type TransferSample } from './transferCases.ts'
+import {
+  transferCases,
+  transferStages,
+  type TransferSample,
+  type TransferStage,
+} from './transferCases.ts'
 
 export { sources }
 
@@ -20,16 +25,17 @@ type Samples = Map<string, TransferSample>
 export function inspectTransfer(
   report: JSONReport,
   engine: Engine,
+  stage: TransferStage,
   files: string,
   samples: Samples,
 ) {
   assert.equal(report.config.rootDir, resolve('e2e-transfer'), 'Unexpected transfer test directory')
-  const outcome = browserResult(report, ['transfer.spec.ts'], engine)
+  const outcome = browserResult(report, ['transfer.spec.ts'], stage + '-' + engine)
   if (outcome.status !== 'pass') return outcome
   const tests = report.suites.flatMap((suite) =>
     suite.specs.flatMap((spec) => spec.tests.map((test) => ({ title: spec.title, test }))),
   )
-  const cases = transferCases(engine)
+  const cases = transferCases(engine, stage)
   assert.deepEqual(
     tests.map((t) => t.title).sort(),
     cases.map((c) => c.test).sort(),
@@ -70,14 +76,15 @@ export function exchange(dir: string, samples: Samples) {
   const rows = [
     '# Scenario transfer',
     '',
-    'Chromium exported each saved sky while keeping its private trial local. Each recipient opened the downloaded file in an empty browser context, saved a variation and reopened the original. See [measurements](measurements.json) and [execution summary](summary.md).',
+    'Each browser exported a reviewed saved sky while keeping its personal trial, observer seed and invalid draft local. Each recipient started with an empty library, saved a variation and reopened the original. See [measurements](measurements.json) and [execution summary](summary.md).',
     '',
-    '| File | Bytes | Peak UTC | Received magnitude | Matching recipients |',
-    '| --- | ---: | --- | --- | --- |',
+    '| File | Exporter | Bytes | Peak UTC | Received magnitude | Matching recipients |',
+    '| --- | --- | ---: | --- | --- | --- |',
   ]
   let count = 0
-  for (const c of transferCases('chromium').filter((c) => c.action === 'export')) {
-    const source = samples.get('chromium ' + c.test)
+  const exports = engines.flatMap((engine) => transferCases(engine, 'export'))
+  for (const c of exports) {
+    const source = samples.get(c.producer + ' ' + c.test)
     assert(source, 'Missing download for ' + c.title)
     assert.equal(
       source.sha256,
@@ -85,7 +92,7 @@ export function exchange(dir: string, samples: Samples) {
       'Changed file ' + c.file,
     )
     const recipients = engines.filter((engine) =>
-      transferCases(engine).some((t) => t.action === 'open' && t.title === c.title),
+      transferCases(engine, 'open').some((t) => t.file === c.file),
     )
     for (const engine of recipients) {
       assert.deepEqual(
@@ -102,6 +109,7 @@ export function exchange(dir: string, samples: Samples) {
         c.file +
         ') | ' +
         [
+          c.producer,
           source.bytes,
           source.peakUtc,
           source.readings['Received magnitude'],
@@ -113,7 +121,7 @@ export function exchange(dir: string, samples: Samples) {
   save(dir, 'measurements.json', JSON.stringify(Object.fromEntries(samples), null, 2) + '\n')
   save(dir, 'transfer.md', rows.join('\n') + '\n')
   return pass(
-    replayMatrix.length +
+    exports.length +
       ' exports · ' +
       count +
       ' matching imports with the same file bytes, opening, meteor and scientific readings',
@@ -128,12 +136,24 @@ export async function verifyTransfer(run: Run, dist: string) {
   try {
     const address = server.address()
     assert(address && typeof address !== 'string', 'Expected an isolated local server')
-    await checkEngines(run, {
-      config: 'playwright.transfer.config.ts',
-      env: { EMBER_TRANSFER_PORT: String(address.port), EMBER_TRANSFER_FILES: files },
-      inspect: (report, engine) => inspectTransfer(report, engine, files, samples),
-    })
-    await run.check('exchange', () => exchange(run.dir, samples))
+    // Collect all writers first. A missing browser means incomplete coverage,
+    // never a subsequent reader failure caused by a nonexistent file.
+    const start = run.report.steps.length
+    const complete = () => run.report.steps.slice(start).every((step) => step.status === 'pass')
+    for (const stage of transferStages) {
+      await checkEngines(run, {
+        stage,
+        config: 'playwright.transfer.config.ts',
+        env: {
+          EMBER_TRANSFER_PORT: String(address.port),
+          EMBER_TRANSFER_FILES: files,
+          EMBER_TRANSFER_STAGE: stage,
+        },
+        inspect: (report, engine) => inspectTransfer(report, engine, stage, files, samples),
+      })
+      if (!complete()) break
+    }
+    if (complete()) await run.check('exchange', () => exchange(run.dir, samples))
   } finally {
     server.close()
   }

@@ -157,14 +157,14 @@ export function durabilityEvidence(report: JSONReport) {
   })
 }
 
-export function reportDurability(dir: string) {
+export function reportDurability(dir: string, measurements = 'measurements.json') {
   const results = durabilityEvidence(JSON.parse(readFileSync(join(dir, 'durability.json'), 'utf8')))
   const count = results.reduce((n, r) => n + r.launches.length - 1, 0)
   const sizes = results.find((r) => r.title === 'Library growth')!.evidence
     .measurements as Measurement[]
   const idle = results.find((r) => r.title === 'Idle playback')!.evidence
   const detail = results.length + ' packaged journeys · ' + count + ' Chromium restarts'
-  save(dir, 'measurements.json', JSON.stringify(results, null, 2) + '\n')
+  save(dir, measurements, JSON.stringify(results, null, 2) + '\n')
   save(
     dir,
     'durability.md',
@@ -210,7 +210,9 @@ export function reportDurability(dir: string) {
         idle.pauseWrites +
         ' on pause.',
       '',
-      '[Scientific readings and recovery measurements](measurements.json) · [Browser results](durability.json) · [Build and environment](manifest.json)',
+      '[Scientific readings and recovery measurements](' +
+        measurements +
+        ') · [Browser results](durability.json) · [Build and environment](manifest.json)',
       '',
       'Applies to completed writes in this Chromium profile. Mobile layouts use emulated viewports. Forced shutdown, storage eviction and physical devices are outside this check.',
       '',

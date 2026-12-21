@@ -8,6 +8,7 @@ import { pass, type Outcome, type Run } from './record.ts'
 
 interface EngineOptions {
   config: string
+  stage?: string
   env: NodeJS.ProcessEnv
   graphics?: boolean
   inspect: (report: JSONReport, engine: Engine) => Outcome
@@ -39,9 +40,10 @@ async function checkEngine(
   env: NodeJS.ProcessEnv,
   options: EngineOptions,
 ) {
+  const id = options.stage ? options.stage + '-' + engine : engine
   const type = { chromium, firefox, webkit }[engine]
   const graphics = options.graphics ?? true
-  const ready = await run.check(engine + (graphics ? '-graphics' : '-browser'), async () => {
+  const ready = await run.check(id + (graphics ? '-graphics' : '-browser'), async () => {
     if (!existsSync(type.executablePath()) && engine !== 'chromium')
       return { status: 'incomplete', detail: 'Install the pinned ' + engine + ' browser' }
     try {
@@ -85,16 +87,16 @@ async function checkEngine(
     }
   })
   if (!ready) return
-  const file = join(run.dir, engine + '.json')
+  const file = join(run.dir, id + '.json')
   await run.command(
-    engine,
+    id,
     [
       resolve('node_modules/.bin/playwright'),
       'test',
       '--config',
       options.config,
       '--reporter=list,json',
-      '--output=' + join(run.dir, engine, 'results'),
+      '--output=' + join(run.dir, id, 'results'),
     ],
     {
       env: {
@@ -103,7 +105,7 @@ async function checkEngine(
         EMBER_ENGINE: engine,
         PLAYWRIGHT_JSON_OUTPUT_FILE: file,
         PLAYWRIGHT_JSON_ONLY_FAILURES: undefined,
-        PLAYWRIGHT_LAST_RUN_OUTPUT_FILE: join(run.dir, engine, 'last-run.json'),
+        PLAYWRIGHT_LAST_RUN_OUTPUT_FILE: join(run.dir, id, 'last-run.json'),
       },
       inspect(_text, exit) {
         if (!existsSync(file)) return { status: 'incomplete', detail: 'Missing browser report' }

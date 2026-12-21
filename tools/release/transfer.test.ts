@@ -6,7 +6,12 @@ import { afterEach, expect, it } from 'vitest'
 import { sha256 } from './artifact.ts'
 import { engines, type Engine } from './deviceCandidate.ts'
 import { readings } from './replayCases.ts'
-import { transferCases, type TransferSample } from './transferCases.ts'
+import {
+  transferCases,
+  transferStages,
+  type TransferSample,
+  type TransferStage,
+} from './transferCases.ts'
 import { exchange, inspectTransfer } from './transfer.ts'
 import { createRun, pass } from './record.ts'
 
@@ -17,8 +22,8 @@ function setup() {
   const files = join(dir, 'files')
   mkdirSync(files)
   const samples = new Map<string, TransferSample>()
-  function report(engine: Engine) {
-    const specs = transferCases(engine).map((c) => {
+  function report(engine: Engine, stage: TransferStage) {
+    const specs = transferCases(engine, stage).map((c) => {
       const bytes = Buffer.from(c.title)
       if (c.action === 'export') writeFileSync(join(files, c.file), bytes)
       const sample: TransferSample = {
@@ -65,30 +70,60 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-it('matches six producer files to twelve independent recipients and rejects a different scientific result', () => {
+it('uses eight unique downloads to cover both showers, all models and all directed engine pairs', () => {
+  const files = engines.flatMap((engine) => transferCases(engine, 'export').map((c) => c.file))
+  expect(new Set(files).size).toBe(8)
+  for (const engine of engines) {
+    const cases = transferCases(engine, 'open')
+    expect(cases.filter((c) => c.producer === 'chromium').map((c) => c.title)).toEqual([
+      'GEM empirical',
+      'GEM classical',
+      'GEM thermal',
+      'PER empirical',
+      'PER classical',
+      'PER thermal',
+    ])
+    for (const sender of engines) {
+      if (sender === engine) continue
+      expect(cases.some((c) => c.producer === sender)).toBe(true)
+    }
+    for (const c of cases) expect(files).toContain(c.file)
+  }
+})
+
+it('matches each download to its recipients and rejects a different scientific result', () => {
   const { dir, files, samples, report } = setup()
-  for (const engine of engines)
-    expect(inspectTransfer(report(engine), engine, files, samples).status).toBe('pass')
-  expect(exchange(dir, samples).detail).toContain('6 exports · 12 matching imports')
-  samples.get('webkit open PER empirical')!.readings.Height = 'different'
+  for (const stage of transferStages)
+    for (const engine of engines)
+      expect(inspectTransfer(report(engine, stage), engine, stage, files, samples).status).toBe(
+        'pass',
+      )
+  expect(exchange(dir, samples).detail).toContain('8 exports · 22 matching imports')
+  samples.get('webkit open GEM empirical firefox')!.readings.Height = 'different'
   expect(() => exchange(dir, samples)).toThrow(/Unmatched transfer/)
-  samples.delete('webkit open PER empirical')
+  samples.delete('webkit open GEM empirical firefox')
   expect(() => exchange(dir, samples)).toThrow(/Unmatched transfer/)
 })
 
 it('rejects substituted bytes, missing readings and a duplicated case', () => {
   const { files, samples, report } = setup()
-  const value = report('chromium')
+  const value = report('chromium', 'export')
   const specs = value.suites[0]!.specs
   const sample = specs[0]!.tests[0]!.annotations[1]!
   const content = JSON.parse(sample.description!)
   delete content.readings.Height
   sample.description = JSON.stringify(content)
-  expect(() => inspectTransfer(value, 'chromium', files, samples)).toThrow(/Missing Height/)
+  expect(() => inspectTransfer(value, 'chromium', 'export', files, samples)).toThrow(
+    /Missing Height/,
+  )
   writeFileSync(join(files, 'GEM-empirical.emberwane.json'), 'gem empirical')
-  expect(() => inspectTransfer(value, 'chromium', files, samples)).toThrow(/Changed download/)
+  expect(() => inspectTransfer(value, 'chromium', 'export', files, samples)).toThrow(
+    /Changed download/,
+  )
   specs[1] = specs[0]!
-  expect(() => inspectTransfer(value, 'chromium', files, samples)).toThrow(/each transfer case/)
+  expect(() => inspectTransfer(value, 'chromium', 'export', files, samples)).toThrow(
+    /each transfer case/,
+  )
 })
 
 it('requires complete transfer, source and packaged integrity stages', async () => {

@@ -8,33 +8,41 @@ export { expect, type Page }
 
 const desktop = { width: 1280, height: 800 }
 interface Profile {
-  launch(viewport?: typeof desktop): Promise<Page>
+  launch(viewport?: typeof desktop, origin?: string): Promise<Page>
+  close(): Promise<void>
   tab(): Promise<Page>
 }
 
-// A new process gets the same browser profile and origin. No export, record
-// injection or in-memory observer instance bridges the restart.
+// A new process reuses this test's isolated profile. Only the origin-isolation
+// journey intentionally changes the default origin between launches.
 export const test = base.extend<{ profile: Profile }>({
-  profile: async ({ playwright, baseURL }, use, info) => {
+  profile: async ({ playwright, browserName, baseURL }, use, info) => {
     if (!baseURL) throw Error('Missing packaged app origin')
     const path = await mkdtemp(join(tmpdir(), 'emberwane-workspace-'))
     const diagnostics = browserDiagnostics(info, baseURL)
     const launches: (typeof desktop)[] = []
     let context: BrowserContext | undefined
+    let origin = baseURL
+    async function close() {
+      await context?.close()
+      context = undefined
+    }
     async function prepare(page: Page) {
       page.setDefaultTimeout(15_000)
-      await diagnostics.observe(page)
+      await diagnostics.observe(page, origin)
       return page
     }
     try {
       await use({
-        async launch(viewport = desktop) {
-          await context?.close()
-          context = await playwright.chromium.launchPersistentContext(path, {
-            baseURL,
+        close,
+        async launch(viewport = desktop, target = baseURL) {
+          await close()
+          origin = target
+          context = await playwright[browserName].launchPersistentContext(path, {
+            baseURL: origin,
             viewport,
             reducedMotion: 'reduce',
-            args: ['--enable-unsafe-swiftshader'],
+            args: browserName === 'chromium' ? ['--enable-unsafe-swiftshader'] : [],
           })
           launches.push(viewport)
           return prepare(context.pages()[0] ?? (await context.newPage()))
@@ -54,7 +62,7 @@ export const test = base.extend<{ profile: Profile }>({
         }
       } finally {
         try {
-          await context?.close()
+          await close()
         } finally {
           await rm(path, { recursive: true, force: true, maxRetries: 3 })
         }

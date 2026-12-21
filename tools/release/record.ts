@@ -46,7 +46,7 @@ export function conclusion(steps: Outcome[], finished: boolean) {
     !steps.some((s) => s.status === 'pass') ||
     steps.some((s) => s.status === 'incomplete')
   const blocked = steps.some((s) => s.status === 'fail' && s.owner === 'Gold B')
-  const engineering = failed
+  const engineering: Status = failed
     ? 'fail'
     : incomplete
       ? 'incomplete'
@@ -149,10 +149,17 @@ export function createRun(base: string, mode: string) {
       ),
       '',
       ...report.warnings.map((w) => '- ' + w),
-      ...(mode === 'transfer' &&
+      ...((mode === 'transfer' || mode === 'persistence') &&
       report.steps.some((step) => step.id === 'exchange' && step.status === 'pass')
         ? [
             '[Shared skies and replay comparisons](transfer.md) · [Measurements](measurements.json)',
+            '',
+          ]
+        : []),
+      ...(mode === 'persistence' &&
+      report.steps.some((s) => s.id === 'journeys' && s.status === 'pass')
+        ? [
+            '[Persistence, upgrades and transfer](persistence.md) · [Journey evidence](journeys.json)',
             '',
           ]
         : []),
@@ -360,41 +367,50 @@ export function createRun(base: string, mode: string) {
     'final-integrity',
     'cleanup',
   ]
+  const graphicsStages = (stage: string) =>
+    ['chromium', 'firefox', 'webkit'].flatMap((name) => [
+      stage + '-' + name + '-graphics',
+      stage + '-' + name,
+    ])
+  const packaged = [
+    'environment',
+    'inputs',
+    'browser',
+    'build',
+    'distribution',
+    'delivery',
+    'download-links',
+  ]
+  const transfer = [
+    ...packaged,
+    ...graphicsStages('export'),
+    ...graphicsStages('open'),
+    'exchange',
+    'source-integrity',
+  ]
   const stages: Record<string, string[]> = {
     release: required,
     pages: pagesRequired,
-    transfer: [
-      'environment',
-      'inputs',
-      'browser',
-      'build',
-      'distribution',
-      'delivery',
-      'download-links',
-      'chromium-graphics',
-      'chromium',
-      'firefox-graphics',
-      'firefox',
-      'webkit-graphics',
-      'webkit',
-      'exchange',
-      'source-integrity',
-      'final-integrity',
-      'cleanup',
-    ],
-    durability: [
-      'environment',
-      'inputs',
-      'browser',
-      'build',
-      'distribution',
-      'delivery',
-      'download-links',
+    transfer: [...transfer, 'final-integrity', 'cleanup'],
+    persistence: [
+      ...transfer,
+      'storage',
+      'replay',
+      'history',
+      'prior-clone',
+      'prior-checkout',
+      'prior-install',
+      'prior-build',
+      'historical',
       'durability',
       'measurements',
+      ...graphicsStages('journey'),
+      'journeys',
+      'persistence-integrity',
       'final-integrity',
       'cleanup',
     ],
+    durability: [...packaged, 'durability', 'measurements', 'final-integrity', 'cleanup'],
     browsers: browserRequired,
     storage: [
       'environment',

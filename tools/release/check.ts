@@ -11,6 +11,7 @@ import { sha256 } from './artifact.ts'
 
 const source = process.cwd()
 const modes = [
+  'persistence',
   'durability',
   'transfer',
   'integration',
@@ -21,6 +22,7 @@ const modes = [
   'visual',
   'science',
 ]
+const scenarioBaseline = 'a170c42abff2455e5c80c184271d40e930e778ac'
 const previous = '29191c8b6f3d0b169880af71f8a66201d278ece2'
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -72,7 +74,7 @@ async function execute(mode: string) {
     const full = mode === 'release'
     // A shell's Pages setting must not affect the historical build, fixtures
     // or root release. The Pages check consumes an already built directory.
-    if (full) process.env.VITE_BASE_PATH = '/'
+    if (full || mode === 'persistence') process.env.VITE_BASE_PATH = '/'
     const ready = await run.check('environment', () => {
       try {
         report.commit = revision(values.ref ?? 'HEAD')
@@ -122,19 +124,29 @@ async function execute(mode: string) {
     )
     async function buildPrior() {
       const folder = join(temp!, 'previous')
+      const baseline = mode === 'persistence' ? scenarioBaseline : previous
+      const name = mode === 'persistence' ? '9B.4' : 'Gold A.3'
       if (
         !(await run.check('history', () => {
           try {
-            report.prior = revision(previous)
-            return pass('Gold A.3 · ' + report.prior)
+            report.prior = revision(baseline)
+            return pass(name + ' · ' + report.prior)
           } catch {
-            return { status: 'incomplete', detail: 'A.3 revision unavailable in local Git history' }
+            return {
+              status: 'incomplete',
+              detail: name + ' revision unavailable in local Git history',
+            }
           }
         }))
       )
         return
-      if (!(await checkout(run, folder, previous, 'prior'))) return
-      if (await run.command('prior-build', ['npm', 'run', 'build'], { cwd: folder }))
+      if (!(await checkout(run, folder, baseline, 'prior'))) return
+      if (
+        await run.command('prior-build', ['npm', 'run', 'build'], {
+          cwd: folder,
+          prerequisite: mode === 'persistence',
+        })
+      )
         return join(folder, 'dist')
     }
     await suite.verifyCandidate(run, buildPrior)

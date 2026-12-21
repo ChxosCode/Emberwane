@@ -293,8 +293,10 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
   }
   if (mode === 'visual') return visual()
   if (full && !(await engineering())) return
-  const transfer = mode === 'transfer' ? await import('./transfer.ts') : undefined
-  if (transfer) report.environment.sourceSHA256 = transfer.sources(mode)
+  const persistence = mode === 'persistence'
+  const transfer = mode === 'transfer' || persistence ? await import('./transfer.ts') : undefined
+  if (transfer) report.environment.sourceSHA256 = transfer.sources('transfer')
+  if (persistence) report.environment.persistenceSHA256 = transfer!.sources(mode)
   // Build before the restart and file journeys so standalone qualification cannot
   // silently use a stale dist. The build also runs the full notice audit.
   if (mode === 'durability' || transfer) {
@@ -310,10 +312,19 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
     return
   const dist = await distribution(run)
   if (!dist) return
-  if (transfer) return transfer.verifyTransfer(run, dist)
-  if (mode === 'durability') {
+  if (transfer) {
+    await transfer.verifyTransfer(run, dist)
+    if (!persistence || !report.steps.every((s) => s.status === 'pass')) return
+  }
+  if (mode === 'durability' || persistence) {
     if (await browser('durability', { EMBER_DIST: dist })) {
-      await check('measurements', () => reportDurability(run.dir))
+      await check('measurements', () =>
+        reportDurability(run.dir, persistence ? 'durability-measurements.json' : undefined),
+      )
+    }
+    if (persistence) {
+      const { verifyPersistence } = await import('./persistence.ts')
+      await verifyPersistence(run, dist, priorBuild)
     }
     return
   }

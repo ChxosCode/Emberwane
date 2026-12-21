@@ -18,14 +18,14 @@ export function browserDiagnostics(info: TestInfo, baseURL?: string, javaScriptE
   // The browser dispatches a Window error, which need not reach pageerror
   // or the console. Store reports outside the page to survive navigation.
   const resize: ResizeDiagnostic[] = []
-  async function observe(page: Page) {
+  async function observe(page: Page, expectedBase = baseURL) {
     const faults = new Set<string>()
     intentional.set(page, faults)
     await page.exposeFunction('reportResizeError', (issue: ResizeDiagnostic) => {
       resize.push(issue)
     })
     await page.addInitScript(listenForResizeErrors)
-    const base = baseURL && new URL(baseURL)
+    const base = expectedBase && new URL(expectedBase)
     const note = (kind: string, detail: string) => notes.add(kind + ' ' + detail.slice(0, 500))
     const report = (message: string, url = '') => {
       const expected = [...faults].some((f) => f === url || message.includes(f))

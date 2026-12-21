@@ -24,8 +24,13 @@ export function sources(mode: string) {
     '--',
     'src',
     'public',
-    ...(mode === 'transfer' ? ['.nvmrc', 'index.html', 'docs/guides'] : []),
-    'e2e-' + mode,
+    ...(mode === 'transfer' || mode === 'persistence'
+      ? ['.nvmrc', 'index.html', 'docs/guides']
+      : []),
+    ...(mode === 'persistence'
+      ? [mode, 'transfer', 'durability', 'storage', 'replay']
+      : [mode]
+    ).flatMap((suite) => ['e2e-' + suite, 'playwright.' + suite + '.config.ts']),
     'e2e/fixtures',
     'e2e/tools.ts',
     'tools/release',
@@ -33,7 +38,6 @@ export function sources(mode: string) {
     'package.json',
     'package-lock.json',
     'vite.config.ts',
-    'playwright.' + mode + '.config.ts',
     'tsconfig.json',
   )
     .split('\0')
@@ -51,7 +55,6 @@ export async function runFixture(run: Run, fixture: Fixture) {
   try {
     if (
       !(await run.check('environment', () => {
-        if (process.argv.length !== 2) throw Error('Run npm run check:' + mode + ' without filters')
         report.commit = git('rev-parse', 'HEAD')
         report.tree = git('rev-parse', 'HEAD^{tree}')
         report.lockSHA256 = sha256(readFileSync('package-lock.json'))
