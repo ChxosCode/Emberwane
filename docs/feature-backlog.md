@@ -17,7 +17,7 @@
 | In progress | Work has started and there is an active record in the project tracker.                  |
 | Deferred    | Work was explicitly set aside. Resume from its existing record.                         |
 
-[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.5](milestone-9.md#9a5-verification) verified in-memory capture and replay. [9B](milestone-9.md#9b-scenario-library-and-persistence) is complete. The [local library](scenario-storage.md#saving-and-opening-a-sky) supports private autosaves and portable skies. [9C](milestone-9.md#9c-authored-meteors-and-experiment-application) is complete. [9D](milestone-9.md#9d-verification) adds multi-event illumination. [9E](aurora-study.md) is ready for artistic review. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
+[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.5](milestone-9.md#9a5-verification) verified in-memory capture and replay. [9B](milestone-9.md#9b-scenario-library-and-persistence) is complete. The [local library](scenario-storage.md#saving-and-opening-a-sky) supports private autosaves and portable skies. [9C](milestone-9.md#9c-authored-meteors-and-experiment-application) is complete. [9D](milestone-9.md#9d-verification) adds multi-event illumination. [9E](aurora-study.md) selected folded curtains. [9F](aurora.md) is ready for visual review. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
 
 The [roadmap](roadmap.md#three-ways-to-enjoy-one-sky) sets the product direction. For each major feature, identify what someone can observe, discover and create in its first release. Keep established behavior in the technical guides and future extensions here.
 
@@ -172,7 +172,7 @@ Later options include a constellation, a train of separately moving satellites o
 
 ## Atmosphere and landscape
 
-Aurora is in visual review for M9. [M15 · Living Environments](roadmap.md#15-living-environments) proposes shared weather, light pollution and landscape refinements. The smaller optical effects remain individual options. Follow the existing [visual direction](visual-direction.md). Start with the same seed, UTC, site, exposure and camera. A clear, still reference should remain available. Avoid assuming that a geographic site, panorama, sky brightness and weather are interchangeable.
+The 9F aurora simulation is in visual review for M9. [M15 · Living Environments](roadmap.md#15-living-environments) proposes shared weather, light pollution and landscape refinements. The smaller optical effects remain individual options. Follow the existing [visual direction](visual-direction.md). Start with the same seed, UTC, site, exposure and camera. A clear, still reference should remain available. Avoid assuming that a geographic site, panorama, sky brightness and weather are interchangeable.
 
 ### 2.4 Clouds and atmospheric weather
 
@@ -184,13 +184,13 @@ Use the same layers for obscuration and for light scattered from the Sun, Moon, 
 
 ### 2.5 Aurora
 
-**9E · In review.** Compare ten scenes in the [experimental viewer](aurora-study.md). The shader and the folded 3D curtains use staged placement, a separate seed and a shared clock. Production rendering, geographic placement, visibility estimates, landscape lighting and saved settings are still planned.
+**9F · In review.** [Prototype B](aurora-study.md) became the basis for the [geographic simulation](aurora.md). The local viewer samples one seeded aurora at simulation UTC in either hemisphere. It also supports a creative placement and includes the staged 9E references. The native renderer and a broad directional emission sampler are implemented. The regular observation still opens with aurora disabled.
 
-**Planned for M9.** Start with a [science-inspired aurora and creative overrides](roadmap.md#aurora). Approximate geomagnetic conditions and activity inform plausible displays in either hemisphere. Explain the site’s visibility and give creators presets, geographic placement, colors, motion, structural controls and procedural variation. Use [oxygen and nitrogen emission](https://science.nasa.gov/sun/auroras/) as color references. Treat this as a simulation without forecasting claims.
+**Planned for 9G.** Add permanent controls and persistence for the [science-inspired aurora and creative overrides](roadmap.md#aurora). Explain the site’s visibility and give creators presets, geographic placement, colors, motion, structural controls and procedural variation. Use [oxygen and nitrogen emission](https://science.nasa.gov/sun/auroras/) as color references. Treat this as a simulation without forecasting claims.
 
 **Lighting check.** Replay a faint meteor against a bright curtain. Increasing simulated brightness should reduce local contrast, affect automatic sighting estimates and cast a subtle glow on the landscape. Hold the trajectory, emitted power and direct received light fixed. Changing only the display tint should preserve all readings. Check the clear sky again with the aurora disabled.
 
-**Further possibilities.** Explore arcs, diffuse glows and extreme geomagnetic storm scenarios. Compare visibility under moonlight and against a dark sky. Consider additional independent displays, finer activity curves and interactions with [moving cloud layers](#24-clouds-and-atmospheric-weather) separately. The first release needs no weather system.
+**Further possibilities.** The viewer already includes quiet arcs, moonlit scenes and dramatic storms. Explore a separate diffuse component and compare modeled visibility against the same sky with moonlight disabled. Consider additional independent displays, finer activity curves and interactions with [moving cloud layers](#24-clouds-and-atmospheric-weather) separately. The first release needs no weather system.
 
 ### Ice-crystal optics
 

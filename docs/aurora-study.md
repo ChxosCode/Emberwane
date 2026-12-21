@@ -2,13 +2,13 @@
 
 [Milestone 9](milestone-9.md#9e-aurora-visual-research-and-artistic-direction) · [Visual direction](visual-direction.md) · [Matched study scenes](../tools/visual/aurora/scenes.ts) · [Verification](milestone-9.md#9e-verification)
 
-**Ready for artistic review.** Start with the fold above the prairie oak, then follow the rays overhead. The viewer tests two ways to draw the same moving aurora. The proposed direction for 9F is **B · 3D curtains**, pending review of the motion and overhead view.
+**Prototype B approved.** The folded three-dimensional curtains are the artistic reference for [9F · Aurora simulation and rendering](aurora.md). This document records the original 9E comparison. Its two techniques and ten reference scenes remain available in the updated local viewer.
 
 ## Open the viewer
 
-From the [project root](../README.md#run-locally) with the locked dependencies installed, run `npm run study:aurora`. Open `http://127.0.0.1:5195/` on the same machine. Leave the terminal running until you finish. Press Ctrl+C to stop it. For a free port, run `npm run study:aurora -- --port 0` and follow the printed link. Restart after code changes.
+From the [project root](../README.md#run-locally) with the locked dependencies installed, run `npm run study:aurora`. Open `http://127.0.0.1:5195/?legacy` on the same machine. Leave the terminal running until you finish. Press Ctrl+C to stop it. For a free port, run `npm run study:aurora -- --port 0` and follow the printed link. Restart after code changes.
 
-The viewer opens on **AU02 · Draped curtains** over Open Prairie. Playback starts at 1× or waits for Play if the device requests reduced motion. The auroral placements are fictional, including the directions chosen for Chicago and northern Chile. The clock, stars, landscapes and meteor solutions come from Emberwane. The study creates no library entries or checkpoints.
+With `?legacy`, the viewer opens on **AU02 · Draped curtains** over Open Prairie. Playback starts at 1× or waits for Play if the device requests reduced motion. The auroral placements are fictional, including the directions chosen for Chicago and northern Chile. The clock, stars, landscapes and meteor solutions come from Emberwane. The study creates no library entries or checkpoints.
 
 | Action             | How to try it                                                                                                                                                      |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -69,7 +69,7 @@ The [study build](../tools/visual/aurora/serve.ts) uses Vite to compile the view
 
 ## Results and recommendation
 
-**Recommend B for the next prototype.** In AU02 the lower edge folds back toward the oak. In AU04 the left fold curls in front of a second sheet while other parts of the band move more slowly. In A the same region has a smoother outline and stays easier to follow edge on. Both produce a corona when looking upward. B gives more separation between neighboring sheets, although the narrow tips can still look pointed. A remains a useful reference for quiet arcs. Review both before choosing a production approach.
+**Selected B for production.** In AU02 the lower edge folds back toward the oak. In AU04 the left fold curls in front of a second sheet while other parts of the band move more slowly. In A the same region has a smoother outline and stays easier to follow edge on. Both produce a corona when looking upward. B gives more separation between neighboring sheets, although the narrow tips can still look pointed. A remains a useful reference for quiet arcs. The [9F study](aurora.md) revisits these folds with geographic geometry.
 
 **Fairness.** Compare each image with Off at the same time and framing. Across 15 pairs, the ratio of B to A in mean added display brightness was about 0.92–1.06. The area brightened by at least five display levels differed by at most 3.5 percentage points. This compares broad appearance, without assuming equal physical luminance or identical individual folds.
 
@@ -98,18 +98,18 @@ The viewer retains both choices for switching. Off skips the extra pass and reta
 
 ### Reproduce the checks
 
-After starting the study, use a second terminal. These commands assume the default port and a fresh directory for each run. The runner protects earlier evidence by refusing an existing output directory. Install the project’s pinned Playwright browsers before checking.
+After starting the study, use a second terminal. These commands assume the default port and a fresh directory for each run. Add `--legacy` as shown to repeat the original Off, A and B comparison. The runner protects earlier evidence by refusing an existing output directory. Install the project’s pinned Playwright browsers before checking.
 
 ```sh
 study=http://127.0.0.1:5195/
 folder=$(mktemp -d)
-node tools/visual/aurora/review.ts --url "$study" --out "$folder/check" --mode check
-node tools/visual/aurora/review.ts --url "$study" --out "$folder/perf" --mode performance
-node tools/visual/aurora/review.ts --url "$study" --out "$folder/review" --mode capture
+node tools/visual/aurora/review.ts --url "$study" --out "$folder/check" --mode check --legacy
+node tools/visual/aurora/review.ts --url "$study" --out "$folder/perf" --mode performance --legacy
+node tools/visual/aurora/review.ts --url "$study" --out "$folder/review" --mode capture --legacy
 ```
 
 - **Check** exercises Chromium, Firefox and WebKit. Use `--engine chromium` for one engine. The checks compare A, B and Off on the same device. Chromium also covers the zenith, the north seam, irregular samples, WebGL recovery, a replay of AU08 and the real controls over a bright aurora on the isolated test page.
 - **Performance** measures Chromium with recording off. Each comparison warms for 240 ms before a 1.5 second interval. The separate GPU pass lasts two seconds. A moving camera turns 24° per second. Missing GPU timings must remain unverified. All 24 settled pauses in the recorded study issued zero draws over 200 ms each.
 - **Capture** writes 45 stills, the matched WebM recordings, the continuous sequence and JSON measurements in Chromium. Add `--stills` to skip recordings and the minute study. Check the corresponding manifest for completion. Screenshots and clips stay outside the application.
 
-The [review script](../tools/visual/aurora/review.ts) uses the existing visual recorder and Gold probes. See the [milestone record](milestone-9.md#9e-verification) for the development checks and limitations. Production integration, geomagnetic placement, a permanent editor, aurora driven terrain light, changes to observation reports and saved aurora settings remain future work.
+The [review script](../tools/visual/aurora/review.ts) uses the existing visual recorder and Gold probes. See the [milestone record](milestone-9.md#9e-verification) for the development checks and limitations. [9F](aurora.md) introduced the native renderer and geomagnetic placement. Permanent controls, terrain light, changes to observation reports and saved aurora settings remain for 9G.
