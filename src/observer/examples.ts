@@ -266,6 +266,7 @@ export interface ObservationControls {
 export type ObservationBookmark = ShowerConfiguration &
   ObservationPosition &
   ObservationControls & {
+    aurora?: import('../simulation/aurora/config').AuroraConfig
     authored?: import('./authoredSky').AuthoredSky
     allSky: boolean
     featured: FeaturedMeteor | null

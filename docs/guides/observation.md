@@ -39,6 +39,18 @@ For a sky without meteors, choose **Explore → Explore the night sky**. Open **
 
 **Explore → Fictional demo** shows frequent streaks in a synthetic sky with an elapsed clock. Practice turning and rewinding here. Choose a real shower in Explore for dated observations and Flight measurements. If you opened the demo directly with `?demo` and started an astronomical observation, **Return to demo** in the date panel restores that demo session.
 
+## Watch or create an aurora
+
+1. Open **Explore → Aurora** or **Sky map → Aurora**. Turn it on. The sky keeps its position, time and playback. Meteor flights can be off.
+2. Try **Draped curtains**. The **Auroral oval** follows approximate magnetic geography. Increase **Simulated Kp** to expand it toward the equator. These are simulated conditions, with no live forecast. An active oval can be beyond the horizon or washed out by daylight.
+3. **Find aurora** turns toward a strong, unobstructed region. On a small screen the panel folds to reveal the sky. Select **Place here** or **Creative** to arrange curtains at your current site toward the camera. **Placement details → Relocate here** moves that anchor explicitly.
+4. Adjust **Activity**, **Coverage** and **Brightness**. **Movement** at zero freezes only the aurora. Adjust **Structure**, **Movement details** and **Simulated emission** for finer control. **Seed** changes the auroral pattern independently of the meteor shower.
+5. Try **Color and appearance → Custom palette**. The visual tint also reaches the landscape. The palette, glow, ray detail and local rendering quality leave scientific readings unchanged.
+
+Automatic detection responds to the modeled brightness along each meteor's path. A manual stellar limit holds that threshold fixed. The visible sky still changes. Turn Aurora off for a clear comparison. Turning it back on restores your settings.
+
+**Restore** resets the selected preset while keeping a creative anchor and its bearing. Changing the observer location leaves that anchor in place. Changing showers keeps the aurora. Save the sky explicitly to keep a named opening. An edited aurora also participates in private autosaves.
+
 ## Set up your own observation
 
 Open the telescope button, press **M** or choose **Explore → Custom observation**.
@@ -88,6 +100,8 @@ The combined report uses applied trials. Private experiments stay out of the obs
 5. Choose **Apply changes** or **Add duplicate**. Playback stays paused. Choose **Watch** on the resulting card to see the flight. Save the working sky separately to keep it by name.
 
 ## Share a saved sky
+
+A sky configured with Aurora needs a version of Emberwane that supports aurora files. A creative anchor can reveal a previous location even with the display switched off. Review the exact coordinates before sharing. Switching to **Auroral oval** removes the creative anchor from the working configuration. Save that change before exporting.
 
 Check the saved sky and working sky counts in **My scenarios**. A private autosave can have a different set of meteors or different settings for the same meteor. Use **Save changes** or **Save a copy** to include the current applied versions.
 

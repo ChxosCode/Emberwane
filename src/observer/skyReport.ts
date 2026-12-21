@@ -1,6 +1,6 @@
 import type { ProfileChoice, StructureChoice, ShowerModel } from '../simulation/showers'
 import type { ObserverSite } from '../astronomy/earth'
-import type { Conditions } from '../simulation/visibility/environment'
+import type { ObservingConditions as Conditions } from '../simulation/visibility/environment'
 import type { Sighting } from '../simulation/visibility/sightings'
 import { MINUTE_MS } from './entries'
 

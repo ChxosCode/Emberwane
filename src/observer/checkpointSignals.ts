@@ -7,6 +7,7 @@ type Observer = Pick<
   ReturnType<typeof useObserver>,
   | 'activation'
   | 'authored'
+  | 'auroraUI'
   | 'allSky'
   | 'conditions'
   | 'entriesEnabled'
@@ -46,6 +47,7 @@ function controls(app: Observer) {
     recovery: ui.recoveryMode,
     edits: {
       seed: app.seed.value,
+      aurora: app.auroraUI?.saved,
       minimumMg: app.minimumMg.value,
       model: ui.skyModel,
       profile: ui.profile,

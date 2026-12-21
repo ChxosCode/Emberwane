@@ -1,5 +1,6 @@
 import { observeAt } from '../astronomy/observation'
 import type { LandscapeId } from '../landscapes/registry'
+import { auroraScience } from '../simulation/aurora/config'
 import type { AuroraDisplay } from '../renderer/aurora'
 import type { createRenderer } from '../renderer/renderer'
 import {
@@ -69,6 +70,7 @@ function openingLayers(
     profile,
     structure,
     conditions: sky.conditions,
+    ...(scenario.aurora && { aurora: scenario.aurora }),
     landscapeId: sky.landscapeId,
     entries,
     flights,
@@ -121,7 +123,11 @@ function openingLayers(
         emissionFor: (id: string) => spectra?.get(id),
       }
     : undefined
-  const env = environment(snapshot, sky.conditions)
+  const emission = scenario.aurora && auroraScience(scenario.aurora)
+  const env = environment(
+    snapshot,
+    emission ? { ...sky.conditions, aurora: emission } : sky.conditions,
+  )
   return {
     controls,
     sampleEntries,
@@ -142,7 +148,7 @@ function openingLayers(
         flashes && frame && !suspended && authored.events.length
           ? createObservationLighting()(authored.events, utcMs, frame.observer, env, frame.blocked)
           : null
-      renderer.setView(opening.view, snapshot, env)
+      renderer.setView(opening.view, snapshot, env, null, terrain)
       renderer.setSceneTime(
         utcMs,
         opening.rate,

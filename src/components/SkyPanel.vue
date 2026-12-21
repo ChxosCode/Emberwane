@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { landscapes } from '../landscapes/registry'
 import { useLandscape } from '../observer/useLandscape'
+import { useAurora } from '../observer/useAurora'
 import { useStars } from '../observer/useStars'
 import { useCelestial } from '../observer/useCelestial'
 import { useShortcutTitle } from '../observer/shortcuts'
@@ -18,8 +19,9 @@ import {
   Sparkles,
   MapPin,
   SlidersHorizontal,
+  Waves,
 } from '@lucide/vue'
-import { computed, ref, watch, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch, useTemplateRef } from 'vue'
 import SkyDisplay from './SkyDisplay.vue'
 import SkyFinder from './SkyFinder.vue'
 import SkyGuideControls from './SkyGuideControls.vue'
@@ -35,6 +37,11 @@ import type { AppearanceSettings } from '../simulation/appearance'
 
 const shortcut = useShortcutTitle()
 const landscape = useLandscape()
+const aurora = useAurora()
+const auroraSummary = computed(() => {
+  if (!aurora.config.enabled) return 'Off'
+  return aurora.config.placement.kind === 'oval' ? 'Oval · Kp ' + aurora.config.kp : 'Creative'
+})
 const stars = useStars()
 const nav = useCelestial()
 const props = defineProps<{
@@ -50,20 +57,43 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ center: []; demo: []; look: [az: number, alt: number] }>()
 const conditions = defineModel<Conditions>('conditions', { required: true })
-const adjusting = ref(false)
+const adjusting = ref<'conditions' | 'aurora' | null>(null)
+const editor = shallowRef<(typeof import('./AuroraPanel.vue'))['default']>()
+const failed = ref(false)
 const panel = useTemplateRef('panel')
 const handle = useTemplateRef('handle')
 const body = useTemplateRef('body')
 const guides = useTemplateRef('guides')
-usePanelFocus(panel, () => (adjusting.value ? 'conditions' : null), 'Sky conditions')
-watch(adjusting, () => {
+usePanelFocus(panel, () => adjusting.value, 'Sky conditions')
+watch(adjusting, async (page) => {
   panel.value?.scrollTo(0, 0)
   body.value?.scrollTo(0, 0)
+  if (page) return
+  await nextTick()
+  if (panel.value?.contains(document.activeElement))
+    document.activeElement?.scrollIntoView({ block: 'nearest' })
 })
 const expanded = defineModel<boolean>('expanded', { required: true })
+// Leave the editor mounted after the first visit so returning to the map,
+// hiding the HUD and inspecting a meteor all preserve an unfinished seed.
+async function loadAurora() {
+  failed.value = false
+  try {
+    editor.value = (await import('./AuroraPanel.vue')).default
+  } catch {
+    failed.value = true
+  }
+}
+function openAurora() {
+  expanded.value = true
+  adjusting.value = 'aurora'
+  if (!editor.value) void loadAurora()
+  void nextTick(() => panel.value?.focus({ preventScroll: true }))
+}
+defineExpose({ openAurora })
 useNavigationSurface(() => (expanded.value ? panel.value : null), {
   dismiss() {
-    if (adjusting.value) adjusting.value = false
+    if (adjusting.value) adjusting.value = null
     else if (!guides.value?.dismiss()) {
       expanded.value = false
       handle.value?.focus({ preventScroll: true })
@@ -150,23 +180,52 @@ const rangeKm = computed(() => {
       ref="handle"
       class="summary map-head"
       :aria-label="'Sky map ' + dateFormat.format(sky.utcMs)"
-      aria-description="Find objects and adjust guides, sky conditions and display."
+      aria-description="Find objects and adjust guides, sky conditions, aurora and display."
       :aria-expanded="expanded"
       aria-controls="sky-details"
       @click="expanded = !expanded"
     >
       <span>Sky map</span>{{ dateFormat.format(sky.utcMs) }}<ChevronDown :size="16" />
     </button>
-    <div v-show="expanded" ref="body" id="sky-details" class="map-details">
+    <div
+      v-show="expanded"
+      ref="body"
+      id="sky-details"
+      class="map-details"
+      :class="{ 'aurora-open': adjusting === 'aurora' }"
+    >
+      <component
+        v-if="editor"
+        :is="editor"
+        v-show="adjusting === 'aurora'"
+        :visible="adjusting === 'aurora' && expanded && visible"
+        :site="sky.site"
+        :optics="optics"
+        @back="adjusting = null"
+        @found="revealObject"
+      />
+      <div v-else-if="adjusting === 'aurora'" class="aurora-loading">
+        <button class="ui-button" @click="adjusting = null">
+          <ArrowLeft :size="16" aria-hidden="true" /> Back to sky map
+        </button>
+        <p role="status">
+          {{
+            failed
+              ? 'Aurora controls could not load. Your sky is unchanged.'
+              : 'Loading aurora controls…'
+          }}
+        </p>
+        <button v-if="failed" class="ui-button" @click="loadAurora">Retry</button>
+      </div>
       <ConditionsPanel
-        v-if="adjusting"
+        v-if="adjusting === 'conditions'"
         map
         v-model="conditions"
         :optics="optics"
-        @back="adjusting = false"
+        @back="adjusting = null"
         @look="look"
       />
-      <template v-else>
+      <template v-else-if="!adjusting">
         <SkyGuideControls ref="guides" :season="!!sky.radiant" @identify="revealObject" />
         <div class="site">
           <MapPin :size="16" />{{ location }}
@@ -241,7 +300,7 @@ const rangeKm = computed(() => {
             landscapes[landscape.id].name +
             ' · Landscape, sky appearance, sky brightness and observer settings'
           "
-          @click="adjusting = true"
+          @click="adjusting = 'conditions'"
         >
           <SlidersHorizontal :size="17" />
           <span
@@ -265,6 +324,17 @@ const rangeKm = computed(() => {
             >
           </span>
           <ChevronRight :size="15" />
+        </button>
+        <button
+          class="settings-link aurora-link"
+          aria-label="Aurora"
+          :aria-description="auroraSummary + ' · Adjust placement, movement, light and color.'"
+          @click="openAurora"
+        >
+          <Waves :size="17" aria-hidden="true" />
+          Aurora
+          <span :class="{ enabled: aurora.config.enabled }">{{ auroraSummary }}</span>
+          <ChevronRight :size="15" aria-hidden="true" />
         </button>
         <button
           v-if="sky.radiant && sky.radiant.altitudeDeg >= 0"
@@ -476,6 +546,25 @@ summary:hover {
 .settings-link .override {
   color: #ffbb78;
 }
+.aurora-link {
+  min-height: var(--control-height);
+}
+.aurora-link span {
+  color: var(--secondary);
+  font-size: var(--size-note);
+  margin-left: auto;
+}
+.aurora-link span.enabled {
+  color: var(--mint);
+}
+.aurora-link svg:last-child {
+  margin-left: 0;
+}
+.aurora-loading {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
 button {
   display: flex;
   width: 100%;
@@ -565,6 +654,16 @@ p {
 @media (min-width: 761px) and (max-width: 860px) and (min-height: 501px) {
   .panel {
     max-height: calc(100% - var(--top) - var(--icon-size) - 164px);
+  }
+}
+
+/* Preserve an unobstructed upper sky for live edits. Reuse the map's
+   transport clearance and restore all available height for the keyboard. */
+@media (max-width: 600px) and (orientation: portrait) {
+  :root:not([data-keyboard='map']) .aurora-open {
+    top: auto;
+    bottom: calc(-1 * (var(--space-2) + max(48px, var(--map-height))));
+    max-height: min(max(230px, 42dvh), max(48px, var(--map-height)));
   }
 }
 

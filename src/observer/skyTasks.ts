@@ -82,7 +82,14 @@ export function createSkyTasks(
             a.flight.peakMs - b.flight.peakMs || (a.flight.entry.id < b.flight.entry.id ? -1 : 1),
         )
       } else if (empirical) {
-        for (const event of empirical(fromMs, endMs, conditions, minimumMg)) events.push(event)
+        // Bound the work between cancellation points even when many new
+        // aurora fields are needed for a minute. Use half-open peak bins.
+        const span = conditions.aurora && conditions.limit === null ? 1000 : MINUTE_MS
+        for (let from = fromMs; from < endMs; from += span) {
+          if (from > fromMs) yield (from - startMs) / MINUTE_MS
+          for (const event of empirical(from, Math.min(endMs, from + span), conditions, minimumMg))
+            events.push(event)
+        }
       }
       const report = {
         ...summarize(

@@ -16,6 +16,8 @@ import {
   snapshotSetup,
   type SetupDraft,
 } from '../observer/setupDraft'
+import { useAurora } from '../observer/useAurora'
+import { auroraPresets } from '../simulation/aurora/config'
 import { conditionsSummary } from '../observer/conditionPresets'
 import { simulationSeedHint } from '../observer/activityReadings'
 import ObservationFields from './ObservationFields.vue'
@@ -92,7 +94,8 @@ watch([fields, start], ([root, group], _, cleanup) => {
   )
 })
 
-const preview = computed(() => (draft.value ? previewSetup(draft.value) : null))
+const aurora = useAurora()
+const preview = computed(() => (draft.value ? previewSetup(draft.value, aurora.science) : null))
 const guide = computed(() => shower.value.guide)
 const year = computed(() => Number(draft.value?.location.date.slice(0, 4)))
 const peakDate = computed(() =>
@@ -361,6 +364,16 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
           <span>Show entry markers<small>Diagnostic crossings at 120 km altitude.</small></span>
         </label>
         <LandscapeSelect v-model="draft.options.landscapeId" />
+        <p v-if="aurora.saved">
+          Aurora · {{ auroraPresets[aurora.config.preset]
+          }}{{ aurora.config.enabled ? '' : ' (off)' }}.
+          {{
+            aurora.config.placement.kind === 'creative'
+              ? 'Its creative anchor stays fixed when you change sites.'
+              : 'The oval follows magnetic geography at the selected site.'
+          }}
+          Edit in Sky map after applying.
+        </p>
         <div class="options">
           <details>
             <summary>

@@ -44,6 +44,8 @@ To answer “How bright was it from here?”, choose **Overview → Observation 
 - **Absolute magnitude** gives brightness at a standard distance of 100 km. **Geometric magnitude** uses your actual distance from the meteor. **Received magnitude** also accounts for atmospheric loss and obstructions.
 - **Best contrast** finds the most detectable instant against the sky. In the Classical Perseid example, emission peaks at 08:18:22.357 UTC, received brightness at 08:18:22.364 and contrast at 08:18:22.363.
 
+When an aurora is active, **Overview → Observation** shows the estimated share of sky light from the aurora at the cursor. In automatic mode, compare the reference-field chance with and without the aurora. A bright fold can reduce contrast or move the easiest instant to see the meteor while its direct received magnitude stays the same. Estimates use broad bands. Individual rays and custom colors are visual detail.
+
 Detection covers the whole event. **Watching best path** assumes you look at the most detectable part of the flight. **Reference field chance** applies to the simulated observer’s fixed field. That second probability goes with **Seen** or **Missed**. Turning your camera leaves both probabilities unchanged.
 
 ## Try a heavier particle

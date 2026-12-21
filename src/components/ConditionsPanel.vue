@@ -143,10 +143,23 @@ const track = (value: number, min: number, max: number) => ({
     <dl v-if="optics" class="ui-readings">
       <dt>Zenith sky <small>mag/arcsec²</small></dt>
       <dd data-testid="zenith-sky">{{ decimal(optics.zenith.skyMag, 2, true) }}</dd>
+      <template v-if="optics.conditions.aurora">
+        <dt>Aurora at zenith</dt>
+        <dd>{{ (100 * optics.zenith.auroraFraction).toFixed(1) }}% of sky light</dd>
+      </template>
       <dt>Stellar limit {{ manual ? '· manual' : '' }}</dt>
       <dd data-testid="zenith-limit">{{ decimal(optics.zenith.limit, 2, true) }}</dd>
     </dl>
     <small v-else>Enter a valid location and UTC start to see sky readings.</small>
+    <small v-if="optics?.conditions.aurora"
+      >Auroral brightness varies across the sky.
+      {{
+        manual
+          ? 'The manual limit keeps the detection threshold fixed.'
+          : 'Automatic limits include the local glow.'
+      }}
+      Adjust Aurora in Sky map.</small
+    >
     <div class="fields presets">
       <label
         >Sky brightness preset<select

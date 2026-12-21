@@ -1,4 +1,11 @@
-import { DataUtils, Matrix4, Vector3, Vector4, type PerspectiveCamera } from 'three'
+import {
+  DataUtils,
+  Matrix4,
+  Vector3,
+  Vector4,
+  type DataTexture,
+  type PerspectiveCamera,
+} from 'three'
 import { enuToHorizontal, horizontalToEnu, type Horizontal } from '../astronomy/frames'
 import type { Illumination } from './illumination'
 
@@ -96,24 +103,30 @@ export function guideProjection(camera: PerspectiveCamera, light: Illumination) 
       d.distanceTo(light.moon.value) < light.moonRadius.value
     )
       return -Infinity
-    const grid = light.starLimit.value.image
     const air = light.airLoss.value.image
     const elevation = (Math.asin(Math.min(1, d.y)) * 2) / Math.PI
     const t = Math.sqrt(elevation) * (air.width - 1)
     const azimuth = Math.atan2(d.x, -d.z) / (2 * Math.PI)
-    // Tiny negative bearings at true north can round up to one full turn.
-    const u = ((azimuth - Math.floor(azimuth)) * grid.width) % grid.width
-    const v = elevation * (grid.height - 1)
-    const horizontal = (row: number) => {
-      const index = row * grid.width
-      return linear(
-        grid.data as Uint16Array,
-        index + Math.floor(u),
-        index + ((Math.floor(u) + 1) % grid.width),
-        u,
-      )
+    let threshold = sample(light.starLimit.value, azimuth, elevation, 1)
+    const field = light.auroraField.value
+    const curve = light.auroraResponse.value?.image
+    if (field && curve) {
+      const w = light.auroraWeights.value
+      const extra =
+        (w.x * sample(field, azimuth, elevation, 2) +
+          w.y * sample(field, azimuth, elevation, 2, 1)) /
+        1024
+      if (extra > 0) {
+        const clear = sample(light.skyLight.value, azimuth, elevation, 4)
+        const combined =
+          clear - 0.75257499 * Math.log2(1 + (extra * 2 ** (1.32877124 * clear)) / 108065)
+        const limit = (brightness: number) => {
+          const a = Math.max(0, Math.min(1, brightness / 24)) * (curve.width - 1)
+          return linear(curve.data as Uint16Array, Math.floor(a), Math.ceil(a), a)
+        }
+        threshold += Math.min(0, limit(combined) - limit(clear))
+      }
     }
-    const threshold = horizontal(Math.floor(v)) * (1 - (v % 1)) + horizontal(Math.ceil(v)) * (v % 1)
     return (
       threshold -
       mag -
@@ -122,6 +135,29 @@ export function guideProjection(camera: PerspectiveCamera, light: Illumination) 
     )
   }
   return { update, project, segment, clear, margin }
+}
+
+function sample(
+  texture: DataTexture,
+  azimuth: number,
+  elevation: number,
+  stride: number,
+  channel = 0,
+) {
+  const { width, height, data } = texture.image
+  // Tiny negative bearings at true north can round up to one full turn.
+  const u = ((azimuth - Math.floor(azimuth)) * width) % width
+  const v = elevation * (height - 1)
+  const horizontal = (row: number) => {
+    const index = row * width * stride + channel
+    return linear(
+      data as Uint16Array,
+      index + Math.floor(u) * stride,
+      index + ((Math.floor(u) + 1) % width) * stride,
+      u,
+    )
+  }
+  return horizontal(Math.floor(v)) * (1 - (v % 1)) + horizontal(Math.ceil(v)) * (v % 1)
 }
 
 function linear(values: Uint16Array, a: number, b: number, fraction: number) {

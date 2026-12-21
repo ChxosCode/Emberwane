@@ -7,6 +7,9 @@ void main() {
 #ifdef AURORA
   if (d.y > 0.0) {
     vec3 light = auroralLight(d, skyAt(d).r);
+    // The clear sky sets the display exposure. Transmit the visual emission
+    // once. The directional contrast field already includes this loss.
+    if (auroraWeights.x + auroraWeights.y > 0.) light *= exp2(-1.32877124*lossAt(d.y));
     vec3 sky = sRGBTransferEOTF(base).rgb;
     base = sRGBTransferOETF(vec4(1.0 - (1.0 - sky) * exp(-light), 1.0));
   }
@@ -20,7 +23,7 @@ void main() {
     gl_FragColor = base;
     return;
   }
-  float stops = flashStops(skyAt(d).r, flash.a);
+  float stops = flashStops(auroraMagnitude(d,skyAt(d).r), flash.a);
   // Preserve luminance while pulling signed colors toward neutral. This
   // is a broadband scattering model, so keep the color contribution mild.
   vec3 tint = flash.rgb / flash.a;

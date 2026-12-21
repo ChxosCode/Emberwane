@@ -5,16 +5,20 @@ import { computed } from 'vue'
 import { lastHead } from '../observer/breakup'
 import FlightDetection from './FlightDetection.vue'
 import { flightSource, flightSubject } from '../observer/flightReadings'
-import type { FlightVisibility } from '../observer/flightVisibility'
+import { chanceLabel, type FlightVisibility } from '../observer/flightVisibility'
 import { ArrowUpRight, Crosshair } from '@lucide/vue'
 import { formatMetric, metrics, modelColors, modelLabels, type Metric } from '../observer/plot'
-import { terrainBlocks, type Terrain } from '../observer/terrain'
+import { obstructionFor, terrainBlocks, type Terrain } from '../observer/terrain'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import { flightObserver, receivedMagnitude } from '../simulation/flights/observer'
 import type { FlightSolution } from '../simulation/solutions'
 import { airMass, extinctionMag, transmission } from '../simulation/visibility/atmosphere'
 import type { Environment } from '../simulation/visibility/environment'
-import type { Sighting } from '../simulation/visibility/sightings'
+import {
+  assessSolution,
+  environmentAtPeak,
+  type Sighting,
+} from '../simulation/visibility/sightings'
 
 const relationship = useRadiantStudy()
 const props = defineProps<{
@@ -66,7 +70,16 @@ const reading = computed(() => props.inspection.reading)
 const sample = computed(() => active.value?.sample(props.inspection.utcMs))
 const site = computed(() => props.optics.sky.site)
 const observer = computed(() => flightObserver(site.value))
-const background = computed(() => reading.value && props.optics.sample(reading.value))
+const background = computed(
+  () => reading.value && props.optics.sample(reading.value, props.inspection.utcMs),
+)
+const withoutAurora = computed(() => {
+  const solution = props.inspection.active
+  const { aurora, ...settings } = props.optics.conditions
+  if (!solution || !aurora || settings.limit !== null) return null
+  const env = environmentAtPeak(solution, site.value, settings, props.inspection.shower)
+  return assessSolution(solution, observer.value, env, obstructionFor(props.terrain))
+})
 const hidden = computed(
   () => reading.value && (reading.value.occluded || terrainBlocks(props.terrain, reading.value)),
 )
@@ -275,6 +288,10 @@ function toggle(option: 'shell' | 'camo') {
             <dd>{{ (transmission(loss) * 100).toFixed(1) }}%</dd>
             <dt>Sky <small>mag/arcsec²</small></dt>
             <dd>{{ hidden ? '—' : decimal(background.skyMag, 2, true) }}</dd>
+            <template v-if="optics.conditions.aurora && !hidden">
+              <dt>Aurora share of sky light</dt>
+              <dd data-testid="aurora-share">{{ chanceLabel(background.auroraFraction) }}</dd>
+            </template>
             <dt>Local stellar limit</dt>
             <dd>
               {{ hidden ? '—' : mag(background.limit + optics.conditions.extinction - loss) }}
@@ -287,6 +304,28 @@ function toggle(option: 'shell' | 'camo') {
             magnitude also accounts for atmosphere and obstructions.
           </p>
           <FlightDetection :visibility="visibility" :azimuth="optics.conditions.azimuthDeg" />
+          <div v-if="optics.conditions.aurora" class="notice" data-testid="aurora-contrast">
+            <template v-if="withoutAurora">
+              <strong>Reference field · whole flight</strong>
+              <dl class="ui-readings">
+                <dt>With aurora</dt>
+                <dd>{{ visibility.fieldChance }}</dd>
+                <dt>Without aurora</dt>
+                <dd>{{ chanceLabel(withoutAurora.referenceProbability) }}</dd>
+              </dl>
+              {{
+                assessment.referenceProbability < withoutAurora.referenceProbability
+                  ? 'The brighter background reduces contrast in the reference field.'
+                  : 'There is no modeled loss of detection chance in this field.'
+              }}
+              Direct received light stays the same. Estimates use broad bands and omit individual
+              rays.
+            </template>
+            <template v-else
+              >Manual limiting magnitude holds the detection threshold fixed. The visible background
+              still changes.</template
+            >
+          </div>
           <div class="pair" v-if="Number.isFinite(assessment.receivedMag)">
             <button
               :disabled="inspection.activeBlocked"

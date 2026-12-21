@@ -18,6 +18,18 @@ const scenario = computed(() => library.filePreview?.scenario)
 const review = computed(() => scenario.value && scenarioFileReview(scenario.value))
 const titleError = computed(() => (exporting.value ? scenarioTitleError(library.fileTitle) : ''))
 const location = useTemplateRef('location')
+const disclosure = computed(() =>
+  [
+    exporting.value && 'file-coordinates',
+    review.value?.aurora && 'aurora-disclosure',
+    review.value?.aurora?.anchor && 'aurora-anchor',
+    !exporting.value && review.value?.authored && 'included-meteors',
+    review.value?.authored && 'meteor-disclosure',
+    'file-consequences',
+  ]
+    .filter(Boolean)
+    .join(' '),
+)
 
 // Enter on the title dismisses the phone keyboard and reveals the disclosure.
 // Downloading always takes a separate deliberate action.
@@ -113,6 +125,27 @@ const camera = computed(() => {
           <p v-if="exporting">Anyone with this file can see the exact location.</p>
         </div>
       </div>
+      <div
+        v-if="review.aurora && scenario.aurora"
+        class="location"
+        role="group"
+        aria-labelledby="included-aurora"
+      >
+        <strong id="included-aurora">Aurora</strong>
+        <p id="aurora-disclosure">
+          {{ review.aurora.preset }} ·
+          {{ scenario.aurora.enabled ? 'On' : 'Off, settings included' }} ·
+          {{ review.aurora.placement }}
+        </p>
+        <p v-if="review.aurora.anchor" id="aurora-anchor" class="warning">
+          This file includes the exact aurora anchor, which can reveal an earlier location.
+          <span class="coordinates">
+            <span class="ui-sr-only">Latitude </span>{{ review.aurora.anchor.latitude }} ·
+            <span class="ui-sr-only">Longitude </span>{{ review.aurora.anchor.longitude }} ·
+            <span class="ui-sr-only">Elevation </span>{{ review.aurora.anchor.elevation }}
+          </span>
+        </p>
+      </div>
       <div v-if="review.authored" role="group" class="meteors" aria-labelledby="included-meteors">
         <strong id="included-meteors">Authored meteors</strong>
         <p>{{ review.authored.summary }}</p>
@@ -186,6 +219,14 @@ const camera = computed(() => {
           <dd>{{ scenario.sky.seed }}</dd>
           <dt>Observer seed</dt>
           <dd>{{ scenario.sky.conditions.observerSeed }}</dd>
+          <template v-if="scenario.aurora">
+            <dt>Aurora seed</dt>
+            <dd>{{ scenario.aurora.seed }}</dd>
+            <dt>Aurora brightness</dt>
+            <dd>{{ Math.round(scenario.aurora.brightness * 100) }}%</dd>
+            <dt>Aurora colors</dt>
+            <dd>{{ scenario.aurora.palette === 'custom' ? 'Custom palette' : 'Simulated' }}</dd>
+          </template>
         </dl>
       </details>
       <p id="file-consequences" v-if="exporting">
@@ -201,11 +242,7 @@ const camera = computed(() => {
           v-if="exporting"
           class="ui-primary"
           :disabled="library.busy || !!titleError"
-          :aria-describedby="
-            review.authored
-              ? 'file-coordinates meteor-disclosure file-consequences'
-              : 'file-coordinates file-consequences'
-          "
+          :aria-describedby="disclosure"
           @click="library.downloadFile()"
         >
           <Download :size="16" aria-hidden="true" /> Download file
@@ -214,11 +251,7 @@ const camera = computed(() => {
           v-else
           class="ui-primary"
           :disabled="library.busy"
-          :aria-describedby="
-            review.authored
-              ? 'included-meteors meteor-disclosure file-consequences'
-              : 'file-consequences'
-          "
+          :aria-describedby="disclosure"
           @click="library.openFile()"
         >
           Open sky
@@ -317,7 +350,10 @@ p {
   font-size: var(--size-section);
   font-weight: 500;
 }
-#file-coordinates {
+#file-coordinates,
+.coordinates {
+  display: block;
+  overflow-wrap: anywhere;
   user-select: text;
 }
 .warning {

@@ -22,6 +22,7 @@ import {
   Star,
   Sparkles,
   Split,
+  Waves,
 } from '@lucide/vue'
 import { examples, type ExampleId, type ExampleStatus } from '../observer/examples'
 import type { CalculationPhase } from '../observer/calculationTiming'
@@ -47,6 +48,7 @@ const emit = defineEmits<{
   close: []
   launch: [id: ExampleId, accept: () => void]
   settings: []
+  aurora: []
   leave: [accept: () => void]
   retry: []
   restart: [which: 'physics' | 'sky']
@@ -209,6 +211,10 @@ function authoredMeteors() {
   close()
   author.list()
 }
+function openAurora() {
+  close()
+  emit('aurora')
+}
 function choose(event: MouseEvent, id: Choice | 'leave') {
   if (id === 'custom') {
     close()
@@ -303,6 +309,14 @@ watch(
               </span>
             </div>
             <div class="personal-actions">
+              <button
+                v-if="map && !inspecting"
+                class="ui-button"
+                aria-description="Adjust the aurora in this sky."
+                @click="openAurora"
+              >
+                <Waves :size="16" aria-hidden="true" /> Aurora
+              </button>
               <button
                 v-if="author.events.value.length || author.state.undo"
                 class="ui-button"

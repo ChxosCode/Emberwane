@@ -23,8 +23,11 @@ import {
 } from 'three'
 import type { ObserverSite } from '../astronomy/earth'
 import { buildAurora } from '../simulation/aurora/curtains'
+import { auroraPair } from '../simulation/aurora/field'
+import type { Terrain } from '../landscapes/obstruction'
 import { bottomKm, topKm, type AuroraFrame, type AuroraSettings } from '../simulation/aurora/types'
 import { bindTarget } from './graphics'
+import { createAuroraLight } from './auroraLight'
 import vertexShader from './shaders/aurora.vert.glsl?raw'
 import fragmentShader from './shaders/aurora.frag.glsl?raw'
 import compositeShader from './shaders/aurora-composite.glsl?raw'
@@ -125,6 +128,13 @@ export function createAurora(
     activity: { value: 0 },
     detail: { value: 1 },
     quiet: { value: 0 },
+    edgeWidth: { value: 1 },
+    rayDensity: { value: 1 },
+    rayDefinition: { value: 1 },
+    customPalette: { value: false },
+    primaryTint: { value: new Color() },
+    lowerTint: { value: new Color() },
+    upperTint: { value: new Color() },
     storageScale: { value: floating ? 1 : 0.65 },
   }
   const scene = new Scene()
@@ -147,12 +157,16 @@ export function createAurora(
   scene.add(mesh)
   const halo = { value: 0 }
   const size = { value: new Vector2() }
+  const saturation = { value: 1 }
+  const glow = { value: 1 }
   const composite = new ShaderMaterial({
     defines: { AURORA: 1 },
     uniforms: {
       ...display.uniforms,
       aurora: { value: target.texture },
       halo,
+      saturation,
+      glow,
       canvasSize: size,
       gain: { value: 1 / uniforms.storageScale.value },
     },
@@ -162,8 +176,52 @@ export function createAurora(
     depthWrite: false,
   })
   const clear = new Color()
+  let lighting: ReturnType<typeof createAuroraLight> | undefined
+  let style: AuroraSettings | undefined
   let last:
     { settings: AuroraSettings; site: ObserverSite; utcMs: number; visible: boolean } | undefined
+  function appearance(settings: AuroraSettings) {
+    if (settings !== style) {
+      style = settings
+      uniforms.edgeWidth.value = Math.sqrt(settings.thickness ?? 1)
+      uniforms.rayDensity.value = settings.rays ?? 1
+      uniforms.rayDefinition.value = settings.definition ?? 1
+      uniforms.customPalette.value = settings.palette === 'custom'
+      if (uniforms.customPalette.value) {
+        uniforms.lowerTint.value.set(settings.lowerColor!)
+        uniforms.primaryTint.value.set(settings.primaryColor!)
+        uniforms.upperTint.value.set(settings.upperColor!)
+      } else {
+        uniforms.lowerTint.value.setRGB(0.9, 0.041, 0.6)
+        uniforms.upperTint.value.setRGB(0.82, 0.064, 0.25)
+        uniforms.primaryTint.value.setRGB(0.09, 0.94, 0.38)
+      }
+      saturation.value = settings.saturation ?? 1
+      glow.value = settings.glow ?? 1
+    }
+  }
+  function prepare(
+    settings: AuroraSettings,
+    site: ObserverSite,
+    utcMs: number,
+    extinction: number,
+    mask: Terrain | null,
+    emission: AuroraSettings = settings,
+  ) {
+    // Preserve the simulation's cache identity across palette and quality edits.
+    const pair = auroraPair(emission, site, utcMs, extinction)
+    if (!pair) return null
+    appearance(settings)
+    lighting ??= createAuroraLight()
+    return lighting.prepare(
+      pair,
+      mask,
+      uniforms.primaryTint.value,
+      uniforms.upperTint.value,
+      uniforms.lowerTint.value,
+      saturation.value,
+    )
+  }
   function draw(
     settings: AuroraSettings,
     site: ObserverSite,
@@ -171,6 +229,7 @@ export function createAurora(
     rate: number,
     resolution: Vector2,
   ) {
+    appearance(settings)
     if (last?.settings !== settings || last.site !== site || last.utcMs !== utcMs) {
       const frame = buildAurora(settings, site, utcMs)
       const rows = frame.strips[0]?.length ?? 0
@@ -201,7 +260,10 @@ export function createAurora(
     const h = Math.max(1, Math.round(resolution.y * scale))
     target.setSize(w, h)
     size.value.copy(resolution)
-    halo.value = Math.max(1.1, Math.log2(0.01 * h * camera.projectionMatrix.elements[5]))
+    halo.value = Math.max(
+      1.1,
+      Math.log2(0.01 * h * camera.projectionMatrix.elements[5] * uniforms.edgeWidth.value),
+    )
     const alpha = renderer.getClearAlpha()
     renderer.getClearColor(clear)
     renderer.setClearColor(0, 0)
@@ -215,16 +277,19 @@ export function createAurora(
     return true
   }
   return {
+    prepare,
     draw,
     composite,
     get bytes() {
       return (
         buffer.bytes +
+        (lighting?.bytes ?? 0) +
         noise.image.data!.byteLength +
         Math.ceil((target.width * target.height * (floating ? 8 : 4) * 4) / 3)
       )
     },
     dispose() {
+      lighting?.dispose()
       mesh.material.dispose()
       mesh.geometry.dispose()
       target.dispose()

@@ -1,4 +1,6 @@
 import type { SurfaceBeam, SurfaceLight, SurfaceSettings } from '../simulation/surfaces/types'
+import { Color, Vector3 } from 'three'
+import type { AuroraLight } from './auroraLight'
 
 /** Presentation choices never enter the receiver's physical estimates. */
 export interface LandscapeLight {
@@ -132,6 +134,8 @@ export function createLandscape() {
   const colors = new Float32Array(stride * count)
   const diffuse = new Float32Array(18 * stride)
   const uniforms = {
+    auroraAmbient: { value: new Color(0) },
+    auroraIncident: { value: new Vector3() },
     landscapeScale: { value: 0 },
     beamCount: { value: 0 },
     beamDirections: { value: directions },
@@ -140,6 +144,17 @@ export function createLandscape() {
   }
   let previous: LandscapeLight | null = null
   let previousAmbient = 0
+  // An extended source persists independently of optional flashes, their
+  // gain, and the display settings for inspected meteor surfaces.
+  function setAurora(input: AuroraLight | null, referenceLux: number) {
+    if (input) {
+      uniforms.auroraAmbient.value.copy(input.ambient).multiplyScalar(1 / referenceLux)
+      uniforms.auroraIncident.value.copy(input.incident)
+    } else {
+      uniforms.auroraAmbient.value.setRGB(0, 0, 0)
+      uniforms.auroraIncident.value.set(0, 0, 0)
+    }
+  }
   function update(input: LandscapeLight | null, ambientLux = 0.001) {
     if (input === previous && ambientLux === previousAmbient) return
     previous = input
@@ -159,5 +174,5 @@ export function createLandscape() {
     // Brighter skies reduce our display response to the flash.
     uniforms.landscapeScale.value = gain / Math.max(ambientLux, light.baselineLux)
   }
-  return { uniforms, update }
+  return { uniforms, update, setAurora }
 }

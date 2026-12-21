@@ -1,9 +1,11 @@
+import type { ObserverSite } from '../astronomy/earth'
 import { observeAt } from '../astronomy/observation'
 import { landscapes } from '../landscapes/registry'
 import { resolveTime, type ScenarioValues } from '../scenarios'
 import { resolveMeteorSet } from '../scenarios/meteors'
 import { meteorSummary, meteorFacts } from './meteorSummary'
 import { isScenarioStart } from '../scenarios/time'
+import { auroraPresets, auroraScience, type AuroraConfig } from '../simulation/aurora/config'
 import { showerRegistry, streamMetrics } from '../simulation/showers'
 import { environment } from '../simulation/visibility/environment'
 import { streamSky } from './entries'
@@ -19,7 +21,7 @@ function stamp(utc: number) {
 // The opening can be on another day, even just outside the editor's years.
 // Match the opening frame's sampling grid. Reviewing a file never requests
 // trajectories, changes the live observer or allocates a new landscape.
-function conditionsAtOpening({ sky, presentation }: ScenarioValues, utc: number) {
+function conditionsAtOpening({ sky, presentation, aurora }: ScenarioValues, utc: number) {
   const unavailable = ['Viewing conditions unavailable for this date']
   if (!isScenarioStart(Math.floor(utc))) return unavailable
   try {
@@ -28,22 +30,43 @@ function conditionsAtOpening({ sky, presentation }: ScenarioValues, utc: number)
     const calendar = observeAt(sky, tick, shower)
     const frame = presentation.flights || presentation.entries ? streamSky(calendar) : calendar
     const { activity } = streamMetrics(shower, frame.solarLongitudeJ2000Deg, sky.minimumMg)
-    return assess(environment(frame, sky.conditions), activity, presentation).warnings
+    const light = aurora && auroraScience(aurora)
+    const conditions = light ? { ...sky.conditions, aurora: light } : sky.conditions
+    return assess(environment(frame, conditions), activity, presentation).warnings
   } catch {
     // The advisory estimate is independent of the activation checks.
     return unavailable
   }
 }
 
+function coordinates({ latitudeDeg: lat, longitudeDeg: lon, elevationM }: ObserverSite) {
+  return {
+    latitude: Math.abs(lat) + '° ' + (lat < 0 ? 'S' : 'N'),
+    longitude: Math.abs(lon) + '° ' + (lon < 0 ? 'W' : 'E'),
+    elevation: elevationM + ' m',
+  }
+}
+
+/** Disabled creative displays still include the full anchor when shared. */
+function auroraReview(config: AuroraConfig) {
+  const { placement } = config
+  return {
+    preset: auroraPresets[config.preset],
+    placement:
+      placement.kind === 'oval' ? 'Auroral oval · Simulated Kp ' + config.kp : 'Creative placement',
+    anchor: placement.kind === 'creative' ? coordinates(placement.anchor) : null,
+  }
+}
+
 /** Only called for a resolved file. Coordinates use the same precision as JSON. */
 export function scenarioFileReview(values: ScenarioValues) {
   const { sky, opening, presentation } = values
-  const { latitudeDeg: lat, longitudeDeg: lon, elevationM } = sky.site
   const utc = resolveTime(sky.epochUtcMs, opening.time)
   const collection = values.meteors && resolveMeteorSet(values.meteors, sky.epochUtcMs)
   if (collection && !collection.ok) throw new Error('The saved meteors could not be reviewed.')
   const events = collection?.value.events ?? []
   return {
+    aurora: values.aurora ? auroraReview(values.aurora) : null,
     authored: events.length
       ? {
           summary: meteorSummary(events),
@@ -53,9 +76,7 @@ export function scenarioFileReview(values: ScenarioValues) {
         }
       : null,
     landscape: landscapes[sky.landscapeId].name,
-    latitude: Math.abs(lat) + '° ' + (lat < 0 ? 'S' : 'N'),
-    longitude: Math.abs(lon) + '° ' + (lon < 0 ? 'W' : 'E'),
-    elevation: elevationM + ' m',
+    ...coordinates(sky.site),
     opening: stamp(utc),
     start: stamp(sky.epochUtcMs),
     warnings: conditionsAtOpening(values, utc),

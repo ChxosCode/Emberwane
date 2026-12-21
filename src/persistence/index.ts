@@ -4,6 +4,7 @@ import {
   checkRevision,
   failure,
   scenarioName,
+  summarizeContents,
   success,
   validateScenarioRecord,
   validateSky,
@@ -115,13 +116,11 @@ function library(db: IDBDatabase) {
             problems.push({ ...record, id })
             continue
           }
-          const {
-            scenario: { sky, opening, meteors },
-            ...metadata
-          } = record.value
+          const { scenario, ...metadata } = record.value
+          const { sky, opening } = scenario
           items.push({
             ...metadata,
-            ...(meteors && { authoredCount: meteors.length }),
+            ...summarizeContents(scenario),
             showerId: sky.shower.id,
             landscapeId: sky.landscapeId,
             openingUtcMs: resolveTime(sky.epochUtcMs, opening.time),

@@ -8,6 +8,7 @@ import {
   RedFormat,
   RepeatWrapping,
   RGBAFormat,
+  Vector2,
   Vector3,
 } from 'three'
 import { DEG, horizontalToEnu, type Horizontal } from '../astronomy/frames'
@@ -15,6 +16,7 @@ import { magnitude, type Vec3 } from '../astronomy/vector'
 import type { FlashField } from '../simulation/illumination/types'
 import { extinctionMag } from '../simulation/visibility/atmosphere'
 import { luminance, stellarLimit, type Environment } from '../simulation/visibility/environment'
+import type { AuroraLight } from './auroraLight'
 
 // Rows include both the horizon and zenith. Columns wrap continuously at north.
 // The coarse background is smooth. Disks and narrow glows use exact directions.
@@ -55,6 +57,9 @@ export function createIllumination() {
   const uniforms = {
     skyLight: { value: sky.texture },
     starLimit: { value: threshold.texture },
+    auroraField: { value: null as DataTexture | null },
+    auroraResponse: { value: null as DataTexture | null },
+    auroraWeights: { value: new Vector2() },
     flashLight: { value: null as DataTexture | null },
     flashScale: { value: 0 },
     airLoss: { value: air.texture },
@@ -72,6 +77,15 @@ export function createIllumination() {
   let extinction = -1
   let lastFlash: FlashField | null = null
   let flash: ReturnType<typeof table> | undefined
+
+  // The optional layer owns the two textures. Changing just the interpolation
+  // weights must not invalidate the far more expensive background sky.
+  function setAurora(light: AuroraLight | null) {
+    uniforms.auroraField.value = light?.texture ?? null
+    uniforms.auroraResponse.value = light?.response ?? null
+    if (light) uniforms.auroraWeights.value.set(1 - light.mix, light.mix)
+    else uniforms.auroraWeights.value.set(0, 0)
+  }
 
   // A field covers the whole sky. Reuse its upload on paused camera
   // changes. A new sample may share the previous sample's CPU buffer,
@@ -130,8 +144,8 @@ export function createIllumination() {
     // Disk positions and phase still move each second. Only the physical
     // background and stellar threshold tables can survive a change of UTC.
     if (
-      last?.altitudeOnly &&
-      environment.altitudeOnly &&
+      last?.clearAltitudeOnly &&
+      environment.clearAltitudeOnly &&
       last.conditions.skyMag === conditions.skyMag &&
       last.conditions.extinction === conditions.extinction
     )
@@ -140,7 +154,7 @@ export function createIllumination() {
     for (let y = 0; y < ROWS; y++) {
       const altitudeDeg = (90 * y) / (ROWS - 1)
       for (let x = 0; x < COLUMNS; x++) {
-        const light = environment.sample({ azimuthDeg: (360 * x) / COLUMNS, altitudeDeg })
+        const light = environment.clearSample({ azimuthDeg: (360 * x) / COLUMNS, altitudeDeg })
         // stellarLimit uses the reference 0.2 mag zenith loss. Convert it
         // to an apparent (post-transmission) limit, independent of the
         // observer's manual threshold, sensitivity, seed and gaze.
@@ -159,6 +173,7 @@ export function createIllumination() {
     uniforms,
     setEnvironment,
     setFlash,
+    setAurora,
     dispose() {
       uniforms.lunarSurface.value?.dispose()
       sky.texture.dispose()

@@ -2,18 +2,19 @@ import {
   resolveScenario,
   scenarioFormatVersion,
   authoredScenarioVersion,
+  auroraScenarioVersion,
   type Scenario,
   type ScenarioIssue,
 } from './index'
 
 const fileType = 'emberwane-scenario'
 const plainLimit = 64 * 1024
-const authoredLimit = 128 * 1024
+const fileLimit = 128 * 1024
 export const maxTitleLength = 120
 
 export interface ScenarioFile {
   readonly type: typeof fileType
-  readonly fileVersion: 1 | 2
+  readonly fileVersion: 1 | 2 | 3
   readonly title: string
   readonly scenario: Scenario
 }
@@ -56,7 +57,7 @@ function filename(title: string): string {
 export function reviewSavedSky(name: string, scenario: Scenario): ScenarioFile {
   return Object.freeze({
     type: fileType,
-    fileVersion: scenario.meteors ? 2 : 1,
+    fileVersion: scenario.aurora ? 3 : scenario.meteors ? 2 : 1,
     title: suggestedFileTitle(name),
     scenario,
   })
@@ -65,6 +66,10 @@ export function reviewSavedSky(name: string, scenario: Scenario): ScenarioFile {
 // Neither raw field paths (which can include private keys) nor revision strings
 // supplied by a file should reach the dialog.
 function explain(issue: ScenarioIssue): string {
+  if (issue.path === 'aurora.revision' && issue.code === 'incompatible-revision')
+    return 'This scenario requires a different aurora model revision.'
+  if (issue.path === 'aurora' && issue.code !== 'unexpected')
+    return 'The aurora configuration is missing or invalid.'
   const index = /^meteors\[(\d{1,2})\]/.exec(issue.path)
   if (index) {
     const event = 'Meteor ' + (Number(index[1]) + 1)
@@ -125,7 +130,7 @@ export function encodeScenarioFile(title: string, scenario: Scenario): Download 
   const blob = new Blob([JSON.stringify(result.value, null, 2) + '\n'], {
     type: 'application/json',
   })
-  if (blob.size > (result.value.fileVersion === 1 ? plainLimit : authoredLimit))
+  if (blob.size > (result.value.fileVersion === 1 ? plainLimit : fileLimit))
     return failure(tooLarge)
   return { ok: true, filename: filename(result.value.title), blob }
 }
@@ -137,7 +142,7 @@ function checkKeys(text: string, maxDepth: number): string {
   const stack: Set<string>[] = []
   for (const [token] of text.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}[\]]/g)) {
     if (token === '{' || token === '[') {
-      // Count arrays too. The deepest v2 path ends in composition fractions.
+      // Count arrays too. The deepest v2/v3 path ends in composition fractions.
       if (stack.length >= maxDepth) return unexpected
       stack.push(new Set())
     } else if (token === '}' || token === ']') stack.pop()
@@ -152,14 +157,14 @@ function checkKeys(text: string, maxDepth: number): string {
 }
 
 export async function readScenarioFile(file: Blob): Promise<Review> {
-  if (file.size > authoredLimit) return failure(tooLarge)
+  if (file.size > fileLimit) return failure(tooLarge)
   let bytes: ArrayBuffer
   try {
     bytes = await file.arrayBuffer()
   } catch {
     return failure('Could not read this file. Select it again or choose another file.')
   }
-  if (bytes.byteLength > authoredLimit) return failure(tooLarge)
+  if (bytes.byteLength > fileLimit) return failure(tooLarge)
   let text: string
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
@@ -174,10 +179,13 @@ export async function readScenarioFile(file: Blob): Promise<Review> {
   }
   if (!input || typeof input !== 'object' || !('type' in input) || input.type !== fileType)
     return failure('Choose an Emberwane scenario file.')
-  if (!('fileVersion' in input) || (input.fileVersion !== 1 && input.fileVersion !== 2))
+  if (
+    !('fileVersion' in input) ||
+    (input.fileVersion !== 1 && input.fileVersion !== 2 && input.fileVersion !== 3)
+  )
     return failure('Unsupported file version. Try a compatible version of Emberwane.')
-  const authored = input.fileVersion === 2
-  if (!authored && bytes.byteLength > plainLimit) return failure(tooLarge)
+  const plain = input.fileVersion === 1
+  if (plain && bytes.byteLength > plainLimit) return failure(tooLarge)
   if (!('title' in input) || typeof input.title !== 'string')
     return failure('Missing or invalid scenario title.')
   if (!('scenario' in input)) return failure('The scenario definition is missing.')
@@ -190,13 +198,19 @@ export async function readScenarioFile(file: Blob): Promise<Review> {
   // A newer scenario may have new fields or deeper nesting. Name the actual
   // incompatibility before applying the structural limits for this format.
   const scenario = input.scenario
+  const expected =
+    input.fileVersion === 3
+      ? auroraScenarioVersion
+      : plain
+        ? scenarioFormatVersion
+        : authoredScenarioVersion
   if (
     scenario &&
     typeof scenario === 'object' &&
     'formatVersion' in scenario &&
-    scenario.formatVersion !== (authored ? authoredScenarioVersion : scenarioFormatVersion)
+    scenario.formatVersion !== expected
   )
     return failure(unsupported)
-  const problem = checkKeys(text, authored ? 7 : 4)
+  const problem = checkKeys(text, plain ? 4 : 7)
   return problem ? failure(problem) : review(input.title, scenario)
 }

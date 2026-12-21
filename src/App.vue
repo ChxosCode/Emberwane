@@ -113,6 +113,7 @@ const startInDemo = new URLSearchParams(window.location.search).has('demo')
 const homeView = ref(
   startInDemo ? initialView : props.start ? (props.start.view ?? initialView) : exampleView,
 )
+const skyPanelRef = useTemplateRef<InstanceType<typeof SkyPanel>>('skyPanelRef')
 const skyExpanded = ref(false)
 const entriesExpanded = ref(false)
 let savedPanels: { sky: boolean; entries: boolean } | null = null
@@ -352,6 +353,25 @@ function currentView(): ViewSnapshot {
     recovery,
   })
   if (snapshot.value) context.push(['Center of view', nav.centerRegion])
+  const aurora = observer.auroraUI
+  if (snapshot.value && aurora.config.enabled) {
+    const { target, status } = aurora.read()
+    context.push([
+      'Aurora',
+      (aurora.config.placement.kind === 'oval'
+        ? 'Simulated Kp ' + aurora.config.kp
+        : 'Creative placement') +
+        '. ' +
+        status +
+        (target
+          ? ' Strongest region near ' +
+            (Math.round(target.azimuthDeg) % 360) +
+            '° azimuth and ' +
+            Math.round(target.altitudeDeg) +
+            '° altitude.'
+          : ''),
+    ])
+  }
   if (inspection.authored.events.length) {
     context.push([
       'Authored meteors',
@@ -1186,6 +1206,7 @@ onBeforeUnmount(() => {
           :sky-phase="preparation === 'waiting' ? skyTiming : 'idle'"
           @restart="(which) => (which === 'physics' ? inspection.restartCalculation() : retrySky())"
           @settings="showSettings"
+          @aurora="skyPanelRef?.openAurora()"
           @open="openExplore"
           @close="closeExplore"
           @launch="launch"
@@ -1364,6 +1385,7 @@ onBeforeUnmount(() => {
       </svg>
       <div v-show="!inspection.inspecting" :key="observationRevision">
         <SkyPanel
+          ref="skyPanelRef"
           v-if="snapshot && optics"
           :mixed="!!inspection.authored.events.length"
           :visible="!inspection.inspecting && !hidden"
@@ -1395,7 +1417,7 @@ onBeforeUnmount(() => {
         <EntryPanel
           v-if="snapshot && entryWindow && optics && terrain"
           :optics="optics"
-          :conditions="conditions"
+          :conditions="observer.observing.value"
           :fast="navigating || (playing && rate > 60)"
           :authored-suspended="playing && rate > 1"
           v-model:seed="seed"
@@ -1542,7 +1564,7 @@ onBeforeUnmount(() => {
           <SkyTimeline
             :authored="inspection.authored"
             :site="optics.sky.site"
-            :conditions="conditions"
+            :conditions="observer.observing.value"
             :selected="inspection.selectedFlight"
             :model="inspection.skyModel"
             :profile="inspection.profile"

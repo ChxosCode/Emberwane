@@ -21,6 +21,7 @@ function supported({ editor, field }: EditorDraft) {
       return ['azimuth', 'altitude', 'fov'].includes(field)
     case 'conditions':
       return field === 'observerSeed'
+    case 'aurora':
     case 'activity':
       return field === 'seed'
     case 'experiment':

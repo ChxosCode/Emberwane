@@ -2,6 +2,7 @@ import type { ObserverSite } from '../astronomy/earth'
 import type { LandscapeDefinition, LandscapeId } from '../landscapes/registry'
 import type { View } from '../observer/view'
 import type { AppearanceSettings } from '../simulation/appearance'
+import type { AuroraConfig } from '../simulation/aurora/config'
 import type {
   ProfileChoice,
   ShowerDefinition,
@@ -16,6 +17,7 @@ import type { AuthoredMeteor } from './meteors/types'
 // The serialized scenario has its own version, independent of the file envelope.
 export const scenarioFormatVersion = 1
 export const authoredScenarioVersion = 2
+export const auroraScenarioVersion = 3
 
 /** Inputs for the committed observation. Never store a registry object or an editor draft. */
 export interface ScenarioSky {
@@ -55,6 +57,7 @@ export interface ScenarioOpening {
 
 export interface ScenarioValues {
   readonly meteors?: readonly AuthoredMeteor[]
+  readonly aurora?: AuroraConfig
   readonly sky: ScenarioSky
   readonly presentation: ScenarioPresentation
   readonly opening: ScenarioOpening
@@ -73,7 +76,8 @@ export interface ScenarioCompatibility {
 }
 
 export interface Scenario extends ScenarioValues {
-  readonly formatVersion: typeof scenarioFormatVersion | typeof authoredScenarioVersion
+  readonly formatVersion:
+    typeof scenarioFormatVersion | typeof authoredScenarioVersion | typeof auroraScenarioVersion
   readonly compatibility: ScenarioCompatibility
 }
 

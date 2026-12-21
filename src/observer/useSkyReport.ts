@@ -42,6 +42,7 @@ export function useSkyReport(
   const minute = ref(0)
   const service = inject(skyServiceKey)!
   const timing = useCalculationTiming()
+  let debounce: ReturnType<typeof setTimeout> | undefined
   let abort: (() => void) | undefined
   // The continuation retains the exact search origin, direction, selected ID
   // and remaining minutes. Retry only the missing minute of that search.
@@ -137,6 +138,8 @@ export function useSkyReport(
     request({ ...same })
   }
   function cancelRequest() {
+    clearTimeout(debounce)
+    debounce = undefined
     current = null
     abort?.()
     abort = undefined
@@ -165,14 +168,22 @@ export function useSkyReport(
     const options = input()
     cancel()
     report.value = null
-    if (options && mode === 'live')
-      request({
-        options,
-        search: false,
-        visit(result) {
-          report.value = result
-        },
-      })
+    if (options && mode === 'live') {
+      const start = () =>
+        request({
+          options,
+          search: false,
+          visit(result) {
+            report.value = result
+          },
+        })
+      // Cancel immediately. Only delay the replacement minute while editing
+      // a directional sky. Searches always use the current committed inputs.
+      if (options.conditions.aurora) {
+        timing.begin()
+        debounce = setTimeout(start, 150)
+      } else start()
+    }
   }
   // A manual search snapshots its starting minute in the click handler.
   // Flush that change before dispatch so it cannot cancel its own first request.

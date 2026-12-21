@@ -817,6 +817,16 @@ export function useScenarioLibrary(
 
   function showGuard() {
     const first = guard!.sources[0]!
+    const carry = guard!.applying && first.link === links.current.value
+    const kept = carry
+      ? [
+          first.sky.meteors &&
+            'Your authored meteors carry over. Relative times follow the new start.',
+          first.sky.aurora && 'Your aurora settings carry over.',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : ''
     const sky = first.link.record
       ? '“' + first.link.record.name + '”'
       : first.link.importedTitle
@@ -827,8 +837,8 @@ export function useScenarioLibrary(
         ? 'Your previous observation has changes to '
         : 'You have changes to ') +
       sky +
-      (guard!.applying && first.link === links.current.value && first.sky.meteors
-        ? '. Continuing replaces the current observation without saving it. Your authored meteors carry over. Relative times follow the new start.'
+      (kept
+        ? '. Continuing replaces the current observation without saving it. ' + kept
         : '. Continuing without saving will discard them. Meteor experiments are separate.')
     ui.page = 'guard'
     void run(async () => {}, false)

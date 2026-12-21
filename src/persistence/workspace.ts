@@ -33,6 +33,7 @@ const draft = record({
     'setup',
     'camera',
     'activity',
+    'aurora',
     'conditions',
     'experiment',
     'breakup',
@@ -172,8 +173,11 @@ function observation(sky: Scenario, crossing: Reader<MeteorRef>): Reader<Observa
     const { recent, sighting } = result.navigation ?? {}
     if (sighting && (!recent || sighting.instant < recent.utcMs || sighting.instant > result.utcMs))
       invalid(path + '.navigation.sighting', 'The sighting does not belong to this observation.')
-    for (const { editor } of result.drafts) {
-      if (!['setup', 'camera', 'conditions', 'activity'].includes(editor)) invalid(path + '.drafts')
+    for (const { editor, field } of result.drafts) {
+      if (editor === 'aurora') {
+        if (!sky.aurora || field !== 'seed') invalid(path + '.drafts')
+      } else if (!['setup', 'camera', 'conditions', 'activity'].includes(editor))
+        invalid(path + '.drafts')
     }
     return result
   }
@@ -193,6 +197,7 @@ function investigation(scenario: Scenario, crossing: Reader<MeteorRef>): Reader<
       if (
         editor === 'setup' ||
         editor === 'activity' ||
+        editor === 'aurora' ||
         (editor === 'train' && !parsed.train) ||
         (editor === 'recovery' && !parsed.recovery)
       )

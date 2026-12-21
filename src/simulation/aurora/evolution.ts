@@ -35,34 +35,42 @@ const forms = {
 } as const
 
 export function evolution(settings: AuroraSettings, seconds: number) {
-  const [count, fold, strength, gain] = forms[settings.form]
+  const [layers, fold, strength, gain] = forms[settings.form]
+  const count = settings.bands ?? layers
   const { seed, activity, brightness, kp } = settings
   const quiet = settings.form === 'arc'
   const natural = settings.placement.kind === 'oval'
   const storm = settings.form === 'storm'
   const excitation = strength * activity
   const power = brightness * gain * (natural ? 0.8 + 0.073 * kp : 1)
-  const drift = seconds * (quiet ? 0.35 : storm ? 1.25 : 0.86)
+  const speed = quiet ? 0.35 : storm ? 1.25 : 0.86
+  const drift = seconds * (settings.drift ?? 1) + (settings.driftOffsetS ?? 0)
+  const waves = seconds * (settings.waves ?? 1) + (settings.wavesOffsetS ?? 0)
+  const pulses = seconds * (settings.pulses ?? 1) + (settings.pulsesOffsetS ?? 0)
   const region = envelope(seed + 209, seconds / 943)
   const growth = envelope(seed + 183, seconds / 257)
   const spread = 0.64 + 0.58 * growth + 0.23 * region
   function sheet(layer: number) {
     const key = seed ^ Math.imul(layer + 1, 0x1b873593)
-    function phase(id: number, period: number) {
-      return turn * (variation(key, id) + (drift % period) / period)
+    function phase(id: number, period: number, age: number) {
+      return turn * (variation(key, id) + ((age * speed) % period) / period)
     }
-    const slow = phase(1, 851)
-    const shift = phase(2, -392)
-    const roll = phase(3, 128)
-    const curl = phase(4, -67)
-    const curl2 = phase(5, 39)
-    const wave = phase(6, 27)
-    const pulse = phase(7, -11.5)
-    const islands = phase(8, 156)
-    const diffuse = phase(9, -371)
+    const slow = phase(1, 851, drift)
+    const shift = phase(2, -392, drift)
+    const roll = phase(3, 128, drift)
+    const curl = phase(4, -67, waves)
+    const curl2 = phase(5, 39, waves)
+    const wave = phase(6, 27, waves)
+    const pulse = phase(7, -11.5, pulses)
+    const islands = phase(8, 156, drift)
+    const diffuse = phase(9, -371, drift)
     const anchor = variation(key, 10) * 32
     const development = envelope(key, seconds / 139)
-    const folds = fold * spread * (0.65 + 0.35 * activity) * (0.78 + 0.37 * development)
+    const folds =
+      (settings.folds ?? 1) * fold * spread * (0.65 + 0.35 * activity) * (0.78 + 0.37 * development)
+    const harmonic = (n: number) => Math.round(n / (settings.foldScale ?? 1))
+    const kinkFrequency = harmonic(52),
+      pleatFrequency = harmonic(76)
     const energy =
       power *
       (layer === 0
@@ -74,8 +82,8 @@ export function evolution(settings: AuroraSettings, seconds: number) {
     return (a: number) => {
       const broad = Math.sin(12 * a + slow)
       const bend = Math.sin(24 * a + shift + 0.69 * broad)
-      const kink = 52 * a + roll + 0.77 * bend + 0.44 * Math.sin(17 * a + shift)
-      const pleat = 76 * a + curl + 0.49 * Math.sin(kink)
+      const kink = kinkFrequency * a + roll + 0.77 * bend + 0.44 * Math.sin(17 * a + shift)
+      const pleat = pleatFrequency * a + curl + 0.49 * Math.sin(kink)
       const twist = folds * (0.0078 * Math.cos(pleat) + 0.00155 * Math.sin(137 * a + curl2))
       const depth =
         (0.38 * broad + 0.206 * bend) * (quiet ? 0.3 : 1) +
@@ -100,7 +108,18 @@ export function evolution(settings: AuroraSettings, seconds: number) {
         energy *
         (0.16 + 0.84 * (0.5 + 0.5 * Math.sin(14 * a + diffuse + 0.35 * broad)) ** 2) *
         (quiet ? 0.04 : storm ? 0.3 : 0.14)
-      return { depth, twist, along: (a * 64) / turn + anchor, green, violet, red }
+      const coverage = settings.coverage ?? 1
+      const fill = ease((zone + 1.26 * coverage - 1) / 0.26) * Math.min(1, coverage * 5)
+      const variation = settings.variation ?? 1
+      const localGreen = Math.max(0, energy * 0.65 + (green - energy * 0.65) * variation)
+      return {
+        depth,
+        twist,
+        along: (a * 64) / turn + anchor,
+        green: fill * localGreen * (settings.green ?? 1),
+        violet: fill * violet * (settings.violet ?? 1),
+        red: fill * red * (settings.red ?? 1),
+      }
     }
   }
   return { count, quiet, excitation, sheet, spread }

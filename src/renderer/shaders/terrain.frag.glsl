@@ -85,7 +85,7 @@ void main() {
     vec3 daylight = mix(peaks * 1.58 + haze, forest, canopy);
     base = mix(peaks * (1.0 + ambient + twilight), daylight, day);
   }
-  if (terrain.a > 0.0 && landscapeScale > 0.0)
+  if (terrain.a > 0.0 && (landscapeScale > 0.0 || auroraIncident.z > 0.0))
     base = landscapeResponse(base, d, coord, terrain);
   gl_FragColor = vec4(perceivedDiffuse(base), terrain.a);
 }

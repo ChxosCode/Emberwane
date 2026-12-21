@@ -15,7 +15,11 @@ import { createFlightQuery } from '../flights/region'
 import { previousUtc } from '../solutions/interpolation'
 import type { FlightSolution, MotionSolution } from '../solutions'
 import { extinctionMag } from './atmosphere'
-import { environment, type Conditions, type Environment } from './environment'
+import {
+  environment,
+  type ObservingConditions as Conditions,
+  type Environment,
+} from './environment'
 import { observerDraw, perceptionProbability } from './perception'
 
 export const FIELD_ALTITUDE_DEG = 50
@@ -141,7 +145,7 @@ export function assessSolution(
       // Reject light outside the reference field before forming its groups.
       const focused = sources.filter((s) => dot(s.enu, center) >= fieldCosine * s.range)
       for (const source of sources) {
-        const threshold = (env.conditions.limit ?? env.sample(source.dir).limit) + extinction
+        const threshold = (env.conditions.limit ?? env.sample(source.dir, utcMs).limit) + extinction
         const delta = threshold - magnitudeFromIntensity(apertureFlux(source, sources))
         if (search !== 'field' && delta > bestDelta) {
           bestMs = utcMs
@@ -183,7 +187,7 @@ export function assessSolution(
     const mag = magnitudeFromIntensity(geometric) + extinctionMag(dir.altitudeDeg, extinction)
     // The stellar limit is on the catalog scale. Translate to the eye's
     // received scale by including a zenith column once on the stellar side.
-    const limit = env.conditions.limit ?? env.sample(dir).limit
+    const limit = env.conditions.limit ?? env.sample(dir, utcMs).limit
     const delta = limit + extinction - mag
     if (search === 'light' && mag < receivedMag) {
       receivedMs = utcMs

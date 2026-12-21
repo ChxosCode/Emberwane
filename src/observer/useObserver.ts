@@ -37,6 +37,7 @@ import { captureStudies, captureTrain } from './studyCapture'
 import type { CapturedInvestigation } from './flightCapture'
 import type { EditorDraft, ObservationState } from '../persistence/workspace'
 import type { AuroraDisplay } from '../renderer/aurora'
+import { provideAurora, withAurora } from './useAurora'
 import type { ScenarioOpening } from '../scenarios'
 import type { WorkspaceRequest } from './useWorkspaceModules'
 import { provideStars } from './useStars'
@@ -145,8 +146,7 @@ export function useObserver(
   const shower = shallowRef(opening.shower)
   provide(showerContext, shower)
   const reducedMotion = useReducedMotion()
-  // 9F supplies a transient display in the study only. Never infer one from
-  // the observer site, the meteor seed or a saved observation.
+  // Historical comparison layer, independent of permanent aurora settings.
   const aurora = shallowRef<AuroraDisplay | null>(null)
   const stars = provideStars(reducedMotion)
   const lunarSurface = provideLunarSurface(invalidateView)
@@ -168,7 +168,25 @@ export function useObserver(
   // A new sky owns fresh panel drafts even if both applied seeds are unchanged.
   const observationRevision = ref(0)
   const conditions = shallowRef<Conditions>({ ...defaultConditions })
-  const optics = computed(() => snapshot.value && environment(snapshot.value, conditions.value))
+  const auroraUI: ReturnType<typeof provideAurora> = provideAurora({
+    site: () => snapshot.value?.site,
+    sky: () => optics.value,
+    instant: () => skyTime?.bookmark().utcMs ?? snapshot.value?.utcMs ?? 0,
+    blocked: (d) => obstruction.value(d),
+    view,
+    look(d) {
+      userNavigation()
+      inspection.follow = false
+      view.azimuth = d.azimuthDeg
+      view.altitude = d.altitudeDeg
+    },
+  })
+  // Only modeled changes affect report provenance. Never send local rendering
+  // preferences or the renderer factory to a worker.
+  const observing = computed(() =>
+    auroraUI.science ? { ...conditions.value, aurora: auroraUI.science } : conditions.value,
+  )
+  const optics = computed(() => snapshot.value && environment(snapshot.value, observing.value))
   const terrain = shallowRef<Terrain | null>(null)
   // Identity changes on each committed mask, including at a paused UTC.
   const obstruction = computed(() => (terrain.value ? obstructionFor(terrain.value) : () => false))
@@ -213,7 +231,7 @@ export function useObserver(
     return assessSolution(
       solution,
       flightObserver(location),
-      environmentAtPeak(solution, location, conditions.value, shower.value),
+      environmentAtPeak(solution, location, observing.value, shower.value),
       obstruction.value,
     )
   })
@@ -290,7 +308,7 @@ export function useObserver(
     recoverySession = null
     restoring = null
   }
-  const recovery = useRecovery(inspection, view, conditions, optics, obstruction, (active) => {
+  const recovery = useRecovery(inspection, view, observing, optics, obstruction, (active) => {
     if (active) clock.hold('recovery', performance.now())
     else {
       clock.release('recovery', performance.now())
@@ -812,7 +830,7 @@ export function useObserver(
     const surveyChanged = galaxy.prepare(renderer, now, surveyEnabled, protect, reducedMotion.value)
     if (dirty) {
       const preview = relationship.active ? null : inspection.preview
-      renderer.setView(view, snapshot.value, optics.value, preview)
+      renderer.setView(view, snapshot.value, optics.value, preview, terrain.value)
       lunarSurface.frame(optics.value, renderer)
       const surface = canvas.value
       if (surface && inspection.inspecting) {
@@ -826,7 +844,7 @@ export function useObserver(
         rate.value,
         stars,
         scenery.grassMotion,
-        aurora.value,
+        auroraUI.display ?? aurora.value,
         playing.value,
       )
       const radiant = snapshot.value?.radiant
@@ -1427,7 +1445,9 @@ export function useObserver(
     const env = environmentAtPeak(
       flight,
       location,
-      parked?.conditions ?? conditions.value,
+      parked
+        ? { ...parked.conditions, ...(auroraUI.science && { aurora: auroraUI.science }) }
+        : observing.value,
       shower.value,
     )
     const assessment = assessSolution(flight, observer, env, obstruction.value)
@@ -1471,7 +1491,7 @@ export function useObserver(
       const environment = environmentAtPeak(
         solution,
         skyTime.observation.site,
-        conditions.value,
+        observing.value,
         event.shower,
       )
       const { receivedMs } = assessSolution(solution, observer, environment, obstruction.value)
@@ -2005,6 +2025,7 @@ export function useObserver(
       },
       (chosenOpening === undefined ? scenarioOpening.value : chosenOpening) ?? undefined,
       authored.value.definitions,
+      auroraUI.saved,
     )
   }
 
@@ -2016,6 +2037,7 @@ export function useObserver(
       ...configuration.value,
       allSky: allSky.value,
       authored: authored.value,
+      ...(auroraUI.saved && { aurora: auroraUI.saved }),
       featured: pinned.value,
       recent: lastViewed.value,
       spectral: inspection.skySpectral,
@@ -2058,6 +2080,7 @@ export function useObserver(
     try {
       authoring.reset()
       authored.value = saved.authored ?? emptyAuthored
+      auroraUI.install(saved.aurora)
       scenarioOpening.value = saved.scenario?.opening ?? null
       const display = saved.scenario?.display
       stars.setTwinklingSuggestion(display?.twinkling)
@@ -2463,7 +2486,7 @@ export function useObserver(
               stars.twinklingFor(presentation.twinkling),
               scenery.grassMotionFor(sky.landscapeId, presentation.grassMotion),
               environmentalFlashes.value,
-              aurora.value,
+              withAurora(destination.scenario.aurora, auroraUI.quality) ?? aurora.value,
             )
             signal.throwIfAborted()
           })
@@ -2520,6 +2543,7 @@ export function useObserver(
           endVisit()
           installObservation({
             ...settings,
+            ...(auroraUI.saved && { aurora: auroraUI.saved }),
             ...skyStart(settings.observation),
             authored: events,
             rate: 1,
@@ -2916,6 +2940,7 @@ export function useObserver(
     { flush: 'sync' },
   )
   watch(aurora, schedule)
+  watch(() => auroraUI.display, invalidateView)
   watch(view, invalidateView)
   watch(conditions, invalidateView)
   // Reuse the cached sky and projected guides when only the meteor light changes.
@@ -3037,6 +3062,8 @@ export function useObserver(
   return {
     nav,
     aurora,
+    auroraUI,
+    observing,
     stars,
     relationship,
     view,

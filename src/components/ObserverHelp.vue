@@ -349,6 +349,25 @@ defineExpose({ show })
               </p>
             </details>
             <details v-if="map">
+              <summary>Find and shape an aurora</summary>
+              <p>
+                Open <strong>Explore → Aurora</strong> or choose <strong>Aurora</strong> in the date
+                panel. Turn it on and choose <strong>Find aurora</strong> to face the brightest
+                visible band. Adjustments take effect as the sky plays.
+              </p>
+              <p>
+                The auroral oval uses approximate magnetic coordinates and simulated activity. If
+                it’s out of sight, raise <strong>Simulated Kp</strong> or choose
+                <strong>Place here</strong> for a creative display. Creative curtains stay at their
+                anchor until you move them in <strong>Placement details</strong>. A shared file
+                includes the anchor even with the display off.
+              </p>
+              <p>
+                Try <strong>Movement</strong> at 0% to freeze the curtains. Change the aurora seed
+                and replay the same meteor against a different background.
+              </p>
+            </details>
+            <details v-if="map">
               <summary>Find stars and constellations</summary>
               <p>
                 Open the date panel and choose <strong>Find in sky</strong
@@ -657,6 +676,12 @@ defineExpose({ show })
             The Perseid spectral reference starts neutral. The reference material uses a bulk
             density of 2,000 kg/m³ for controlled comparisons. Individual particles may be much more
             porous.
+          </p>
+          <p v-if="map">
+            <strong>Aurora</strong> adds light to the sky and terrain. Bright bands reduce contrast
+            and can lower automatic detection chances without changing the meteor’s received light.
+            A manual limit keeps the reference threshold fixed.
+            <strong>Color and appearance</strong> changes only the presentation.
           </p>
           <p>
             <strong>Enhanced</strong> · {{ enhancementDetail }} Clipping and display-white readings

@@ -6,6 +6,8 @@ uniform int beamCount;
 uniform vec4 beamDirections[8];
 uniform vec4 beamLights[8];
 uniform vec4 landscapeSky[18];
+uniform vec3 auroraAmbient;
+uniform vec3 auroraIncident;
 
 // Mirror the receiver's real spherical harmonics in ENU coordinates.
 // The projected cosine and solid-angle weights are in the coefficients.
@@ -89,9 +91,6 @@ vec3 landscapeResponse(vec3 base, vec3 rayDir, vec2 uv, vec4 texel) {
                       vec3(facing*0.24 + right*slope, 1.0), grass));
     skyAccess = mix(0.17 + 0.28*edge, 0.94, max(hills, grass));
   }
-  vec4 light = addDirectLight(skyIlluminance(n) * skyAccess, n, hills);
-  if (light.a <= 0.0) return base;
-
   // Preserve the highlights and recesses in the source, while keeping
   // dark tree detail independent of noisy 0/1 texture values.
   float textureGreen = broad.g / max(0.7,broad.a);
@@ -110,9 +109,22 @@ vec3 landscapeResponse(vec3 base, vec3 rayDir, vec2 uv, vec4 texel) {
     rho = mix(rho, 0.17*stalk, grass);
     material = mix(material, vec3(1.1,1.05,0.82), grass);
   }
+  // Diffuse glow reaches the meadow and exposed ridges more strongly
+  // than sheltered foliage. The broad ENU moment biases facing slopes.
+  float access = mix(cover, 1.0, hills);
+  if (auroraIncident.z>0.) {
+    float facingLight = max(0.,.25+.75*n.z+.55*dot(n.xy,auroraIncident.xy));
+    vec3 reflected = rho * facingLight * skyAccess * access * material * auroraAmbient;
+    vec3 linear = sRGBTransferEOTF(vec4(base,1.)).rgb;
+    vec3 glow = .040*(1.-exp(-3.*reflected));
+    base = sRGBTransferOETF(vec4(linear+(1.-linear)*glow,1.)).rgb;
+  }
+  if (landscapeScale<=0.) return base;
+  vec4 light = addDirectLight(skyIlluminance(n) * skyAccess, n, hills);
+  if (light.a <= 0.0) return base;
   // A diffuse patch reflects rho*E/pi. Dividing by the reference sky
   // luminance (baselineLux/pi) cancels pi. Keep the original night image
   // as a fixed photographic baseline and add only the meteor response.
-  float stops = log2(1.0 + rho * light.a * landscapeScale) * mix(cover, 1.0, hills);
+  float stops = log2(1.0 + rho * light.a * landscapeScale) * access;
   return showFlash(base, stops, light.rgb / light.a, material);
 }

@@ -11,6 +11,7 @@ import { resolveOpeningTime } from './time'
 import {
   scenarioFormatVersion,
   authoredScenarioVersion,
+  auroraScenarioVersion,
   type ScenarioCompatibility,
   type ScenarioIssue,
   type ScenarioOpening,
@@ -89,7 +90,11 @@ function resolve(
     scenario: Object.freeze({
       ...values,
       ...(ordered && { meteors: ordered }),
-      formatVersion: values.meteors ? authoredScenarioVersion : scenarioFormatVersion,
+      formatVersion: values.aurora
+        ? auroraScenarioVersion
+        : values.meteors
+          ? authoredScenarioVersion
+          : scenarioFormatVersion,
       compatibility,
     }),
     resolved: Object.freeze({ shower, landscape, openingUtcMs }),

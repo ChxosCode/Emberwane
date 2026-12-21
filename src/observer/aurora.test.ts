@@ -1,0 +1,107 @@
+import { expect, it } from 'vitest'
+import { capture, start, settle } from './observerTestHarness'
+import { buildAurora } from '../simulation/aurora/curtains'
+import { locateAurora } from './useAurora'
+import { changedSky } from './scenarioLinks'
+import { watchCheckpointEdits } from './checkpointSignals'
+
+it('starts unconfigured, supports live placement and keeps quality local across visits', async () => {
+  const app = await start()
+  app.playing.value = false
+  await settle()
+  const original = capture(app)
+  const editor = app.auroraUI
+  expect(original).not.toHaveProperty('aurora')
+  let edits = 0
+  const watcher = watchCheckpointEdits(
+    app,
+    () => edits++,
+    () => {},
+  )
+  editor.select('creative')
+  await settle()
+  expect(edits).toBe(1)
+  const enabled = capture(app)
+  expect(enabled.formatVersion).toBe(3)
+  expect(enabled.aurora?.placement.kind).toBe('creative')
+  expect(enabled.sky).toEqual(original.sky)
+  expect(enabled.opening).toEqual(original.opening)
+  expect(changedSky(app.links.current.value, enabled)).toBe(true)
+  const before = app.observing.value
+  editor.quality = 'low'
+  await settle()
+  expect(edits).toBe(1)
+  expect(capture(app)).toEqual(enabled)
+  editor.patch({ glow: 1.4, primaryColor: '#0000ff', palette: 'custom' })
+  expect(app.observing.value).toBe(before)
+  const tinted = capture(app)
+  expect(tinted.aurora).not.toEqual(enabled.aurora)
+  editor.patch({ brightness: 1.7 })
+  expect(app.observing.value).not.toBe(before)
+  const customized = capture(app)
+  app.launchExample('galaxy')
+  await settle()
+  expect(capture(app)).not.toHaveProperty('aurora')
+  app.leaveExample()
+  await settle()
+  expect(capture(app).aurora).toEqual(customized.aurora)
+  editor.patch({ enabled: false })
+  expect(app.observing.value).toBe(app.conditions.value)
+  expect(capture(app).aurora?.seed).toBe(customized.aurora?.seed)
+  editor.patch({ enabled: true })
+  expect(capture(app).aurora).toEqual(customized.aurora)
+  watcher.stop()
+})
+
+it('freezes at the edited instant, and changes the independent speeds without phase jumps', async () => {
+  const app = await start()
+  app.playing.value = false
+  await settle()
+  const editor = app.auroraUI
+  editor.place()
+  const shot = () => {
+    const sky = capture(app)
+    const t = sky.opening.time
+    if (t.kind !== 'absolute') throw Error('Expected absolute time')
+    return buildAurora(editor.science!, sky.sky.site, t.utcMs).strips[0]![255]!
+  }
+  const before = shot()
+  editor.patch({ motion: 0 })
+  app.skip(1000)
+  await settle()
+  expect(shot()).toEqual(before)
+  editor.patch({ motion: 1.2 })
+  expect(shot()).toEqual(before)
+  editor.patch({ waves: 0.75, drift: 1.25, pulses: 0.5 })
+  const changed = shot()
+  expect(changed.bottom.x).toBeCloseTo(before.bottom.x, 5)
+  expect(changed.green).toBeCloseTo(before.green, 6)
+  app.skip(12)
+  await settle()
+  expect(shot()).not.toEqual(before)
+})
+
+it('finds only unobstructed regions, preserves the creative anchor and resets the preset independently', async () => {
+  const app = await start()
+  app.playing.value = false
+  await settle()
+  const editor = app.auroraUI
+  editor.place()
+  const target = editor.read().target
+  expect(target).not.toBeNull()
+  expect(locateAurora(app.optics.value!, app.optics.value!.sky.utcMs, () => true).status).toContain(
+    'landscape',
+  )
+  editor.find()
+  expect(app.view.azimuth).toBe(target!.azimuthDeg)
+  const placement = editor.config.placement
+  if (placement.kind !== 'creative') throw Error('Missing creative placement')
+  editor.patch({ coverage: 0.3, placement: { ...placement, distanceKm: 180 } })
+  expect(editor.modified).toBe(true)
+  editor.reset()
+  expect(editor.config.placement).toMatchObject({
+    anchor: placement.anchor,
+    bearingDeg: placement.bearingDeg,
+  })
+  expect(editor.modified).toBe(false)
+})

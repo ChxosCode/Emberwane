@@ -21,6 +21,14 @@ export interface LocalScenario {
 
 export const checkpointVersion = 2
 export const authoredCheckpointVersion = 3
+export const auroraCheckpointVersion = 4
+
+/** Version the private envelope independently. In particular, a scenario with
+ * both authorship and an aurora always needs the aurora-capable reader. */
+export function checkpointVersionFor(scenario: Scenario) {
+  if (scenario.aurora) return auroraCheckpointVersion
+  return scenario.meteors ? authoredCheckpointVersion : checkpointVersion
+}
 
 /** A session identifies one workspace incarnation. The last accepted revision
  * belongs to that session, never to the scenario or to the latest list read. */
@@ -32,7 +40,7 @@ export interface WorkspaceSession {
 
 export interface Checkpoint extends WorkspaceSession {
   /** The source format on disk. The snapshot is always decoded for the current app. */
-  readonly version: 1 | typeof checkpointVersion | typeof authoredCheckpointVersion
+  readonly version: 1 | ReturnType<typeof checkpointVersionFor>
   readonly modifiedAt: number
   readonly snapshot: WorkingSnapshot
 }
@@ -49,9 +57,22 @@ export interface ResumedWorkspace extends OwnedCheckpoint {
   readonly record: LocalScenario | null
 }
 
+interface ScenarioContents {
+  readonly authoredCount?: number
+  readonly auroraMode?: 'off' | 'creative' | 'oval'
+}
+
+/** Neither saved nor autosaved list rows need the private location or anchor. */
+export function summarizeContents({ meteors, aurora }: Scenario): ScenarioContents {
+  return {
+    ...(meteors && { authoredCount: meteors.length }),
+    ...(aurora && { auroraMode: aurora.enabled ? aurora.placement.kind : 'off' }),
+  }
+}
+
 /** A read-only projection for discovery. The session-shaped fields identify
  * the reviewed version. Listing never issues a live editing handle. */
-export interface WorkspaceSummary extends WorkspaceSession {
+export interface WorkspaceSummary extends WorkspaceSession, ScenarioContents {
   readonly name: string | null
   readonly scenarioRevision: string | null
   readonly modifiedAt: number
@@ -60,7 +81,6 @@ export interface WorkspaceSummary extends WorkspaceSession {
   readonly landscapeId: Scenario['sky']['landscapeId']
   /** The private observation's UTC, distinct from the save date and opening. */
   readonly utcMs: number
-  readonly authoredCount?: number
   readonly diverged: boolean
 }
 
@@ -81,8 +101,7 @@ export interface UnavailableReview {
   readonly modifiedAt: number | null
 }
 
-export interface LibrarySummary extends Omit<LocalScenario, 'scenario'> {
-  readonly authoredCount?: number
+export interface LibrarySummary extends Omit<LocalScenario, 'scenario'>, ScenarioContents {
   readonly showerId: string
   readonly landscapeId: Scenario['sky']['landscapeId']
   readonly openingUtcMs: number
@@ -215,7 +234,12 @@ function decodeCheckpoint(
       : undefined
   if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)
     return failure('invalid', 'Invalid checkpoint version.')
-  if (version !== 1 && version !== checkpointVersion && version !== authoredCheckpointVersion)
+  if (
+    version !== 1 &&
+    version !== checkpointVersion &&
+    version !== authoredCheckpointVersion &&
+    version !== auroraCheckpointVersion
+  )
     return failure('incompatible', 'This checkpoint version is unsupported.')
   const common = ['owner', 'version', 'revision', 'modifiedAt', 'snapshot'] as const
   if (
@@ -237,7 +261,9 @@ function decodeCheckpoint(
         ? 'This autosave requires another version of Emberwane.'
         : 'This autosave could not be read.',
     )
-  if ((version === authoredCheckpointVersion) !== !!snapshot.value.scenario.meteors)
+  if (
+    (version === 1 ? checkpointVersion : version) !== checkpointVersionFor(snapshot.value.scenario)
+  )
     return failure('incompatible', 'This checkpoint requires a different scenario version.')
   return success(
     Object.freeze({
@@ -278,7 +304,7 @@ export function summarizeCheckpoint(
       showerId: sky.shower.id,
       landscapeId: snapshot.investigation?.flight.landscapeId ?? sky.landscapeId,
       utcMs: snapshot.observation.utcMs,
-      ...(snapshot.scenario.meteors && { authoredCount: snapshot.scenario.meteors.length }),
+      ...summarizeContents(snapshot.scenario),
       diverged: record !== null && !sameSettings(record.scenario, snapshot.scenario),
     }),
   )

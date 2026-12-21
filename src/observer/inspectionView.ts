@@ -247,7 +247,7 @@ export function viewedFlights(
         })
         for (const source of sources) {
           const mag = magnitudeFromIntensity(apertureFlux(source, sources))
-          if (mag > env.sample(source.dir).limit + k + 0.6) continue
+          if (mag > env.sample(source.dir, instant).limit + k + 0.6) continue
           hits.push({ ...source.point, flight, instant, mag })
         }
         continue
@@ -272,7 +272,7 @@ export function viewedFlights(
       if (!point) continue
       const k = env.conditions.extinction
       const mag = apparentMag + extinctionMag(r.altitudeDeg, k)
-      if (mag > env.sample(r).limit + k + 0.6) continue
+      if (mag > env.sample(r, instant).limit + k + 0.6) continue
       hits.push({ ...point, flight, instant, mag })
     }
   }

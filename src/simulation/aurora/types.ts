@@ -1,8 +1,40 @@
 import type { ObserverSite } from '../../astronomy/earth'
 import type { Vec3 } from '../../astronomy/vector'
 
-/** Private 9F input. The public scenario and checkpoint formats have no aurora yet. */
-export interface AuroraSettings {
+/** The historical 9F reference scenes omit these values. The portable
+ * configuration expands every control, including the two phase anchors. */
+export interface AuroraControls {
+  readonly enabled: boolean
+  readonly phaseUtcMs: number
+  readonly driftOffsetS: number
+  readonly wavesOffsetS: number
+  readonly pulsesOffsetS: number
+  readonly coverage: number
+  readonly bands: number
+  readonly baseKm: number
+  readonly extentKm: number
+  readonly inclinationDeg: number
+  readonly folds: number
+  readonly foldScale: number
+  readonly thickness: number
+  readonly variation: number
+  readonly green: number
+  readonly red: number
+  readonly violet: number
+  readonly drift: number
+  readonly waves: number
+  readonly pulses: number
+  readonly rays: number
+  readonly definition: number
+  readonly saturation: number
+  readonly glow: number
+  readonly palette: 'simulated' | 'custom'
+  readonly lowerColor: string
+  readonly primaryColor: string
+  readonly upperColor: string
+}
+
+export interface AuroraSettings extends Partial<AuroraControls> {
   readonly revision: 1
   readonly seed: number
   readonly form: 'arc' | 'curtain' | 'active' | 'corona' | 'storm'

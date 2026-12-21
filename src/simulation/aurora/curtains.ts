@@ -10,7 +10,7 @@ import {
   magneticPosition,
   magneticUp,
 } from './magnetic'
-import { bottomKm, topKm, type AuroraFrame, type AuroraSettings, type Column } from './types'
+import type { AuroraFrame, AuroraSettings, Column } from './types'
 
 const turn = 2 * Math.PI
 const resolution = 3072
@@ -69,12 +69,21 @@ export function buildAurora(
 ): AuroraFrame {
   if (settings.revision !== 1 || !Number.isFinite(utcMs))
     throw new RangeError('Invalid aurora revision or time')
-  const instant = auroraUtc(utcMs, settings.motion, settings.motionOriginUtcMs)
+  const instant =
+    settings.phaseUtcMs === undefined
+      ? auroraUtc(utcMs, settings.motion, settings.motionOriginUtcMs)
+      : settings.phaseUtcMs +
+        (utcMs - (settings.motionOriginUtcMs ?? J2000_NOON_UTC_MS)) * settings.motion
   const seconds = (instant - J2000_NOON_UTC_MS) * 0.001
   const { count, sheet, quiet, excitation, spread } = evolution(settings, seconds)
   const strips: Column[][] = []
   const frame = { strips, seconds, quiet, excitation }
-  if (!settings.brightness) return frame
+  if (settings.enabled === false || !settings.brightness || settings.coverage === 0) return frame
+  // Preserve the material coordinates used by both samplers. The green
+  // onset (100) maps to the requested base and the top (420) to base+extent.
+  const extent = settings.extentKm ?? 320
+  const base = (settings.baseKm ?? 100) - extent / 16
+  const height = (extent * 17) / 16
   const observer = geodeticToEcef(site)
   const basis = axes(site)
   // The dipole tangent is locally straight over the luminous interval.
@@ -82,9 +91,11 @@ export function buildAurora(
   function column(strip: Column[], point: Vec3, axis: Vec3, p: Profile, gain: number) {
     const bottom = unrotate(subtract(point, observer), basis)
     const range = magnitude(bottom)
-    const scale = ((topKm - bottomKm) * magnitude(point)) / dot(point, axis)
+    const scale = (height * magnitude(point)) / dot(point, axis)
     const top = translated(bottom, unrotate(axis, basis), scale)
-    const light = (gain * (1 - ease((range - 980) / 560))) / (1 + 0.0000022 * range * range)
+    const light =
+      ((settings.thickness ?? 1) * gain * (1 - ease((range - 980) / 560))) /
+      (1 + 0.0000022 * range * range)
     strip.push({
       bottom,
       top,
@@ -99,8 +110,9 @@ export function buildAurora(
     // Bend a freely aimed arc around a fixed geographic anchor. A synthetic
     // lean also works at the magnetic equator, where field lines are level.
     const [east, north, up] = axes(placement.anchor)
-    const origin = geodeticToEcef({ ...placement.anchor, elevationM: bottomKm * 1000 })
-    const axis = translated(translated(up, east, -0.13), north, 0.11)
+    const origin = geodeticToEcef({ ...placement.anchor, elevationM: base * 1000 })
+    const lean = Math.tan((settings.inclinationDeg ?? 10) * DEG) / Math.tan(10 * DEG)
+    const axis = translated(translated(up, east, -0.13 * lean), north, 0.11 * lean)
     for (let layer = 0; layer < count; layer++) {
       const sample = sheet(layer)
       const strip: Column[] = []
@@ -145,10 +157,10 @@ export function buildAurora(
       const sector = 0.5 + 0.5 * Math.cos(a - midnight)
       // Contract the dayside, allow stronger activity farther from midnight.
       const lat = edge + offset + 1.7 * p.depth + 3.8 * (1 - sector)
-      const point = magneticPosition(pole * lat, (a + p.twist) / DEG, bottomKm)
+      const point = magneticPosition(pole * lat, (a + p.twist) / DEG, base)
       column(strip, point, magneticUp(point), p, 0.1 + 0.9 * sector ** (2 - 0.14 * settings.kp))
     }
-    if (strip.some((c) => c.green > 0 && c.top.z > 0))
+    if (strip.some((c) => c.green + c.red + c.violet > 0 && c.top.z > 0))
       strips.push(
         resolved(strip, step * 6470 * Math.cos((edge + offset) * DEG), half === resolution / 2),
       )

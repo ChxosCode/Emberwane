@@ -2,6 +2,8 @@ import { DEG, horizontalToEnu, type Horizontal } from '../../astronomy/frames'
 import { lunarAt } from '../../astronomy/lunar'
 import type { SkySnapshot } from '../../astronomy/observation'
 import { dot, type Vec3 } from '../../astronomy/vector'
+import { auroraPair, auroralLuminance } from '../aurora/field'
+import type { AuroraSettings } from '../aurora/types'
 import { transmission } from './atmosphere'
 
 export interface Conditions {
@@ -30,6 +32,10 @@ export const defaultConditions: Conditions = Object.freeze({
   observerSeed: 1,
 })
 
+/** Derived observation inputs only. A camera, a device or a palette change
+ * never changes the source of a visibility report. */
+export type ObservingConditions = Conditions & { readonly aurora?: AuroraSettings }
+
 export interface SkyLight {
   skyMag: number
   /** Zenith-equivalent stellar limit on this background. Compare against
@@ -38,6 +44,7 @@ export interface SkyLight {
   moonFraction: number
   sunFraction: number
   artificialFraction: number
+  auroraFraction: number
 }
 
 // V zero point in lux and equivalent surface brightness in cd/m².
@@ -116,7 +123,7 @@ function solarGlow(cosAngle: number) {
 
 /** One immutable set of direction-dependent observing conditions. Compute
  * the Moon and zenith terms once per snapshot, outside the ray sampler. */
-export function environment(sky: SkySnapshot, settings: Conditions = defaultConditions) {
+export function environment(sky: SkySnapshot, settings: ObservingConditions = defaultConditions) {
   const conditions = Object.freeze({ ...settings })
   const { skyMag, extinction: k, limit, sensitivity } = conditions
   if (
@@ -137,7 +144,7 @@ export function environment(sky: SkySnapshot, settings: Conditions = defaultCond
   const natural = Math.min(naturalZenith, dark)
   const artificial = dark - natural
 
-  function sample(direction: Horizontal): SkyLight {
+  function background(direction: Horizontal, aurora: number): SkyLight {
     const ray = horizontalToEnu(direction)
     const up = Math.max(0, ray.z)
     const mass = scatteringMass(up)
@@ -145,25 +152,36 @@ export function environment(sky: SkySnapshot, settings: Conditions = defaultCond
     const urban = artificial * (1 + 0.6 * (mass - 1))
     const sunlight = solar * (1 + 0.7 * (1 - up) + solarGlow(dot(ray, sun)))
     const moonGlow = lunar?.(ray, mass) ?? 0
-    const total = airglow + urban + sunlight + moonGlow
+    const total = airglow + urban + sunlight + moonGlow + aurora
     return {
       skyMag: -2.5 * Math.log10(total / ZERO_LUMINANCE),
       limit: limit ?? stellarLimit(total) + REFERENCE_K - k + sensitivity,
       moonFraction: moonGlow / total,
       sunFraction: sunlight / total,
       artificialFraction: urban / total,
+      auroraFraction: aurora / total,
     }
   }
 
   // Without scattered sunlight or moonlight the physical background is
   // determined entirely by altitude, zenith brightness and extinction.
-  const altitudeOnly = solar === 0 && lunar === null
+  const clearAltitudeOnly = solar === 0 && lunar === null
+  const altitudeOnly = clearAltitudeOnly && !conditions.aurora
+  const clearSample = (direction: Horizontal) => background(direction, 0)
+  function sample(direction: Horizontal, utcMs = sky.utcMs) {
+    const field = conditions.aurora && auroraPair(conditions.aurora, sky.site, utcMs, k)
+    return background(direction, field ? auroralLuminance(field, direction) : 0)
+  }
   return {
     sky,
     conditions,
     moon,
     altitudeOnly,
-    zenith: sample({ azimuthDeg: 0, altitudeDeg: 90 }),
+    clearSample,
+    clearAltitudeOnly,
+    get zenith() {
+      return sample({ azimuthDeg: 0, altitudeDeg: 90 })
+    },
     sample,
   }
 }

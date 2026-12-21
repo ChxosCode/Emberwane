@@ -16,6 +16,7 @@ uniform float scintillation;
 uniform mat3 celestialToWorld;
 uniform vec2 drawingSize;
 uniform sampler2D starLimit;
+uniform sampler2D auroraResponse;
 varying vec2 centerPx;
 varying vec3 starColor;
 varying vec3 energy;
@@ -24,6 +25,13 @@ varying vec3 spread;
 void hideStar() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   gl_PointSize = 1.0;
+}
+
+// Fixed observer optics evaluated against the same luminance as the flight
+// samples. The lookup covers the whole display range, sampled at texel centers.
+float thresholdAt(float mag) {
+  float n=float(textureSize(auroraResponse,0).x);
+  return texture2D(auroraResponse, vec2((.5+(n-1.)*mag/24.)/n,.5)).r;
 }
 
 // Integer cycles in 1024 simulated seconds give continuous phase at wrap.
@@ -56,6 +64,10 @@ void main() {
   // transmitted magnitudes; the free observer controls never enter it.
   vec2 uv = skyUV(local);
   float margin = texture2D(starLimit,uv).r - magnitude;
+  float clearMag=texture2D(skyLight,uv).r;
+  float skyMag=auroraMagnitude(local,clearMag);
+  if (skyMag<clearMag)
+    margin+=min(0.,thresholdAt(skyMag)-thresholdAt(clearMag));
 #ifdef PLANET_LAYER
   // Recovery preview only. Planets have no HIP-indexed scientific history.
   margin -= planetDeficit;
@@ -66,7 +78,7 @@ void main() {
     return;
   }
 
-  float gain = contrastGain(texture2D(skyLight,uv).r);
+  float gain = contrastGain(skyMag);
   float intensity = 15.5 * exp2(-.74*magnitude) * pow(gain,.24);
   if (detailed) intensity *= mix(1.08,1.72,smoothstep(1.0,6.5,magnitude));
 #ifdef PLANET_LAYER

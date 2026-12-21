@@ -21,7 +21,7 @@ import type { PreviewRect, View } from '../observer/view'
 import type { MeteorSample } from '../simulation'
 import type { TrainSample } from '../simulation/trains/types'
 import type { FlashField } from '../simulation/illumination/types'
-import type { Environment } from '../simulation/visibility/environment'
+import { luminance, type Environment } from '../simulation/visibility/environment'
 import panoramaVertex from './shaders/panorama.vert.glsl?raw'
 import illuminationShader from './shaders/illumination.glsl?raw'
 import flashFragment from './shaders/flash.frag.glsl?raw'
@@ -150,9 +150,12 @@ function assemble(
   const centerBearing = { value: 0 }
   const bandBounds = { value: new Vector2() }
   const prairieLighting = { value: false }
+  let installedHorizon = assets.landscape.mask
+  let horizon = installedHorizon
   const artificialLight = { value: 0 }
   function orientLandscape(landscape: InstalledLandscape, texture: Texture) {
     definition = landscapes[landscape.id]
+    horizon = installedHorizon = landscape.mask
     ridgeline.value = texture
     const { projection, centerAzimuthDeg, lighting } = definition
     centerBearing.value = MathUtils.degToRad(centerAzimuthDeg)
@@ -267,6 +270,7 @@ function assemble(
   )
   resources.push(flights)
   let extinction = 0
+  let clearSky: Environment | null = null
   const mapMode = { value: false }
   const prairieWind = { value: new Vector4(0, 0, 0, 0) }
   const landscape = createLandscape()
@@ -306,6 +310,7 @@ function assemble(
     snapshot: SkySnapshot | null,
     environment: Environment | null,
     preview: PreviewRect | null = null,
+    observedHorizon?: LandscapeAssets['mask'],
   ) {
     const { clientWidth: width, clientHeight: height } = canvas
     if (!width || !height) return
@@ -354,8 +359,21 @@ function assemble(
       : 0
     mapMode.value = !!environment
     extinction = environment?.conditions.extinction ?? 0
+    clearSky = environment
+    // A direct demo opening can acquire its terrain after the panorama.
+    horizon = observedHorizon ?? installedHorizon
+    if (!environment) releaseAurora()
     site = snapshot?.site
     sky.setOrientation(snapshot)
+  }
+
+  function releaseAurora() {
+    if (!curtains) return
+    illumination.setAurora(null)
+    landscape.setAurora(null, 0)
+    curtains.dispose()
+    curtains = undefined
+    flash.material = flashOnly
   }
 
   function setSceneTime(
@@ -366,7 +384,31 @@ function assemble(
     display: AuroraDisplay | null = null,
     playing = true,
   ) {
-    aurora = display
+    aurora =
+      display &&
+      display.settings.enabled !== false &&
+      display.settings.brightness > 0 &&
+      display.settings.coverage !== 0
+        ? display
+        : null
+    // Prepare the directional field before guide picking. The display can
+    // still be in its first staged draw when the new horizon is in effect.
+    if (aurora && site && clearSky) {
+      curtains ??= aurora.create(renderer, camera, flashOnly)
+      const light = curtains.prepare(
+        aurora.settings,
+        site,
+        utcMs,
+        extinction,
+        horizon,
+        clearSky.conditions.aurora,
+      )
+      illumination.setAurora(light)
+      const referenceLux = light
+        ? Math.PI * luminance(clearSky.clearSample({ azimuthDeg: 0, altitudeDeg: 90 }).skyMag)
+        : 0
+      landscape.setAurora(light, Math.max(referenceLux, definition.lighting.ambientLux))
+    } else releaseAurora()
     transport = playing ? rate : 0
     sampleGrassMotion(
       prairieWind.value,
@@ -430,15 +472,11 @@ function assemble(
   ) {
     flash.visible = illumination.setFlash(mapMode.value && field ? field : null)
     flash.material = flashOnly
-    if (aurora && aurora.settings.brightness > 0 && site && mapMode.value) {
-      curtains ??= aurora.create(renderer, camera, flashOnly)
+    if (aurora && curtains && site && mapMode.value) {
       if (curtains.draw(aurora.settings, site, stellarTime, transport, resolution)) {
         flash.material = curtains.composite
         flash.visible = true
       }
-    } else if (curtains) {
-      curtains.dispose()
-      curtains = undefined
     }
     sky.render(renderer, camera, backdrop, perception)
     landscape.update(mapMode.value && surfaces ? surfaces : null, definition.lighting.ambientLux)

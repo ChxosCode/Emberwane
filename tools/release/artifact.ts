@@ -198,6 +198,12 @@ export function checkDistribution(
   unchanged(root, reference)
   // The historical 9B.4 writer predates the lazy authoring dialog.
   const required = new Set(sharedFiles)
+  // Older upgrade fixtures predate the deferred aurora editor and renderer bundle.
+  if (existsSync(join(sourceRoot, 'src/components/AuroraPanel.vue'))) {
+    required.add('AuroraPanel.js')
+    required.add('AuroraPanel.css')
+    required.add('sky-renderer.js')
+  }
   if (existsSync(join(sourceRoot, 'src/components/MeteorDialog.vue'))) {
     required.add('MeteorDialog.js')
     required.add('MeteorDialog.css')

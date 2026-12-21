@@ -198,7 +198,7 @@ function graphFlash(key: FlashMetric | null) {
   ui.flashMetric = key
 }
 const peakEnvironment = computed(
-  () => ui.thermal && environmentAtPeak(ui.thermal, site.value, conditions.value, ui.shower),
+  () => ui.thermal && environmentAtPeak(ui.thermal, site.value, props.optics.conditions, ui.shower),
 )
 const flashGraph = computed(() =>
   ui.thermal && ui.flashMetric

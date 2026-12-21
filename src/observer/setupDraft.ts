@@ -1,3 +1,4 @@
+import type { AuroraSettings } from '../simulation/aurora/types'
 import { shallowReactive } from 'vue'
 import { observeAt, type Observation } from '../astronomy/observation'
 import { parseUtc } from '../astronomy/time'
@@ -55,7 +56,7 @@ export function snapshotSetup(draft: SetupDraft, observation: Observation): Obse
   }
 }
 
-export function previewSetup({ location, current, options }: SetupDraft) {
+export function previewSetup({ location, current, options }: SetupDraft, aurora?: AuroraSettings) {
   const { date, time, ...site } = location
   if (
     date < '1900-01-01' ||
@@ -74,7 +75,7 @@ export function previewSetup({ location, current, options }: SetupDraft) {
       sky.solarLongitudeJ2000Deg,
       current.minimumMg,
     )
-    const optics = environment(sky, options.conditions)
+    const optics = environment(sky, aurora ? { ...options.conditions, aurora } : options.conditions)
     return {
       observation,
       radiant: sky.radiant,
@@ -142,6 +143,8 @@ export function assess(
     warn('Radiant below horizon', 'Few meteors are likely. Try another time or site.')
   if (radiant === 'low') warn('Low radiant', 'Try a time when the radiant is higher.')
   if (moonlight) warn('Bright moonlight', 'Moonlight may hide faint meteors.')
+  if (zenith.auroraFraction >= 0.5)
+    warn('Bright aurora overhead', 'Auroral light can reduce contrast for faint meteors.')
 
   const favorable =
     !warnings.length && radiant === 'high' && activity >= 0.9 && zenith.skyMag >= 20.5

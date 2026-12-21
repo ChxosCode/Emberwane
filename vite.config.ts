@@ -49,14 +49,20 @@ export default defineConfig({
               name: 'sky-names',
               test: /\/assets\/(stellar-identities\.csv|constellation-figures\.json)/,
             },
+            { name: 'three-core', test: /\/three\/build\/three\.core\.js$/ },
+            { name: 'three-webgl', test: /\/three\/build\/three\.module\.js$/ },
+            // Keep the display and UI code out of the science bundle.
+            {
+              name: 'sky-renderer',
+              test: /\/src\/renderer\/(shaders\/|aurora|landscape\.ts)/,
+              includeDependenciesRecursively: false,
+            },
             // Shared physics, illumination, sighting aggregation and reply validation stay
             // together. The Vue controls and prepared trajectories stay out.
             {
               name: 'science',
-              test: /\/src\/(simulation\/solutions\/index|renderer\/landscape|observer\/(authoredReports|skyValidation|landscape))\.ts$/,
+              test: /\/src\/(simulation\/solutions\/index|observer\/(authoredReports|skyValidation|landscape))\.ts$/,
             },
-            { name: 'three-core', test: /\/three\/build\/three\.core\.js$/ },
-            { name: 'three-webgl', test: /\/three\/build\/three\.module\.js$/ },
             // Checkpoint writes and explicit library actions share one lazy
             // reader. Keep these rules out of the ordinary observing code.
             {

@@ -105,6 +105,27 @@ const stop = useTemplateRef('stop')
 const back = useTemplateRef('back')
 const picker = useTemplateRef('picker')
 const meteorCount = (n = 0) => (n === 1 ? '1 authored meteor' : n + ' authored meteors')
+function auroraLabel(mode: LibrarySummary['auroraMode']) {
+  switch (mode) {
+    case 'oval':
+      return 'Auroral oval'
+    case 'creative':
+      return 'Creative aurora'
+    case 'off':
+      return 'Aurora off'
+    default:
+      return 'No aurora'
+  }
+}
+type Contents = Pick<LibrarySummary, 'authoredCount' | 'auroraMode'>
+// Include both sides of a difference (including zero or absent layers)
+// while keeping the saved and working summaries to one line each.
+function contents(current: Contents, other: Contents | null) {
+  const parts = []
+  if (current.authoredCount || other?.authoredCount) parts.push(meteorCount(current.authoredCount))
+  if (current.auroraMode || other?.auroraMode) parts.push(auroraLabel(current.auroraMode))
+  return parts.join(' · ')
+}
 const importButton = useTemplateRef('importButton')
 const filePage = computed(() => library.page === 'exportFile' || library.page === 'importFile')
 function chooseFile() {
@@ -398,8 +419,8 @@ watch(
                   {{ showerName(item.sky.showerId) }} · {{ landscapes[item.sky.landscapeId].name }}
                 </p>
                 <p>Opening · {{ stamp(item.sky.openingUtcMs) }}</p>
-                <p v-if="item.sky.authoredCount || item.work?.authoredCount">
-                  Saved sky · {{ meteorCount(item.sky.authoredCount) }}
+                <p v-if="contents(item.sky, item.work)">
+                  Saved sky · {{ contents(item.sky, item.work) }}
                 </p>
               </template>
               <template v-else-if="item.work">
@@ -425,8 +446,8 @@ watch(
                   >
                 </span>
                 <p>{{ autosavedAt(item.work) }}</p>
-                <p v-if="item.sky?.authoredCount || item.work.authoredCount">
-                  Working sky · {{ meteorCount(item.work.authoredCount) }}
+                <p v-if="contents(item.work, item.sky)">
+                  Working sky · {{ contents(item.work, item.sky) }}
                 </p>
                 <p v-if="item.work.diverged" class="difference">
                   Different sky configuration · {{ showerName(item.work.showerId) }} ·
@@ -779,6 +800,14 @@ watch(
             <p>
               {{ showerName(library.opening.sky.shower.id) }} ·
               {{ landscapes[library.opening.sky.landscapeId].name }}
+            </p>
+            <p v-if="library.opening.aurora">
+              {{
+                auroraLabel(
+                  library.opening.aurora.enabled ? library.opening.aurora.placement.kind : 'off',
+                )
+              }}
+              · Seed {{ library.opening.aurora.seed }}
             </p>
             <p>
               {{ library.opening.opening.autoplay ? 'Plays' : 'Opens paused' }} at

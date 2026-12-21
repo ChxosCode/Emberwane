@@ -3,6 +3,7 @@ import { guideScenario } from '../../e2e/fixtures/guideScenario'
 import { changedSky, skyLink } from '../observer/scenarioLinks'
 import { scenarioFileReview } from '../observer/scenarioFileReview'
 import { readPlacement, placementDraft, reschedule } from '../observer/meteorSchedule'
+import { defaultAurora } from '../simulation/aurora/config'
 import { createScenario, resolveScenario } from './index'
 import { encodeScenarioFile, readScenarioFile, reviewSavedSky } from './file'
 import { createMeteor, resolveMeteor, resolveMeteorSet, type AuthoredMeteor } from './meteors'
@@ -189,6 +190,24 @@ it('round-trips 32 full recipes at high precision, including Unicode and the v2 
   const result = await readScenarioFile(atLimit)
   assert(result.ok)
   expect(result.value.scenario).toStrictEqual(sky)
+  const { presentation, opening } = sky
+  const withAurora = createScenario({
+    sky: sky.sky,
+    presentation,
+    opening,
+    meteors: events,
+    aurora: {
+      ...defaultAurora('creative'),
+      enabled: true,
+      placement: { kind: 'creative', anchor: site, bearingDeg: 125.25, distanceKm: 223.875 },
+    },
+  })
+  assert(withAurora.ok)
+  const mixed = encodeScenarioFile('星'.repeat(120), withAurora.scenario)
+  assert(mixed.ok)
+  const decoded = await readScenarioFile(mixed.blob)
+  assert(decoded.ok)
+  expect(decoded.value.scenario).toStrictEqual(withAurora.scenario)
   expect((await readScenarioFile(new Blob([atLimit, ' ']))).ok).toBe(false)
   expect((await read({ ...file, scenario: { ...sky, meteors: [...events, named] } })).ok).toBe(
     false,
