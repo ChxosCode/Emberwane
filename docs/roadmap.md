@@ -1,6 +1,6 @@
 # Emberwane product roadmap
 
-**Working roadmap · December 19, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](milestone-9.md) is in progress on a separate feature branch. Milestones 10–18 are flexible proposals with no delivery dates.
+**Working roadmap · December 20, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](milestone-9.md) is in progress on a separate feature branch. Milestones 10–18 are flexible proposals with no delivery dates.
 
 ## Product vision
 
@@ -43,7 +43,7 @@ The [shared shower architecture](showers.md) and [Perseids](perseids/observing.m
 | Milestone                                           | Direction                                 | What someone could do                                                                             |
 | --------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | [8C–8E](milestone-8.md)                             | Additional showers · **Deferred**         | Observe the Leonids, Alpha Capricornids and Eta Aquariids. Catalog work can resume independently. |
-| [9](#9-scenarios-and-aurora)                        | Scenarios and Aurora · **9B in progress** | Compose a night with an aurora and several authored meteors, then save and share it.              |
+| [9](#9-scenarios-and-aurora)                        | Scenarios and Aurora · **9B complete**    | Compose a night with an aurora and several authored meteors, then save and share it.              |
 | [10](#10-natural-observation-and-persistent-trains) | Natural Observation and Persistent Trains | Revisit a missed crossing and watch its train drift as new meteors arrive.                        |
 | [11](#11-meteor-shower-creator)                     | Meteor Shower Creator                     | Create or duplicate a shower and tune its radiant, activity and populations.                      |
 | [12](#12-meteor-artistry-and-storms)                | Meteor Artistry and Storms                | Reuse designs, shape light curves and combine streams during an exceptional storm.                |
@@ -56,7 +56,7 @@ The [shared shower architecture](showers.md) and [Perseids](perseids/observing.m
 
 ## 9. Scenarios and Aurora
 
-**9B in progress.** [9A](scenario-architecture.md) established reproducible scenario definitions for both showers. [9B.1–9B.2](scenario-storage.md#saving-and-opening-a-sky) added the local library. [9B.3](milestone-9.md#9b3-personal-workspace-capture-and-restoration) is complete. [Restart verification](milestone-9.md#9b3f-verification) covers the private working sky, edited meteors and studies. [9B.4](scenario-storage.md#portable-scenario-files-in-9b4) lets someone share a saved sky while keeping their workspace private. [9B.5](scenario-storage.md#workflow-integration-and-recovery-in-9b5) protects edits during replacement and lets users review an unavailable autosave before removing it. Next is 9B.6, persistence and transfer verification. See the [9A–9I tracker](milestone-9.md#progress) and [state inventory](scenario-state.md).
+**9B complete.** [9A](scenario-architecture.md) established reproducible scenario definitions for both showers. [9B.1–9B.2](scenario-storage.md#saving-and-opening-a-sky) added the local library. [9B.3](milestone-9.md#9b3-personal-workspace-capture-and-restoration) is complete. [Restart verification](milestone-9.md#9b3f-verification) covers the private working sky, edited meteors and studies. [9B.4](scenario-storage.md#portable-scenario-files-in-9b4) lets someone share a saved sky while keeping their workspace private. [9B.5](scenario-storage.md#workflow-integration-and-recovery-in-9b5) protects edits during replacement and lets users review an unavailable autosave before removing it. [9B.6](milestone-9.md#9b6-verification) verified independent copies and private studies through restarts, file transfers and an application update. [9C · Authored meteors and experiment application](milestone-9.md#9c-authored-meteors-and-experiment-application) is next. See the [9A–9I tracker](milestone-9.md#progress) and [state inventory](scenario-state.md).
 
 A scenario is a complete, replayable sky. Its first release should support one generated meteor shower, one auroral system and multiple individually authored meteors. The existing Geminids and Perseids provide the starting showers. Simultaneous independent showers, multiple auroral systems and a general shower editor fall outside M9.
 
