@@ -75,6 +75,7 @@ const flights = defineModel<boolean>('flights', { required: true })
 const enhanced = defineModel<boolean>('enhanced', { required: true })
 const spectral = defineModel<boolean>('spectral', { required: true })
 const skyOptics = defineModel<AppearanceSettings['optics']>('skyOptics', { required: true })
+const flashes = defineModel<boolean>('flashes', { required: true })
 const paths = defineModel<boolean>('paths', { required: true })
 const active = computed(() => entries.value || flights.value)
 const astronomyOpen = ref(false)
@@ -311,6 +312,7 @@ const rangeKm = computed(() => {
           v-model:spectral="spectral"
           v-model:sky-optics="skyOptics"
           v-model:paths="paths"
+          v-model:flashes="flashes"
         />
         <button
           class="entries"

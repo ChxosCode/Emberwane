@@ -16,6 +16,21 @@ import {
 
 function matrix(): AuthoredEvidence {
   return {
+    lighting: engines.flatMap((engine) =>
+      (['open-prairie', 'mountain-valley'] as const).map((landscape) => ({
+        engine,
+        landscape,
+        id: 'D02' as const,
+        input: 'source',
+        utcMs: 1797235288297,
+        sky: 5,
+        terrain: 4,
+        singles: [
+          { sky: 3, terrain: 1 },
+          { sky: 4, terrain: 3 },
+        ],
+      })),
+    ),
     journeys: Object.fromEntries(specials.map((n) => [n, {}])),
     views: engines.flatMap((engine) =>
       views(engine).map((id) => {
@@ -88,6 +103,17 @@ it('rejects agreeing empty images, substituted source, changed science and a mis
   const monochrome = matrix()
   monochrome.views[3]!.light = monochrome.views[0]!.light
   expect(() => parity(monochrome)).toThrow(/spectrum/)
+})
+it('requires both landscapes and a positive contribution from each source on every engine', () => {
+  const missing = matrix()
+  missing.lighting.pop()
+  expect(() => parity(missing)).toThrow(/lighting replay/)
+  const unlit = matrix()
+  unlit.lighting[0]!.terrain = 3
+  expect(() => parity(unlit)).toThrow(/fireballs/)
+  const dark = matrix()
+  dark.lighting[1]!.singles[1]!.sky = 0
+  expect(() => parity(dark)).toThrow(/fireballs/)
 })
 it('classifies missing and substituted journeys as incomplete', () => {
   const names = views('webkit').map(visualTitle)

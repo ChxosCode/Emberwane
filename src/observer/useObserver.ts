@@ -105,7 +105,7 @@ import {
 } from './examples'
 import { sampleFlash } from '../simulation/illumination'
 import { sampleTrain } from '../simulation/trains'
-import { createSceneLighting, toggleLandscapeView } from './landscape'
+import { createObservationLighting, createSceneLighting, toggleLandscapeView } from './landscape'
 import type { LandscapeLight } from '../renderer/landscape'
 import {
   describeExperiment,
@@ -320,6 +320,23 @@ export function useObserver(
   let flightView: ReturnType<typeof createFlightView> | null = null
   // Sample in world space at fractional UTC, independently of camera,
   // aperture visibility, active component and whole-second sky refresh.
+  // Only the viewer controls ordinary environmental flashes. They never
+  // become part of a saved sky, workspace, or the inspector's A/B settings.
+  const environmentalFlashes = ref(true)
+  const sampleObservation = createObservationLighting()
+  const observationUtc = ref(0)
+  // Camera turns and display edits reuse the paused world-space sample.
+  const observationFlash = computed(() =>
+    flightView && optics.value && authored.value.events.length
+      ? sampleObservation(
+          authored.value.events,
+          observationUtc.value,
+          flightView.observer,
+          optics.value,
+          obstruction.value,
+        )
+      : null,
+  )
   const sampleLighting = createSceneLighting()
   const exposure = computed(() =>
     inspection.recoveryMode ? exposurePresets.instant : inspection.appearance.exposure,
@@ -832,19 +849,19 @@ export function useObserver(
               enhanced: inspection.enhanced,
             }
           : flightView.sample(utcMs, minimumMg.value, inspection.enhanced)
+      const suspended =
+        !inspection.flightsEnabled || inspection.recoveryMode || (playing.value && rate.value > 1)
       const light = {
         ...generated,
-        flights: composeFlights(
-          authored.value,
-          generated.flights,
-          utcMs,
-          !inspection.flightsEnabled ||
-            inspection.recoveryMode ||
-            fastTrain.value ||
-            navigating.value ||
-            (playing.value && rate.value > 1),
-        ),
+        flights: composeFlights(authored.value, generated.flights, utcMs, suspended),
       }
+      const illuminate =
+        !inspection.inspecting &&
+        !suspended &&
+        environmentalFlashes.value &&
+        authored.value.events.length > 0
+      if (illuminate) observationUtc.value = utcMs
+      const lighting = illuminate ? observationFlash.value : null
       const project = renderer.project
       const selected = inspection.active
       if (inspection.inspecting) {
@@ -959,8 +976,8 @@ export function useObserver(
           blocked: obstruction.value,
         },
         inspection.trainSample,
-        inspection.flashField,
-        landscape.value,
+        inspection.inspecting ? inspection.flashField : (lighting?.field ?? null),
+        inspection.inspecting ? landscape.value : (lighting?.landscape ?? null),
         recovery.preview,
       )
     } else if (!skyTime || dirty || clock.running || surveyChanged) {
@@ -2434,6 +2451,7 @@ export function useObserver(
               renderer,
               stars.twinklingFor(presentation.twinkling),
               scenery.grassMotionFor(sky.landscapeId, presentation.grassMotion),
+              environmentalFlashes.value,
             )
             signal.throwIfAborted()
           })
@@ -2894,6 +2912,7 @@ export function useObserver(
       () => inspection.selectedEmission,
       () => inspection.appearance,
       () => inspection.skyAppearance,
+      environmentalFlashes,
     ],
     schedule,
   )
@@ -3014,6 +3033,7 @@ export function useObserver(
     visitOrigin,
     featured,
     authored,
+    environmentalFlashes,
     authoring,
     watchAgain,
     inspectFeatured,

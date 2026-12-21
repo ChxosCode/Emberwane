@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '../tools/release/browser'
 import { click, importSky, start, readings } from '../e2e-persistence/profile'
 import { rows, nameSky } from '../e2e/fixtures/workspaceRows'
+import { recoverGraphics } from './observation'
 import { specials } from '../tools/release/authoredCases'
 import type { ScenarioFile } from '../src/scenarios/file'
 const path = (id: string) => join(process.env.EMBER_AUTHORED_DIR!, id + '.emberwane.json')
@@ -155,18 +156,8 @@ if (process.env.EMBER_ENGINE === 'chromium') {
         expect(await ids(p)).toEqual(['authored:primary'])
       }
     }
-    const canvas = p.getByLabel('Night sky', { exact: true })
     const previous = await time(p).getAttribute('datetime')
-    await canvas.evaluate((el: HTMLCanvasElement) => {
-      const ext = el.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
-      window.addEventListener('resume-authored', () => ext.restoreContext(), { once: true })
-      ext.loseContext()
-    })
-    await expect(p.locator('dialog[data-interruption] [role=alert]')).toContainText(
-      'Graphics interrupted',
-    )
-    await p.evaluate(() => window.dispatchEvent(new Event('resume-authored')))
-    await expect(p.locator('dialog[data-interruption]')).toBeHidden()
+    await recoverGraphics(p)
     await expect(time(p)).toHaveAttribute('datetime', previous!)
     expect(await ids(p)).toEqual(expected)
     await click(p, 'Explore', 'My scenarios')

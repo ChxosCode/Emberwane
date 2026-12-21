@@ -1,9 +1,19 @@
 import { landscapes, defaultLandscape, type LandscapeId } from '../landscapes/registry'
 import type { Horizontal } from '../astronomy/frames'
-import type { ExposureSettings } from '../simulation/appearance'
+import type { AppliedMeteor } from './authoredSky'
+import type { LandscapeLight } from '../renderer/landscape'
+import { exposurePresets, type ExposureSettings } from '../simulation/appearance'
 import type { EmissionSource } from '../simulation/emission/composition'
 import type { FlightObserver } from '../simulation/flights/observer'
-import { createFlashField, sampleFlash, type FlashSettings } from '../simulation/illumination'
+import {
+  createEventField,
+  createFlashField,
+  defaultFlash,
+  sampleFlash,
+  type FlashField,
+  type FlashSource,
+  type FlashSettings,
+} from '../simulation/illumination'
 import type { FlightSolution } from '../simulation/solutions'
 import { createSurfaceModel, type SurfaceBeam } from '../simulation/surfaces'
 import type { Environment } from '../simulation/visibility/environment'
@@ -80,5 +90,53 @@ export function createSceneLighting() {
     if (!landscape) return { field, beams, light: null }
     surfaces ??= createSurfaceModel()
     return { field, beams, light: surfaces.lighting(beams, field, env, blocked) }
+  }
+}
+
+const physical = { ...defaultFlash, mode: 'physical' } as const
+const shutter = exposurePresets.observation
+
+/** The ordinary sky only receives applied whole events. A single shutter
+ * supplies both terrain beams and the atmosphere, including off-camera rays.
+ * Like the inspection grid, the field is borrowed until the next sample. */
+export function createObservationLighting() {
+  let grid: ReturnType<typeof createEventField> | undefined
+  let surfaces: ReturnType<typeof createSurfaceModel> | undefined
+  return (
+    events: readonly Pick<AppliedMeteor, 'solution' | 'emission'>[],
+    utcMs: number,
+    observer: FlightObserver,
+    env: Environment,
+    blocked: (dir: Horizontal) => boolean,
+  ): { field: FlashField | null; landscape: LandscapeLight } | null => {
+    const sources: (readonly FlashSource[])[] = []
+    const beams: SurfaceBeam[] = []
+    const k = env.conditions.extinction
+    for (const { solution, emission } of events) {
+      if (
+        !solution.light.peak ||
+        utcMs < solution.onsetMs ||
+        utcMs >= solution.endMs + shutter.shutterMs
+      )
+        continue
+      const sample = sampleFlash(
+        solution,
+        utcMs,
+        observer,
+        physical,
+        k,
+        shutter,
+        emission,
+        blocked,
+        (beam) => beams.push(beam),
+      )
+      if (sample.sources.length) sources.push(sample.sources)
+    }
+    if (!sources.length || (!k && !beams.length)) return null
+    grid ??= createEventField()
+    surfaces ??= createSurfaceModel()
+    const field = grid(sources, physical, k, env.sky.site.elevationM)
+    const light = surfaces.lighting(beams, field, env, blocked)
+    return { field, landscape: { light, mode: 'both', gain: 1, multiple: sources.length > 1 } }
   }
 }

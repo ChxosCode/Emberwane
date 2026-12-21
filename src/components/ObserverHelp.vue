@@ -473,6 +473,12 @@ defineExpose({ show })
               observer scores overlapping events separately even when they look like one.
             </p>
             <p>
+              Bright authored meteors light the sky and landscape, even behind you. Pause or play at
+              1× or slower. Turn off <strong>Environmental flashes</strong> in Sky map → Display to
+              keep the meteor image alone. This choice lasts until reload. Enhanced affects the
+              meteor image only. Flight studies the selected meteor's light separately.
+            </p>
+            <p>
               Choose <strong>Edit</strong> to schedule atmospheric entry at a fixed UTC or an offset
               from the scenario start. First light and peak brightness follow from the flight.
               <strong>Location</strong> moves the entry above the observer, by compass bearing and

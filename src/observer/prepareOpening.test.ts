@@ -127,6 +127,7 @@ it('keeps the mask and calculated frame through a single Compact retry', async (
     } as unknown as Parameters<OpeningLayers['paint']>[0],
     false,
     false,
+    true,
   )
   expect(render.mock.calls[0]![1].flights).toBe(motions)
 })

@@ -1,23 +1,22 @@
-import type { SurfaceLight, SurfaceSettings } from '../simulation/surfaces/types'
+import type { SurfaceBeam, SurfaceLight, SurfaceSettings } from '../simulation/surfaces/types'
 
 /** Presentation choices never enter the receiver's physical estimates. */
 export interface LandscapeLight {
   readonly light: SurfaceLight
   readonly mode: SurfaceSettings['mode']
   readonly gain: number
+  /** Several events can send light from unrelated parts of the sky. */
+  readonly multiple?: boolean
 }
 
-// All source directions lie along one trajectory. Group the finite shutter
-// samples on its widest ENU axis. Keep blocked and open directions separate
-// so an observer-local obstruction need not darken a distant mountain.
 const bins = 4
 const stride = 4
 const count = bins * 2
 const axes = ['x', 'y', 'z'] as const
 
-function pack(beams: SurfaceLight['beams'], directions: Float32Array, colors: Float32Array) {
-  directions.fill(0)
-  colors.fill(0)
+// Preserve the single trajectory's four shutter intervals on its widest
+// ENU axis, split by observer-local obstruction.
+function trajectoryBins(beams: readonly SurfaceBeam[]) {
   let axis: (typeof axes)[number] = 'x'
   let start = 0,
     span = 0
@@ -35,12 +34,76 @@ function pack(beams: SurfaceLight['beams'], directions: Float32Array, colors: Fl
       axis = key
     }
   }
-  for (const { direction, normalLux, color, blocked } of beams) {
-    if (!(normalLux > 0)) continue
+  return ({ direction, blocked }: SurfaceBeam) => {
     const cell = span
       ? Math.min(bins - 1, Math.floor(((direction[axis] - start) * bins) / span))
       : 0
-    const i = stride * (cell + (blocked ? bins : 0))
+    return cell + (blocked ? bins : 0)
+  }
+}
+
+// Chord distance on the unit sphere orders beams by angular separation,
+// including across north and at the zenith.
+function separation2(a: SurfaceBeam, b: SurfaceBeam) {
+  const x = a.direction.x - b.direction.x
+  const y = a.direction.y - b.direction.y
+  const z = a.direction.z - b.direction.z
+  return x * x + y * y + z * z
+}
+
+function angularBins(beams: readonly SurfaceBeam[]) {
+  const anchors: SurfaceBeam[] = []
+  function nearest(beam: SurfaceBeam) {
+    let index = -1
+    let best = Infinity
+    for (let i = 0; i < anchors.length; i++) {
+      const anchor = anchors[i]!
+      if (anchor.blocked !== beam.blocked) continue
+      const distance = separation2(anchor, beam)
+      if (distance < best) {
+        best = distance
+        index = i
+      }
+    }
+    return index
+  }
+  // Give each visibility class a bin, then cover the most distant direction
+  // first. Canonical event and shutter order breaks ties reproducibly.
+  while (anchors.length < count) {
+    let next: SurfaceBeam | undefined
+    let widest = 0
+    for (const beam of beams) {
+      if (!(beam.normalLux > 0)) continue
+      const index = nearest(beam)
+      if (index === -1) {
+        next = beam
+        break
+      }
+      const distance = separation2(beam, anchors[index]!)
+      if (distance > widest) {
+        widest = distance
+        next = beam
+      }
+    }
+    if (!next) break
+    anchors.push(next)
+  }
+  return nearest
+}
+
+function pack(
+  beams: SurfaceLight['beams'],
+  directions: Float32Array,
+  colors: Float32Array,
+  multiple = false,
+) {
+  directions.fill(0)
+  colors.fill(0)
+  const group = multiple ? angularBins(beams) : trajectoryBins(beams)
+  for (const beam of beams) {
+    const { direction, normalLux, color, blocked } = beam
+    if (!(normalLux > 0)) continue
+    const i = stride * group(beam)
     directions[i] = directions[i]! + normalLux * direction.x
     directions[i + 1] = directions[i + 1]! + normalLux * direction.y
     directions[i + 2] = directions[i + 2]! + normalLux * direction.z
@@ -87,7 +150,8 @@ export function createLandscape() {
       return
     }
     const { light, mode, gain } = input
-    if (mode !== 'scattered') uniforms.beamCount.value = pack(light.beams, directions, colors)
+    if (mode !== 'scattered')
+      uniforms.beamCount.value = pack(light.beams, directions, colors, input.multiple)
     if (mode === 'direct') diffuse.fill(0)
     else diffuse.set(light.scattered)
     if (!uniforms.beamCount.value && !diffuse[3]) return

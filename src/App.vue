@@ -1378,6 +1378,7 @@ onBeforeUnmount(() => {
           v-model:enhanced="inspection.enhanced"
           v-model:spectral="inspection.skySpectral"
           v-model:sky-optics="inspection.skyOptics"
+          v-model:flashes="observer.environmentalFlashes.value"
           v-model:paths="inspection.paths"
           :sky="snapshot"
           :marker="

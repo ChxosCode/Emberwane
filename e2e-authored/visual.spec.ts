@@ -15,41 +15,9 @@ import { readings as keys } from '../tools/release/replayCases'
 import type { ScenarioFile } from '../src/scenarios/file'
 import { sha256 } from '../tools/release/artifact'
 
+import { button, crop, open, setFlashes, settled } from './observation'
+
 const engine = engines.find((e) => e === process.env.EMBER_ENGINE)!
-const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
-const canvas = (p: Page) => p.getByLabel('Night sky', { exact: true })
-const center = { x: 540, y: 300, width: 200, height: 200 }
-async function settled(p: Page) {
-  await expect(canvas(p)).toHaveAttribute('aria-busy', 'false')
-  await p.evaluate(async () => {
-    await document.fonts.ready
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    )
-  })
-}
-async function open(p: Page, file: ScenarioFile) {
-  await click(p, 'Explore', 'My scenarios')
-  const picker = p.waitForEvent('filechooser')
-  await click(p, 'Open scenario file')
-  await (
-    await picker
-  ).setFiles({
-    name: 'view.emberwane.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(file)),
-  })
-  const t = performance.now()
-  await click(p, 'Open sky')
-  await expect(p.getByRole('dialog')).toHaveCount(0, { timeout: 30000 })
-  await settled(p)
-  await expect(button(p, 'Play')).toBeVisible()
-  return performance.now() - t
-}
-const crop = async (p: Page, clip = center) => {
-  await settled(p)
-  return p.screenshot({ clip, style: '.hud {visibility:hidden !important}', scale: 'css' })
-}
 
 // Compare with the very same astronomical background and camera, flights off.
 // Matching stars alone cannot count as a successful replay.
@@ -180,6 +148,9 @@ for (const id of views(engine)) {
     await open(p, frame(false))
     const control = await crop(p)
     const prepareMs = await open(p, frame(true))
+    // Isolate the existing head/wake contract. A hidden source can still
+    // illuminate air above a ridge in the environmental lighting suite.
+    await setFlashes(p, false)
     const clock = p.getByLabel('Simulation UTC', { exact: true })
     // The observation HUD ticks in whole seconds. Flight exposes milliseconds.
     const tick = Math.floor(pin.peak / 1000) * 1000

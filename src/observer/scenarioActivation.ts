@@ -19,6 +19,7 @@ import { environment } from '../simulation/visibility/environment'
 import { createEntryView, streamSky } from './entries'
 import type { ObservationBookmark } from './examples'
 import { prepareAuthored, composeFlights, type AuthoredSky } from './authoredSky'
+import { createObservationLighting } from './landscape'
 import { createFlightView } from './flights'
 import { prepareScenarioCoverage, type PreparedCoverage } from './scenarioCoverage'
 import type { Configuration } from './skyProtocol'
@@ -107,15 +108,11 @@ function openingLayers(
         ]),
       )
     : null
+  const suspended = opening.autoplay && opening.rate > 1
   const frame = light
     ? {
         ...light,
-        flights: composeFlights(
-          authored,
-          light.flights,
-          utcMs,
-          opening.autoplay && opening.rate > 1,
-        ),
+        flights: composeFlights(authored, light.flights, utcMs, suspended),
         eventEmission: (id: string) => authored.find(id)?.emission,
         eventOptics: (id: string) => authored.find(id)?.definition.appearance,
         blocked: obstructionFor(terrain),
@@ -131,11 +128,17 @@ function openingLayers(
     snapshot,
     window,
     tick,
-    paint(renderer: Renderer, twinkling: boolean, grassMotion: boolean) {
+    paint(renderer: Renderer, twinkling: boolean, grassMotion: boolean, flashes: boolean) {
+      // A staged draw borrows its own grid, leaving the active sky intact
+      // until the renderer accepts this opening (including allocation retry).
+      const lighting =
+        flashes && frame && !suspended && authored.events.length
+          ? createObservationLighting()(authored.events, utcMs, frame.observer, env, frame.blocked)
+          : null
       renderer.setView(opening.view, snapshot, env)
       renderer.setSceneTime(utcMs, opening.rate, { ...presentation, twinkling }, grassMotion)
       renderer.setGuides(null)
-      renderer.render([], frame)
+      renderer.render([], frame, null, lighting?.field ?? null, lighting?.landscape ?? null)
     },
   }
 }

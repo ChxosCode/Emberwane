@@ -71,22 +71,35 @@ function prepare(settings: FlashSettings, k: number, site: number) {
   return { m, rows, k, site, settings }
 }
 
-/** The returned field borrows a reusable buffer until the next call.
- * One row is symmetric around each source's bearing. Evaluate only half
- * the distribution, with finer azimuth knots near forward scattering. */
+/** Preserve the single-flight study API and its numerical reference. */
 export function createFlashField() {
-  let cache: ReturnType<typeof prepare> | undefined
-  const data = new Float32Array(4 * width * height)
-  const values = new Float64Array(intervals + 3)
-  const positions = new Float64Array(width)
+  const build = createEventField()
   return (
     sources: readonly FlashSource[],
     settings: FlashSettings,
     extinction: number,
     elevationM: number,
+  ) => build([sources], settings, extinction, elevationM)
+}
+
+/** The returned field borrows a reusable buffer until the next call.
+ * One row is symmetric around each source's bearing. Evaluate only half
+ * the distribution, with finer azimuth knots near forward scattering. */
+export function createEventField() {
+  let cache: ReturnType<typeof prepare> | undefined
+  const data = new Float32Array(4 * width * height)
+  const values = new Float64Array(intervals + 3)
+  const positions = new Float64Array(width)
+  return (
+    events: readonly (readonly FlashSource[])[],
+    settings: FlashSettings,
+    extinction: number,
+    elevationM: number,
   ): FlashField | null => {
-    if (!sources.length || !extinction || settings.mode === 'off') return null
-    const grouped = clusters(sources)
+    if (!events.length || !extinction || settings.mode === 'off') return null
+    // Cluster only within one physical history. Even nearly coincident
+    // meteors must contribute the same color and position as in isolation.
+    const grouped = events.flatMap(clusters)
     if (!grouped.length) return null
     if (
       !cache ||

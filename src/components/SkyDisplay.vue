@@ -3,7 +3,7 @@ import { computed, useId } from 'vue'
 import { useShower } from '../observer/shower'
 import { useShortcutTitle } from '../observer/shortcuts'
 import { enhancementDetail } from '../observer/measurements'
-import { Route } from '@lucide/vue'
+import { Route, Sun } from '@lucide/vue'
 import type { AppearanceSettings } from '../simulation/appearance'
 
 const shower = useShower()
@@ -13,6 +13,8 @@ const shortcut = useShortcutTitle()
 const enhanced = defineModel<boolean>('enhanced', { required: true })
 const spectral = defineModel<boolean>('spectral', { required: true })
 const skyOptics = defineModel<AppearanceSettings['optics']>('skyOptics', { required: true })
+// Only the live sky offers this local preference. Leave setup drafts untouched.
+const flashes = defineModel<boolean | undefined>('flashes', { default: undefined })
 const paths = defineModel<boolean>('paths', { required: true })
 </script>
 
@@ -63,6 +65,16 @@ const paths = defineModel<boolean>('paths', { required: true })
         <option value="reference">Reference</option>
       </select>
     </label>
+    <button
+      v-if="flashes !== undefined"
+      type="button"
+      class="entries"
+      :aria-pressed="flashes"
+      aria-description="Let authored meteors light the sky and landscape in this tab. Meteor images and measurements stay the same."
+      @click="flashes = !flashes"
+    >
+      <Sun :size="17" /> Environmental flashes <i></i>
+    </button>
     <button
       type="button"
       class="entries"

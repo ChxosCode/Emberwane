@@ -35,7 +35,12 @@ export async function verifyAuthored(
     'authored-science',
     [resolve('node_modules/.bin/vitest'), 'run', ...units],
     {
-      env: { EMBER_UNIT_REPORT: results, EMBER_AUTHORED_DIR: refs, VITEST_MAX_WORKERS: '4' },
+      env: {
+        EMBER_UNIT_REPORT: results,
+        EMBER_AUTHORED_DIR: refs,
+        EMBER_LIGHTING_DIR: refs,
+        VITEST_MAX_WORKERS: '4',
+      },
       inspect(_, code) {
         if (!existsSync(results))
           return { status: 'incomplete', detail: 'Missing authored science report' }
@@ -65,7 +70,7 @@ export async function verifyAuthored(
     }))
   )
     return
-  const rows: AuthoredEvidence = { views: [], journeys: {} }
+  const rows: AuthoredEvidence = { views: [], lighting: [], journeys: {} }
   const server = await serve(dist, 0, '/', candidate.digest)
   try {
     const address = server.address()

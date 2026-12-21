@@ -32,9 +32,17 @@ export const units = [
   'src/persistence/authored.test.ts',
   'src/observer/skyIntegrity.test.ts',
   'src/observer/useSkyReport.test.ts',
+  'src/observer/authoredLighting.test.ts',
+  'src/observer/observationFlashes.test.ts',
+  'src/renderer/landscape.test.ts',
+  'src/simulation/illumination/field.test.ts',
 ]
 const incomplete = (detail: string): Outcome => ({ status: 'incomplete', detail })
 const read = (dir: string, name: string) => readFileSync(join(dir, name))
+
+const lightIds = ['D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08']
+const landscapes = ['open-prairie', 'mountain-valley'] as const
+const lightingTitle = (landscape: string) => 'D02 lighting · ' + landscape
 
 export function scienceResults(value: Parameters<typeof unitResult>[0], dir: string) {
   const outcome = unitResult(value, units)
@@ -75,6 +83,25 @@ export function scienceResults(value: Parameters<typeof unitResult>[0], dir: str
     if (pin.received === null) assert.equal(event.received, null)
     else assert(Math.abs(event.received - pin.received) <= 1e-8)
   }
+  for (const id of lightIds) {
+    const input = JSON.parse(read(dir, id + '.emberwane.json').toString())
+    const row = JSON.parse(read(dir, id + '.json').toString())
+    assert.equal(row.id, id)
+    assert.equal(input.fileVersion, 2)
+    assert.deepEqual(
+      row.parts.map((p: { id: string }) => p.id),
+      input.scenario.meteors.map((m: { id: string }) => m.id),
+    )
+    assert(row.bytes > 0 && row.bytes <= 32 * 1024 * 1024)
+    assert(Number.isFinite(row.maxError) && row.maxError >= 0 && row.maxError < 3e-6)
+    assert(row.added.eastCdM2 > 0 && row.added.scatteredLux > 0)
+    assert.equal(row.timings.samples, 48)
+    assert(
+      row.timings.medianMs > 0 &&
+        Number.isFinite(row.timings.p95Ms) &&
+        row.timings.p95Ms >= row.timings.medianMs,
+    )
+  }
   const limits = JSON.parse(read(dir, 'limits.json').toString())
   assert.equal(limits.count, 32)
   assert(limits.four <= 32 * 1024 * 1024 && limits.five > 32 * 1024 * 1024)
@@ -104,8 +131,18 @@ export interface VisualResult {
   }
   readings: Record<string, string> | null
 }
+type Patch = { sky: number; terrain: number }
+interface LightingResult extends Patch {
+  id: 'D02'
+  landscape: (typeof landscapes)[number]
+  engine: Engine
+  input: string
+  utcMs: number
+  singles: Patch[]
+}
 export interface AuthoredEvidence {
   views: VisualResult[]
+  lighting: LightingResult[]
   journeys: Record<string, unknown>
 }
 export function confirmView(row: VisualResult, id: Target, engine: Engine, hash: string) {
@@ -161,7 +198,11 @@ export function inspectAuthored(
   assert.equal(report.config.rootDir, resolve('e2e-authored'))
   const chromium = engine === 'chromium'
   const cases = views(engine)
-  const names = [...cases.map(visualTitle), ...(chromium ? specials : [])]
+  const names = [
+    ...cases.map(visualTitle),
+    ...landscapes.map(lightingTitle),
+    ...(chromium ? specials : []),
+  ]
   const tests = report.suites.flatMap((s) =>
     s.specs.flatMap((spec) => spec.tests.map((test) => ({ title: spec.title, test }))),
   )
@@ -172,7 +213,11 @@ export function inspectAuthored(
     return incomplete('Expected exactly one result for each authored journey in ' + engine)
   const outcome = browserResult(
     report,
-    chromium ? ['visual.spec.ts', 'lifecycle.spec.ts', 'upgrade.spec.ts'] : ['visual.spec.ts'],
+    [
+      'visual.spec.ts',
+      'lighting.spec.ts',
+      ...(chromium ? ['lifecycle.spec.ts', 'upgrade.spec.ts'] : []),
+    ],
     'authored-' + engine,
   )
   if (outcome.status !== 'pass') return outcome
@@ -185,7 +230,8 @@ export function inspectAuthored(
     if (measurements.length !== 1 || !measurements[0]?.description)
       return incomplete('Missing measurements for ' + title)
     const data = JSON.parse(measurements[0].description)
-    if (!id) {
+    const landscape = landscapes.find((name) => title === lightingTitle(name))
+    if (!id && !landscape) {
       if (title === specials[0]) {
         assert.deepEqual(data.before, data.after)
         assert.equal(data.oldBundle, entryFrom(dir, 'historical.json'))
@@ -208,21 +254,23 @@ export function inspectAuthored(
       rows.journeys[title] = data
       continue
     }
-    const row: VisualResult = { ...data, engine }
+    const keyPrefix = engine + '-' + (landscape ? 'D02-' + landscape : id)
     const input = sha256(
-      read(dir, 'references/' + (id === 'horizon' ? 'A06' : id) + '.emberwane.json'),
+      read(
+        dir,
+        'references/' + (landscape ? 'D02' : id === 'horizon' ? 'A06' : id) + '.emberwane.json',
+      ),
     )
-    confirmView(row, id, engine, input)
     const images = test.results[0]!.attachments
     const get = (key: string) => {
       const list = images.filter((a) => a.name === key && a.contentType === 'image/png')
       if (list.length !== 1 || !list[0]?.body) return
       const bytes = Buffer.from(list[0].body, 'base64')
       assert.equal(bytes.toString('ascii', 1, 4), 'PNG')
-      const size = key.startsWith('flight') ? 160 : 200
+      const size = landscape ? 512 : key.startsWith('flight') ? 160 : 200
       assert.equal(bytes.readUInt32BE(16), size)
       assert.equal(bytes.readUInt32BE(20), size)
-      writeFileSync(join(dir, engine + '-' + id + '-' + key + '.png'), bytes)
+      writeFileSync(join(dir, keyPrefix + '-' + key + '.png'), bytes)
       return list[0].body
     }
     const control = get('control'),
@@ -230,6 +278,16 @@ export function inspectAuthored(
       after = get('recovered')
     if (!control || !direct || !after) return incomplete('Missing sky images for ' + title)
     assert.equal(direct === after, true, 'Changed observation crop')
+    if (landscape) {
+      assert.equal(control === direct, false, 'Missing environmental illumination')
+      assert.equal(data.input, input)
+      assert.equal(data.landscape, landscape)
+      rows.lighting.push({ ...data, engine })
+      continue
+    }
+    assert(id)
+    const row: VisualResult = { ...data, engine }
+    confirmView(row, id, engine, input)
     assert.equal(control === direct, id === 'A07', 'Unexpected meteor visibility')
     if (id !== 'A07') {
       const before = get('flight'),
@@ -254,6 +312,25 @@ export function parity(rows: AuthoredEvidence) {
   assert.deepEqual(Object.keys(rows.journeys).sort(), [...specials].sort())
   const expected = engines.flatMap((engine) => views(engine).map((id) => engine + id))
   assert.deepEqual(rows.views.map((r) => r.engine + r.id).sort(), expected.sort())
+  for (const engine of engines)
+    for (const landscape of landscapes) {
+      const matches = rows.lighting.filter(
+        (row) => row.engine === engine && row.landscape === landscape,
+      )
+      assert.equal(matches.length, 1, 'Missing or duplicated lighting replay')
+      const row = matches[0]!
+      assert.equal(row.id, 'D02')
+      assert.equal(row.utcMs, 1797235288297)
+      assert.equal(row.singles.length, 2)
+      for (const patch of ['sky', 'terrain'] as const) {
+        assert(Number.isFinite(row[patch]) && row[patch] <= 255)
+        for (const single of row.singles)
+          assert(
+            single[patch] > 0 && row[patch] > single[patch],
+            'Missing light from one of the fireballs',
+          )
+      }
+    }
   let matched = 0
   for (const engine of engines) {
     const find = (id: Target) => rows.views.find((r) => r.id === id && r.engine === engine)!
@@ -331,6 +408,51 @@ export function writeResults(dir: string, rows: AuthoredEvidence) {
       )
     }),
     '',
+    '## Environmental illumination',
+    '',
+    'Eight additional files open paused before the crossing. The field error compares each combined channel with its isolated contributions. Times cover source sampling, atmosphere, surface projection and beam packing over 48 changing instants after eight warmups. They exclude head rendering, GPU and UI work.',
+    '',
+    '| Case | Scenario | Events | Maximum relative error | Median (ms) | p95 (ms) |',
+    '| --- | --- | ---: | ---: | ---: | ---: |',
+    ...lightIds.map((id) => {
+      const r = JSON.parse(read(dir, 'references/' + id + '.json').toString())
+      const title = JSON.parse(read(dir, 'references/' + id + '.emberwane.json').toString()).title
+      return (
+        '| [' +
+        id +
+        '](references/' +
+        id +
+        '.json) | [' +
+        title +
+        '](references/' +
+        id +
+        '.emberwane.json) | ' +
+        r.parts.length +
+        ' | ' +
+        r.maxError.toExponential(2) +
+        ' | ' +
+        r.timings.medianMs.toFixed(2) +
+        ' | ' +
+        r.timings.p95Ms.toFixed(2) +
+        ' |'
+      )
+    }),
+    '',
+    'D02 at 08:01:28.297 UTC with both heads out of view. Mean increases in 8-bit display codes refer to the sampled sky and ground patches.',
+    '',
+    '| Engine | Landscape | Sky | Terrain | Off | Both | Rewind |',
+    '| --- | --- | ---: | ---: | --- | --- | --- |',
+    ...rows.lighting.map((r) => {
+      const images = ['control', 'direct', 'recovered'].map(
+        (key) => '[PNG](' + r.engine + '-D02-' + r.landscape + '-' + key + '.png)',
+      )
+      return (
+        '| ' +
+        [r.engine, r.landscape, r.sky.toFixed(2), r.terrain.toFixed(2), ...images].join(' | ') +
+        ' |'
+      )
+    }),
+    '',
     'The [upgraded variation](references/variation.emberwane.json) contains the applied Perseid and relocated copy. The original save and private trial remain separate. The tests also compare both populations after a site, shower, epoch, cut and seed round trip and exercise cancellation, budget failure and graphics recovery.',
     '',
   ]
@@ -338,7 +460,10 @@ export function writeResults(dir: string, rows: AuthoredEvidence) {
   save(dir, 'authored.md', summary.join('\n'))
   return pass(
     caseIds.length +
+      lightIds.length +
       ' references · ' +
+      rows.lighting.length +
+      ' environmental replays · ' +
       rows.views.length +
       ' visual replays · ' +
       matched +
