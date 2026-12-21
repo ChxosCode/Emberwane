@@ -1,3 +1,4 @@
+import { token } from './identity'
 import type { Scenario } from '../scenarios'
 import {
   checkpointVersion,
@@ -20,7 +21,7 @@ import {
   type WorkspaceSession,
   type WorkingSnapshot,
 } from './contracts'
-import { requestValue, transaction, token, type Store } from './database'
+import { requestValue, transaction, type Store } from './database'
 import { describeUnavailable, sameStoredData } from './unavailable'
 import { listWorkspaces } from './workspaceListing'
 import { field, identifier, nullable, read, record } from './workspaceReader'

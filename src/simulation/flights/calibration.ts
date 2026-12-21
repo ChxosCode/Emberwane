@@ -1,6 +1,7 @@
 import type { EmpiricalCalibration } from '../showers/types'
 import { DEG } from '../../astronomy/frames'
 import type { Entry } from '../arrivals'
+import { physicalKey } from '../arrivals/identity'
 import { randomStream } from '../arrivals/sampling'
 
 export const MIN_HEIGHT_KM = 58
@@ -74,7 +75,7 @@ export function lightProfile(entry: Entry, calibration: EmpiricalCalibration, in
   const { anchors, minHeightKm, maxHeightKm, minBeginKm, anchorScatter, onsetRolloffKm } =
     calibration
   const { halfWidth, bias } = scatterTerms(calibration, index)
-  const scatter = randomStream(entry.id, 'peak-v1')
+  const scatter = randomStream(physicalKey(entry), 'peak-v1')
   const magnitude =
     magnitudeProxy(entry.massMg, entry.relativeKmS, calibration) +
     bias +
@@ -92,7 +93,7 @@ export function lightProfile(entry: Entry, calibration: EmpiricalCalibration, in
     return lo + weight * (anchorScatter[upper]![i] - lo)
   }
 
-  const random = randomStream(entry.id, 'heights-v1')
+  const random = randomStream(physicalKey(entry), 'heights-v1')
   const normal = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random())
   // Shallower entries light and fade higher. Limit this approximation outside
   // the calibration domain rather than allowing a singularity near horizontal.

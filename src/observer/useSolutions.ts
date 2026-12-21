@@ -556,6 +556,9 @@ export function createSolutionQueue(
     atSolverLimit,
     appliedThermal,
     successfulInputs,
+    // Match the inputs owned by the queue, even if live controls have moved on.
+    matchesSource: (selected: Entry, expectedProfile: MaterialProfileId) =>
+      profile === expectedProfile && sameSettings(entry, selected),
     canRevertThermal,
     thermalUnapplied,
     activeBlocked,

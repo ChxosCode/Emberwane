@@ -1,3 +1,4 @@
+import type { EntryIdentity } from './identity'
 import { ephemerisAt } from '../../astronomy/ephemeris'
 import { assertFiniteVector, type Vec3 } from '../../astronomy/vector'
 import { intersectEntry, planeBounds, streamPlane, type EntryRegion } from './geometry'
@@ -19,17 +20,17 @@ export function arrivalGeneratorVersion() {
   return GENERATOR
 }
 
-export type Entry = NonNullable<ReturnType<typeof intersectEntry>> & {
-  readonly id: string
-  readonly showerId: string
-  readonly showerVersion: number
-  readonly populationId: string
-  readonly utcMs: number
-  readonly massMg: number
-  readonly geocentricKmS: number
-  readonly radiantEci: Vec3
-  readonly offsetDeg: number
-}
+export type Entry = NonNullable<ReturnType<typeof intersectEntry>> &
+  EntryIdentity & {
+    readonly showerId: string
+    readonly showerVersion: number
+    readonly populationId: string
+    readonly utcMs: number
+    readonly massMg: number
+    readonly geocentricKmS: number
+    readonly radiantEci: Vec3
+    readonly offsetDeg: number
+  }
 
 function checkInterval(fromMs: number, toMs: number) {
   if (!Number.isSafeInteger(fromMs) || !Number.isSafeInteger(toMs) || toMs < fromMs) {

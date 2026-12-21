@@ -2,7 +2,6 @@ import type { ObserverSite } from '../../astronomy/earth'
 import { DEG, enuToHorizontal, horizontalToEnu, type Horizontal } from '../../astronomy/frames'
 import { observeAt } from '../../astronomy/observation'
 import { dot, magnitude, subtract, type Vec3 } from '../../astronomy/vector'
-import { randomStream } from '../arrivals/sampling'
 import { geminidShower, prepareShower, type ShowerDefinition } from '../showers'
 import { intensityAt, magnitudeFromIntensity, positionAt, type Flight } from '../flights/model'
 import {
@@ -17,7 +16,7 @@ import { previousUtc } from '../solutions/interpolation'
 import type { FlightSolution, MotionSolution } from '../solutions'
 import { extinctionMag } from './atmosphere'
 import { environment, type Conditions, type Environment } from './environment'
-import { perceptionProbability } from './perception'
+import { observerDraw, perceptionProbability } from './perception'
 
 export const FIELD_ALTITUDE_DEG = 50
 export const FIELD_RADIUS_DEG = 52.5
@@ -306,8 +305,7 @@ export function assessSolution(
   const probability = perceptionProbability(bestDelta)
   const referenceProbability = Math.min(probability, perceptionProbability(referenceDelta))
   const seen =
-    referenceProbability > 0 &&
-    randomStream(flight.entry.id, 'perception-v1', observerSeed)() < referenceProbability
+    referenceProbability > 0 && observerDraw(flight.entry, observerSeed) < referenceProbability
   return {
     receivedMs,
     receivedMag,

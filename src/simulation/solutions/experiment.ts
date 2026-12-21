@@ -1,3 +1,5 @@
+import type { Entry } from '../arrivals'
+import { scale } from '../physics/path'
 import type { Experiment } from './types'
 
 /** Trial editor and solver share this envelope. Measured entries may lie
@@ -16,4 +18,18 @@ export function supportsExperiment(values: Experiment) {
     const [low, high] = experimentLimits[key]
     return values[key] >= low && values[key] <= high
   })
+}
+
+/** An experiment changes the air-relative state, leaving the parent
+ * crossing, time, incident direction and original stream metadata intact. */
+export function experimentEntry(entry: Entry, values: Experiment): Entry {
+  const { massMg, speedKmS } = values
+  if (!supportsExperiment(values))
+    throw new RangeError('Experiment outside the supported single-body range')
+  return {
+    ...entry,
+    massMg,
+    relativeKmS: speedKmS,
+    velocityEcefKmS: scale(entry.velocityEcefKmS, speedKmS / entry.relativeKmS),
+  }
 }

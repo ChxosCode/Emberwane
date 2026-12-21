@@ -1,3 +1,11 @@
+import type { EntryIdentity } from '../arrivals/identity'
+import { randomStream } from '../arrivals/sampling'
+
+/** Preserve the source draw for a replacement. An addition has its own draw. */
+export function observerDraw(entry: EntryIdentity, observerSeed: number) {
+  return randomStream(entry.draws?.observer ?? entry.id, 'perception-v1', observerSeed)()
+}
+
 // IMO Handbook for Meteor Observers, Table 7.4. Field-averaged probabilities
 // at lm − m from −0.4 through +7.6 mag, in 0.2 mag increments.
 // https://www.imo.net/files/books/Handbook_for_meteors_observers.pdf#page=151

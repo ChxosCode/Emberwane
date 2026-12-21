@@ -1,4 +1,4 @@
-import type { Entry } from '../arrivals'
+import { physicalKey, type EntryIdentity } from '../arrivals/identity'
 import { randomStream } from '../arrivals/sampling'
 import { referenceBody, type Body } from '../physics/body'
 import { referenceMaterial, validateThermal, type ThermalMaterial } from '../physics/thermal'
@@ -128,12 +128,13 @@ export function prepareMaterialProfile<Id extends string>(source: MaterialProfil
     0,
   )
   const key = [SAMPLER, id, version].join('.')
-  function resolve(entry: Pick<Entry, 'id'>, realization = 0): ResolvedMaterial<Id> {
+  function resolve(entry: EntryIdentity, realization = 0): ResolvedMaterial<Id> {
     if (!label(entry.id) || !Number.isSafeInteger(realization) || realization < 0)
       throw new RangeError('Expected an entry ID and a nonnegative material realization')
     // No profile version, family or flight model in these keys. A paired
     // comparison keeps its draws even when the recipe or solver changes.
-    const quantile = (field: string) => randomStream(entry.id, SAMPLER, realization, field)()
+    const quantile = (field: string) =>
+      randomStream(physicalKey(entry), SAMPLER, realization, field)()
     let selected = families[0]!
     if (families.length > 1) {
       let offset = weights * quantile('family')
@@ -262,7 +263,7 @@ export function profileKey(id: MaterialProfileId) {
   return lookup(id).key
 }
 export function resolveMaterial(
-  entry: Pick<Entry, 'id'>,
+  entry: EntryIdentity,
   profile: MaterialProfileId = 'reference',
   realization = 0,
 ): ResolvedMaterial {

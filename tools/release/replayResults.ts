@@ -12,6 +12,22 @@ export const requiredUnits = {
   'src/scenarios/determinism.test.ts': replayMatrix.map(
     (c) => 'replays ' + c.title + ' across cadence, seek and rewind',
   ),
+  'src/scenarios/meteors/identity.test.ts': [
+    ...[316, 710].map(
+      (mass) =>
+        'recovers the 9B.6 ' + mass + ' mg Perseid after rescheduling and a JSON round trip',
+    ),
+    ...['GEM', 'PER'].map(
+      (id) =>
+        'preserves the ' +
+        id +
+        ' realization across copies, worker IDs and independent observer draws',
+    ),
+    'scores the replacement with the original draw, and an independent copy with its own draw',
+    'hides the claimed source outside the new minute, and restores only what the active stream supplies',
+    'retains a Perseid in a winter sky with another seed, site, schedule and mass threshold',
+    'keeps zero emission intentional without reinstating the generated light',
+  ],
   'src/observer/goldReplay.test.ts': guides.map(
     (g) => 'reproduces the pre-Gold ' + g + ' event across eviction, interruption and replay',
   ),

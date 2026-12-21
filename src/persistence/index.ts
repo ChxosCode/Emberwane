@@ -1,3 +1,4 @@
+import { token } from './identity'
 import { resolveTime, type Scenario } from '../scenarios'
 import {
   checkRevision,
@@ -11,7 +12,7 @@ import {
   type LocalScenario,
   type Result,
 } from './contracts'
-import { connect, requestValue, transaction, token, type LibraryOptions } from './database'
+import { connect, requestValue, transaction, type LibraryOptions } from './database'
 import { checkpoint, workspaceStore } from './workspaceStore'
 
 export { scenarioName, suggestCopyName } from './contracts'

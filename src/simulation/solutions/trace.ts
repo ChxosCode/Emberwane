@@ -10,23 +10,8 @@ import {
   type LightPoint,
 } from '../photometry'
 import { solveEntry, solveThermal, type PhysicalState, type ThermalState } from '../physics'
-import { scale } from '../physics/path'
 import { field, type Experiment, type Trace } from './types'
-import { supportsExperiment } from './experiment'
-
-/** An experiment changes the air-relative state, leaving the parent
- * crossing, time, incident direction and original stream metadata intact. */
-function trial(entry: Entry, values: Experiment): Entry {
-  const { massMg, speedKmS } = values
-  if (!supportsExperiment(values))
-    throw new RangeError('Experiment outside the supported single-body range')
-  return {
-    ...entry,
-    massMg,
-    relativeKmS: speedKmS,
-    velocityEcefKmS: scale(entry.velocityEcefKmS, speedKmS / entry.relativeKmS),
-  }
-}
+import { experimentEntry } from './experiment'
 
 export interface TraceOptions {
   readonly profile?: MaterialProfileId
@@ -48,7 +33,7 @@ export function resolveTraceInputs(
     throw new RangeError('Expected parameters only for a trial')
   // Resolve from the original particle, independently of edits to mass and speed.
   const assigned = resolveMaterial(source, options.profile, options.realization)
-  const entry = experiment ? trial(source, experiment) : source
+  const entry = experiment ? experimentEntry(source, experiment) : source
   const surfaceMassFraction = options.surfaceMassFraction ?? 1
   const stride = options.breakup
     ? fragmentStride

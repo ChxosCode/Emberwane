@@ -1,6 +1,7 @@
 import { ecefToGeodetic, rayEllipsoidInterval } from '../../astronomy/earth'
 import { magnitude, type Vec3 } from '../../astronomy/vector'
 import type { Entry } from '../arrivals'
+import { physicalKey } from '../arrivals/identity'
 import { randomStream } from '../arrivals/sampling'
 import { lightProfile, geminidCalibration } from './calibration'
 import {
@@ -131,7 +132,7 @@ export function createFlight(
     maxIntensity,
     intensityFromMagnitude(mag) * smoothstep(penetration),
   )
-  const shape = randomStream(entry.id, 'shape-v1')
+  const shape = randomStream(physicalKey(entry), 'shape-v1')
   return {
     entry,
     onsetMs,

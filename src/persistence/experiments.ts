@@ -1,13 +1,11 @@
 import type { Horizontal } from '../astronomy/frames'
 import type { SolutionRestore } from '../observer/useSolutions'
 import type { AppearanceSettings } from '../simulation/appearance'
-import { validateComposition } from '../simulation/composition/profiles'
+import type { Reader as Parameter } from '../scenarios/fields'
+import type { ScenarioIssue } from '../scenarios/types'
+import * as parameters from '../scenarios/meteors/parameters'
 import type { CompositionSettings } from '../simulation/composition/types'
 import type { EmissionSettings } from '../simulation/emission'
-import { triggerLabels } from '../simulation/fragmentation/settings'
-import type { FragmentSettings } from '../simulation/fragmentation/types'
-import { experimentLimits } from '../simulation/solutions/experiment'
-import type { Experiment } from '../simulation/solutions/types'
 import { materials } from '../simulation/surfaces/materials'
 import {
   flag,
@@ -20,36 +18,19 @@ import {
   type Reader,
 } from './workspaceReader'
 
-const trial = record<Experiment>({
-  massMg: range(...experimentLimits.massMg),
-  speedKmS: range(...experimentLimits.speedKmS),
-  densityKgM3: range(...experimentLimits.densityKgM3),
-  heatMJkg: range(...experimentLimits.heatMJkg),
-  efficiencyPercent: range(...experimentLimits.efficiencyPercent),
-})
-
-// The editor deliberately has smaller bin and batch limits than the solver.
-const fragments = record<FragmentSettings>({
-  mode: oneOf('split', 'dust', 'erosion', 'combined'),
-  trigger: oneOf(...(Object.keys(triggerLabels) as (keyof typeof triggerLabels)[])),
-  threshold: range(0, 1e6),
-  fraction: range(0.0001, 1),
-  count: range(1, 64, true),
-  dustFraction: range(0, 1),
-  minDiameterUm: range(1, 1000),
-  maxDiameterUm: range(1, 1000),
-  index: range(0.1, 4),
-  bins: range(1, 16, true),
-  batches: range(1, 8, true),
-  erosion: range(0, 100),
-})
-const breakup: Reader<FragmentSettings> = (value, path) => {
-  const settings = fragments(value, path)
-  if (settings.threshold > triggerLabels[settings.trigger].max) invalid(path + '.threshold')
-  if (settings.minDiameterUm > settings.maxDiameterUm) invalid(path + '.minDiameterUm')
-  return settings
+// Public events and private experiments share the same physical editor limits.
+// Keep workspace failure reporting and the enclosing private record separate.
+function parameter<T>(reader: Parameter<T>): Reader<T> {
+  return (value, path) => {
+    const issues: ScenarioIssue[] = []
+    const result = reader(value, path, issues)
+    if (result === undefined) return invalid(issues[0]?.path ?? path, issues[0]?.message)
+    return result
+  }
 }
 
+const trial = parameter(parameters.trial)
+const breakup = parameter(parameters.breakup)
 const thermal = record({ camo: flag, shell: flag })
 export const previous = record<SolutionRestore['previous']>({
   thermal: nullable(thermal),
@@ -57,27 +38,11 @@ export const previous = record<SolutionRestore['previous']>({
 })
 
 const unit = range(0, 1)
-function inventory(reader: Reader<number>) {
-  return record({ sodium: reader, magnesium: reader, iron: reader, other: reader })
-}
-const material = record<CompositionSettings>({
-  fractions: inventory(unit),
-  preferences: inventory(range(0.5, 6)),
-})
-const composition: Reader<CompositionSettings> = (value, path) => {
-  const settings = material(value, path)
-  try {
-    return validateComposition(settings)
-  } catch {
-    return invalid(path + '.fractions', 'Elemental mass fractions must sum to one.')
-  }
-}
-
 const appearance = record<AppearanceSettings>({
-  optics: oneOf('refined', 'reference'),
-  corePx: range(0.45, 2),
-  envelope: range(0, 0.45),
-  glare: range(0, 0.25),
+  optics: parameter(parameters.opticalFields.optics),
+  corePx: parameter(parameters.opticalFields.corePx),
+  envelope: parameter(parameters.opticalFields.envelope),
+  glare: parameter(parameters.opticalFields.glare),
   trainGlare: optional(range(0, 0.25)),
   exposure: record({
     shutterMs: range(0, 180),
@@ -131,13 +96,8 @@ export const experimentFields = {
   breakup: nullable(breakup),
   spectral: flag,
   useMaterial: flag,
-  compositionSettings: composition,
-  emissionSettings: record<EmissionSettings>({
-    sodium: range(0, 2),
-    iron: range(0, 2),
-    lines: unit,
-    evolution: flag,
-  }),
+  compositionSettings: parameter(parameters.composition),
+  emissionSettings: parameter(parameters.emission),
   appearanceA: appearance,
   appearanceB: appearance,
   pinnedProbe: probe,

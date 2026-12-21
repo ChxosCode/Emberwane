@@ -1,4 +1,4 @@
-import type { Entry } from '../arrivals'
+import { physicalKey, type EntryIdentity } from '../arrivals/identity'
 import { randomStream } from '../arrivals/sampling'
 import { resolveMaterial, type MaterialProfileId } from '../materials'
 import type { FragmentSettings, FragmentMode, TriggerKind } from './types'
@@ -80,7 +80,7 @@ export function breakupDefaults(mode: FragmentMode): FragmentSettings {
 }
 export const STRUCTURE_VERSION = 'structure-v1'
 export function structuralSettings(
-  entry: Pick<Entry, 'id'>,
+  entry: EntryIdentity,
   structure: Structure,
   profile: MaterialProfileId = 'reference',
   realization = 0,
@@ -91,7 +91,7 @@ export function structuralSettings(
   if (structure !== 'mixed') return breakupDefaults(structure)
   const { porosity } = resolveMaterial(entry, profile, realization)
   const draw = (property: string) =>
-    randomStream(entry.id, STRUCTURE_VERSION, realization, property)()
+    randomStream(physicalKey(entry), STRUCTURE_VERSION, realization, property)()
   if (draw('susceptibility') >= 0.1 + 0.35 * porosity) return undefined
   const q = draw('mechanism')
   const mode = q < 0.5 ? 'erosion' : q < 0.75 ? 'split' : q < 0.9 ? 'dust' : 'combined'

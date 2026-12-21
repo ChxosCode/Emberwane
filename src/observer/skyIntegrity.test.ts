@@ -77,6 +77,14 @@ it.each([
   ['wrong material', (w) => (w.traces[0] = solveMotion(first.entry, 'thermal', 'mixture'))],
   ['wrong model', (w) => (w.traces[0] = { ...first, model: 'classical' })],
   ['wrong mass', (w) => (w.traces[0] = { ...first, entry: { ...first.entry, massMg: 300 } })],
+  [
+    'unverified draw keys',
+    (w) =>
+      (w.traces[0] = {
+        ...first,
+        entry: { ...first.entry, draws: { physical: 'other', observer: 'other' } },
+      }),
+  ],
   ['wrong interval', (w) => w.endMs++],
 ] as [string, (w: ReturnType<typeof valid>) => unknown][])(
   'rejects %s without partial publication',

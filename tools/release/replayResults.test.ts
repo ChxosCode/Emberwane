@@ -119,12 +119,13 @@ it('requires both sky captures and rejects a changed image or a retried result',
   expect(() => replayBrowser(value, 'webkit', folder(), [])).toThrow(/retried/)
 })
 
-it('rejects unit case substitution even when all three suites have the right counts', () => {
+it('rejects unit case substitution even when all suites have the right counts', () => {
   const testResults = Object.entries(requiredUnits).map(([name, titles]) => ({
     name: resolve(name),
     assertionResults: titles.map((title) => ({ title, status: 'passed' })),
   }))
-  const all = { testResults, numTotalTests: 12, numPassedTests: 12, success: true }
+  const count = testResults.flatMap((file) => file.assertionResults).length
+  const all = { testResults, numTotalTests: count, numPassedTests: count, success: true }
   expect(replayUnits(all).status).toBe('pass')
   testResults[0]!.assertionResults[1]!.title = 'other case'
   expect(replayUnits(all).status).toBe('incomplete')

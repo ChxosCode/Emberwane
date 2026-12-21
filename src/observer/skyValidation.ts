@@ -1,5 +1,5 @@
 import { createEntryLookup, type Entry } from '../simulation/arrivals'
-import { randomStream } from '../simulation/arrivals/sampling'
+import { observerDraw } from '../simulation/visibility/perception'
 import { structuralSettings } from '../simulation/fragmentation/settings'
 import { geminidShower, resolveDefaults, showerKey } from '../simulation/showers'
 import { referenceLimits } from '../simulation/physics/propagate'
@@ -51,8 +51,7 @@ function checkReport(request: SkyRequest, report: SkyReport, verify: CheckEntry)
         referenceProbability <= probability &&
         typeof inField === 'boolean' &&
         (inField || !referenceProbability) &&
-        seen ===
-          randomStream(entry.id, 'perception-v1', conditions.observerSeed)() < referenceProbability,
+        seen === observerDraw(entry, conditions.observerSeed) < referenceProbability,
     )
   }
   const ids = new Set<string>()
