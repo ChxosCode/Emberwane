@@ -2,7 +2,7 @@
 
 [Milestone tracker](milestone-9.md#9b-scenario-library-and-persistence) · [Scenario definition](scenario-architecture.md#scenario-values-in-9a2) · [Private state inventory](scenario-state.md)
 
-**9B.4 complete.** [Portable scenario files](#portable-scenario-files-in-9b4) transfer saved skies between compatible installations. [Resume work](#resume-work-in-9b3e) keeps its own browser-local state. Emberwane still starts in the live sky.
+**9B.5 complete.** [Workflow recovery](#workflow-integration-and-recovery-in-9b5) protects local edits and lets you review one unavailable autosave. [Portable files](#portable-scenario-files-in-9b4) transfer saved skies. [Resume work](#resume-work-in-9b3e) reopens a private workspace in this browser.
 
 ## Saving and opening a sky
 
@@ -237,7 +237,7 @@ The time beside **Autosaved** is the local time of a successful write. The openi
 
 A temporary storage failure offers **Retry autosave**. A conflict suspends automatic writes. Choose **Review work** on the sky or **Resolve conflict** in Explore to compare the two versions. The current tab can keep a separate copy, resume the previous work after protecting live edits, replace the reviewed version after confirmation, or decide later. If the saved sky was deleted elsewhere, keep the tab open and save a copy to preserve the current investigation.
 
-**Storage scope.** Work is local to this browser profile and origin. Anyone with access to the same profile can reopen a study, including observation coordinates and drafts. Discovery omits those details from previews. A damaged or incompatible record stays protected. Recovery of a blocked slot is planned for 9B.5.
+**Storage scope.** Work is local to this browser profile and origin. Anyone with access to the same profile can reopen a study, including observation coordinates and drafts. Discovery omits those details from previews. A damaged or incompatible autosave stays protected until a [specific review and confirmation](#workflow-integration-and-recovery-in-9b5).
 
 ### Discovery and handoff
 
@@ -246,6 +246,35 @@ The [directory](../src/observer/workspaceDirectory.ts) checks for an existing da
 The [resume controller](../src/observer/resumeWorkspace.ts) reads the selected checkpoint, validates the full crossing and prepares the study. [Storage](../src/persistence/workspaceStore.ts) rechecks the owner, workspace identity, checkpoint revision and parent revision in one transaction before installation. A canceled or failed restore releases any provisional handle. Only a verified frame and editor handoff attach the issued session to the live visit. The restored definition retains its working seed and opening.
 
 The [automatic writer](../src/observer/automaticCheckpoints.ts) drains in-flight operations and suspends competing timers before discard or replacement. A stale decision requires a fresh review. Discard retires the writer without changing the live controls. Page hiding, navigation and paused playback alone cannot recreate the discarded record.
+
+## Workflow integration and recovery in 9B.5
+
+When an edit is at risk, keep the current tab open. **Saved sky** describes the named definition. **Autosaved** refers to the latest committed private workspace. A pending or failed change can exist only in the current tab.
+
+| Situation                                                         | Action                                                                                                                                                      |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A temporary write failed                                          | Use **Retry autosave**. After a successful retry, check the local autosave time.                                                                            |
+| Storage is full                                                   | Free space without clearing this site’s data, then retry. Creating another copy also needs storage.                                                         |
+| Another tab blocks access or the browser denies storage           | Protect work in other tabs before closing them. Choose **Retry storage** when access returns. A compatible scenario file can still open without storage.    |
+| The whole library requires a newer version                        | Leave the library intact. Use a compatible application in the same browser profile and origin. No individual autosave can resolve this problem.             |
+| Two visits edited the same slot                                   | Use **Review work** on the sky or **Resolve conflict** in Explore. Saving a separate copy preserves both. Replacing another version requires fresh consent. |
+| Another tab deleted the saved sky                                 | Preserve edits in a new copy. A stale writer cannot recreate the deleted record.                                                                            |
+| A calculation, renderer or landscape failed                       | Retry the affected operation. A failed calculation alone never authorizes discarding a checkpoint.                                                          |
+| A specific autosave cannot be read or uses incompatible revisions | Choose **Review work** on its row in **My scenarios**. If no scenario was named, look for **Unnamed sky**.                                                  |
+
+**Keep work** is the default on both review and confirmation. A compatible version may still reopen a study. The healthy saved sky can be opened, duplicated or exported independently. An export never backs up private work. When current edits are blocked by older work, **Save a copy** can preserve the current edits separately.
+
+Choose **Discard unavailable autosave** only if you no longer need the previous private work. Review the consequences and confirm with **Discard autosave**. Escape returns to review, then to the previous surface. Removal leaves the live sky, compatible saved definition and unrelated work intact. Current edits can remain in this tab. Save a copy to protect them immediately or make a new edit to start autosaving again. Pausing, browsing, hiding the page and closing a dialog do not reclaim a deliberately cleared slot.
+
+### Recovery safeguards
+
+- [Discovery](../src/persistence/workspaceListing.ts) associates an unavailable checkpoint with its owner. It still avoids generating every meteor. A failed full crossing check during Resume can identify an additional bad slot. The [directory](../src/observer/workspaceDirectory.ts) rechecks that slot on later visits without making every healthy workspace pay for a full reconstruction.
+- The [store](../src/persistence/workspaceStore.ts) keeps the detached record and parent private to one connection. The visible review contains a name or unnamed status, a reason, an owner and a local timestamp when available. The [comparison](../src/persistence/unavailable.ts) includes the entire stored value. Matching names, dates or revision strings alone cannot authorize deletion.
+- Only an explicitly confirmed, still-unavailable autosave can be removed. Compare the current slot, contents and any parent in one transaction, including a full validation. A changed, missing or repaired record voids the decision. An interrupted attempt requires a new review. Protect misplaced records, missing or invalid parents and values that cannot be compared safely.
+- The [autosave coordinator](../src/observer/automaticCheckpoints.ts) suspends and drains affected writers, including the parked observation behind a guide. Successful removal retires their old permissions. Conflicts and failed writes keep the live inputs available.
+- [Navigation guards](../src/observer/useScenarioLibrary.ts) distinguish a temporary visit from replacement. Protect pending work and invalid fields. Applying a form consumes its own staged settings. A private draft needing a separate copy must commit with its sky before continuing. Failed saves and cancellation keep the original work available.
+
+[Verification](milestone-9.md#9b5-verification) covers unavailable work after a browser restart, two-tab changes, failed writes and keyboard access. The operation never repairs a record automatically, removes a library or exports a private workspace.
 
 ## Records and ownership
 
@@ -276,6 +305,8 @@ Import [`openLibrary`](../src/persistence/index.ts) from `src/persistence`. Awai
 | `listWorkspaces()`                                      | Return summaries in descending save time, including the unnamed slot. Keep separate problem entries for unavailable work.                                                     |
 | `resumeWork(summary)`                                   | Recheck the reviewed workspace and parent before issuing an editing session. Return the named record if there is one.                                                         |
 | `discardWork(summary)`                                  | Remove only the reviewed private workspace after confirmation.                                                                                                                |
+| `reviewUnavailable(owner)`                              | Verify the exact unavailable autosave and any parent. Return a one-use review on this connection.                                                                             |
+| `discardUnavailable(review)`                            | Recheck the reviewed contents and ownership in a single write transaction. Remove only the same still-unavailable autosave.                                                   |
 | `replaceWork(summary, snapshot)`                        | Replace only the reviewed work with a new workspace identity for the supplied snapshot.                                                                                       |
 | `readCheckpoint(owner)`                                 | Read a validated record without taking ownership. Use the scenario ID or `null` for the unnamed slot.                                                                         |
 | `acquireCheckpoint(owner, snapshot)`                    | Claim only an empty slot. An occupied slot returns a conflict.                                                                                                                |
@@ -297,7 +328,7 @@ Revisions are opaque random write tokens. Timestamps are display metadata. Every
 
 The [database adapter](../src/persistence/database.ts) waits for transaction completion before reporting success. A successful individual request can still be rolled back. Keep external work such as asset loading and user confirmation outside database transactions. See [MDN's IndexedDB transaction guidance](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB).
 
-| Reason                                | Response for a future caller                                                                                                                    |
+| Reason                                | Recovery behavior                                                                                                                               |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `conflict`                            | Retain the caller's edits. Offer to save a copy or reload the newer record. Never retry blindly with the latest revision.                       |
 | `missing`                             | Refresh the library or treat an empty checkpoint as absent. A late write must leave a deleted sky deleted.                                      |
@@ -305,7 +336,7 @@ The [database adapter](../src/persistence/database.ts) waits for transaction com
 | `blocked`                             | Another connection is preventing an upgrade. Close older tabs and retry. A late unblocked request cannot silently perform the canceled upgrade. |
 | `invalid`, `incompatible`             | Retain the original. Report record or field issues independently. An unreadable checkpoint leaves the saved sky available to open.              |
 
-A damaged or unsupported checkpoint is protected against replacement, clearing and cascading deletion. This can keep the unnamed slot occupied. The recovery design in 9B.5 must address deliberate discard without silently destroying private work.
+A damaged or unsupported checkpoint is protected against ordinary replacement, clearing and cascading deletion. Only the [unavailable autosave operation](#workflow-integration-and-recovery-in-9b5) can remove one after a separate review.
 
 ### Versioning and durability
 

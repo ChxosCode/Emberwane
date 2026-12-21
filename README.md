@@ -4,7 +4,7 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-[Milestone 9 — Scenarios and Aurora](docs/milestone-9.md) is in progress on the feature branch. The [scenario library](docs/scenario-storage.md) saves skies in this browser. [Personal workspaces](docs/scenario-storage.md#resume-work-in-9b3e) keep unfinished studies separate. [9B.3f](docs/milestone-9.md#9b3f-verification) verified all four workspaces through Chromium restarts. [9B.4](docs/milestone-9.md#9b4-verification) adds local file exchange. The [product roadmap](docs/roadmap.md) keeps Milestones 10–18 as proposals. The [feature backlog](docs/feature-backlog.md) distinguishes existing capabilities from future work. [Further shower catalog work](docs/milestone-8.md) remains deferred.
+[Milestone 9 — Scenarios and Aurora](docs/milestone-9.md) is in progress on the feature branch. The [scenario library](docs/scenario-storage.md) saves skies in this browser. [Personal workspaces](docs/scenario-storage.md#resume-work-in-9b3e) keep unfinished studies separate. [9B.3f](docs/milestone-9.md#9b3f-verification) verified all four workspaces through Chromium restarts. [9B.4](docs/milestone-9.md#9b4-verification) adds local file exchange. [9B.5](docs/milestone-9.md#9b5-verification) protects work when storage or an autosave is unavailable. The [product roadmap](docs/roadmap.md) keeps Milestones 10–18 as proposals. The [feature backlog](docs/feature-backlog.md) distinguishes existing capabilities from future work. [Further shower catalog work](docs/milestone-8.md) remains deferred.
 
 Emberwane opens on a **simulated Geminid shower** at 1× over Chicago on December 14, 2026. Keep looking near the center for about seven seconds. The observer starts on **Open Prairie** with illustrative dark rural conditions, independent of actual Chicago sky brightness. Press **H** for an unobstructed view. Press **M** to configure the observation.
 
@@ -35,6 +35,12 @@ During Flight, Train or Recovery, choose **Save underlying sky** in the toolbar 
 An autosave can include observation coordinates, experiments and unfinished fields. There is one slot per named sky and one for unnamed work. A saved sky and a private autosave can differ. **Save a copy** keeps both versions. In a row’s menu, **Discard work** removes the autosave and keeps the saved sky. If another tab has competing edits, review them before resuming or replacing anything. [Recovery and privacy](docs/scenario-storage.md#resume-work-in-9b3e) explains how the local records work.
 
 The library uses this browser profile and site. Clearing site data or ending a private browsing session can remove local scenarios. A different browser, hostname or port has a separate library. There is no account or automatic synchronization.
+
+### If autosave stops
+
+Keep the tab open. **Retry autosave** or **Retry storage** can help after a temporary interruption. If storage is full, free space without clearing this site’s data. If two tabs edited the same work, **Review work** lets you save a separate copy.
+
+In **Explore → My scenarios**, choose **Review work** beside an unavailable autosave. **Keep work** leaves it intact. A compatible saved sky can still be opened or exported. An export excludes private work. Only if you no longer need that autosave, choose **Discard unavailable autosave** and then **Discard autosave**. This permanently frees just its slot. An open investigation stays in the tab. The next edit can begin autosaving again. See [recovery and safeguards](docs/scenario-storage.md#workflow-integration-and-recovery-in-9b5).
 
 ## Share a saved sky
 

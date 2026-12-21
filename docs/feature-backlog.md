@@ -66,7 +66,7 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 **Partial.** Layer switches, time controls, seeded playback, individual resets and the [fictional demo](../src/simulation/index.ts) are available. [9B.1–9B.2](scenario-storage.md#saving-and-opening-a-sky) added the local library and explicit saving. [9B.3](milestone-9.md#9b3-personal-workspace-capture-and-restoration) keeps one private checkpoint per named sky and one for unnamed work. The checkpoint can retain the current study and one previous edited meteor. [Restart verification](milestone-9.md#9b3f-verification) covers all four workspaces and competing edits.
 
-**Implemented in 9B.4.** [Portable files](scenario-storage.md#portable-scenario-files-in-9b4) carry the saved scenario, opening and public title. Export discloses the exact site and excludes private work. Recipients can experiment immediately and save a separate version.
+**Implemented in 9B.4.** [Portable files](scenario-storage.md#portable-scenario-files-in-9b4) carry the saved scenario, opening and public title. Export discloses the exact site and excludes private work. Recipients can experiment immediately and save a separate version. [9B.5](scenario-storage.md#workflow-integration-and-recovery-in-9b5) adds guarded recovery for individual unavailable autosaves. Automatic repair, private workspace files and bulk cleanup remain outside M9.
 
 **Planned for M9.** Include applied meteors and auroras as those systems become available. Let creators preview a different shared site and flag hidden events. See [the scenario and sharing rules](roadmap.md#what-a-scenario-keeps).
 
