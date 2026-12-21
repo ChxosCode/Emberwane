@@ -12,6 +12,8 @@ import {
   timeFields,
 } from '../observer/meteorSchedule'
 import { sameSettings } from '../observer/workProtection'
+import { entryRegion } from '../simulation/arrivals'
+import { inLocalRegion, REGION_KM } from '../observer/entries'
 import { compassDirection } from '../observer/activityReadings'
 import { magnitude } from '../observer/measurements'
 import PanelClose from './PanelClose.vue'
@@ -113,6 +115,7 @@ const preview = computed(() => {
   const first = solution.light.intervals[0]
   return {
     entry,
+    local: inLocalRegion(entryRegion(site, REGION_KM), entry.positionEcefKm),
     info,
     first: first ? entry.utcMs + first.startS * 1000 : null,
     peak: solution.light.peak ? solution.peakMs : null,
@@ -255,27 +258,37 @@ onMounted(() => heading.value?.focus())
               {{ preview.entry.longitudeDeg.toFixed(4) }}°</span
             >
           </p>
-          <dl v-if="preview.peak !== null">
-            <template v-if="preview.first !== null"
-              ><dt>First light</dt>
-              <dd>{{ lightTime(preview.first) }}</dd></template
-            >
-            <dt>Peak emission</dt>
-            <dd>{{ lightTime(preview.peak) }}</dd>
-            <template v-if="preview.info.receivedMs !== undefined && preview.info.mag !== null">
-              <dt>Brightest received</dt>
-              <dd>{{ lightTime(preview.info.receivedMs) }}</dd>
-              <dt>Received magnitude</dt>
-              <dd>{{ magnitude(preview.info.mag) }} mag</dd>
-            </template>
-            <template v-if="preview.info.direction">
-              <dt>Direction at brightest</dt>
-              <dd>
-                {{ compassDirection(preview.info.direction.azimuthDeg) }} ·
-                {{ preview.info.direction.altitudeDeg.toFixed(1) }}° up
-              </dd>
+          <dl>
+            <dt>Local entry region</dt>
+            <dd>{{ preview.local ? 'Within' : 'Outside' }} {{ REGION_KM }} km</dd>
+            <dt>All-sky candidate</dt>
+            <dd>{{ preview.info.candidate ? 'Yes' : 'No' }}</dd>
+            <template v-if="preview.peak !== null">
+              <template v-if="preview.first !== null"
+                ><dt>First light</dt>
+                <dd>{{ lightTime(preview.first) }}</dd></template
+              >
+              <dt>Peak emission</dt>
+              <dd>{{ lightTime(preview.peak) }}</dd>
+              <template v-if="preview.info.receivedMs !== undefined && preview.info.mag !== null">
+                <dt>Brightest received</dt>
+                <dd>{{ lightTime(preview.info.receivedMs) }}</dd>
+                <dt>Received magnitude</dt>
+                <dd>{{ magnitude(preview.info.mag) }} mag</dd>
+              </template>
+              <template v-if="preview.info.direction">
+                <dt>Direction at brightest</dt>
+                <dd>
+                  {{ compassDirection(preview.info.direction.azimuthDeg) }} ·
+                  {{ preview.info.direction.altitudeDeg.toFixed(1) }}° up
+                </dd>
+              </template>
             </template>
           </dl>
+          <p v-if="!preview.local">
+            Local entries use distance at atmospheric entry altitude. A flight farther away can
+            still be seen.
+          </p>
           <p v-if="warning" id="meteor-warning" class="warning" role="status">{{ warning }}</p>
         </template>
       </section>

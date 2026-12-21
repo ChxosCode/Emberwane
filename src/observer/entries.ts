@@ -9,6 +9,9 @@ import {
   streamMetrics,
   type ShowerDefinition,
 } from '../simulation/showers'
+import { magnitude, subtract, type Vec3 } from '../astronomy/vector'
+import { entryOrder } from '../simulation/flights/discovery'
+import type { AuthoredSky } from './authoredSky'
 import { brightestEntry } from './flights'
 
 export const REGION_KM = 150
@@ -42,6 +45,11 @@ export function directionOf(entry: Entry, site: ObserverSite) {
   return enuToHorizontal(ecefToEnu(entry.positionEcefKm, site))
 }
 
+// A chord on the entry shell, distinct from the compass editor's ground distance.
+export function inLocalRegion(region: ReturnType<typeof entryRegion>, position: Vec3) {
+  return magnitude(subtract(position, region.centerEcefKm)) <= region.radiusKm
+}
+
 /** Retain just the displayed minute and the marker history that precedes it.
  * Jumping to any UTC minute is independent of how far the clock moved. */
 export function createEntryView(
@@ -50,11 +58,15 @@ export function createEntryView(
   seed: number,
   empirical = true,
   shower: ShowerDefinition = geminidShower,
-  excluded: readonly string[] = [],
+  authored?: AuthoredSky,
 ) {
   const model = createArrivals(seed, shower)
   const rank = empirical && !modelReason(shower, 'empirical')
   const region = entryRegion(site, REGION_KM)
+  const nearby =
+    authored?.events.filter(({ entry }) => inLocalRegion(region, entry.positionEcefKm)) ?? []
+  const excluded = new Set(authored?.excluded)
+  const passes = (e: Entry, cut: number) => !!e.draws || e.massMg >= cut
   let cachedStart = NaN
   let cachedMinimumMg = NaN
   let cachedEarliest = NaN
@@ -67,12 +79,19 @@ export function createEntryView(
     // the clock grid fixed and bound the choices within that minute.
     const lower = Math.max(startMs, earliestUtcMs)
     if (startMs !== cachedStart) {
-      entries = model.between(startMs - MARKER_MS, startMs + MINUTE_MS, region)
-      if (excluded.length) entries = entries.filter((e) => !excluded.includes(e.id))
+      const from = startMs - MARKER_MS,
+        end = startMs + MINUTE_MS
+      entries = model.between(from, end, region)
+      if (excluded.size) entries = entries.filter((e) => !excluded.has(e.id))
+      if (nearby.length) {
+        for (const { entry } of nearby)
+          if (entry.utcMs >= from && entry.utcMs < end) entries.push(entry)
+        entries.sort(entryOrder)
+      }
     }
     if (startMs !== cachedStart || cachedMinimumMg !== minimumMg || cachedEarliest !== lower) {
-      timeline = entries.filter((entry) => entry.utcMs >= lower && entry.massMg >= minimumMg)
-      brightest = rank ? brightestEntry(timeline, site, shower) : undefined
+      timeline = entries.filter((entry) => entry.utcMs >= lower && passes(entry, minimumMg))
+      brightest = rank ? brightestEntry(timeline, site, shower, authored) : undefined
       cachedMinimumMg = minimumMg
       cachedEarliest = lower
       cachedStart = startMs
@@ -86,7 +105,7 @@ export function createEntryView(
       brightest,
       recent: entries.filter(
         (entry) =>
-          entry.massMg >= minimumMg &&
+          passes(entry, minimumMg) &&
           entry.utcMs <= utcMs &&
           entry.utcMs > utcMs - MARKER_MS &&
           (utcMs >= epochUtcMs || entry.utcMs >= earliestUtcMs),

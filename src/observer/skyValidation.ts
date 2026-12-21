@@ -7,7 +7,7 @@ import { MINUTE_MS } from './entries'
 import { profileKey, resolveMaterial } from '../simulation/materials'
 import { reportSource, type Configuration, type Job, type Response } from './skyProtocol'
 import { summarize, type SkyReport, type SkyRequest, type ReportSighting } from './skyReport'
-import { sameSettings } from './workProtection'
+import { sameSettings } from './sameSettings'
 
 function requireValid(ok: boolean): asserts ok {
   if (!ok) throw new RangeError('Inconsistent sky response')
@@ -101,12 +101,23 @@ export function validateSkyResponse(
   const { seed, model, shower = geminidShower, site, profile, structure } = config
   requireValid(job.kind === response.kind)
   if (response.kind === 'local' && job.kind === 'local') {
-    requireValid(response.entryId === null || job.entries.some((e) => e.id === response.entryId))
+    requireValid(
+      response.entryId === null
+        ? !('intensity' in response)
+        : Number.isFinite(response.intensity) &&
+            response.intensity > 0 &&
+            !config.excluded?.includes(response.entryId) &&
+            job.entries.some((e) => !e.draws && e.id === response.entryId),
+    )
     return
   }
   const lookup = createEntryLookup(seed, shower)
   const verify: CheckEntry = (entry, minimum) =>
-    requireValid(entry.massMg >= minimum && sameSettings(lookup(entry), entry))
+    requireValid(
+      !config.excluded?.includes(entry.id) &&
+        entry.massMg >= minimum &&
+        sameSettings(lookup(entry), entry),
+    )
   if (response.kind === 'report' && job.kind === 'report') {
     const r = job.request
     requireValid(
@@ -118,10 +129,7 @@ export function validateSkyResponse(
         (r.showerKey ?? showerKey(geminidShower)) === showerKey(shower),
     )
     requireValid(response.report.source === reportSource(r, revision))
-    checkReport(r, response.report, (entry, cut) => {
-      requireValid(!config.excluded?.includes(entry.id))
-      verify(entry, cut)
-    })
+    checkReport(r, response.report, verify)
     return
   }
   requireValid(job.kind === 'exposure' && response.kind === 'exposure')

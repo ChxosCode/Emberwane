@@ -70,12 +70,25 @@ export function neighbor(report: SkyReport, direction: Search, time: number, sel
   if (direction === 'previous') {
     for (let i = report.candidates.length - 1; i >= 0; i--) {
       const candidate = report.candidates[i]!
-      if (at >= 0 ? i < at : candidate.flight.peakMs < time) return candidate
+      if (
+        at >= 0
+          ? i < at
+          : candidate.flight.peakMs < time ||
+            (selectedId &&
+              candidate.flight.peakMs === time &&
+              candidate.flight.entry.id < selectedId)
+      )
+        return candidate
     }
   } else {
     return report.candidates.find(
       (candidate, i) =>
-        (at >= 0 ? i > at : candidate.flight.peakMs > time) &&
+        (at >= 0
+          ? i > at
+          : candidate.flight.peakMs > time ||
+            (selectedId &&
+              candidate.flight.peakMs === time &&
+              candidate.flight.entry.id > selectedId)) &&
         (direction !== 'sighting' || candidate.seen),
     )
   }

@@ -284,7 +284,7 @@ it('retires pending exposure and ranking work when only the material changes', (
   service.request(job, done, failed)
   expect(first.terminate).toHaveBeenCalledOnce()
   first.onmessage!({
-    data: { id: 1, stamp: first.stamp(1), kind: 'local', entryId: entries[0]!.id },
+    data: { id: 1, stamp: first.stamp(1), kind: 'local', entryId: entries[0]!.id, intensity: 1 },
   })
   expect(done).not.toHaveBeenCalled()
   expect(WorkerStub.latest.commands[0]).toMatchObject({ init: { profile: 'mixture' } })

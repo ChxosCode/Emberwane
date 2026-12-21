@@ -129,6 +129,7 @@ function toggle(option: 'shell' | 'camo') {
       <template v-if="inspection.applied">
         <p>
           Authored {{ inspection.shower.singular }} ·
+          {{ inspection.applied.definition.role === 'addition' ? 'Addition' : 'Replacement' }} ·
           {{ inspection.applied.definition.placement ? 'Relocated' : 'Original location' }} ·
           {{
             inspection.applied.definition.time.kind === 'relative' ? 'Relative time' : 'Fixed UTC'

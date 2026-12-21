@@ -145,6 +145,7 @@ export function useFlightInspection(
   const selectedFlight = computed(
     () =>
       skyPeak.value ??
+      applied.value?.solution ??
       (selected.value && skyModel.value === 'empirical' && !unsupportedReason('empirical')
         ? createFlight(selected.value, shower.value)
         : null),

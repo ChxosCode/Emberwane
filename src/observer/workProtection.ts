@@ -7,17 +7,7 @@ export const compactRetentionHint = 'One previous edit per sky. After reloading,
 export const draftHint =
   'Unapplied edits. Leave a valid field or press Enter to apply. Escape reverts.'
 
-// Only compare immutable configuration records, never computed histories or views.
-export function sameSettings(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
-  return (
-    Object.keys(a).length === Object.keys(b).length &&
-    Object.entries(a).every(
-      ([key, value]) => Object.hasOwn(b, key) && sameSettings(value, Reflect.get(b, key)),
-    )
-  )
-}
+export { sameSettings } from './sameSettings'
 
 export interface Confirmation {
   title: string

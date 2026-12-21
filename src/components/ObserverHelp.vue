@@ -467,7 +467,10 @@ defineExpose({ show })
             <p>
               <strong>Watch in sky</strong> frames the applied meteor at 1×. Use
               <strong>Explore → Authored meteors</strong> to find it again, even if it is dark.
-              Timelines and searches currently list only the remaining generated meteors.
+              Local entries and All sky include applied meteors. Square marks identify them. The
+              mass filter and simulation seed affect generated meteors only. Expand
+              <strong>Detection breakdown</strong> in All sky to compare both sources. The reference
+              observer scores overlapping events separately even when they look like one.
             </p>
             <p>
               Choose <strong>Edit</strong> to schedule atmospheric entry at a fixed UTC or an offset

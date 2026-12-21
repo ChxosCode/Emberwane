@@ -49,9 +49,12 @@ export default defineConfig({
               name: 'sky-names',
               test: /\/assets\/(stellar-identities\.csv|constellation-figures\.json)/,
             },
-            // The library validates the same model inputs as the sky and
-            // inspectors. Keep their shared calculations in a single chunk.
-            { name: 'science', test: /\/src\/simulation\/solutions\/index\.ts$/, minShareCount: 2 },
+            // Shared physics, sighting aggregation and reply validation stay
+            // together. The Vue controls and prepared trajectories stay out.
+            {
+              name: 'science',
+              test: /\/src\/(simulation\/solutions\/index|observer\/(authoredReports|skyValidation))\.ts$/,
+            },
             { name: 'three-core', test: /\/three\/build\/three\.core\.js$/ },
             { name: 'three-webgl', test: /\/three\/build\/three\.module\.js$/ },
             // Checkpoint writes and explicit library actions share one lazy

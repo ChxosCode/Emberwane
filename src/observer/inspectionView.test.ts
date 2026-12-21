@@ -16,6 +16,7 @@ import {
   fitTrajectory,
   flightDirection,
   solutionPath,
+  pickFlight,
   viewedFlights,
   type Project,
 } from './inspectionView'
@@ -129,4 +130,26 @@ describe('Recent meteor selection', () => {
     const harsh = environment(sky, { ...defaultConditions, limit: -5 })
     expect(viewedFlights(list, observer, project, open, harsh, bright.peakMs)).toHaveLength(0)
   })
+})
+
+it('picks the closest sample per meteor with brightness and ID as stable tie breaks', () => {
+  const hit = (id: string, x: number, mag: number, instant = epoch) => ({
+    flight: { ...thermal, entry: { ...entry, id } },
+    instant,
+    x,
+    y: 50,
+    mag,
+  })
+  const closer = hit('a', 50.1, 4)
+  const brighter = hit('b', 51, -5)
+  const tail = hit('a', 51.5, -6)
+  const tied = hit('c', 50.1, 4)
+  const nearby = [brighter, tail, closer, tied]
+  expect(pickFlight(nearby, 500, 250, 1000, 500)).toBe(closer)
+  expect(pickFlight(nearby.reverse(), 500, 250, 1000, 500)).toBe(closer)
+  expect(pickFlight([closer, hit('d', 50.1, 1)], 500, 250, 1000, 500)?.flight.entry.id).toBe('d')
+  expect(pickFlight(nearby, 500, 270, 1000, 500)).toBeUndefined()
+  expect(pickFlight([closer, hit('a', 50.1, 4, epoch + 1)], 500, 250, 1000, 500)?.instant).toBe(
+    epoch + 1,
+  )
 })

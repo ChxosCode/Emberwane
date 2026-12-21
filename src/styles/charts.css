@@ -1,6 +1,24 @@
 /* Chart marks carry position, pattern and shape. Preserve those encodings when
    system colors replace the normal palette. Leave the sky and UI icons alone. */
+.minute-plot i.authored::after {
+  position: absolute;
+  content: '';
+  width: 7px;
+  height: 7px;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--tick-ink, var(--mint));
+  box-shadow: 0 0 0 1px var(--panel);
+}
+.minute-plot i.authored.seen::after {
+  top: auto;
+  bottom: 0;
+}
 @media (forced-colors: active) {
+  .minute-plot i.authored::after {
+    box-shadow: 0 0 0 1px ButtonFace;
+  }
   svg.ui-chart :where([stroke]:not([stroke='none'])) {
     stroke: CanvasText;
   }

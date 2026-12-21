@@ -324,16 +324,17 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
         <h3 class="section-heading">Meteor activity</h3>
         <p v-if="meteorCount" class="season">
           Authored meteors keep their locations and fixed UTCs. Relative times follow the new start.
+          The sky model and mass threshold apply to the generated shower only.
         </p>
         <label class="entries">
           <input
             ref="flightToggle"
             v-model="draft.options.flights"
             type="checkbox"
-            :aria-label="'Show ' + shower.singular + ' flights'"
+            :aria-label="'Show ' + (meteorCount ? 'meteor' : shower.singular) + ' flights'"
           />
           <span
-            >Show {{ shower.singular }} flights<small>{{
+            >Show {{ meteorCount ? 'meteor' : shower.singular }} flights<small>{{
               draft.options.flights
                 ? 'Watch and inspect meteors.'
                 : 'Turn on to see meteors in the sky.'
@@ -352,7 +353,10 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
             v-model="draft.options.entries"
             type="checkbox"
             aria-label="Show entry markers"
-            :aria-description="shower.singular + ' crossings at 120 kilometers altitude.'"
+            :aria-description="
+              (meteorCount ? 'Generated and authored' : shower.singular) +
+              ' crossings at 120 kilometers altitude.'
+            "
           />
           <span>Show entry markers<small>Diagnostic crossings at 120 km altitude.</small></span>
         </label>
@@ -385,10 +389,15 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
             </summary>
             <div class="fields">
               <label
-                >Min. mass<select
+                >{{ meteorCount ? 'Generated min. mass' : 'Min. mass'
+                }}<select
                   class="ui-field"
-                  aria-label="Min. mass"
-                  aria-description="Minimum entry mass in milligrams."
+                  :aria-label="meteorCount ? 'Generated min. mass' : 'Min. mass'"
+                  :aria-description="
+                    meteorCount
+                      ? 'Minimum entry mass in milligrams for generated meteors only.'
+                      : 'Minimum entry mass in milligrams.'
+                  "
                   v-model.number="draft.current.minimumMg"
                 >
                   <option v-for="mg in shower.massThresholds" :key="mg" :value="mg">

@@ -87,7 +87,7 @@ function openingLayers(
   const calendar = observeAt(observation, tick, shower)
   const sampleEntries =
     entries || flights
-      ? createEntryView(site, epochUtcMs, seed, model === 'empirical', shower, authored.excluded)
+      ? createEntryView(site, epochUtcMs, seed, model === 'empirical', shower, authored)
       : null
   const snapshot = sampleEntries ? streamSky(calendar, shower) : calendar
   const window =

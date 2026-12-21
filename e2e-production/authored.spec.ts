@@ -127,3 +127,54 @@ test('a rescheduled and relocated meteor and its independent private trial survi
     .toMatchObject({ ...event, experiment: { ...event.experiment, massMg: 710 } })
   expect((await rows(work)).skies).toEqual(saved.skies)
 })
+
+test('a combined all-sky report, its ranking and its reference sighting replay after a browser restart', async ({
+  profile,
+}) => {
+  test.setTimeout(110000)
+  const name = 'An authored minute'
+  async function measure(p: Page) {
+    const toggle = button(p, 'Geminids activity')
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+    await expect(p.getByText('23 generated · 1 authored')).toBeVisible()
+    const entries = await p
+      .getByLabel('Local entry by UTC')
+      .locator('option')
+      .evaluateAll((options) => options.map((o) => [o.getAttribute('value'), o.textContent]))
+    await click(p, 'All sky')
+    const report = p.getByRole('group', { name: 'All sky timeline' })
+    await expect(report.getByText('72 generated · 1 authored')).toBeVisible()
+    await report.getByText('Detection breakdown').click()
+    const rows = await report.getByRole('table').locator('tbody tr').allInnerTexts()
+    const candidates = await report
+      .getByLabel('Candidate by best contrast UTC')
+      .locator('option')
+      .evaluateAll((options) => options.map((o) => [o.getAttribute('value'), o.textContent]))
+    await expect(report.getByTestId('sightings').locator('dd')).toHaveText(['1.57', '1'])
+    await click(p, 'Next reference sighting')
+    await expect(p.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+      'aria-valuetext',
+      '08:01:27.776 UTC',
+    )
+    await click(p, 'Back to observation', 'Brightest received')
+    await expect(p.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+      'aria-valuetext',
+      '08:01:27.779 UTC',
+    )
+    await expect(p.getByTestId('received-mag')).toHaveText('−0.77')
+    return { entries, candidates, rows }
+  }
+  const first = await profile.launch()
+  await start(first)
+  await click(first, 'Geminids activity', 'Inspect featured Geminid', 'Edit experiment')
+  await trial(first, 316)
+  await click(first, 'Apply to sky')
+  await first.getByRole('dialog').getByRole('button', { name: 'Apply to sky' }).click()
+  await click(first, 'Back to observation', 'Explore', 'Save current sky')
+  await nameSky(first, name)
+  const saved = await measure(first)
+  const second = await profile.launch()
+  await start(second)
+  await openSky(second, name)
+  expect(await measure(second)).toEqual(saved)
+})

@@ -72,6 +72,7 @@ import {
   flightDirection,
   solutionPath,
   viewedFlights,
+  pickFlight,
   type LastSighting,
   type ViewedFlight,
 } from './inspectionView'
@@ -701,6 +702,7 @@ export function useObserver(
             terrain: terrain.value,
           }
         : null,
+      authored.value,
     )
   }
   function refreshLayers() {
@@ -716,7 +718,7 @@ export function useObserver(
             seed.value,
             !numerical.value,
             shower.value,
-            authored.value.excluded,
+            authored.value,
           )
         : null
     flightView =
@@ -1123,7 +1125,13 @@ export function useObserver(
         (saved && !history.compatible(saved))
       )
         return
-      visitEntry(authoredEvent?.incident ?? entry, asFlight, targetMs, saved, sourceLandscape)
+      visitEntry(
+        authoredEvent ? (asFlight ? authoredEvent.incident : authoredEvent.entry) : entry,
+        asFlight,
+        targetMs,
+        saved,
+        sourceLandscape,
+      )
     }
     // Restore swaps the two records. Neither edit is lost.
     if (saved || !inspection.inspecting) visit()
@@ -1316,7 +1324,7 @@ export function useObserver(
     const currentRenderer = activeRenderer()
     if (!currentRenderer) return
     const { clientWidth: w, clientHeight: h } = canvas.value
-    const hit = hits.find((p) => Math.hypot(x - (p.x * w) / 100, y - (p.y * h) / 100) < 20)
+    const hit = pickFlight(hits, x, y, w, h)
     if (hit && inspection.flightsEnabled && !nav.identifying) {
       inspectRecent(hit)
       return
@@ -1414,6 +1422,7 @@ export function useObserver(
             : 'Very faint under these conditions.'
           : '',
       mag: assessment.receivedMag,
+      candidate: assessment.probability > 0,
       receivedMs: assessment.receivedMs,
       direction: flightDirection(flight, observer, assessment.receivedMs, blocked),
     }

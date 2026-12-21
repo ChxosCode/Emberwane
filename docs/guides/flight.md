@@ -65,7 +65,7 @@ Detection covers the whole event. **Watching best path** assumes you look at the
 4. Confirm to change the working sky. Flight stays paused. **Watch in sky** frames the applied meteor and plays at 1× with about three seconds of lead-in. Your saved opening stays unchanged.
 5. To keep the working sky in your library, choose **Save underlying sky** or return to observation and save in Explore. Skies with authored meteors stay local to this browser.
 
-Open **Explore → Authored meteors** to watch or inspect a creation, even after its minute passes. A dark or hidden meteor remains available for inspection. The generated timeline and reports exclude replaced sources and omit authored events. Use 1× or slower for authored playback.
+Open **Explore → Authored meteors** to watch or inspect a creation, even after its minute passes. A dark or hidden meteor remains available for inspection. Applied events appear alongside generated meteors in Local entries, All sky and searches. Replacements suppress their original throughout the observation. Updates can move a peak to a different reporting minute. The generated shower model and mass cut leave the applied trial unchanged. Use 1× or slower for authored playback.
 
 To adjust an applied event, return to the observation and choose **Explore → Authored meteors → Edit**. Timing controls atmospheric entry. The preview shows when the meteor lights up. Location moves the entry while preserving its heading and descent. The new path can differ from the generated shower radiant. **More → Duplicate** copies the applied version with its own schedule. Your private trial stays with the original event.
 

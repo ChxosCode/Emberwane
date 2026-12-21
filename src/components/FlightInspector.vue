@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MeteorActions from './MeteorActions.vue'
+import { authoredLabel } from '../observer/authoredSky'
 import { useLandscape } from '../observer/useLandscape'
 import { toggleLandscapeView } from '../observer/landscape'
 import { exampleEntry } from '../observer/examples'
@@ -574,7 +575,9 @@ const rise = computed(() =>
       >
         <div class="shower">
           <span role="status" v-if="restorationFeedback">{{ restorationFeedback }}</span>
-          <span v-else class="stream-name">{{ ui.applied ? 'Authored' : ui.shower.name }}</span>
+          <span v-else class="stream-name">{{
+            ui.applied ? authoredLabel(ui.authored, ui.applied.entry.id) : ui.shower.name
+          }}</span>
           <i /> <span data-testid="phase">{{ phase }}</span>
         </div>
         <h2 :aria-description="sourceLabel">
@@ -727,7 +730,7 @@ const rise = computed(() =>
           </button>
           <span v-if="previousIndex >= 0"
             >Entry {{ previousIndex + 1 }} / {{ ui.entryMinute.length }}</span
-          ><span v-else>In view</span>
+          ><span v-else>{{ ui.applied ? 'Authored' : 'In view' }}</span>
           <button
             aria-label="Next entry"
             :disabled="previousIndex < 0 || previousIndex + 1 >= ui.entryMinute.length"

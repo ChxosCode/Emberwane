@@ -31,9 +31,10 @@ export type Job =
   | { kind: 'report'; request: SkyRequest }
 
 export type ComputedReport = SkyReport & { readonly source: string }
+export type LocalRank = { entryId: null } | { entryId: string; intensity: number }
 export type Response =
   | { kind: 'exposure'; window: ExposureWindow }
-  | { kind: 'local'; entryId: string | null }
+  | ({ kind: 'local' } & LocalRank)
   | { kind: 'report'; report: ComputedReport }
 export type Command =
   | { init: Configuration; generation: number; revision: number }

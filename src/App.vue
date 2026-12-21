@@ -351,6 +351,21 @@ function currentView(): ViewSnapshot {
     recovery,
   })
   if (snapshot.value) context.push(['Center of view', nav.centerRegion])
+  if (inspection.authored.events.length) {
+    context.push([
+      'Authored meteors',
+      String(inspection.authored.events.length) +
+        ' in this sky' +
+        (!inspection.inspecting && playing.value && rate.value > 1
+          ? ' · Hidden during fast playback'
+          : ''),
+    ])
+    if (inspection.applied)
+      context.push([
+        'Authored ' + inspection.applied.shower.singular,
+        inspection.applied.definition.role === 'replacement' ? 'Replacement' : 'Addition',
+      ])
+  }
   if (restoreLabel.value) {
     const route = restoreRoute(
       inspection,
@@ -1349,6 +1364,7 @@ onBeforeUnmount(() => {
       <div v-show="!inspection.inspecting" :key="observationRevision">
         <SkyPanel
           v-if="snapshot && optics"
+          :mixed="!!inspection.authored.events.length"
           :visible="!inspection.inspecting && !hidden"
           v-model:expanded="skyExpanded"
           :example="!!example"
@@ -1379,6 +1395,7 @@ onBeforeUnmount(() => {
           :optics="optics"
           :conditions="conditions"
           :fast="navigating || (playing && rate > 60)"
+          :authored-suspended="playing && rate > 1"
           v-model:seed="seed"
           v-model:minimum-mg="minimumMg"
           :window-data="entryWindow"
@@ -1521,6 +1538,7 @@ onBeforeUnmount(() => {
       >
         <template v-if="allSky && entryWindow && inspection.selectedFlight" #navigation>
           <SkyTimeline
+            :authored="inspection.authored"
             :site="optics.sky.site"
             :conditions="conditions"
             :selected="inspection.selectedFlight"

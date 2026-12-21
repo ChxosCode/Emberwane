@@ -39,6 +39,7 @@ const stars = useStars()
 const nav = useCelestial()
 const props = defineProps<{
   example?: boolean
+  mixed: boolean
   visible: boolean
   canReturnToDemo: boolean
   restoreLabel: string
@@ -296,11 +297,12 @@ const rangeKm = computed(() => {
           :title="shortcut('Toggle luminous flights', 'V')"
           @click="flights = !flights"
         >
-          <Sparkles :size="17" /> {{ sky.shower.singular }} flights <i></i>
+          <Sparkles :size="17" /> {{ mixed ? 'Meteor' : sky.shower.singular }} flights <i></i>
         </button>
         <p v-if="restoreLabel && !active">
-          Restorable in this tab · {{ restoreLabel }}. Turn on {{ sky.shower.singular }} flights,
-          then choose {{ sky.shower.name }} → Restore last experiment.
+          Restorable in this tab · {{ restoreLabel }}. Turn on
+          {{ mixed ? 'Meteor' : sky.shower.singular }} flights, then choose {{ sky.shower.name }} →
+          Restore last experiment.
         </p>
         <h3 class="section-title">Display</h3>
         <SkyDisplay
@@ -314,7 +316,7 @@ const rangeKm = computed(() => {
           class="entries"
           :aria-pressed="entries"
           :aria-description="
-            sky.shower.singular +
+            (mixed ? 'Generated and authored' : sky.shower.singular) +
             ' atmospheric crossings at 120 km, independent of meteor visibility.'
           "
           :title="shortcut('Mark crossings at 120 km', 'G')"

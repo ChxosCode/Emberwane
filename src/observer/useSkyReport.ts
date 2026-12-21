@@ -8,6 +8,8 @@ import {
   type SkyRequest,
   type ReportSighting,
 } from './skyReport'
+import { MINUTE_MS } from './entries'
+import type { ObservationReport } from './authoredReports'
 import { skyServiceKey } from './skyService'
 import { useCalculationTiming } from './calculationTiming'
 import { solverLimit, type CalculationFailure } from './calculationFailure'
@@ -21,7 +23,7 @@ interface ReportNotice {
 interface Request {
   readonly options: SkyRequest
   readonly search: boolean
-  readonly visit: (report: SkyReport) => void
+  readonly visit: (report: ObservationReport) => void
 }
 
 export function useSkyReport(
@@ -29,7 +31,7 @@ export function useSkyReport(
   inspect: (s: ReportSighting, t: number) => void,
   mode: 'live' | 'on-demand' = 'live',
 ) {
-  const report = shallowRef<SkyReport | null>(null)
+  const report = shallowRef<ObservationReport | null>(null)
   const searching = ref(false)
   const outcome = shallowRef<ReportNotice | null>(null)
   const { feedback, notify, clearFeedback } = useFeedback()
@@ -47,6 +49,7 @@ export function useSkyReport(
 
   function request(operation: Request) {
     const { options, search, visit } = operation
+    const composition = service.composition.value
     outcome.value = null
     searching.value = search
     progress.value = 0
@@ -78,17 +81,39 @@ export function useSkyReport(
         if (current !== operation) return
         if (result.kind !== 'report' || result.report.startMs !== options.startMs) return failure()
         abort = undefined
-        // Navigation may start the next minute or cancel this operation.
-        // Retain the exact continuation if interpreting the report fails.
-        try {
-          visit(result.report)
-        } catch {
-          return failure()
+        // The worker never receives an authored trajectory. Yield between
+        // expensive assessments and publish only the complete minute. A
+        // navigation callback can immediately start the next search bin.
+        const generated = result.report
+        const remaining = composition?.compose(options, generated)
+        function finish() {
+          if (current !== operation || service.composition.value !== composition) return
+          abort = undefined
+          try {
+            let combined: ObservationReport = generated
+            if (remaining) {
+              const start = performance.now()
+              let part = remaining.next()
+              while (!part.done) {
+                if (performance.now() - start >= 3) {
+                  const timer = setTimeout(finish, 0)
+                  abort = () => clearTimeout(timer)
+                  return
+                }
+                part = remaining.next()
+              }
+              combined = part.value
+            }
+            visit(combined)
+          } catch {
+            return failure()
+          }
+          if (current === operation) {
+            current = null
+            timing.end()
+          }
         }
-        if (current === operation) {
-          current = null
-          timing.end()
-        }
+        finish()
       },
       failure,
       (fraction) => {
@@ -151,7 +176,7 @@ export function useSkyReport(
   }
   // A manual search snapshots its starting minute in the click handler.
   // Flush that change before dispatch so it cannot cancel its own first request.
-  watch([input, service.terrainRevision], refresh, {
+  watch([input, service.terrainRevision, service.composition], refresh, {
     immediate: true,
     flush: mode === 'live' ? 'pre' : 'sync',
   })
@@ -171,13 +196,17 @@ export function useSkyReport(
         return
       }
       const startMs = neighborStart(bin.startMs, direction)
-      if (startMs < epochMs || remaining <= 0) {
+      // A scheduled event may have opened an interval before the configured
+      // epoch. Search forward through it, and stop at the earlier floor only
+      // when the entire preceding bin is inaccessible.
+      const beforeStart =
+        direction === 'previous' && startMs + MINUTE_MS <= (options!.earliestUtcMs ?? epochMs)
+      if (beforeStart || remaining <= 0) {
         searching.value = false
         const label = direction === 'sighting' ? 'reference sighting' : 'candidate'
-        outcome.value =
-          startMs < epochMs
-            ? { kind: 'boundary', message: 'Reached the start of the observation.' }
-            : { kind: 'empty', message: `No ${label} within ${SEARCH_MINUTES} adjacent minutes.` }
+        outcome.value = beforeStart
+          ? { kind: 'boundary', message: 'Reached the start of the observation.' }
+          : { kind: 'empty', message: `No ${label} within ${SEARCH_MINUTES} adjacent minutes.` }
         return
       }
       remaining--

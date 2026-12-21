@@ -4,7 +4,13 @@ import { add, dot, subtract, type Vec3 } from '../astronomy/vector'
 import { LIGHT_HISTORY_MS, type SkyFlight } from '../simulation/flights/exposure'
 import { createFlight, positionAt, type Flight } from '../simulation/flights/model'
 import type { Entry } from '../simulation/arrivals'
-import { flightObserver, type FlightObserver } from '../simulation/flights/observer'
+import type { AuthoredSky } from './authoredSky'
+import type { LocalRank } from './skyProtocol'
+import {
+  flightObserver,
+  geometricIntensity,
+  type FlightObserver,
+} from '../simulation/flights/observer'
 import { createFlightQuery } from '../simulation/flights/region'
 import { scale } from '../simulation/physics/path'
 import type { FlightSolution, MotionSolution } from '../simulation/solutions'
@@ -115,15 +121,29 @@ export function brightestEntry(
   entries: readonly Entry[],
   site: ObserverSite,
   shower: ShowerDefinition = geminidShower,
+  authored?: AuthoredSky,
+  numerical?: LocalRank,
 ) {
-  if (modelReason(shower, 'empirical')) return undefined
+  if (!numerical && modelReason(shower, 'empirical')) return undefined
   const observer = flightObserver(site)
   let best: Entry | undefined
   let flux = 0
   for (const entry of entries) {
-    const flight = createFlight(entry, shower)
-    if (!flight) continue
-    const { received } = observer.measure(flight, flight.peakMs)
+    // Iterate in entry order so ties are independent of which source won
+    // the generated ranking. Never fit a sky model to an applied trial.
+    let received: number
+    if (entry.draws) {
+      const flight = authored?.find(entry.id)?.solution
+      if (!flight?.light.peak) continue
+      received = geometricIntensity(observer, flight, flight.peakMs)
+    } else if (numerical) {
+      if (numerical.entryId !== entry.id) continue
+      received = numerical.intensity
+    } else {
+      const flight = createFlight(entry, shower)
+      if (!flight) continue
+      received = observer.measure(flight, flight.peakMs).received
+    }
     if (received > flux) {
       best = entry
       flux = received

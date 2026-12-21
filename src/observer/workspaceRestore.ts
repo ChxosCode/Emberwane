@@ -169,7 +169,9 @@ async function prepareWorkspace(
     featured = featuredMeteor(id, createFlight(entry, shower))
     if (!featured) throw new Error('Could not reconstruct the featured meteor.')
   }
-  const selected = nav?.selected ? resolve(nav.selected) : null
+  const selected = nav?.selected
+    ? (events.find(nav.selected.id)?.entry ?? resolve(nav.selected))
+    : null
   const other =
     previous && experiment(previous, resolve(previous.flight.entry), key(previous.flight.entry))
   const { signal } = request

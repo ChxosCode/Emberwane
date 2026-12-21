@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { authoredLabel, type AuthoredSky } from '../observer/authoredSky'
 import { useShower } from '../observer/shower'
 import { computed, watch, useId, useTemplateRef } from 'vue'
 import { ChevronLeft, ChevronRight, Eye, Sparkles, Crosshair } from '@lucide/vue'
@@ -20,6 +21,7 @@ const shower = useShower()
 const legendId = useId()
 const props = defineProps<{
   conditions: Conditions
+  authored: AuthoredSky
   site: ObserverSite
   model: SkyModel
   profile: ProfileChoice
@@ -86,11 +88,30 @@ watch([report, searching], () =>
     plot.value?.getClientRects().length ? plot.value : timeline.value,
   ),
 )
+const breakdown = computed(() => {
+  const minute = report.value,
+    sources = minute?.sources
+  if (!minute || !sources) return []
+  return [
+    { name: 'Generated', ...sources.generated },
+    { name: 'Authored', ...sources.authored },
+    {
+      name: 'Combined',
+      candidates: minute.candidates.length,
+      expected: minute.expected,
+      seen: minute.seen,
+    },
+  ]
+})
 const choices = computed(() =>
   candidates.value.map((s) => ({
     id: s.flight.entry.id,
     utcMs: s.bestMs,
-    detail: 'Path ' + chanceLabel(s.probability) + (s.seen ? ' · Seen in field' : ''),
+    detail:
+      (s.flight.entry.draws ? authoredLabel(props.authored, s.flight.entry.id) + ' · ' : '') +
+      'Path ' +
+      chanceLabel(s.probability) +
+      (s.seen ? ' · Seen in field' : ''),
     value: s,
   })),
 )
@@ -125,7 +146,7 @@ function search(mode: 'previous' | 'next' | 'sighting') {
         >
         <button
           aria-label="Previous minute"
-          :disabled="startMs <= windowData.epochUtcMs"
+          :disabled="startMs <= windowData.earliestUtcMs"
           @click="emit('skip', -60)"
         >
           <ChevronLeft :size="16" />
@@ -134,6 +155,10 @@ function search(mode: 'previous' | 'next' | 'sighting') {
           <ChevronRight :size="16" />
         </button>
       </div>
+      <p class="population" v-if="report?.sources">
+        {{ report.sources.generated.candidates }} generated ·
+        {{ report.sources.authored.candidates }} authored
+      </p>
       <button
         ref="plot"
         class="plot minute-plot"
@@ -147,7 +172,7 @@ function search(mode: 'previous' | 'next' | 'sighting') {
         <i
           v-for="s in candidates"
           :key="s.flight.entry.id"
-          :class="{ seen: s.seen }"
+          :class="{ seen: s.seen, authored: !!s.flight.entry.draws }"
           :style="{
             left: 100 * fraction(s.flight.peakMs) + '%',
             height: 12 + 86 * Math.sqrt(s.probability) + '%',
@@ -159,8 +184,11 @@ function search(mode: 'previous' | 'next' | 'sighting') {
         <span>{{ clock(startMs) }}</span> UTC <span>{{ clock(startMs + MINUTE_MS) }}</span>
       </div>
       <p :id="legendId">
-        Ticks mark {{ modelLabels[model] }} emission peaks. Taller ticks mean a higher chance of
-        detection if watching the path. Select one to inspect best contrast.
+        <template v-if="report?.sources"
+          >Ticks mark emission peaks. Squares mark authored meteors.</template
+        >
+        <template v-else>Ticks mark {{ modelLabels[model] }} emission peaks.</template> Taller ticks
+        mean a higher chance of detection if watching the path. Select one to inspect best contrast.
       </p>
     </div>
     <p v-if="fast">
@@ -181,6 +209,31 @@ function search(mode: 'previous' | 'next' | 'sighting') {
             The reference observer watches this field independently of your camera. Diamonds mark
             simulated detections.
           </p>
+          <details v-if="report.sources">
+            <summary>Detection breakdown</summary>
+            <table aria-label="Detections by source">
+              <thead>
+                <tr>
+                  <th scope="col">Source</th>
+                  <th scope="col">Candidates</th>
+                  <th scope="col">Expected</th>
+                  <th scope="col">Simulated</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in breakdown" :key="row.name">
+                  <th scope="row">{{ row.name }}</th>
+                  <td>{{ row.candidates }}</td>
+                  <td>{{ expectedLabel(row.expected) }}</td>
+                  <td>{{ row.seen }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Generated counts exclude replaced originals. Authored meteors use their applied
+              Thermal trials. Overlapping events count separately even if they look like one meteor.
+            </p>
+          </details>
         </div>
         <p v-if="report.obscured">
           The horizon or landscape blocked every luminous path this minute. Try another minute or
@@ -190,7 +243,7 @@ function search(mode: 'previous' | 'next' | 'sighting') {
           Light reached this site, but no flight cleared the detection threshold. Review Sky
           conditions.
         </p>
-        <p v-else-if="!report.candidates.length && !windowData.activity">
+        <p v-else-if="!report.candidates.length && !windowData.activity && !report.sources">
           Outside the {{ shower.singular }} season. Try a date near the
           {{ shower.guide.peakLabel ?? 'shower peak' }}.
         </p>
@@ -249,7 +302,11 @@ function search(mode: 'previous' | 'next' | 'sighting') {
         </p>
         <p>
           Expected detections add up each flight’s probability in the reference field. The observer
-          seed determines which flights that observer reports. {{ simulationSeedHint }}
+          seed determines which flights that observer reports.
+          <template v-if="report.sources"
+            >The simulation seed and minimum mass affect the generated shower only.</template
+          >
+          <template v-else>{{ simulationSeedHint }}</template>
         </p>
         <p>
           Emission peaks set the reporting minute. The picker, candidate controls and Most
@@ -374,6 +431,37 @@ button:hover:enabled:not([aria-disabled='true']) {
 .times {
   font: var(--size-axis) var(--font-mono);
   color: var(--muted);
+}
+.population {
+  margin: 0 0 var(--space-1);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-note);
+  line-height: 1.4;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  padding: var(--space-1) 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+th {
+  font-weight: 500;
+  color: var(--secondary);
+}
+th:first-child {
+  text-align: left;
+}
+tbody tr:last-child {
+  border-top: 1px solid var(--line);
+  color: var(--mint);
+}
+tbody tr:last-child th {
+  color: inherit;
 }
 .ref-field {
   padding: 12px 0;

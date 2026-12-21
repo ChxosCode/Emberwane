@@ -37,7 +37,7 @@ export function createSkyTasks(
   const numerical =
     model === 'empirical'
       ? null
-      : createNumericalSky(site, seed, model, undefined, profile, 0, structure, shower)
+      : createNumericalSky(site, seed, model, undefined, profile, 0, structure, shower, excluded)
   const sightings = () =>
     model === 'empirical' ? createSightings(site, seed, blocked, shower) : null
   let empirical = sightings()
@@ -96,8 +96,12 @@ export function createSkyTasks(
       return { kind: 'report', report }
     }
     if (!numerical) throw new Error('Numerical sky is inactive')
-    if (job.kind === 'local')
-      return { kind: 'local', entryId: (yield* numerical.brightest(job.entries))?.id ?? null }
+    if (job.kind === 'local') {
+      const best = yield* numerical.brightest(job.entries)
+      return best
+        ? { kind: 'local', entryId: best.entry.id, intensity: best.intensity }
+        : { kind: 'local', entryId: null }
+    }
     return { kind: 'exposure', window: yield* numerical.exposure(job, new Set(job.known)) }
   }
   function replaceTerrain(next: Terrain, nextRevision = revision + 1) {

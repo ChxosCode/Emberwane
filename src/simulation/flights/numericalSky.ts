@@ -40,7 +40,9 @@ export function createNumericalSky(
   realization = 0,
   structure: StructureChoice = 'population',
   definition: ShowerDefinition = geminidShower,
+  excluded: readonly string[] = [],
 ) {
+  const claims = new Set(excluded)
   const shower = prepareShower(definition)
   const reason = modelReason(shower, model)
   if (reason) throw new RangeError(reason)
@@ -102,7 +104,12 @@ export function createNumericalSky(
     const ids: string[] = []
     const traces: MotionTrace[] = []
     for (const [index, entry] of entries.entries()) {
-      if (entry.massMg < minimumMg || (times.get(entry.id)?.endMs ?? Infinity) < from) continue
+      if (
+        claims.has(entry.id) ||
+        entry.massMg < minimumMg ||
+        (times.get(entry.id)?.endMs ?? Infinity) < from
+      )
+        continue
       if (known.has(entry.id) && times.has(entry.id)) {
         ids.push(entry.id)
       } else {
@@ -122,7 +129,11 @@ export function createNumericalSky(
   function* peaks({ startMs, endMs, minimumMg }: Window, visit: (motion: MotionSolution) => void) {
     const entries = (yield* discover.steps(startMs, endMs)).filter((entry) => {
       const time = times.get(entry.id)
-      return entry.massMg >= minimumMg && (!time || (time.peakMs >= startMs && time.peakMs < endMs))
+      return (
+        !claims.has(entry.id) &&
+        entry.massMg >= minimumMg &&
+        (!time || (time.peakMs >= startMs && time.peakMs < endMs))
+      )
     })
     // Consume resident traces first so a large query cannot thrash the cache
     // when only its earliest arrivals have been evicted.
@@ -142,6 +153,7 @@ export function createNumericalSky(
     for (const [i, e] of entries.entries()) {
       // Unlike internal candidates, the local list comes from the client.
       assertEntryShower(shower, e)
+      if (e.draws || claims.has(e.id)) throw new RangeError('Expected an active generated entry')
       const { motion } = get(e)
       const light = geometricIntensity(observer, motion, motion.peakMs)
       if (light > flux) {
@@ -150,7 +162,7 @@ export function createNumericalSky(
       }
       yield (i + 1) / entries.length
     }
-    return best
+    return best ? { entry: best, intensity: flux } : null
   }
   return {
     exposure,

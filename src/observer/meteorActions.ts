@@ -13,6 +13,7 @@ export interface Visibility {
   reason: string
   warning: string
   mag: number | null
+  candidate?: boolean
   receivedMs?: number
   direction?: Horizontal | null
 }

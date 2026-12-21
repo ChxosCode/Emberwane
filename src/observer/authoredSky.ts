@@ -22,6 +22,19 @@ export interface AuthoredSky {
   find(id: string): AppliedMeteor | undefined
 }
 
+/** Include the source stream even if another shower is running. A stable
+ * ordinal within a simultaneous group disambiguates otherwise identical picks. */
+export function authoredLabel(sky: AuthoredSky, id: string) {
+  const event = sky.find(id)
+  if (!event) return ''
+  const simultaneous = sky.events.filter((e) => e.entry.utcMs === event.entry.utcMs)
+  const suffix =
+    simultaneous.length > 1
+      ? ' ' + (simultaneous.indexOf(event) + 1) + ' of ' + simultaneous.length
+      : ''
+  return 'Authored ' + event.shower.singular + suffix
+}
+
 export const emptyAuthored: AuthoredSky = Object.freeze({
   definitions: Object.freeze([]),
   events: Object.freeze([]),

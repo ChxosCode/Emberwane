@@ -19,11 +19,14 @@ import { ENTRY_KM } from '../simulation/arrivals'
 import { MARKER_MS, MINUTE_MS, REGION_KM, type EntryWindow } from '../observer/entries'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import SkyTimeline from './SkyTimeline.vue'
+import { authoredLabel } from '../observer/authoredSky'
+import { brightestEntry } from '../observer/flights'
 import TimelinePicker from './TimelinePicker.vue'
 import { nearestTick, retainTimelineFocus } from '../observer/timelineSelection'
 import { useShortcutTitle, useShortcuts } from '../observer/shortcuts'
 import '../styles/mapPanels.css'
 import type { Environment, Conditions } from '../simulation/visibility/environment'
+import type { LocalRank } from '../observer/skyProtocol'
 import { skyServiceKey } from '../observer/skyService'
 import { useCalculationTiming } from '../observer/calculationTiming'
 import { useSkyReport } from '../observer/useSkyReport'
@@ -49,6 +52,7 @@ const props = defineProps<{
   conditions: Conditions
   optics: Environment
   fast: boolean
+  authoredSuspended: boolean
   recent: boolean
   featured: FeaturedMeteor | null
   restoreLabel: string
@@ -162,12 +166,16 @@ const seasonAdvice = computed(
 const lowerMassAvailable = computed(() => minimumMg.value > shower.value.massThresholds[0]!)
 // Field of view and ambient light never affect the physical entry count.
 const localAdvice = computed(() => {
+  if (mixed.value)
+    return 'Check All sky for more distant flights or Explore → Authored meteors for other times.'
   if (props.windowData.activity === 0) return seasonAdvice.value
   return lowerMassAvailable.value
     ? 'Try another minute or a lower minimum mass.'
     : 'Try another minute.'
 })
 const searchAdvice = computed(() => {
+  if (mixed.value)
+    return 'Check the fixed reference field or choose Watch in Explore → Authored meteors.'
   const { sky } = props.optics
   if (!sky.radiant || props.windowData.activity === 0) return seasonAdvice.value
   if (sky.radiant.altitudeDeg < 0) return 'The radiant is below the horizon. Try a different time.'
@@ -271,6 +279,15 @@ function clock(ms: number, precise = false) {
 }
 
 const events = computed(() => props.windowData.timeline)
+const authored = computed(() => props.inspection.authored)
+const mixed = computed(() => authored.value.events.length > 0)
+const generated = computed(() =>
+  mixed.value ? events.value.filter((entry) => !entry.draws) : events.value,
+)
+const label = (e: Entry) => authoredLabel(authored.value, e.id)
+const massLabel = computed(() => (mixed.value ? 'Generated min. mass' : 'Min. mass'))
+const selectedApplied = computed(() => props.selected && authored.value.find(props.selected.id))
+const sourceShower = computed(() => selectedApplied.value?.shower ?? shower.value)
 const chart = useTemplateRef('chart')
 watch([events, allSky, () => props.inspection.flightsEnabled], () =>
   retainTimelineFocus(body.value, () => chart.value ?? handle.value),
@@ -281,7 +298,7 @@ const choices = computed(() =>
   events.value.map((entry) => ({
     id: entry.id,
     utcMs: entry.utcMs,
-    detail: standalone(entry.massMg, 'mg', 3),
+    detail: standalone(entry.massMg, 'mg', 3) + (entry.draws ? ' · ' + label(entry) : ''),
     value: entry,
   })),
 )
@@ -331,13 +348,17 @@ watch(
     if (!active || model === 'empirical' || !entries.length) return
     ranking.value = 'working'
     rankTiming.begin()
+    const rank = (result: LocalRank) => {
+      localBest.value =
+        brightestEntry(entries, site.value, shower.value, authored.value, result) ?? null
+      ranking.value = 'done'
+      rankTiming.end()
+    }
+    if (!generated.value.length) return rank({ entryId: null })
     cancelRanking = service.request(
-      { kind: 'local', entries },
+      { kind: 'local', entries: generated.value },
       (data) => {
-        rankTiming.end()
-        if (data.kind === 'local')
-          localBest.value = entries.find((e) => e.id === data.entryId) ?? null
-        ranking.value = 'done'
+        if (data.kind === 'local') rank(data)
       },
       (issue) => {
         rankTiming.end()
@@ -383,14 +404,24 @@ function inspectNearest(event: MouseEvent) {
     :key="entry.id"
     class="entry-point"
     :inert="underPanel(x, y)"
-    :class="{ picked: selected?.id === entry.id }"
+    :class="{ picked: selected?.id === entry.id, authored: !!entry.draws }"
     :style="{
       left: x + '%',
       top: y + '%',
       '--strength': 1 - (0.65 * (windowData.utcMs - entry.utcMs)) / MARKER_MS,
     }"
-    :aria-label="'Inspect entry at ' + clock(entry.utcMs, true) + ' UTC'"
-    :title="clock(entry.utcMs, true) + ' UTC · ' + standalone(entry.massMg, 'mg', 2)"
+    :aria-label="
+      'Inspect entry at ' +
+      clock(entry.utcMs, true) +
+      ' UTC' +
+      (entry.draws ? ' · ' + label(entry) : '')
+    "
+    :title="
+      clock(entry.utcMs, true) +
+      ' UTC · ' +
+      standalone(entry.massMg, 'mg', 2) +
+      (entry.draws ? ' · ' + label(entry) : '')
+    "
     @click="inspectMarker(entry)"
   >
     <i></i>
@@ -439,7 +470,13 @@ function inspectNearest(event: MouseEvent) {
           </button>
           <button class="switch" @click="inspect(selected, true)">View flight</button>
         </div>
-        <p v-if="inspection.skyModel === 'empirical' && !inspection.selectedFlight">
+        <p v-if="selectedApplied">
+          {{ label(selected) }} ·
+          {{ selectedApplied.definition.role === 'replacement' ? 'Replacement' : 'Addition' }} ·
+          Applied Thermal trial
+          <template v-if="!selectedApplied.solution.light.peak"> · No visible light</template>
+        </p>
+        <p v-else-if="inspection.skyModel === 'empirical' && !inspection.selectedFlight">
           No empirical emission.
           <template
             v-if="
@@ -457,7 +494,7 @@ function inspectNearest(event: MouseEvent) {
         <div class="event-title">{{ clock(selected.utcMs, true) }} <small>UTC</small></div>
         <code>{{ selected.id }}</code>
         <dl class="ui-readings">
-          <template v-if="shower.populations.length > 1">
+          <template v-if="sourceShower.populations.length > 1">
             <dt>Population</dt>
             <dd>{{ selected.populationId }}</dd>
           </template>
@@ -469,8 +506,12 @@ function inspectNearest(event: MouseEvent) {
           <dd>{{ (selected.elevationM / 1000).toFixed(2) }} km</dd>
           <dt>Mass</dt>
           <dd>{{ standalone(selected.massMg, 'mg', 3) }}</dd>
+          <template v-if="selectedApplied">
+            <dt>Bulk density</dt>
+            <dd>{{ decimal(selectedApplied.definition.experiment.densityKgM3, 1) }} kg/m³</dd>
+          </template>
           <template
-            v-if="
+            v-else-if="
               inspection.material &&
               inspection.skyModel !== 'empirical' &&
               inspection.flightsEnabled
@@ -482,15 +523,17 @@ function inspectNearest(event: MouseEvent) {
               kg/m³
             </dd>
           </template>
-          <dt>Geocentric speed</dt>
+          <dt>{{ selectedApplied ? 'Source geocentric speed' : 'Geocentric speed' }}</dt>
           <dd>{{ selected.geocentricKmS.toFixed(2) }} km/s</dd>
-          <dt>Earth-centered speed at entry</dt>
+          <dt>
+            {{ selectedApplied ? 'Source Earth-centered speed' : 'Earth-centered speed at entry' }}
+          </dt>
           <dd>{{ selected.entryKmS.toFixed(2) }} km/s</dd>
           <dt>Air-relative speed</dt>
           <dd>{{ selected.relativeKmS.toFixed(2) }} km/s</dd>
           <dt>Entry angle</dt>
           <dd>{{ selected.entryAngleDeg.toFixed(2) }}°</dd>
-          <dt>Radiant offset</dt>
+          <dt>{{ selectedApplied ? 'Source radiant offset' : 'Radiant offset' }}</dt>
           <dd>{{ selected.offsetDeg.toFixed(3) }}°</dd>
         </dl>
       </template>
@@ -530,9 +573,11 @@ function inspectNearest(event: MouseEvent) {
             <History :size="15" />Last meteor<kbd v-if="shortcuts">I</kbd>
           </button>
         </div>
-        <p v-if="inspection.authored.events.length" class="search-message">
-          Timelines and searches show generated meteors only. Find authored meteors in
-          Explore.<template v-if="fast"> Watch at 1× or slower.</template>
+        <p v-if="mixed && inspection.flightsEnabled && authoredSuspended" class="search-message">
+          Authored flights are hidden during fast playback. Pause or slow to 1× to watch them.
+        </p>
+        <p v-if="mixed && !windowData.activity" class="search-message">
+          The {{ shower.name }} are out of season. This sky contains authored meteors.
         </p>
         <template v-if="!allSky && inspection.flightsEnabled">
           <div v-if="searching" class="search-message">
@@ -584,13 +629,17 @@ function inspectNearest(event: MouseEvent) {
         </p>
         <div class="fields">
           <label
-            >Min. mass
+            >{{ massLabel }}
             <select
               class="ui-field"
               :value="minimumMg"
               @change="minimumChanged"
-              aria-label="Min. mass"
-              aria-description="Minimum entry mass in milligrams."
+              :aria-label="massLabel"
+              :aria-description="
+                mixed
+                  ? 'Minimum entry mass in milligrams for generated meteors. Authored entries ignore this cut.'
+                  : 'Minimum entry mass in milligrams.'
+              "
             >
               <option v-for="mg in shower.massThresholds" :key="mg" :value="mg">{{ mg }} mg</option>
             </select>
@@ -611,6 +660,7 @@ function inspectNearest(event: MouseEvent) {
       <SkyTimeline
         v-if="expanded && allSky && inspection.flightsEnabled"
         v-model:picked="pickedCandidate"
+        :authored="authored"
         :revision="inspection.navigationRevision"
         :site="optics.sky.site"
         :conditions="conditions"
@@ -629,7 +679,7 @@ function inspectNearest(event: MouseEvent) {
         <div class="timeline">
           <p v-if="!selected" id="entry-legend" class="legend">
             Ticks mark atmospheric entries at {{ ENTRY_KM }} km altitude. Taller ticks mean greater
-            mass.
+            mass.<template v-if="mixed"> Squares mark authored entries.</template>
           </p>
           <div class="timeline-title">
             <span
@@ -638,7 +688,7 @@ function inspectNearest(event: MouseEvent) {
             <button
               class="icon ui-icon"
               aria-label="Previous minute"
-              :disabled="windowData.startMs <= windowData.epochUtcMs"
+              :disabled="windowData.startMs <= windowData.earliestUtcMs"
               @click="emit('skip', -60)"
             >
               <ChevronLeft :size="16" />
@@ -646,6 +696,9 @@ function inspectNearest(event: MouseEvent) {
             <button class="icon ui-icon" aria-label="Next minute" @click="emit('skip', 60)">
               <ChevronRight :size="16" />
             </button>
+          </div>
+          <div v-if="mixed" class="population">
+            {{ generated.length }} generated · {{ count - generated.length }} authored
           </div>
           <button
             ref="chart"
@@ -662,12 +715,14 @@ function inspectNearest(event: MouseEvent) {
             <i
               v-for="entry in events"
               :key="entry.id"
-              :class="{ past: entry.utcMs <= windowData.utcMs }"
+              :class="{ past: entry.utcMs <= windowData.utcMs, authored: !!entry.draws }"
               :style="{
                 left: 100 * fraction(entry.utcMs) + '%',
                 height:
-                  Math.min(100, 24 + Math.log10(entry.massMg / shower.massThresholds[0]!) * 24) +
-                  '%',
+                  Math.max(
+                    16,
+                    Math.min(100, 24 + Math.log10(entry.massMg / shower.massThresholds[0]!) * 24),
+                  ) + '%',
               }"
             ></i>
             <span :style="{ left: 100 * fraction(windowData.utcMs) + '%' }"></span>
@@ -734,7 +789,7 @@ function inspectNearest(event: MouseEvent) {
         </div>
         <p v-else class="empty">
           {{
-            windowData.activity === 0
+            windowData.activity === 0 && !mixed
               ? 'Outside the ' + shower.singular + ' season'
               : 'No local entries this minute'
           }}
@@ -757,7 +812,7 @@ function inspectNearest(event: MouseEvent) {
         </p>
         <TimelinePicker v-model="pickedEntry" kind="entry" :choices="choices" @inspect="inspect" />
         <details v-if="!selected" class="activity">
-          <summary>Activity details</summary>
+          <summary>{{ mixed ? 'Generated shower activity' : 'Activity details' }}</summary>
           <dl class="ui-readings">
             <dt>Activity vs. peak</dt>
             <dd>{{ activityLabel(windowData.activity) }}</dd>
@@ -768,7 +823,11 @@ function inspectNearest(event: MouseEvent) {
           </dl>
           <p>
             Activity covers the whole stream. Flux and mean speed use the selected minimum mass.
-            {{ simulationSeedHint }}
+            <template v-if="mixed"
+              >The sky model, seed and mass threshold affect generated meteors only. Authored events
+              leave these shower measurements unchanged.</template
+            >
+            <template v-else>{{ simulationSeedHint }}</template>
           </p>
           <p>
             Entries are grouped by crossing time within {{ REGION_KM }} km of the point directly
@@ -781,17 +840,18 @@ function inspectNearest(event: MouseEvent) {
         </details>
       </template>
       <div class="source">
-        <template v-if="shower.source.url">
+        <template v-if="mixed">{{ sourceShower.name }} · </template>
+        <template v-if="sourceShower.source.url">
           Adapted from
-          <a :href="shower.source.url" target="_blank" rel="noopener noreferrer">{{
-            shower.source.label
+          <a :href="sourceShower.source.url" target="_blank" rel="noopener noreferrer">{{
+            sourceShower.source.label
           }}</a>
         </template>
-        <template v-else>{{ shower.source.label }}</template>
-        <template v-if="shower.source.license">
+        <template v-else>{{ sourceShower.source.label }}</template>
+        <template v-if="sourceShower.source.license">
           ·
-          <a :href="shower.source.license.url" target="_blank" rel="noopener noreferrer">{{
-            shower.source.license.label
+          <a :href="sourceShower.source.license.url" target="_blank" rel="noopener noreferrer">{{
+            sourceShower.source.license.label
           }}</a>
         </template>
       </div>
@@ -863,6 +923,14 @@ function inspectNearest(event: MouseEvent) {
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--sky-backing);
   background: var(--sky-backing);
+}
+.entry-point.authored i {
+  border-radius: 3px;
+}
+.population {
+  color: var(--secondary);
+  font-size: var(--size-note);
+  margin-top: var(--space-1);
 }
 .entry-point i::before {
   content: '';
@@ -1109,6 +1177,7 @@ label {
   color: var(--muted);
 }
 .source a {
+  text-wrap: balance;
   color: inherit;
   text-underline-offset: 2px;
 }

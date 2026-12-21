@@ -69,7 +69,13 @@ This site can store your observation location, unfinished fields and study setti
 
 In Flight, edit a physical experiment and choose **Apply to sky** to replace the original or add another meteor. Apply changes the current sky. Save separately in Explore. A private autosave can contain a newer working version.
 
-Use **Explore → Authored meteors** to watch or inspect an event. Watch starts at 1×. Faster playback can skip authored meteors. A meteor outside your view, behind terrain or without visible light stays on the list. Changing the shower seed leaves these creations intact. Timelines and search results currently cover the remaining generated meteors only.
+Use **Explore → Authored meteors** to watch or inspect an event. Watch starts at 1×. Faster playback can skip authored meteors. A meteor outside your view, behind terrain or without visible light stays on the list. Changing the shower seed leaves these creations intact. The minimum mass and simulation seed affect generated meteors only.
+
+**Local entries** includes authored crossings within 150 km of the point above your site at entry altitude. This distance differs slightly from ground distance. A dark meteor can appear here. **All sky** includes candidates beyond that region, grouped by peak emission. A meteor can enter in one minute and peak in the next.
+
+Squares mark authored events. Diamonds mark reference detections. The pickers identify authored meteors by source shower and distinguish simultaneous copies. Expand **Detection breakdown** to see generated, authored and combined results. The generated count excludes replaced originals. Overlapping meteors count separately even if they look like one.
+
+The combined report uses applied trials. Private experiments stay out of the observation until applied. Faster than 1×, authored light is hidden while Empirical sky reports still include scheduled meteors through 60×.
 
 ### Schedule or move a meteor
 

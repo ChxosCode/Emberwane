@@ -169,6 +169,40 @@ export interface ViewedFlight extends SkyPoint {
   readonly mag: number
 }
 
+/** Multiple samples (and multiple luminous fragments) can belong to one
+ * root. Reduce to its nearest point before comparing events in CSS pixels. */
+export function pickFlight(
+  hits: readonly ViewedFlight[],
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
+  const closest = new Map<string, { hit: ViewedFlight; distance: number }>()
+  for (const hit of hits) {
+    const distance = Math.hypot(x - (hit.x * width) / 100, y - (hit.y * height) / 100)
+    if (distance >= 20) continue
+    const id = hit.flight.entry.id
+    const best = closest.get(id)
+    if (
+      !best ||
+      distance < best.distance ||
+      (distance === best.distance &&
+        (hit.mag < best.hit.mag || (hit.mag === best.hit.mag && hit.instant > best.hit.instant)))
+    )
+      closest.set(id, { hit, distance })
+  }
+  return [...closest.values()].sort(
+    (a, b) => a.distance - b.distance || compareHits(a.hit, b.hit),
+  )[0]?.hit
+}
+
+function compareHits(a: ViewedFlight, b: ViewedFlight) {
+  const x = a.flight.entry.id,
+    y = b.flight.entry.id
+  return a.mag - b.mag || (x < y ? -1 : x > y ? 1 : 0)
+}
+
 // Inspect only meteors encountered inside the current view. Sample the
 // projected head over its shutter, including short flashes between frames.
 export function viewedFlights(
@@ -241,5 +275,5 @@ export function viewedFlights(
       hits.push({ ...point, flight, instant, mag })
     }
   }
-  return hits.sort((a, b) => a.mag - b.mag)
+  return hits.sort(compareHits)
 }

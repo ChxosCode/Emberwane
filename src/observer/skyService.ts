@@ -1,4 +1,7 @@
-import { ref, type InjectionKey } from 'vue'
+import { ref, shallowRef, type InjectionKey } from 'vue'
+import type { AuthoredSky } from './authoredSky'
+import { createAuthoredReports, type AuthoredReports } from './authoredReports'
+import { sameSettings } from './sameSettings'
 import { geminidShower, prepareShower, showerKey } from '../simulation/showers'
 import {
   skyStamp,
@@ -36,6 +39,8 @@ export function createSkyService() {
   let serial = 0
   let generation = 0
   const terrainRevision = ref(0)
+  // Authored solutions stay on the observer side of the worker boundary.
+  const composition = shallowRef<AuthoredReports | null>(null)
   const requests = new Map<number, Request>()
 
   function retire() {
@@ -48,7 +53,15 @@ export function createSkyService() {
     retire()
     requests.clear()
   }
-  function configure(next: Configuration | null) {
+  function configure(next: Configuration | null, authored?: AuthoredSky) {
+    const previous = composition.value
+    if (!next || !authored?.events.length) composition.value = null
+    else if (
+      previous?.sky !== authored ||
+      previous.terrain !== next.terrain ||
+      !sameSettings(previous.site, next.site)
+    )
+      composition.value = createAuthoredReports(authored, { ...next.site }, next.terrain)
     if (next)
       next = {
         ...next,
@@ -243,6 +256,7 @@ export function createSkyService() {
     restart,
     close,
     terrainRevision,
+    composition,
     get generation() {
       return generation
     },

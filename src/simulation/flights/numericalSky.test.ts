@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { motionSolution, numericalSolution, solveTrace, type MotionSolution } from '../solutions'
 import { createNumericalSky } from './numericalSky'
-import { flightObserver } from './observer'
+import { flightObserver, geometricIntensity } from './observer'
 import { integrateFrame, LIGHT_HISTORY_MS } from './exposure'
 import { createFlight } from './model'
 import { createArrivals, entryRegion } from '../arrivals'
@@ -38,7 +38,10 @@ describe('Numerical exposure and peak ownership', () => {
       expect(shared.traces).toHaveLength(0)
       expect(shared.ids).toEqual(page.ids)
       const solves = sky.stats().solves
-      expect(finish(sky.brightest([entry]))).toEqual(entry)
+      expect(finish(sky.brightest([entry]))).toEqual({
+        entry,
+        intensity: geometricIntensity(observer, target, utc),
+      })
       expect(sky.stats().solves).toBe(solves)
       const measure = (time: number, selected: boolean) => {
         let light = 0

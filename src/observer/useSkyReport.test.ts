@@ -1,4 +1,4 @@
-import { effectScope } from 'vue'
+import { effectScope, ref, shallowRef } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { defaultConditions } from '../simulation/visibility/environment'
 import { useSkyReport } from './useSkyReport'
@@ -22,13 +22,15 @@ const options = {
   conditions: defaultConditions,
   startMs: Date.UTC(2026, 11, 14, 8),
 } as const
-function search(mode: 'on-demand' | 'live' = 'on-demand') {
+function search(mode: 'on-demand' | 'live' = 'on-demand', epoch = options.startMs) {
   vi.useFakeTimers()
   const calls: Parameters<SkyService['request']>[] = []
   const inspect = vi.fn(),
     restart = vi.fn()
+  const composition = shallowRef<import('./authoredReports').AuthoredReports | null>(null)
   injected.mockReturnValue({
-    terrainRevision: { value: 0 },
+    terrainRevision: ref(0),
+    composition,
     restart,
     request: (...args: Parameters<SkyService['request']>) => {
       calls.push(args)
@@ -37,7 +39,7 @@ function search(mode: 'on-demand' | 'live' = 'on-demand') {
   })
   const scope = effectScope()
   const ui = scope.run(() => useSkyReport(() => options, inspect, mode))!
-  if (mode === 'on-demand') ui.find('sighting', options.startMs, options.startMs)
+  if (mode === 'on-demand') ui.find('sighting', options.startMs, epoch)
   const tasks = createSkyTasks({ ...options, terrain: clearHorizon })
   function complete() {
     const [job, done] = calls.at(-1)!
@@ -46,7 +48,7 @@ function search(mode: 'on-demand' | 'live' = 'on-demand') {
     while (!r.done) r = it.next()
     done(r.value)
   }
-  return { ui, calls, complete, inspect, restart, scope }
+  return { ui, calls, complete, inspect, restart, scope, composition }
 }
 afterEach(() => {
   vi.useRealTimers()
@@ -141,5 +143,49 @@ it('restarts the visible stall clock and progress for a surviving request', () =
   expect(ui.phase.value).toBe('stalled')
   ui.cancel()
   expect(vi.getTimerCount()).toBe(0)
+  scope.stop()
+})
+
+it('retires a partially assessed minute on an authored edit even when replacement claims stay identical', async () => {
+  const { ui, complete, calls, composition, scope } = search('live')
+  const { emptyAuthored } = await import('./authoredSky')
+  const { createAuthoredReports } = await import('./authoredReports')
+  const { nextTick } = await import('vue')
+  const current = createAuthoredReports(emptyAuthored, options.site, clearHorizon)
+  const stale = vi.fn()
+  composition.value = {
+    ...current,
+    *compose(request, generated) {
+      yield
+      stale()
+      return yield* current.compose(request, generated)
+    },
+  }
+  await nextTick()
+  const clock = vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(8)
+  complete()
+  clock.mockRestore()
+  expect(ui.report.value).toBeNull()
+  composition.value = current
+  await nextTick()
+  expect(calls).toHaveLength(3)
+  vi.advanceTimersByTime(25)
+  expect(stale).not.toHaveBeenCalled()
+  expect(ui.report.value).toBeNull()
+  complete()
+  expect(ui.report.value?.sources?.authored.candidates).toBe(0)
+  scope.stop()
+})
+
+it('can search forward from an explicit visit more than a minute before the configured start', () => {
+  const { ui, calls, complete, inspect, scope } = search('on-demand', options.startMs + 180000)
+  complete()
+  expect(ui.minute.value).toBe(1)
+  expect(calls[1]?.[0]).toMatchObject({
+    kind: 'report',
+    request: { startMs: options.startMs + 60000 },
+  })
+  complete()
+  expect(inspect).toHaveBeenCalledOnce()
   scope.stop()
 })

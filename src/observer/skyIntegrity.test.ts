@@ -210,12 +210,16 @@ it('retires a corrupted ranking and accepts only the ID of a requested entry', (
   const job = { kind: 'local' as const, entries: [first.entry] }
   const done = vi.fn(),
     fail = vi.fn()
-  for (let i = 0; i < 3; i++) service.request(job, done, fail)
+  for (let i = 0; i < 7; i++) service.request(job, done, fail)
   reply(1, { kind: 'local', entry: { id: first.entry.id, massMg: -1 } })
-  reply(2, { kind: 'local', entryId: second.entry.id })
-  reply(3, { kind: 'local', entryId: first.entry.id })
+  reply(2, { kind: 'local', entryId: second.entry.id, intensity: 1 })
+  reply(3, { kind: 'local', entryId: first.entry.id, intensity: 1 })
+  reply(4, { kind: 'local', entryId: first.entry.id })
+  reply(5, { kind: 'local', entryId: first.entry.id, intensity: Infinity })
+  reply(6, { kind: 'local', entryId: first.entry.id, intensity: 0 })
+  reply(7, { kind: 'local', entryId: null, intensity: 42 })
   expect(done).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ entryId: first.entry.id }))
-  expect(fail).toHaveBeenCalledTimes(2)
+  expect(fail).toHaveBeenCalledTimes(6)
   service.close()
 })
 
@@ -265,7 +269,7 @@ it('does not leave a consumer stuck when a visit throws', () => {
     },
     fail,
   )
-  expect(() => reply(1, { kind: 'local', entryId: first.entry.id })).not.toThrow()
+  expect(() => reply(1, { kind: 'local', entryId: first.entry.id, intensity: 1 })).not.toThrow()
   expect(fail).toHaveBeenCalledExactlyOnceWith('invalid')
   service.close()
 })
