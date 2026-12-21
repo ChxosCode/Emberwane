@@ -123,7 +123,17 @@ export async function observation(
 
   // Headless tabs can remain visible even after bringToFront on another
   // page. Exercise the application's lifecycle handlers explicitly instead.
+  // The detailed Milky Way visit owns the sole unnamed checkpoint. Restoring
+  // Natural in the second visit is a separate edit. Acknowledge its conflict
+  // outside the timed interval, leaving the original checkpoint in place.
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Another version of this work exists' }),
+  ).toBeVisible()
   await button('Leave example').click()
+  const guard = page.getByRole('dialog', { name: 'Unsaved sky', exact: true })
+  await expect(guard).toContainText('this unnamed sky')
+  await guard.getByRole('button', { name: 'Discard and continue', exact: true }).click()
+  await expect(guard).toBeHidden()
   await expect(button('Sky map 14 Dec 2026')).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
   const held = await utc()
