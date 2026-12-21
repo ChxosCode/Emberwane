@@ -65,8 +65,17 @@ test('settings wait for the next visit and restore both shower choices and raw o
   // A temporary visit may neither claim the form nor discard its pending rows.
   await click(page, 'Explore', 'Watch Perseids')
   await expect(page.getByRole('button', { name: 'Leave example', exact: true })).toBeVisible()
+  // The exit is available during loading. Wait for the first presented sky
+  // in each direction before asking for its private workspace.
+  const presented = () =>
+    page.evaluate(() => {
+      const sky = window.scenarios.captureScenario()
+      return sky.ok ? sky.scenario.sky.shower.id : sky.reason
+    })
+  await expect.poll(presented).toBe('PER')
   expect((await capture(page)).observation.drafts).toEqual([])
   await click(page, 'Leave example')
+  await expect.poll(presented).toBe('GEM')
   const returned = await capture(page)
   expect(returned.observation.drafts).toEqual(original.observation.drafts)
   expect(returned.scenario).toEqual(original.scenario)
