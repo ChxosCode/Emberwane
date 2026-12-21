@@ -7,7 +7,13 @@ const choice = (page: Page, name: string) =>
 
 const watch = ['Watch Geminids', 'Watch Perseids']
 const custom = 'Custom observation'
-const skies = ['Moonlit Geminids', 'Explore the night sky', 'View the Milky Way', 'Fictional demo']
+const skies = [
+  'Winter’s Last Light',
+  'Moonlit Geminids',
+  'Explore the night sky',
+  'View the Milky Way',
+  'Fictional demo',
+]
 const studies = [
   'Inspect a Geminid',
   'Inspect a Perseid',
@@ -15,7 +21,7 @@ const studies = [
   'Follow a persistent train',
 ]
 const comparisons = ['Compare landscapes', 'Inspect a split', 'Inspect grain lag']
-const personal = ['Save current sky', 'My scenarios']
+const personal = ['Scenario', 'Aurora', 'Save current sky', 'My scenarios']
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 test.beforeEach(async ({ page }) => {
@@ -23,7 +29,7 @@ test.beforeEach(async ({ page }) => {
   await button(page, 'Pause').click()
 })
 
-test('all fourteen destinations follow visual and keyboard order and explain their initial state', async ({
+test('the initial Explore destinations follow visual and keyboard order and explain their initial state', async ({
   page,
 }) => {
   await button(page, 'Explore').click()
@@ -71,7 +77,7 @@ test('all fourteen destinations follow visual and keyboard order and explain the
   await expect(button(page, 'Play')).toBeVisible()
 })
 
-test('all six playing examples keep the same way back to the initial paused sky', async ({
+test('all seven playing examples keep the same way back to the initial paused sky', async ({
   page,
 }) => {
   const initial = await page.getByLabel('Simulation UTC').getAttribute('datetime')

@@ -91,6 +91,14 @@ vec3 landscapeResponse(vec3 base, vec3 rayDir, vec2 uv, vec4 texel) {
                       vec3(facing*0.24 + right*slope, 1.0), grass));
     skyAccess = mix(0.17 + 0.28*edge, 0.94, max(hills, grass));
   }
+  // Preserve the original evaluation order on clear nights. A dark patch
+  // can still receive diffuse auroral light with the meteor layer off.
+  vec4 light = vec4(0.);
+  if (landscapeScale > 0.) {
+    light = addDirectLight(skyIlluminance(n) * skyAccess, n, hills);
+  }
+  if (light.a <= 0. && auroraIncident.z <= 0.) return base;
+
   // Preserve the highlights and recesses in the source, while keeping
   // dark tree detail independent of noisy 0/1 texture values.
   float textureGreen = broad.g / max(0.7,broad.a);
@@ -119,8 +127,7 @@ vec3 landscapeResponse(vec3 base, vec3 rayDir, vec2 uv, vec4 texel) {
     vec3 glow = .040*(1.-exp(-3.*reflected));
     base = sRGBTransferOETF(vec4(linear+(1.-linear)*glow,1.)).rgb;
   }
-  if (landscapeScale<=0.) return base;
-  vec4 light = addDirectLight(skyIlluminance(n) * skyAccess, n, hills);
+
   if (light.a <= 0.0) return base;
   // A diffuse patch reflects rho*E/pi. Dividing by the reference sky
   // luminance (baselineLux/pi) cancels pi. Keep the original night image
