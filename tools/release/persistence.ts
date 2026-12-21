@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { Server } from 'node:http'
 import { checkDistribution, inventory, unchanged, type Inventory } from './artifact.ts'
 import { checkEngines } from './browserEngine.ts'
@@ -15,7 +15,7 @@ import { serve } from './server.ts'
 // development entries, unlike the transfer, restart and update journeys.
 async function support(run: Run, mode: keyof typeof fixtures) {
   const child = createRun(run.dir, mode)
-  await run.check(mode, async () => {
+  const ok = await run.check(mode, async () => {
     await fixtures[mode](child)
     const result = child.finish()
     const detail = '[' + mode + ' evidence](' + child.report.id + '/summary.md)'
@@ -24,7 +24,7 @@ async function support(run: Run, mode: keyof typeof fixtures) {
     assert.equal(child.report.lockSHA256, run.report.lockSHA256)
     return pass(detail)
   })
-  return child.report.id
+  return ok ? child.report.id : undefined
 }
 
 function entry(build: Inventory) {
@@ -43,10 +43,13 @@ export async function verifyPersistence(
   run: Run,
   dist: string,
   priorBuild: () => Promise<string | undefined>,
+  inputs: Inventory,
 ) {
   const { dir, report } = run
   const storage = await support(run, 'storage')
+  if (!storage) return
   const replay = await support(run, 'replay')
+  if (!replay) return
   const built = await priorBuild()
   if (!built) return
   const prior = join(dir, 'historical')
@@ -55,7 +58,8 @@ export async function verifyPersistence(
   if (
     !(await run.check('historical', () => {
       run.verify()
-      checkDistribution(built, baseline)
+      // Each build ships the guide and asset versions from its own checkout.
+      checkDistribution(built, baseline, '/', dirname(built))
       assert.notEqual(
         entry(baseline),
         entry(candidate),
@@ -71,7 +75,13 @@ export async function verifyPersistence(
 
   const exchange = join(dir, 'exchange')
   mkdirSync(exchange)
-  const inputs = inventory(join(dir, 'files'))
+  if (
+    !(await run.check('downloads', () => {
+      unchanged(join(dir, 'files'), inputs)
+      return pass('Reusing the original downloads · SHA-256 ' + inputs.digest)
+    }))
+  )
+    return
   const rows: Journey[] = []
   const start = report.steps.length
   const primary = await serve(dist, 0, '/', candidate.digest)

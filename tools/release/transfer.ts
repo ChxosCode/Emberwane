@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { JSONReport } from '@playwright/test/reporter'
-import { sha256 } from './artifact.ts'
+import { inventory, sha256, type Inventory } from './artifact.ts'
 import { checkEngines } from './browserEngine.ts'
 import { engines, type Engine } from './deviceCandidate.ts'
 import { sources } from './fixture.ts'
@@ -130,6 +130,7 @@ export function exchange(dir: string, samples: Samples) {
 
 export async function verifyTransfer(run: Run, dist: string) {
   const samples: Samples = new Map()
+  let downloads: Inventory | undefined
   const files = join(run.dir, 'files')
   mkdirSync(files)
   const server = await serve(dist, 0, '/', run.report.artifact!.digest)
@@ -153,7 +154,16 @@ export async function verifyTransfer(run: Run, dist: string) {
       })
       if (!complete()) break
     }
-    if (complete()) await run.check('exchange', () => exchange(run.dir, samples))
+    if (complete())
+      await run.check('exchange', () => {
+        downloads = inventory(files)
+        assert.deepEqual(
+          downloads.files.map((f) => f.path),
+          engines.flatMap((e) => transferCases(e, 'export').map((c) => c.file)).sort(),
+          'Unexpected download set',
+        )
+        return exchange(run.dir, samples)
+      })
   } finally {
     server.close()
   }
@@ -170,4 +180,5 @@ export async function verifyTransfer(run: Run, dist: string) {
     )
     return pass('Revision and transfer inputs unchanged')
   })
+  return downloads
 }

@@ -312,19 +312,18 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
     return
   const dist = await distribution(run)
   if (!dist) return
-  if (transfer) {
-    await transfer.verifyTransfer(run, dist)
-    if (!persistence || !report.steps.every((s) => s.status === 'pass')) return
-  }
+  const downloads = await transfer?.verifyTransfer(run, dist)
+  if (transfer && (!persistence || !downloads || !report.steps.every((s) => s.status === 'pass')))
+    return
   if (mode === 'durability' || persistence) {
     if (await browser('durability', { EMBER_DIST: dist })) {
       await check('measurements', () =>
         reportDurability(run.dir, persistence ? 'durability-measurements.json' : undefined),
       )
     }
-    if (persistence) {
+    if (persistence && downloads) {
       const { verifyPersistence } = await import('./persistence.ts')
-      await verifyPersistence(run, dist, priorBuild)
+      await verifyPersistence(run, dist, priorBuild, downloads)
     }
     return
   }

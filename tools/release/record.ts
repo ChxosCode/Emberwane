@@ -402,6 +402,7 @@ export function createRun(base: string, mode: string) {
       'prior-install',
       'prior-build',
       'historical',
+      'downloads',
       'durability',
       'measurements',
       ...graphicsStages('journey'),
@@ -443,6 +444,9 @@ export function createRun(base: string, mode: string) {
   return {
     dir,
     report,
+    get interrupted() {
+      return interrupted
+    },
     check,
     command,
     verify,

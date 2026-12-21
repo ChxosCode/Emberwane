@@ -108,6 +108,7 @@ export async function runFixture(run: Run, fixture: Fixture) {
     })
   } catch (error) {
     await run.check('runner', () => {
+      if (run.interrupted) return { status: 'incomplete', detail: 'Canceled by operator' }
       throw error
     })
   } finally {

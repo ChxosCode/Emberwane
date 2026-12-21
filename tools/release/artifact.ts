@@ -188,7 +188,12 @@ export function bundleLinks(body: string, base = '/') {
 }
 
 // Review changes to the set of shipped assets separately from changing hashes.
-export function checkDistribution(root: string, reference: Inventory, base = '/') {
+export function checkDistribution(
+  root: string,
+  reference: Inventory,
+  base = '/',
+  sourceRoot = process.cwd(),
+) {
   validateBase(base)
   unchanged(root, reference)
   const names = new Map<string, string>()
@@ -205,7 +210,7 @@ export function checkDistribution(root: string, reference: Inventory, base = '/'
     names.set(key, file.path)
     const source = paths[key]
     if (source) {
-      if (sha256(readFileSync(source)) !== file.sha256)
+      if (sha256(readFileSync(join(sourceRoot, source))) !== file.sha256)
         throw Error('Incorrect distributed bytes: ' + file.path)
     } else {
       const body = readFileSync(join(root, file.path), 'utf8')
