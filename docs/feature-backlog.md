@@ -82,7 +82,9 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 [9C.3](authored-meteors.md#scheduling-and-placement-in-9c3) adds millisecond scheduling, independent copies, explicit geographic placement and a calculated preview at the current site.
 
-**Remaining in M9.** Combine generated and authored events in timelines and reports, including when a changed peak falls in a different reporting minute. Qualify authored file exchange and overlapping environmental light.
+[9C.4](authored-meteors.md#combined-observation-in-9c4) combines both populations in local crossings, all-sky reports and searches. A source breakdown keeps shower activity separate from authored detections.
+
+**Remaining in M9.** Qualify authored file exchange and overlapping environmental light.
 
 | Area              | What exists                                                                                                                                                                                                                                                                              | Deferred or proposed extension                                                                                                                                                                                                                                                         |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

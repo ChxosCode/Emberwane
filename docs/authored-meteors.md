@@ -2,7 +2,7 @@
 
 [Milestone tracker](milestone-9.md#9c-authored-meteors-and-experiment-application) · [Product decisions](roadmap.md#apply-to-sky) · [State inventory](scenario-state.md) · [Scenario library](scenario-storage.md)
 
-**9C.3 complete.** [Schedule, duplicate or relocate an applied meteor](#scheduling-and-placement-in-9c3). A completed Flight experiment can become part of the current observation, play alongside the generated shower and survive a browser restart. Unapplied edits stay private. See [verification](milestone-9.md#9c3-verification).
+**9C.4 complete.** [Observe and compare generated and authored meteors](#combined-observation-in-9c4). [Schedule, duplicate or relocate an applied meteor](#scheduling-and-placement-in-9c3). A completed Flight experiment can become part of the current observation, play alongside the generated shower and survive a browser restart. Unapplied edits stay private. See [verification](milestone-9.md#9c4-verification).
 
 ## Apply to sky in 9C.2
 
@@ -64,7 +64,37 @@ The initial limits are 32 events and 32 MiB of retained trajectory buffers per w
 
 [Ordinary playback](../src/observer/useObserver.ts) suppresses the original throughout the shutter history, merges active solutions with generated flights, and uses the same set for drawing, pointing and Last meteor. The [light integrator](../src/simulation/flights/exposure.ts) uses each event’s own emission source. A private preview replaces the selected authored flight once. [Optical batches](../src/renderer/flights.ts) can apply an independent head profile while keeping exposure and gain with the observer. Environmental flashes in ordinary playback remain scheduled for 9D.
 
-Local entries, all-sky reports and their searches currently describe the remaining generated meteors. Replaced sources are removed before ranking or summarizing. Authored events remain in their chronological list regardless of their visibility or the shower mass cut. Full timeline and statistical integration is planned for 9C.4.
+## Combined observation in 9C.4
+
+Try the opening Chicago observation. Pause, rewind ten seconds, expand **Geminids** and choose **Inspect** beside the featured meteor. In **Experiment → Physical**, enter 316 mg. **Apply to sky** as a replacement and choose **Back to observation**. The original Empirical meteor has been replaced by the applied Thermal trial. A later private edit stays out of these readings until you apply it.
+
+| Surface                    | What qualifies                                                                                           | Which instant opens                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Local entries              | Atmospheric crossing within 150 km of the point above the site at entry altitude, including dark meteors | Entry for a marker, emission peak for a luminous Flight       |
+| Brightest geometric peak   | Highest local received intensity at each flight's own emission peak, before atmospheric extinction       | Emission peak                                                 |
+| All sky                    | A luminous flight with a nonzero chance somewhere on the unobstructed path                               | The tick marks peak emission. Inspect opens at best contrast. |
+| Brightest received         | Strongest light reaching this site after extinction and terrain, even if detection chance is zero        | Maximum received light                                        |
+| Most detectable            | Highest chance if watching the best part of a path                                                       | Best contrast                                                 |
+| Find a meteor and Sighting | A simulated detection in the fixed reference field                                                       | Best contrast inside that field                               |
+| Last meteor                | A qualifying event encountered by the camera                                                             | The retained witnessed instant                                |
+
+**Reading the marks.** Squares mark authored events. Diamonds identify reference detections. A tick can carry both. The two pickers name an authored event's source shower and distinguish simultaneous entries by their stable order. Selecting an authored entry shows its applied mass and speed. Original stream quantities are labeled separately. Clicking the sky selects the nearest qualifying meteor within 20 CSS pixels. Apparent brightness and stable identity settle ties. Flight opens at the brightest qualifying sample of that meteor within the hit area. Use the picker or previous and next controls to reach coincident meteors individually.
+
+**Reading the totals.** For this replacement, Local entries shows 23 generated and one authored crossing. All sky shows 72 generated and one authored candidate. Expand **Detection breakdown**. The remaining generated candidates contribute 0.59 expected detections and zero simulated sightings. The replacement contributes 0.98 expected detections and one simulated sighting. The combined result is 1.57 expected and one simulated. The app sums unrounded probabilities. The original unedited observation had 1.42 expected and one simulated. Removing a replacement releases its claim if the original generator still supplies it.
+
+**Repositioning the same meteor.** Set its entry to 08:02:19.500 UTC on December 14, 2026. The configured start is 08:01:20 UTC. The crossing belongs to the first minute. The emission peak at 08:02:20.739 belongs to the next. Try 300 km north of the site. The flight drops out of Local entries but remains an all-sky candidate. Placement Preview checks both kinds of membership. Ground distance differs from the local sampling chord at entry altitude.
+
+**What stays independent.** The simulation seed, minimum mass, sky model and population options control generated meteors. Authored meteors use their own applied trials. A changed site, horizon, atmosphere or observer can alter visibility. Camera movement and display gain leave the calculated report intact. Shower activity, flux, mean stream speed and nominal ZHR continue to describe the generated shower. A dark or hidden event remains available in **Explore → Authored meteors**. The [reference observer](sightings.md#reading-the-timeline) evaluates distinct overlapping meteors independently, even if a person might perceive a single flash.
+
+**Playback and navigation.** Pause or use 1× or slower for authored light. An Empirical observation keeps its scheduled all-sky reports through 60×. Numerical observations retain the existing 1× report limit during playback. Choosing a search result opens the selected flight paused. An explicit visit before the configured start permits searching forward through that earlier interval. Time windows remain anchored to the configured start.
+
+### Reporting implementation
+
+The [local entry view](../src/observer/entries.ts) combines prepared crossings with the filtered generated arrivals and sorts by UTC then stable ID. Marker history includes the preceding 12 seconds. The numerical worker ranks only generated local entries and returns a verified winner ID and positive geometric intensity, or no winner. The [local comparison](../src/observer/flights.ts) uses each authored solution's own peak, counting the flux of surviving fragments together.
+
+The [observation report](../src/observer/authoredReports.ts) combines the validated worker sample with prepared authored solutions. The generated sample retains its brightest below-threshold event separately when necessary. The final ranking, candidates, detection totals and neighboring searches use peak UTC and stable ID. An authored root counts once regardless of fragment count. The [report consumer](../src/observer/useSkyReport.ts) yields between assessments after about 3 ms of work. It cancels obsolete work before publication. Changing the collection, site or terrain replaces the assessment cache. Updating conditions re-evaluates the matching flights. The worker receives the generated exclusion IDs and never needs the authored trajectory buffers.
+
+Run `npm test -- src/observer/authoredReports.test.ts src/observer/useSkyReport.test.ts src/observer/inspectionView.test.ts` and `npm run test:e2e -- e2e/authored-observation.spec.ts`. See [verification](milestone-9.md#9c4-verification).
 
 ## Local compatibility
 
@@ -133,10 +163,10 @@ Use `createMeteor` only for fresh inputs. `resolveMeteor` and `duplicateMeteor` 
 
 The [worker contract](../src/observer/flightCalculation.ts) checks the serial, shower, material, full entry, trial and breakup before returning the solution. Resolution verifies inputs without running the solver. Application prepares the reviewed solution before changing the sky.
 
-`resolveMeteorSet` provides chronological events, lookup by authored ID, replacement lookup by generated ID and a whole-Earth entry query. Its half-open interval includes the start and excludes the end. Only generated entries receive the shower mass cut. A changed observer site can hide an event without removing it. For later integration, apply the same claims before local filtering, exposure queries and report reduction. The [sighting minute](sightings.md#reading-the-timeline) belongs to the emission peak. Never use a list filtered by entry time as a substitute for peak or exposure coverage.
+`resolveMeteorSet` provides chronological events, lookup by authored ID, replacement lookup by generated ID and a whole-Earth entry query. Its half-open interval includes the start and excludes the end. Only generated entries receive the shower mass cut. A changed observer site can hide an event without removing it. The same claims apply to local entries, exposures and reports. The [sighting minute](sightings.md#reading-the-timeline) belongs to the emission peak. Never use a list filtered by entry time as a substitute for peak or exposure coverage.
 
 ## Verification and next steps
 
 Run `npm test -- src/scenarios/meteors src/observer/authoredMeteor.test.ts src/observer/skyIntegrity.test.ts` for the focused checks. [Identity tests](../src/scenarios/meteors/identity.test.ts) include both reference crossings and the two measured Perseid trials from [9B.6](milestone-9.md#9b6-verification). [Validation tests](../src/scenarios/meteors/validation.test.ts) cover incompatible revisions and malformed definitions. The [Flight cases](../src/observer/authoredMeteor.test.ts) exercise selection, superseded replies, physical reconstruction and spectral agreement. `npm run check:replay` requires the identity cases alongside generated replay.
 
-Run `npm test -- src/observer/meteorSchedule.test.ts src/observer/authoredSky.test.ts src/persistence/authored.test.ts` and `npm run test:e2e -- e2e/authored.spec.ts` for working sky, restoration and failure cases. A fresh production build followed by `npm run check:production` includes an [authored browser restart](../e2e-production/authored.spec.ts). See the [9C.1 results](milestone-9.md#9c1-verification), [9C.2 results](milestone-9.md#9c2-verification), [9C.3 results](milestone-9.md#9c3-verification) and [remaining work](milestone-9.md#9c-authored-meteors-and-experiment-application).
+Run `npm test -- src/observer/meteorSchedule.test.ts src/observer/authoredSky.test.ts src/persistence/authored.test.ts` and `npm run test:e2e -- e2e/authored.spec.ts` for working sky, restoration and failure cases. A fresh production build followed by `npm run check:production` includes an [authored browser restart](../e2e-production/authored.spec.ts). See the [9C.1 results](milestone-9.md#9c1-verification), [9C.2 results](milestone-9.md#9c2-verification), [9C.3 results](milestone-9.md#9c3-verification), [9C.4 results](milestone-9.md#9c4-verification) and [remaining work](milestone-9.md#9c-authored-meteors-and-experiment-application).

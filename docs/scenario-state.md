@@ -101,6 +101,8 @@ While playing above 1×, numerical flights suspend. The clock, sky and entry mar
 
 ## Private workspace and temporary state
 
+**9C.4.** The [combined timeline and report](authored-meteors.md#combined-observation-in-9c4) are derived from the working sky. Restore a marker from the applied entry, and reconstruct a trial from the incident particle and the saved experimental inputs. Keep the witnessed time independent. The report cache, source totals and calculated rankings remain in memory.
+
 **9C.3.** The [placement editor](authored-meteors.md#scheduling-and-placement-in-9c3) owns the unconfirmed draft and temporary worker. Only a confirmed schedule and optional geographic coordinates enter the working definition. Relative offsets use the configured start. The creator's opening, observation cursor, Flight cursor and study positions retain separate meanings.
 
 **9C.2.** [Apply to sky](authored-meteors.md#apply-to-sky-in-9c2) promotes a reviewed definition into the working observation. A named save and a private checkpoint can contain different applied versions, and the active Flight can hold yet another private trial. Undo covers one authored operation in memory. A private reset restores the applied version.
