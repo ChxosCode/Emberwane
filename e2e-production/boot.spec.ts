@@ -119,7 +119,11 @@ test('ordinary startup opens no database and fetches no scenario library assets'
   const files: string[] = []
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname
-    if (/\/assets\/(ScenarioLibrary|workspace|workspaceRestore)-[\w-]+\.(js|css)$/.test(path))
+    if (
+      /\/assets\/(MeteorDialog|ScenarioLibrary|workspace|workspaceRestore)-[\w-]+\.(js|css)$/.test(
+        path,
+      )
+    )
       files.push(path)
   })
   await page.addInitScript(() => {

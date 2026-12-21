@@ -18,6 +18,7 @@ import { resolveDefaults } from '../simulation/showers'
 import { environment } from '../simulation/visibility/environment'
 import { createEntryView, streamSky } from './entries'
 import type { ObservationBookmark } from './examples'
+import { prepareAuthored, composeFlights, type AuthoredSky } from './authoredSky'
 import { createFlightView } from './flights'
 import { prepareScenarioCoverage, type PreparedCoverage } from './scenarioCoverage'
 import type { Configuration } from './skyProtocol'
@@ -45,6 +46,7 @@ type Renderer = Awaited<ReturnType<typeof createRenderer>>
 function openingLayers(
   { scenario, resolved }: Destination,
   terrain: Terrain,
+  authored: AuthoredSky,
   coverage?: PreparedCoverage,
 ) {
   const { sky, presentation, opening } = scenario
@@ -55,6 +57,7 @@ function openingLayers(
   const earliestUtcMs = Math.min(epochUtcMs, utcMs)
   const controls: ObservationBookmark = {
     observation,
+    authored,
     utcMs,
     earliestUtcMs,
     shower,
@@ -84,7 +87,7 @@ function openingLayers(
   const calendar = observeAt(observation, tick, shower)
   const sampleEntries =
     entries || flights
-      ? createEntryView(site, epochUtcMs, seed, model === 'empirical', shower)
+      ? createEntryView(site, epochUtcMs, seed, model === 'empirical', shower, authored.excluded)
       : null
   const snapshot = sampleEntries ? streamSky(calendar, shower) : calendar
   const window =
@@ -107,6 +110,14 @@ function openingLayers(
   const frame = light
     ? {
         ...light,
+        flights: composeFlights(
+          authored,
+          light.flights,
+          utcMs,
+          opening.autoplay && opening.rate > 1,
+        ),
+        eventEmission: (id: string) => authored.find(id)?.emission,
+        eventOptics: (id: string) => authored.find(id)?.definition.appearance,
         blocked: obstructionFor(terrain),
         appearance: { ...defaultAppearance, optics },
         emissionFor: (id: string) => spectra?.get(id),
@@ -143,7 +154,7 @@ interface Preparation {
   readonly signal: AbortSignal
   /** A restored inspection can use a different panorama and UTC from its parked map. */
   readonly inspectionLandscape?: LandscapeId
-  readonly coverageTime?: (config: Configuration) => Promise<number | null>
+  readonly coverageTime?: (config: Configuration, authored: AuthoredSky) => Promise<number | null>
   readonly present: (
     layers: OpeningLayers,
     assets: InstalledLandscape | undefined,
@@ -175,9 +186,19 @@ export async function prepareOpening(destination: Destination, request: Preparat
     signal.throwIfAborted()
     const terrain = staged ? staged.mask : request.terrain
     if (!terrain) throw new GraphicsError('horizon')
-    const config = { shower: resolved.shower, site, terrain, model, profile, structure, seed }
+    const authored = await prepareAuthored(destination.scenario.meteors, sky.epochUtcMs, signal)
+    const config = {
+      shower: resolved.shower,
+      site,
+      terrain,
+      model,
+      profile,
+      structure,
+      seed,
+      excluded: authored.excluded,
+    }
     const at = request.coverageTime
-      ? await request.coverageTime(config)
+      ? await request.coverageTime(config, authored)
       : presentation.flights && !(opening.autoplay && opening.rate > 1)
         ? resolved.openingUtcMs
         : null
@@ -188,7 +209,7 @@ export async function prepareOpening(destination: Destination, request: Preparat
     signal.throwIfAborted()
     if (coverage && (at === null || !coverage.matches(config, at, minimumMg)))
       throw Error('Opening coverage does not match the scenario.')
-    const layers = { ...openingLayers(destination, terrain, coverage), coverage, config }
+    const layers = { ...openingLayers(destination, terrain, authored, coverage), coverage, config }
     try {
       await request.present(layers, staged)
     } catch (error) {

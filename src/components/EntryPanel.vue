@@ -530,6 +530,10 @@ function inspectNearest(event: MouseEvent) {
             <History :size="15" />Last meteor<kbd v-if="shortcuts">I</kbd>
           </button>
         </div>
+        <p v-if="inspection.authored.events.length" class="search-message">
+          Timelines and searches show generated meteors only. Find authored meteors in
+          Explore.<template v-if="fast"> Watch at 1× or slower.</template>
+        </p>
         <template v-if="!allSky && inspection.flightsEnabled">
           <div v-if="searching" class="search-message">
             <span v-if="phase !== 'pending'" role="status">{{

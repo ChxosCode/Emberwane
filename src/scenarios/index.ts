@@ -1,3 +1,4 @@
+import { resolveMeteorSet } from './meteors'
 import type { View } from '../observer/view'
 import {
   checkDependencies,
@@ -9,6 +10,7 @@ import {
 import { resolveOpeningTime } from './time'
 import {
   scenarioFormatVersion,
+  authoredScenarioVersion,
   type ScenarioCompatibility,
   type ScenarioIssue,
   type ScenarioOpening,
@@ -72,12 +74,20 @@ function resolve(
     })
   }
   if (!shower || openingUtcMs === undefined || issues.length) return { ok: false, issues }
+  if (values.meteors) {
+    const collection = resolveMeteorSet(values.meteors, sky.epochUtcMs, catalog)
+    if (!collection.ok) return collection
+  }
   const compatibility = dependencies(values, shower, landscape, catalog)
   if (saved) checkDependencies(saved, compatibility, issues)
   if (issues.length) return { ok: false, issues }
   return {
     ok: true,
-    scenario: Object.freeze({ ...values, formatVersion: scenarioFormatVersion, compatibility }),
+    scenario: Object.freeze({
+      ...values,
+      formatVersion: values.meteors ? authoredScenarioVersion : scenarioFormatVersion,
+      compatibility,
+    }),
     resolved: Object.freeze({ shower, landscape, openingUtcMs }),
   }
 }

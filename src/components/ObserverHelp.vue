@@ -458,12 +458,34 @@ defineExpose({ show })
             </details>
           </template>
           <details v-if="map">
+            <summary>Apply a meteor to the sky</summary>
+            <p>
+              Inspect a meteor, open Experiment and adjust a value. When the trial is ready, choose
+              <strong>Apply to sky</strong>. Replace the original or keep both events. A separate
+              meteor starts five seconds later by default.
+            </p>
+            <p>
+              <strong>Watch in sky</strong> frames the applied meteor at 1×. Use
+              <strong>Explore → Authored meteors</strong> to find it again, even if it is dark.
+              Timelines and searches currently list only the remaining generated meteors.
+            </p>
+            <p>
+              Choose <strong>Update meteor</strong> to apply later edits. Reset returns to the
+              applied version. Restore original removes a replacement. Undo is available for the
+              most recent change in this visit.
+            </p>
+            <p>
+              Save the sky separately to keep a named version. Skies with authored meteors can be
+              opened in this browser. File export is unavailable for them.
+            </p>
+          </details>
+          <details v-if="map">
             <summary>Save a sky and open it again</summary>
             <p v-if="inspection.inspecting">
               Choose <strong>Save underlying sky</strong> in the toolbar or More. This saves the
-              observation that Back to observation would restore. Your trial, Train and Recovery
-              settings stay separate from the saved sky. Return to observation before opening
-              another sky.
+              observation that Back to observation would restore. Unapplied trials, Train and
+              Recovery settings stay separate from the saved sky. Return to observation before
+              opening another sky.
             </p>
             <p v-else>
               Rewind before a meteor you want to see again. Choose

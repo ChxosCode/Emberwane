@@ -1,4 +1,6 @@
+import { sameSettings } from './workProtection'
 import type { PreviewRect } from './view'
+import { emptyAuthored, type AuthoredSky, type AppliedMeteor } from './authoredSky'
 import { computed, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { resolveMaterial } from '../simulation/materials'
 import type { Entry } from '../simulation/arrivals'
@@ -63,8 +65,13 @@ export type InspectorPanel =
 export function useFlightInspection(
   onResetTrial?: () => void,
   shower: Readonly<Ref<ShowerDefinition>> = shallowRef(geminidShower),
+  authored: Readonly<Ref<AuthoredSky>> = shallowRef(emptyAuthored),
 ) {
   const selected = shallowRef<Entry | null>(null)
+  const applied = computed(() =>
+    selected.value ? authored.value.find(selected.value.id) : undefined,
+  )
+  const sourceShower = computed(() => applied.value?.shower ?? shower.value)
   const navigationRevision = ref(0)
   const initial = initialChoices(shower.value)
   const structure = ref<StructureChoice>(initial.structure)
@@ -73,7 +80,12 @@ export function useFlightInspection(
     () => selected.value?.populationId ?? shower.value.primaryPopulationId,
   )
   const defaults = computed(() =>
-    resolveDefaults(shower.value, populationId.value, profile.value, structure.value),
+    resolveDefaults(
+      sourceShower.value,
+      populationId.value,
+      applied.value?.definition.profile ?? profile.value,
+      applied.value ? 'intact' : structure.value,
+    ),
   )
   const resolvedProfile = computed(() => defaults.value.profile)
   const resolvedStructure = computed(() => defaults.value.structure)
@@ -83,7 +95,7 @@ export function useFlightInspection(
   const skyModel = ref<SkyModel>(shower.value.defaults.model)
   function unsupportedReason(model: Model) {
     return modelReason(
-      shower.value,
+      sourceShower.value,
       model === 'experiment' ? 'thermal' : model,
       selected.value?.populationId,
     )
@@ -109,7 +121,7 @@ export function useFlightInspection(
   }
   const skyEmission = computed(() => skyEmissionFor(shower.value.primaryPopulationId))
   const emission = computed(() =>
-    emissionSettings.value === emissionDefaults.value
+    sourceShower.value === shower.value && emissionSettings.value === emissionDefaults.value
       ? spectra.value.get(populationId.value)!
       : compileEmission(emissionSettings.value),
   )
@@ -152,7 +164,7 @@ export function useFlightInspection(
   const compare = ref(false)
   const panel = ref<InspectorPanel>(null)
   const preview = shallowRef<PreviewRect | null>(null)
-  const tracks = useSolutions(onResetTrial, shower)
+  const tracks = useSolutions(onResetTrial, sourceShower)
   const experimentReason = computed(
     () =>
       thermalReason.value ??
@@ -331,8 +343,9 @@ export function useFlightInspection(
     restore?: SolutionRestore & { readonly skyPeakMs: number | null },
     prepared?: PreparedFlight,
   ) {
-    assertEntryShower(shower.value, entry)
-    const reason = asFlight && modelReason(shower.value, skyModel.value)
+    const authoredEvent = authored.value.find(entry.id)
+    assertEntryShower(authoredEvent?.shower ?? shower.value, entry)
+    const reason = asFlight && !authoredEvent && modelReason(shower.value, skyModel.value)
     if (reason) throw new RangeError(reason)
     recoveryMode.value = false
     train.clearTrain()
@@ -350,6 +363,10 @@ export function useFlightInspection(
     // A replacement Thermal request may be the first model loaded. Keep
     // navigation anchored to the original event, even on a cold restore.
     skyPeak.value = restore?.skyPeakMs != null ? { entry, peakMs: restore.skyPeakMs } : null
+    if (authoredEvent) {
+      loadApplied(authoredEvent, restore, prepared)
+      return
+    }
     tracks.load(
       entry,
       skyModel.value,
@@ -362,6 +379,27 @@ export function useFlightInspection(
     )
     if (panel.value === 'entry' || panel.value === 'experiment') panel.value = null
   }
+  function loadApplied(
+    event: AppliedMeteor,
+    restore?: SolutionRestore,
+    prepared?: PreparedFlight,
+    keepLook = false,
+  ) {
+    const { incident, solution, definition } = event
+    selected.value = incident
+    skyPeak.value = { entry: incident, peakMs: solution.peakMs }
+    tracks.load(incident, 'thermal', definition.profile, undefined, restore, prepared, solution)
+    if (restore || keepLook) return
+    const recipe = definition.spectrum
+    spectral.value = !!recipe
+    useMaterial.value = recipe?.kind === 'material'
+    emissionSettings.value = { ...emissionDefaults.value, ...recipe?.settings }
+    compositionSettings.value =
+      recipe?.kind === 'material'
+        ? recipe.composition
+        : compositionProfiles[defaults.value.composition]
+    if (definition.appearance) looks.editAppearance(definition.appearance)
+  }
   function cursor(at: number) {
     if (at < stop.value) return { utcMs: Math.max(start.value, at), finished: false }
     if (!loop.value) return { utcMs: stop.value, finished: true }
@@ -370,7 +408,25 @@ export function useFlightInspection(
       finished: false,
     }
   }
+  const appliedMatch = computed(() => {
+    const def = applied.value?.definition
+    if (
+      !def ||
+      !sameSettings(def.experiment, tracks.trial.value) ||
+      !sameSettings(def.breakup, tracks.trialBreakup.value)
+    )
+      return false
+    const color = def.spectrum
+    if (!spectral.value) return !color
+    if (!color || useMaterial.value !== (color.kind === 'material')) return false
+    return color.kind === 'lines'
+      ? sameSettings(color.settings, emissionSettings.value)
+      : color.settings.lines === emissionSettings.value.lines &&
+          color.settings.evolution === emissionSettings.value.evolution &&
+          sameSettings(color.composition, compositionSettings.value)
+  })
   return reactive({
+    appliedMatch,
     ...tracks,
     ...looks,
     ...train,
@@ -382,7 +438,11 @@ export function useFlightInspection(
     // Capture only the original peak already established by selection or a
     // solver reply. Asking for selectedFlight can evaluate an empirical model.
     originalSkyPeakMs: computed(() => skyPeak.value?.peakMs ?? null),
-    shower,
+    shower: sourceShower,
+    observationShower: shower,
+    applied,
+    authored,
+    loadApplied,
     unsupportedReason,
     thermalReason,
     experimentReason,

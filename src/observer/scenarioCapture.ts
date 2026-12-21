@@ -51,6 +51,7 @@ export function captureObservation(
   config: ShowerConfiguration,
   display: SharedDisplay,
   opening?: ScenarioOpening,
+  meteors?: Scenario['meteors'],
 ): ObservationCapture {
   const { shower, seed, model, profile, structure, minimumMg } = config
   const { id, version } = shower
@@ -70,6 +71,7 @@ export function captureObservation(
   }
   const { observation, landscapeId, conditions, entries, flights, paths, enhanced } = source
   const result = createScenario({
+    ...(meteors?.length && { meteors }),
     sky: {
       epochUtcMs: observation.epochUtcMs,
       site: observation.site,

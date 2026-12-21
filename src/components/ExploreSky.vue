@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { inject } from 'vue'
+import { meteorActionsKey } from '../observer/meteorActions'
 import { useShower } from '../observer/shower'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
@@ -27,6 +29,7 @@ import type { LibraryAction, ScenarioLibraryController } from '../observer/libra
 import PanelClose from './PanelClose.vue'
 import { autosavedAt, resumeLabel, showerName, skyName, workspaceLabel } from './workspaceLabels'
 
+const author = inject(meteorActionsKey)!
 const props = defineProps<{
   library: ScenarioLibraryController
   inspecting: boolean
@@ -202,6 +205,10 @@ function close() {
     if (!chooser.value?.open) release()
   })
 }
+function authoredMeteors() {
+  close()
+  author.list()
+}
 function choose(event: MouseEvent, id: Choice | 'leave') {
   if (id === 'custom') {
     close()
@@ -296,6 +303,16 @@ watch(
               </span>
             </div>
             <div class="personal-actions">
+              <button
+                v-if="author.events.value.length || author.state.undo"
+                class="ui-button"
+                aria-label="Authored meteors"
+                aria-haspopup="dialog"
+                @click="authoredMeteors"
+              >
+                <Sparkles :size="16" aria-hidden="true" /> Authored meteors
+                <span>{{ author.events.value.length }}</span>
+              </button>
               <button
                 v-if="library.canSave && !library.active && !library.importedTitle"
                 class="ui-button"

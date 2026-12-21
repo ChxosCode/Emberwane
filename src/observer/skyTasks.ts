@@ -26,6 +26,7 @@ export function createSkyTasks(
     structure,
     terrain,
     shower: definition = geminidShower,
+    excluded = [],
   }: Configuration,
   revision = 0,
 ) {
@@ -83,7 +84,13 @@ export function createSkyTasks(
       } else if (empirical) {
         for (const event of empirical(fromMs, endMs, conditions, minimumMg)) events.push(event)
       }
-      const report = { ...summarize(startMs, events), source: key }
+      const report = {
+        ...summarize(
+          startMs,
+          excluded.length ? events.filter((e) => !excluded.includes(e.flight.entry.id)) : events,
+        ),
+        source: key,
+      }
       reports.set(key, report)
       if (reports.size > 16) reports.delete(reports.keys().next().value!)
       return { kind: 'report', report }

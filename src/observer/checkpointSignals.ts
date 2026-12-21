@@ -6,6 +6,7 @@ import { sameSettings } from './workProtection'
 type Observer = Pick<
   ReturnType<typeof useObserver>,
   | 'activation'
+  | 'authored'
   | 'allSky'
   | 'conditions'
   | 'entriesEnabled'
@@ -36,6 +37,7 @@ function controls(app: Observer) {
     return null
   return {
     revision: app.observationRevision.value,
+    authored: app.authored?.value,
     entry: ui.inspecting ? ui.selected?.id : null,
     // Re-selecting the same crossing installs a fresh original body. A
     // numerical reply or a trial edit leaves that immutable object in place.
@@ -117,7 +119,8 @@ export function watchCheckpointEdits(app: Observer, onEdit: () => void, onProgre
       return
     // Inspecting another meteor, returning to the map and entering a study
     // all install defaults or parked inputs. They aren't edits to those values.
-    if (
+    if (next.authored !== last.authored) onEdit()
+    else if (
       next.entry !== last.entry ||
       next.original !== last.original ||
       next.train !== last.train ||

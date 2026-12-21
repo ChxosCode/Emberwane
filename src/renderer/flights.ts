@@ -135,10 +135,15 @@ function lightBuffer(drawable: Points | Mesh<InstancedBufferGeometry>) {
     else emission.setXYZW(count, 0, 0, 0, 0)
     count++
   }
-  return (frame: FlightFrame, extinction: number, clip?: ReturnType<typeof clipMask>) => {
+  return (
+    frame: FlightFrame,
+    extinction: number,
+    clip?: ReturnType<typeof clipMask>,
+    scale = 1,
+  ) => {
     count = 0
     mask = clip
-    gain = frame.enhanced ? 40 : 1
+    gain = (frame.enhanced ? 40 : 1) * scale
     // With culling the all-sky estimate may be thousands of times larger
     // than the batch in the camera. Grow on demand for the visible subset.
     if (!clip) reserve(exposureCapacity(frame))
@@ -256,6 +261,43 @@ export function flightLayer(
     scene.add(composite)
   } else scene.add(points, sweeps, composite)
 
+  // A different point-spread function needs its own uniforms, but still
+  // contributes to the same linear target. Reuse slots across seeks.
+  function extraBatch(refined: boolean) {
+    const original = refined ? sweeps : points
+    const material = original.material.clone()
+    const width = new Vector3()
+    const shares = new Vector3()
+    const bound = { value: 0 }
+    const area = { value: 1 }
+    material.uniforms = {
+      ...original.material.uniforms,
+      sigma: { value: width },
+      weight: { value: shares },
+      radius: bound,
+      detectorScale: area,
+    }
+    const drawable = refined
+      ? new Mesh(new InstancedBufferGeometry(), material)
+      : new Points(new BufferGeometry(), material)
+    drawable.frustumCulled = false
+    ;(floating ? batch : scene).add(drawable)
+    return {
+      refined,
+      drawable,
+      width,
+      shares,
+      bound,
+      area,
+      fill: lightBuffer(drawable),
+      dispose() {
+        drawable.removeFromParent()
+        drawable.geometry.dispose()
+        material.dispose()
+      },
+    }
+  }
+  const extra: ReturnType<typeof extraBatch>[] = []
   function update(
     camera: PerspectiveCamera,
     frame: FlightFrame | undefined,
@@ -263,6 +305,7 @@ export function flightLayer(
     train?: TrainSample | null,
   ) {
     composite.visible = points.visible = sweeps.visible = false
+    for (const slot of extra) slot.drawable.visible = false
     const live = frame && (frame.flights.length || frame.selected)
     // A study can stay active in Flight or Recovery, even with no train
     // segments in view. Release its GPU storage only after dismissal.
@@ -276,6 +319,23 @@ export function flightLayer(
     refined.value = lens?.optics === 'refined' || !frame
     detectorScale.value = 1
     hasMeteor.value = false
+    const individual: FlightFrame[] = []
+    if (frame?.eventOptics && lens && frame.flights.some((f) => f.entry.draws)) {
+      const current = frame
+      const flights = current.flights.filter((f) => {
+        if (!f.entry.draws || f.entry.id === current.selected?.entry.id) return true
+        const look = current.eventOptics?.(f.entry.id)
+        if (!look) return true
+        individual.push({
+          ...current,
+          flights: [f],
+          selected: null,
+          appearance: { ...lens, ...look },
+        })
+        return false
+      })
+      frame = { ...frame, flights }
+    }
     if (frame && live && lens?.optics === 'refined') {
       // Use the renderer's actual, capped DPR for CSS pixel widths. Keep
       // detector area compensation outside the linear energy accumulation.
@@ -291,6 +351,34 @@ export function flightLayer(
         clipMask(camera, resolution, profile.radius),
       )
     } else if (frame && live) hasMeteor.value = referenceBuffer(frame, extinction)
+    for (const [i, event] of individual.entries()) {
+      const look = event.appearance!
+      const swept = look.optics === 'refined'
+      if (extra[i]?.refined !== swept) {
+        extra[i]?.dispose()
+        extra[i] = extraBatch(swept)
+      }
+      const slot = extra[i]!
+      const dpr = renderer.getPixelRatio()
+      if (swept) {
+        const profile = opticalProfile(look, dpr)
+        slot.width.fromArray(profile.sigma)
+        slot.shares.fromArray(profile.weight)
+        slot.bound.value = profile.radius
+        slot.area.value = dpr * dpr * referenceArea
+      }
+      // The composite multiplies the whole target by the sky detector area.
+      const scale = floating ? slot.area.value / detectorScale.value : 1
+      if (
+        slot.fill(
+          event,
+          extinction,
+          swept ? clipMask(camera, resolution, slot.bound.value) : undefined,
+          scale,
+        )
+      )
+        hasMeteor.value = true
+    }
     // On the 8-bit path the head and prompt wake draw directly as before.
     hasMeteor.value = hasMeteor.value && floating
     accumulated.value = hasMeteor.value ? target.texture : null
@@ -317,6 +405,7 @@ export function flightLayer(
   return {
     update,
     dispose() {
+      for (const slot of extra) slot.dispose()
       points.geometry.dispose()
       points.material.dispose()
       sweeps.geometry.dispose()

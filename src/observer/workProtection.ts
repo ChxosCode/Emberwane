@@ -67,7 +67,7 @@ export function provideProtection(
         {
           title: 'Reset this meteor?',
           detail:
-            'Discard this meteor’s physical trial, breakup, color, both appearance slots, lighting, train and recovery study. The original observation stays intact.',
+            'Discard this meteor’s physical trial, breakup, color, both appearance slots, lighting, train and recovery study. Any meteor already applied to the observation stays intact.',
           action: 'Reset experiment',
         },
         commit,

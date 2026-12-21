@@ -57,15 +57,27 @@ Detection covers the whole event. **Watching best path** assumes you look at the
 
 **Enhanced** boosts displayed light 40×. Physical measurements and detection stay unchanged. **After flight** opens the glowing train and observer recovery studies. Select **Use Thermal** if prompted.
 
+## Apply a meteor to the sky
+
+1. In **Experiment**, change a physical value or choose **Start Thermal trial**. Correct unfinished values and wait for the calculation. Select **Apply to sky**.
+2. Review the entire meteor, even when inspecting one fragment. **Replace original meteor** keeps the original crossing time and location. **Add as a separate meteor** keeps both, five seconds apart by default. Choose the same time for intentional overlap or ten seconds for a longer gap.
+3. The active color recipe goes with the meteor. Use the sky appearance or explicitly choose A or B for the meteor’s optics. Exposure, Enhanced, diagnostic lighting, Train and Recovery stay separate.
+4. Confirm to change the working sky. Flight stays paused. **Watch in sky** frames the applied meteor and plays at 1× with about three seconds of lead-in. Your saved opening stays unchanged.
+5. To keep the working sky in your library, choose **Save underlying sky** or return to observation and save in Explore. Skies with authored meteors stay local to this browser.
+
+Open **Explore → Authored meteors** to watch or inspect a creation, even after its minute passes. A dark or hidden meteor remains available for inspection. The generated timeline and reports exclude replaced sources and omit authored events. Use 1× or slower for authored playback.
+
+**Update meteor** changes the applied version. **View applied version** checks it without losing a new preview. **Restore original meteor** removes a replacement. If the original’s shower, seed or mass filter changed, that crossing may be absent. **Remove meteor** deletes an independent addition. Undo is available for one meteor change in this visit and expires on reload or replacement of the observation.
+
 ## Protect your work
 
-If autosave stops, keep this tab open. Retry when storage is available or use **Review work**. **Keep work** preserves an unavailable autosave. If a separate copy is available, use it to preserve your current edits. Exporting the underlying sky excludes this experiment.
+If autosave stops, keep this tab open. Retry when storage is available or use **Review work**. **Keep work** preserves an unavailable autosave. If a separate copy is available, use it to preserve your current edits. An exported sky excludes private trials. File export is unavailable for skies containing authored meteors.
 
 **Back to observation** restores the original time and view. **Continue from here** keeps the inspected time and direction, paused, with the original sky model. In a guided visit, **View example sky** stays in the example. **Leave example** returns to the observation from before the visit and can discard edits made in the example. Check **Other exits** or **More** for these choices.
 
 When you leave an edited meteor, choose **Restore last experiment** from the shower panel or **Experiment → Physical** to reopen it paused. Check the shower and entry time. Restoring from another edited meteor swaps the two. Leaving a different edited meteor normally asks before replacing the retained one.
 
-**Reset entire experiment** clears this meteor’s trial, breakup, colors, appearance, lighting and studies. A restart or a change to the simulation seed, mass cutoff or sky model can clear retained work. Review the warning before continuing.
+**Reset entire experiment** clears the private changes to the trial, breakup, colors, appearance, lighting and studies. On an authored meteor it returns to the applied version. A restart or a change to the simulation seed, mass cutoff or sky model can clear retained work. Review the warning before continuing.
 
 ## Troubleshooting
 

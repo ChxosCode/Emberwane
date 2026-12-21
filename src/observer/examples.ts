@@ -266,6 +266,7 @@ export interface ObservationControls {
 export type ObservationBookmark = ShowerConfiguration &
   ObservationPosition &
   ObservationControls & {
+    authored?: import('./authoredSky').AuthoredSky
     allSky: boolean
     featured: FeaturedMeteor | null
     recent: LastSighting | null

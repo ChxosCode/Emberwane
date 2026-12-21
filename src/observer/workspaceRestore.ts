@@ -4,6 +4,8 @@ import {
   type WorkingSnapshot,
 } from '../persistence/workspace'
 import type { MeteorRef } from '../persistence/workspaceReader'
+import { resolveMeteorSet } from '../scenarios/meteors'
+import type { AuthoredSky } from './authoredSky'
 import { resolveScenario } from '../scenarios'
 import { createEntryLookup, type Entry } from '../simulation/arrivals'
 import { createFlight } from '../simulation/flights/model'
@@ -100,15 +102,17 @@ async function lastSighting(
   entry: Entry,
   config: Configuration,
   signal: AbortSignal,
+  authored: AuthoredSky,
 ): Promise<LastSighting> {
   const hit = snapshot.observation.navigation?.sighting
   const { sky } = snapshot.scenario
   const flight =
-    sky.model === 'empirical'
+    authored.find(entry.id)?.solution ??
+    (sky.model === 'empirical'
       ? createFlight(entry, config.shower)
       : (
           await prepareScenarioCoverage(config, hit?.instant ?? entry.utcMs, sky.minimumMg, signal)
-        ).motions.find((motion) => motion.entry.id === entry.id)
+        ).motions.find((motion) => motion.entry.id === entry.id))
   if (!flight || (hit && (hit.instant < flight.onsetMs || hit.instant > flight.endMs)))
     throw new Error('The saved sighting is outside the meteor’s flight.')
   return {
@@ -143,9 +147,14 @@ async function prepareWorkspace(
   const { navigation: nav } = observation
   const { sky, presentation, opening } = scenario
   const { shower } = destination.resolved
-  const key = showerKey(shower)
+  const collection = resolveMeteorSet(scenario.meteors ?? [], sky.epochUtcMs)
+  if (!collection.ok) throw Error('Invalid authored sky.')
+  const events = collection.value
+  const key = (ref: MeteorRef) => showerKey(events.find(ref.id)?.shower ?? shower)
   const lookup = createEntryLookup(sky.seed, shower)
   function resolve(ref: MeteorRef) {
+    const authored = events.find(ref.id)
+    if (authored) return authored.incident
     const entry = lookup(ref)
     if (!entry || entry.massMg < sky.minimumMg) throw new Error('A saved meteor is unavailable.')
     return entry
@@ -161,14 +170,18 @@ async function prepareWorkspace(
     if (!featured) throw new Error('Could not reconstruct the featured meteor.')
   }
   const selected = nav?.selected ? resolve(nav.selected) : null
-  const other = previous && experiment(previous, resolve(previous.flight.entry), key)
+  const other =
+    previous && experiment(previous, resolve(previous.flight.entry), key(previous.flight.entry))
   const { signal } = request
   const [solutions] = await Promise.all([
     investigation && prepareFlight(scenario, investigation, signal),
     surface?.preload?.(snapshot.kind),
   ])
   signal.throwIfAborted()
-  const current = investigation && solutions && experiment(investigation, solutions.entry, key)
+  const current =
+    investigation &&
+    solutions &&
+    experiment(investigation, solutions.entry, key(investigation.flight.entry))
   let recent: LastSighting | null = null
   let study: PreparedStudy = null
   await prepareOpening(
@@ -176,14 +189,15 @@ async function prepareWorkspace(
     {
       ...request,
       ...(investigation && { inspectionLandscape: investigation.flight.landscapeId }),
-      async coverageTime(config) {
+      async coverageTime(config, authored) {
         if (
           (snapshot.kind === 'train' || snapshot.kind === 'recovery') &&
           solutions?.active?.model === 'thermal' &&
           solutions.failures.thermal
         )
           throw new Error('The saved study requires the requested Thermal flight.')
-        if (nav?.recent) recent = await lastSighting(snapshot, resolve(nav.recent), config, signal)
+        if (nav?.recent)
+          recent = await lastSighting(snapshot, resolve(nav.recent), config, signal, authored)
         study = await prepareStudy(snapshot, solutions?.active ?? null, config.terrain, ids, signal)
         if (study?.kind === 'recovery') return null
         if (study) return study.utcMs

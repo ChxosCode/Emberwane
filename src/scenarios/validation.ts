@@ -2,6 +2,9 @@ import { landscapes, type LandscapeId } from '../landscapes/registry'
 import { maxFov, minFov } from '../observer/view'
 import { structureLabels } from '../simulation/fragmentation/settings'
 import { materialProfiles } from '../simulation/materials'
+import { readMeteor } from './meteors/validation'
+import type { AuthoredMeteor } from './meteors/types'
+import type { Reader } from './fields'
 import { isScenarioStart } from './time'
 import {
   keys,
@@ -19,6 +22,7 @@ import {
 } from './fields'
 import {
   scenarioFormatVersion,
+  authoredScenarioVersion,
   type Scenario,
   type ScenarioCompatibility,
   type ScenarioOpening,
@@ -100,8 +104,30 @@ const compatibility = record<ScenarioCompatibility>({
   emission: nullable(revision),
 })
 const fields = { sky, presentation, opening }
-export const readValues = record<ScenarioValues>(fields)
-export const readScenario = record<Scenario>({
+export const meteorLimit = 32
+const meteors: Reader<readonly AuthoredMeteor[]> = (input, path, issues) => {
+  if (
+    !Array.isArray(input) ||
+    input.length === 0 ||
+    input.length > meteorLimit ||
+    Object.getPrototypeOf(input) !== Array.prototype ||
+    Reflect.ownKeys(input).length !== input.length + 1
+  )
+    return problem(issues, path, 'Expected between 1 and ' + meteorLimit + ' authored meteors.')
+  const result: AuthoredMeteor[] = []
+  for (let index = 0; index < input.length; index++) {
+    const field = Object.getOwnPropertyDescriptor(input, index)
+    if (!field?.enumerable || !('value' in field))
+      return problem(issues, path, 'Expected plain event definitions.')
+    const m = readMeteor(field.value, path + '[' + index + ']', issues)
+    if (!m) return
+    result.push(m)
+  }
+  return Object.freeze(result)
+}
+const plainValues = record<Omit<ScenarioValues, 'meteors'>>(fields)
+const authoredValues = record({ ...fields, meteors })
+const plainScenario = record<Omit<Scenario, 'meteors'>>({
   formatVersion: (v, p, issues) =>
     v === scenarioFormatVersion
       ? v
@@ -114,3 +140,21 @@ export const readScenario = record<Scenario>({
   ...fields,
   compatibility,
 })
+
+const authoredScenario = record({
+  ...fields,
+  meteors,
+  compatibility,
+  formatVersion: choice(authoredScenarioVersion),
+})
+function hasCollection(value: unknown) {
+  return value !== null && typeof value === 'object' && Object.hasOwn(value, 'meteors')
+}
+export const readValues: Reader<ScenarioValues> = (value, path, issues) =>
+  (hasCollection(value) ? authoredValues : plainValues)(value, path, issues)
+export const readScenario: Reader<Scenario> = (value, path, issues) =>
+  (hasCollection(value) &&
+    Object.getOwnPropertyDescriptor(value as object, 'formatVersion')?.value ===
+      authoredScenarioVersion
+    ? authoredScenario
+    : plainScenario)(value, path, issues)

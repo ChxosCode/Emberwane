@@ -429,6 +429,7 @@ export function createSolutionQueue(
     breakup?: FragmentSettings,
     restore?: SolutionRestore,
     prepared?: PreparedFlight,
+    applied?: FlightSolution,
   ) {
     assertEntryShower(shower.value, selected)
     const reason = modelReason(shower.value, skyModel, selected.populationId)
@@ -484,6 +485,13 @@ export function createSolutionQueue(
         return
       }
       if (trial.value) request('experiment', 'restore')
+    }
+    if (applied && !restore && applied.experiment) {
+      trial.value = applied.experiment
+      trialBreakup.value = applied.system?.settings ?? null
+      lastSuccessful.value = { experiment: trial.value, breakup: trialBreakup.value }
+      current.value = 'experiment'
+      install(applied)
     }
     if (current.value === 'classical') request('classical')
     request('thermal')

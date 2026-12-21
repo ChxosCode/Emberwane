@@ -2,6 +2,7 @@ import { token } from './identity'
 import type { Scenario } from '../scenarios'
 import {
   checkpointVersion,
+  authoredCheckpointVersion,
   checkRevision,
   failure,
   scenarioName,
@@ -127,7 +128,7 @@ export function workspaceStore(db: IDBDatabase, insert: Insert) {
     const value: Checkpoint = Object.freeze({
       owner,
       workspaceId,
-      version: checkpointVersion,
+      version: snapshot.scenario.meteors ? authoredCheckpointVersion : checkpointVersion,
       revision: token(),
       modifiedAt: Date.now(),
       snapshot,

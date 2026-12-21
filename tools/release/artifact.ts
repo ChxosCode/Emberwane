@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { deepStrictEqual } from 'node:assert'
 import { mediaType } from './media.ts'
@@ -131,7 +131,7 @@ const modules = [
   // Shared solver inputs, observation optics and study calculations.
   'science',
 ]
-const required = new Set([
+const sharedFiles = new Set([
   'index.html',
   ...Object.keys(paths),
   ...styles.map((x) => x + '.css'),
@@ -196,6 +196,12 @@ export function checkDistribution(
 ) {
   validateBase(base)
   unchanged(root, reference)
+  // The historical 9B.4 writer predates the lazy authoring dialog.
+  const required = new Set(sharedFiles)
+  if (existsSync(join(sourceRoot, 'src/components/MeteorDialog.vue'))) {
+    required.add('MeteorDialog.js')
+    required.add('MeteorDialog.css')
+  }
   const names = new Map<string, string>()
   const sources = new Map<string, string>()
   const checkLinks = new Set<string>()

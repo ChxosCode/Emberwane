@@ -1,6 +1,7 @@
 import { effectScope, shallowRef, watch } from 'vue'
 import type { Investigation } from '../persistence/workspace'
 import type { Scenario } from '../scenarios'
+import { resolveMeteor } from '../scenarios/meteors'
 import { createEntryLookup } from '../simulation/arrivals'
 import { structuralSettings } from '../simulation/fragmentation/settings'
 import { modelReason, resolveDefaults, showerRegistry } from '../simulation/showers'
@@ -34,20 +35,23 @@ async function settle({ ui }: Queue, signal: AbortSignal) {
 /** Rebuild a validated investigation with the same worker protocol as an edit.
  * The active inspector and its queue are untouched until the caller commits. */
 export async function prepareFlight(
-  { sky }: Scenario,
+  { sky, meteors }: Scenario,
   { flight }: Investigation,
   signal: AbortSignal,
 ): Promise<PreparedFlight> {
   signal.throwIfAborted()
-  const shower = showerRegistry.get(sky.shower.id, sky.shower.version)
-  const entry = createEntryLookup(sky.seed, shower)(flight.entry)
-  if (!entry || entry.massMg < sky.minimumMg)
+  const def = meteors?.find((m) => m.id === flight.entry.id)
+  const resolved = def && resolveMeteor(def, sky.epochUtcMs)
+  if (resolved && !resolved.ok) throw Error('Invalid authored meteor.')
+  const shower = resolved?.value.shower ?? showerRegistry.get(sky.shower.id, sky.shower.version)
+  const entry = resolved?.value.incident ?? createEntryLookup(sky.seed, shower)(flight.entry)
+  if (!entry || (!def && entry.massMg < sky.minimumMg))
     throw new Error('The meteor is missing from this sky.')
   const { profile, structure } = resolveDefaults(
     shower,
     entry.populationId,
-    sky.profile,
-    sky.structure,
+    def?.profile ?? sky.profile,
+    def ? 'intact' : sky.structure,
   )
   const breakup = modelReason(shower, 'thermal', entry.populationId)
     ? undefined
@@ -60,7 +64,7 @@ export async function prepareFlight(
   // even for workers that never reply.
   signal.addEventListener('abort', queue.dispose, { once: true })
   try {
-    ui.load(entry, sky.model, profile, breakup, flight)
+    ui.load(entry, def ? 'thermal' : sky.model, profile, breakup, flight)
     await settle(queue, signal)
     const failures = queue.failures.value
 

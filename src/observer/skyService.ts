@@ -55,9 +55,12 @@ export function createSkyService() {
         site: { ...next.site },
         shower: prepareShower(next.shower ?? geminidShower),
       }
+    const changedClaims =
+      JSON.stringify(config?.excluded ?? []) !== JSON.stringify(next?.excluded ?? [])
     const a = config?.site,
       b = next?.site
     if (
+      changedClaims ||
       config?.model !== next?.model ||
       showerKey(config?.shower ?? geminidShower) !== showerKey(next?.shower ?? geminidShower) ||
       config?.profile !== next?.profile ||
@@ -87,6 +90,7 @@ export function createSkyService() {
       return
     }
     config = next
+    if (changedClaims) terrainRevision.value++
   }
 
   // Dispatch can fail before the caller has installed its cancel function.

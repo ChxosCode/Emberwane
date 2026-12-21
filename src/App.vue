@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { meteorActionsKey } from './observer/meteorActions'
+import MeteorHost from './components/MeteorHost.vue'
 import CelestialOverlay from './components/CelestialOverlay.vue'
 import CameraPanel from './components/CameraPanel.vue'
 import { cameraTurnStep } from './observer/cameraControls'
@@ -162,6 +164,7 @@ const observer = useObserver(canvas, startInDemo, props.start, {
       !keepSelectionVisible && !!state?.entriesExpanded && (!compact.value || !skyExpanded.value)
   },
 })
+provide(meteorActionsKey, observer.authoring)
 const {
   nav,
   relationship,
@@ -1557,6 +1560,7 @@ onBeforeUnmount(() => {
       :show-waiting="!inspection.trainMode || playing"
       @retry="restartSky"
     />
+    <MeteorHost v-if="ready" :inspection="inspection" />
     <CameraPanel
       ref="cameraPanel"
       :view="view"

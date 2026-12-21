@@ -84,7 +84,11 @@ function resetTrial() {
   resetExperiment(!!drafts.value.size, () => {
     clearDrafts()
     props.inspection.resetTrial()
-    notify('Experiment reset to the original meteor')
+    notify(
+      props.inspection.applied
+        ? 'Experiment reset to the applied meteor'
+        : 'Experiment reset to the original meteor',
+    )
   })
 }
 function level(key: keyof Experiment, lo: number, hi: number) {
@@ -118,7 +122,11 @@ function sliding(e: Event, field: (typeof controls)[number]) {
       <p class="experiment-status" role="status">{{ feedback }}</p>
     </template>
     <template v-else>
-      <p>Thermal trial · The original sky stays unchanged. {{ retentionHint }}</p>
+      <p v-if="inspection.applied">
+        Authored {{ inspection.shower.singular }} · Reset returns to the applied version. New edits
+        stay private until you update the meteor.
+      </p>
+      <p v-else>Thermal trial · Changes are private until applied. {{ retentionHint }}</p>
       <button
         v-if="inspection.material"
         type="button"

@@ -34,13 +34,19 @@ export type LightSample = (
   physicalEnu?: Vec3,
 ) => void
 
-export type SkyFlight = Flight | MotionSolution
+export type SkyFlight = Flight | MotionSolution | FlightSolution
 
 export interface FlightExposure {
   readonly observer: FlightObserver
   readonly flights: readonly SkyFlight[]
   readonly selected?: FlightSolution | null
   readonly emission?: EmissionModel | undefined
+  readonly eventEmission?: ((id: string) => EmissionSource | null | undefined) | undefined
+  readonly eventOptics?:
+    | ((
+        id: string,
+      ) => Pick<AppearanceSettings, 'optics' | 'glare' | 'corePx' | 'envelope'> | null | undefined)
+    | undefined
   readonly emissionFor?: (populationId: string) => EmissionModel | undefined
   /** Undefined inherits the sky. Explicit null uses Classic for the selected ID. */
   readonly selectedEmission?: EmissionSource | null | undefined
@@ -60,6 +66,7 @@ export function integrateFrame(
     utcMs,
     emission,
     emissionFor,
+    eventEmission,
     selectedEmission = selected && emissionFor
       ? emissionFor(selected.entry.populationId)
       : emission,
@@ -90,18 +97,24 @@ export function integrateFrame(
     if (flight.entry.id === selected?.entry.id) {
       if (pending) drawSelected(pending)
       pending = null
-    } else
+    } else {
+      const color = eventEmission?.(flight.entry.id)
       integrateFlight(
         flight,
         observer,
         utcMs,
         emit,
         extinction,
-        emissionFor ? emissionFor(flight.entry.populationId) : emission,
+        color !== undefined
+          ? color
+          : emissionFor
+            ? emissionFor(flight.entry.populationId)
+            : emission,
         background,
         undefined,
         blocked,
       )
+    }
   }
   if (pending) drawSelected(pending)
 }

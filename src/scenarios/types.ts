@@ -11,7 +11,11 @@ import type {
 import type { Conditions } from '../simulation/visibility/environment'
 import type { ScenarioTime } from './time'
 
+import type { AuthoredMeteor } from './meteors/types'
+
+// V1 remains the portable format. V2 is local until authored file exchange.
 export const scenarioFormatVersion = 1
+export const authoredScenarioVersion = 2
 
 /** Inputs for the committed observation. Never store a registry object or an editor draft. */
 export interface ScenarioSky {
@@ -50,6 +54,7 @@ export interface ScenarioOpening {
 }
 
 export interface ScenarioValues {
+  readonly meteors?: readonly AuthoredMeteor[]
   readonly sky: ScenarioSky
   readonly presentation: ScenarioPresentation
   readonly opening: ScenarioOpening
@@ -68,7 +73,7 @@ export interface ScenarioCompatibility {
 }
 
 export interface Scenario extends ScenarioValues {
-  readonly formatVersion: typeof scenarioFormatVersion
+  readonly formatVersion: typeof scenarioFormatVersion | typeof authoredScenarioVersion
   readonly compatibility: ScenarioCompatibility
 }
 

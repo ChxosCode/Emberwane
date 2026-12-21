@@ -89,6 +89,10 @@ function review(title: string, scenario: unknown): Review {
   if (message) return failure(message)
   const result = resolveScenario(scenario)
   if (!result.ok) return failure(explain(result.issues[0]!))
+  if (result.scenario.meteors)
+    return failure(
+      'Authored meteors are local to this browser. File export is unavailable for this sky.',
+    )
   return { ok: true, value: reviewSavedSky(title, result.scenario) }
 }
 

@@ -1,5 +1,6 @@
 type Hold =
   | 'scenario'
+  | 'authoring'
   | 'graphics'
   | 'hidden'
   | 'numerical'

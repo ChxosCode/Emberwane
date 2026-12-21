@@ -1,3 +1,6 @@
+import { composeFlights, emptyAuthored, type AuthoredSky, type AppliedMeteor } from './authoredSky'
+import { useMeteorActions } from './meteorActions'
+import type { FlightSolution } from '../simulation/solutions'
 import { defaultLandscape } from '../landscapes/registry'
 import { provideLandscape } from './useLandscape'
 import { createTerrainLoader } from './horizon'
@@ -58,6 +61,7 @@ import { flightObserver } from '../simulation/flights/observer'
 import { assessSolution, environmentAtPeak } from '../simulation/visibility/sightings'
 import {
   fitTrajectory,
+  watchFraming,
   longestTrack,
   flightDirection,
   solutionPath,
@@ -180,7 +184,8 @@ export function useObserver(
     featuredEntry.value ? createFlight(featuredEntry.value, shower.value) : null,
   )
   const points = shallowRef<(SkyPoint & { entry: Entry })[]>([])
-  const inspection = useFlightInspection(resetExperiment, shower)
+  const authored = shallowRef<AuthoredSky>(emptyAuthored)
+  const inspection = useFlightInspection(resetExperiment, shower, authored)
   const drafts = provideWorkspaceDrafts(() => inspection.inspecting)
   // The whole-flight estimate belongs to the observation. Keep it across
   // inspector remounts without depending on the study cursor or camera.
@@ -201,7 +206,13 @@ export function useObserver(
   const pinned = shallowRef<FeaturedMeteor | null>(null)
   const featured = computed(() => {
     const target = pinned.value
-    if (!target || inspection.inspecting || !inspection.flightsEnabled) return null
+    if (
+      !target ||
+      inspection.inspecting ||
+      !inspection.flightsEnabled ||
+      authored.value.excluded.includes(target.entry.id)
+    )
+      return null
     const guide = examples[target.id]
     if (
       inspection.skyModel !== guide.model ||
@@ -428,7 +439,8 @@ export function useObserver(
     inspection.beginAppearance()
     inspection.clearTrain()
     inspection.trainZoom = false
-    inspection.resetOriginalModels()
+    if (inspection.applied) inspection.loadApplied(inspection.applied)
+    else inspection.resetOriginalModels()
     history.forgetCurrent()
     drafts.clear('investigation')
     seekFlight(time)
@@ -514,6 +526,7 @@ export function useObserver(
       camera.finish()
       galaxy.interrupt(graphicsLost)
       if (graphicsLost) {
+        authoring.close()
         graphicsInterrupted()
         deferred.interrupt()
         scenery.interrupt()
@@ -585,7 +598,7 @@ export function useObserver(
   // Opening a view control must not consume an in-progress camera return.
   let continueTurn: (() => void) | undefined
   function holdControls(
-    reason: 'settings' | 'explore' | 'camera' | 'graphZoom' | 'library',
+    reason: 'authoring' | 'settings' | 'explore' | 'camera' | 'graphZoom' | 'library',
     active: boolean,
   ) {
     if (active) {
@@ -670,6 +683,7 @@ export function useObserver(
         ? {
             site: skyTime.observation.site,
             ...configuration.value,
+            excluded: authored.value.excluded,
             terrain: terrain.value,
           }
         : null,
@@ -688,6 +702,7 @@ export function useObserver(
             seed.value,
             !numerical.value,
             shower.value,
+            authored.value.excluded,
           )
         : null
     flightView =
@@ -792,7 +807,7 @@ export function useObserver(
 
     if (skyTime && flightView) {
       const utcMs = skyTime.utc(time)
-      const light =
+      const generated =
         numerical.value || fastTrain.value || inspection.recoveryMode || !inspection.flightsEnabled
           ? {
               flights: motions ?? [],
@@ -801,6 +816,19 @@ export function useObserver(
               enhanced: inspection.enhanced,
             }
           : flightView.sample(utcMs, minimumMg.value, inspection.enhanced)
+      const light = {
+        ...generated,
+        flights: composeFlights(
+          authored.value,
+          generated.flights,
+          utcMs,
+          !inspection.flightsEnabled ||
+            inspection.recoveryMode ||
+            fastTrain.value ||
+            navigating.value ||
+            (playing.value && rate.value > 1),
+        ),
+      }
       const project = renderer.project
       const selected = inspection.active
       if (inspection.inspecting) {
@@ -908,6 +936,8 @@ export function useObserver(
           selected,
           emission: inspection.skyEmission,
           emissionFor: inspection.skyEmissionFor,
+          eventEmission: (id) => authored.value.find(id)?.emission,
+          eventOptics: (id) => authored.value.find(id)?.definition.appearance,
           selectedEmission: inspection.selectedEmission,
           appearance: inspection.inspecting ? inspection.appearance : inspection.skyAppearance,
           blocked: obstruction.value,
@@ -1066,15 +1096,20 @@ export function useObserver(
   ) {
     if (activation.value !== 'idle') return
     const identity = showerKey(shower.value)
+    const authoredEvent = authored.value.find(entry.id)
     const visit = () => {
       if (
         identity !== showerKey(shower.value) ||
-        entry.showerId !== shower.value.id ||
-        entry.showerVersion !== shower.value.version ||
+        authored.value.excluded.includes(entry.id) ||
+        authored.value.find(entry.id) !== authoredEvent ||
+        (!authoredEvent &&
+          (entry.draws ||
+            entry.showerId !== shower.value.id ||
+            entry.showerVersion !== shower.value.version)) ||
         (saved && !history.compatible(saved))
       )
         return
-      visitEntry(entry, asFlight, targetMs, saved, sourceLandscape)
+      visitEntry(authoredEvent?.incident ?? entry, asFlight, targetMs, saved, sourceLandscape)
     }
     // Restore swaps the two records. Neither edit is lost.
     if (saved || !inspection.inspecting) visit()
@@ -1275,14 +1310,17 @@ export function useObserver(
     nav.pick(currentRenderer, x, y, touch)
   }
 
-  function exitFlight(destination: InspectionExit) {
+  function exitFlight(destination: InspectionExit, after?: () => void) {
     beforeLeavingEntry(() => {
       const original = parked
       if (!original) return
       // The return landscape may finish loading before we retain this edit.
       const studyLandscape = scenery.id
       const commit = () => {
-        if (parked === original) finishExit(destination, original, studyLandscape)
+        if (parked === original) {
+          finishExit(destination, original, studyLandscape)
+          after?.()
+        }
       }
       if (destination === 'return') scenery.navigate(original.landscapeId, commit)
       else {
@@ -1330,6 +1368,181 @@ export function useObserver(
     clock.setTransport(playing.value, rate.value, now)
     refreshLayers()
   }
+
+  function eventVisibility(flight: FlightSolution) {
+    const location = site.value
+    if (!flight.light.peak || !location)
+      return { reason: 'This meteor produces no visible light.', warning: '', mag: null }
+    const observer = flightObserver(location)
+    const env = environmentAtPeak(
+      flight,
+      location,
+      parked?.conditions ?? conditions.value,
+      shower.value,
+    )
+    const assessment = assessSolution(flight, observer, env, obstruction.value)
+    if (!Number.isFinite(assessment.receivedMag)) {
+      const clear = assessSolution(flight, observer, env)
+      return {
+        reason: Number.isFinite(clear.receivedMag)
+          ? 'The landscape hides this meteor.'
+          : 'Below the horizon from this site.',
+        warning: '',
+        mag: null,
+      }
+    }
+    return {
+      reason: '',
+      warning: assessment.probability < 0.1 ? 'Very faint under these conditions.' : '',
+      mag: assessment.receivedMag,
+    }
+  }
+
+  function watchAuthored(event: AppliedMeteor) {
+    const play = () => {
+      if (!skyTime || authored.value.find(event.entry.id) !== event) return
+      camera.cancel()
+      nav.restore()
+      inspection.dismiss()
+      hits = []
+      lastViewed.value = null
+      inspection.flightsEnabled = true
+      const observer = flightObserver(skyTime.observation.site)
+      const { solution } = event
+      const aspect = (canvas.value?.clientWidth ?? 1) / Math.max(1, canvas.value?.clientHeight ?? 1)
+      const environment = environmentAtPeak(
+        solution,
+        skyTime.observation.site,
+        conditions.value,
+        event.shower,
+      )
+      const { receivedMs } = assessSolution(solution, observer, environment, obstruction.value)
+      const { fit, start } = watchFraming(solution, observer, aspect, view.fov, blocked, receivedMs)
+      if (fit) Object.assign(view, fit)
+      rate.value = 1
+      seek(start, true)
+    }
+    if (inspection.inspecting) exitFlight('return', play)
+    else play()
+  }
+
+  function sourcePresent(event: AppliedMeteor) {
+    const { original, definition } = event
+    return (
+      original.showerId === shower.value.id &&
+      original.showerVersion === shower.value.version &&
+      definition.source.seed === seed.value &&
+      original.massMg >= minimumMg.value
+    )
+  }
+
+  function commitMeteors(next: AuthoredSky, id: string, undo: boolean) {
+    if (!skyTime) throw Error('No active observation.')
+    const prior = authored.value.find(id)
+    const event = next.find(id)
+    const was = inspection.selected
+    const changing =
+      inspection.inspecting && was && (was.id === id || (!prior && event?.original.id === was.id))
+    const at = inspection.utcMs
+    const editor = flightEditor()
+    const component = inspection.componentId
+    const tracking = inspection.tracking
+    const old = authored.value
+    const affected = (key?: string) =>
+      !!key && (key === id || next.excluded.includes(key) || old.excluded.includes(key))
+    userNavigation()
+    playing.value = false
+    if (affected(history.last.value?.entry.id)) history.last.value = null
+    if (affected(lastViewed.value?.flight.entry.id)) lastViewed.value = null
+    if (parked) {
+      if (affected(parked.selected?.id)) parked.selected = null
+      if (affected(parked.recent?.flight.entry.id)) parked.recent = null
+      if (parked.navigation) {
+        const n = parked.navigation
+        parked.navigation = {
+          ...n,
+          selected: affected(n.selected?.id) ? null : n.selected,
+          recent: affected(n.recent?.id) ? null : n.recent,
+          ...(affected(n.recent?.id) && { sighting: undefined }),
+          featured: affected(n.featured?.id) ? null : n.featured,
+        }
+      }
+    }
+    if (!inspection.inspecting && affected(was?.id)) inspection.selected = null
+    hits = []
+    buffer.reset()
+    authored.value = next
+    if (changing && event) {
+      const time = event.entry.utcMs + (at - was.utcMs)
+      if (undo) {
+        drafts.clear('investigation')
+        inspection.editorRevision++
+        inspection.resetEmission()
+        inspection.beginAppearance()
+      }
+      inspection.loadApplied(event, undefined, undefined, !undo)
+      const branch = component.replace(was.id + '/', event.entry.id + '/')
+      if (event.solution.system?.branches.some((b) => b.id === branch))
+        inspection.componentId = branch
+      inspection.tracking = tracking
+      if (recoverySession) recoverySession = { ...recoverySession, entryId: event.entry.id }
+      if (inspection.parkedTrain)
+        inspection.parkedTrain = { ...inspection.parkedTrain, entryId: event.entry.id }
+      history.begin()
+      heldDirectionAt = time
+      seekFlight(time)
+      const shift = event.entry.utcMs - was.utcMs
+      const range = editor.graphRange
+      void nextTick(() => {
+        if (inspection.selected?.id === event.entry.id)
+          surface?.restoreEditor?.({
+            ...editor,
+            graphRange: range ? [range[0] + shift, range[1] + shift] : null,
+          })
+      })
+    } else if (changing && prior && parked) {
+      // Leave no dangling study or sighting pointing at a deleted event.
+      recoverySession = null
+      inspection.clearTrain()
+      studyText = []
+      drafts.clear('investigation')
+      inspection.editorRevision++
+      const source = prior.original
+      const available = prior.definition.role === 'replacement' && sourcePresent(prior)
+      history.begin()
+      if (available) {
+        inspection.beginAppearance()
+        inspection.select(source, true)
+        inspection.panel = 'experiment'
+        history.begin()
+        seekFlight(at)
+      } else {
+        const saved = parked
+        finishExit('return', saved, scenery.id)
+        playing.value = false
+      }
+    }
+    refreshLayers()
+    if (inspection.inspecting && inspection.selected) restoreNeighbors(inspection.selected)
+  }
+
+  const authoring = useMeteorActions({
+    sky: authored,
+    ui: inspection,
+    capture: () => captureScenario(),
+    hasDrafts: () =>
+      drafts('investigation').some((d) => d.editor === 'experiment' || d.editor === 'breakup'),
+    hold: (active) => {
+      if (active) userNavigation()
+      holdControls('authoring', active)
+    },
+    watch: watchAuthored,
+    visible: eventVisibility,
+    sourcePresent,
+    flights: () => parked?.flights ?? inspection.flightsEnabled,
+    inspect: (event) => inspectEntry(event.incident, true, event.solution.peakMs),
+    commit: commitMeteors,
+  })
 
   function jumpPeak(model: Model = inspection.current) {
     if (model === 'thermal' && inspection.thermalUnapplied) return
@@ -1535,7 +1748,7 @@ export function useObserver(
     inspection.paths = inspection.showComponents = inspection.loop = inspection.follow = false
     if (
       recoverySession?.entryId === inspection.thermal.entry.id &&
-      recoverySession.showerKey === showerKey(shower.value)
+      recoverySession.showerKey === showerKey(inspection.shower)
     ) {
       rate.value = recoverySession.rate
       seekFlight(recovery.restore(recoverySession))
@@ -1720,6 +1933,7 @@ export function useObserver(
         grassMotion: scenery.grassMotionIntent,
       },
       (chosenOpening === undefined ? scenarioOpening.value : chosenOpening) ?? undefined,
+      authored.value.definitions,
     )
   }
 
@@ -1730,6 +1944,7 @@ export function useObserver(
       ...(skyTime?.bookmark() ?? { observation: null, elapsedSeconds: clock.presentedSeconds }),
       ...configuration.value,
       allSky: allSky.value,
+      authored: authored.value,
       featured: pinned.value,
       recent: lastViewed.value,
       spectral: inspection.skySpectral,
@@ -1769,6 +1984,8 @@ export function useObserver(
     buffer.reset()
     installing = true
     try {
+      authoring.reset()
+      authored.value = saved.authored ?? emptyAuthored
       scenarioOpening.value = saved.scenario?.opening ?? null
       const display = saved.scenario?.display
       stars.setTwinklingSuggestion(display?.twinkling)
@@ -2190,6 +2407,7 @@ export function useObserver(
         installObservation({
           ...settings,
           ...skyStart(settings.observation),
+          authored: previous.authored ?? emptyAuthored,
           rate: 1,
           playing: previous.playing,
           view: previous.view,
@@ -2671,6 +2889,8 @@ export function useObserver(
     exampleError,
     visitOrigin,
     featured,
+    authored,
+    authoring,
     watchAgain,
     inspectFeatured,
     launchExample,

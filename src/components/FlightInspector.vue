@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MeteorActions from './MeteorActions.vue'
 import { useLandscape } from '../observer/useLandscape'
 import { toggleLandscapeView } from '../observer/landscape'
 import { exampleEntry } from '../observer/examples'
@@ -573,12 +574,15 @@ const rise = computed(() =>
       >
         <div class="shower">
           <span role="status" v-if="restorationFeedback">{{ restorationFeedback }}</span>
-          <span v-else class="stream-name">{{ ui.shower.name }}</span>
+          <span v-else class="stream-name">{{ ui.applied ? 'Authored' : ui.shower.name }}</span>
           <i /> <span data-testid="phase">{{ phase }}</span>
         </div>
         <h2 :aria-description="sourceLabel">
           {{ modelLabels[ui.current] }}
-          <small v-if="ui.current === 'experiment' && ui.active">Modified trial</small>
+          <small v-if="ui.applied && ui.current === 'experiment'">{{
+            ui.appliedMatch ? 'Applied meteor' : 'Private preview'
+          }}</small>
+          <small v-else-if="ui.current === 'experiment' && ui.active">Modified trial</small>
           <small v-else-if="ui.current !== ui.skyModel">Sky · {{ modelLabels[ui.skyModel] }}</small>
           <small v-else-if="ui.thermalPreview && ui.current === 'thermal'">Previous result</small>
         </h2>
@@ -1163,9 +1167,12 @@ const rise = computed(() =>
             embedded
           />
           <p class="model-guide">
-            The sky uses {{ modelLabels[ui.skyModel] }}. Switching models here keeps the cursor time
-            and leaves the observation unchanged. Each emission peak marks maximum emitted power in
-            seconds after entry.
+            The shower uses {{ modelLabels[ui.skyModel] }}.
+            <template v-if="ui.applied"
+              >This authored meteor uses its applied Thermal trial.</template
+            >
+            Switching models here keeps the cursor time and leaves the observation unchanged. Each
+            emission peak marks maximum emitted power in seconds after entry.
           </p>
           <p class="model-guide">
             Compare overlays available model curves and peak markers. Element and lighting graphs
@@ -1176,6 +1183,13 @@ const rise = computed(() =>
           </p>
         </template>
       </FlightDetails>
+      <MeteorActions
+        v-if="
+          showingExperiment || (ui.trial && (ui.panel === 'emission' || ui.panel === 'appearance'))
+        "
+        :ui="ui"
+        :draft="!!(experimentPanel?.hasDraft || breakupPanel?.hasDraft)"
+      />
       <div v-if="ui.panel === 'info'" ref="modelFeedback" class="model-calculation"></div>
     </div>
   </div>

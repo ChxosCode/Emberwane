@@ -65,7 +65,15 @@ Open the shower panel to explore a minute. **Local entries** counts particles cr
 
 This site can store your observation location, unfinished fields and study settings in this browser. Clearing site data or leaving private browsing can remove them. **Delete** removes both a named scenario and its autosave.
 
+## Watch an authored meteor
+
+In Flight, edit a physical experiment and choose **Apply to sky** to replace the original or add another meteor. Apply changes the current sky. Save separately in Explore. A private autosave can contain a newer working version.
+
+Use **Explore → Authored meteors** to watch or inspect an event. Watch starts at 1×. Faster playback can skip authored meteors. A meteor outside your view, behind terrain or without visible light stays on the list. Changing the shower seed leaves these creations intact. Timelines and search results currently cover the remaining generated meteors only.
+
 ## Share a saved sky
+
+Skies with authored meteors are local to this browser. Export is unavailable for those saved versions.
 
 1. In **Explore → My scenarios**, open the saved sky’s **More actions** menu and choose **Export saved sky**. Unsaved changes, private studies and drafts stay out of the file.
 2. Check the title, opening and **Included location**. Anyone with the file can read the exact latitude, longitude and elevation. Edit the public title without renaming your local sky. If you prefer another location, cancel and save a separate observation at that site first.
@@ -79,7 +87,7 @@ Keep your tab open. **Saved sky** is the version you deliberately saved. **Autos
 
 - For a temporary failure, use **Retry autosave** or **Retry storage** once access returns. If storage is full, free space without clearing Emberwane’s site data. If another tab blocks the library, protect its work before closing it.
 - If another tab saved a different version, choose **Review work** or **Explore → Resolve conflict**. Save a separate copy to keep both. If the sky was deleted elsewhere, keep your edits in a new copy when storage is available.
-- In **Explore → My scenarios**, an unavailable autosave appears beside its saved sky or under **Unnamed sky**. Choose **Review work → Keep work** to leave it intact. Another version of Emberwane may be able to open it. A compatible saved sky can still be opened or exported. Files exclude private work.
+- In **Explore → My scenarios**, an unavailable autosave appears beside its saved sky or under **Unnamed sky**. Choose **Review work → Keep work** to leave it intact. Another version of Emberwane may be able to open it. A compatible saved sky can still be opened. Export is available for skies without authored meteors. Files exclude private work.
 - Only if you no longer want the unavailable work, select **Discard unavailable autosave** and confirm **Discard autosave**. This permanently removes that one autosave. If another tab changes it, review again. Your open sky stays intact. A new edit starts a new autosave. Save a separate copy to keep current work immediately.
 
 If a calculation or landscape fails to load, retry opening it. A temporary interruption does not mean your autosave is damaged.

@@ -1,5 +1,6 @@
 import { maxFov, minInspectionFov, type View } from '../observer/view'
 import { resolveScenario, type Scenario } from '../scenarios'
+import { resolveMeteorSet } from '../scenarios/meteors'
 import { resolveOpeningTime } from '../scenarios/time'
 import { createEntryLookup, type Entry } from '../simulation/arrivals'
 import { showerRegistry } from '../simulation/showers'
@@ -164,8 +165,24 @@ export function meteor(
   // arrivals for every entry in every checkpoint. Actions always verify the
   // actual crossing before handing out work or changing a row.
   let lookup: ReturnType<typeof createEntryLookup> | undefined
+  const set = scenario.meteors && resolveMeteorSet(scenario.meteors, sky.epochUtcMs)
+  if (set && !set.ok) return invalid('workspace.scenario.meteors')
+  const events = set?.value
   return (value, path) => {
     const entry = ref(value, path)
+    if (entry.id.startsWith('authored:')) {
+      const incident = events?.find(entry.id)?.incident
+      if (
+        !incident ||
+        entry.utcMs !== incident.utcMs ||
+        entry.showerId !== incident.showerId ||
+        entry.showerVersion !== incident.showerVersion ||
+        entry.populationId !== incident.populationId
+      )
+        invalid(path, 'The authored meteor is missing or has changed.')
+      return entry
+    }
+    if (events?.replacementFor(entry.id)) invalid(path, 'This generated meteor has been replaced.')
     if (
       entry.showerId !== shower.id ||
       entry.showerVersion !== shower.version ||

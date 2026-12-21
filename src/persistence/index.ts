@@ -116,11 +116,12 @@ function library(db: IDBDatabase) {
             continue
           }
           const {
-            scenario: { sky, opening },
+            scenario: { sky, opening, meteors },
             ...metadata
           } = record.value
           items.push({
             ...metadata,
+            ...(meteors && { authoredCount: meteors.length }),
             showerId: sky.shower.id,
             landscapeId: sky.landscapeId,
             openingUtcMs: resolveTime(sky.epochUtcMs, opening.time),

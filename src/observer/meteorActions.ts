@@ -1,0 +1,223 @@
+import { computed, onBeforeUnmount, shallowReactive, type InjectionKey, type ShallowRef } from 'vue'
+import type { AuthoredId, AuthoredMeteor } from '../scenarios/meteors'
+import type { FlightSolution } from '../simulation/solutions'
+import { captureMeteor, newMeteorId } from './authoredMeteor'
+import { prepareAuthored, type AppliedMeteor, type AuthoredSky } from './authoredSky'
+import type { FlightInspection } from './useFlightInspection'
+import type { ObservationCapture } from './scenarioCapture'
+import { sameSettings } from './workProtection'
+
+export interface Visibility {
+  reason: string
+  warning: string
+  mag: number | null
+}
+type Commands = {
+  sky: ShallowRef<AuthoredSky>
+  ui: FlightInspection
+  capture: () => ObservationCapture
+  hasDrafts: () => boolean
+  hold: (active: boolean) => void
+  commit: (sky: AuthoredSky, id: string, undo: boolean) => void
+  inspect: (event: AppliedMeteor) => void
+  watch: (event: AppliedMeteor) => void
+  visible: (flight: FlightSolution) => Visibility
+  flights: () => boolean
+  sourcePresent: (event: AppliedMeteor) => boolean
+}
+type Change = { definitions: readonly AuthoredMeteor[]; id: AuthoredId }
+type Page = 'list' | 'review' | 'remove' | 'undo' | 'applied'
+export type MeteorActions = ReturnType<typeof useMeteorActions>
+export const meteorActionsKey: InjectionKey<MeteorActions> = Symbol('authored meteor actions')
+
+export function useMeteorActions({
+  sky,
+  ui,
+  capture,
+  hasDrafts,
+  hold,
+  commit,
+  inspect,
+  watch,
+  visible,
+  flights,
+  sourcePresent,
+}: Commands) {
+  let pending: AbortController | undefined
+  const state = shallowReactive({
+    page: null as Page | null,
+    target: null as AppliedMeteor | null,
+    id: null as AuthoredId | null,
+    role: 'replacement' as AuthoredMeteor['role'],
+    delay: 5 as 0 | 5 | 10,
+    look: 'sky' as 'sky' | 'A' | 'B' | 'keep',
+    undo: null as Change | null,
+    notice: '',
+    error: '',
+    busy: false,
+  })
+  function show(page: Page) {
+    if (!state.page) hold(true)
+    state.page = page
+    state.error = ''
+  }
+  function close() {
+    pending?.abort()
+    pending = undefined
+    state.busy = false
+    state.error = ''
+    state.target = null
+    state.id = null
+    if (state.page) hold(false)
+    state.page = null
+  }
+  function reset() {
+    close()
+    state.undo = null
+    state.notice = ''
+  }
+  onBeforeUnmount(close)
+  function review() {
+    state.target = ui.applied ?? null
+    state.id = state.target?.definition.id ?? newMeteorId()
+    state.role = state.target?.definition.role ?? 'replacement'
+    state.delay = 5
+    state.look = state.target?.definition.appearance ? 'keep' : 'sky'
+    show('review')
+  }
+  function project(id: AuthoredId) {
+    const current = capture()
+    if (!current.ok) throw Error(current.message ?? 'The observation is not ready.')
+    const result = captureMeteor(ui, current.scenario.sky, {
+      id,
+      role: state.role,
+      delaySeconds: state.delay,
+      ...(state.look !== 'keep' && { appearance: state.look }),
+      hasDrafts: hasDrafts(),
+    })
+    if (!result.ok) throw Error(result.issues[0]!.message)
+    return result.value
+  }
+  const preview = computed(() => {
+    if (state.page !== 'review' || !state.id) return null
+    try {
+      const value = project(state.id)
+      return {
+        value,
+        issue: '',
+        unchanged: sameSettings(value.definition, state.target?.definition),
+      }
+    } catch (e) {
+      return { value: null, issue: (e as Error).message, unchanged: false }
+    }
+  })
+  function remove(event: AppliedMeteor) {
+    state.target = event
+    state.id = event.definition.id
+    show('remove')
+  }
+  function undo() {
+    if (!state.undo) return
+    state.id = state.undo.id
+    show('undo')
+  }
+  async function confirm() {
+    const page = state.page
+    const id = state.id
+    if (!id || page === 'list' || page === 'applied' || !page || pending) return
+    const operation = new AbortController()
+    pending = operation
+    state.busy = true
+    state.error = ''
+    const previous = sky.value
+    try {
+      const current = capture()
+      if (!current.ok) throw Error(current.message)
+      const epoch = current.scenario.sky.epochUtcMs
+      let definitions = previous.definitions.filter((m) => m.id !== id)
+      let next: AuthoredMeteor | undefined
+      if (page === 'undo') {
+        if (!state.undo) throw Error('This change can no longer be undone.')
+        definitions = [...state.undo.definitions]
+      } else {
+        if ((previous.find(id) ?? null) !== state.target)
+          throw Error('The meteor changed. Review it again.')
+        if (page === 'review') {
+          next = project(id).definition
+          if (sameSettings(next, state.target?.definition)) throw Error('No changes to apply.')
+          definitions.push(next)
+        }
+      }
+      const prepared = await prepareAuthored(definitions, epoch, operation.signal, previous)
+      operation.signal.throwIfAborted()
+      const live = capture()
+      if (
+        !live.ok ||
+        previous !== sky.value ||
+        !sameSettings(live.scenario.sky, current.scenario.sky) ||
+        (next && !sameSettings(project(id).definition, next))
+      )
+        throw Error('The sky or experiment changed during preparation. Review it again.')
+      commit(prepared, id, page === 'undo')
+      state.undo = page === 'undo' ? null : { definitions: previous.definitions, id }
+      state.notice =
+        page === 'undo'
+          ? 'Meteor change undone'
+          : page === 'remove'
+            ? state.target?.definition.role === 'replacement'
+              ? 'Replacement removed'
+              : 'Meteor removed'
+            : state.target
+              ? 'Meteor updated in sky'
+              : 'Meteor applied to sky'
+      close()
+    } catch (e) {
+      if (operation.signal.aborted) return
+      state.error = e instanceof Error ? e.message : 'Could not prepare the meteor.'
+    } finally {
+      if (pending === operation) {
+        state.busy = false
+        pending = undefined
+      }
+    }
+  }
+  function play(event: AppliedMeteor) {
+    if (sky.value.find(event.entry.id) !== event || visible(event.solution).reason) return
+    close()
+    watch(event)
+  }
+  return {
+    state,
+    preview,
+    visible,
+    flights,
+    sourcePresent,
+    review,
+    remove,
+    undo,
+    confirm,
+    play,
+    reset,
+    close,
+    list: () => show('list'),
+    viewApplied(event: AppliedMeteor) {
+      state.target = event
+      show('applied')
+    },
+    events: computed(() => sky.value.events),
+    appliedVisibility: computed(() => (ui.applied ? visible(ui.applied.solution) : null)),
+    inspect(event: AppliedMeteor) {
+      if (sky.value.find(event.entry.id) !== event) return
+      close()
+      inspect(event)
+    },
+    canApply: computed(
+      () =>
+        ui.trialStatus === 'ready' &&
+        ui.current === 'experiment' &&
+        !ui.activeBlocked &&
+        !hasDrafts(),
+    ),
+    hasDrafts,
+  }
+}

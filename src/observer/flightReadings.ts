@@ -6,11 +6,18 @@ import { thermalLabel } from './useSolutions'
 type Context = Pick<
   FlightInspection,
   'current' | 'skyModel' | 'active' | 'selectedBranch' | 'thermalPreview' | 'appliedThermal'
->
+> &
+  Partial<Pick<FlightInspection, 'applied' | 'appliedMatch'>>
 
 /** Always identify the solution supplying the numbers, even when another is requested. */
 export function flightSource(ui: Context) {
   if (!ui.active) return 'No current solution'
+  if (ui.applied)
+    return ui.current === 'experiment'
+      ? ui.appliedMatch
+        ? 'Applied meteor · Thermal trial'
+        : 'Private preview · Thermal trial'
+      : modelLabels[ui.current] + ' · Comparison'
   if (ui.current === 'experiment') return 'Modified flight · Thermal trial'
   if (ui.current === 'thermal') {
     if (ui.thermalPreview) return ui.thermalPreview

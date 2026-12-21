@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { createSkyTasks } from './skyTasks'
+import { referenceMeteor } from '../scenarios/meteors/fixture'
+import { assert, describe, expect, it } from 'vitest'
 import { createSightings } from '../simulation/visibility/sightings'
 import { defaultConditions } from '../simulation/visibility/environment'
 import { geodeticToEcef } from '../astronomy/earth'
 import { magnitude, subtract } from '../astronomy/vector'
 import { neighbor, neighborStart, summarize } from './skyReport'
-import { terrainBlocks } from './terrain'
+import { clearHorizon, terrainBlocks } from './terrain'
 
 const start = Date.UTC(2026, 11, 14, 8)
 const site = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
@@ -71,4 +73,31 @@ it('samples the foreground alpha in local azimuth and elevation independently of
     expect(terrainBlocks(mask, { altitudeDeg: 1, azimuthDeg: azimuthDeg + 60 })).toBe(false)
     expect(terrainBlocks(mask, { altitudeDeg: -1, azimuthDeg: azimuthDeg + 60 })).toBe(true)
   }
+})
+
+it('removes a replaced reference from the generated report before choosing winners', () => {
+  const { values, epoch, site } = referenceMeteor()
+  const config = {
+    seed: values.source.seed,
+    profile: 'reference',
+    model: 'empirical',
+    structure: 'intact',
+    site,
+    terrain: clearHorizon,
+  } as const
+  function report(excluded: string[]) {
+    const run = createSkyTasks({ ...config, excluded })
+    const data = run({
+      kind: 'report',
+      request: { ...config, startMs: epoch, minimumMg: 0.2, conditions: defaultConditions },
+    }).next()
+    assert(data.done && data.value.kind === 'report')
+    return data.value.report
+  }
+  const before = report([])
+  const after = report([values.source.id])
+  const found = before.candidates.find((e) => e.flight.entry.id === values.source.id)!
+  expect(after.candidates).toEqual(before.candidates.filter((e) => e !== found))
+  expect(after.expected).toBeCloseTo(before.expected - found.referenceProbability, 10)
+  expect(after.brightest?.flight.entry.id).not.toBe(values.source.id)
 })

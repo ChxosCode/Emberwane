@@ -397,6 +397,9 @@ watch(
                   {{ showerName(item.sky.showerId) }} · {{ landscapes[item.sky.landscapeId].name }}
                 </p>
                 <p>Opening · {{ stamp(item.sky.openingUtcMs) }}</p>
+                <p v-if="item.sky.authoredCount">
+                  Authored meteors · {{ item.sky.authoredCount }} · Local only
+                </p>
               </template>
               <template v-else-if="item.work">
                 <p>
@@ -410,7 +413,7 @@ watch(
                   ><TriangleAlert :size="15" aria-hidden="true" /> Autosave unavailable</strong
                 >
                 <p>{{ item.problem.message }}</p>
-                <p v-if="item.sky">You can still open or export the saved sky.</p>
+                <p v-if="item.sky">You can still open the saved sky.</p>
               </div>
               <div v-else-if="item.work" class="autosave">
                 <span>
@@ -475,7 +478,10 @@ watch(
               <template v-if="item.sky">
                 <button @click="choose(item, 'rename')">Rename</button>
                 <button @click="choose(item, 'duplicate')">Duplicate</button>
-                <button @click="choose(item, 'exportFile')">Export saved sky</button>
+                <span v-if="item.sky.authoredCount" class="local-only"
+                  >Export unavailable for authored skies</span
+                >
+                <button v-else @click="choose(item, 'exportFile')">Export saved sky</button>
               </template>
               <button
                 v-if="item.work"
@@ -849,6 +855,12 @@ watch(
 </template>
 
 <style scoped>
+.local-only {
+  font-size: var(--size-note);
+  align-self: center;
+  color: var(--secondary);
+  padding: var(--space-2);
+}
 .library-view {
   --inset: var(--space-5);
   display: flex;

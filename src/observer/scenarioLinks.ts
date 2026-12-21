@@ -25,11 +25,12 @@ export function skyLink(baseline: Scenario | null, custom = false, temporary = f
 export type SkyLink = ReturnType<typeof skyLink>
 
 export function changedSky(link: SkyLink, sky: Scenario) {
-  if (!link.record && (link.temporary || link.custom)) return link.custom
+  if (!link.record && (link.temporary || link.custom)) return link.custom || !!sky.meteors
   const baseline = link.record?.scenario ?? link.baseline
   return (
     !!baseline &&
-    (!sameSettings(sky.sky, baseline.sky) ||
+    (!sameSettings(sky.meteors, baseline.meteors) ||
+      !sameSettings(sky.sky, baseline.sky) ||
       !sameSettings(sky.presentation, baseline.presentation) ||
       (link.diverged && !sameSettings(sky.opening, baseline.opening)))
   )

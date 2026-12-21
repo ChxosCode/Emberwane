@@ -150,14 +150,19 @@ function timedSplit() {
 }
 function resetBreakup() {
   clearDrafts()
-  ui.resetBreakup()
-  notify('Original breakup restored')
+  if (ui.applied) ui.editBreakup(ui.applied.definition.breakup)
+  else ui.resetBreakup()
+  notify(ui.applied ? 'Applied breakup restored' : 'Original breakup restored')
 }
 function resetTrial() {
   resetExperiment(!!drafts.value.size, () => {
     clearDrafts()
     ui.resetTrial()
-    notify('Experiment reset to the original meteor')
+    notify(
+      ui.applied
+        ? 'Experiment reset to the applied meteor'
+        : 'Experiment reset to the original meteor',
+    )
   })
 }
 function showTrial() {

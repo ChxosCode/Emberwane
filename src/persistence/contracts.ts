@@ -20,6 +20,7 @@ export interface LocalScenario {
 }
 
 export const checkpointVersion = 2
+export const authoredCheckpointVersion = 3
 
 /** A session identifies one workspace incarnation. The last accepted revision
  * belongs to that session, never to the scenario or to the latest list read. */
@@ -31,7 +32,7 @@ export interface WorkspaceSession {
 
 export interface Checkpoint extends WorkspaceSession {
   /** The source format on disk. The snapshot is always decoded for the current app. */
-  readonly version: 1 | typeof checkpointVersion
+  readonly version: 1 | typeof checkpointVersion | typeof authoredCheckpointVersion
   readonly modifiedAt: number
   readonly snapshot: WorkingSnapshot
 }
@@ -80,6 +81,7 @@ export interface UnavailableReview {
 }
 
 export interface LibrarySummary extends Omit<LocalScenario, 'scenario'> {
+  readonly authoredCount?: number
   readonly showerId: string
   readonly landscapeId: Scenario['sky']['landscapeId']
   readonly openingUtcMs: number
@@ -212,7 +214,7 @@ function decodeCheckpoint(
       : undefined
   if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)
     return failure('invalid', 'Invalid checkpoint version.')
-  if (version !== 1 && version !== checkpointVersion)
+  if (version !== 1 && version !== checkpointVersion && version !== authoredCheckpointVersion)
     return failure('incompatible', 'This checkpoint version is unsupported.')
   const common = ['owner', 'version', 'revision', 'modifiedAt', 'snapshot'] as const
   if (
@@ -234,6 +236,8 @@ function decodeCheckpoint(
         ? 'This autosave requires another version of Emberwane.'
         : 'This autosave could not be read.',
     )
+  if ((version === authoredCheckpointVersion) !== !!snapshot.value.scenario.meteors)
+    return failure('incompatible', 'This checkpoint requires a different scenario version.')
   return success(
     Object.freeze({
       owner,

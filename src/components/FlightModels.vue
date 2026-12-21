@@ -31,6 +31,7 @@ const {
 const emit = defineEmits<{ peak: [model: Model] }>()
 
 function matchesSky(model: Model) {
+  if (ui.applied) return false
   return (
     model === ui.skyModel &&
     !(model === 'thermal' && (ui.appliedThermal?.shell || ui.appliedThermal?.camo))
@@ -51,6 +52,9 @@ function describe(card: Card, peak = false) {
   const time = peak && peakTime(card)
   return [
     card.confidence,
+    ui.applied &&
+      card.model === 'experiment' &&
+      (ui.appliedMatch ? 'Applied meteor' : 'Private preview'),
     matchesSky(card.model) && 'Sky model',
     card.solution?.photometry.id === 'camo' && 'CAMO',
     card.scope,
@@ -105,7 +109,10 @@ function describe(card: Card, peak = false) {
           <span class="name"
             >{{ modelLabels[card.model]
             }}<small v-if="card.solution?.photometry.id === 'camo'">CAMO</small
-            ><small v-else-if="matchesSky(card.model)" class="sky-label" title="Observation model"
+            ><small v-else-if="ui.applied && card.model === 'experiment'" class="sky-label">{{
+              ui.appliedMatch ? 'Applied' : 'Preview'
+            }}</small>
+            <small v-else-if="matchesSky(card.model)" class="sky-label" title="Observation model"
               >Sky</small
             ></span
           >

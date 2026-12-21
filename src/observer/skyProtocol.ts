@@ -8,6 +8,7 @@ import type { SkyModel, SkyRequest, SkyReport } from './skyReport'
 import type { Terrain } from './terrain'
 
 export type Configuration = {
+  excluded?: readonly string[]
   shower?: ShowerDefinition
   site: ObserverSite
   seed: number

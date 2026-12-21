@@ -118,7 +118,9 @@ export function useExperimentHistory(ui: FlightInspection) {
   }
   function compatible(saved: SavedExperiment) {
     const { entry, model } = saved
-    const shower = ui.shower
+    const authored = ui.authored.find(entry.id)
+    if ((entry.draws && !authored) || ui.authored.excluded.includes(entry.id)) return false
+    const shower = authored?.shower ?? ui.observationShower
     if (
       saved.showerKey !== showerKey(shower) ||
       entry.showerId !== shower.id ||

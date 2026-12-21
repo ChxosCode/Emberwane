@@ -1,4 +1,4 @@
-import { DEG, enuToHorizontal, type Horizontal } from '../astronomy/frames'
+import { DEG, enuToHorizontal, horizontalToEnu, type Horizontal } from '../astronomy/frames'
 import { add, dot, magnitude, subtract, type Vec3 } from '../astronomy/vector'
 import { LIGHT_HISTORY_MS } from '../simulation/flights/exposure'
 import type { SkyFlight } from '../simulation/flights/exposure'
@@ -70,6 +70,41 @@ export function fitTrajectory(
       if (r > 0) ends.push(scale(end, 1 / r))
     }
   }
+  return fitDirections(ends, aspect, wideFov)
+}
+
+// Watch uses the luminous arc, not the invisible portion from the top of
+// the atmosphere. Probe the strongest received instant even if terrain leaves
+// only a brief gap. Keep the parked observation's zoom whenever it fits.
+export function watchFraming(
+  solution: FlightSolution,
+  observer: FlightObserver,
+  aspect: number,
+  fov: number,
+  blocked: (dir: Horizontal) => boolean,
+  receivedMs: number,
+) {
+  const spans = solution.light.intervals
+  const start = spans.length ? solution.entry.utcMs + spans[0]!.startS * 1000 : solution.onsetMs
+  const end = spans.length ? solution.entry.utcMs + spans.at(-1)!.endS * 1000 : solution.endMs
+  const rays: Vec3[] = []
+  function probe(time: number) {
+    const dir = flightDirection(solution, observer, time, blocked)
+    if (dir) rays.push(horizontalToEnu(dir))
+  }
+  probe(receivedMs)
+  probe(solution.peakMs)
+  for (let i = 0; i <= 48; i++) probe(start + ((end - start) * i) / 48)
+  const fit = fitDirections(rays, aspect, fov)
+  if (fit && fit.fov === maxFov && rays.length) {
+    const peak = enuToHorizontal(rays[0]!)
+    fit.azimuth = peak.azimuthDeg
+    fit.altitude = Math.max(0, peak.altitudeDeg)
+  }
+  return { fit, start: Math.min(start, receivedMs) - 3000 }
+}
+
+function fitDirections(ends: Vec3[], aspect: number, minimum: number) {
   if (!ends.length) return null
   let separation = 1,
     midpoint = ends[0]!
@@ -88,7 +123,7 @@ export function fitTrajectory(
   return {
     azimuth: azimuthDeg,
     altitude: Math.max(0, altitudeDeg),
-    fov: Math.min(maxFov, Math.max(wideFov, fov)),
+    fov: Math.min(maxFov, Math.max(minimum, fov)),
   }
 }
 

@@ -118,7 +118,10 @@ export function validateSkyResponse(
         (r.showerKey ?? showerKey(geminidShower)) === showerKey(shower),
     )
     requireValid(response.report.source === reportSource(r, revision))
-    checkReport(r, response.report, verify)
+    checkReport(r, response.report, (entry, cut) => {
+      requireValid(!config.excluded?.includes(entry.id))
+      verify(entry, cut)
+    })
     return
   }
   requireValid(job.kind === 'exposure' && response.kind === 'exposure')

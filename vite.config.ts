@@ -58,7 +58,7 @@ export default defineConfig({
             // reader. Keep these rules out of the ordinary observing code.
             {
               name: 'workspace',
-              test: /\/src\/persistence\/(?!flightVersions)[^/]+\.ts$/,
+              test: /\/src\/persistence\/(?!flightVersions|identity)[^/]+\.ts$/,
               includeDependenciesRecursively: false,
             },
             // Group the shared observer and UI code after reserving Three's

@@ -87,13 +87,14 @@ function edited<T extends object>(value: T, original: T) {
 // of an unselected default Thermal solve does not turn it into required work.
 export function flightCompatibility(scenario: Scenario, state: FlightInputs, needsThermal = false) {
   const { sky } = scenario
-  const shower = showerRegistry.get(sky.shower.id, sky.shower.version)
+  const authored = scenario.meteors?.find((m) => m.id === state.entry.id)
+  const shower = showerRegistry.get(state.entry.showerId, state.entry.showerVersion)
   const population = state.entry.populationId
   const { profile, structure, composition, emission } = resolveDefaults(
     shower,
     population,
-    sky.profile,
-    sky.structure,
+    authored?.profile ?? sky.profile,
+    authored ? 'intact' : sky.structure,
   )
   const uses = (model: ShowerModel) =>
     state.model === model || (state.compare && !modelReason(shower, model, population))

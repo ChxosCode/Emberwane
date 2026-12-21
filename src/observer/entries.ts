@@ -50,6 +50,7 @@ export function createEntryView(
   seed: number,
   empirical = true,
   shower: ShowerDefinition = geminidShower,
+  excluded: readonly string[] = [],
 ) {
   const model = createArrivals(seed, shower)
   const rank = empirical && !modelReason(shower, 'empirical')
@@ -67,6 +68,7 @@ export function createEntryView(
     const lower = Math.max(startMs, earliestUtcMs)
     if (startMs !== cachedStart) {
       entries = model.between(startMs - MARKER_MS, startMs + MINUTE_MS, region)
+      if (excluded.length) entries = entries.filter((e) => !excluded.includes(e.id))
     }
     if (startMs !== cachedStart || cachedMinimumMg !== minimumMg || cachedEarliest !== lower) {
       timeline = entries.filter((entry) => entry.utcMs >= lower && entry.massMg >= minimumMg)

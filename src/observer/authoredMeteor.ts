@@ -23,7 +23,8 @@ export interface AuthoringRequest {
   /** Assigned once by the caller, independently of the simulation seed. */
   readonly id: AuthoredId
   readonly role?: MeteorValues['role']
-  readonly appearance?: AppearanceSlot
+  readonly appearance?: AppearanceSlot | 'sky'
+  readonly delaySeconds?: 0 | 5 | 10
   /** Editor text has a separate owner from the last applied inputs. */
   readonly hasDrafts: boolean
 }
@@ -41,13 +42,13 @@ export function captureMeteor(
 ): MeteorResult {
   if (request.hasDrafts !== false)
     return blocked('Finish editing or restore the applied values first.')
-  const { selected, active, trial, trialBreakup } = ui
+  const { selected, active, trial, trialBreakup, applied } = ui
   if (
     !ui.inspecting ||
     ui.trainMode ||
     ui.recoveryMode ||
     !selected ||
-    selected.draws ||
+    !!selected.draws !== !!applied ||
     ui.experimentReason ||
     ui.trialStatus !== 'ready' ||
     !trial ||
@@ -69,9 +70,10 @@ export function captureMeteor(
 
   const { id, utcMs, showerId, showerVersion, populationId } = selected
   if (
-    sky.shower.id !== showerId ||
-    sky.shower.version !== showerVersion ||
-    selected.massMg < sky.minimumMg
+    !applied &&
+    (sky.shower.id !== showerId ||
+      sky.shower.version !== showerVersion ||
+      selected.massMg < sky.minimumMg)
   )
     return blocked('The original entry is absent from this observation.')
 
@@ -79,10 +81,20 @@ export function captureMeteor(
     request.appearance === 'A' ? ui.appearanceA : request.appearance === 'B' ? ui.appearanceB : null
   const result = createMeteor(
     {
-      id: request.id,
-      role: request.role ?? 'replacement',
-      source: { id, utcMs, showerId, showerVersion, populationId, seed: sky.seed },
-      time: { kind: 'absolute', utcMs },
+      id: applied?.definition.id ?? request.id,
+      role: applied?.definition.role ?? request.role ?? 'replacement',
+      source: applied?.definition.source ?? {
+        id,
+        utcMs,
+        showerId,
+        showerVersion,
+        populationId,
+        seed: sky.seed,
+      },
+      time: applied?.definition.time ?? {
+        kind: 'absolute',
+        utcMs: utcMs + (request.role === 'addition' ? (request.delaySeconds ?? 5) * 1000 : 0),
+      },
       profile: ui.resolvedProfile,
       experiment: trial,
       breakup: trialBreakup,
@@ -98,24 +110,30 @@ export function captureMeteor(
               composition: ui.compositionSettings,
             }
           : { kind: 'lines', settings: ui.emissionSettings },
-      appearance: look && {
-        optics: look.optics,
-        corePx: look.corePx,
-        envelope: look.envelope,
-        glare: look.glare,
-      },
+      appearance:
+        applied && request.appearance === undefined
+          ? applied.definition.appearance
+          : look && {
+              optics: look.optics,
+              corePx: look.corePx,
+              envelope: look.envelope,
+              glare: look.glare,
+            },
     },
     sky.epochUtcMs,
   )
   if (!result.ok) return result
   const { original, shower } = result.value
-  const profile = resolveDefaults(shower, populationId, sky.profile, sky.structure).profile
+  const profile =
+    applied?.definition.profile ??
+    resolveDefaults(shower, populationId, sky.profile, sky.structure).profile
+  const expected = applied?.incident ?? original
   if (
     profile !== ui.resolvedProfile ||
-    !ui.matchesSource(original, profile) ||
+    !ui.matchesSource(expected, profile) ||
     showerKey(shower) !== showerKey(ui.shower) ||
-    !sameSettings(original, selected) ||
-    !sameSettings(experimentEntry(original, trial), active.entry)
+    !sameSettings(expected, selected) ||
+    !sameSettings(experimentEntry(expected, trial), active.entry)
   )
     return blocked('The selected flight no longer matches this observation.')
   return result

@@ -84,8 +84,8 @@ export async function prepareStudy(
   }
 
   const state = snapshot.investigation.recovery
-  const { site, shower: key } = snapshot.scenario.sky
-  const shower = showerRegistry.get(key.id, key.version)
+  const { site } = snapshot.scenario.sky
+  const shower = showerRegistry.get(flight.entry.showerId, flight.entry.showerVersion)
   const observer = flightObserver(site)
   const environment = environmentAtPeak(thermal, site, flight.conditions, shower)
   const { illumination } = flight.appearanceSlot === 'A' ? flight.appearanceA : flight.appearanceB
