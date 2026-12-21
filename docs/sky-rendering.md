@@ -2,6 +2,8 @@
 
 The [optical model](optics.md) supplies atmospheric transmission and directional sky brightness. The renderer uses those values to show contrast on an ordinary display. Human sightings belong to the reference observer. A low probability or a missed sighting never deletes a rendered meteor. Changes to the reference observer's sensitivity, limiting magnitude, seed or direction leave pixels unchanged.
 
+[9G directional aurora light](aurora-controls.md#rendering-and-landscape-response) adds a separate 180 × 61 RG16F texture only when configured. Each channel carries a fixed UTC sample. Shaders interpolate linear luminance to update contrast. The clear background below remains cached independently.
+
 ## From observing conditions to the GPU
 
 [Illumination](../src/renderer/illumination.ts) samples the optical model at 90 azimuths and 31 elevations when the directional background changes. A half-float texture stores sky magnitude per square arcsecond and the fractions of the total radiance due to moonlight, sunlight and artificial light. The physical model adds these terms in linear units before converting the total to magnitudes. The shader interpolates the resulting display inputs across the sky, wrapping at true north. The CPU inspector samples the model directly at the requested angle.

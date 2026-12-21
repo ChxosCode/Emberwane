@@ -2,6 +2,8 @@
 
 A meteor can be luminous in the sky, hard to notice against the background, or entirely outside someone's field of attention. [Sightings](../src/simulation/visibility/sightings.ts) keeps these cases separate. The browser always renders received light independently of the virtual observer's choices. Rotating the camera, zooming, rewinding or switching display gain leaves the statistics unchanged.
 
+The [aurora field](aurora-controls.md#broad-directional-light) adds a time-dependent directional term to the background along a meteor's path. In automatic mode this can move the best contrast instant, change a detection or change the expected count. A manual limit bypasses this adjustment. The received peak and observer draw stay fixed. See the [matched Geminid example](aurora-controls.md#reproduce-the-geminid-comparison).
+
 ## Reading the timeline
 
 The observer timeline uses the [empirical](flight-region.md) or [numerical](numerical-region.md) whole-horizon query. Both use the same observer seed and field. Examples on this page use Empirical. See the [population comparison](population.md) for all three models. Each event belongs to the minute containing its **emission peak**, even if it entered the atmosphere earlier or is easier to see a moment later. The mass filter applies only to generated meteors. The [150 km entry sample](arrivals.md) remains a separate way to explore the physical shower.

@@ -6,6 +6,8 @@
 
 Emberwane opens over Alaska with two green curtains crossing above the prairie oak. The landscape illustrates the foreground. The observing coordinates determine the sky. Playback starts at 1× or waits for Play if reduced motion is requested.
 
+For the live editor, environmental lighting and saved skies in the regular application, see [9G · Aurora controls](aurora-controls.md). The instructions below refer to the dedicated study.
+
 ## Try the display
 
 | Action                            | Behavior                                                                                                                                                                            |
@@ -52,13 +54,13 @@ The calculation uses a tangent approximation over the height interval and an art
 
 **Light.** The [emission shader](../src/renderer/shaders/aurora.frag.glsl) uses [oxygen and nitrogen as color references](https://www.spaceweather.gov/content/aurora-tutorial). The lower green region sits near 100 km, violet follows faster pulses at its edge, and red emission has a softer upper profile centered near 260 km. These are artistic approximations in relative units. The colors and altitude profiles do not reconstruct spectra or measured luminance.
 
-The [directional sampler](../src/simulation/aurora/sampling.ts) intersects the same finite triangles from either side, adds overlapping sheets and returns relative green, violet and red contributions in any above-horizon direction. It omits GPU filaments, display glow, atmospheric contrast and local terrain. A point query scans the strips. Evaluate a more efficient projection before applying it to a dense grid in 9G. Neither the numerical observation nor the thermal or perception models use these weights in 9F.
+The [directional sampler](../src/simulation/aurora/sampling.ts) intersects the same finite triangles from either side, adds overlapping sheets and returns relative green, violet and red contributions in any above-horizon direction. It omits GPU filaments, display glow, atmospheric contrast and local terrain. A point query scans the strips. The [9G field](aurora-controls.md#broad-directional-light) projects those triangles onto a directional grid. Neither the numerical observation nor the thermal or perception models use these weights in 9F.
 
 **Native rendering.** Both the prepared opening and the ordinary observer pass the optional display to [setSceneTime](../src/renderer/renderer.ts). Vue owns only the current selection. The WebGL context owns the mesh, noise texture, filtered target and composite. The factory travels with the optional layer so an ordinary startup can omit the simulation and shaders. Off releases the native resources. The review build separately retains the two historical techniques for quick comparison.
 
 The renderer reuses the cached backdrop and existing flash pass. It adds the projected sheets in linear display space, then draws direct meteor light and the terrain in their usual order. The light target fits within 1600 × 1200 at Standard or 900 × 720 at Low. The projection matrix controls the angular glow, including offset inspection views. A half-float target is preferred, with a less precise byte fallback. Quality never changes the simulated paths. A taper softens folds seen edge-on. Narrow tips can still appear in tightly folded or magnified views.
 
-**9G boundary.** Ordinary skies start with no aurora. The permanent editor, portable configuration, automatic detection, stellar threshold changes and terrain illumination are still planned. Existing fireball illumination remains independent. Changing the aurora currently changes the image and its own relative emission only.
+**9G integration.** The [regular application](aurora-controls.md) now has permanent controls, portable configurations, automatic detection, stellar threshold changes and terrain illumination. The separate study retains its baseline comparison.
 
 ## Reproduce verification
 
