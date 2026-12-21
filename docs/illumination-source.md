@@ -1,6 +1,6 @@
 # Meteor light before scattering
 
-The [source sampler](../src/simulation/illumination/source.ts) reads one selected Thermal flight or thermal experiment at fractional UTC milliseconds. It supplies the emitters for [atmospheric scattering](illumination-physics.md) and an independent estimate of direct illuminance at the observer. Neither quantity depends on where the camera is pointing.
+The [source sampler](../src/simulation/illumination/source.ts) reads one whole Thermal flight or thermal experiment at fractional UTC milliseconds. Observation samples each applied event independently at the same UTC. Flight and Recovery sample only the selected solution. It supplies the emitters for [atmospheric scattering](illumination-physics.md) and an independent estimate of direct illuminance at the observer. Neither quantity depends on where the camera is pointing.
 
 ## What a source represents
 

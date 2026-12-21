@@ -17,7 +17,7 @@
 | In progress | Work has started and there is an active record in the project tracker.                  |
 | Deferred    | Work was explicitly set aside. Resume from its existing record.                         |
 
-[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.5](milestone-9.md#9a5-verification) verified in-memory capture and replay. [9B](milestone-9.md#9b-scenario-library-and-persistence) is complete. The [local library](scenario-storage.md#saving-and-opening-a-sky) supports private autosaves and portable skies. [9C](milestone-9.md#9c-authored-meteors-and-experiment-application) is complete. Multi-event illumination is planned for 9D. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
+[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.5](milestone-9.md#9a5-verification) verified in-memory capture and replay. [9B](milestone-9.md#9b-scenario-library-and-persistence) is complete. The [local library](scenario-storage.md#saving-and-opening-a-sky) supports private autosaves and portable skies. [9C](milestone-9.md#9c-authored-meteors-and-experiment-application) is complete. [9D](milestone-9.md#9d-verification) adds multi-event illumination. Aurora visual research is next. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
 
 The [roadmap](roadmap.md#three-ways-to-enjoy-one-sky) sets the product direction. For each major feature, identify what someone can observe, discover and create in its first release. Keep established behavior in the technical guides and future extensions here.
 
@@ -90,7 +90,7 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 [9C.6](authored-meteors.md#determinism-and-verification-in-9c6) verifies ten reference skies, direct light, independent observer draws, repeated configuration changes, cross-engine replay and compatibility with 9C.4.
 
-**Remaining in M9.** Combine atmospheric and landscape light from overlapping events in [9D](milestone-9.md#9d-multi-event-playback-and-illumination).
+[9D](milestone-9.md#9d-multi-event-playback-and-illumination) combines atmospheric and landscape light from overlapping applied meteors. See [meteor and fireball illumination](#315-meteor-and-fireball-illumination).
 
 | Area              | What exists                                                                                                                                                                                                                                                                              | Deferred or proposed extension                                                                                                                                                                                                                                                         |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -108,9 +108,9 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 ### 3.15 Meteor and fireball illumination
 
-**Partial today.** [Illumination](illumination.md) already lights the sky and [terrain](landscape.md) for one selected Thermal flight or trial. Off by default, the study can use spectral tint, range, atmospheric scattering and the changing emission of fragments. A breakup can change the light curve without an extra flash added by hand. The **40× Enhanced** display gain leaves the physical estimates alone.
+**Implemented in Flight.** [Illumination](illumination.md) lights the sky and [terrain](landscape.md) for one selected Thermal flight or trial. Off by default, the study can use spectral tint, range, atmospheric scattering and the changing emission of fragments. A breakup can change the light curve without an extra flash added by hand. The **40× Enhanced** display gain leaves the physical estimates alone.
 
-**Planned for M9.** In ordinary playback, carry the trajectory, composition, appearance, fragmentation and flares of each authored meteor into the sky. Bright events should illuminate the sky and landscape, including outside the camera view. Reuse the [source calculation](illumination-source.md). Test two overlapping flashes with the same settings before and after a seek.
+**Implemented in 9D.** The [Environmental flashes](authored-meteors.md#environmental-flashes-in-9d) setting uses the [source calculation](illumination-source.md) for each applied meteor. Bright events illuminate both landscapes and the sky even outside the camera view. The [reference cases](milestone-9.md#9d-verification) cover overlapping flashes before and after seeking, occlusion, fast navigation, private inspection and graphics recovery.
 
 **Later proposals.** Consider extending illumination to the entire generated population and, with future clouds, scattering from moving layers. Count each source once. Treat transient effects on sighting reports as a separate modeling question.
 

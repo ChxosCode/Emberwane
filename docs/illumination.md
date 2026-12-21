@@ -1,6 +1,8 @@
 # Atmospheric illumination
 
-A fireball can change the sky even if you are looking in the other direction. **Illumination** lets you examine that effect for one Thermal flight or one temporary thermal experiment. The default is **Off**. The [Landscape and Surface views](landscape.md) add optional terrain lighting and reference measurements. This guide uses the Sky view. The seeded meteor population, reference observer and all-sky reports are unchanged.
+A fireball can change the sky even if you are looking in the other direction. During observation, Emberwane automatically combines [light from applied meteors](authored-meteors.md#environmental-flashes-in-9d). Use **Sky map → Display → Environmental flashes** to disable the effect in this tab. Generated shower meteors keep their usual direct images.
+
+During Flight, **Illumination** lets you examine that effect for one Thermal flight or one temporary thermal experiment. This study starts **Off**. The [Landscape and Surface views](landscape.md) add optional terrain lighting and reference measurements. This guide uses the Sky view. The seeded meteor population, reference observer and all-sky reports are unchanged.
 
 ## See a flash behind you
 

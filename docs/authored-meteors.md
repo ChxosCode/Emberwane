@@ -1,8 +1,8 @@
-# 9C — Authored meteors
+# 9C and 9D — Authored meteors
 
 [Milestone tracker](milestone-9.md#9c-authored-meteors-and-experiment-application) · [Product decisions](roadmap.md#apply-to-sky) · [State inventory](scenario-state.md) · [Scenario library](scenario-storage.md)
 
-**9C complete.** [Verify the ten reference skies](#determinism-and-verification-in-9c6). [Manage and share authored meteors](#manage-and-share-in-9c5). [Observe and compare generated and authored meteors](#combined-observation-in-9c4). [Schedule, duplicate or relocate an applied meteor](#scheduling-and-placement-in-9c3). A completed Flight experiment can become part of the current observation, play alongside the generated shower and survive a browser restart. Unapplied edits stay private. See [verification](milestone-9.md#9c6-verification).
+**9D complete.** [Try overlapping fireballs](#environmental-flashes-in-9d). [Verify the ten reference skies](#determinism-and-verification-in-9c6). [Manage and share authored meteors](#manage-and-share-in-9c5). [Observe and compare generated and authored meteors](#combined-observation-in-9c4). [Schedule, duplicate or relocate an applied meteor](#scheduling-and-placement-in-9c3). A completed Flight experiment can become part of the current observation, play alongside the generated shower and survive a browser restart. Unapplied edits stay private. See [verification](milestone-9.md#9c6-verification).
 
 ## Apply to sky in 9C.2
 
@@ -60,9 +60,9 @@ The [commit check](../src/observer/meteorActions.ts) matches the proposal agains
 
 [Authoring actions](../src/observer/meteorActions.ts) hold playback through review and recheck the observation and trial after preparation. The [worker path](../src/observer/authoredSky.ts) resolves the complete collection, retains unchanged solutions, and prepares each changed event with a detached worker. Check replies before publishing them. Cancellation, superseded input and worker failure keep the previous collection. Retry uses the reviewed event ID. In-memory undo retains definitions only.
 
-The initial limits are 32 events and 32 MiB of retained trajectory buffers per working sky. Both apply. These are provisional guards for interactive use. Buffers exclude object overhead, renderer resources and any simultaneously parked sky. A failed preparation never truncates the collection. Revisit the cost of overlapping systems in 9D.
+The initial limits are 32 events and 32 MiB of retained trajectory buffers per working sky. Both apply. These are provisional guards for interactive use. Buffers exclude object overhead, renderer resources and any simultaneously parked sky. A failed preparation never truncates the collection. See [9D measurements](milestone-9.md#9d-verification) for simultaneous light. A scenario within the storage limits can still run slowly.
 
-[Ordinary playback](../src/observer/useObserver.ts) suppresses the original throughout the shutter history, merges active solutions with generated flights, and uses the same set for drawing, pointing and Last meteor. The [light integrator](../src/simulation/flights/exposure.ts) uses each event’s own emission source. A private preview replaces the selected authored flight once. [Optical batches](../src/renderer/flights.ts) can apply an independent head profile while keeping exposure and gain with the observer. Environmental flashes in ordinary playback remain scheduled for 9D.
+[Ordinary playback](../src/observer/useObserver.ts) suppresses the original throughout the shutter history, merges active solutions with generated flights, and uses the same set for drawing, pointing and Last meteor. The [light integrator](../src/simulation/flights/exposure.ts) uses each event’s own emission source. A private preview replaces the selected authored flight once. [Optical batches](../src/renderer/flights.ts) can apply an independent head profile while keeping exposure and gain with the observer. [Environmental flashes](#environmental-flashes-in-9d) use the same applied solutions during ordinary playback.
 
 ## Combined observation in 9C.4
 
@@ -185,6 +185,37 @@ The [worker contract](../src/observer/flightCalculation.ts) checks the serial, s
 
 `resolveMeteorSet` provides chronological events, lookup by authored ID, replacement lookup by generated ID and a whole-Earth entry query. Its half-open interval includes the start and excludes the end. Only generated entries receive the shower mass cut. A changed observer site can hide an event without removing it. The same claims apply to local entries, exposures and reports. The [sighting minute](sightings.md#reading-the-timeline) belongs to the emission peak. Never use a list filtered by entry time as a substitute for peak or exposure coverage.
 
+## Environmental flashes in 9D
+
+Use **Sky map → Display → Environmental flashes** with flights enabled. This switch starts on and lasts until reload. Turn it off before opening a file if you prefer to watch the meteors without brightening the whole scene. The switch affects ordinary observation in this tab, including opened files and resumed work. Saving a sky or checkpoint leaves the preference with the viewer.
+
+1. Choose **Explore → My scenarios → Open scenario file** and open D02 from the [verification set](#determinism-and-verification-in-9c6). It opens paused over Open Prairie. Play at 1×. The fireballs reach peak emission about 4.26 seconds after playback begins.
+2. Reopen the same file, face east and watch the grass and sky. The northern and southern fireballs can both lie outside your field of view. Both still illuminate the scene. Pause near the peak and switch Environmental flashes off and on.
+3. Inspect either meteor. **Illumination** isolates that whole event, including any fragments. Physical uses natural gain. Inspect and the A/B lenses stay private. **Back to observation** restores both contributions. Switching Enhanced changes the meteor image and leaves environmental lighting at natural gain.
+
+### Eight lighting scenarios
+
+Run `npm run check:authored` to generate the D files alongside the ten A files under the attempt’s `references/` directory. Each D file is an ordinary version 2 scenario. The [fixtures](../e2e/fixtures/lighting.ts) deliberately exaggerate a Geminid experiment to 1 kg. They demonstrate model behavior and give no estimate of real fireball frequency. D08 can produce a very bright scene.
+
+| File | Look for                                                                             |
+| ---- | ------------------------------------------------------------------------------------ |
+| D01  | A single fireball on the original Chicago trajectory over the prairie.               |
+| D02  | A fixed and a relative entry, 105 km north and south, with simultaneous peaks.       |
+| D03  | An eastern flash followed 300 ms later by a western one over Mountain Valley.        |
+| D04  | Magnesium and sodium line colors in the same sky.                                    |
+| D05  | Two large fragmentation systems, each with 75 tracks, at quarter speed.              |
+| D06  | A hidden head behind a ridge. Exaggerated emission still lights air above the ridge. |
+| D07  | Four cardinal directions lighting different faces of the valley.                     |
+| D08  | A stress case with 32 simultaneous fireballs around the prairie observer.            |
+
+### What emits light
+
+Only applied whole events illuminate the ordinary sky. A replacement suppresses the original and a deliberate copy contributes separately. The [observation sampler](../src/observer/landscape.ts) uses each event’s own spectrum, position and branch intensities at fractional UTC. Breakup flares follow the solved light curve. The 50 ms tapered shutter ends at most 50 ms after the last emission. The longer immediate wake, glare and train supply no extra energy. A dark event adds nothing. Horizon and terrain obstruction affect direct illumination differently from [scattered light](illumination-physics.md).
+
+The same calculation runs on the [staged opening](../src/observer/scenarioActivation.ts) and [live frames](../src/observer/useObserver.ts). Seeking to a time rebuilds the exposure directly. Turning the camera or changing zoom while paused reuses the physical sample. The regular sky ignores inactive events and suspends authored images and lighting together above 1×. Pausing at any speed restores both. Flight, Train and Recovery keep their existing single-event controls. **Last meteor** still requires a qualifying in-view event. The detection model evaluates each source independently against the ordinary background and omits temporary glare from other meteors.
+
+[Scientific checks](../src/observer/authoredLighting.test.ts) compare the combined field with isolated exposures, including dense, obstructed and spectrally distinct sources. The error denominator is the sum of absolute channel contributions to account for signed colors. [Browser checks](../e2e-authored/lighting.spec.ts) compare D02 from a controlled southwest view on both landscapes. With the heads outside the camera, the combined sky and terrain patches must brighten more than either source alone. The display compresses highlights, so the physical sum is tested before display processing. See [9D verification](milestone-9.md#9d-verification) for the measured limits.
+
 ## Determinism and verification in 9C.6
 
 Run `npm run check:authored` at the project root with the locked packages and Playwright Chromium, Firefox and WebKit installed. The command builds the local source, checks its distribution and guides, exercises the physical and observer contracts, and builds the pinned 9C.4 revision from local Git history in a temporary checkout. The checkout uses `npm ci` and needs the locked packages available. The test servers listen on loopback. No account or deployment is involved.
@@ -193,7 +224,7 @@ The [runner](../tools/release/authored.ts) keeps a new attempt in the ignored `r
 
 ### Reference skies
 
-In a compatible M9 build, choose **Explore → My scenarios → Open scenario file** and select one of the ten files under `references/`. Use **Explore → Authored meteors** to find individual events. **Watch** frames a luminous flight. **Inspect** remains available for hidden and dark events. Opening replaces the current observation after approval. Save a personal copy to keep a variation.
+In a compatible M9 build, choose **Explore → My scenarios → Open scenario file** and select one of the ten A files under `references/`. Use **Explore → Authored meteors** to find individual events. **Watch** frames a luminous flight. **Inspect** remains available for hidden and dark events. Opening replaces the current observation after approval. Save a personal copy to keep a variation.
 
 | File                    | What to check                                                                                                                                                |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -231,9 +262,9 @@ The separate `budget.emberwane.json` intentionally exceeds the trajectory budget
 
 ### Interpreting visual and recovery evidence
 
-[Visual replay](../e2e-authored/visual.spec.ts) loads the packaged application through the normal file picker. It sets a controlled opening at the chosen peak, 8° field of view, enhanced display and still surroundings. A flights-off image provides a background control. A visible case must add light near the center. The hidden terrain control must match its background. The camera turns away, skips forward, rewinds and resets to the opening. Compare the direct and recovered observation crops, then the centered Flight crops where visible. The observation timer shows whole seconds. The inspector supplies the millisecond reading.
+[Visual replay](../e2e-authored/visual.spec.ts) loads the packaged application through the normal file picker. It sets a controlled opening at the chosen peak, 8° field of view, enhanced display and still surroundings. The A cases disable Environmental flashes to isolate direct heads and wakes. A flights-off image provides a background control. A visible case must add light near the center. The hidden terrain control must match its background. The camera turns away, skips forward, rewinds and resets to the opening. Compare the direct and recovered observation crops, then the centered Flight crops where visible. The observation timer shows whole seconds. The inspector supplies the millisecond reading.
 
-Chromium covers eight views. Firefox and WebKit each repeat the opening flash, twins, breakup and material spectrum. Compare exact crops only within the same engine and settings. Across engines compare matching source files, openings, event IDs and measured readouts. A04 also compares one fragment's peak with the whole flight and retains the whole-event detection chance. A03 doubles the integrated direct light before display processing. Image brightness need not double. Combined atmospheric and terrain illumination belongs to 9D.
+Chromium covers eight views. Firefox and WebKit each repeat the opening flash, twins, breakup and material spectrum. Compare exact crops only within the same engine and settings. Across engines compare matching source files, openings, event IDs and measured readouts. A04 also compares one fragment's peak with the whole flight and retains the whole-event detection chance. A03 doubles the integrated direct light before display processing. Image brightness need not double. [9D](#environmental-flashes-in-9d) separately exercises atmospheric and terrain illumination.
 
 [Collection recovery](../e2e-authored/lifecycle.spec.ts) checks the full list after a WebGL interruption and after refusing an over-budget replacement. The test observes worker starts and termination. Retained sizes count trajectory buffers in one prepared collection. They exclude object overhead, graphics resources, a parked observation and any separate candidate during preparation. Browser opening times include the UI handoff. They are local measurements without a performance threshold.
 
@@ -243,4 +274,4 @@ Chromium covers eight views. Firefox and WebKit each repeat the opening flash, t
 
 Run `npm test -- src/scenarios/meteors src/observer/authoredMeteor.test.ts src/observer/skyIntegrity.test.ts` for the focused checks. [Identity tests](../src/scenarios/meteors/identity.test.ts) include both reference crossings and the two measured Perseid trials from [9B.6](milestone-9.md#9b6-verification). [Validation tests](../src/scenarios/meteors/validation.test.ts) cover incompatible revisions and malformed definitions. The [Flight cases](../src/observer/authoredMeteor.test.ts) exercise selection, superseded replies, physical reconstruction and spectral agreement. `npm run check:replay` requires the identity cases alongside generated replay.
 
-Run `npm test -- src/observer/meteorSchedule.test.ts src/observer/authoredSky.test.ts src/persistence/authored.test.ts` and `npm run test:e2e -- e2e/authored.spec.ts` for working sky, restoration and failure cases. Run `npm test -- src/scenarios/authoredFile.test.ts` and `npm run test:e2e -- e2e/authored-files.spec.ts` for collection boundaries, protection and access. `npm run check:production` includes an [authored browser restart](../e2e-production/authored.spec.ts). `npm run check:transfer` verifies downloads across Chromium, WebKit and Firefox. See the [9C.1 results](milestone-9.md#9c1-verification), [9C.2 results](milestone-9.md#9c2-verification), [9C.3 results](milestone-9.md#9c3-verification), [9C.4 results](milestone-9.md#9c4-verification), [9C.5 results](milestone-9.md#9c5-verification) and [9C.6 qualification](milestone-9.md#9c6-verification). The next planned phase is [9D](milestone-9.md#9d-multi-event-playback-and-illumination).
+Run `npm test -- src/observer/meteorSchedule.test.ts src/observer/authoredSky.test.ts src/persistence/authored.test.ts` and `npm run test:e2e -- e2e/authored.spec.ts` for working sky, restoration and failure cases. Run `npm test -- src/scenarios/authoredFile.test.ts` and `npm run test:e2e -- e2e/authored-files.spec.ts` for collection boundaries, protection and access. `npm run check:production` includes an [authored browser restart](../e2e-production/authored.spec.ts). `npm run check:transfer` verifies downloads across Chromium, WebKit and Firefox. See the [9C.1 results](milestone-9.md#9c1-verification), [9C.2 results](milestone-9.md#9c2-verification), [9C.3 results](milestone-9.md#9c3-verification), [9C.4 results](milestone-9.md#9c4-verification), [9C.5 results](milestone-9.md#9c5-verification) and [9C.6 qualification](milestone-9.md#9c6-verification). [9D verification](milestone-9.md#9d-verification) covers the new lighting. [9E](milestone-9.md#9e-aurora-visual-research-and-artistic-direction) is next.

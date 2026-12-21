@@ -101,6 +101,8 @@ While playing above 1×, numerical flights suspend. The clock, sky and entry mar
 
 ## Private workspace and temporary state
 
+**9D.** [Environmental flashes](authored-meteors.md#environmental-flashes-in-9d) is a viewer preference. It starts on, persists across changes of sky and workspace in the tab and resets on reload. Scenario and checkpoint capture omit it. The current atmosphere, mask, applied solutions and cursor determine the lighting. The grid, beams and projected coefficients stay in memory. A saved private exposure, gain or probe remains specific to the study.
+
 **9C.6.** The [preservation matrix](authored-meteors.md#what-must-remain-stable) describes how edits, seeks and transfer affect each layer. A [real 9C.4 upgrade](../e2e-authored/upgrade.spec.ts) verifies that an original and a relocated meteor retain their IDs and the old saved, applied and private trial values survive independently. Test measurements and controlled openings live in local verification evidence.
 
 **9C.5.** A [public meteor name](authored-meteors.md#manage-and-share-in-9c5) belongs to the applied definition. The rename field, list focus, preparation progress and review state expire with the interaction. The file carries the reviewed saved definition and title. Library IDs, checkpoint ownership and undo never cross that boundary. Opening keeps the event IDs. Saving a personal copy assigns a new local scenario ID.
