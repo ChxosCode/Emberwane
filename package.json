@@ -31,6 +31,7 @@
     "check:visual": "node tools/release/check.ts visual",
     "check:production": "node tools/release/check.ts production",
     "check:performance": "node tools/release/performance/qualify.ts",
+    "check:authored": "node tools/release/check.ts authored",
     "check:replay": "node tools/release/replay.ts",
     "check:durability": "node tools/release/check.ts durability",
     "check:persistence": "node tools/release/check.ts persistence",

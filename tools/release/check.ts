@@ -11,6 +11,7 @@ import { sha256 } from './artifact.ts'
 
 const source = process.cwd()
 const modes = [
+  'authored',
   'persistence',
   'durability',
   'transfer',
@@ -22,6 +23,7 @@ const modes = [
   'visual',
   'science',
 ]
+const authoredBaseline = '329f9876eb00fc044cb093187fc924fc54ff5aec'
 const scenarioBaseline = 'a170c42abff2455e5c80c184271d40e930e778ac'
 const previous = '29191c8b6f3d0b169880af71f8a66201d278ece2'
 const { values, positionals } = parseArgs({
@@ -72,9 +74,10 @@ async function execute(mode: string) {
   let temp: string | undefined
   try {
     const full = mode === 'release'
+    const history = mode === 'authored' || mode === 'persistence'
     // A shell's Pages setting must not affect the historical build, fixtures
     // or root release. The Pages check consumes an already built directory.
-    if (full || mode === 'persistence') process.env.VITE_BASE_PATH = '/'
+    if (full || history) process.env.VITE_BASE_PATH = '/'
     const ready = await run.check('environment', () => {
       try {
         report.commit = revision(values.ref ?? 'HEAD')
@@ -124,8 +127,13 @@ async function execute(mode: string) {
     )
     async function buildPrior() {
       const folder = join(temp!, 'previous')
-      const baseline = mode === 'persistence' ? scenarioBaseline : previous
-      const name = mode === 'persistence' ? '9B.4' : 'Gold A.3'
+      const baseline =
+        mode === 'authored'
+          ? authoredBaseline
+          : mode === 'persistence'
+            ? scenarioBaseline
+            : previous
+      const name = mode === 'authored' ? '9C.4' : mode === 'persistence' ? '9B.4' : 'Gold A.3'
       if (
         !(await run.check('history', () => {
           try {
@@ -145,7 +153,7 @@ async function execute(mode: string) {
         await run.command('prior-build', ['npm', 'run', 'build'], {
           cwd: folder,
           env: { NODE_ENV: 'production' },
-          prerequisite: mode === 'persistence',
+          prerequisite: history,
         })
       )
         return join(folder, 'dist')

@@ -167,6 +167,13 @@ export function createRun(base: string, mode: string) {
       report.steps.some((step) => step.id === 'measurements' && step.status === 'pass')
         ? ['[Workspace restarts](durability.md) · [Measurements](measurements.json)', '']
         : []),
+      ...(mode === 'authored' &&
+      report.steps.some((step) => step.id === 'authored-parity' && step.status === 'pass')
+        ? [
+            '[Authored references and images](authored.md) · [Measurement pairs](authored.json) · [Reference inventory](reference-files.json)',
+            '',
+          ]
+        : []),
       ...(mode === 'replay'
         ? [
             '[Replay matrix and sky captures](replay.md) · [Measurement pairs](measurements.json)',
@@ -391,6 +398,21 @@ export function createRun(base: string, mode: string) {
   const stages: Record<string, string[]> = {
     release: required,
     pages: pagesRequired,
+    authored: [
+      ...packaged,
+      'authored-science',
+      'history',
+      'prior-clone',
+      'prior-checkout',
+      'prior-install',
+      'prior-build',
+      'historical',
+      ...graphicsStages('authored'),
+      'authored-parity',
+      'source-integrity',
+      'final-integrity',
+      'cleanup',
+    ],
     transfer: [...transfer, 'final-integrity', 'cleanup'],
     persistence: [
       ...transfer,

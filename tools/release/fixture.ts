@@ -24,13 +24,14 @@ export function sources(mode: string) {
     '--',
     'src',
     'public',
-    ...(mode === 'transfer' || mode === 'persistence'
+    ...(mode === 'transfer' || mode === 'persistence' || mode === 'authored'
       ? ['.nvmrc', 'index.html', 'docs/guides']
       : []),
     ...(mode === 'persistence'
       ? [mode, 'transfer', 'durability', 'storage', 'replay']
       : [mode]
     ).flatMap((suite) => ['e2e-' + suite, 'playwright.' + suite + '.config.ts']),
+    ...(mode === 'authored' ? ['e2e-durability', 'e2e-persistence'] : []),
     'e2e/fixtures',
     'e2e/tools.ts',
     'tools/release',

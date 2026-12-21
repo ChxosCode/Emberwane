@@ -293,13 +293,15 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
   }
   if (mode === 'visual') return visual()
   if (full && !(await engineering())) return
+  const authored = mode === 'authored' ? await import('./authored.ts') : undefined
+  if (authored) report.environment.sourceSHA256 = authored.sources(mode)
   const persistence = mode === 'persistence'
   const transfer = mode === 'transfer' || persistence ? await import('./transfer.ts') : undefined
   if (transfer) report.environment.sourceSHA256 = transfer.sources('transfer')
   if (persistence) report.environment.persistenceSHA256 = transfer!.sources(mode)
   // Build before the restart and file journeys so standalone qualification cannot
   // silently use a stale dist. The build also runs the full notice audit.
-  if (mode === 'durability' || transfer) {
+  if (mode === 'durability' || transfer || authored) {
     if (
       !(await run.command('build', npm('build'), {
         env: { VITE_BASE_PATH: '/', NODE_ENV: 'production' },
@@ -317,6 +319,7 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
     return
   const dist = await distribution(run)
   if (!dist) return
+  if (authored) return authored.verifyAuthored(run, dist, priorBuild)
   const downloads = await transfer?.verifyTransfer(run, dist)
   if (transfer && (!persistence || !downloads || !report.steps.every((s) => s.status === 'pass')))
     return

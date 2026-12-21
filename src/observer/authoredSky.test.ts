@@ -1,5 +1,9 @@
 import { assert, expect, it, vi } from 'vitest'
 import { capture, draw, jobs, render, settle, start } from './observerTestHarness'
+import { nextTick } from 'vue'
+import * as renderer from '../renderer/renderer'
+import { skyProjection } from './celestialGeometry'
+import { references, revised, primary, startUtc } from '../../e2e/fixtures/authored'
 import { exampleEntry } from './examples'
 import { breakupDefaults } from '../simulation/fragmentation/settings'
 import { composeFlights, emptyAuthored, prepareAuthored } from './authoredSky'
@@ -354,4 +358,62 @@ it('renames an applied flight and undoes its label without solving or changing a
     id: old.entry.id,
     experiment: { massMg: 710 },
   })
+})
+
+it('rewinds off-camera authored crossings and recovers either source without rendering its original', async () => {
+  const build = vi.spyOn(renderer, 'createRenderer')
+  const app = await start()
+  const sky = await build.mock.results[0]!.value
+  build.mockRestore()
+  sky.project = (direction: Parameters<typeof skyProjection>[1]) => {
+    if (direction.altitudeDeg < 0) return null
+    const point = skyProjection(app.view, direction, 1280 / 800)
+    return point && Math.max(Math.abs(point.x), Math.abs(point.y)) <= 1
+      ? { x: 50 + 50 * point.x, y: 50 - 50 * point.y }
+      : null
+  }
+  const source = references.A08()
+  const scene = revised(source, {
+    sky: { ...source.sky, minimumMg: 1000 },
+    meteors: source.meteors!.map((m) => ({ ...m, time: { kind: 'relative', offsetMs: 6533 } })),
+  })
+  const opening = app.activateScenario(scene)
+  for (let i = 0; i < 2; i++) {
+    await nextTick()
+    jobs.shift()!.reply()
+  }
+  expect((await opening).ok).toBe(true)
+  const active = app.authored.value
+  const crossing = startUtc + 7289
+  for (const [azimuth, altitude, id] of [
+    [90, 0, null],
+    [191, 68, 'authored:summer'],
+    [349, 49, primary],
+  ] as const) {
+    Object.assign(app.view, { azimuth, altitude, fov: 22 })
+    app.playing.value = true
+    await nextTick()
+    vi.advanceTimersByTime(crossing - startUtc)
+    draw()
+    const frame: FlightFrame = render.mock.calls.at(-1)![1]
+    expect(frame.utcMs).toBe(crossing)
+    expect(frame.flights.map((f) => f.entry.id)).toEqual([primary, 'authored:summer'])
+    for (const f of frame.flights) expect(f).toBe(active.find(f.entry.id)!.solution)
+    vi.advanceTimersByTime(1700)
+    draw()
+    app.playing.value = false
+    await nextTick()
+    expect(app.lastViewed.value?.flight.entry.id ?? null).toBe(id)
+    if (id) {
+      const at = app.lastViewed.value!.instant
+      expect(app.inspectRecent()).toBe(true)
+      await settle()
+      expect(app.inspection.selected?.id).toBe(id)
+      expect(app.inspection.utcMs).toBe(at)
+      app.exitFlight('return')
+    }
+    app.skip(-10)
+    expect(app.entryWindow.value!.utcMs).toBe(startUtc)
+    expect(capture(app)).toStrictEqual(scene)
+  }
 })
