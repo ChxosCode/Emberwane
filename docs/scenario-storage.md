@@ -4,6 +4,8 @@
 
 **9B complete.** [Persistence qualification](#persistence-qualification-in-9b6) covers file exchange, private studies and application upgrades. [Workflow recovery](#workflow-integration-and-recovery-in-9b5) protects local edits and lets you review one unavailable autosave. [Portable files](#portable-scenario-files-in-9b4) transfer saved skies, including [authored collections in 9C.5](authored-meteors.md#manage-and-share-in-9c5). [Resume work](#resume-work-in-9b3e) reopens a private workspace in this browser.
 
+**Authored compatibility.** Use [`npm run check:authored`](authored-meteors.md#determinism-and-verification-in-9c6) to exercise the 9C.4 writer, a version 3 private checkpoint and the upgrade to named meteors. A saved Perseid, an updated working version and a later private trial survive independently. The [9B.4 upgrade](#persistence-qualification-in-9b6) remains part of `npm run check:persistence`.
+
 ## Authored events in 9C.2
 
 [9C.3](authored-meteors.md#scheduling-and-placement-in-9c3) keeps both local envelopes. The event reader accepts the original version 1 ray and version 2 with validated fixed coordinates. A timing rule alone needs no version change. Never down-convert a relocated ray when updating a Flight trial. Choosing Original location restores the original geometry. A named event uses version 3 with or without a placement. Removing a name reuses the matching unnamed version.

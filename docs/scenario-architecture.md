@@ -226,6 +226,8 @@ The [runner](../tools/release/replay.ts) prints an ignored `release-evidence/<at
 
 As of [9C.1](authored-meteors.md#verification-and-next-steps), exit 0 requires all 20 focused Vitest cases (the original 12 and eight authored meteor identity and replay cases), all 12 browser journeys, six cross-engine comparisons and unchanged inputs. Exit 1 signals a failure. Exit 3 means evidence is incomplete or requires review. Missing browsers, required cases or captures cannot count as success. Preserve the original attempt and investigate failures before rerunning. This qualification is independent of [packaged browser checks](gold/verification.md#cross-browser-preparation) and cannot authorize publication.
 
+For the authored collection, run [`npm run check:authored`](authored-meteors.md#determinism-and-verification-in-9c6). Its packaged journeys compare direct and recovered frames in ordinary observation and Flight, including two independent copies, fragment selection and custom emission. The [state contract](authored-meteors.md#what-must-remain-stable) separates changes to the generated stream, fixed or relative entry time, visibility and presentation.
+
 ## What belongs where
 
 Keep a small, explicit TypeScript representation of the values needed to reconstruct the sky. A portable scenario contains the definition and its opening. Keep the personal workspace separately associated with the local copy.
