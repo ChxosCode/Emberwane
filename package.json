@@ -19,6 +19,7 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "baseline": "vite build --ssr tools/visual/run.ts --outDir node_modules/.cache/emberwane-baseline && node node_modules/.cache/emberwane-baseline/run.js",
+    "study:aurora": "node tools/visual/aurora/serve.ts",
     "study:visual": "npm run baseline -- --study",
     "study:grass": "npm run baseline -- --grass",
     "review:landscapes": "node tools/visual/landscapeReview.mjs",
