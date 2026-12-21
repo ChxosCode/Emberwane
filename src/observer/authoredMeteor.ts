@@ -82,6 +82,7 @@ export function captureMeteor(
   const result = createMeteor(
     {
       id: applied?.definition.id ?? request.id,
+      ...(applied?.definition.name && { name: applied.definition.name }),
       role: applied?.definition.role ?? request.role ?? 'replacement',
       source: applied?.definition.source ?? {
         id,

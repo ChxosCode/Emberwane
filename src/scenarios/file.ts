@@ -1,13 +1,19 @@
-import { resolveScenario, scenarioFormatVersion, type Scenario, type ScenarioIssue } from './index'
+import {
+  resolveScenario,
+  scenarioFormatVersion,
+  authoredScenarioVersion,
+  type Scenario,
+  type ScenarioIssue,
+} from './index'
 
 const fileType = 'emberwane-scenario'
-const fileVersion = 1
-const maxFileBytes = 64 * 1024
+const plainLimit = 64 * 1024
+const authoredLimit = 128 * 1024
 export const maxTitleLength = 120
 
 export interface ScenarioFile {
   readonly type: typeof fileType
-  readonly fileVersion: typeof fileVersion
+  readonly fileVersion: 1 | 2
   readonly title: string
   readonly scenario: Scenario
 }
@@ -17,7 +23,7 @@ type Review = { ok: true; value: ScenarioFile } | Failure
 type Download = { ok: true; filename: string; blob: Blob } | Failure
 
 const failure = (message: string): Failure => ({ ok: false, message })
-const tooLarge = 'Scenario files must be 64 KiB or smaller.'
+const tooLarge = 'Scenario files must be 128 KiB or smaller. Version 1 files are limited to 64 KiB.'
 const unexpected = 'This file contains unexpected fields outside the scenario format.'
 const unsupported = 'Unsupported scenario format. Try a compatible version of Emberwane.'
 const unsafe = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}\uFEFF]/gu
@@ -48,12 +54,33 @@ function filename(title: string): string {
 
 /** Pin the immutable definition returned by the library for the whole review. */
 export function reviewSavedSky(name: string, scenario: Scenario): ScenarioFile {
-  return Object.freeze({ type: fileType, fileVersion, title: suggestedFileTitle(name), scenario })
+  return Object.freeze({
+    type: fileType,
+    fileVersion: scenario.meteors ? 2 : 1,
+    title: suggestedFileTitle(name),
+    scenario,
+  })
 }
 
 // Neither raw field paths (which can include private keys) nor revision strings
 // supplied by a file should reach the dialog.
 function explain(issue: ScenarioIssue): string {
+  const index = /^meteors\[(\d{1,2})\]/.exec(issue.path)
+  if (index) {
+    const event = 'Meteor ' + (Number(index[1]) + 1)
+    if (issue.code === 'incompatible-revision' || issue.code === 'unsupported-format')
+      return event + ' requires another version of Emberwane.'
+    if (issue.code === 'unknown-resource' || issue.path.endsWith('.source'))
+      return event + ' needs an unavailable original crossing or source shower.'
+    if (
+      issue.message === 'Duplicate authored meteor ID.' ||
+      issue.message === 'This generated meteor already has a replacement.'
+    )
+      return event + ' conflicts with an earlier event identity or replacement.'
+    if (issue.code === 'unexpected') return event + ' contains unexpected fields.'
+    return event + ' has missing or invalid settings.'
+  }
+  if (issue.path === 'meteors') return 'An authored scenario requires between 1 and 32 meteors.'
   switch (issue.code) {
     case 'unsupported-format':
       return unsupported
@@ -89,10 +116,6 @@ function review(title: string, scenario: unknown): Review {
   if (message) return failure(message)
   const result = resolveScenario(scenario)
   if (!result.ok) return failure(explain(result.issues[0]!))
-  if (result.scenario.meteors)
-    return failure(
-      'Authored meteors are local to this browser. File export is unavailable for this sky.',
-    )
   return { ok: true, value: reviewSavedSky(title, result.scenario) }
 }
 
@@ -102,21 +125,22 @@ export function encodeScenarioFile(title: string, scenario: Scenario): Download 
   const blob = new Blob([JSON.stringify(result.value, null, 2) + '\n'], {
     type: 'application/json',
   })
-  if (blob.size > maxFileBytes) return failure(tooLarge)
+  if (blob.size > (result.value.fileVersion === 1 ? plainLimit : authoredLimit))
+    return failure(tooLarge)
   return { ok: true, filename: filename(result.value.title), blob }
 }
 
 // Native JSON parsing keeps only the last occurrence of each key. After syntax
 // validation, visit complete string tokens so quotes and braces inside a title
 // have no effect. Decode keys before comparing them, including Unicode escapes.
-function checkKeys(text: string): string {
+function checkKeys(text: string, maxDepth: number): string {
   const stack: Set<string>[] = []
-  for (const [token] of text.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}]/g)) {
-    if (token === '{') {
-      // V1 has at most four object levels (file → scenario → sky → site).
-      if (stack.length >= 4) return unexpected
+  for (const [token] of text.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}[\]]/g)) {
+    if (token === '{' || token === '[') {
+      // Count arrays too. The deepest v2 path ends in composition fractions.
+      if (stack.length >= maxDepth) return unexpected
       stack.push(new Set())
-    } else if (token === '}') stack.pop()
+    } else if (token === '}' || token === ']') stack.pop()
     else if (token.endsWith(':')) {
       const fields = stack.at(-1)!
       const key: string = JSON.parse(token.slice(0, -1))
@@ -128,14 +152,14 @@ function checkKeys(text: string): string {
 }
 
 export async function readScenarioFile(file: Blob): Promise<Review> {
-  if (file.size > maxFileBytes) return failure(tooLarge)
+  if (file.size > authoredLimit) return failure(tooLarge)
   let bytes: ArrayBuffer
   try {
     bytes = await file.arrayBuffer()
   } catch {
     return failure('Could not read this file. Select it again or choose another file.')
   }
-  if (bytes.byteLength > maxFileBytes) return failure(tooLarge)
+  if (bytes.byteLength > authoredLimit) return failure(tooLarge)
   let text: string
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
@@ -150,8 +174,10 @@ export async function readScenarioFile(file: Blob): Promise<Review> {
   }
   if (!input || typeof input !== 'object' || !('type' in input) || input.type !== fileType)
     return failure('Choose an Emberwane scenario file.')
-  if (!('fileVersion' in input) || input.fileVersion !== fileVersion)
+  if (!('fileVersion' in input) || (input.fileVersion !== 1 && input.fileVersion !== 2))
     return failure('Unsupported file version. Try a compatible version of Emberwane.')
+  const authored = input.fileVersion === 2
+  if (!authored && bytes.byteLength > plainLimit) return failure(tooLarge)
   if (!('title' in input) || typeof input.title !== 'string')
     return failure('Missing or invalid scenario title.')
   if (!('scenario' in input)) return failure('The scenario definition is missing.')
@@ -168,9 +194,9 @@ export async function readScenarioFile(file: Blob): Promise<Review> {
     scenario &&
     typeof scenario === 'object' &&
     'formatVersion' in scenario &&
-    scenario.formatVersion !== scenarioFormatVersion
+    scenario.formatVersion !== (authored ? authoredScenarioVersion : scenarioFormatVersion)
   )
     return failure(unsupported)
-  const problem = checkKeys(text)
+  const problem = checkKeys(text, authored ? 7 : 4)
   return problem ? failure(problem) : review(input.title, scenario)
 }

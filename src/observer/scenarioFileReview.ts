@@ -1,6 +1,8 @@
 import { observeAt } from '../astronomy/observation'
 import { landscapes } from '../landscapes/registry'
 import { resolveTime, type ScenarioValues } from '../scenarios'
+import { resolveMeteorSet } from '../scenarios/meteors'
+import { meteorSummary, meteorFacts } from './meteorSummary'
 import { isScenarioStart } from '../scenarios/time'
 import { showerRegistry, streamMetrics } from '../simulation/showers'
 import { environment } from '../simulation/visibility/environment'
@@ -38,7 +40,18 @@ export function scenarioFileReview(values: ScenarioValues) {
   const { sky, opening, presentation } = values
   const { latitudeDeg: lat, longitudeDeg: lon, elevationM } = sky.site
   const utc = resolveTime(sky.epochUtcMs, opening.time)
+  const collection = values.meteors && resolveMeteorSet(values.meteors, sky.epochUtcMs)
+  if (collection && !collection.ok) throw new Error('The saved meteors could not be reviewed.')
+  const events = collection?.value.events ?? []
   return {
+    authored: events.length
+      ? {
+          summary: meteorSummary(events),
+          relocated: events.filter((e) => e.definition.placement).length,
+          events: events.map((event) => meteorFacts(event, events)),
+          fast: presentation.flights && opening.rate > 1,
+        }
+      : null,
     landscape: landscapes[sky.landscapeId].name,
     latitude: Math.abs(lat) + '° ' + (lat < 0 ? 'S' : 'N'),
     longitude: Math.abs(lon) + '° ' + (lon < 0 ? 'W' : 'E'),

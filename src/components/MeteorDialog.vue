@@ -7,41 +7,50 @@ import { structureLabels } from '../simulation/fragmentation/settings'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import PanelClose from './PanelClose.vue'
 import MeteorPlacement from './MeteorPlacement.vue'
-import { offsetText } from '../observer/meteorSchedule'
+import { meteorLimit } from '../scenarios/validation'
+import { overlaps } from '../observer/meteorSchedule'
+import { meteorFacts, meteorSummary, meteorTime as time } from '../observer/meteorSummary'
 const props = defineProps<{ inspection: FlightInspection }>()
 const actions = inject(meteorActionsKey)!
 const { state, preview, events } = actions
 const heading = useTemplateRef('heading')
 const more = ref('')
+const scroll = useTemplateRef('scroll')
+const nameInput = useTemplateRef('nameInput')
+let listTop = 0
 const cards = useTemplateRef<HTMLElement[]>('cards')
 const cancel = useTemplateRef('cancel')
 const destructive = computed(() => state.page === 'remove' || state.page === 'undo')
 const restoring = computed(() => state.target?.definition.role === 'replacement')
 const title = computed(() =>
-  state.page === 'applied'
-    ? 'Applied version'
-    : state.page === 'list'
-      ? 'Authored meteors'
-      : state.page === 'undo'
-        ? 'Undo meteor change?'
-        : state.page === 'remove'
-          ? restoring.value
-            ? 'Restore original meteor?'
-            : 'Remove meteor?'
-          : state.target
-            ? 'Update meteor'
-            : 'Apply meteor to sky',
+  state.page === 'rename'
+    ? 'Rename meteor'
+    : state.page === 'applied'
+      ? 'Applied version'
+      : state.page === 'list'
+        ? 'Authored meteors'
+        : state.page === 'undo'
+          ? 'Undo meteor change?'
+          : state.page === 'remove'
+            ? restoring.value
+              ? 'Restore original meteor?'
+              : 'Remove meteor?'
+            : state.target
+              ? 'Update meteor'
+              : 'Apply meteor to sky',
 )
 const verb = computed(() =>
-  state.page === 'undo'
-    ? 'Undo change'
-    : state.page === 'remove'
-      ? restoring.value
-        ? 'Restore original'
-        : 'Remove meteor'
-      : state.target
-        ? 'Update meteor'
-        : 'Apply to sky',
+  state.page === 'rename'
+    ? 'Save name'
+    : state.page === 'undo'
+      ? 'Undo change'
+      : state.page === 'remove'
+        ? restoring.value
+          ? 'Restore original'
+          : 'Remove meteor'
+        : state.target
+          ? 'Update meteor'
+          : 'Apply to sky',
 )
 const proposed = computed(() => preview.value?.value)
 const visibility = computed(() =>
@@ -49,7 +58,24 @@ const visibility = computed(() =>
 )
 const listed = computed(() =>
   state.page === 'list'
-    ? events.value.map((event) => ({ event, info: actions.visible(event.solution) }))
+    ? events.value.map((event) => {
+        const info = actions.visible(event.solution)
+        const source = actions.sourcePresent(event)
+        const warnings = [
+          info.reason || info.warning,
+          event.entry.utcMs < (actions.epoch() ?? -Infinity) && 'Before scenario start.',
+          overlaps(event, props.inspection.authored, source) && 'Overlaps another meteor.',
+          event.definition.role === 'replacement' &&
+            !source &&
+            'Original excluded by current shower settings.',
+        ]
+        return {
+          event,
+          info,
+          facts: meteorFacts(event, events.value),
+          warning: warnings.filter(Boolean).join(' '),
+        }
+      })
     : [],
 )
 const baseline = computed(() => {
@@ -70,18 +96,29 @@ const comparison = computed(() => {
   )
 })
 const mass = (mg: number) => standalone(mg, 'mg', { significantDigits: 5 })
-const time = (at: number) => new Date(at).toISOString().replace('T', ' ').replace('Z', ' UTC')
+watch(
+  () => state.page,
+  (_, before) => {
+    if (before === 'list') listTop = scroll.value?.scrollTop ?? 0
+  },
+)
 watch(
   () => state.page,
   async (page) => {
     if (!page) return
     await nextTick()
-    if (page === 'edit') more.value = ''
+    if (page !== 'list') more.value = ''
+    if (page === 'rename') {
+      nameInput.value?.focus()
+      nameInput.value?.select()
+      return
+    }
     if (page === 'list' && state.focus) {
+      if (scroll.value) scroll.value.scrollTop = listTop
       const target = cards.value?.find((card) => card.dataset.event === state.focus)
       state.focus = null
       if (target) {
-        target.focus()
+        target.focus({ preventScroll: true })
         target.scrollIntoView({ block: 'nearest' })
         return
       }
@@ -100,55 +137,71 @@ watch(
       <h2 id="meteor-title" ref="heading" tabindex="-1" class="ui-heading">{{ title }}</h2>
       <PanelClose label="Close meteor dialog" @click="actions.close" />
     </div>
-    <div class="scroll ui-scroll">
+    <div ref="scroll" class="scroll ui-scroll">
       <template v-if="state.page === 'list'">
         <p v-if="state.error" role="alert">{{ state.error }}</p>
         <p v-if="state.notice" role="status">{{ state.notice }}</p>
         <p v-if="!events.length">No authored meteors remain in this sky.</p>
+        <p v-else class="summary">{{ meteorSummary(events) }}</p>
+        <p v-if="events.length >= meteorLimit - 4" class="accent">
+          {{ events.length }} of {{ meteorLimit }} slots used.
+          <template v-if="events.length === meteorLimit"
+            >Remove a meteor before adding another.</template
+          >
+        </p>
         <article
-          v-for="{ event, info } of listed"
+          v-for="{ event, info, facts, warning } of listed"
           :key="event.definition.id"
           ref="cards"
           tabindex="-1"
           :data-event="event.definition.id"
-          :aria-label="event.shower.singular + ' · ' + time(event.entry.utcMs)"
+          :aria-label="facts.label"
         >
           <strong
-            >{{ event.shower.singular }} ·
-            {{ event.definition.role === 'replacement' ? 'Replacement' : 'Addition' }}</strong
+            ><bdi>{{ event.definition.name || facts.source }}</bdi></strong
           >
-          <time class="ui-number">{{ time(event.entry.utcMs) }}</time>
+          <p v-if="event.definition.name">{{ facts.source }}</p>
+          <time class="ui-number">{{ facts.stamp }}</time>
           <p>
-            {{
-              event.definition.time.kind === 'relative'
-                ? offsetText(event.definition.time.offsetMs) + ' from start'
-                : 'Fixed UTC'
-            }}
-            · {{ event.definition.placement ? 'Relocated' : 'Original location' }}
+            {{ facts.rule }} · {{ event.definition.placement ? 'Relocated' : 'Original location' }}
           </p>
-          <p>
-            {{ mass(event.entry.massMg) }} ·
-            {{
-              event.definition.breakup ? structureLabels[event.definition.breakup.mode] : 'Intact'
-            }}
-          </p>
-          <p v-if="info.reason || info.warning">{{ info.reason || info.warning }}</p>
+          <p>{{ facts.body }}</p>
+          <p v-if="facts.order">Simultaneous entry · {{ facts.order }}</p>
+          <p v-if="warning" class="accent">{{ warning }}</p>
+          <details>
+            <summary :aria-description="facts.label">Details</summary>
+            <p v-for="line in facts.details" :key="line">{{ line }}</p>
+            <p v-if="info.mag != null">Brightest received · {{ magnitude(info.mag) }} mag</p>
+          </details>
           <div class="row">
-            <button class="ui-primary" :disabled="!!info.reason" @click="actions.play(event)">
+            <button
+              class="ui-primary"
+              :aria-description="facts.label + (warning ? ' · ' + warning : '')"
+              :disabled="!!info.reason"
+              @click="actions.play(event)"
+            >
               <Telescope :size="16" aria-hidden="true" />{{
                 actions.flights() ? 'Watch' : 'Enable flights and watch'
               }}
             </button>
-            <button class="ui-button" @click="actions.inspect(event)">Inspect</button>
+            <button
+              class="ui-button"
+              :aria-description="facts.label"
+              @click="actions.inspect(event)"
+            >
+              Inspect
+            </button>
             <button
               class="ui-button"
               aria-label="Edit timing and location"
+              :aria-description="facts.label"
               @click="actions.edit(event)"
             >
               Edit
             </button>
             <button
               class="ui-button"
+              :aria-description="facts.label"
               :aria-expanded="more === event.entry.id"
               @click="more = more === event.entry.id ? '' : event.entry.id"
             >
@@ -156,8 +209,26 @@ watch(
             </button>
           </div>
           <div class="row" v-if="more === event.entry.id">
-            <button class="ui-button" @click="actions.edit(event, true)">Duplicate</button>
-            <button class="ui-button ui-danger" @click="actions.remove(event)">
+            <button
+              class="ui-button"
+              :aria-description="facts.label"
+              @click="actions.rename(event)"
+            >
+              Rename
+            </button>
+            <button
+              class="ui-button"
+              :disabled="events.length >= meteorLimit"
+              :aria-description="facts.label"
+              @click="actions.edit(event, true)"
+            >
+              Duplicate
+            </button>
+            <button
+              class="ui-button ui-danger"
+              :aria-description="facts.label"
+              @click="actions.remove(event)"
+            >
               {{ event.definition.role === 'replacement' ? 'Restore original' : 'Remove' }}
             </button>
           </div>
@@ -166,7 +237,37 @@ watch(
           <Undo2 :size="16" aria-hidden="true" /> Undo meteor change
         </button>
       </template>
+      <template v-else-if="state.page === 'rename' && state.target">
+        <p>{{ state.target.shower.singular }} · {{ time(state.target.entry.utcMs) }}</p>
+        <label class="name"
+          >Meteor name
+          <input
+            ref="nameInput"
+            v-model="state.name"
+            class="ui-field"
+            dir="auto"
+            autocomplete="off"
+            enterkeyhint="done"
+            :readonly="state.busy"
+            :aria-invalid="!!actions.nameError.value"
+            :aria-describedby="actions.nameError.value ? 'meteor-name-error' : 'meteor-name-hint'"
+            @keydown.enter.prevent="
+              !$event.isComposing && actions.canRename.value && actions.confirm()
+            "
+          />
+        </label>
+        <p v-if="actions.nameError.value" role="alert" id="meteor-name-error">
+          {{ actions.nameError.value }}
+        </p>
+        <p id="meteor-name-hint">
+          Up to 48 characters. Leave blank for the automatic label. The name is public when you
+          share the saved sky.
+        </p>
+      </template>
       <template v-else-if="state.page === 'applied' && state.target">
+        <strong v-if="state.target.definition.name"
+          ><bdi>{{ state.target.definition.name }}</bdi></strong
+        >
         <strong>{{ state.target.shower.singular }} · {{ time(state.target.entry.utcMs) }}</strong>
         <dl class="ui-readings">
           <dt>Mass</dt>
@@ -194,6 +295,9 @@ watch(
         <button class="ui-primary" @click="actions.close">Return to experiment</button>
       </template>
       <template v-else-if="destructive">
+        <strong v-if="state.target?.definition.name"
+          ><bdi>{{ state.target.definition.name }}</bdi></strong
+        >
         <strong v-if="state.target"
           >{{ state.target.shower.singular }} · {{ time(state.target.entry.utcMs) }}</strong
         >
@@ -217,6 +321,9 @@ watch(
         <p>Saved scenarios stay unchanged until you save.</p>
       </template>
       <template v-else-if="proposed">
+        <strong v-if="proposed.definition.name"
+          ><bdi>{{ proposed.definition.name }}</bdi></strong
+        >
         <div class="identity">
           <Sparkles :size="17" aria-hidden="true" />{{ proposed.shower.singular }} · Whole meteor
         </div>
@@ -312,8 +419,8 @@ watch(
         </p>
         <p v-if="preview?.unchanged">This version is already in the sky.</p>
         <p>
-          Changes the working sky only. Save separately to keep a named scenario in this browser.
-          Authored skies cannot be exported yet.
+          This changes the working sky only. Save the sky separately to include this meteor in your
+          scenario. Exports include its source and location.
         </p>
       </template>
       <p role="alert" v-else>{{ preview?.issue }}</p>
@@ -322,10 +429,15 @@ watch(
       <p v-if="state.busy" role="status">Preparing meteor…</p>
       <p v-if="state.error" role="alert">{{ state.error }} Your sky is unchanged.</p>
       <div class="row">
-        <button ref="cancel" class="ui-button" @click="actions.close">Cancel</button>
+        <button ref="cancel" class="ui-button" @click="actions.cancel">Cancel</button>
         <button
           :class="destructive ? 'ui-button ui-danger' : 'ui-primary'"
-          :disabled="state.busy || (!destructive && (!proposed || preview?.unchanged))"
+          :disabled="
+            state.busy ||
+            (state.page === 'rename'
+              ? !actions.canRename.value
+              : !destructive && (!proposed || preview?.unchanged))
+          "
           @click="actions.confirm"
         >
           {{ state.error ? 'Retry' : verb }}
@@ -335,6 +447,44 @@ watch(
   </div>
 </template>
 <style scoped>
+.summary {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.name input {
+  font-size: 16px;
+  min-height: var(--target);
+  user-select: text;
+}
+.scroll {
+  overflow-wrap: anywhere;
+}
+article details {
+  color: var(--mint);
+  font-size: var(--size-note);
+}
+article summary {
+  min-height: var(--target);
+  line-height: var(--target);
+  cursor: pointer;
+}
+article details p {
+  user-select: text;
+  margin-bottom: var(--space-1);
+}
+article time {
+  color: var(--text);
+}
+article p {
+  font-size: var(--size-note);
+}
+article strong {
+  font-weight: 550;
+}
 article .row button {
   flex: auto;
   padding-inline: var(--space-2);

@@ -128,7 +128,9 @@ function toggle(option: 'shell' | 'camo') {
     <template v-if="inspection.panel === 'entry' && source">
       <template v-if="inspection.applied">
         <p>
-          Authored {{ inspection.shower.singular }} ·
+          <bdi v-if="inspection.applied.definition.name"
+            >{{ inspection.applied.definition.name }} · </bdi
+          >Authored {{ inspection.shower.singular }} ·
           {{ inspection.applied.definition.role === 'addition' ? 'Addition' : 'Replacement' }} ·
           {{ inspection.applied.definition.placement ? 'Relocated' : 'Original location' }} ·
           {{
@@ -534,6 +536,9 @@ function toggle(option: 'shell' | 'camo') {
 </template>
 
 <style scoped>
+bdi {
+  overflow-wrap: anywhere;
+}
 .readings {
   color: var(--secondary);
   font-size: var(--size-body);

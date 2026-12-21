@@ -1,4 +1,5 @@
 import { resolveMeteorSet, type AuthoredMeteor, type ResolvedMeteor } from '../scenarios/meteors'
+import { withName } from '../scenarios/meteors/names'
 import { meteorLimit } from '../scenarios/validation'
 import { compileComposition } from '../simulation/composition'
 import { compileEmission } from '../simulation/emission'
@@ -32,7 +33,8 @@ export function authoredLabel(sky: AuthoredSky, id: string) {
     simultaneous.length > 1
       ? ' ' + (simultaneous.indexOf(event) + 1) + ' of ' + simultaneous.length
       : ''
-  return 'Authored ' + event.shower.singular + suffix
+  const source = 'Authored ' + event.shower.singular + suffix
+  return event.definition.name ? event.definition.name + ' · ' + source : source
 }
 
 export const emptyAuthored: AuthoredSky = Object.freeze({
@@ -116,12 +118,35 @@ export async function prepareAuthored(
   let total = 0
   for (const meteor of set.value.events) {
     const old = previous.find(meteor.entry.id)
-    const event =
+    let event: AppliedMeteor
+    if (
       old &&
       old.entry.utcMs === meteor.entry.utcMs &&
       sameSettings(old.definition, meteor.definition)
-        ? old
-        : await calculate(meteor, signal)
+    ) {
+      event = old
+    } else if (
+      old &&
+      old.entry.utcMs === meteor.entry.utcMs &&
+      sameSettings(withName(old.definition, meteor.definition.name ?? ''), meteor.definition)
+    ) {
+      // A rename or its undo keeps both the solved flight and compiled light.
+      event = Object.freeze({ ...old, definition: meteor.definition })
+    } else {
+      try {
+        event = await calculate(meteor, signal)
+      } catch (error) {
+        signal.throwIfAborted()
+        throw new Error(
+          'Meteor ' +
+            (events.length + 1) +
+            ' of ' +
+            set.value.events.length +
+            ' · ' +
+            (error instanceof Error ? error.message : 'Could not prepare the flight.'),
+        )
+      }
+    }
     signal.throwIfAborted()
     total += event.bytes
     if (total > 32 * 1024 * 1024)

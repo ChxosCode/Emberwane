@@ -24,7 +24,20 @@ function setup() {
   const samples = new Map<string, TransferSample>()
   function report(engine: Engine, stage: TransferStage) {
     const specs = transferCases(engine, stage).map((c) => {
-      const bytes = Buffer.from(c.title)
+      const bytes = Buffer.from(
+        c.authored
+          ? JSON.stringify({
+              fileVersion: 2,
+              title: c.title,
+              scenario: {
+                meteors: [
+                  { id: 'authored:a', source: { id: c.entry }, experiment: { massMg: 316 } },
+                  { id: 'authored:b' },
+                ],
+              },
+            })
+          : c.title,
+      )
       if (c.action === 'export') writeFileSync(join(files, c.file), bytes)
       const sample: TransferSample = {
         sha256: sha256(bytes),
@@ -35,8 +48,8 @@ function setup() {
         readings: {
           ...Object.fromEntries(readings.map((key) => [key, '1'])),
           'Simulated outcome': 'Seen',
-          Entry: c.entry,
-          'Flight model': c.model,
+          Entry: c.authored ? 'authored:a' : c.entry,
+          'Flight model': c.authored ? 'Experiment' : c.model,
           Landscape: c.landscapeId,
         },
       }
@@ -70,12 +83,15 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-it('uses eight unique downloads to cover both showers, all models and all directed engine pairs', () => {
+it('retains eight plain downloads and adds three authored downloads to cover both showers, all models and all directed engine pairs', () => {
   const files = engines.flatMap((engine) => transferCases(engine, 'export').map((c) => c.file))
-  expect(new Set(files).size).toBe(8)
+  expect(new Set(files).size).toBe(11)
   for (const engine of engines) {
     const cases = transferCases(engine, 'open')
-    expect(cases.filter((c) => c.producer === 'chromium').map((c) => c.title)).toEqual([
+    expect(cases.filter((c) => c.authored).map((c) => c.producer)).toEqual(engines)
+    expect(
+      cases.filter((c) => !c.authored && c.producer === 'chromium').map((c) => c.title),
+    ).toEqual([
       'GEM empirical',
       'GEM classical',
       'GEM thermal',
@@ -98,7 +114,7 @@ it('matches each download to its recipients and rejects a different scientific r
       expect(inspectTransfer(report(engine, stage), engine, stage, files, samples).status).toBe(
         'pass',
       )
-  expect(exchange(dir, samples).detail).toContain('8 exports · 22 matching imports')
+  expect(exchange(dir, samples).detail).toContain('11 exports · 31 matching imports')
   samples.get('webkit open GEM empirical firefox')!.readings.Height = 'different'
   expect(() => exchange(dir, samples)).toThrow(/Unmatched transfer/)
   samples.delete('webkit open GEM empirical firefox')

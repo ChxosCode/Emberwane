@@ -1,7 +1,7 @@
 import type { ObserverSite } from '../astronomy/earth'
 import { destination } from '../scenarios/meteors/placement'
+import { definitionVersion } from '../scenarios/meteors/names'
 import {
-  meteorVersion,
   type AuthoredMeteor,
   type EntryLocation,
   type ResolvedMeteor,
@@ -124,9 +124,8 @@ export function reschedule(
   if (!input.valid) throw new RangeError('Check the time and location.')
   const { placement: _old, ...base } = event
   const { placement, time } = input
-  return placement
-    ? { ...base, version: meteorVersion, time, placement }
-    : { ...base, version: 1, time }
+  const values = { ...base, time, ...(placement && { placement }) }
+  return { ...values, version: definitionVersion(values) }
 }
 
 export function overlaps(event: AppliedMeteor, sky: AuthoredSky, sourcePresent: boolean) {

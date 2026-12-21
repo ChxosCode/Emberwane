@@ -139,7 +139,14 @@ describe('file and format checks', () => {
       ok: false,
       message: expect.stringContaining('64 KiB'),
     })
-    expect(read).not.toHaveBeenCalled()
+    expect(read).toHaveBeenCalledOnce() // A version 2 file can be larger.
+    const oversized = new Blob([complete, extra])
+    const skip = vi.spyOn(oversized, 'arrayBuffer')
+    expect(await readScenarioFile(oversized)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('128 KiB'),
+    })
+    expect(skip).not.toHaveBeenCalled()
   })
 
   it('handles a missing file, invalid UTF-8 and malformed JSON without quoting the source', async () => {
@@ -194,7 +201,7 @@ describe('file and format checks', () => {
   })
 
   it('requires both versions and rejects revisions that would change a configured result', async () => {
-    await reject(JSON.stringify({ ...file, fileVersion: 2 }), /unsupported file version/i)
+    await reject(JSON.stringify({ ...file, fileVersion: 2 }), /unsupported scenario format/i)
     await reject(
       JSON.stringify({
         ...file,

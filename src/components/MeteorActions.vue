@@ -11,7 +11,8 @@ const { state, canApply, appliedVisibility } = actions
 <template>
   <section v-if="!ui.experimentReason" class="author" aria-label="Meteor in observation">
     <p v-if="ui.applied" class="applied">
-      {{ ui.applied.definition.role === 'replacement' ? 'Replacement' : 'Independent meteor' }} ·
+      <bdi v-if="ui.applied.definition.name">{{ ui.applied.definition.name }} · </bdi
+      >{{ ui.applied.definition.role === 'replacement' ? 'Replacement' : 'Independent meteor' }} ·
       {{ ui.appliedMatch ? 'In sky' : 'Unapplied changes' }}
     </p>
     <p
@@ -100,6 +101,7 @@ const { state, canApply, appliedVisibility } = actions
   margin: 0;
 }
 .author .applied {
+  overflow-wrap: anywhere;
   color: var(--action);
   font-weight: 600;
 }

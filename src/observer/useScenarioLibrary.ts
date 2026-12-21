@@ -32,6 +32,7 @@ type Observer = Pick<
   | 'scenarioOpening'
   | 'captureScenario'
   | 'activateScenario'
+  | 'openingProgress'
   | 'restoreReviewedWorkspace'
   | 'cancelActivation'
   | 'holdLibrary'
@@ -182,6 +183,7 @@ export function useScenarioLibrary(
             : 'observation'
     },
     get progressText() {
+      if (this.preparing && observer.openingProgress.value) return observer.openingProgress.value
       if (this.page === 'importFile' && !this.preparing) return 'Checking scenario file…'
       if (this.page === 'exportFile') return 'Reading the saved sky…'
       const work = this.selectedWork
@@ -581,11 +583,6 @@ export function useScenarioLibrary(
         return
       }
       const origin = links.origin()
-      if (saved.scenario.meteors) {
-        ui.error =
-          'This sky contains authored meteors. It can be reopened in this browser. Export is unavailable until files support these events.'
-        return
-      }
       ui.filePreview = panel!.reviewSavedSky(saved.name, saved.scenario)
       ui.fileTitle = ui.filePreview.title
       // A different tab can change the saved definition before listing.

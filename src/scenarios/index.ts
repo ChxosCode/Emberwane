@@ -74,9 +74,12 @@ function resolve(
     })
   }
   if (!shower || openingUtcMs === undefined || issues.length) return { ok: false, issues }
+  let ordered = values.meteors
   if (values.meteors) {
     const collection = resolveMeteorSet(values.meteors, sky.epochUtcMs, catalog)
     if (!collection.ok) return collection
+    // Use the preparation order at every boundary, including the clean baseline.
+    ordered = Object.freeze(collection.value.events.map((e) => e.definition))
   }
   const compatibility = dependencies(values, shower, landscape, catalog)
   if (saved) checkDependencies(saved, compatibility, issues)
@@ -85,6 +88,7 @@ function resolve(
     ok: true,
     scenario: Object.freeze({
       ...values,
+      ...(ordered && { meteors: ordered }),
       formatVersion: values.meteors ? authoredScenarioVersion : scenarioFormatVersion,
       compatibility,
     }),

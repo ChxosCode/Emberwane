@@ -86,7 +86,7 @@ test('Rejected files preserve local work', async ({ page: p }) => {
   const json = (value: unknown) => Buffer.from(JSON.stringify(value))
   const failures = [
     ['syntax', Buffer.from('{'), /valid JSON/],
-    ['size', Buffer.alloc(65537), /64 KiB/],
+    ['size', Buffer.alloc(131073), /128 KiB/],
     ['encoding', Buffer.from([0xc3, 0x28]), /UTF-8/],
     ['duplicate', Buffer.from('{"\\u0074itle":"unpublished",' + text.slice(1)), /duplicate fields/],
     ['private', json({ ...file, workspace: 'unpublished' }), /unexpected fields/],

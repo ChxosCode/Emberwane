@@ -60,6 +60,7 @@ export interface WorkspaceSummary extends WorkspaceSession {
   readonly landscapeId: Scenario['sky']['landscapeId']
   /** The private observation's UTC, distinct from the save date and opening. */
   readonly utcMs: number
+  readonly authoredCount?: number
   readonly diverged: boolean
 }
 
@@ -277,6 +278,7 @@ export function summarizeCheckpoint(
       showerId: sky.shower.id,
       landscapeId: snapshot.investigation?.flight.landscapeId ?? sky.landscapeId,
       utcMs: snapshot.observation.utcMs,
+      ...(snapshot.scenario.meteors && { authoredCount: snapshot.scenario.meteors.length }),
       diverged: record !== null && !sameSettings(record.scenario, snapshot.scenario),
     }),
   )

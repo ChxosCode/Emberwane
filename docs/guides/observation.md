@@ -69,7 +69,7 @@ This site can store your observation location, unfinished fields and study setti
 
 In Flight, edit a physical experiment and choose **Apply to sky** to replace the original or add another meteor. Apply changes the current sky. Save separately in Explore. A private autosave can contain a newer working version.
 
-Use **Explore → Authored meteors** to watch or inspect an event. Watch starts at 1×. Faster playback can skip authored meteors. A meteor outside your view, behind terrain or without visible light stays on the list. Changing the shower seed leaves these creations intact. The minimum mass and simulation seed affect generated meteors only.
+Use **Explore → Authored meteors** to watch or inspect an event. **More → Rename** sets a public name of up to 48 characters. Clear it to restore the automatic label. Names may repeat. The time and order distinguish simultaneous entries. **Details** shows the source, entry locations and applied settings. Watch starts at 1×. Faster playback can skip authored meteors. A meteor outside your view, behind terrain or without visible light stays on the list. Changing the shower seed leaves these creations intact. The minimum mass and simulation seed affect generated meteors only.
 
 **Local entries** includes authored crossings within 150 km of the point above your site at entry altitude. This distance differs slightly from ground distance. A dark meteor can appear here. **All sky** includes candidates beyond that region, grouped by peak emission. A meteor can enter in one minute and peak in the next.
 
@@ -87,10 +87,10 @@ The combined report uses applied trials. Private experiments stay out of the obs
 
 ## Share a saved sky
 
-Skies with authored meteors are local to this browser. Export is unavailable for those saved versions.
+Check the saved sky and working sky counts in **My scenarios**. A private autosave can have a different set of meteors or different settings for the same meteor. Use **Save changes** or **Save a copy** to include the current applied versions.
 
 1. In **Explore → My scenarios**, open the saved sky’s **More actions** menu and choose **Export saved sky**. Unsaved changes, private studies and drafts stay out of the file.
-2. Check the title, opening and **Included location**. Anyone with the file can read the exact latitude, longitude and elevation. Edit the public title without renaming your local sky. If you prefer another location, cancel and save a separate observation at that site first.
+2. Check the title, opening and **Included location**. Anyone with the file can read the exact latitude, longitude and elevation. Edit the public title without renaming your local sky. For an authored sky, expand **Review included meteors**. Public names, applied settings and exact locations travel with the file. The original entry can reveal an earlier location even after changing sites or moving the meteor.
 3. Choose **Download file**. Share the resulting `.emberwane.json` file or keep it as a backup of this saved sky.
 
 To try a file, select **Explore → My scenarios → Open scenario file**. Review the opening UTC, camera, location and any viewing warnings. **Open sky** replaces the current observation after preparation succeeds. **Cancel** keeps your sky. Choose **Explore → Save a copy** to keep an independent version in this browser. Leave **Use current time and view** unchecked to keep the original opening.
@@ -101,7 +101,7 @@ Keep your tab open. **Saved sky** is the version you deliberately saved. **Autos
 
 - For a temporary failure, use **Retry autosave** or **Retry storage** once access returns. If storage is full, free space without clearing Emberwane’s site data. If another tab blocks the library, protect its work before closing it.
 - If another tab saved a different version, choose **Review work** or **Explore → Resolve conflict**. Save a separate copy to keep both. If the sky was deleted elsewhere, keep your edits in a new copy when storage is available.
-- In **Explore → My scenarios**, an unavailable autosave appears beside its saved sky or under **Unnamed sky**. Choose **Review work → Keep work** to leave it intact. Another version of Emberwane may be able to open it. A compatible saved sky can still be opened. Export is available for skies without authored meteors. Files exclude private work.
+- In **Explore → My scenarios**, an unavailable autosave appears beside its saved sky or under **Unnamed sky**. Choose **Review work → Keep work** to leave it intact. Another version of Emberwane may be able to open it. A compatible saved sky can still be opened. Export includes saved meteors and excludes private work.
 - Only if you no longer want the unavailable work, select **Discard unavailable autosave** and confirm **Discard autosave**. This permanently removes that one autosave. If another tab changes it, review again. Your open sky stays intact. A new edit starts a new autosave. Save a separate copy to keep current work immediately.
 
 If a calculation or landscape fails to load, retry opening it. A temporary interruption does not mean your autosave is damaged.
@@ -117,6 +117,6 @@ Starting a new observation or changing the simulation seed, mass cutoff or sky m
 - **No streaks?** Check the date, flights switch and sunlight. Long quiet intervals can occur even near peak. Try **Local entries → Find a meteor** for the next simulated reference sighting.
 - **Wrong meteor?** **Last meteor** or **I** selects the latest qualifying event in your camera view. Use the featured **Inspect** for the original streak.
 - **Time navigation?** At speeds above 1×, Classical and Thermal suspend meteor playback. Pause or slow down to see flights.
-- **File won’t open?** Choose the original Emberwane download. Files must be valid UTF-8 JSON, 64 KiB or smaller, with compatible versions of the sky and simulation. If opening is interrupted, use **Retry**. A compatibility error requires a compatible application or a different file.
+- **File won’t open?** Choose the original Emberwane download. Files must be valid UTF-8 JSON with compatible versions of the sky and every meteor. The limit is 64 KiB for generated skies and 128 KiB for skies with authored meteors. If any flight fails to prepare, the current sky stays in place. If opening is interrupted, use **Retry**. A compatibility error requires a compatible application or a different file.
 - **Work not autosaved?** Keep your tab open and follow [If autosaving stops](#if-autosaving-stops).
 - **Interrupted search?** Choose **Retry search**. If the model reached a calculation limit, try simpler breakup settings. Keep this tab open while recovering work.

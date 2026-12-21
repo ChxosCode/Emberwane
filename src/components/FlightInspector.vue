@@ -575,7 +575,7 @@ const rise = computed(() =>
       >
         <div class="shower">
           <span role="status" v-if="restorationFeedback">{{ restorationFeedback }}</span>
-          <span v-else class="stream-name">{{
+          <span v-else class="stream-name" :title="ui.applied?.definition.name">{{
             ui.applied ? authoredLabel(ui.authored, ui.applied.entry.id) : ui.shower.name
           }}</span>
           <i /> <span data-testid="phase">{{ phase }}</span>
@@ -1399,6 +1399,12 @@ const rise = computed(() =>
   height: 3px;
   background: #a5afc4;
   border-radius: 50%;
+}
+.stream-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 .shower span:not(.stream-name) {
   font-size: var(--size-note);

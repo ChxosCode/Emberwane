@@ -113,9 +113,37 @@ const camera = computed(() => {
           <p v-if="exporting">Anyone with this file can see the exact location.</p>
         </div>
       </div>
-      <div v-if="review.warnings.length || review.fast">
+      <div v-if="review.authored" role="group" class="meteors" aria-labelledby="included-meteors">
+        <strong id="included-meteors">Authored meteors</strong>
+        <p>{{ review.authored.summary }}</p>
+        <p v-if="review.authored.relocated">
+          {{ review.authored.relocated }} with custom entry coordinates
+        </p>
+        <p id="meteor-disclosure" class="warning">
+          The file includes meteor names, applied settings and exact entry coordinates. Original
+          sources can reveal an earlier location even after you move a meteor or change sites.
+        </p>
+        <details>
+          <summary>Review included meteors <ChevronDown :size="15" aria-hidden="true" /></summary>
+          <ol>
+            <li v-for="(event, i) in review.authored.events" :key="i">
+              <strong
+                ><bdi>{{ event.label }}</bdi></strong
+              >
+              <p>{{ event.rule }} · {{ event.body }}</p>
+              <p v-for="line in event.details" :key="line">{{ line }}</p>
+            </li>
+          </ol>
+        </details>
+      </div>
+      <div v-if="review.warnings.length || review.fast || review.authored?.fast">
         <p v-if="review.warnings.length" class="warning">{{ review.warnings.join(' · ') }}</p>
-        <p v-if="review.fast" class="warning">
+        <p v-if="review.authored?.fast" class="warning">
+          {{ scenario.opening.autoplay ? 'Autoplay hides' : 'Playing at this speed hides' }}
+          {{ review.fast ? 'generated and authored' : 'authored' }} flights. Pause or slow to 1× to
+          watch them.
+        </p>
+        <p v-else-if="review.fast" class="warning">
           {{ scenario.opening.autoplay ? 'Autoplay hides' : 'Playing at this speed hides' }}
           {{ modelLabels[scenario.sky.model] }} flights. Pause or slow to 1× to see them.
         </p>
@@ -132,7 +160,7 @@ const camera = computed(() => {
           <dd v-else>Fixed UTC</dd>
           <dt>Sky conditions</dt>
           <dd>{{ conditionsSummary(scenario.sky.conditions) }}</dd>
-          <dt>Minimum mass</dt>
+          <dt>{{ review.authored ? 'Generated minimum mass' : 'Minimum mass' }}</dt>
           <dd>{{ scenario.sky.minimumMg }} mg</dd>
           <template v-if="scenario.sky.model !== 'empirical'">
             <dt>Material</dt>
@@ -173,7 +201,11 @@ const camera = computed(() => {
           v-if="exporting"
           class="ui-primary"
           :disabled="library.busy || !!titleError"
-          aria-describedby="file-coordinates file-consequences"
+          :aria-describedby="
+            review.authored
+              ? 'file-coordinates meteor-disclosure file-consequences'
+              : 'file-coordinates file-consequences'
+          "
           @click="library.downloadFile()"
         >
           <Download :size="16" aria-hidden="true" /> Download file
@@ -182,7 +214,11 @@ const camera = computed(() => {
           v-else
           class="ui-primary"
           :disabled="library.busy"
-          aria-describedby="file-consequences"
+          :aria-describedby="
+            review.authored
+              ? 'included-meteors meteor-disclosure file-consequences'
+              : 'file-consequences'
+          "
           @click="library.openFile()"
         >
           Open sky
@@ -193,6 +229,28 @@ const camera = computed(() => {
 </template>
 
 <style scoped>
+.meteors {
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+.meteors ol {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  user-select: text;
+}
+.meteors li {
+  margin-block: var(--space-3);
+  color: var(--secondary);
+  font-size: var(--size-note);
+}
+.meteors strong {
+  color: var(--text);
+  font-weight: 550;
+}
+.meteors .warning {
+  margin-block: var(--space-1);
+}
 .file-review,
 .summary,
 .field,

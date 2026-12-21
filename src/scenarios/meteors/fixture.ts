@@ -1,4 +1,4 @@
-import { guidedObservations } from '../../../docs/gold/pre-gold/manifest.json'
+import manifest from '../../../docs/gold/pre-gold/manifest.json' with { type: 'json' }
 import { createArrivals, entryRegion } from '../../simulation/arrivals'
 import { compositionProfiles } from '../../simulation/composition/profiles'
 import { breakupDefaults } from '../../simulation/fragmentation/settings'
@@ -13,7 +13,7 @@ export function valid<T>(result: MeteorResult<T>) {
 // A spatial query gives an independent check on the single-cell resolver.
 export function referenceMeteor(name: 'GEM' | 'PER' = 'GEM') {
   const shower = name === 'GEM' ? geminidShower : perseidShower
-  const { site, seed, events } = guidedObservations
+  const { site, seed, events } = manifest.guidedObservations
   const event = events.find((value) => value.shower === showerKey(shower))!
   const epoch = Date.parse(event.watchStartUtc)
   const utcMs = Date.parse(event.crossingUtc)

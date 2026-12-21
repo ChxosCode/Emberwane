@@ -98,7 +98,7 @@ test('rejects malformed, oversized, private and incompatible content before any 
   let label = fileButton
   for (const [input, reason] of [
     ['{', /valid JSON/i],
-    [' '.repeat(65537), /64 KiB/],
+    [' '.repeat(131073), /128 KiB/],
     [{ ...file, workspace: 'unpublished' }, /unexpected/i],
     [
       {

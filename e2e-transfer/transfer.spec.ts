@@ -47,7 +47,12 @@ async function opening(p: Page, c: Transfer) {
   await expect(field(p, 'Playback speed')).toHaveValue('1')
   await activity(p, c)
   await expect(field(p, 'Sky model')).toHaveValue(c.model)
-  await expect(field(p, 'Min. mass')).toHaveValue('100')
+  if (c.authored) {
+    await expect(p.getByText('23 generated · 1 authored')).toBeVisible()
+    await expect(
+      field(p, 'Local entry by UTC').locator('option').filter({ hasText: 'Opening flash' }),
+    ).toHaveCount(1)
+  } else await expect(field(p, 'Min. mass')).toHaveValue('100')
   await expect(button(p, 'Restore last experiment')).toHaveCount(0)
   return {
     openingUtc: (await field(p, 'Simulation UTC').getAttribute('datetime'))!,
@@ -59,8 +64,19 @@ async function opening(p: Page, c: Transfer) {
   }
 }
 
-async function peak(p: Page, c: Transfer) {
-  await click(p, 'Inspect flight', 'Jump to ' + c.model + ' emission peak')
+async function peak(p: Page, c: Transfer, entry = c.entry) {
+  if (c.authored) {
+    await click(p, 'All sky')
+    const report = p.getByRole('group', { name: 'All sky timeline' })
+    await expect(report.getByText('72 generated · 1 authored')).toBeVisible()
+    await expect(report.getByTestId('sightings').locator('dd')).toHaveText(['1.57', '1'])
+    await click(p, 'Next reference sighting')
+    await expect(field(p, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.776 UTC')
+    await click(p, 'Back to observation', 'Brightest received')
+    await expect(field(p, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.779 UTC')
+    await expect(p.getByTestId('received-mag')).toHaveText('−0.77')
+    await click(p, 'Back to observation', 'Local entries', 'Brightest geometric peak')
+  } else await click(p, 'Inspect flight', 'Jump to ' + c.model + ' emission peak')
   await expect(field(p, 'Flight time')).toHaveAttribute(
     'aria-valuetext',
     c.peakUtc.slice(11, -1) + ' UTC',
@@ -85,15 +101,92 @@ async function peak(p: Page, c: Transfer) {
     [...readings, 'Landscape'],
   )
   for (const key of readings) expect(sample[key], key).toBeTruthy()
-  expect(sample.Entry).toBe(c.entry)
-  expect(sample['Flight model']?.toLowerCase()).toBe(c.model)
+  expect(sample.Entry).toBe(entry)
+  expect(sample['Flight model']?.toLowerCase()).toBe(c.authored ? 'experiment' : c.model)
+  if (c.authored) await expect(view).toContainText('Opening flash')
   expect(sample.Landscape).toContain(c.shower === 'GEM' ? 'Open Prairie' : 'Mountain Valley')
   await p.keyboard.press('Escape')
   await expect(view).toHaveCount(0)
   return { peakUtc, readings: sample }
 }
 
+async function authoredPair(p: Page, c: Transfer, path: string) {
+  await activity(p, c)
+  await click(p, 'Inspect featured Geminid', 'Edit experiment')
+  const mass = p.getByRole('spinbutton', { name: 'Mass', exact: true })
+  await mass.fill('316')
+  await mass.press('Enter')
+  await click(p, 'Apply to sky')
+  await p.getByRole('dialog').getByRole('button', { name: 'Apply to sky' }).click()
+  await expect(button(p, 'Watch in sky')).toBeEnabled()
+  await click(p, 'Back to observation', 'Explore', 'Authored meteors', 'More', 'Rename')
+  await field(p, 'Meteor name').fill('Opening flash')
+  await click(p, 'Save name', 'More', 'Duplicate')
+  await p.getByRole('combobox', { name: 'Schedule atmospheric entry' }).selectOption('relative')
+  await p.getByLabel('Seconds from scenario start').fill('120.125')
+  await click(p, 'Location')
+  await p.getByRole('combobox', { name: 'Entry location' }).selectOption('coordinates')
+  await field(p, 'Latitude (°)').fill('42.2')
+  await field(p, 'Longitude (°)').fill('-88.1')
+  await click(p, 'Add duplicate')
+  await expect(p.getByRole('article')).toHaveCount(2)
+  await click(p, 'Close meteor dialog')
+  const initial = await opening(p, c)
+  await click(p, 'Explore', 'Save current sky')
+  await nameSky(p, localName)
+  const saved = (await rows(p)).skies[0]!.scenario
+  expect(saved.meteors).toMatchObject([
+    {
+      version: 3,
+      name: 'Opening flash',
+      role: 'replacement',
+      time: { kind: 'absolute' },
+      experiment: { massMg: 316 },
+    },
+    {
+      version: 3,
+      name: 'Opening flash copy',
+      role: 'addition',
+      time: { kind: 'relative', offsetMs: 120125 },
+      placement: { latitudeDeg: 42.2, longitudeDeg: -88.1 },
+    },
+  ])
+  const sample = await peak(p, c, saved.meteors![0]!.id)
+  await click(p, 'Edit experiment')
+  await mass.fill('880')
+  await mass.press('Enter')
+  await expect(button(p, 'Loop experiment')).toBeEnabled()
+  await click(
+    p,
+    'Back to observation',
+    'Explore',
+    'My scenarios',
+    'More actions for ' + localName,
+    'Export saved sky',
+  )
+  await expect(button(p, 'Download file')).toHaveAccessibleDescription(/Original sources/)
+  await p.getByText('Review included meteors').click()
+  await expect(p.getByRole('dialog')).toContainText('42.2° N · 88.1° W')
+  await field(p, 'Scenario title').fill(c.title)
+  const pending = p.waitForEvent('download')
+  await click(p, 'Download file')
+  const file = await pending
+  expect(file.suggestedFilename()).toBe(c.file)
+  await file.saveAs(path)
+  expect(readFileSync(path)).toEqual(
+    Buffer.from(
+      JSON.stringify(
+        { type: 'emberwane-scenario', fileVersion: 2, title: c.title, scenario: saved },
+        null,
+        2,
+      ) + '\n',
+    ),
+  )
+  return { ...sample, ...initial }
+}
+
 async function create(p: Page, c: Transfer, path: string) {
+  if (c.authored) return authoredPair(p, c, path)
   await click(p, 'Explore', 'Watch ' + c.name, 'Pause', 'Rewind 10 seconds')
   if (c.landscapeId === 'mountain-valley') {
     await conditions(p)
@@ -204,6 +297,7 @@ async function importFile(p: Page, c: Transfer, path: string) {
   await expect(dialog).toContainText('41.8781° N')
   await expect(dialog).toContainText('87.6298° W')
   await expect(dialog).toContainText('180 m')
+  if (c.authored) await expect(dialog).toContainText('2 meteors · 1 replacement · 1 addition')
   await click(p, 'Open sky')
   return opening(p, c)
 }
@@ -213,7 +307,7 @@ async function receive(p: Page, c: Transfer, path: string) {
   const file = JSON.parse(input.toString('utf8'))
   const initial = await importFile(p, c, path)
   expect(await rows(p)).toEqual(empty)
-  const sample = await peak(p, c)
+  const sample = await peak(p, c, c.authored ? file.scenario.meteors[0].id : c.entry)
   await click(p, 'Back to observation')
   await p.keyboard.press('t')
   await click(p, 'Forward 10 seconds', 'Explore', 'Save a copy')

@@ -13,7 +13,7 @@ import type { ScenarioTime } from './time'
 
 import type { AuthoredMeteor } from './meteors/types'
 
-// V1 remains the portable format. V2 is local until authored file exchange.
+// The serialized scenario has its own version, independent of the file envelope.
 export const scenarioFormatVersion = 1
 export const authoredScenarioVersion = 2
 

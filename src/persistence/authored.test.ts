@@ -25,9 +25,16 @@ it('round-trips the whole authored sky locally and never down-converts it to a p
   const captured = createScenario({ sky, presentation, opening, meteors: meteors! })
   assert(captured.ok)
   expect(captured.scenario).toEqual(versionTwo)
-  expect(encodeScenarioFile('Private', captured.scenario)).toMatchObject({
-    ok: false,
-    message: expect.stringMatching(/local/),
+  const download = encodeScenarioFile('My sky', captured.scenario)
+  assert(download.ok)
+  expect(await readScenarioFile(download.blob)).toEqual({
+    ok: true,
+    value: {
+      type: 'emberwane-scenario',
+      fileVersion: 2,
+      title: 'My sky',
+      scenario: captured.scenario,
+    },
   })
   expect(
     await readScenarioFile(

@@ -104,6 +104,7 @@ const cancel = useTemplateRef('cancel')
 const stop = useTemplateRef('stop')
 const back = useTemplateRef('back')
 const picker = useTemplateRef('picker')
+const meteorCount = (n = 0) => (n === 1 ? '1 authored meteor' : n + ' authored meteors')
 const importButton = useTemplateRef('importButton')
 const filePage = computed(() => library.page === 'exportFile' || library.page === 'importFile')
 function chooseFile() {
@@ -397,8 +398,8 @@ watch(
                   {{ showerName(item.sky.showerId) }} · {{ landscapes[item.sky.landscapeId].name }}
                 </p>
                 <p>Opening · {{ stamp(item.sky.openingUtcMs) }}</p>
-                <p v-if="item.sky.authoredCount">
-                  Authored meteors · {{ item.sky.authoredCount }} · Local only
+                <p v-if="item.sky.authoredCount || item.work?.authoredCount">
+                  Saved sky · {{ meteorCount(item.sky.authoredCount) }}
                 </p>
               </template>
               <template v-else-if="item.work">
@@ -424,6 +425,9 @@ watch(
                   >
                 </span>
                 <p>{{ autosavedAt(item.work) }}</p>
+                <p v-if="item.sky?.authoredCount || item.work.authoredCount">
+                  Working sky · {{ meteorCount(item.work.authoredCount) }}
+                </p>
                 <p v-if="item.work.diverged" class="difference">
                   Different sky configuration · {{ showerName(item.work.showerId) }} ·
                   {{ landscapes[item.work.landscapeId].name }}
@@ -478,10 +482,7 @@ watch(
               <template v-if="item.sky">
                 <button @click="choose(item, 'rename')">Rename</button>
                 <button @click="choose(item, 'duplicate')">Duplicate</button>
-                <span v-if="item.sky.authoredCount" class="local-only"
-                  >Export unavailable for authored skies</span
-                >
-                <button v-else @click="choose(item, 'exportFile')">Export saved sky</button>
+                <button @click="choose(item, 'exportFile')">Export saved sky</button>
               </template>
               <button
                 v-if="item.work"
@@ -855,12 +856,6 @@ watch(
 </template>
 
 <style scoped>
-.local-only {
-  font-size: var(--size-note);
-  align-self: center;
-  color: var(--secondary);
-  padding: var(--space-2);
-}
 .library-view {
   --inset: var(--space-5);
   display: flex;

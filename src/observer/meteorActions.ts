@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, shallowReactive, type InjectionKey, type ShallowRef } from 'vue'
 import type { Horizontal } from '../astronomy/frames'
 import type { ScenarioSky } from '../scenarios'
+import { copyName, meteorNameError, withName } from '../scenarios/meteors/names'
 import { duplicateMeteor, type AuthoredId, type AuthoredMeteor } from '../scenarios/meteors'
 import type { FlightSolution } from '../simulation/solutions'
 import { captureMeteor, newMeteorId } from './authoredMeteor'
@@ -27,6 +28,7 @@ export interface PlacementEdit {
 }
 type Commands = {
   savedId: () => string | undefined
+  epoch: () => number | undefined
   cursor: () => number
   sky: ShallowRef<AuthoredSky>
   ui: FlightInspection
@@ -41,13 +43,14 @@ type Commands = {
   sourcePresent: (event: AppliedMeteor) => boolean
 }
 type Change = { definitions: readonly AuthoredMeteor[]; id: AuthoredId }
-type Page = 'edit' | 'list' | 'review' | 'remove' | 'undo' | 'applied'
+type Page = 'rename' | 'edit' | 'list' | 'review' | 'remove' | 'undo' | 'applied'
 export type MeteorActions = ReturnType<typeof useMeteorActions>
 export const meteorActionsKey: InjectionKey<MeteorActions> = Symbol('authored meteor actions')
 
 export function useMeteorActions({
   sky,
   cursor,
+  epoch,
   savedId,
   ui,
   capture,
@@ -69,6 +72,7 @@ export function useMeteorActions({
     id: null as AuthoredId | null,
     role: 'replacement' as AuthoredMeteor['role'],
     delay: 5 as 0 | 5 | 10,
+    name: '',
     look: 'sky' as 'sky' | 'A' | 'B' | 'keep',
     undo: null as Change | null,
     notice: '',
@@ -147,7 +151,10 @@ export function useMeteorActions({
         state.error = copy.issues[0]!.message
         return
       }
-      base = copy.value.definition
+      const name = event.definition.name
+      base = name
+        ? withName(copy.value.definition, copyName(name, sky.value.definitions))
+        : copy.value.definition
     }
     state.edit = {
       previous: sky.value,
@@ -163,6 +170,8 @@ export function useMeteorActions({
   function backToList(id = state.edit?.event.definition.id) {
     state.focus = id ?? null
     state.edit = null
+    state.target = null
+    state.id = null
     show('list')
   }
   function applyPlacement(edit: PlacementEdit, proposed: AuthoredMeteor, prepared: AuthoredSky) {
@@ -185,6 +194,16 @@ export function useMeteorActions({
     state.notice = edit.duplicate ? 'Independent meteor added' : 'Meteor updated in sky'
     backToList(id)
   }
+  function rename(event: AppliedMeteor) {
+    state.target = event
+    state.name = event.definition.name ?? ''
+    state.id = event.definition.id
+    show('rename')
+  }
+  const nameError = computed(() => (state.name.trim() ? meteorNameError(state.name.trim()) : ''))
+  const canRename = computed(
+    () => !nameError.value && state.name.trim() !== (state.target?.definition.name ?? ''),
+  )
   function remove(event: AppliedMeteor) {
     state.target = event
     state.id = event.definition.id
@@ -216,7 +235,10 @@ export function useMeteorActions({
       } else {
         if ((previous.find(id) ?? null) !== state.target)
           throw Error('The meteor changed. Review it again.')
-        if (page === 'review') {
+        if (page === 'rename') {
+          if (!state.target || !canRename.value) return
+          definitions.push(withName(state.target.definition, state.name.trim()))
+        } else if (page === 'review') {
           next = project(id).definition
           if (sameSettings(next, state.target?.definition)) throw Error('No changes to apply.')
           definitions.push(next)
@@ -234,6 +256,11 @@ export function useMeteorActions({
         throw Error('The sky or experiment changed during preparation. Review it again.')
       commit(prepared, id, page === 'undo')
       state.undo = page === 'undo' ? null : { definitions: previous.definitions, id }
+      if (page === 'rename') {
+        state.notice = state.name.trim() ? 'Meteor renamed' : 'Automatic label restored'
+        backToList(id)
+        return
+      }
       state.notice =
         page === 'undo'
           ? 'Meteor change undone'
@@ -275,7 +302,19 @@ export function useMeteorActions({
     edit,
     backToList,
     applyPlacement,
-    cancel: () => (state.edit ? backToList() : close()),
+    rename,
+    nameError,
+    canRename,
+    epoch,
+    cancel: () => {
+      if (state.page === 'rename') {
+        pending?.abort()
+        pending = undefined
+        state.busy = false
+        backToList(state.target?.definition.id)
+      } else if (state.edit) backToList()
+      else close()
+    },
     remove,
     undo,
     confirm,

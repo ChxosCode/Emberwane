@@ -12,7 +12,6 @@ import { keys, problem } from '../fields'
 import { isScenarioStart, resolveOpeningTime } from '../time'
 import type { ScenarioIssue } from '../types'
 import {
-  meteorVersion,
   type AuthoredId,
   type AuthoredMeteor,
   type MeteorCompatibility,
@@ -20,6 +19,7 @@ import {
   type MeteorValues,
   type ResolvedMeteor,
 } from './types'
+import { definitionVersion } from './names'
 import { relocateEntry } from './placement'
 import { readMeteor, readMeteorValues } from './validation'
 
@@ -147,7 +147,7 @@ function bind(
     saved ??
     Object.freeze({
       ...values,
-      version: values.placement ? meteorVersion : 1,
+      version: definitionVersion(values),
       compatibility: expected,
     })
   return Object.freeze({ definition, shower, original: freezeEntry(original), incident, entry })

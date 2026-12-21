@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { authoredLabel } from './observer/authoredSky'
 import { meteorActionsKey } from './observer/meteorActions'
 import MeteorHost from './components/MeteorHost.vue'
 import CelestialOverlay from './components/CelestialOverlay.vue'
@@ -362,7 +363,7 @@ function currentView(): ViewSnapshot {
     ])
     if (inspection.applied)
       context.push([
-        'Authored ' + inspection.applied.shower.singular,
+        authoredLabel(inspection.authored, inspection.applied.entry.id),
         inspection.applied.definition.role === 'replacement' ? 'Replacement' : 'Addition',
       ])
   }

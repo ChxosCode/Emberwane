@@ -51,17 +51,35 @@ export function inspectTransfer(
     )
     const sample: TransferSample = JSON.parse(measurements[0].description)
     const bytes = readFileSync(join(files, c.file))
-    assert(bytes.length > 0 && bytes.length <= 65536, 'Invalid size for ' + c.file)
+    assert(
+      bytes.length > 0 && bytes.length <= (c.authored ? 131072 : 65536),
+      'Invalid size for ' + c.file,
+    )
     assert.equal(sample.bytes, bytes.length)
     assert.equal(sample.sha256, sha256(bytes), 'Changed download for ' + c.file)
     assert.equal(sample.openingUtc, c.openingUtc)
     assert.deepEqual(sample.view, c.view, 'Changed opening camera for ' + c.title)
     assert.equal(sample.peakUtc, c.peakUtc)
-    assert.equal(sample.readings.Entry, c.entry)
-    assert.equal(sample.readings['Flight model']?.toLowerCase(), c.model)
+    if (c.authored) {
+      const file = JSON.parse(bytes.toString('utf8'))
+      assert.equal(file.fileVersion, 2)
+      assert.equal(file.title, c.title)
+      const [primary, copy] = file.scenario.meteors
+      assert.equal(file.scenario.meteors.length, 2)
+      assert.equal(primary.source.id, c.entry)
+      assert.equal(primary.experiment.massMg, 316)
+      assert.notEqual(primary.id, copy.id)
+      assert.match(primary.id, /^authored:[a-zA-Z0-9_-]{1,64}$/)
+      assert.equal(sample.readings.Entry, primary.id)
+      assert.equal(sample.readings['Flight model'], 'Experiment')
+      assert.equal(sample.readings['Simulated outcome'], 'Seen')
+    } else {
+      assert.equal(sample.readings.Entry, c.entry)
+      assert.equal(sample.readings['Flight model']?.toLowerCase(), c.model)
+    }
     for (const key of [...readings, 'Landscape']) {
       assert(sample.readings[key]?.trim(), 'Missing ' + key + ' for ' + c.title)
-      if (!['Flight model', 'Simulated outcome', 'Landscape'].includes(key))
+      if (!['Entry', 'Flight model', 'Simulated outcome', 'Landscape'].includes(key))
         assert.match(sample.readings[key]!, /\d/, 'No measurement for ' + key)
     }
     assert.match(sample.readings['Simulated outcome']!, /^(Seen|Missed)$/)
@@ -76,7 +94,7 @@ export function exchange(dir: string, samples: Samples) {
   const rows = [
     '# Scenario transfer',
     '',
-    'Each browser exported a reviewed saved sky while keeping its personal trial, observer seed and invalid draft local. Each recipient started with an empty library, saved a variation and reopened the original. See [measurements](measurements.json) and [execution summary](summary.md).',
+    'Each browser shared generated and authored skies. Only saved inputs crossed the file boundary. The Winter pair includes a named replacement and an independently scheduled, relocated addition. Each recipient started with an empty library, saved a variation and reopened the original. See [measurements](measurements.json) and [execution summary](summary.md).',
     '',
     '| File | Exporter | Bytes | Peak UTC | Received magnitude | Matching recipients |',
     '| --- | --- | ---: | --- | --- | --- |',

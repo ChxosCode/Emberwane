@@ -152,6 +152,7 @@ interface Preparation {
   readonly quality: LandscapeQuality
   readonly limit: number
   readonly signal: AbortSignal
+  readonly progress?: (completed: number, total: number) => void
   /** A restored inspection can use a different panorama and UTC from its parked map. */
   readonly inspectionLandscape?: LandscapeId
   readonly coverageTime?: (config: Configuration, authored: AuthoredSky) => Promise<number | null>
@@ -186,7 +187,15 @@ export async function prepareOpening(destination: Destination, request: Preparat
     signal.throwIfAborted()
     const terrain = staged ? staged.mask : request.terrain
     if (!terrain) throw new GraphicsError('horizon')
-    const authored = await prepareAuthored(destination.scenario.meteors, sky.epochUtcMs, signal)
+    const definitions = destination.scenario.meteors
+    if (definitions) request.progress?.(0, definitions.length)
+    const authored = await prepareAuthored(
+      definitions,
+      sky.epochUtcMs,
+      signal,
+      undefined,
+      request.progress,
+    )
     const config = {
       shower: resolved.shower,
       site,

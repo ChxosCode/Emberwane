@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { click, expect, resume, start, test, type Page } from '../e2e-durability/profile'
 import { trial, mass } from '../e2e-durability/experiment'
 import { rows, nameSky, openSky } from '../e2e/fixtures/workspaceRows'
@@ -52,9 +53,48 @@ test('a local authored Perseid survives process restarts independently of the la
   await click(open, 'Explore', 'Authored meteors')
   await expect(open.getByRole('article')).toContainText('316 mg')
   await click(open, 'Close meteor dialog', 'Explore', 'My scenarios', 'More actions for ' + name)
-  await expect(open.getByText('Export unavailable for authored skies')).toBeVisible()
-  await expect(button(open, 'Export saved sky')).toHaveCount(0)
+  await click(open, 'Export saved sky')
+  const review = open.getByRole('dialog', { name: 'Export saved sky' })
+  await expect(review).toContainText('current changes are excluded')
+  await review.getByText('Review included meteors').click()
+  await expect(review).toContainText('316 mg')
+  await expect(review).not.toContainText(/710 mg|880 mg/)
+  const pending = open.waitForEvent('download')
+  await click(open, 'Download file')
+  const file = await readFile(await (await pending).path(), 'utf8')
+  expect(JSON.parse(file)).toEqual({
+    type: 'emberwane-scenario',
+    fileVersion: 2,
+    title: name,
+    scenario: saved.scenario,
+  })
   expect(await rows(open)).toEqual(before)
+  const picker = open.waitForEvent('filechooser')
+  await click(open, 'Open scenario file')
+  await (
+    await picker
+  ).setFiles({
+    name: 'summer.emberwane.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(file),
+  })
+  await click(open, 'Open sky')
+  await expect(open.getByRole('dialog')).toHaveCount(0)
+  expect(await rows(open)).toEqual(before)
+  const copyName = 'Imported summer'
+  await click(open, 'Explore', 'Save a copy')
+  await nameSky(open, copyName)
+  const copies = await rows(open)
+  const copy = copies.skies.find((s) => s.name === copyName)!
+  expect(copy.id).not.toBe(saved.id)
+  expect(copy.scenario).toEqual(saved.scenario)
+  expect(copies.named).toEqual(before.named)
+  const recipient = await profile.launch()
+  await start(recipient)
+  await openSky(recipient, copyName)
+  await click(recipient, 'Explore', 'Authored meteors')
+  await expect(recipient.getByRole('article')).toContainText('316 mg')
+  expect(await rows(recipient)).toEqual(copies)
   const next = await profile.launch()
   await start(next)
   await resume(next, 'Flight', name)
@@ -63,7 +103,7 @@ test('a local authored Perseid survives process restarts independently of the la
   await expect(next.getByRole('dialog')).toContainText('710 mg')
   await click(next, 'Return to experiment', 'Reset entire experiment', 'Reset experiment')
   await expect(mass(next)).toHaveValue('710')
-  expect((await rows(next)).skies).toEqual([saved])
+  expect((await rows(next)).skies).toEqual(copies.skies)
 })
 
 test('a rescheduled and relocated meteor and its independent private trial survive a cold restart', async ({

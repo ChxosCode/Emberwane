@@ -489,8 +489,10 @@ defineExpose({ show })
               most recent change in this visit.
             </p>
             <p>
-              Save the sky separately to keep a named version. Skies with authored meteors can be
-              opened in this browser. File export is unavailable for them.
+              <strong>More → Rename</strong> gives the meteor a public name of up to 48 characters.
+              Clear it to restore the automatic label. Choose Details to check its original and
+              relocated entry coordinates. Save the sky separately to include these changes in a
+              file.
             </p>
           </details>
           <details v-if="map">
@@ -515,8 +517,9 @@ defineExpose({ show })
             <p>
               In <strong>My scenarios</strong>, choose
               <strong>More actions → Export saved sky</strong>. Review the title and exact location
-              before choosing <strong>Download file</strong>. The file excludes unsaved changes,
-              experiments and private studies.
+              before choosing <strong>Download file</strong>. Saved meteors include their names,
+              applied settings and original sources. Even after changing sites, their positions can
+              reveal an earlier location. Private trials, studies and unsaved changes stay here.
             </p>
             <p>
               To try a shared sky, choose <strong>Open scenario file</strong>, review its opening

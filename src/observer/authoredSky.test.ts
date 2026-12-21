@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { assert, expect, it, vi } from 'vitest'
 import { capture, draw, jobs, render, settle, start } from './observerTestHarness'
 import { exampleEntry } from './examples'
 import { breakupDefaults } from '../simulation/fragmentation/settings'
@@ -315,4 +315,43 @@ it('cancels and retries an epoch change atomically, recomputing only relative fl
   await settle()
   expect(ui.trial!.massMg).toBe(710)
   expect(ui.utcMs).toBe(epoch + 60000 + (utcMs - first.entry.utcMs))
+})
+
+it('renames an applied flight and undoes its label without solving or changing a parked study', async () => {
+  const { app, actions, ui } = await workingTrial()
+  const before = await app.captureWorkspace()
+  assert(before.ok)
+  const old = app.authored.value.events[0]!
+  actions.list()
+  actions.rename(old)
+  actions.state.name = 'Ten seconds'
+  await actions.confirm()
+  const renamed = app.authored.value.events[0]!
+  expect(renamed.definition).toMatchObject({ name: 'Ten seconds', version: 3, id: old.entry.id })
+  expect(renamed.solution).toBe(old.solution)
+  expect(renamed.emission).toBe(old.emission)
+  expect(jobs).toHaveLength(0)
+  actions.undo()
+  await actions.confirm()
+  expect(jobs).toHaveLength(0)
+  expect(app.authored.value.events[0]!.solution).toBe(old.solution)
+  expect(capture(app).meteors).toEqual([old.definition])
+  actions.list()
+  actions.rename(app.authored.value.events[0]!)
+  actions.state.name = 'Changing sky'
+  await actions.confirm()
+  actions.close()
+  await settle()
+  const after = await app.captureWorkspace()
+  assert(after.ok)
+  expect(after.snapshot.previous).toEqual(before.snapshot.previous)
+  app.restoreExperiment()
+  await settle()
+  expect(ui.trial!.massMg).toBe(710)
+  actions.review()
+  expect(actions.preview.value?.value?.definition).toMatchObject({
+    name: 'Changing sky',
+    id: old.entry.id,
+    experiment: { massMg: 710 },
+  })
 })

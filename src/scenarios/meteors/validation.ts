@@ -1,3 +1,4 @@
+import { meteorNameError } from './names'
 import { materialProfiles } from '../../simulation/materials'
 import {
   choice,
@@ -22,7 +23,6 @@ import {
   spectralControls,
 } from './parameters'
 import {
-  meteorVersion,
   type AuthoredId,
   type AuthoredMeteor,
   type MeteorCompatibility,
@@ -81,10 +81,18 @@ const placement = record<EntryLocation>({
 })
 const originalValues = record(inputs)
 const movedValues = record({ ...inputs, placement })
-export const readMeteorValues: Reader<MeteorValues> = (value, path, issues) =>
-  value && typeof value === 'object' && Object.hasOwn(value, 'placement')
-    ? movedValues(value, path, issues)
-    : originalValues(value, path, issues)
+const name: Reader<string> = (value, path, issues) =>
+  typeof value === 'string' && !meteorNameError(value)
+    ? value
+    : problem(issues, path, 'Invalid meteor name.')
+const namedValues = record({ ...inputs, name })
+const namedMovedValues = record({ ...inputs, placement, name })
+export const readMeteorValues: Reader<MeteorValues> = (value, path, issues) => {
+  const moved = value && typeof value === 'object' && Object.hasOwn(value, 'placement')
+  if (value && typeof value === 'object' && Object.hasOwn(value, 'name'))
+    return (moved ? namedMovedValues : namedValues)(value, path, issues)
+  return (moved ? movedValues : originalValues)(value, path, issues)
+}
 
 const compatibility = record<MeteorCompatibility>({
   generator: identifier,
@@ -105,10 +113,15 @@ const original = record({
       ? (1 as const)
       : problem(issues, path, 'Unsupported authored meteor version.', 'unsupported-format'),
 })
-const moved = record({ ...inputs, compatibility, version: choice(meteorVersion), placement })
-export const readMeteor: Reader<AuthoredMeteor> = (value, path, issues) =>
-  value &&
-  typeof value === 'object' &&
-  Object.getOwnPropertyDescriptor(value, 'version')?.value === meteorVersion
-    ? moved(value, path, issues)
-    : original(value, path, issues)
+const moved = record({ ...inputs, compatibility, version: choice(2), placement })
+const named = record({ ...inputs, compatibility, version: choice(3), name })
+const namedMoved = record({ ...inputs, compatibility, version: choice(3), placement, name })
+export const readMeteor: Reader<AuthoredMeteor> = (value, path, issues) => {
+  if (value && typeof value === 'object') {
+    const version = Object.getOwnPropertyDescriptor(value, 'version')?.value
+    if (version === 3)
+      return (Object.hasOwn(value, 'placement') ? namedMoved : named)(value, path, issues)
+    if (version === 2) return moved(value, path, issues)
+  }
+  return original(value, path, issues)
+}

@@ -162,7 +162,8 @@ onMounted(() => heading.value?.focus())
     </div>
     <div class="content ui-scroll">
       <div class="identity">
-        {{ event.shower.singular }} ·
+        <bdi v-if="base.name" class="copy-name">{{ base.name }} · </bdi
+        >{{ event.shower.singular }} ·
         {{
           duplicate ? 'Independent copy' : base.role === 'replacement' ? 'Replacement' : 'Addition'
         }}
@@ -325,6 +326,9 @@ onMounted(() => heading.value?.focus())
 </template>
 
 <style scoped>
+.copy-name {
+  overflow-wrap: anywhere;
+}
 .editor {
   height: min(800px, var(--dialog-limit) - 2px);
   display: grid;

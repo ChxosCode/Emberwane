@@ -202,6 +202,9 @@ export function checkDistribution(
     required.add('MeteorDialog.js')
     required.add('MeteorDialog.css')
   }
+  // Both deferred dialogs share the same event and location descriptions.
+  if (existsSync(join(sourceRoot, 'src/observer/meteorSummary.ts')))
+    required.add('meteorSummary.js')
   const names = new Map<string, string>()
   const sources = new Map<string, string>()
   const checkLinks = new Set<string>()

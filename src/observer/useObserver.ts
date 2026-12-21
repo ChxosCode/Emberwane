@@ -1470,6 +1470,12 @@ export function useObserver(
     if (!skyTime) throw Error('No active observation.')
     const prior = authored.value.find(id)
     const event = next.find(id)
+    if (prior && event && prior.solution === event.solution) {
+      // A label change keeps the witnessed sample, navigation and private trial.
+      authored.value = next
+      refreshLayers()
+      return
+    }
     const was = inspection.selected
     const changing =
       inspection.inspecting && was && (was.id === id || (!prior && event?.original.id === was.id))
@@ -1563,6 +1569,7 @@ export function useObserver(
   const authoring = useMeteorActions({
     sky: authored,
     savedId: () => history.last.value?.entry.id,
+    epoch: () => skyTime?.observation.epochUtcMs,
     cursor: () => skyTime!.bookmark().utcMs,
     ui: inspection,
     capture: () => captureScenario(),
@@ -2310,6 +2317,7 @@ export function useObserver(
     }
   }
 
+  const openingProgress = ref('')
   const {
     activation,
     activateScenario,
@@ -2318,7 +2326,10 @@ export function useObserver(
     cancelActivation,
     graphicsInterrupted,
   } = useScenarioActivation(clock, {
-    beforeChange: () => checkpoint?.depart(),
+    beforeChange: () => {
+      openingProgress.value = ''
+      checkpoint?.depart()
+    },
     available: () =>
       !!(
         skyTime &&
@@ -2370,6 +2381,13 @@ export function useObserver(
       const current = terrain.value!
       const request = {
         signal,
+        progress(completed: number, total: number) {
+          if (!signal.aborted)
+            openingProgress.value =
+              completed < total
+                ? 'Preparing authored meteors · ' + (completed + 1) + ' of ' + total
+                : ''
+        },
         terrain: current,
         landscapeId: scenery.id,
         quality: scenery.quality,
@@ -3054,6 +3072,7 @@ export function useObserver(
     activateScenario,
     cancelActivation,
     activation,
+    openingProgress,
     scenarioOpening,
     observationSetup,
     observationRevision,

@@ -1,5 +1,5 @@
 import manifest from '../../docs/gold/pre-gold/manifest.json' with { type: 'json' }
-import type { Engine } from './deviceCandidate.ts'
+import { engines, type Engine } from './deviceCandidate.ts'
 import { replayMatrix, type ReplayCase } from './replayCases.ts'
 
 export const transferStages = ['export', 'open'] as const
@@ -14,7 +14,7 @@ export interface TransferSample {
   readings: Record<string, string>
 }
 
-function transferCase(c: ReplayCase, producer: Engine, action: TransferStage) {
+function transferCase(c: ReplayCase, producer: Engine, action: TransferStage, authored = false) {
   const winter = c.shower === 'GEM'
   const ref = manifest.guidedObservations.events.find((e) => e.shower.startsWith(c.shower + '.'))!
   // Give files for the same sky different public titles as well as different
@@ -22,6 +22,7 @@ function transferCase(c: ReplayCase, producer: Engine, action: TransferStage) {
   const title = producer === 'chromium' ? c.title : c.title + ' ' + producer
   return {
     ...c,
+    authored,
     title,
     producer,
     action,
@@ -29,9 +30,9 @@ function transferCase(c: ReplayCase, producer: Engine, action: TransferStage) {
     file: title.replaceAll(' ', '-') + '.emberwane.json',
     name: winter ? 'Geminids' : 'Perseids',
     landscapeId: winter ? 'open-prairie' : 'mountain-valley',
-    view: { azimuth: winter ? 349 : 180, altitude: winter ? 45 : 60, fov: 71 },
+    view: { azimuth: winter ? 349 : 180, altitude: winter ? 45 : 60, fov: authored ? 72 : 71 },
     openingUtc: ref.watchStartUtc,
-    peakUtc: ref.peakUtc[c.model],
+    peakUtc: authored ? '2026-12-14T08:01:27.772Z' : ref.peakUtc[c.model],
     entry: ref.id,
   }
 }
@@ -39,7 +40,7 @@ function transferCase(c: ReplayCase, producer: Engine, action: TransferStage) {
 // Each of the six Chromium downloads goes to all three engines. Exercise
 // both other writers too, sending their files to each of the other engines.
 export function transferCases(engine: Engine, stage: TransferStage) {
-  return replayMatrix.flatMap((c) => {
+  const plain = replayMatrix.flatMap((c) => {
     const producers: Engine[] = ['chromium']
     if (c.shower === 'GEM' && c.model === 'empirical') producers.push('firefox')
     if (c.shower === 'PER' && c.model === 'thermal') producers.push('webkit')
@@ -47,4 +48,10 @@ export function transferCases(engine: Engine, stage: TransferStage) {
       .filter((p) => (stage === 'export' ? p === engine : p === 'chromium' || p !== engine))
       .map((p) => transferCase(c, p, stage))
   })
+  const authored = engines
+    .filter((p) => stage === 'open' || p === engine)
+    .map((p) =>
+      transferCase({ title: 'Winter pair', shower: 'GEM', model: 'empirical' }, p, stage, true),
+    )
+  return [...plain, ...authored]
 }

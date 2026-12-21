@@ -63,7 +63,7 @@ Detection covers the whole event. **Watching best path** assumes you look at the
 2. Review the entire meteor, even when inspecting one fragment. **Replace original meteor** keeps the original crossing time and location. **Add as a separate meteor** keeps both, five seconds apart by default. Choose the same time for intentional overlap or ten seconds for a longer gap.
 3. The active color recipe goes with the meteor. Use the sky appearance or explicitly choose A or B for the meteor’s optics. Exposure, Enhanced, diagnostic lighting, Train and Recovery stay separate.
 4. Confirm to change the working sky. Flight stays paused. **Watch in sky** frames the applied meteor and plays at 1× with about three seconds of lead-in. Your saved opening stays unchanged.
-5. To keep the working sky in your library, choose **Save underlying sky** or return to observation and save in Explore. Skies with authored meteors stay local to this browser.
+5. To keep the working sky in your library, choose **Save underlying sky** or return to observation and save in Explore. To share that saved version, return to Observation and choose **Explore → My scenarios → More actions → Export saved sky**.
 
 Open **Explore → Authored meteors** to watch or inspect a creation, even after its minute passes. A dark or hidden meteor remains available for inspection. Applied events appear alongside generated meteors in Local entries, All sky and searches. Replacements suppress their original throughout the observation. Updates can move a peak to a different reporting minute. The generated shower model and mass cut leave the applied trial unchanged. Use 1× or slower for authored playback.
 
@@ -73,7 +73,7 @@ To adjust an applied event, return to the observation and choose **Explore → A
 
 ## Protect your work
 
-If autosave stops, keep this tab open. Retry when storage is available or use **Review work**. **Keep work** preserves an unavailable autosave. If a separate copy is available, use it to preserve your current edits. An exported sky excludes private trials. File export is unavailable for skies containing authored meteors.
+If autosave stops, keep this tab open. Retry when storage is available or use **Review work**. **Keep work** preserves an unavailable autosave. If a separate copy is available, use it to preserve your current edits. Export includes saved meteor names, applied settings and entry locations. Original sources can reveal a previous location. Review the file before sharing it. Private trials and studies stay here.
 
 **Back to observation** restores the original time and view. **Continue from here** keeps the inspected time and direction, paused, with the original sky model. In a guided visit, **View example sky** stays in the example. **Leave example** returns to the observation from before the visit and can discard edits made in the example. Check **Other exits** or **More** for these choices.
 
