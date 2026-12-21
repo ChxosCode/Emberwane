@@ -57,6 +57,10 @@ it('requires an actual relaunch, one run per case and the selected engine', () =
   const visits = annotation('browser-launches', [view, view])
   const specs = [
     spec('recipient.spec.ts', 'Recipient restart', [visits, annotation('workspace-evidence', {})]),
+    spec('recipient.spec.ts', 'Aurora recipient restart', [
+      visits,
+      annotation('workspace-evidence', {}),
+    ]),
     spec('rejection.spec.ts', 'Rejected files preserve local work', [
       annotation('persistence-recovery', {}),
     ]),
@@ -64,7 +68,7 @@ it('requires an actual relaunch, one run per case and the selected engine', () =
   const report = {
     config: { rootDir: resolve('e2e-persistence'), forbidOnly: true, argv: [] },
     suites: [{ specs }],
-    stats: { expected: 2, skipped: 0 },
+    stats: { expected: specs.length, skipped: 0 },
     errors: [],
   } as unknown as JSONReport
   expect(inspectJourneys(report, 'webkit', []).status).toBe('pass')
@@ -86,6 +90,7 @@ function sample() {
   }
   const event = manifest.guidedObservations.events.find((entry) => entry.shower.startsWith('PER.'))!
   const inputSHA256 = write('files/PER-empirical.emberwane.json', 'source')
+  const auroraInput = write('files/Aurora-pair.emberwane.json', 'combined')
   const reading = {
     Entry: event.id,
     'Flight model': 'Experiment',
@@ -96,6 +101,14 @@ function sample() {
     'Air-relative speed': '58 km/s',
   }
   const sample = { before: reading, after: { ...reading }, openingUtc: event.watchStartUtc }
+  const combined = {
+    ...reading,
+    Entry: 'authored:companion',
+    'Captured UTC': '2026-12-14 08:01:27.820 UTC',
+    Aurora: 'Creative placement',
+    'Authored meteors': '2 in this sky',
+    'Applied result': 'Private preview · Thermal trial',
+  }
   const rows: Journey[] = []
   for (const engine of engines) {
     const outputSHA256 = write('exchange/' + engine + '-variation.emberwane.json', 'variation')
@@ -105,6 +118,20 @@ function sample() {
         title: 'Recipient restart',
         restarts: 1,
         evidence: { ...sample, inputSHA256, outputSHA256, massMg: 710 },
+      },
+      {
+        engine,
+        title: 'Aurora recipient restart',
+        restarts: 1,
+        evidence: {
+          openingUtc: '2026-12-14T08:01:24.000Z',
+          before: combined,
+          after: { ...combined },
+          inputSHA256: auroraInput,
+          outputSHA256: write('exchange/' + engine + '-aurora.emberwane.json', 'aurora'),
+          massMg: 710,
+          version: 4,
+        },
       },
       {
         engine,
@@ -120,6 +147,9 @@ function sample() {
             'file-version',
             'scenario-version',
             'revision',
+            'aurora-revision',
+            'aurora-anchor',
+            'duplicate-event',
           ],
           protectedStores: 3,
           opened: 'PER',
@@ -162,7 +192,7 @@ function sample() {
 
 it('checks every recipient, the historical client identity, private study and saved file bytes', () => {
   const { dir, rows, historical, read } = sample()
-  expect(read()).toEqual({ journeys: 10, restarts: 8, rejected: 24 })
+  expect(read()).toEqual({ journeys: 13, restarts: 11, rejected: 33 })
   historical.newBundle = 'old'
   expect(read).toThrow()
   historical.newBundle = 'new'
@@ -173,4 +203,17 @@ it('checks every recipient, the historical client identity, private study and sa
   expect(read).toThrow()
   rows.pop()
   expect(read).toThrow(/Missing persistence evidence/)
+})
+
+it('requires a restarted private aurora checkpoint and matching variation in every engine', () => {
+  const { dir, rows, read } = sample()
+  const target = rows.find((r) => r.engine === 'webkit' && r.title === 'Aurora recipient restart')!
+  target.restarts = 0
+  expect(read).toThrow(/Wrong restart count/)
+  target.restarts = 1
+  target.evidence.version = 3
+  expect(read).toThrow(/v4 private checkpoint/)
+  target.evidence.version = 4
+  writeFileSync(join(dir, 'exchange/webkit-aurora.emberwane.json'), 'changed')
+  expect(read).toThrow()
 })

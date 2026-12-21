@@ -83,7 +83,13 @@ test('Rejected files preserve local work', async ({ page: p }) => {
   const text = readFileSync(summer, 'utf8')
   const file: ScenarioFile = JSON.parse(text)
   const { scenario } = file
+  const mixed: ScenarioFile = JSON.parse(
+    readFileSync(join(process.env.EMBER_TRANSFER_FILES!, 'Aurora-pair.emberwane.json'), 'utf8'),
+  )
+  const aurora = mixed.scenario.aurora!
   const json = (value: unknown) => Buffer.from(JSON.stringify(value))
+  const mixedBytes = (change: object) =>
+    json({ ...mixed, scenario: { ...mixed.scenario, ...change } })
   const failures = [
     ['syntax', Buffer.from('{'), /valid JSON/],
     ['size', Buffer.alloc(131073), /128 KiB/],
@@ -106,6 +112,21 @@ test('Rejected files preserve local work', async ({ page: p }) => {
         },
       }),
       /generation revision/,
+    ],
+    [
+      'aurora-revision',
+      mixedBytes({ aurora: { ...aurora, revision: 99 } }),
+      /aurora model revision/,
+    ],
+    [
+      'aurora-anchor',
+      mixedBytes({ aurora: { ...aurora, placement: { ...aurora.placement, anchor: null } } }),
+      /aurora configuration/,
+    ],
+    [
+      'duplicate-event',
+      mixedBytes({ meteors: [mixed.scenario.meteors![0], mixed.scenario.meteors![0]] }),
+      /conflicts with an earlier event/,
     ],
   ] as const
   let label = picker

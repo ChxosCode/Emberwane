@@ -147,6 +147,17 @@ export function checkDocumentation(root = process.cwd()) {
     'docs/numerical-sky.md',
     'docs/trains.md',
     'docs/recovery.md',
+    'docs/milestone-9.md',
+    'docs/roadmap.md',
+    'docs/scenario-architecture.md',
+    'docs/scenario-state.md',
+    'docs/scenario-storage.md',
+    'docs/scenario-composition.md',
+    'docs/scenario-qualification.md',
+    'docs/authored-meteors.md',
+    'docs/aurora-controls.md',
+    'docs/aurora.md',
+    'docs/aurora-study.md',
     ...readdirSync(join(base, 'docs/gold'))
       .filter((f) => f.endsWith('.md'))
       .map((f) => 'docs/gold/' + f),

@@ -34,7 +34,23 @@ function fixture() {
   writeFileSync(join(root, 'THIRD_PARTY_NOTICES.md'), '# Credits')
   writeFileSync(join(root, 'INSTALL-LICENSING.md'), '# Notices')
   writeFileSync(join(root, 'docs/gold/README.md'), '# Release overview\n\n[Help](../inspection.md)')
-  for (const name of ['numerical-sky', 'inspection', 'trains', 'recovery'])
+  for (const name of [
+    'numerical-sky',
+    'inspection',
+    'trains',
+    'recovery',
+    'milestone-9',
+    'roadmap',
+    'scenario-architecture',
+    'scenario-state',
+    'scenario-storage',
+    'scenario-composition',
+    'scenario-qualification',
+    'authored-meteors',
+    'aurora-controls',
+    'aurora',
+    'aurora-study',
+  ])
     writeFileSync(
       join(root, 'docs', name + '.md'),
       '# Technical guide\n\n[Source](https://example.org/a_(b))',
@@ -67,7 +83,7 @@ it('checks the sources and independently flags links lost during a standalone do
     'flight',
     documentFor('flight') + '\n[Other](train.md#troubleshooting)\n[Here](#protect-your-work)',
   )
-  expect(checkDocumentation(root)).toEqual({ files: 12, links: 8, anchors: 3 })
+  expect(checkDocumentation(root)).toEqual({ files: 23, links: 19, anchors: 3 })
   expect(checkGuides(root, names).issues).toEqual([
     {
       guide: 'flight.md',

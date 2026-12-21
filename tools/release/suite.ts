@@ -293,6 +293,8 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
   }
   if (mode === 'visual') return visual()
   if (full && !(await engineering())) return
+  const m9 = mode === 'm9' ? await import('./m9.ts') : undefined
+  if (m9) report.environment.sourceSHA256 = m9.sources(mode)
   const authored = mode === 'authored' ? await import('./authored.ts') : undefined
   if (authored) report.environment.sourceSHA256 = authored.sources(mode)
   const persistence = mode === 'persistence'
@@ -301,7 +303,7 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
   if (persistence) report.environment.persistenceSHA256 = transfer!.sources(mode)
   // Build before the restart and file journeys so standalone qualification cannot
   // silently use a stale dist. The build also runs the full notice audit.
-  if (mode === 'durability' || transfer || authored) {
+  if (mode === 'durability' || transfer || authored || m9) {
     if (
       !(await run.command('build', npm('build'), {
         env: { VITE_BASE_PATH: '/', NODE_ENV: 'production' },
@@ -319,6 +321,7 @@ export async function verifyCandidate(run: Run, priorBuild: () => Promise<string
     return
   const dist = await distribution(run)
   if (!dist) return
+  if (m9) return m9.verifyM9(run, dist)
   if (authored) return authored.verifyAuthored(run, dist, priorBuild)
   const downloads = await transfer?.verifyTransfer(run, dist)
   if (transfer && (!persistence || !downloads || !report.steps.every((s) => s.status === 'pass')))

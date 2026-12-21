@@ -32,30 +32,7 @@ export async function visit(
     if (msg.type() === 'error') errors.push(msg.text())
   })
   try {
-    await page.addInitScript(installProbe)
-    const client = await page.context().newCDPSession(page)
-    // Exercise a smaller display and less CPU time on the same desktop GPU.
-    if (constrained) await client.send('Emulation.setCPUThrottlingRate', { rate: 4 })
-    await client.send('Performance.enable')
-    let lastTask = 0
-    async function read(name: string) {
-      const raw = await page.evaluate(() => window.emberProbe.sample())
-      const [mem, perf] = await Promise.all([
-        client.send('Runtime.getHeapUsage'),
-        client.send('Performance.getMetrics'),
-      ])
-      const task = perf.metrics.find((m) => m.name === 'TaskDuration')!.value * 1000
-      const taskMs = task - lastTask
-      lastTask = task
-      return {
-        name,
-        raw,
-        taskMs,
-        heapBytes: mem.usedSize,
-        backingBytes: mem.backingStorageSize ?? null,
-        workers: page.workers().length,
-      }
-    }
+    const read = await beginReading(page, constrained)
     await page.goto(url, { waitUntil: 'commit' })
     await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
     await expect(page.getByLabel('Simulation UTC', { exact: true })).toHaveAttribute(
@@ -139,4 +116,32 @@ export async function sustained(
     record(paused, device)
     validateReading(paused)
   })
+}
+
+export async function beginReading(page: Page, constrained = false) {
+  await page.addInitScript(installProbe)
+  const client = await page.context().newCDPSession(page)
+  // Exercise a smaller display and less CPU time on the same desktop GPU.
+  if (constrained) await client.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  await client.send('Performance.enable')
+  let lastTask = 0
+  async function read(name: string) {
+    const raw = await page.evaluate(() => window.emberProbe.sample())
+    const [mem, perf] = await Promise.all([
+      client.send('Runtime.getHeapUsage'),
+      client.send('Performance.getMetrics'),
+    ])
+    const task = perf.metrics.find((m) => m.name === 'TaskDuration')!.value * 1000
+    const taskMs = task - lastTask
+    lastTask = task
+    return {
+      name,
+      raw,
+      taskMs,
+      heapBytes: mem.usedSize,
+      backingBytes: mem.backingStorageSize ?? null,
+      workers: page.workers().length,
+    }
+  }
+  return read
 }

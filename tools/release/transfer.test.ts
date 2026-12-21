@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import type { JSONReport } from '@playwright/test/reporter'
 import { afterEach, expect, it } from 'vitest'
+import { lightingReferences } from '../../e2e/fixtures/lighting'
+import { defaultAurora } from '../../src/simulation/aurora/config'
 import { sha256 } from './artifact.ts'
 import { engines, type Engine } from './deviceCandidate.ts'
 import { readings } from './replayCases.ts'
@@ -15,6 +17,21 @@ import {
 import { exchange, inspectTransfer } from './transfer.ts'
 import { createRun, pass } from './record.ts'
 
+function combinedSky() {
+  const original = lightingReferences.D02()
+  return {
+    ...original,
+    formatVersion: 3,
+    opening: { ...original.opening, time: { kind: 'relative', offsetMs: 4000 } },
+    aurora: {
+      ...defaultAurora(),
+      enabled: true,
+      seed: 150,
+      placement: { kind: 'creative', anchor: original.sky.site, bearingDeg: 0, distanceKm: 122 },
+    },
+  }
+}
+
 const dirs: string[] = []
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), 'emberwane-file-'))
@@ -25,18 +42,25 @@ function setup() {
   function report(engine: Engine, stage: TransferStage) {
     const specs = transferCases(engine, stage).map((c) => {
       const bytes = Buffer.from(
-        c.authored
+        c.version === 3
           ? JSON.stringify({
-              fileVersion: 2,
+              type: 'emberwane-scenario',
+              fileVersion: 3,
               title: c.title,
-              scenario: {
-                meteors: [
-                  { id: 'authored:a', source: { id: c.entry }, experiment: { massMg: 316 } },
-                  { id: 'authored:b' },
-                ],
-              },
+              scenario: combinedSky(),
             })
-          : c.title,
+          : c.authored
+            ? JSON.stringify({
+                fileVersion: 2,
+                title: c.title,
+                scenario: {
+                  meteors: [
+                    { id: 'authored:a', source: { id: c.entry }, experiment: { massMg: 316 } },
+                    { id: 'authored:b' },
+                  ],
+                },
+              })
+            : c.title,
       )
       if (c.action === 'export') writeFileSync(join(files, c.file), bytes)
       const sample: TransferSample = {
@@ -52,6 +76,21 @@ function setup() {
           'Flight model': c.authored ? 'Experiment' : c.model,
           Landscape: c.landscapeId,
         },
+      }
+      if (c.version === 3) {
+        Object.assign(sample.readings, {
+          Entry: 'authored:primary',
+          'Authored meteors': '2 in this sky',
+          Aurora: 'Creative placement',
+          'Emitted optical power': '11.44 MW',
+          'Received magnitude': '−8.91 mag',
+        })
+        sample.companion = {
+          ...sample.readings,
+          Entry: 'authored:companion',
+          'Received magnitude': '−9.33 mag',
+          'Simulated outcome': 'Outside field',
+        }
       }
       return {
         title: c.test,
@@ -83,12 +122,13 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-it('retains eight plain downloads and adds three authored downloads to cover both showers, all models and all directed engine pairs', () => {
+it('retains eight plain and three authored downloads, plus all directed pairs for the combined v3 sky', () => {
   const files = engines.flatMap((engine) => transferCases(engine, 'export').map((c) => c.file))
-  expect(new Set(files).size).toBe(11)
+  expect(new Set(files).size).toBe(14)
   for (const engine of engines) {
     const cases = transferCases(engine, 'open')
-    expect(cases.filter((c) => c.authored).map((c) => c.producer)).toEqual(engines)
+    for (const version of [2, 3])
+      expect(cases.filter((c) => c.version === version).map((c) => c.producer)).toEqual(engines)
     expect(
       cases.filter((c) => !c.authored && c.producer === 'chromium').map((c) => c.title),
     ).toEqual([
@@ -114,11 +154,29 @@ it('matches each download to its recipients and rejects a different scientific r
       expect(inspectTransfer(report(engine, stage), engine, stage, files, samples).status).toBe(
         'pass',
       )
-  expect(exchange(dir, samples).detail).toContain('11 exports · 31 matching imports')
+  expect(exchange(dir, samples).detail).toContain('14 exports · 40 matching imports')
   samples.get('webkit open GEM empirical firefox')!.readings.Height = 'different'
   expect(() => exchange(dir, samples)).toThrow(/Unmatched transfer/)
   samples.delete('webkit open GEM empirical firefox')
   expect(() => exchange(dir, samples)).toThrow(/Unmatched transfer/)
+})
+
+it('requires measurements of both authored events in each aurora report', () => {
+  const { files, samples, report } = setup()
+  const value = report('chromium', 'export')
+  const spec = value.suites[0]!.specs.find((s) => s.title === 'export Aurora pair')!
+  const annotation = spec.tests[0]!.annotations[1]!
+  const data: TransferSample = JSON.parse(annotation.description!)
+  data.companion!.Entry = data.readings.Entry!
+  annotation.description = JSON.stringify(data)
+  expect(() => inspectTransfer(value, 'chromium', 'export', files, samples)).toThrow(
+    /authored:companion/,
+  )
+  delete data.companion
+  annotation.description = JSON.stringify(data)
+  expect(() => inspectTransfer(value, 'chromium', 'export', files, samples)).toThrow(
+    /Missing second meteor/,
+  )
 })
 
 it('rejects substituted bytes, missing readings and a duplicated case', () => {

@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 21, 2026 · 9H implemented.** [Compose a night](scenario-composition.md) from the live sky or try **Explore → Winter’s Last Light** on `codex/m9-scenarios-and-aurora`. See [9H verification](#9h-verification). The default sky starts with aurora off. Named saves remain explicit. Main and the hosted tester build are unchanged. Gold D remains deferred.
+**December 21, 2026 · 9I in verification.** [Compose a night](scenario-composition.md) from the live sky or try **Explore → Winter’s Last Light** on `codex/m9-scenarios-and-aurora`. See [9H verification](#9h-verification). The default sky starts with aurora off. Named saves remain explicit. Main and the hosted tester build are unchanged. Gold D remains deferred.
 
 ## What success looks like
 
@@ -24,7 +24,7 @@ This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sk
 | [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Implemented | [Geographic rendering](#9f-verification) provides the visual foundation. Keep the viewer available for artistic comparisons.               |
 | [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Complete    | [Verified](#9g-verification) live editing, background contrast, ambient terrain, replay, library, file transfer and autosaves.             |
 | [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Complete    | [Compose](scenario-composition.md), preview, exchange and remix a night across desktop and phone layouts.                                  |
-| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Planned     | Pass the complete replay exercise, existing Gold regressions and the agreed performance and accessibility checks.                          |
+| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | In progress | Pass the complete replay exercise, existing Gold regressions and the agreed performance and accessibility checks.                          |
 
 Use this table for delivery status. Record each material decision, verification result, revision and remaining issue in the [progress log](#progress-log). The [roadmap](roadmap.md) owns product direction and the [backlog](feature-backlog.md) retains ideas beyond the agreed scope.
 
@@ -689,6 +689,8 @@ The directional model affects stellar contrast and automatic meteor detection. A
 [Sharing](scenario-composition.md#share-a-copy) uses an explicitly saved version. Review the site, sources, placements and creative anchor. Change the file’s observer and camera independently. Disabled creative settings can be excluded explicitly. Recipients can explore and save an independent copy. The existing scenario, file, library and workspace formats stay compatible.
 
 ### 9I Integration, optimization and qualification
+
+The [M9 procedure](scenario-qualification.md) combines the production browser journeys with desktop observation, resource checks and repeated replay. Keep the full [persistence](scenario-storage.md#persistence-qualification-in-9b6) and [authored](authored-meteors.md#determinism-and-verification-in-9c6) results with the same candidate.
 
 Run the [Gold verification procedures](gold/verification.md) against the new candidate. Compare against the [C.5.5 desktop baseline](gold/qualification.md) under matched conditions. Check default startup and the aurora-off path, a standard display with a shower, overlapping flashes, repeated scenario switches, expensive seeks, paused idle and graphics recovery. Aim for 60 submissions/s on the reference desktop and qualify the 30 FPS phone target separately on hardware. Record limits explicitly.
 

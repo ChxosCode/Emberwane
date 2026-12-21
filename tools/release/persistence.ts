@@ -141,7 +141,7 @@ export async function verifyPersistence(
             ({ engine, title, restarts }) => '| ' + [engine, title, restarts].join(' | ') + ' |',
           ),
           '',
-          'Each recipient saved an independent copy and resumed its own 710 mg trial. All three exported the same public variation. The historical build created a separate Flight with a 316 mg applied trial and an invalid draft. Its original download opened at a fresh origin.',
+          'Each recipient saved independent Perseid and aurora copies, then recovered its own 710 mg trials. In the aurora copy, both 1 kg meteors kept the same entry time and the private version 4 checkpoint reopened the southern companion. All three engines exported matching public variations. The historical build created a separate Flight with a 316 mg applied trial and an invalid draft. Its original download opened at a fresh origin.',
           '',
           '[Journey measurements](journeys.json) · [Portable downloads](transfer.md) · [Workspace durability](durability.md)',
           '',

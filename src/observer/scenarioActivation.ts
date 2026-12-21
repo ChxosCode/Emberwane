@@ -44,7 +44,10 @@ export type ActivationResult =
     }
 
 export type Destination = Extract<ScenarioResult, { ok: true }>
-type Renderer = Awaited<ReturnType<typeof createRenderer>>
+type Renderer = Pick<
+  Awaited<ReturnType<typeof createRenderer>>,
+  'setView' | 'setSceneTime' | 'setGuides' | 'render'
+>
 
 /** Compute the opening from the resolved inputs without changing the active
  * observer, its worker or its private visit. Reuse these queries after the draw. */
@@ -101,6 +104,11 @@ function openingLayers(
     null
   const flightView = flights ? createFlightView(site, seed, shower) : null
   const lightingAt = createObservationLighting()
+  // Site, terrain, events and conditions are fixed for this opening. A paused
+  // preview can reuse the same world-space light when only the camera moves.
+  // The integrator lends its grid until the next sample, so keep just one.
+  let lightingUtcMs: number | undefined
+  let lighting: ReturnType<typeof lightingAt> = null
   const blocked = obstructionFor(terrain)
   const spectra = spectral
     ? new Map(
@@ -171,10 +179,13 @@ function openingLayers(
             emissionFor: (id: string) => spectra?.get(id),
           }
         : undefined
-      const lighting =
-        flashes && frame && !suspended && authored.events.length
-          ? lightingAt(authored.events, at, frame.observer, env, blocked)
-          : null
+      if (!flashes || !frame || suspended || !authored.events.length) {
+        lightingUtcMs = undefined
+        lighting = null
+      } else if (lightingUtcMs !== at) {
+        lighting = lightingAt(authored.events, at, frame.observer, env, blocked)
+        lightingUtcMs = at
+      }
       renderer.setView(preview?.view ?? opening.view, skyAt, env, preview?.rect ?? null, terrain)
       renderer.setSceneTime(at, rate, { ...presentation, twinkling }, grassMotion, aurora, playing)
       renderer.setGuides(null)

@@ -6,8 +6,9 @@ import { lightingReferences, lightingTitles } from '../../e2e/fixtures/lighting'
 import { primary, references, revised, winter } from '../../e2e/fixtures/authored'
 import { observeAt } from '../astronomy/observation'
 import { maskFixture } from '../landscapes/maskFixture'
+import { createIllumination } from '../renderer/illumination'
 import { createLandscape, type LandscapeLight } from '../renderer/landscape'
-import type { Scenario } from '../scenarios'
+import { resolveScenario, type Scenario } from '../scenarios'
 import { encodeScenarioFile, readScenarioFile } from '../scenarios/file'
 import { destination } from '../scenarios/meteors/placement'
 import { exposurePresets } from '../simulation/appearance'
@@ -20,6 +21,7 @@ import { assessSolution, environmentAtPeak } from '../simulation/visibility/sigh
 import { prepareAuthored, type AppliedMeteor } from './authoredSky'
 import type { Calculation, CalculationResult } from './flightCalculation'
 import { createObservationLighting, createSceneLighting } from './landscape'
+import { prepareOpening } from './scenarioActivation'
 import { obstructionFor } from './terrain'
 
 // Resolve scenarios through the normal queue, decoder and emission compiler.
@@ -268,3 +270,78 @@ it('keeps the direct beam in clear air and excludes the wake, dark and removed e
     sample([dark], (dark.solution.onsetMs + dark.solution.endMs) / 2, observer, env, blocked),
   ).toBeNull()
 })
+
+it.each(['D02', 'D05', 'D08'] as const)(
+  '%s reuses a preview flash only at exactly the same instant',
+  async (id) => {
+    const scenario = lightingReferences[id]()
+    const destination = resolveScenario(scenario)
+    assert(destination.ok)
+    const { landscapeId } = scenario.sky
+    const terrain = maskFixture(landscapeId)
+    await prepareOpening(destination, {
+      signal: new AbortController().signal,
+      terrain,
+      landscapeId,
+      loadTerrain: async () => terrain,
+      limit: 8192,
+      quality: 'high',
+      present({ controls, paint }) {
+        const peak = controls.authored!.find(primary)!.solution.peakMs
+        const sky = createIllumination()
+        const ground = createLandscape()
+        const render = vi.fn<Parameters<typeof paint>[0]['render']>(
+          (_samples, _frame, _train, field, surfaces) => {
+            sky.setFlash(field ?? null)
+            ground.update(surfaces ?? null)
+          },
+        )
+        const renderer = { setView() {}, setSceneTime() {}, setGuides: () => null, render }
+        const view = { ...scenario.opening.view }
+        const rect = { left: 12, top: 36, width: 800, height: 480 }
+        function draw(instant: number, flashes = true, playing = false) {
+          paint(renderer, false, false, flashes, null, {
+            instant,
+            view,
+            rect,
+            playing,
+            rate: 10,
+            motions: [],
+          })
+          return render.mock.calls.at(-1)!
+        }
+        // Timings include preview preparation and shader inputs, excluding GL and UI.
+        if (process.env.EMBER_PROFILE_PREVIEW) {
+          const times = []
+          for (let i = -8; i < 48; i++) {
+            view.azimuth = 148 + 2 * i
+            const start = performance.now()
+            draw(peak)
+            if (i >= 0) times.push(performance.now() - start)
+          }
+          times.sort((a, b) => a - b)
+          console.log({ id, samples: times.length, medianMs: times[24], p95Ms: times[45] })
+        }
+        const [, , , field, surfaces] = draw(peak)
+        assert(field && surfaces?.multiple)
+        const pixels = field.rgba.slice()
+        view.azimuth = 285
+        view.fov = 42
+        rect.width = 450
+        const turned = draw(peak)
+        expect(turned[3]).toBe(field)
+        expect(turned[4]).toBe(surfaces)
+        expect(draw(peak, false).slice(3)).toEqual([null, null])
+        expect(draw(peak, true, true).slice(3)).toEqual([null, null])
+        expect(draw(peak)[3]!.rgba).toEqual(pixels)
+        const later = draw(peak + 0.25)
+        expect(later[3]!.rgba).not.toEqual(pixels)
+        expect(later[4]).not.toBe(surfaces)
+        expect(draw(peak + 10000).slice(3)).toEqual([null, null])
+        expect(draw(peak)[3]!.rgba).toEqual(pixels)
+        sky.dispose()
+      },
+    })
+  },
+  20000,
+)

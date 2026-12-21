@@ -11,6 +11,10 @@ import {
   type TransferSample,
 } from '../tools/release/transferCases'
 import { nameSky, rows } from '../e2e/fixtures/workspaceRows'
+import { lightingReferences } from '../e2e/fixtures/lighting'
+import { primary, companion, revised } from '../e2e/fixtures/authored'
+import { defaultAurora } from '../src/simulation/aurora/config'
+import { reviewSavedSky } from '../src/scenarios/file'
 import manifest from '../docs/gold/pre-gold/manifest.json' with { type: 'json' }
 
 const engine = engines.find((e) => e === process.env.EMBER_ENGINE)
@@ -41,13 +45,19 @@ async function opening(p: Page, c: Transfer) {
   await expect(button(p, 'Play')).toBeVisible()
   await expect(field(p, 'Night sky')).toHaveAttribute('aria-busy', 'false')
   await expect(field(p, 'Simulation UTC')).toHaveAttribute('datetime', c.openingUtc)
-  await expect(p.getByTestId('azimuth')).toHaveText(c.view.azimuth + '°')
+  await expect(p.getByTestId('azimuth')).toHaveText(String(c.view.azimuth).padStart(3, '0') + '°')
   await expect(p.getByTestId('altitude')).toHaveText(c.view.altitude + '°')
   await expect(field(p, 'Field of view')).toHaveValue(String(c.view.fov))
   await expect(field(p, 'Playback speed')).toHaveValue('1')
   await activity(p, c)
   await expect(field(p, 'Sky model')).toHaveValue(c.model)
-  if (c.authored) {
+  if (c.version === 3) {
+    await expect(p.getByText('23 generated · 2 authored')).toBeVisible()
+    for (const name of ['North', 'South'])
+      await expect(
+        field(p, 'Local entry by UTC').locator('option').filter({ hasText: name }),
+      ).toHaveCount(1)
+  } else if (c.authored) {
     await expect(p.getByText('23 generated · 1 authored')).toBeVisible()
     await expect(
       field(p, 'Local entry by UTC').locator('option').filter({ hasText: 'Opening flash' }),
@@ -65,7 +75,12 @@ async function opening(p: Page, c: Transfer) {
 }
 
 async function peak(p: Page, c: Transfer, entry = c.entry) {
-  if (c.authored) {
+  if (c.version === 3) {
+    await click(p, 'Explore', 'Authored meteors')
+    const card = p.locator('article[data-event="' + entry + '"]')
+    await card.getByRole('button', { name: 'Inspect', exact: true }).click()
+    await click(p, 'Jump to experiment emission peak')
+  } else if (c.authored) {
     await click(p, 'All sky')
     const report = p.getByRole('group', { name: 'All sky timeline' })
     await expect(report.getByText('72 generated · 1 authored')).toBeVisible()
@@ -98,16 +113,123 @@ async function peak(p: Page, c: Transfer, entry = c.entry) {
       }
       return data
     },
-    [...readings, 'Landscape'],
+    [...readings, 'Landscape', 'Aurora', 'Authored meteors'],
   )
   for (const key of readings) expect(sample[key], key).toBeTruthy()
   expect(sample.Entry).toBe(entry)
   expect(sample['Flight model']?.toLowerCase()).toBe(c.authored ? 'experiment' : c.model)
-  if (c.authored) await expect(view).toContainText('Opening flash')
+  if (c.version === 3) {
+    await expect(view).toContainText(entry === primary ? 'North' : 'South')
+    expect(sample.Aurora).toContain('Creative placement')
+    expect(sample['Authored meteors']).toBe('2 in this sky')
+  } else if (c.authored) await expect(view).toContainText('Opening flash')
   expect(sample.Landscape).toContain(c.shower === 'GEM' ? 'Open Prairie' : 'Mountain Valley')
   await p.keyboard.press('Escape')
   await expect(view).toHaveCount(0)
   return { peakUtc, readings: sample }
+}
+
+async function bothPeaks(p: Page, c: Transfer) {
+  const north = await peak(p, c, primary)
+  await click(p, 'Back to observation')
+  const south = await peak(p, c, companion)
+  expect(south.peakUtc).toBe(north.peakUtc)
+  expect(south.readings['Emitted optical power']).toBe(north.readings['Emitted optical power'])
+  return { ...north, companion: south.readings }
+}
+
+function pairedSky() {
+  const scene = lightingReferences.D02()
+  // Keep the two real schedules and use a whole-second opening so that
+  // both the observation timer and the saved definition can be compared.
+  return revised(scene, {
+    opening: { ...scene.opening, time: { kind: 'relative', offsetMs: 4000 } },
+  })
+}
+
+async function checkDisclosure(p: Page, action: 'Open sky' | 'Download file') {
+  await expect(button(p, action)).toHaveAccessibleDescription(
+    /exact aurora anchor.*41\.8781° N.*87\.6298° W.*180 m.*Original sources/,
+  )
+  const dialog = p.getByRole('dialog')
+  await dialog.getByText('Review included meteors').click()
+  await expect(dialog.getByText(/Original entry · /)).toHaveCount(2)
+  for (const meteor of pairedSky().meteors!) {
+    const { latitudeDeg, longitudeDeg } = meteor.placement!
+    const row = dialog.getByRole('listitem').filter({ hasText: meteor.name! })
+    await expect(row).toContainText(
+      'Relocated entry · ' + latitudeDeg + '° N · ' + Math.abs(longitudeDeg) + '° W',
+    )
+  }
+}
+
+// Start with the v2 lighting reference. Configure the display in the real
+// editor and save a v3 copy, then leave a different trial and seed in private
+// work. Only the writer uses synthetic input. Readers always pick the original
+// download on disk, including the title, envelope and compatibility stamps.
+async function auroraPair(p: Page, c: Transfer, path: string) {
+  const pair = pairedSky()
+  await click(p, 'Explore', 'My scenarios')
+  const chooser = p.waitForEvent('filechooser')
+  await click(p, 'Open scenario file')
+  await (
+    await chooser
+  ).setFiles({
+    name: 'D02.emberwane.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(reviewSavedSky('North and south', pair))),
+  })
+  await click(p, 'Open sky', 'Explore', 'Aurora')
+  const preset = field(p, 'Aurora preset')
+  await preset.selectOption('creative')
+  await preset.selectOption('curtain')
+  const seed = p.getByRole('spinbutton', { name: 'Aurora seed' })
+  await seed.fill('150')
+  await seed.press('Enter')
+  await click(p, 'Back to sky map', 'Sky map 14 Dec 2026', 'Explore', 'Save a copy')
+  await nameSky(p, localName)
+  const initial = await opening(p, c)
+  const saved = (await rows(p)).skies[0]!.scenario
+  expect(saved).toEqual({
+    ...pair,
+    formatVersion: 3,
+    aurora: {
+      ...defaultAurora(),
+      enabled: true,
+      seed: 150,
+      placement: { kind: 'creative', anchor: pair.sky.site, bearingDeg: 0, distanceKm: 122 },
+    },
+  })
+  const sample = await bothPeaks(p, c)
+  await click(p, 'Edit experiment')
+  const mass = p.getByRole('spinbutton', { name: 'Mass', exact: true })
+  await mass.fill('880')
+  await mass.press('Enter')
+  await expect(button(p, 'Loop experiment')).toBeEnabled()
+  await click(p, 'Back to observation', 'Explore', 'Aurora')
+  await seed.fill('987')
+  await seed.press('Enter')
+  await expect
+    .poll(async () => (await rows(p)).named[0])
+    .toMatchObject({
+      version: 4,
+      snapshot: {
+        previous: { flight: { trial: { massMg: 880 } } },
+        scenario: { aurora: { seed: 987 } },
+      },
+    })
+  await click(p, 'Explore', 'My scenarios', 'More actions for ' + localName, 'Export saved sky')
+  await expect(p.getByRole('dialog')).toContainText('Your current changes are excluded')
+  await checkDisclosure(p, 'Download file')
+  await field(p, 'Scenario title').fill(c.title)
+  const pending = p.waitForEvent('download')
+  await click(p, 'Download file')
+  const file = await pending
+  expect(file.suggestedFilename()).toBe(c.file)
+  await file.saveAs(path)
+  const expected = { type: 'emberwane-scenario', fileVersion: 3, title: c.title, scenario: saved }
+  expect(readFileSync(path)).toEqual(Buffer.from(JSON.stringify(expected, null, 2) + '\n'))
+  return { ...sample, ...initial }
 }
 
 async function authoredPair(p: Page, c: Transfer, path: string) {
@@ -186,6 +308,7 @@ async function authoredPair(p: Page, c: Transfer, path: string) {
 }
 
 async function create(p: Page, c: Transfer, path: string) {
+  if (c.version === 3) return auroraPair(p, c, path)
   if (c.authored) return authoredPair(p, c, path)
   await click(p, 'Explore', 'Watch ' + c.name, 'Pause', 'Rewind 10 seconds')
   if (c.landscapeId === 'mountain-valley') {
@@ -298,6 +421,7 @@ async function importFile(p: Page, c: Transfer, path: string) {
   await expect(dialog).toContainText('87.6298° W')
   await expect(dialog).toContainText('180 m')
   if (c.authored) await expect(dialog).toContainText('2 meteors · 1 replacement · 1 addition')
+  if (c.version === 3) await checkDisclosure(p, 'Open sky')
   await click(p, 'Open sky')
   return opening(p, c)
 }
@@ -307,7 +431,10 @@ async function receive(p: Page, c: Transfer, path: string) {
   const file = JSON.parse(input.toString('utf8'))
   const initial = await importFile(p, c, path)
   expect(await rows(p)).toEqual(empty)
-  const sample = await peak(p, c, c.authored ? file.scenario.meteors[0].id : c.entry)
+  const sample =
+    c.version === 3
+      ? await bothPeaks(p, c)
+      : await peak(p, c, c.authored ? file.scenario.meteors[0].id : c.entry)
   await click(p, 'Back to observation')
   await p.keyboard.press('t')
   await click(p, 'Forward 10 seconds', 'Explore', 'Save a copy')

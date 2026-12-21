@@ -12,17 +12,25 @@ export interface TransferSample {
   view: Transfer['view']
   peakUtc: string
   readings: Record<string, string>
+  companion?: Record<string, string>
 }
 
-function transferCase(c: ReplayCase, producer: Engine, action: TransferStage, authored = false) {
+function transferCase(
+  c: ReplayCase,
+  producer: Engine,
+  action: TransferStage,
+  version: 1 | 2 | 3 = 1,
+) {
   const winter = c.shower === 'GEM'
   const ref = manifest.guidedObservations.events.find((e) => e.shower.startsWith(c.shower + '.'))!
+  const authored = version !== 1
   // Give files for the same sky different public titles as well as different
   // paths. Substituting another browser's download must fail the comparison.
   const title = producer === 'chromium' ? c.title : c.title + ' ' + producer
   return {
     ...c,
     authored,
+    version,
     title,
     producer,
     action,
@@ -30,9 +38,17 @@ function transferCase(c: ReplayCase, producer: Engine, action: TransferStage, au
     file: title.replaceAll(' ', '-') + '.emberwane.json',
     name: winter ? 'Geminids' : 'Perseids',
     landscapeId: winter ? 'open-prairie' : 'mountain-valley',
-    view: { azimuth: winter ? 349 : 180, altitude: winter ? 45 : 60, fov: authored ? 72 : 71 },
-    openingUtc: ref.watchStartUtc,
-    peakUtc: authored ? '2026-12-14T08:01:27.772Z' : ref.peakUtc[c.model],
+    view:
+      version === 3
+        ? { azimuth: 0, altitude: 16, fov: 72 }
+        : { azimuth: winter ? 349 : 180, altitude: winter ? 45 : 60, fov: authored ? 72 : 71 },
+    openingUtc: version === 3 ? '2026-12-14T08:01:24.000Z' : ref.watchStartUtc,
+    peakUtc:
+      version === 3
+        ? '2026-12-14T08:01:28.297Z'
+        : authored
+          ? '2026-12-14T08:01:27.772Z'
+          : ref.peakUtc[c.model],
     entry: ref.id,
   }
 }
@@ -50,8 +66,9 @@ export function transferCases(engine: Engine, stage: TransferStage) {
   })
   const authored = engines
     .filter((p) => stage === 'open' || p === engine)
-    .map((p) =>
-      transferCase({ title: 'Winter pair', shower: 'GEM', model: 'empirical' }, p, stage, true),
-    )
+    .flatMap((p) => [
+      transferCase({ title: 'Winter pair', shower: 'GEM', model: 'empirical' }, p, stage, 2),
+      transferCase({ title: 'Aurora pair', shower: 'GEM', model: 'empirical' }, p, stage, 3),
+    ])
   return [...plain, ...authored]
 }

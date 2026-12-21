@@ -23,6 +23,87 @@ const empty = { skies: [], named: [], unnamed: [] }
 const directory = process.env.EMBER_EXCHANGE_DIR!
 const perseid = manifest.guidedObservations.events.find((e) => e.shower.startsWith('PER.'))!
 
+test('Aurora recipient restart', async ({ profile, browserName }) => {
+  const path = join(process.env.EMBER_TRANSFER_FILES!, 'Aurora-pair.emberwane.json')
+  const input = readFileSync(path)
+  const file: ScenarioFile = JSON.parse(input.toString('utf8'))
+  const name = 'Curtains over the prairie'
+  const title = 'My north and south'
+  const p = await profile.launch()
+  await start(p)
+  await importSky(p, path)
+  expect(await rows(p)).toEqual(empty)
+  await click(p, 'Explore', 'Aurora')
+  const seed = p.getByRole('spinbutton', { name: 'Aurora seed' })
+  await expect(seed).toHaveValue('150')
+  await seed.fill('311')
+  await seed.press('Enter')
+  await click(p, 'Back to sky map', 'Sky map 14 Dec 2026', 'Explore', 'Save a copy')
+  await nameSky(p, name)
+  const variation = { ...file.scenario, aurora: { ...file.scenario.aurora!, seed: 311 } }
+  const saved = (await rows(p)).skies
+  expect(saved).toHaveLength(1)
+  expect(saved[0]!.scenario).toEqual(variation)
+  // The addition has the same source and UTC as its partner. Check the
+  // exact identity of the private trial after rebuilding both trajectories.
+  await click(p, 'Explore', 'Authored meteors')
+  await p
+    .locator('article[data-event="authored:companion"]')
+    .getByRole('button', { name: 'Inspect', exact: true })
+    .click()
+  await click(p, 'Edit experiment')
+  await trial(p, 710)
+  await click(p, 'Close panel', 'Jump to experiment emission peak')
+  await button(p, 'Play').focus()
+  const before = await readings(p)
+  expect(before.Entry).toBe('authored:companion')
+  await expect(button(p, 'Save underlying sky')).toHaveAttribute('aria-description', /^Autosaved /)
+  await expect
+    .poll(async () => (await rows(p)).named[0])
+    .toMatchObject({
+      version: 4,
+      owner: saved[0]!.id,
+      snapshot: {
+        kind: 'flight',
+        investigation: { flight: { trial: { massMg: 710 } } },
+        scenario: variation,
+      },
+    })
+  const committed = await rows(p)
+  expect(committed.skies).toEqual(saved)
+  const next = await profile.launch()
+  await start(next)
+  expect(await rows(next)).toEqual(committed)
+  await openSky(next, name)
+  const openingUtc = await next.getByLabel('Simulation UTC').getAttribute('datetime')
+  expect(openingUtc).toBe('2026-12-14T08:01:24.000Z')
+  await click(next, 'Explore', 'Aurora')
+  await expect(next.getByRole('spinbutton', { name: 'Aurora seed' })).toHaveValue('311')
+  await click(next, 'Back to sky map', 'Sky map 14 Dec 2026')
+  const output = join(directory, browserName + '-aurora.emberwane.json')
+  await downloadSky(next, name, title, output)
+  const bytes = readFileSync(output)
+  expect(bytes).toEqual(
+    Buffer.from(JSON.stringify({ ...file, title, scenario: variation }, null, 2) + '\n'),
+  )
+  await click(next, 'Close library')
+  await resume(next, 'Flight', name)
+  await button(next, 'Play').focus()
+  const after = await readings(next)
+  expect(after).toEqual(before)
+  expect(await rows(next)).toEqual(committed)
+  expect(readFileSync(path)).toEqual(input)
+  evidence({
+    inputSHA256: sha256(input),
+    outputSHA256: sha256(bytes),
+    openingUtc,
+    before,
+    after,
+    version: committed.named[0]!.version,
+    massMg: committed.named[0]!.snapshot.investigation?.flight.trial?.massMg,
+  })
+})
+
 async function savedOpening(page: Page) {
   await expect(button(page, 'Play')).toBeEnabled()
   const clock = page.getByLabel('Simulation UTC')

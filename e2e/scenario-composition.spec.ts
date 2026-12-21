@@ -20,7 +20,7 @@ async function begin(page: Page) {
   await click(page, 'Pause', 'Rewind 10 seconds')
   await waitForSurvey(page)
 }
-async function openFile(page: Page, sky: Scenario) {
+async function openFile(page: Page, sky: Scenario | Buffer) {
   await click(page, 'Explore', 'My scenarios')
   const file = page.waitForEvent('filechooser')
   await click(page, 'Open scenario file')
@@ -29,7 +29,9 @@ async function openFile(page: Page, sky: Scenario) {
   ).setFiles({
     name: 'guide.emberwane.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(reviewSavedSky('Shared night', sky))),
+    buffer: Buffer.isBuffer(sky)
+      ? sky
+      : Buffer.from(JSON.stringify(reviewSavedSky('Shared night', sky))),
   })
   await click(page, 'Open sky')
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
@@ -37,7 +39,8 @@ async function openFile(page: Page, sky: Scenario) {
 async function download(page: Page) {
   const event = page.waitForEvent('download')
   await click(page, 'Download file')
-  return JSON.parse(await readFile(await (await event).path(), 'utf8')) as ScenarioFile
+  const bytes = await readFile(await (await event).path())
+  return { bytes, file: JSON.parse(bytes.toString('utf8')) as ScenarioFile }
 }
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
@@ -160,7 +163,7 @@ test('Winter’s Last Light, alternate-site preview and a separate recipient cop
   await click(page, 'Use in file')
   await expect(field(page, 'Scenario title')).toHaveValue('A remote night')
   await expect(page.getByText(/exact aurora anchor/).first()).toBeVisible()
-  const file = await download(page)
+  const { file, bytes } = await download(page)
   expect(file.title).toBe('A remote night')
   expect(file.scenario).toEqual({
     ...stored.scenario,
@@ -173,7 +176,7 @@ test('Winter’s Last Light, alternate-site preview and a separate recipient cop
   const recipient = await browser.newPage()
   try {
     await begin(recipient)
-    await openFile(recipient, file.scenario)
+    await openFile(recipient, bytes)
     await expect(button(recipient, 'Pause')).toBeVisible()
     await click(recipient, 'Pause', 'Explore', 'Scenario', 'Save a copy')
     await nameSky(recipient, 'My copy')
@@ -231,7 +234,7 @@ test('omitting an inactive creative display strips only the exported anchor and 
     name: 'Exclude inactive aurora settings and anchor from this file',
   })
   await choice.check()
-  const file = await download(page)
+  const { file } = await download(page)
   expect(file.fileVersion).toBe(1)
   expect(file.scenario).toEqual(guide)
   expect((await rows(page)).skies[0]?.scenario).toEqual(input.scenario)

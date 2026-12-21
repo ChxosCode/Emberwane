@@ -16,9 +16,13 @@ const rejections = [
   'file-version',
   'scenario-version',
   'revision',
+  'aurora-revision',
+  'aurora-anchor',
+  'duplicate-event',
 ]
 const cases = {
   'Recipient restart': { file: 'recipient', launches: 2, all: true },
+  'Aurora recipient restart': { file: 'recipient', launches: 2, all: true },
   'Origin isolation': { file: 'recipient', launches: 3, all: false },
   'Upgrade from 9B.4': { file: 'upgrade', launches: 4, all: false },
   'Rejected files preserve local work': { file: 'rejection', launches: 0, all: true },
@@ -93,19 +97,24 @@ export function verifyJourneys(rows: Journey[], dir: string, prior: string, cand
     'Missing persistence evidence',
   )
   const digest = (file: string) => sha256(readFileSync(join(dir, 'exchange', file)))
-  const input = sha256(readFileSync(join(dir, 'files', 'PER-empirical.emberwane.json')))
   const { events, seed } = manifest.guidedObservations
   const entry = events.find((e) => e.shower.startsWith('PER.'))!
-  const reference = rows.find(
-    (row) => row.title === 'Recipient restart' && row.engine === 'chromium',
-  )!.evidence
   let restarts = 0
   for (const { engine, title, restarts: count, evidence: data } of rows) {
+    assert.equal(count, Math.max(0, cases[title].launches - 1), 'Wrong restart count')
     restarts += count
-    if (title === 'Recipient restart' || title === 'Upgrade from 9B.4') {
+    const mixed = title === 'Aurora recipient restart'
+    if (mixed || title === 'Recipient restart' || title === 'Upgrade from 9B.4') {
       const sample = data.before as Record<string, string>
-      assert.equal(data.openingUtc, entry.watchStartUtc)
-      assert.equal(sample.Entry, entry.id)
+      assert.equal(data.openingUtc, mixed ? '2026-12-14T08:01:24.000Z' : entry.watchStartUtc)
+      assert.equal(sample.Entry, mixed ? 'authored:companion' : entry.id)
+      if (mixed) {
+        assert.equal(data.version, 4, 'Missing v4 private checkpoint')
+        assert.equal(sample['Authored meteors'], '2 in this sky')
+        assert.match(sample.Aurora ?? '', /^Creative placement/)
+        assert.equal(sample['Applied result'], 'Private preview · Thermal trial')
+        assert.equal(sample['Captured UTC'], '2026-12-14 08:01:27.820 UTC')
+      }
       assert.equal(sample['Flight model'], 'Experiment')
       assert.match(sample['Captured UTC'] ?? '', /\d{2}:\d{2}:\d{2}\.\d{3} UTC$/)
       for (const key of [
@@ -119,8 +128,17 @@ export function verifyJourneys(rows: Journey[], dir: string, prior: string, cand
     }
     switch (title) {
       case 'Recipient restart':
+      case 'Aurora recipient restart': {
+        const file = mixed ? 'Aurora-pair.emberwane.json' : 'PER-empirical.emberwane.json'
+        const input = sha256(readFileSync(join(dir, 'files', file)))
+        const reference = rows.find(
+          (row) => row.title === title && row.engine === 'chromium',
+        )!.evidence
         assert.equal(data.inputSHA256, input)
-        assert.equal(data.outputSHA256, digest(engine + '-variation.emberwane.json'))
+        assert.equal(
+          data.outputSHA256,
+          digest(engine + (mixed ? '-aurora.emberwane.json' : '-variation.emberwane.json')),
+        )
         assert.notEqual(data.inputSHA256, data.outputSHA256)
         assert.equal(data.massMg, 710)
         assert.deepEqual(
@@ -129,6 +147,7 @@ export function verifyJourneys(rows: Journey[], dir: string, prior: string, cand
           'Different recipient measurements or variation in ' + engine,
         )
         break
+      }
       case 'Origin isolation':
         assert.equal(data.emptyOnArrival, true)
         assert.equal(data.originalIntact, true)

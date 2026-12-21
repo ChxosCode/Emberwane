@@ -3,6 +3,9 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { JSONReport } from '@playwright/test/reporter'
+import type { ScenarioFile } from '../../src/scenarios/file.ts'
+import type { AuthoredMeteor } from '../../src/scenarios/meteors/types.ts'
+import manifest from '../../docs/gold/pre-gold/manifest.json' with { type: 'json' }
 import { inventory, sha256, type Inventory } from './artifact.ts'
 import { checkEngines } from './browserEngine.ts'
 import { engines, type Engine } from './deviceCandidate.ts'
@@ -14,6 +17,7 @@ import { serve } from './server.ts'
 import {
   transferCases,
   transferStages,
+  type Transfer,
   type TransferSample,
   type TransferStage,
 } from './transferCases.ts'
@@ -21,6 +25,64 @@ import {
 export { sources }
 
 type Samples = Map<string, TransferSample>
+
+function checkReadings(sample: TransferSample['readings'], title: string) {
+  for (const key of [...readings, 'Landscape']) {
+    assert(sample[key]?.trim(), 'Missing ' + key + ' for ' + title)
+    if (!['Entry', 'Flight model', 'Simulated outcome', 'Landscape'].includes(key))
+      assert.match(sample[key]!, /\d/, 'No measurement for ' + key)
+  }
+}
+
+function checkAuroraTransfer(c: Transfer, bytes: Buffer, sample: TransferSample) {
+  const file: ScenarioFile = JSON.parse(bytes.toString('utf8'))
+  assert.equal(file.type, 'emberwane-scenario')
+  assert.equal(file.title, c.title)
+  assert.equal(file.fileVersion, 3)
+  assert.equal(file.scenario.formatVersion, 3)
+  const { sky, opening, aurora, meteors } = file.scenario
+  assert.deepEqual(sky.site, manifest.guidedObservations.site)
+  assert(
+    aurora && aurora.placement.kind === 'creative' && meteors,
+    'Missing creative display or pair',
+  )
+  assert.equal(aurora.seed, 150)
+  assert.equal(aurora.enabled, true)
+  assert.deepEqual(aurora.placement.anchor, sky.site)
+  assert.deepEqual(opening, {
+    time: { kind: 'relative', offsetMs: 4000 },
+    view: c.view,
+    rate: 1,
+    autoplay: false,
+  })
+  assert.equal(sky.epochUtcMs + 4000, Date.parse(c.openingUtc))
+  assert.equal(meteors.length, 2)
+  assert(sample.companion, 'Missing second meteor for ' + c.title)
+  checkReadings(sample.companion, c.title)
+  for (const [reading, id, role, time] of [
+    [
+      sample.readings,
+      'authored:primary',
+      'replacement',
+      { kind: 'absolute', utcMs: 1797235286533 },
+    ],
+    [sample.companion, 'authored:companion', 'addition', { kind: 'relative', offsetMs: 6533 }],
+  ] as const) {
+    const event: AuthoredMeteor | undefined = meteors.find((m) => m.id === id)
+    assert(event, 'Missing ' + id)
+    assert.equal(event.source.id, c.entry)
+    assert.equal(event.experiment.massMg, 1e6)
+    assert.equal(event.role, role)
+    assert.deepEqual(event.time, time)
+    assert.equal(reading.Entry, id)
+    assert.equal(reading['Flight model'], 'Experiment')
+    assert.match(reading.Aurora ?? '', /^Creative placement/)
+    assert.equal(reading['Authored meteors'], '2 in this sky')
+    assert.equal(reading['Emitted optical power'], '11.44 MW')
+    assert.equal(reading['Received magnitude'], role === 'replacement' ? '−8.91 mag' : '−9.33 mag')
+    assert.equal(reading['Simulated outcome'], role === 'replacement' ? 'Seen' : 'Outside field')
+  }
+}
 
 export function inspectTransfer(
   report: JSONReport,
@@ -60,7 +122,9 @@ export function inspectTransfer(
     assert.equal(sample.openingUtc, c.openingUtc)
     assert.deepEqual(sample.view, c.view, 'Changed opening camera for ' + c.title)
     assert.equal(sample.peakUtc, c.peakUtc)
-    if (c.authored) {
+    if (c.version === 3) {
+      checkAuroraTransfer(c, bytes, sample)
+    } else if (c.authored) {
       const file = JSON.parse(bytes.toString('utf8'))
       assert.equal(file.fileVersion, 2)
       assert.equal(file.title, c.title)
@@ -77,11 +141,7 @@ export function inspectTransfer(
       assert.equal(sample.readings.Entry, c.entry)
       assert.equal(sample.readings['Flight model']?.toLowerCase(), c.model)
     }
-    for (const key of [...readings, 'Landscape']) {
-      assert(sample.readings[key]?.trim(), 'Missing ' + key + ' for ' + c.title)
-      if (!['Entry', 'Flight model', 'Simulated outcome', 'Landscape'].includes(key))
-        assert.match(sample.readings[key]!, /\d/, 'No measurement for ' + key)
-    }
+    checkReadings(sample.readings, c.title)
     assert.match(sample.readings['Simulated outcome']!, /^(Seen|Missed)$/)
     samples.set(engine + ' ' + c.test, sample)
   }
@@ -94,7 +154,7 @@ export function exchange(dir: string, samples: Samples) {
   const rows = [
     '# Scenario transfer',
     '',
-    'Each browser shared generated and authored skies. Only saved inputs crossed the file boundary. The Winter pair includes a named replacement and an independently scheduled, relocated addition. Each recipient started with an empty library, saved a variation and reopened the original. See [measurements](measurements.json) and [execution summary](summary.md).',
+    'Each browser shared generated and authored skies. Only saved inputs crossed the file boundary. The Winter pair includes a named replacement and an independently scheduled, relocated addition. The Aurora pair combines a creative anchor with two simultaneous 1 kg fireballs. Both scientific readings are checked at the shared emission peak. Each recipient started with an empty library, saved a variation and reopened the original. See [measurements](measurements.json) and [execution summary](summary.md).',
     '',
     '| File | Exporter | Bytes | Peak UTC | Received magnitude | Matching recipients |',
     '| --- | --- | ---: | --- | --- | --- |',
@@ -130,7 +190,9 @@ export function exchange(dir: string, samples: Samples) {
           c.producer,
           source.bytes,
           source.peakUtc,
-          source.readings['Received magnitude'],
+          [source.readings['Received magnitude'], source.companion?.['Received magnitude']]
+            .filter(Boolean)
+            .join(' / '),
           recipients.join(', '),
         ].join(' | ') +
         ' |',

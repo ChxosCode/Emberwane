@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { activeMinutes, retention, overlaps } from './m9.ts'
+import { curtainDifference } from '../m9.ts'
 import {
   cadence,
   checkSequence,
@@ -253,5 +255,78 @@ describe('desktop qualification', () => {
     expect(continuous([smooth]).status).toBe('pass')
     smooth.raw.endUtc = '2026-12-14T08:02:18.000Z'
     expect(continuous([smooth]).status).toBe('review required')
+  })
+})
+
+describe('M9 qualification', () => {
+  it('compares broad emission and rejects a missing signal or a displaced band', () => {
+    const shape = Array.from({ length: 96 }, (_, i) => (i % 16 < 8 ? 25 : 0))
+    expect(curtainDifference(shape, shape)).toBe(0)
+    expect(
+      curtainDifference(
+        shape,
+        shape.map((x) => x * 1.05),
+      ),
+    ).toBeCloseTo(0.05)
+    expect(curtainDifference(shape, [...shape].reverse())).toBeGreaterThan(0.15)
+    for (const invalid of [shape.slice(1), shape.map(() => 0), shape.map(() => NaN)])
+      expect(() => curtainDifference(shape, invalid)).toThrow()
+  })
+  it('requires consecutive observation minutes and an entire settled minute', () => {
+    const utc = (i: number) => new Date(Date.parse(initial) + 60000 * i).toISOString()
+    const rows = Array.from({ length: 5 }, (_, i) =>
+      reading('P15 AF12 minute ' + (i + 1), {
+        start: i * 60000,
+        end: (i + 1) * 60000,
+        utc: utc(i),
+        endUtc: utc(i + 1),
+        catalog: Array.from({ length: 3600 }, (_, j) => 60000 * i + (j * 1000) / 60),
+      }),
+    )
+    const idle = reading('P16 Settled AF12', { utc: utc(5), endUtc: utc(5), catalog: [], calls: 0 })
+    expect(activeMinutes('AF12', [...rows, idle]).status).toBe('pass')
+    expect(() => activeMinutes('AF02', [...rows, idle])).toThrow()
+    expect(() => activeMinutes('AF12', [...rows])).toThrow()
+    idle.raw.end -= 200
+    expect(() => activeMinutes('AF12', [...rows, idle])).toThrow(/Truncated/)
+    idle.raw.end += 200
+    idle.raw.calls++
+    expect(() => activeMinutes('AF12', [...rows, idle])).toThrow(/redraw/)
+  })
+  it('checks every preview dismissal and flags growth at matching returns', () => {
+    const rows = Array.from({ length: 20 }, (_, i) => [
+      reading('Valley ' + (i + 1)),
+      { ...reading('Preview ' + (i + 1)), workers: 1 },
+      reading('Dismiss ' + (i + 1)),
+      reading('Prairie ' + (i + 1) + ' buffers 26'),
+    ]).flat()
+    expect(retention(rows).status).toBe('pass')
+    expect(() => retention(rows.slice(4))).toThrow()
+    rows[79]!.raw.textures++
+    expect(retention(rows).status).toBe('review required')
+    rows[2]!.workers++
+    expect(() => retention(rows)).toThrow(/worker/)
+  })
+  it('separates dense stress from ordinary pacing and requires every peak and recovery', () => {
+    const rows = Array.from({ length: 22 }, (_, i) =>
+      reading(i < 20 ? 'D02 overlap ' + (i + 1) : i === 20 ? 'D08 overlap 1' : 'After stress', {
+        start: 0,
+        end: i === 21 ? 3000 : 1600,
+        utc: '2026-12-14T08:01:27.000Z',
+        endUtc: '2026-12-14T08:01:28.000Z',
+        catalog: Array.from(
+          { length: i === 21 ? 180 : i === 20 ? 32 : 96 },
+          (_, j) => j * (i === 20 ? 50 : 1000 / 60),
+        ),
+        sweeps: [1200],
+      }),
+    )
+    expect(overlaps(rows).twins.status).toBe('pass')
+    expect(overlaps(rows).recovered.status).toBe('pass')
+    expect(() => overlaps(rows.slice(0, -1))).toThrow()
+    rows[21]!.raw.catalog = [200, 400]
+    expect(overlaps(rows).recovered.status).toBe('review required')
+    rows[8]!.raw.sweeps = []
+    expect(() => overlaps(rows)).toThrow(/meteor/)
   })
 })

@@ -174,6 +174,13 @@ export function createRun(base: string, mode: string) {
             '',
           ]
         : []),
+      ...(mode === 'm9' &&
+      report.steps.some((s) => s.id === 'm9-performance' && s.status !== 'fail')
+        ? [
+            '[Combined sky timings and retention](m9.md) · [Per-window measurements](timing-data.json)',
+            '',
+          ]
+        : []),
       ...(mode === 'replay'
         ? [
             '[Replay matrix and sky captures](replay.md) · [Measurement pairs](measurements.json)',
@@ -397,6 +404,16 @@ export function createRun(base: string, mode: string) {
   ]
   const stages: Record<string, string[]> = {
     release: required,
+    m9: [
+      ...packaged,
+      ...graphicsStages('combined'),
+      'combined-parity',
+      'timing',
+      'm9-performance',
+      'source-integrity',
+      'final-integrity',
+      'cleanup',
+    ],
     pages: pagesRequired,
     authored: [
       ...packaged,

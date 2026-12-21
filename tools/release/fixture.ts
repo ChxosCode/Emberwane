@@ -24,7 +24,7 @@ export function sources(mode: string) {
     '--',
     'src',
     'public',
-    ...(mode === 'transfer' || mode === 'persistence' || mode === 'authored'
+    ...(mode === 'transfer' || mode === 'persistence' || mode === 'authored' || mode === 'm9'
       ? ['.nvmrc', 'index.html', 'docs/guides']
       : []),
     ...(mode === 'persistence'
@@ -32,6 +32,15 @@ export function sources(mode: string) {
       : [mode]
     ).flatMap((suite) => ['e2e-' + suite, 'playwright.' + suite + '.config.ts']),
     ...(mode === 'authored' ? ['e2e-durability', 'e2e-persistence'] : []),
+    ...(mode === 'm9'
+      ? [
+          'e2e-authored',
+          'e2e-durability',
+          'tools/visual/aurora/scenes.ts',
+          'tools/visual/aurora/settings.ts',
+          'tools/visual/scenes.ts',
+        ]
+      : []),
     'e2e/fixtures',
     'e2e/tools.ts',
     'tools/release',
