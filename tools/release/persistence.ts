@@ -172,7 +172,7 @@ export async function verifyPersistence(
       'Persistence inputs changed',
     )
     return pass(
-      'Historical distribution, eight downloads, revision and persistence inputs unchanged',
+      `Historical distribution, ${inputs.files.length} downloads, revision and persistence inputs unchanged`,
     )
   })
 }
