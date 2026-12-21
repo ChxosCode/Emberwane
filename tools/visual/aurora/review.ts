@@ -9,7 +9,7 @@ import { chromium, firefox, webkit, expect, type Browser, type Page } from '@pla
 import { sha256 } from '../../release/artifact.ts'
 import { gpuSample } from '../../release/performance/gpu.ts'
 import { installProbe } from '../../release/performance/probe.ts'
-import { compareTimings, methods, timing } from './metrics.ts'
+import { compareTimings, methods as legacyMethods, productionMethods, timing } from './metrics.ts'
 import type { Method, SceneId } from './settings.ts'
 import type { LandscapeId } from '../../../src/landscapes/registry.ts'
 
@@ -20,6 +20,7 @@ const { values } = parseArgs({
     out: { type: 'string' },
     stills: { type: 'boolean' },
     engine: { type: 'string' },
+    legacy: { type: 'boolean' },
   },
 })
 const engines = { chromium, firefox, webkit }
@@ -27,12 +28,18 @@ type Engine = keyof typeof engines
 const { mode, engine } = values
 if (!values.url || !values.out || !['check', 'capture', 'performance'].includes(mode))
   throw Error(
-    'Pass --url http://127.0.0.1:<port>/ --out <new folder> --mode check|capture|performance',
+    'Pass --url http://127.0.0.1:<port>/ --out <new folder> --mode check|capture|performance [--legacy]',
   )
 if (engine && (mode !== 'check' || !Object.hasOwn(engines, engine)))
   throw Error('Use --engine chromium|firefox|webkit with --mode check')
 if (values.stills && mode !== 'capture') throw Error('Use --stills with --mode capture')
 const url = new URL(values.url)
+const legacy = !!values.legacy || url.searchParams.has('legacy')
+if (legacy) url.searchParams.set('legacy', '1')
+const methods = legacy ? legacyMethods : productionMethods
+const [, referenceMethod, candidate] = methods
+const activeMethods = [referenceMethod, candidate]
+const opening = legacy ? 'AU02' : 'AF02'
 assert(
   url.protocol === 'http:' &&
     ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) &&
@@ -44,7 +51,7 @@ const out = resolve(values.out)
 const desktop = { width: 1280, height: 800 }
 const portrait = { width: 390, height: 844 }
 const landscape = { width: 844, height: 390 }
-const scenes: SceneId[] = [
+const referenceScenes: SceneId[] = [
   'AU01',
   'AU02',
   'AU03',
@@ -56,12 +63,27 @@ const scenes: SceneId[] = [
   'AU09',
   'AU10',
 ]
+const fieldScenes: SceneId[] = [
+  'AF01',
+  'AF02',
+  'AF03',
+  'AF04',
+  'AF05',
+  'AF06',
+  'AF07',
+  'AF08',
+  'AF09',
+  'AF10',
+  'AF11',
+  'AF12',
+]
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const json = (name: string, data: unknown) =>
   writeFile(join(out, name), JSON.stringify(data, null, 2) + '\n')
 const state = (p: Page) =>
   p.evaluate(() => {
-    const { scene, utcMs, elapsedMs, view, landscape, settings, playing, replaying } = window.study
+    const { scene, utcMs, elapsedMs, view, landscape, settings, playing, replaying, rate } =
+      window.study
     return {
       scene: scene.id,
       utcMs,
@@ -71,6 +93,7 @@ const state = (p: Page) =>
       settings: { ...settings },
       playing,
       replaying,
+      rate,
     }
   })
 async function shot(p: Page, file: string) {
@@ -82,11 +105,11 @@ async function open<T>(
   browser: Browser,
   label: string,
   run: (p: Page) => Promise<T>,
-  options = { dpr: 1, overlay: false },
+  options: { dpr?: number; overlay?: boolean; forceByte?: boolean } = {},
 ) {
   const page = await browser.newPage({
     viewport: desktop,
-    deviceScaleFactor: options.dpr,
+    deviceScaleFactor: options.dpr ?? 1,
     reducedMotion: 'no-preference',
     hasTouch: mode === 'check' && browser.browserType().name() === 'chromium',
   })
@@ -100,9 +123,19 @@ async function open<T>(
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
   })
-  const target = options.overlay ? new URL('/overlay.html', url) : url
+  const target = options.overlay ? new URL('/overlay.html' + url.search, url) : url
   try {
     if (mode === 'performance') await page.addInitScript(installProbe)
+    if (options.forceByte)
+      await page.addInitScript(() => {
+        const api = WebGL2RenderingContext.prototype
+        api.getExtension = new Proxy(api.getExtension, {
+          apply(extension, context, args: [string]) {
+            if (/^EXT_color_buffer_(half_)?float$/i.test(args[0])) return null
+            return Reflect.apply(extension, context, args)
+          },
+        })
+      })
     await page.goto(target.href)
     await expect(page).toHaveURL(target.href)
     await expect(page).toHaveTitle(/Emberwane/)
@@ -153,42 +186,124 @@ async function position(p: Page, method: Method, elapsedMs: number) {
   )
 }
 
+// AF02 is a broad, bright curtain. Compare the *added* light so an identical
+// star field cannot hide a missing curtain or a quality-dependent relocation.
+async function verifyEvolution(p: Page, peak: number, expected: string) {
+  const standard = await p.screenshot()
+  const at = await state(p)
+  assert.equal(at.settings.quality, 'standard')
+  const calls = await p.evaluate(() => window.auroraStats().calls)
+  await p.waitForTimeout(200)
+  assert.equal(
+    await p.evaluate(() => window.auroraStats().calls),
+    calls,
+    'Settled pause redrew the sky',
+  )
+  const change = async (quality: 'standard' | 'low', seed: number, brightness: number) =>
+    p.evaluate(
+      async (edits) => {
+        Object.assign(window.study.settings, edits)
+        await window.study.settle()
+      },
+      { quality, seed, brightness },
+    )
+  const { seed, brightness } = at.settings
+  await change('standard', seed, 0)
+  const dark = await p.screenshot()
+  await position(p, 'off', peak)
+  assert.equal(sha256(dark), sha256(await p.screenshot()), 'Zero brightness altered the sky')
+  const light = await signal(p, dark, standard)
+  assert(light.meanChange > 0.1, 'Missing AF02 emission')
+  await position(p, 'F', peak)
+  await change('low', seed, brightness)
+  const qualityDelta = await signal(p, standard, await p.screenshot())
+  assert(qualityDelta.meanAbsolute < 0.35 * light.meanChange, 'Quality change moved the curtain')
+  await change('standard', (seed + 1) % 1000000, brightness)
+  const seedDelta = await signal(p, standard, await p.screenshot())
+  assert(seedDelta.meanAbsolute > qualityDelta.meanAbsolute, 'Seed did not regenerate the curtain')
+  await change('standard', seed, brightness)
+  assert.equal(
+    sha256(await p.screenshot()),
+    expected,
+    'Changing quality or seed left residual state',
+  )
+
+  await p.evaluate(() => {
+    window.study.setRate(600)
+    window.study.toggle()
+  })
+  await p.waitForFunction(
+    (end) => window.study.elapsedMs >= end && window.study.rate === 600,
+    peak + 60000,
+  )
+  await p.evaluate(() => window.study.toggle())
+  await position(p, 'F', peak)
+  assert.equal(sha256(await p.screenshot()), expected, 'Paused at 600× did not recover full detail')
+  await p.evaluate(() => window.study.setRate(1))
+  const elapsed = 24 * 3600000 + peak + 0.375
+  await position(p, 'F', elapsed)
+  const nextDay = sha256(await p.screenshot())
+  assert.equal((await state(p)).elapsedMs, elapsed)
+  await position(p, 'F', peak)
+  assert.equal(sha256(await p.screenshot()), expected, 'Rewind changed the display')
+  await position(p, 'F', elapsed)
+  assert.equal(sha256(await p.screenshot()), nextDay, 'Direct seek to the next day was unstable')
+  await position(p, 'F', peak)
+  return { light, qualityDelta, seedDelta, elapsed, nextDay }
+}
+
 async function check(p: Page, engine: Engine) {
   const app = await state(p)
-  assert.equal(app.scene, 'AU02')
-  assert.equal(app.settings.method, 'B')
-  const peak = await select(p, 'AU02')
-  await position(p, 'B', peak)
+  assert.equal(app.scene, opening)
+  assert.equal(app.settings.method, candidate)
+  const peak = await select(p, opening)
+  await position(p, candidate, peak)
   const paused = await state(p)
   assert.equal(paused.elapsedMs, peak)
   const hud = await shot(p, engine + '-desktop.png')
-  for (const method of ['A', 'off', 'B'] as const) {
+  for (const method of [referenceMethod, 'off', candidate] as const) {
     await button(p, method === 'off' ? 'Off' : method).click()
     await p.evaluate(() => window.study.settle())
     assert.deepEqual(await state(p), { ...paused, settings: { ...paused.settings, method } })
   }
-  await position(p, 'B', 1250.5)
+  await position(p, candidate, 1250.5)
+  if (!legacy)
+    await p.getByRole('combobox', { name: 'Playback speed', exact: true }).selectOption('60')
   const anchor = await state(p)
+  assert.equal(anchor.rate, legacy ? 1 : 60)
   await button(p, 'Replay last 15 seconds').click()
   await p.waitForFunction(
-    (end) => window.study.replaying && window.study.playing && window.study.elapsedMs < end,
+    (end) =>
+      window.study.replaying &&
+      window.study.playing &&
+      window.study.rate === 1 &&
+      window.study.elapsedMs < end,
     anchor.elapsedMs,
   )
-  await p.keyboard.press('a')
+  await p.locator('canvas[aria-label="Night sky"]').press(referenceMethod.toLowerCase())
   await p.waitForFunction(() => !window.study.replaying)
-  assert.deepEqual(await state(p), { ...anchor, settings: { ...anchor.settings, method: 'A' } })
-  await position(p, 'A', 0)
+  assert.deepEqual(await state(p), {
+    ...anchor,
+    settings: { ...anchor.settings, method: referenceMethod },
+  })
+  await position(p, referenceMethod, 0)
+  if (!legacy) await p.evaluate(() => window.study.setRate(1))
   await expect(button(p, 'Replay last 15 seconds')).toBeDisabled()
   await button(p, 'Play').click()
   await p.waitForFunction(() => window.study.elapsedMs > 300)
-  await button(p, 'B').click()
+  await button(p, candidate).click()
   const live = await state(p)
-  assert(live.playing && live.settings.method === 'B')
+  assert(live.playing && live.settings.method === candidate)
   await button(p, 'Replay last 15 seconds').click()
   await p.waitForFunction(() => window.study.replaying)
   await p.waitForFunction(() => !window.study.replaying && window.study.playing)
   assert((await state(p)).utcMs >= live.utcMs)
   await button(p, 'Pause').click()
+  if (!legacy) {
+    await button(p, 'Return to start').click()
+    await button(p, 'Forward 10 minutes').click()
+    assert.equal((await state(p)).elapsedMs, 600000)
+  }
   await button(p, 'Hide controls').click()
   await expect(button(p, 'Play')).toBeHidden()
 
@@ -203,7 +318,12 @@ async function check(p: Page, engine: Engine) {
     await position(p, method, peak)
     assert.equal(sha256(await p.screenshot()), reference.sha256, 'Changed paused sky after seek')
   }
-  assert.equal(new Set(Object.values(hashes)).size, 3, 'Matching prototype images')
+  assert.equal(
+    new Set(Object.values(hashes)).size,
+    methods.length,
+    'Unexpectedly identical methods',
+  )
+  const stability = legacy ? null : await verifyEvolution(p, peak, hashes.F!)
   if (engine === 'chromium') {
     await p.evaluate(async () => {
       const canvas = document.querySelector<HTMLCanvasElement>('canvas[aria-label="Night sky"]')!
@@ -228,13 +348,17 @@ async function check(p: Page, engine: Engine) {
     })
     await p.waitForFunction(() => window.study.ready && !window.study.busy)
     await p.evaluate(() => window.study.settle())
-    assert.equal(sha256(await p.screenshot()), hashes.B, 'Changed sky after graphics recovery')
+    assert.equal(
+      sha256(await p.screenshot()),
+      hashes[candidate],
+      'Changed sky after graphics recovery',
+    )
   }
   const seam = []
   if (engine === 'chromium') {
-    // A and B must sample simulation time, not count frames. Compare
+    // Both methods must sample simulation time, not count frames. Compare
     // separate paths back to the same pose on a static camera.
-    for (const method of ['A', 'B'] as const) {
+    for (const method of activeMethods) {
       for (const deltas of [[1000 / 30], [1000 / 60], [1000 / 120], [8, 41, 17, 26, 430]]) {
         await p.evaluate(
           async ({ deltas, method, peak }) => {
@@ -259,8 +383,8 @@ async function check(p: Page, engine: Engine) {
         )
       }
     }
-    const overhead = await select(p, 'AU05')
-    for (const method of ['A', 'B'] as const) {
+    const overhead = await select(p, legacy ? 'AU05' : 'AF04')
+    for (const method of activeMethods) {
       await position(p, method, overhead)
       const turn = (azimuth: number) =>
         p.evaluate(async (azimuth) => {
@@ -281,12 +405,12 @@ async function check(p: Page, engine: Engine) {
     // The viewer opening for D02 is later than its configured sky start.
     // Exercise a fractional flash at replay's end, facing away from both heads.
     const pair = await select(p, 'AU08')
-    await position(p, 'B', pair)
+    await position(p, candidate, pair)
     await p.evaluate(async () => {
       Object.assign(window.study.view, { azimuth: 230, altitude: 6, fov: 52 })
       await window.study.settle()
     })
-    const before = await shot(p, 'AU08-away-B.png')
+    const before = await shot(p, 'AU08-away-' + candidate + '.png')
     await p.evaluate(() => window.study.replay())
     await p.waitForFunction(() => window.study.replaying && window.study.elapsedMs < 1000)
     await p.waitForFunction(() => !window.study.replaying && !window.study.playing)
@@ -297,8 +421,8 @@ async function check(p: Page, engine: Engine) {
       before.sha256,
       'Off-camera flashes changed after replay',
     )
-    await select(p, 'AU02')
-    await position(p, 'B', peak)
+    await select(p, opening)
+    await position(p, candidate, peak)
   }
   await p.keyboard.press('h')
   await expect(button(p, 'Play')).toBeVisible()
@@ -310,12 +434,18 @@ async function check(p: Page, engine: Engine) {
     else await settings.click()
     await expect(p.getByLabel('Brightness', { exact: true })).toBeVisible()
     compact.push(await shot(p, engine + '-' + viewport.width + '.png'))
+    if (!legacy) {
+      const quality = p.getByLabel('Aurora quality', { exact: true })
+      await quality.selectOption('low')
+      assert.equal((await state(p)).settings.quality, 'low')
+      await quality.selectOption('standard')
+    }
     await button(p, 'Restore reference settings').click({ trial: true })
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
     await p.keyboard.press('Escape')
     await expect(settings).toBeVisible()
   }
-  return { hud, hashes, compact, paused, seam }
+  return { hud, hashes, compact, paused, seam, stability }
 }
 
 async function overlay(p: Page) {
@@ -331,6 +461,18 @@ async function overlay(p: Page) {
   const stats = await p.evaluate(() => window.auroraStats())
   assert(stats.calls > 0 && stats.bytes > 0)
   return { stats, shots }
+}
+
+async function fallback(p: Page) {
+  const peak = await select(p, opening)
+  await button(p, 'Hide controls').click()
+  await position(p, 'off', peak)
+  const off = await p.screenshot()
+  await position(p, 'F', peak)
+  const active = await p.screenshot({ path: join(out, 'AF02-byte.png') })
+  const light = await signal(p, off, active)
+  assert(light.meanChange > 0.1, 'No emission on the byte target')
+  return { light, resource: await p.evaluate(() => window.auroraStats()) }
 }
 
 // Compare 8-bit display levels against the same sky with the aurora disabled.
@@ -384,12 +526,25 @@ async function signal(p: Page, off: Buffer, active: Buffer) {
 
 async function capture(p: Page) {
   await button(p, 'Hide controls').click()
-  await expect(button(p, 'A')).toBeHidden()
+  await expect(button(p, candidate)).toBeHidden()
   const stills = []
-  for (const id of scenes) {
+  let chicagoControl: string | undefined
+  let quietChicago: number | undefined
+  for (const id of legacy ? referenceScenes : [...fieldScenes, ...referenceScenes]) {
     const peak = await select(p, id)
     const initial = await state(p)
-    const both: SceneId[] = ['AU05', 'AU07', 'AU08', 'AU09', 'AU10']
+    const both: SceneId[] = [
+      'AU05',
+      'AU07',
+      'AU08',
+      'AU09',
+      'AU10',
+      'AF02',
+      'AF04',
+      'AF05',
+      'AF08',
+      'AF12',
+    ]
     const alt = initial.landscape === 'open-prairie' ? 'mountain-valley' : 'open-prairie'
     const terrains: LandscapeId[] = both.includes(id)
       ? [initial.landscape, alt]
@@ -410,9 +565,22 @@ async function capture(p: Page) {
         const file = id + '-' + terrain + '-' + method + '.png'
         const png = await p.screenshot({ path: join(out, file) })
         const delta = control ? await signal(p, control, png) : null
-        if (delta) assert(delta.peak > 0, 'No brightening ' + file)
-        else control = png
-        stills.push({ file, sha256: sha256(png), meta, delta })
+        const digest = sha256(png)
+        if (!delta) {
+          control = png
+          if (id === 'AF06') chicagoControl = digest
+          if (id === 'AF07') assert.equal(digest, chicagoControl, 'Kp changed the clear sky')
+        } else if (id === 'AF06' && method === 'F') {
+          // The quiet oval should be out of view or extremely faint.
+          quietChicago = delta.meanAbsolute
+          assert(quietChicago < 1, 'Bright quiet Chicago sky')
+        } else if (id === 'AF07' && method === 'F') {
+          assert(
+            quietChicago !== undefined && delta.meanChange > quietChicago + 0.1,
+            'Missing Chicago storm',
+          )
+        } else assert(delta.peak > 0, 'No brightening ' + file)
+        stills.push({ file, sha256: digest, meta, delta })
       }
     }
   }
@@ -420,9 +588,10 @@ async function capture(p: Page) {
   const clips = [],
     sustained = []
   if (!values.stills) {
-    for (const scene of ['AU02', 'AU04', 'AU05'] as const) {
+    const sequences: SceneId[] = legacy ? ['AU02', 'AU04', 'AU05'] : ['AF02', 'AF03', 'AF04']
+    for (const scene of sequences) {
       await select(p, scene)
-      for (const method of ['A', 'B'] as const) {
+      for (const method of activeMethods) {
         await position(p, method, 0)
         const file = scene + '-' + method + '.webm'
         console.log('Recording', file)
@@ -442,17 +611,22 @@ async function capture(p: Page) {
         clips.push({ file, fromMs: 0, durationMs: ms, bytes: bytes.length, sha256: sha256(bytes) })
       }
     }
-    console.log('Continuous observation · AU03 B · 60 seconds')
-    await select(p, 'AU03')
-    await position(p, 'B', 0)
+    const scene = legacy ? 'AU03' : 'AF10'
+    console.log('Continuous observation', scene, candidate, '· 60 seconds')
+    await select(p, scene)
+    await position(p, candidate, 0)
+    if (!legacy) await p.evaluate(() => window.study.setRate(10))
     await p.evaluate(() => window.study.toggle())
     for (let second = 0; second <= 60; second += 10) {
-      await p.waitForFunction((ms) => window.study.elapsedMs >= ms, 1000 * second)
+      await p.waitForFunction(
+        (ms) => window.study.elapsedMs >= ms,
+        (legacy ? 1000 : 10000) * second,
+      )
       const meta = await state(p)
-      assert(meta.playing && meta.scene === 'AU03' && meta.settings.method === 'B')
+      assert(meta.playing && meta.scene === scene && meta.settings.method === candidate)
       sustained.push({
         elapsedMs: meta.elapsedMs,
-        ...(await shot(p, 'AU03-continuous-' + second + '.png')),
+        ...(await shot(p, scene + '-continuous-' + second * meta.rate + '.png')),
       })
     }
     await p.evaluate(() => window.study.toggle())
@@ -476,12 +650,14 @@ async function measure(p: Page, dpr: number) {
   assert.equal(device.height, desktop.height * dpr)
   await button(p, 'Hide controls').click()
   const rows = []
-  for (const [scene, pan] of [
+  const cases: [SceneId, boolean][] = [
     ['AU02', false],
     ['AU02', true],
     ['AU08', false],
     ['AU10', false],
-  ] as const) {
+  ]
+  if (!legacy) cases.push(['AF02', false], ['AF03', false])
+  for (const [scene, pan] of cases) {
     const peak = await select(p, scene)
     const origin = (await state(p)).view
     for (const method of methods) {
@@ -573,7 +749,7 @@ async function measure(p: Page, dpr: number) {
       })
     }
   }
-  return { device, protocol, rows, deltas: compareTimings(rows) }
+  return { device, protocol, rows, deltas: compareTimings(rows, methods) }
 }
 
 async function run(engine: Engine) {
@@ -618,7 +794,11 @@ async function run(engine: Engine) {
         engine === 'chromium'
           ? await open(browser, 'overlay', overlay, { dpr: 1, overlay: true })
           : null
-      return { version, viewer, app }
+      const byte =
+        !legacy && engine === 'chromium'
+          ? await open(browser, 'fallback', fallback, { forceByte: true })
+          : null
+      return { version, viewer, app, byte }
     } finally {
       await browser.close()
     }
@@ -639,6 +819,7 @@ for (const name of Object.keys(engines) as Engine[]) {
 await json('manifest.json', {
   url: url.href,
   mode,
+  methods,
   stillsOnly: !!values.stills,
   engines: Object.keys(results),
   completedUtc: new Date().toISOString(),

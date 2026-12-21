@@ -30,6 +30,7 @@ import terrainFragment from './shaders/terrain.frag.glsl?raw'
 import type { GalaxyData } from './galaxy'
 import { textureLimit, drawingLimits, drawingRatio, validateUpload } from './graphics'
 import { createSky } from './sky'
+import type { AuroraDisplay, createAurora } from './aurora'
 import { createGuides, type GuideSettings } from './guides'
 import { meteorStrip } from './meteors'
 import {
@@ -234,8 +235,7 @@ function assemble(
   const resolution = new Vector2()
   const plane = new PlaneGeometry(2, 2)
   resources.push(plane)
-  // Replace the plain background copy only while a meteor illuminates
-  // the sky. Keep cached stars and noise, then draw direct light and terrain.
+  // Reuse the astronomical backdrop for both atmospheric layers.
   const flash = new Mesh(
     plane,
     new ShaderMaterial({
@@ -247,6 +247,12 @@ function assemble(
     }),
   )
   resources.push(flash.material)
+  const flashOnly = flash.material
+  let curtains: ReturnType<typeof createAurora> | undefined
+  let aurora: AuroraDisplay | null = null
+  let transport = 0
+  let site: SkySnapshot['site'] | undefined
+  resources.push({ dispose: () => curtains?.dispose() })
   flash.frustumCulled = false
   flash.visible = false
   scene.add(flash, sky.points, sky.planets)
@@ -348,16 +354,20 @@ function assemble(
       : 0
     mapMode.value = !!environment
     extinction = environment?.conditions.extinction ?? 0
+    site = snapshot?.site
     sky.setOrientation(snapshot)
   }
 
-  // Project guides with the same perspective matrix used for the stars.
   function setSceneTime(
     utcMs: number,
     rate: number,
     settings: StarPreferences,
     grassMotion: boolean,
+    display: AuroraDisplay | null = null,
+    playing = true,
   ) {
+    aurora = display
+    transport = playing ? rate : 0
     sampleGrassMotion(
       prairieWind.value,
       utcMs,
@@ -419,6 +429,17 @@ function assemble(
     perception?: PerceptionPreview | null,
   ) {
     flash.visible = illumination.setFlash(mapMode.value && field ? field : null)
+    flash.material = flashOnly
+    if (aurora && aurora.settings.brightness > 0 && site && mapMode.value) {
+      curtains ??= aurora.create(renderer, camera, flashOnly)
+      if (curtains.draw(aurora.settings, site, stellarTime, transport, resolution)) {
+        flash.material = curtains.composite
+        flash.visible = true
+      }
+    } else if (curtains) {
+      curtains.dispose()
+      curtains = undefined
+    }
     sky.render(renderer, camera, backdrop, perception)
     landscape.update(mapMode.value && surfaces ? surfaces : null, definition.lighting.ambientLux)
     scene.background = flash.visible ? null : backdrop.texture

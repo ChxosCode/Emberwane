@@ -24,9 +24,12 @@ export function auroraStudy(): Plugin {
           mesh,
           mesh +
             `
-          const originalFlash = flash.material
-          const curtains = createCurtains(renderer, camera, originalFlash)
-          resources.push(curtains)`,
+          const reference = createCurtains(renderer, camera, flash.material)
+          resources.push(reference)
+          window.auroraStats = () => ({
+            calls: reference.stats().calls,
+            bytes: curtains?.bytes ?? (configuration.settings.method === 'off' ? 0 : reference.stats().bytes),
+          })`,
         )
         code = inject(
           code,
@@ -37,22 +40,26 @@ export function auroraStudy(): Plugin {
         code = inject(
           code,
           draw,
-          `const auroraActive = curtains.draw(stellarTime, resolution, mapMode.value)
-          flash.material = auroraActive ? curtains.composite : originalFlash
-          flash.visible = flash.visible || auroraActive
+          `if (reference.draw(stellarTime, resolution, mapMode.value)) {
+            flash.material = reference.composite
+            flash.visible = true
+          }
           ` + draw,
         )
-        return `import {createCurtains} from '../../tools/visual/aurora/render'\n` + code
+        return (
+          `import {configuration} from '../../tools/visual/aurora/bridge'
+          import {createCurtains} from '../../tools/visual/aurora/render'\n` + code
+        )
       }
       if (!id.endsWith('/src/observer/useObserver.ts')) return
       bound.add('observer')
       const draw = 'let time = clock.seconds(now)'
-      const sample =
-        'renderer.setSceneTime(skyTime.utc(time), rate.value, stars, scenery.grassMotion)'
+      const sample = '      renderer.setSceneTime('
       let code = inject(
         source,
         'const clock = new Playback(performance.now())',
         `const clock = new Playback(performance.now())
+        aurora.value = studyAurora()
         let studyStop: number | null = null`,
       )
       code = inject(
@@ -67,7 +74,7 @@ export function auroraStudy(): Plugin {
           playing.value = false
         }`,
       )
-      code = inject(code, sample, sample + '\n      presented(skyTime.utc(time))')
+      code = inject(code, sample, '      presented(skyTime.utc(time))\n' + sample)
       code = inject(
         code,
         'return {\n    nav,',
@@ -76,7 +83,7 @@ export function auroraStudy(): Plugin {
         holdStudyAt(utcMs:number|null){ studyStop = utcMs },
         nav,`,
       )
-      return `import {presented} from '../../tools/visual/aurora/bridge'\n` + code
+      return `import {presented, studyAurora} from '../../tools/visual/aurora/bridge'\n` + code
     },
     buildEnd(error) {
       if (!error && bound.size !== 2) throw Error('Missing aurora study integration')

@@ -46,14 +46,24 @@ interface Case {
 }
 
 export const methods = ['off', 'A', 'B'] as const
+export const productionMethods = ['off', 'B', 'F'] as const
 
-export function compareTimings(rows: Case[]) {
+export function compareTimings(
+  rows: Case[],
+  expected: typeof methods | typeof productionMethods = methods,
+) {
   if (!rows.length) throw Error('No timing data')
   return rows.map((r) => {
     const group = rows.filter((s) => s.scene === r.scene && s.dpr === r.dpr && s.pan === r.pan)
     const off = group.find((s) => s.method === 'off')
-    if (!off || group.length !== methods.length || new Set(group.map((s) => s.method)).size !== 3)
-      throw Error('Expected exactly one Off, A and B for this scene, density and camera')
+    if (
+      !off ||
+      group.length !== expected.length ||
+      expected.some((method) => !group.some((s) => s.method === method))
+    )
+      throw Error(
+        `Expected exactly one of each method (${expected.join(', ')}) per scene, density and camera`,
+      )
     return {
       scene: r.scene,
       dpr: r.dpr,

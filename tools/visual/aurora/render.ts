@@ -152,13 +152,13 @@ export function createCurtains(
   const clear = new Color()
   let calls = 0,
     bytes = 0
-  window.auroraStats = () => ({ calls, bytes })
+  const stats = () => ({ calls, bytes })
   function draw(utcMs: number, resolution: Vector2, enabled: boolean) {
     calls++
     const { settings, azimuth, startUtcMs, scene } = configuration
     const { method, form, seed, brightness, activity, motion } = settings
     power.value = 0
-    if (!enabled || method === 'off' || brightness === 0) return false
+    if (!enabled || method === 'off' || method === 'F' || brightness === 0) return false
     const [distance, fold, strength, gain] = forms[form]
     // Stage the main lower edge against the saddle, Galactic center,
     // faint crossing or lunar field. Panning never changes placement.
@@ -213,6 +213,7 @@ export function createCurtains(
   }
   return {
     draw,
+    stats,
     composite: combine,
     dispose() {
       combine.dispose()

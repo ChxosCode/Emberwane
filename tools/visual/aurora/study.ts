@@ -17,10 +17,10 @@ import { examples } from '../../../src/observer/examples'
 import { useGalaxy } from '../../../src/observer/useGalaxy'
 import { useLunarSurface } from '../../../src/observer/useLunarSurface'
 import { useObserver } from '../../../src/observer/useObserver'
-import { configure, onTime } from './bridge'
-import { scenes, studyScenario } from './scenes'
-import { defaults, type Settings, type SceneId } from './settings'
-import { createReplay } from './transport'
+import { configure, legacy, onTime, studyAurora } from './bridge'
+import { referenceSettings, scenes, siteOf, studyScenario, type StudyScene } from './scenes'
+import type { Settings, SceneId } from './settings'
+import { createReplay, speeds } from './transport'
 
 // A child can read the observer's injected texture controls. The viewer
 // waits for the real map and survey before exposing a shot for comparison.
@@ -46,18 +46,18 @@ interface StudyHooks {
 }
 
 export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
-  const initial = scenes.find((s) => s.id === 'AU02')!
+  const initial = scenes.find((s) => s.id === (legacy ? 'AU02' : 'AF02'))!
   const sky = useObserver(canvas, false, {
     shower: examples.watch.shower,
     seed: examples.watch.seed,
-    observation: { site: examples.watch.observation.site, epochUtcMs: initial.startUtcMs },
+    observation: { site: siteOf(initial), epochUtcMs: initial.startUtcMs },
     view: initial.view,
     playing: false,
   }) as ReturnType<typeof useObserver> & StudyHooks
   const maps = shallowRef<Maps>()
   provide(mapsKey, maps)
   const scene = shallowRef(initial)
-  const settings = reactive<Settings>({ ...defaults })
+  const settings = reactive(referenceSettings(initial, legacy ? 'B' : 'F'))
   const utcMs = ref(initial.startUtcMs)
   const elapsedMs = computed(() => Math.max(0, utcMs.value - scene.value.startUtcMs))
   const active = ref(false)
@@ -95,12 +95,14 @@ export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
   const stop = onTime((at) => {
     utcMs.value = at
     if (!playback.active) return
-    playback.sample(elapsedMs.value)
+    const rate = playback.sample(elapsedMs.value)
+    if (rate !== null) sky.rate.value = rate
     replaying.value = playback.active
   })
   function cancelReplay() {
     sky.holdStudyAt(null)
-    playback.cancel()
+    const rate = playback.cancel()
+    if (rate !== null) sky.rate.value = rate
     replaying.value = false
   }
   function seek(offset: number) {
@@ -116,11 +118,16 @@ export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
     if (sky.playing.value) sky.seekFlight(utcMs.value)
     else sky.playing.value = true
   }
+  function setRate(rate: number) {
+    if (!ready.value || playback.active || !speeds.includes(rate)) return
+    sky.rate.value = rate
+  }
   function replay() {
     if (!ready.value) return
-    const interval = playback.start(elapsedMs.value, sky.playing.value)
+    const interval = playback.start(elapsedMs.value, sky.playing.value, sky.rate.value)
     if (!interval) return
     replaying.value = true
+    sky.rate.value = 1
     const start = scene.value.startUtcMs
     sky.holdStudyAt(interval.pauseAtMs === null ? null : start + interval.pauseAtMs)
     // seekFlight's autoplay path needs an inspected solution. Pause the
@@ -131,14 +138,18 @@ export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
       if (!disposed && playback.active) sky.playing.value = true
     })
   }
-  function redraw() {
-    const s = scene.value
+  function configureScene(s: StudyScene, values: Settings) {
     configure({
       scene: s.id,
-      settings: { ...settings },
+      settings: { ...values },
+      anchor: siteOf(s),
       azimuth: s.view.azimuth,
       startUtcMs: s.startUtcMs,
     })
+    sky.aurora.value = studyAurora()
+  }
+  function redraw() {
+    configureScene(scene.value, settings)
     sky.invalidateStudy()
   }
   watch([settings, scene], redraw, { immediate: true })
@@ -168,6 +179,8 @@ export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
     try {
       // Activation constructs and validates the same observation as a file
       // open, without mounting the library or registering any checkpoint.
+      const reference = referenceSettings(next, settings.method)
+      configureScene(next, reference)
       const opened = await sky.activateScenario(studyScenario(next))
       if (!opened.ok) {
         failed.value = opened.message || 'The selected sky could not open.'
@@ -175,11 +188,7 @@ export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
       }
       scene.value = next
       utcMs.value = next.startUtcMs
-      Object.assign(settings, defaults, {
-        form: next.form,
-        seed: next.seed,
-        method: settings.method,
-      })
+      Object.assign(settings, reference)
       active.value = true
       retryScene = undefined
       // Keep controls locked until the new scene is fully lit. Otherwise
@@ -190,6 +199,7 @@ export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
       if (!error.value)
         failed.value = cause instanceof Error ? cause.message : 'The selected sky could not load.'
     } finally {
+      if (retryScene !== undefined && !disposed) redraw()
       opening.value = false
     }
   }
@@ -218,6 +228,8 @@ export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
   const study = reactive({
     scene,
     settings,
+    rate: computed(() => sky.rate.value),
+    setRate,
     playing: sky.playing,
     view: sky.view,
     landscape: computed(() => sky.scenery.id),

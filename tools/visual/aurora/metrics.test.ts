@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { timing, compareTimings, methods } from './metrics'
+import { timing, compareTimings, methods, productionMethods } from './metrics'
 
 const sample = {
   start: 100,
@@ -40,6 +40,10 @@ it('compares the same scene, camera and drawing density only', () => {
     ),
   ).toEqual([null, null, null])
   expect(() => compareTimings([rows[0]!, rows[1]!, rows[1]!])).toThrow()
+  const current = productionMethods.map((method, i) => ({ ...rows[i]!, method }))
+  expect(compareTimings(current, productionMethods).map((r) => r.addedGpuMs)).toEqual([0, 3, null])
+  expect(() => compareTimings(current)).toThrow()
+  expect(() => compareTimings(rows, productionMethods)).toThrow()
   for (const change of [{ dpr: 2 }, { pan: true }, { scene: 'AU08' as const }]) {
     expect(() => compareTimings([{ ...rows[0]!, ...change }, ...rows.slice(1)])).toThrow()
   }

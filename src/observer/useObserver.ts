@@ -36,6 +36,7 @@ import {
 import { captureStudies, captureTrain } from './studyCapture'
 import type { CapturedInvestigation } from './flightCapture'
 import type { EditorDraft, ObservationState } from '../persistence/workspace'
+import type { AuroraDisplay } from '../renderer/aurora'
 import type { ScenarioOpening } from '../scenarios'
 import type { WorkspaceRequest } from './useWorkspaceModules'
 import { provideStars } from './useStars'
@@ -144,6 +145,9 @@ export function useObserver(
   const shower = shallowRef(opening.shower)
   provide(showerContext, shower)
   const reducedMotion = useReducedMotion()
+  // 9F supplies a transient display in the study only. Never infer one from
+  // the observer site, the meteor seed or a saved observation.
+  const aurora = shallowRef<AuroraDisplay | null>(null)
   const stars = provideStars(reducedMotion)
   const lunarSurface = provideLunarSurface(invalidateView)
   const galaxy = provideGalaxy(invalidateView)
@@ -817,7 +821,14 @@ export function useObserver(
       }
     }
     if (skyTime) {
-      renderer.setSceneTime(skyTime.utc(time), rate.value, stars, scenery.grassMotion)
+      renderer.setSceneTime(
+        skyTime.utc(time),
+        rate.value,
+        stars,
+        scenery.grassMotion,
+        aurora.value,
+        playing.value,
+      )
       const radiant = snapshot.value?.radiant
       if (radiant && !blocked(radiant)) {
         const point = renderer.project(radiant, true)
@@ -2452,6 +2463,7 @@ export function useObserver(
               stars.twinklingFor(presentation.twinkling),
               scenery.grassMotionFor(sky.landscapeId, presentation.grassMotion),
               environmentalFlashes.value,
+              aurora.value,
             )
             signal.throwIfAborted()
           })
@@ -2903,6 +2915,7 @@ export function useObserver(
     },
     { flush: 'sync' },
   )
+  watch(aurora, schedule)
   watch(view, invalidateView)
   watch(conditions, invalidateView)
   // Reuse the cached sky and projected guides when only the meteor light changes.
@@ -3023,6 +3036,7 @@ export function useObserver(
 
   return {
     nav,
+    aurora,
     stars,
     relationship,
     view,

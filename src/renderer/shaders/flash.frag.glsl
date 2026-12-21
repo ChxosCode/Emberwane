@@ -4,6 +4,17 @@ uniform sampler2D backdrop;
 void main() {
   vec4 base = texelFetch(backdrop, ivec2(gl_FragCoord.xy), 0);
   vec3 d = normalize(ray);
+#ifdef AURORA
+  if (d.y > 0.0) {
+    vec3 light = auroralLight(d, skyAt(d).r);
+    vec3 sky = sRGBTransferEOTF(base).rgb;
+    base = sRGBTransferOETF(vec4(1.0 - (1.0 - sky) * exp(-light), 1.0));
+  }
+  if (flashScale <= 0.0) {
+    gl_FragColor = base;
+    return;
+  }
+#endif
   vec4 flash = flashAt(d);
   if (flash.a <= 0.0 || d.y < 0.0) {
     gl_FragColor = base;

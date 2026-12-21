@@ -1,5 +1,6 @@
+import { auroraDisplay } from '../renderer/aurora'
 import { afterEach, expect, it, vi } from 'vitest'
-import { capture, settle, start } from './observerTestHarness'
+import { capture, draw as renderFrame, settle, start } from './observerTestHarness'
 import * as renderer from '../renderer/renderer'
 import * as starPreferences from './useStars'
 
@@ -43,6 +44,8 @@ it('uses local motion choices on the opening frame without changing the creatorâ
     1,
     expect.objectContaining({ twinkling: false }),
     false,
+    null,
+    scenario.opening.autoplay,
   )
   expect(stars.twinkling).toBe(false)
   expect(app.scenery.grassMotion).toBe(false)
@@ -67,6 +70,8 @@ it('respects reduced motion immediately and restores suggested motion if the pre
     1,
     expect.objectContaining({ twinkling: false }),
     false,
+    null,
+    scenario.opening.autoplay,
   )
   expect(stars.twinkling).toBe(false)
   expect(app.scenery.grassMotion).toBe(false)
@@ -108,4 +113,29 @@ it('restores the chosen opening and presentation after a guide, then releases th
     presentation: { grassMotion: null, twinkling: null },
     opening: { time: { kind: 'absolute', utcMs: scenario.sky.epochUtcMs }, view: app.view },
   })
+})
+
+it('uses the same private aurora for the opening and live sky without changing the saved scenario', async () => {
+  const { app, draw, scenario } = await setup()
+  app.aurora.value = auroraDisplay({
+    revision: 1,
+    seed: 222,
+    placement: { kind: 'oval' },
+    form: 'curtain',
+    kp: 3,
+    brightness: 1,
+    activity: 1,
+    motion: 1,
+    quality: 'standard',
+  })
+  expect(await app.activateScenario(scenario)).toMatchObject({ ok: true })
+  expect(draw.mock.calls[0]![4]).toBe(app.aurora.value)
+  renderFrame()
+  expect(draw.mock.calls.at(-1)![4]).toBe(app.aurora.value)
+  expect(capture(app)).toEqual(scenario)
+  app.aurora.value = null
+  await settle()
+  renderFrame()
+  expect(draw.mock.calls.at(-1)![4]).toBeNull()
+  expect(capture(app)).toEqual(scenario)
 })

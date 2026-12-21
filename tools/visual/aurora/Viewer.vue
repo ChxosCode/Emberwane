@@ -18,9 +18,11 @@ import {
 import { skyGestures } from '../../../src/observer/gestures'
 import { maxFov, minFov, stepZoom, turn } from '../../../src/observer/view'
 import type { LandscapeId } from '../../../src/landscapes/registry'
+import { magneticCoordinates } from '../../../src/simulation/aurora/magnetic'
 import { LunarStatus, useStudy } from './study'
-import { scenes } from './scenes'
+import { referenceSettings, scenes, siteOf } from './scenes'
 import type { Form, Method, SceneId } from './settings'
+import TimeControls from './TimeControls.vue'
 import './controls.css'
 
 const canvas = useTemplateRef('canvas')
@@ -33,20 +35,60 @@ const help = useTemplateRef('help')
 const heading = useTemplateRef('heading')
 const fullscreen = ref(!!document.fullscreenElement)
 const canExpand = document.fullscreenEnabled
-const methods: Record<Method, string> = { off: 'Clear sky', A: 'Sky shader', B: '3D curtains' }
-const forms: Record<Form, string> = {
+const methods: Record<Method, string> = {
+  off: 'Clear sky',
+  A: '9E shader',
+  B: '9E curtains',
+  F: '9F simulation',
+}
+const methodKeys = { a: 'A', b: 'B', f: 'F', o: 'off' } as const
+const groups = [
+  { name: '9F · Simulation', scenes: scenes.filter((s) => s.id.startsWith('AF')) },
+  { name: '9E · Visual study', scenes: scenes.filter((s) => s.id.startsWith('AU')) },
+]
+const site = computed(() => siteOf(study.scene))
+const magneticLatitude = computed(() => magneticCoordinates(site.value).latitudeDeg)
+const utc = computed(() => new Date(study.utcMs).toISOString().slice(0, 19).replace('T', ' '))
+const simulated = computed(() => study.settings.method === 'F')
+const sceneNote = computed(() => {
+  if (!simulated.value && study.scene.id.startsWith('AF'))
+    return 'Switch to F to see this scene’s simulation. Both 9E comparisons use staged curtains.'
+  if (simulated.value && study.settings.placement !== referenceSettings(study.scene, 'F').placement)
+    return study.settings.placement === 'creative'
+      ? 'These curtains follow the opening direction. Select Auroral oval for the reference sky.'
+      : 'The oval may be out of sight here. Select Creative for the reference sky.'
+  return study.scene.detail
+})
+const methodLabel = computed(() =>
+  simulated.value
+    ? study.settings.placement === 'oval'
+      ? '9F · Oval'
+      : '9F · Creative'
+    : methods[study.settings.method],
+)
+const referenceForms: Record<Form, string> = {
   arc: 'Quiet arc',
   curtain: 'Draped curtains',
   active: 'Active bands',
   corona: 'Overhead corona',
   storm: 'Extreme storm',
 }
+// A corona in F depends on the observer's vantage point. Choosing this
+// shape alone cannot move a physical arc overhead or summon a storm.
+const forms = computed(() =>
+  simulated.value
+    ? { ...referenceForms, corona: 'Long rays', storm: 'Dense bands' }
+    : referenceForms,
+)
 const sliders = { brightness: 'Brightness', activity: 'Activity', motion: 'Motion' }
 const shortcuts = [
-  ['A / B / O', 'Sky shader, 3D curtains or Off'],
+  ['F / O', '9F simulation or Off'],
+  ['A / B', '9E shader or 3D curtains'],
   ['Space', 'Play or pause'],
   ['R', 'Replay up to 15 seconds'],
   ['J / L', 'Back or forward 5 seconds'],
+  ['Shift + J / L', 'Back or forward 10 minutes'],
+  ['Home', 'Return to start'],
   ['Arrows', 'Turn the camera'],
   ['+ / −', 'Zoom in or out'],
   ['0', 'Reset view'],
@@ -57,8 +99,10 @@ const shortcuts = [
 const waiting = computed(() => study.busy || !study.ready)
 const elapsed = computed(() => {
   const ms = Math.max(0, Math.floor(study.elapsedMs))
+  const hours = Math.floor(ms / 3600000)
   return (
-    String(Math.floor(ms / 60000)).padStart(2, '0') +
+    (hours ? hours + ':' : '') +
+    String(Math.floor(ms / 60000) % 60).padStart(2, '0') +
     ':' +
     String(Math.floor(ms / 1000) % 60).padStart(2, '0') +
     '.' +
@@ -148,8 +192,9 @@ function keydown(e: KeyboardEvent) {
   switch (key) {
     case 'a':
     case 'b':
+    case 'f':
     case 'o':
-      study.settings.method = key === 'o' ? 'off' : key === 'a' ? 'A' : 'B'
+      study.settings.method = methodKeys[key]
       break
     case ' ':
       study.toggle()
@@ -158,10 +203,13 @@ function keydown(e: KeyboardEvent) {
       if (!study.replaying && study.elapsedMs > 0) study.replay()
       break
     case 'j':
-      seek(-5)
+      seek(e.shiftKey ? -600 : -5)
       break
     case 'l':
-      seek(5)
+      seek(e.shiftKey ? 600 : 5)
+      break
+    case 'home':
+      study.seek(0)
       break
     case 'arrowup':
       turn(study.view, 0, step)
@@ -254,7 +302,11 @@ onBeforeUnmount(() => {
           <strong>{{ study.scene.name }}</strong>
           <ChevronDown :size="17" />
           <select aria-label="Scene" :value="study.scene.id" @change="sceneChanged">
-            <option v-for="s in scenes" :key="s.id" :value="s.id">{{ s.id }} · {{ s.name }}</option>
+            <optgroup v-for="group in groups" :key="group.name" :label="group.name">
+              <option v-for="s in group.scenes" :key="s.id" :value="s.id">
+                {{ s.id }} · {{ s.name }}
+              </option>
+            </optgroup>
           </select>
         </label>
         <div class="techniques study-glass" role="group" aria-label="Rendering method">
@@ -268,7 +320,7 @@ onBeforeUnmount(() => {
           >
             {{ id === 'off' ? 'Off' : id }}
           </button>
-          <span>{{ methods[study.settings.method] }}</span>
+          <span>{{ methodLabel }}</span>
         </div>
         <div class="study-actions">
           <button
@@ -323,7 +375,50 @@ onBeforeUnmount(() => {
           <button class="ui-icon" aria-label="Close panel" @click="showPanel(null)"><X /></button>
         </div>
         <template v-if="panel === 'adjust'">
-          <p>{{ study.scene.detail }}</p>
+          <TimeControls
+            :rate="study.rate"
+            :replaying="study.replaying"
+            @rate="study.setRate"
+            @start="study.seek(0)"
+            @ahead="seek(600)"
+          />
+          <p>{{ sceneNote }}</p>
+          <dl class="ui-readings study-site">
+            <dt>Site</dt>
+            <dd>{{ site.latitudeDeg.toFixed(2) }}°, {{ site.longitudeDeg.toFixed(2) }}°</dd>
+            <dt>Magnetic lat.</dt>
+            <dd>{{ magneticLatitude.toFixed(1) }}°</dd>
+            <dt>UTC</dt>
+            <dd>{{ utc }}</dd>
+          </dl>
+          <template v-if="simulated">
+            <label>
+              Placement
+              <select class="ui-field" v-model="study.settings.placement">
+                <option value="oval">Auroral oval</option>
+                <option value="creative">Creative</option>
+              </select>
+            </label>
+            <label v-if="study.settings.placement === 'oval'" class="study-range">
+              Simulated Kp<span>{{ study.settings.kp }}</span>
+              <input
+                type="range"
+                aria-label="Simulated Kp"
+                min="0"
+                max="9"
+                step="1"
+                v-model.number="study.settings.kp"
+                :style="{ '--level': (study.settings.kp / 9) * 100 + '%' }"
+              />
+            </label>
+            <label>
+              Quality
+              <select class="ui-field" aria-label="Aurora quality" v-model="study.settings.quality">
+                <option value="standard">Standard</option>
+                <option value="low">Low</option>
+              </select>
+            </label>
+          </template>
           <label
             >Landscape
             <select class="ui-field" :value="study.landscape" @change="landscapeChanged">
@@ -391,11 +486,14 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>
           <p>
-            Compare the same sky with a shader (A), folded 3D curtains (B) or the aurora off.
-            Placements are fictional.
+            F models the auroral oval with approximate magnetic coordinates and simulated activity
+            (Kp). It provides no forecast. Raising Kp expands the oval toward the equator. Activity
+            adjusts local folds and brightening. Creative places curtains near the opening view. The
+            two 9E references always use staged placement.
           </p>
           <p>
             Drag to look around. Scroll or pinch to zoom. Tap the sky to bring hidden controls back.
+            Use Adjust for speed and longer jumps on small screens.
           </p>
           <dl class="ui-readings">
             <template v-for="[keys, action] in shortcuts" :key="keys"
@@ -404,8 +502,9 @@ onBeforeUnmount(() => {
             >
           </dl>
           <p>
-            Replay uses your current view and stops at the same instant if you were paused. Changing
-            the scene starts a new comparison.
+            Replay plays at 1× from your current view, then restores your speed and play state.
+            Changing Motion shifts the animation phase. Selecting a scene resets the clock and
+            settings.
           </p>
         </template>
       </aside>
@@ -455,6 +554,13 @@ onBeforeUnmount(() => {
           >
             {{ study.replaying ? 'Replaying' : 'Replay' }}<span v-if="!study.replaying">15 s</span>
           </button>
+          <TimeControls
+            :rate="study.rate"
+            :replaying="study.replaying"
+            @rate="study.setRate"
+            @start="study.seek(0)"
+            @ahead="seek(600)"
+          />
         </div>
         <div class="study-zoom study-glass">
           <label for="study-zoom">FOV</label>

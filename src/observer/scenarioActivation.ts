@@ -1,5 +1,6 @@
 import { observeAt } from '../astronomy/observation'
 import type { LandscapeId } from '../landscapes/registry'
+import type { AuroraDisplay } from '../renderer/aurora'
 import type { createRenderer } from '../renderer/renderer'
 import {
   GraphicsError,
@@ -128,7 +129,13 @@ function openingLayers(
     snapshot,
     window,
     tick,
-    paint(renderer: Renderer, twinkling: boolean, grassMotion: boolean, flashes: boolean) {
+    paint(
+      renderer: Renderer,
+      twinkling: boolean,
+      grassMotion: boolean,
+      flashes: boolean,
+      aurora: AuroraDisplay | null = null,
+    ) {
       // A staged draw borrows its own grid, leaving the active sky intact
       // until the renderer accepts this opening (including allocation retry).
       const lighting =
@@ -136,7 +143,14 @@ function openingLayers(
           ? createObservationLighting()(authored.events, utcMs, frame.observer, env, frame.blocked)
           : null
       renderer.setView(opening.view, snapshot, env)
-      renderer.setSceneTime(utcMs, opening.rate, { ...presentation, twinkling }, grassMotion)
+      renderer.setSceneTime(
+        utcMs,
+        opening.rate,
+        { ...presentation, twinkling },
+        grassMotion,
+        aurora,
+        opening.autoplay,
+      )
       renderer.setGuides(null)
       renderer.render([], frame, null, lighting?.field ?? null, lighting?.landscape ?? null)
     },

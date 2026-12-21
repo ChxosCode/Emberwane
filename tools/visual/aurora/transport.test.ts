@@ -36,3 +36,15 @@ it('lets a new scene or deliberate seek cancel the previous destination', () => 
   expect(replay.active).toBe(false)
   expect(replay.start(15000, true)).toEqual({ fromMs: 0, pauseAtMs: null })
 })
+
+it('restores the original acceleration exactly once at the endpoint or on cancellation', () => {
+  const replay = createReplay()
+  replay.start(42000.75, false, 600)
+  expect(replay.sample(42000.5)).toBeNull()
+  expect(replay.sample(42000.75)).toBe(600)
+  expect(replay.cancel()).toBeNull()
+  replay.start(5600, true, 60)
+  expect(replay.start(3000, true, 10)).toBeNull()
+  expect(replay.cancel()).toBe(60)
+  expect(replay.sample(5600)).toBeNull()
+})
