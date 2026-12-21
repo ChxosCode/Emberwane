@@ -6,6 +6,10 @@
 
 **Authored compatibility.** Use [`npm run check:authored`](authored-meteors.md#determinism-and-verification-in-9c6) to exercise the 9C.4 writer, a version 3 private checkpoint and the upgrade to named meteors. A saved Perseid, an updated working version and a later private trial survive independently. The [9B.4 upgrade](#persistence-qualification-in-9b6) remains part of `npm run check:persistence`.
 
+## Composing a sky in 9H
+
+[Edit the opening and preview the shared copy](scenario-composition.md). The applied opening lives alongside the working sky. Preview, framing checks and unsent export proposals stay temporary. Every download starts with a reviewed saved revision.
+
 ## Aurora in 9G
 
 A configured [aurora](aurora-controls.md) uses scenario format 3 and file version 3, with or without authored meteors. Off retains the configuration and its creative anchor. An unconfigured sky still uses the original version 1 or 2. Both versions remain readable. The private checkpoint version for an aurora sky is 4. The existing database and storage ownership policy are unchanged.
@@ -24,16 +28,16 @@ When an event moves, [rebind the retained trial](../src/observer/experimentHisto
 
 ## Saving and opening a sky
 
-Choose **Explore → Save current sky**. The clock and any automatic turn hold at the visible frame. The name form suggests a shower or night sky and landscape. Matching names are allowed. Review the opening UTC. If the meteor has passed, cancel and rewind before saving. A first save keeps the camera, field of view and speed and opens paused.
+Choose **Explore → Save current sky**. The clock and any automatic turn hold at the visible frame. The name form suggests a shower or night sky and landscape. Matching names are allowed. Review the opening UTC. If the meteor has passed, choose **Scenario → Frame for opening** before saving. The initial default is a paused opening with the current camera, field of view and speed. Explicit opening rules take precedence.
 
-| Action         | Effect                                                                                                                                                            |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Save changes   | Update the linked definition, keeping the original opening rule. Ordinary panning, zoom, speed and time changes leave the saved version clean.                    |
-| Save a copy    | Work on a new local record using the live settings. Keep the saved opening or choose the current instant and view as a new paused opening.                        |
-| Duplicate      | Make a separate copy of the stored version from its row menu. Leave the current sky and private work in place.                                                    |
-| Rename         | Update the title and revision while retaining any changes to the live sky.                                                                                        |
-| Delete         | Confirm removal of the named record and its checkpoint. An active sky becomes unnamed and stays visible.                                                          |
-| Open or Reopen | Load the latest compatible saved sky at its opening. The observer commits the replacement only after a successful first draw. Reset view changes only the camera. |
+| Action         | Effect                                                                                                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Save changes   | Update the linked definition, keeping the original opening rule unless you applied a new one. Ordinary panning, zoom, speed and time changes leave the saved version clean. |
+| Save a copy    | Work on a new local record using the live settings. Keep the saved opening or choose the current instant and view as a new paused opening.                                  |
+| Duplicate      | Make a separate copy of the stored version from its row menu. Leave the current sky and private work in place.                                                              |
+| Rename         | Update the title and revision while retaining any changes to the live sky.                                                                                                  |
+| Delete         | Confirm removal of the named record and its checkpoint. An active sky becomes unnamed and stays visible.                                                                    |
+| Open or Reopen | Load the latest compatible saved sky at its opening. The observer commits the replacement only after a successful first draw. Reset view changes only the camera.           |
 
 A guided example parks the original sky and its [local association](../src/observer/scenarioLinks.ts). Saving the example creates an independent record for the rest of the visit. Leaving restores the original association. Opening the saved copy later gives an ordinary observation with no visit history, featured replay prompt or onboarding. Starting a custom observation ends the visit and breaks the previous link.
 
@@ -55,7 +59,7 @@ From a dated observation, open **Explore → My scenarios**. Return to Observati
 
 The review uses the stored definition, even when the current editor or an autosave has a different configuration. If the row changed before review, refresh the list. Once reviewed, the sky stays fixed through download even if another tab saves a new version. To include recent sky changes, cancel and use **Save changes** or **Save a copy** first.
 
-**Anyone with the file can read its title and exact observer latitude, longitude and elevation.** Choose a public title. To share a different place, prepare a separate observation there and check its view before exporting. The export keeps the exact site. For authored skies, expand **Review included meteors**. The public file carries names, timing rules, applied settings, source seeds and original crossing IDs. The source data reproduces the original entry location even for a relocated event. A custom placement includes exact coordinates, which may be those of a previous observer site. Changing the site alone cannot provide anonymity. A site substitution preview remains planned for 9H.
+**Anyone with the file can read its title and exact observer latitude, longitude and elevation.** Choose a public title. To share a different place, choose **Choose another location** and **Preview shared sky**. The copy keeps the exact selected site. For authored skies, expand **Review included meteors**. The public file carries names, timing rules, applied settings, source seeds and original crossing IDs. The source data reproduces the original entry location even for a relocated event. A custom placement includes exact coordinates, which may be those of a previous observer site. Changing the site alone cannot provide anonymity. Check the [retained geographic clues](scenario-composition.md#share-a-copy), including creative aurora anchors.
 
 **To open a file**, choose **Open scenario file**, select one download, review it, then choose **Open sky**. Choosing the file alone leaves the current observation in place. On success the file replaces it as an independent observation. This ends a guided visit. Explore identifies the imported sky until it is saved or replaced. An unmodified file can be left without saving. Opening it again starts from the file’s opening, independently of local work.
 
@@ -322,6 +326,7 @@ Import [`openLibrary`](../src/persistence/index.ts) from `src/persistence`. Awai
 | `read(id)`                                              | Return the local record with its validated, frozen scenario. Opening it is a separate observer operation.                                                                     |
 | `create(name, scenario)`                                | Save a new independent sky or variation without claiming an unnamed session. Use `promote` on first save only when this visit owns the unnamed checkpoint.                    |
 | `update(id, revision, scenario)`                        | Save the new sky and presentation. Keep the existing opening and validate it against the new epoch. Leave the workspace untouched.                                            |
+| `updateWithOpening(id, revision, scenario)`             | Save the reviewed opening and working sky together after explicit application. Recheck the expected revision.                                                                 |
 | `rename(id, revision, name)`                            | Change the title and advance the saved revision. Matching names are allowed.                                                                                                  |
 | `duplicate(id, revision, name)`                         | Copy the stored definition to a new ID without its workspace. `suggestCopyName` offers an unused display name.                                                                |
 | `listWorkspaces()`                                      | Return summaries in descending save time, including the unnamed slot. Keep separate problem entries for unavailable work.                                                     |

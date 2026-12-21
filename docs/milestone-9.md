@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 21, 2026 · 9G implemented.** [Aurora controls](aurora-controls.md), visibility, terrain glow and portable skies are available on `codex/m9-scenarios-and-aurora`. See [9G verification](#9g-verification). The default sky starts with aurora off. Named saves remain explicit. Main and the hosted tester build are unchanged. Gold D remains deferred.
+**December 21, 2026 · 9H implemented.** [Compose a night](scenario-composition.md) from the live sky or try **Explore → Winter’s Last Light** on `codex/m9-scenarios-and-aurora`. See [9H verification](#9h-verification). The default sky starts with aurora off. Named saves remain explicit. Main and the hosted tester build are unchanged. Gold D remains deferred.
 
 ## What success looks like
 
@@ -23,7 +23,7 @@ This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sk
 | [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Complete    | [Prototype B approved](#9e-verification) for its folded geometry, overhead perspective and moving depth.                                   |
 | [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Implemented | [Geographic rendering](#9f-verification) provides the visual foundation. Keep the viewer available for artistic comparisons.               |
 | [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Complete    | [Verified](#9g-verification) live editing, background contrast, ambient terrain, replay, library, file transfer and autosaves.             |
-| [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Planned     | Compose, preview, exchange and remix a night across desktop and phone layouts.                                                             |
+| [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Complete    | [Compose](scenario-composition.md), preview, exchange and remix a night across desktop and phone layouts.                                  |
 | [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Planned     | Pass the complete replay exercise, existing Gold regressions and the agreed performance and accessibility checks.                          |
 
 Use this table for delivery status. Record each material decision, verification result, revision and remaining issue in the [progress log](#progress-log). The [roadmap](roadmap.md) owns product direction and the [backlog](feature-backlog.md) retains ideas beyond the agreed scope.
@@ -590,6 +590,10 @@ Two visual accessibility cases paused at 08:01:25 UTC, just as the introductory 
 
 **Limits.** The light weights are illustrative, and the angular grid can soften a narrow fold or miss a fine ray. Recovery includes the updated background and retains the original meteor response model. Firefox logged nonfatal initialization and task-order warnings. Forcing the fallback in Chromium produced the expected missing-extension warning. Physical handsets, native Safari and sustained performance remain separate qualification work. No publication was requested.
 
+### 9H verification
+
+The [composition tests](../src/observer/composition.test.ts) check three example trajectories, framing, signed and fractional times, opening edits, visibility and identity, export disclosure and private replay. The [browser journeys](../e2e/scenario-composition.spec.ts) exercise opening and preview, file-only changes, abort and retry, temporary terrain, conflicts, keyboard access and graphics recovery. The [technical guide](scenario-composition.md#implementation-and-verification) explains the separation between ordinary playback, preview and private work.
+
 ## Scope and sequence
 
 M9 supports one generated shower from the existing Geminids or Perseids, one optional auroral system and multiple individually authored meteors. The familiar opening remains available with the aurora off. Preserve Vue, TypeScript, Three.js, WebGL 2, the simulation boundary and the existing worker model. Extend shared behavior when two features actually need it.
@@ -609,7 +613,7 @@ Save a named sky explicitly. Preserve private work automatically after edits. **
 | [9B.5 · Workflow integration and recovery](scenario-storage.md#workflow-integration-and-recovery-in-9b5) | Complete | [Verified](#9b5-verification) guarded removal of unavailable autosaves, scoped recovery actions, protection across navigation, keyboard focus and compact layouts.                                         |
 | [9B.6 · Persistence and transfer verification](scenario-storage.md#persistence-qualification-in-9b6)     | Complete | [Verified](#9b6-verification) transfers across all three engines, recipient restarts, failure recovery, origin isolation and an upgrade from 9B.4.                                                         |
 
-A hosting origin change requires an explicit transfer. The scenario file carries only the saved sky, opening and public title. Decide how to retain local private work before any migration. Review original and relocated event coordinates in [9C.5](#9c5-verification). Alternate-site previews belong to [9H](#9h-scenario-composition-and-sharing-experience).
+A hosting origin change requires an explicit transfer. The scenario file carries only the saved sky, opening and public title. Decide how to retain local private work before any migration. Review original and relocated event coordinates in [9C.5](#9c5-verification). Alternate-site previews are available in [9H](#9h-scenario-composition-and-sharing-experience).
 
 ### 9B.3 Personal workspace capture and restoration
 
@@ -665,9 +669,9 @@ The directional model affects stellar contrast and automatic meteor detection. A
 
 ### 9H Scenario composition and sharing experience
 
-Make the authored event list easy to reach from the existing sky. Let a creator watch, inspect and manage events and choose opening time, camera, field of view, speed and autoplay. Default to a paused view at the saved instant. Preview framing on different screen shapes. Preserve keyboard, touch and nonvisual access.
+**Implemented as a single milestone.** [Explore → Scenario](scenario-composition.md) brings together the observation, aurora, authored event sequence and creator's opening. New captures default to paused. The editor supports fixed UTC, signed offsets, camera and speed, autoplay, framing an event and a separate preview clock. **Replay opening** preserves working edits. **Winter’s Last Light** combines the three pillars over Mountain Valley.
 
-Preview the location included in a shared copy. Offer a substitute site and explain hidden events and any location clues retained by geographically fixed meteors. Preserve the original. A recipient can explore immediately and save a personal copy. Include a guided example combining all three pillars.
+[Sharing](scenario-composition.md#share-a-copy) uses an explicitly saved version. Review the site, sources, placements and creative anchor. Change the file’s observer and camera independently. Disabled creative settings can be excluded explicitly. Recipients can explore and save an independent copy. The existing scenario, file, library and workspace formats stay compatible.
 
 ### 9I Integration, optimization and qualification
 
@@ -721,3 +725,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-21 | [9E verified](#9e-verification) on `2d86ae1`. Dedicated viewer, two live techniques, ten scenes and six clips. Prototype B approved.                                                                                                 | Use the folded 3D geometry in 9F.                                                            |
 | 2026-12-21 | [9F implemented](#9f-verification) on `ce1b20c`. Native curtains, geographic and creative placement, deterministic evolution, directional sampling and twelve new review scenes.                                                     | Review the 9F display before 9G controls and environmental interaction.                      |
 | 2026-12-21 | [9G implemented](#9g-verification) on `60be78b`. Live editing, directional light, visibility, terrain, files and workspaces.                                                                                                         | Review the integrated experience before 9H scenario composition and sharing.                 |
+| 2026-12-21 | [9H implemented](#9h-verification). Scenario composition, cross-device preview, shareable copies and Winter’s Last Light.                                                                                                            | Review the combined experience before 9I integration, optimization and qualification.        |

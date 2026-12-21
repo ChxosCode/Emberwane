@@ -69,6 +69,16 @@ Open the shower panel to explore a minute. **Local entries** counts particles cr
 
 **Expected detections** adds the probabilities for the fixed reference field. **Simulated detections** counts what one simulated observer reports. Turning your camera leaves that field unchanged. The simulation seed determines the meteors. The observer seed determines the detection draws.
 
+## Compose an opening
+
+1. Choose **Explore → Winter’s Last Light** to try a 22-second sequence, or use your current observation. Open **Explore → Scenario** or **More → Scenario** on a phone. Playback waits as you compose.
+2. Select an event marker to reach its card. **Frame for opening** aims along the luminous path at 1×, three seconds before first light. Adjust that lead in **Edit opening → Begin before a meteor**. Moving the event later leaves this opening in place.
+3. Choose **Fixed UTC** or **From start** with signed seconds. Enter the camera angles, vertical field of view, rate and autoplay. A new observation defaults to paused. Use **Preview** to check portrait, landscape and desktop framing. Entering the preview holds its first frame. Press Play to rehearse.
+4. Drag or use the arrow keys on the focused preview. Plus and minus zoom. **Use this view** copies your temporary framing. **Apply opening** updates the working sky and leaves the live cursor alone. **Save changes** or **Save a copy** keeps it in the library.
+5. **Replay opening** plays the working sky from that view. **Reset view** restores only the camera. From Scenario, Observation settings can carry the chosen opening to a new sky. Relative openings follow the new start.
+
+An off-camera meteor can still light the landscape. A meteor below the horizon needs a different location. Framing describes an estimated path, independent of the simulated observer’s detection. Pause or slow to 1× for authored flights.
+
 ## Open a sky or resume work
 
 1. Choose **Explore → My scenarios** in the same browser profile. **Open** starts at the saved sky’s opening. **Resume** reopens your autosaved observation or study, paused. A recent autosave may also appear directly in Explore.
@@ -107,7 +117,8 @@ Check the saved sky and working sky counts in **My scenarios**. A private autosa
 
 1. In **Explore → My scenarios**, open the saved sky’s **More actions** menu and choose **Export saved sky**. Unsaved changes, private studies and drafts stay out of the file.
 2. Check the title, opening and **Included location**. Anyone with the file can read the exact latitude, longitude and elevation. Edit the public title without renaming your local sky. For an authored sky, expand **Review included meteors**. Public names, applied settings and exact locations travel with the file. The original entry can reveal an earlier location even after changing sites or moving the meteor.
-3. Choose **Download file**. Share the resulting `.emberwane.json` file or keep it as a backup of this saved sky.
+3. To share a different site, select **Choose another location**. Enter latitude, longitude and elevation. Check **Preview shared sky** for events that now leave the view or fall below the horizon. Choose **Use in file** to keep the previewed camera for this download. Neither meteors nor the creative aurora move with you. You can omit the complete inactive creative aurora from this copy.
+4. Choose **Download file**. Share the resulting `.emberwane.json` file or keep it as a backup of this saved sky.
 
 To try a file, select **Explore → My scenarios → Open scenario file**. Review the opening UTC, camera, location and any viewing warnings. **Open sky** replaces the current observation after preparation succeeds. **Cancel** keeps your sky. Choose **Explore → Save a copy** to keep an independent version in this browser. Leave **Use current time and view** unchecked to keep the original opening.
 
@@ -133,6 +144,6 @@ Starting a new observation or changing the simulation seed, mass cutoff or sky m
 - **No streaks?** Check the date, flights switch and sunlight. Long quiet intervals can occur even near peak. Try **Local entries → Find a meteor** for the next simulated reference sighting.
 - **Wrong meteor?** **Last meteor** or **I** selects the latest qualifying event in your camera view. Use the featured **Inspect** for the original streak.
 - **Time navigation?** At speeds above 1×, Classical and Thermal suspend meteor playback. Pause or slow down to see flights.
-- **File won’t open?** Choose the original Emberwane download. Files must be valid UTF-8 JSON with compatible versions of the sky and every meteor. The limit is 64 KiB for generated skies and 128 KiB for skies with authored meteors. If any flight fails to prepare, the current sky stays in place. If opening is interrupted, use **Retry**. A compatibility error requires a compatible application or a different file.
+- **File won’t open?** Choose the original Emberwane download. Files must be valid UTF-8 JSON with compatible versions of the sky and every meteor. The limit is 64 KiB for plain skies and 128 KiB for skies with authored meteors or aurora settings. If any flight fails to prepare, the current sky stays in place. If opening is interrupted, use **Retry**. A compatibility error requires a compatible application or a different file.
 - **Work not autosaved?** Keep your tab open and follow [If autosaving stops](#if-autosaving-stops).
 - **Interrupted search?** Choose **Retry search**. If the model reached a calculation limit, try simpler breakup settings. Keep this tab open while recovering work.

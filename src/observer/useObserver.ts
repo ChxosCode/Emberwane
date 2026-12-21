@@ -6,6 +6,7 @@ import {
   type AppliedMeteor,
 } from './authoredSky'
 import { useMeteorActions } from './meteorActions'
+import { winterSky } from './winterSky'
 import type { FlightSolution } from '../simulation/solutions'
 import { defaultLandscape } from '../landscapes/registry'
 import { provideLandscape } from './useLandscape'
@@ -38,7 +39,7 @@ import type { CapturedInvestigation } from './flightCapture'
 import type { EditorDraft, ObservationState } from '../persistence/workspace'
 import type { AuroraDisplay } from '../renderer/aurora'
 import { provideAurora, withAurora } from './useAurora'
-import type { ScenarioOpening } from '../scenarios'
+import { resolveTime, type ScenarioOpening } from '../scenarios'
 import type { WorkspaceRequest } from './useWorkspaceModules'
 import { provideStars } from './useStars'
 import { useReducedMotion } from './useReducedMotion'
@@ -651,16 +652,54 @@ export function useObserver(
   // Controls can hand off to another surface before the first one closes.
   // Opening a view control must not consume an in-progress camera return.
   let continueTurn: (() => void) | undefined
+  let composing = false
+  let inExplore = false
+  let previewDraw: (() => void) | undefined
+  // A preview can borrow the surface and the existing decoded assets. Never
+  // install the candidate as an observation or hand it the live clock.
+  function previewResources() {
+    const renderer = activeRenderer()
+    if (
+      !renderer ||
+      !terrain.value ||
+      !skyTime ||
+      scenery.pending ||
+      !composing ||
+      inspection.inspecting
+    )
+      throw Error('The sky is not ready to preview.')
+    return {
+      terrain: terrain.value,
+      landscapeId: scenery.id,
+      quality: scenery.quality,
+      limit: maxTextureSize() ?? 4096,
+      loadTerrain: horizons.load,
+      previous: authored.value,
+      renderer,
+      invalidate: invalidateView,
+      prepareSurvey: (enabled: boolean) =>
+        galaxy.prepare(renderer, performance.now(), enabled, false, reducedMotion.value),
+      surveyPresented: galaxy.presented,
+      moon: lunarSurface.frame,
+      setFrame(frame?: () => void) {
+        previewDraw = frame
+        invalidateView()
+      },
+    }
+  }
   function holdControls(
-    reason: 'authoring' | 'settings' | 'explore' | 'camera' | 'graphZoom' | 'library',
+    reason:
+      'authoring' | 'settings' | 'explore' | 'camera' | 'graphZoom' | 'library' | 'composition',
     active: boolean,
   ) {
+    if (reason === 'composition') composing = active
+    if (reason === 'explore') inExplore = active
     if (active) {
       if (reason === 'settings') camera.finish()
-      if (reason === 'explore') continueTurn = camera.pause()
+      if (reason === 'explore' || reason === 'composition') continueTurn ??= camera.pause()
       clock.hold(reason, performance.now())
     } else {
-      if (reason === 'explore') {
+      if (!inExplore && !composing) {
         continueTurn?.()
         continueTurn = undefined
       }
@@ -783,6 +822,10 @@ export function useObserver(
   }
 
   function draw(renderer: Awaited<ReturnType<typeof createRenderer>>) {
+    if (previewDraw) {
+      previewDraw()
+      return clock.presentedSeconds
+    }
     const now = performance.now()
     let time = clock.seconds(now)
     if (skyTime && inspection.inspecting && playing.value) {
@@ -1013,7 +1056,7 @@ export function useObserver(
       nav.render(renderer, [], null)
       renderer.render(skyTime ? [] : sampleMeteors(time))
     }
-    if (exampleStatus.value === 'loading' && !pendingAction) {
+    if (exampleStatus.value === 'loading' && !pendingAction && !winterRequest) {
       if (preparation.value === 'failed') failExample('The example sky could not be calculated.')
       else if (preparation.value === 'ready') {
         history.begin()
@@ -1055,6 +1098,32 @@ export function useObserver(
     Object.assign(view, examples[target.id].view)
     rate.value = 1
     seek(Math.max(skyTime.observation.epochUtcMs, target.onsetMs - 3000), true)
+    return true
+  }
+
+  function applyOpening(opening: ScenarioOpening) {
+    if (!skyTime || inspection.inspecting) return false
+    const result = captureScenario(opening)
+    if (!result.ok) return false
+    const link = links.current.value
+    scenarioOpening.value = result.scenario.opening
+    const saved = link.record?.scenario ?? link.baseline
+    link.openingEdited = !saved || !sameSettings(saved.opening, result.scenario.opening)
+    checkpoint?.configured(true)
+    return true
+  }
+
+  function replayOpening() {
+    const opening = scenarioOpening.value
+    if (!skyTime || !opening || inspection.inspecting || !captureScenario().ok) return false
+    camera.cancel()
+    nav.restore()
+    inspection.dismiss()
+    hits = []
+    lastViewed.value = null
+    Object.assign(view, opening.view)
+    rate.value = opening.rate
+    seek(resolveTime(skyTime.observation.epochUtcMs, opening.time), true)
     return true
   }
 
@@ -2297,6 +2366,7 @@ export function useObserver(
       origin: priorObservation.value,
       parkedNavigation,
       priorMilkyWay,
+      priorWinterDisplay,
       reconstructed,
       revision: observationRevision.value,
     }
@@ -2325,6 +2395,7 @@ export function useObserver(
       exampleStatus.value = oldVisit.status
       parkedNavigation = oldVisit.parkedNavigation
       priorMilkyWay = oldVisit.priorMilkyWay
+      priorWinterDisplay = oldVisit.priorWinterDisplay
       Object.assign(stars, display)
       if (navigation) {
         nav.restore({
@@ -2388,6 +2459,7 @@ export function useObserver(
         activeRenderer() &&
         terrain.value &&
         !installing &&
+        !composing &&
         !inspection.inspecting &&
         !confirmation.value &&
         !guidedWorkspacePending &&
@@ -2835,7 +2907,14 @@ export function useObserver(
   // The Galactic tour temporarily shows its subject even if it was hidden.
   // Switching examples restores the session preference just like leaving.
   let priorMilkyWay: boolean | null = null
+  let priorWinterDisplay: Pick<typeof stars, 'appearance' | 'milkyWay' | 'planets'> | null = null
   function selectExample(id: ExampleId | null) {
+    // The composed guide also supplies its own display choices. An ordinary
+    // unnamed origin has no scenario display in its return bookmark.
+    if (priorWinterDisplay && id !== 'winter') {
+      Object.assign(stars, priorWinterDisplay)
+      priorWinterDisplay = null
+    }
     if (id === 'galaxy') {
       priorMilkyWay ??= stars.milkyWay
       stars.milkyWay = true
@@ -2843,14 +2922,60 @@ export function useObserver(
       stars.milkyWay = priorMilkyWay
       priorMilkyWay = null
     }
+    if (id === 'winter') {
+      priorWinterDisplay ??= {
+        appearance: stars.appearance,
+        milkyWay: stars.milkyWay,
+        planets: stars.planets,
+      }
+    }
     example.value = id
   }
+  let winterRequest: AbortController | undefined
+  function cancelWinter() {
+    winterRequest?.abort()
+    winterRequest = undefined
+  }
+  onBeforeUnmount(cancelWinter)
+  async function prepareWinter(settings: ObservationBookmark) {
+    const request = (winterRequest = new AbortController())
+    try {
+      const scenario = winterSky()
+      const events = await prepareAuthored(
+        scenario.meteors,
+        scenario.sky.epochUtcMs,
+        request.signal,
+      )
+      request.signal.throwIfAborted()
+      const { opening, presentation } = scenario
+      installObservation({
+        ...settings,
+        authored: events,
+        aurora: scenario.aurora!,
+        playing: opening.autoplay,
+        profile: scenario.sky.profile,
+        minimumMg: scenario.sky.minimumMg,
+        scenario: { opening, display: presentation },
+      })
+      links.current.value.baseline = scenario
+    } catch (error) {
+      if (!request.signal.aborted)
+        failExample(error instanceof Error ? error.message : 'The example could not be prepared.')
+    } finally {
+      if (winterRequest === request) winterRequest = undefined
+    }
+  }
   function startExample(id: ExampleId, settings: ObservationBookmark) {
+    cancelWinter()
     selectExample(id)
     exampleStatus.value = 'loading'
     exampleError.value = ''
     installObservation(settings)
     const { action, model } = examples[id]
+    if (action === 'composition') {
+      void prepareWinter(settings)
+      return
+    }
     if (action === 'sky' || action === 'demo') return
     if (action === 'landscapes') {
       const comparison = landscapeExample(settings.seed, settings.conditions)
@@ -2889,6 +3014,7 @@ export function useObserver(
     if (activation.value !== 'idle') return
     const saved = priorObservation.value
     if (!saved) return
+    cancelWinter()
     checkpoint?.depart()
     scenery.navigate(saved.landscapeId, () => {
       const navigation = parkedNavigation
@@ -2897,7 +3023,7 @@ export function useObserver(
       links.leave()
       const record = links.current.value.record
       installObservation(
-        origin?.sky && record && !origin.link.diverged
+        origin?.sky && record && !origin.link.diverged && !origin.link.openingEdited
           ? {
               ...saved,
               scenario: { opening: record.scenario.opening, display: origin.sky.presentation },
@@ -2907,7 +3033,13 @@ export function useObserver(
       if (navigation?.restoreDrafts) {
         reconstructed = true
         navigation.restoreDrafts()
-      } else if (!record && links.current.value.custom) scenarioOpening.value = null
+      } else if (
+        !record &&
+        links.current.value.custom &&
+        !links.current.value.openingEdited &&
+        !saved.scenario
+      )
+        scenarioOpening.value = null
       nav.restore(navigation)
       after?.()
     })
@@ -3077,6 +3209,8 @@ export function useObserver(
     environmentalFlashes,
     authoring,
     watchAgain,
+    applyOpening,
+    replayOpening,
     inspectFeatured,
     launchExample,
     leaveExample,
@@ -3115,6 +3249,8 @@ export function useObserver(
     holdWorkspace,
     holdSettings: (active: boolean) => holdControls('settings', active),
     holdExplore: (active: boolean) => holdControls('explore', active),
+    holdComposition: (active: boolean) => holdControls('composition', active),
+    previewResources,
     holdLibrary: (active: boolean) => holdControls('library', active),
     links,
     onCheckpointBoundary(hooks: NonNullable<typeof checkpoint>) {

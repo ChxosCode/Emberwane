@@ -2,6 +2,7 @@
 // The controller defers both the repository and its views until first use.
 export { openLibrary, suggestCopyName } from '../persistence'
 export { readScenarioFile, reviewSavedSky, encodeScenarioFile } from '../scenarios/file'
+export { sharingDraft, sharedScenario } from '../observer/sharedScenario'
 export { downloadBlob } from '../observer/download'
 </script>
 
@@ -55,7 +56,15 @@ function openedAt() {
   return stamp(resolveTime(sky.epochUtcMs, opening.time))
 }
 function stamp(utc: number) {
-  return setupDate(utc) + ' · ' + new Date(utc).toISOString().slice(11, 19) + ' UTC'
+  return (
+    setupDate(utc) +
+    ' · ' +
+    new Date(utc)
+      .toISOString()
+      .split('T')[1]!
+      .replace(/(\.000)?Z$/, '') +
+    ' UTC'
+  )
 }
 const shower = useShower()
 interface LibraryRow {
@@ -785,10 +794,20 @@ watch(
             class="difference"
           >
             This work uses a different sky configuration. Save changes will replace the settings for
-            “{{ library.updateName }}” and keep its saved opening. Save a copy to keep both skies.
+            “{{ library.updateName }}”. Save a copy to keep both skies.
+            <label class="check" v-if="!library.replacingOpening || library.keepWorkingOpening">
+              <input
+                type="checkbox"
+                v-model="library.keepWorkingOpening"
+                :disabled="library.busy"
+              />
+              Replace the saved opening with this workspace’s opening
+            </label>
+            <span v-else>The new opening will also be saved.</span>
           </p>
           <p v-else-if="library.page === 'update' && library.active && !library.error">
-            Save changes to “{{ library.active?.name }}” and keep its opening.
+            Save changes to “{{ library.active?.name }}” and
+            {{ library.replacingOpening ? 'update' : 'keep' }} its opening.
           </p>
           <label v-if="library.page === 'copy' && library.canUseCurrentView" class="check">
             <input type="checkbox" v-model="library.currentView" :disabled="library.busy" />
@@ -812,7 +831,8 @@ watch(
             <p>
               {{ library.opening.opening.autoplay ? 'Plays' : 'Opens paused' }} at
               {{
-                library.page === 'update' || (library.page === 'copy' && !library.currentView)
+                (library.page === 'update' && !library.replacingOpening) ||
+                (library.page === 'copy' && !library.currentView && !library.replacingOpening)
                   ? 'the saved'
                   : 'this'
               }}

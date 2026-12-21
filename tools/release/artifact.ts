@@ -204,6 +204,10 @@ export function checkDistribution(
     required.add('AuroraPanel.css')
     required.add('sky-renderer.js')
   }
+  if (existsSync(join(sourceRoot, 'src/components/ScenarioPanel.vue'))) {
+    required.add('ScenarioPanel.js')
+    required.add('ScenarioPanel.css')
+  }
   if (existsSync(join(sourceRoot, 'src/components/MeteorDialog.vue'))) {
     required.add('MeteorDialog.js')
     required.add('MeteorDialog.css')

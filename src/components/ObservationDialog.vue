@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { ScenarioOpening } from '../scenarios'
+import { resolveOpeningTime } from '../scenarios/time'
 import { setupDrafts, useStagedSetup, useWorkspaceDrafts } from '../observer/workspaceDrafts'
 import { computed, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue'
 import { ChevronRight, Telescope } from '@lucide/vue'
@@ -38,7 +40,7 @@ const props = defineProps<
   SetupContext & { preparation: { error: string; progress?: string } | null; meteorCount: number }
 >()
 const emit = defineEmits<{
-  apply: [setup: ObservationSetup]
+  apply: [setup: ObservationSetup, keepOpening: boolean]
   dismiss: []
   cancelPreparation: []
   retryPreparation: []
@@ -125,7 +127,20 @@ const models: ShowerModel[] = ['empirical', 'classical', 'thermal']
 function confidence(model: ShowerModel) {
   return modelInfo(shower.value, model).confidence
 }
-function show(setup: ObservationSetup) {
+const opening = shallowRef<ScenarioOpening | null>(null)
+const keepOpening = shallowRef(false)
+const nextOpening = computed(() => {
+  if (!preview.value || !opening.value) return ''
+  try {
+    const at = resolveOpeningTime(preview.value.observation.epochUtcMs, opening.value.time)
+    return new Date(at).toISOString().replace('T', ' ').replace('Z', ' UTC')
+  } catch {
+    return ''
+  }
+})
+function show(setup: ObservationSetup, chosen: ScenarioOpening | null = null) {
+  opening.value = chosen
+  keepOpening.value = !!chosen
   observerInvalid.value = simulationInvalid.value = false
   draft.value = takeSetup?.() ?? setupDraft(setup)
   dialog.value?.showModal()
@@ -190,7 +205,11 @@ function apply(event: SubmitEvent) {
     return
   }
   if (preview.value && !seedError.value)
-    emit('apply', snapshotSetup(draft.value, preview.value.observation))
+    emit(
+      'apply',
+      snapshotSetup(draft.value, preview.value.observation),
+      keepOpening.value && !!nextOpening.value,
+    )
 }
 
 defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
@@ -306,6 +325,23 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
             </div>
           </div>
           <ObservationFields ref="locationEditor" :location="draft.location" />
+          <label v-if="opening" class="entries">
+            <input
+              type="checkbox"
+              aria-label="Keep scenario opening"
+              v-model="keepOpening"
+              :disabled="!nextOpening"
+            />
+            <span
+              >Keep scenario opening
+              <small v-if="nextOpening"
+                >{{ opening.time.kind === 'relative' ? 'From the new start' : 'Fixed time' }} ·
+                {{ nextOpening }}. Restart creates a separate sky. Replay opening uses this camera
+                and time.</small
+              >
+              <small v-else>Check the new start. This opening cannot be used here.</small>
+            </span>
+          </label>
           <div class="shortcut" v-if="guide.chicagoUtcMs !== undefined">
             <button
               class="ui-button"

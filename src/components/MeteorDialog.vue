@@ -2,6 +2,8 @@
 import { computed, inject, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { standalone, magnitude } from '../observer/measurements'
 import { Sparkles, Telescope, Undo2 } from '@lucide/vue'
+import type { AppliedMeteor } from '../observer/authoredSky'
+import { composeKey } from '../observer/compositionAccess'
 import { meteorActionsKey } from '../observer/meteorActions'
 import { structureLabels } from '../simulation/fragmentation/settings'
 import type { FlightInspection } from '../observer/useFlightInspection'
@@ -12,6 +14,11 @@ import { overlaps } from '../observer/meteorSchedule'
 import { meteorFacts, meteorSummary, meteorTime as time } from '../observer/meteorSummary'
 const props = defineProps<{ inspection: FlightInspection }>()
 const actions = inject(meteorActionsKey)!
+const compose = inject(composeKey)
+function frameOpening(event: AppliedMeteor) {
+  actions.close()
+  compose?.({ event })
+}
 const { state, preview, events } = actions
 const heading = useTemplateRef('heading')
 const more = ref('')
@@ -209,6 +216,15 @@ watch(
             </button>
           </div>
           <div class="row" v-if="more === event.entry.id">
+            <button
+              v-if="compose && !inspection.inspecting"
+              class="ui-button"
+              :disabled="!!info.reason"
+              :aria-description="facts.label"
+              @click="frameOpening(event)"
+            >
+              Frame for opening
+            </button>
             <button
               class="ui-button"
               :aria-description="facts.label"

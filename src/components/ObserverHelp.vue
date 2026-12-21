@@ -520,6 +520,33 @@ defineExpose({ show })
               file.
             </p>
           </details>
+          <details v-if="map && !inspection.inspecting">
+            <summary>Compose a scenario and preview its opening</summary>
+            <p>
+              Choose <strong>Explore → Winter’s Last Light</strong> to watch three authored Geminids
+              over Mountain Valley, or start with your own sky. Open
+              <strong>Explore → Scenario</strong> or <strong>More → Scenario</strong>. The live
+              observation waits here.
+            </p>
+            <p>
+              Choose <strong>Edit opening</strong> for a fixed UTC or signed seconds from the
+              observation start. Set the camera, vertical field of view, speed and autoplay.
+              <strong>Frame for opening</strong> starts three seconds before first light at 1×.
+              Change that lead under <strong>Begin before a meteor</strong>.
+            </p>
+            <p>
+              Choose a screen shape and try <strong>Preview peak</strong>. Framing estimates
+              describe the luminous path. Off-camera flashes can still light the ground. Playback
+              above 1× hides authored flights.
+            </p>
+            <p>
+              Drag the preview or focus it and use arrows, plus and minus.
+              <strong>Use this view</strong> copies the framing.
+              <strong>Apply opening</strong> updates your working sky. Save separately.
+              <strong>Replay opening</strong> keeps your edits and plays from the chosen time. Reset
+              view moves the camera alone.
+            </p>
+          </details>
           <details v-if="map">
             <summary>Save a sky and open it again</summary>
             <p v-if="inspection.inspecting">
@@ -531,11 +558,13 @@ defineExpose({ show })
             <p v-else>
               Rewind before a meteor you want to see again. Choose
               <strong>Explore → Save current sky</strong>, check the time and name, then save. New
-              skies open paused at that time and view. Saving an example keeps your way back.
+              skies default to paused at the captured time and view. An applied opening or imported
+              scenario can specify autoplay. Saving an example keeps your way back.
             </p>
             <p>
               Choose <strong>Explore → My scenarios</strong> to open or manage skies.
-              <strong>Save changes</strong> keeps the original opening. <strong>Save a copy</strong>
+              <strong>Save changes</strong> keeps the original opening unless you applied a new one.
+              <strong>Save a copy</strong>
               creates a variation and can use your current time and view. Duplicate copies the saved
               version.
             </p>
@@ -545,6 +574,12 @@ defineExpose({ show })
               before choosing <strong>Download file</strong>. Saved meteors include their names,
               applied settings and original sources. Even after changing sites, their positions can
               reveal an earlier location. Private trials, studies and unsaved changes stay here.
+            </p>
+            <p>
+              <strong>Share scenario</strong> uses the saved version. Choose another site and
+              <strong>Preview shared sky</strong> to check visibility. <strong>Use in file</strong>
+              keeps that camera for the download only. A creative aurora can include exact
+              coordinates even while off. You can exclude its inactive settings from the copy.
             </p>
             <p>
               To try a shared sky, choose <strong>Open scenario file</strong>, review its opening

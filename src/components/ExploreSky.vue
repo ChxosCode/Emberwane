@@ -5,6 +5,7 @@ import { useShower } from '../observer/shower'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   ArrowRight,
+  NotebookText,
   ChartScatter,
   ChevronDown,
   Crosshair,
@@ -49,6 +50,7 @@ const emit = defineEmits<{
   launch: [id: ExampleId, accept: () => void]
   settings: []
   aurora: []
+  compose: []
   leave: [accept: () => void]
   retry: []
   restart: [which: 'physics' | 'sky']
@@ -63,6 +65,7 @@ const icons = {
   watch: Telescope,
   watchPerseids: Telescope,
   moonlit: MoonStar,
+  winter: Waves,
   sky: Star,
   galaxy: Galaxy,
   demo: Sparkles,
@@ -77,7 +80,7 @@ const icons = {
 }
 const groups = [
   { title: '', ids: ['watch', 'watchPerseids', 'custom'] },
-  { title: 'Explore the sky', ids: ['moonlit', 'sky', 'galaxy', 'demo'] },
+  { title: 'Explore the sky', ids: ['winter', 'moonlit', 'sky', 'galaxy', 'demo'] },
   { title: 'Investigate meteors', ids: ['inspect', 'inspectPerseid', 'fireball', 'train'] },
   { title: 'Compare', ids: ['landscapes', 'split', 'erosion'] },
 ] as const
@@ -92,7 +95,8 @@ function description(id: Choice) {
       ? 'Open observation settings for this example.'
       : 'Choose a shower, place, time and conditions.'
   const { action, description } = examples[id]
-  const plays = action === 'watch' || action === 'sky' || action === 'demo'
+  const plays =
+    action === 'composition' || action === 'watch' || action === 'sky' || action === 'demo'
   return (plays ? 'Plays · ' : 'Paused · ') + description
 }
 const shower = useShower()
@@ -211,6 +215,10 @@ function authoredMeteors() {
   close()
   author.list()
 }
+function openComposer() {
+  close()
+  emit('compose')
+}
 function openAurora() {
   close()
   emit('aurora')
@@ -312,6 +320,15 @@ watch(
               <button
                 v-if="map && !inspecting"
                 class="ui-button"
+                aria-haspopup="dialog"
+                aria-description="Compose the sky, set an opening and preview sharing."
+                @click="openComposer"
+              >
+                <NotebookText :size="16" aria-hidden="true" />Scenario
+              </button>
+              <button
+                v-if="map && !inspecting"
+                class="ui-button"
                 aria-description="Adjust the aurora in this sky."
                 @click="openAurora"
               >
@@ -340,7 +357,7 @@ watch(
                 <button
                   v-if="library.active && library.dirty && !library.diverged"
                   class="ui-primary"
-                  aria-description="Update this scenario and keep its saved opening."
+                  aria-description="Save deliberate changes to this scenario."
                   @click="visit($event, 'update')"
                 >
                   Save changes

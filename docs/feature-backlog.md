@@ -17,7 +17,7 @@
 | In progress | Work has started and there is an active record in the project tracker.                  |
 | Deferred    | Work was explicitly set aside. Resume from its existing record.                         |
 
-[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.5](milestone-9.md#9a5-verification) verified in-memory capture and replay. [9B](milestone-9.md#9b-scenario-library-and-persistence) is complete. The [local library](scenario-storage.md#saving-and-opening-a-sky) supports private autosaves and portable skies. [9C](milestone-9.md#9c-authored-meteors-and-experiment-application) is complete. [9D](milestone-9.md#9d-verification) adds multi-event illumination. [9E](aurora-study.md) selected folded curtains. [9F](aurora.md) established the simulation. [9G](aurora-controls.md) added editing, light interaction and persistence. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
+[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.5](milestone-9.md#9a5-verification) verified in-memory capture and replay. [9B](milestone-9.md#9b-scenario-library-and-persistence) is complete. The [local library](scenario-storage.md#saving-and-opening-a-sky) supports private autosaves and portable skies. [9C](milestone-9.md#9c-authored-meteors-and-experiment-application) is complete. [9D](milestone-9.md#9d-verification) adds multi-event illumination. [9E](aurora-study.md) selected folded curtains. [9F](aurora.md) established the simulation. [9G](aurora-controls.md) added editing, light interaction and persistence. [9H](scenario-composition.md) adds opening composition and shared-copy previews. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
 
 The [roadmap](roadmap.md#three-ways-to-enjoy-one-sky) sets the product direction. For each major feature, identify what someone can observe, discover and create in its first release. Keep established behavior in the technical guides and future extensions here.
 
@@ -46,7 +46,7 @@ A preset gives someone a starting point. A scenario preserves a complete sky. Di
 
 **Partial.** [Explore](../src/observer/examples.ts) already combines a site, UTC, camera, landscape, shower, model and seed. A featured meteor resolves to a specific generated crossing. Leaving a visit can restore the parked sky. Even a sky-only example currently carries a shower definition.
 
-**Planned for M9.** Introduce [saved scenarios and chosen openings](roadmap.md#what-a-scenario-keeps). Keep the configured start, the viewer’s opening and the creator’s working position distinct. Use scenario time to determine which events overlap a viewing window. The existing [sky scheduler](../src/observer/skyScheduler.ts) prioritizes worker jobs. Their completion order should never affect event timing.
+**Implemented through 9H.** [Saved scenarios and chosen openings](scenario-composition.md) are available from Explore. Keep the configured start, the viewer’s opening and the creator’s working position distinct. Use scenario time to determine which events overlap a viewing window. The existing [sky scheduler](../src/observer/skyScheduler.ts) prioritizes worker jobs. Their completion order should never affect event timing.
 
 **Later proposals.** Other event families could add participants, recommended sites and times, source and uncertainty. Reuse Explore's visit and return behavior and [Sky Map's staged preview](architecture.md#8b5--choosing-a-shower). An orbital calculation needs a time and data version. A random seed alone cannot reproduce it.
 
@@ -58,7 +58,7 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 ### 3.18 Custom celestial events
 
-**Partial today.** One generated shower and multiple [authored meteors](authored-meteors.md#scheduling-and-placement-in-9c3) can share a sky. An optional auroral system is planned for M9. Choose a fixed UTC date and time or an offset from the scenario start for each authored event. Rewinding, changing the opening view or resuming private work preserves that schedule. Moving the observer leaves applied meteors fixed in place. Relocation and duplication are explicit creative actions.
+**Partial today.** One generated shower and multiple [authored meteors](authored-meteors.md#scheduling-and-placement-in-9c3) can share a sky. One [auroral system](aurora-controls.md) can join them. Choose a fixed UTC date and time or an offset from the scenario start for each authored event. Rewinding, changing the opening view or resuming private work preserves that schedule. Moving the observer leaves applied meteors fixed in place. Relocation and duplication are explicit creative actions.
 
 **Proposed beyond M9.** Extend scheduling to fictional eclipses, comets, stellar explosions, unlikely alignments and storms as those systems become available. [Worldbuilding](roadmap.md#18-fictional-skies-and-worldbuilding) could combine them on an invented world. Apply the [same rule for overrides](roadmap.md#two-equally-valid-approaches) throughout. For example, extending a simulated totality should change supported daylight and terrain responses. An artistic tint alone leaves the calculated light unchanged.
 
@@ -70,7 +70,7 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 **Implemented in [9C.5](authored-meteors.md#manage-and-share-in-9c5).** Share complete saved skies with up to 32 authored events. Review the location clues in each source and placement. Recipients can keep personal copies with the same meteor identities.
 
-**Planned for M9.** Include auroras when available. Let creators preview a different shared site and flag hidden events. See [the scenario and sharing rules](roadmap.md#what-a-scenario-keeps).
+**Implemented in 9H.** [Compose a sky](scenario-composition.md) with an opening, a cross-device framing check and optional alternative observer coordinates for a shared copy. Hidden events are flagged. A disabled creative aurora can be omitted from a file.
 
 **Proposed checks.** Reopen the file on another device with an empty library. Recompute derived histories from the saved settings. Verify site, UTC, model choices, independent seeds, event timing, camera direction and overrides on compatible versions. A narrower screen can change framing. Validate imports, explain missing data or incompatible versions and protect the recipient’s existing work. Flag location clues in event positions as well as the chosen site.
 

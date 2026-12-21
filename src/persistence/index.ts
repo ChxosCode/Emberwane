@@ -70,7 +70,11 @@ function insert(tx: IDBTransaction, name: string, scenario: Scenario) {
 }
 
 function library(db: IDBDatabase) {
-  function change(id: string, expected: string, edits: { name: string } | { scenario: Scenario }) {
+  function change(
+    id: string,
+    expected: string,
+    edits: { name: string } | { scenario: Scenario; replaceOpening?: boolean },
+  ) {
     return transaction<LocalScenario>(db, ['scenarios'], 'readwrite', async (tx) => {
       // Take ownership before the first asynchronous read.
       const input = 'name' in edits ? scenarioName(edits.name) : validateSky(edits.scenario)
@@ -81,7 +85,15 @@ function library(db: IDBDatabase) {
       const next =
         typeof input.value === 'string'
           ? { name: input.value }
-          : { scenario: { ...input.value, opening: previous.scenario.opening } }
+          : {
+              scenario: {
+                ...input.value,
+                opening:
+                  'replaceOpening' in edits && edits.replaceOpening
+                    ? input.value.opening
+                    : previous.scenario.opening,
+              },
+            }
       // A relative opening must still resolve against a changed epoch.
       const updated = validateScenarioRecord(
         {
@@ -148,6 +160,10 @@ function library(db: IDBDatabase) {
 
     update(id: string, expected: string, scenario: Scenario) {
       return change(id, expected, { scenario })
+    },
+
+    updateWithOpening(id: string, expected: string, scenario: Scenario) {
+      return change(id, expected, { scenario, replaceOpening: true })
     },
 
     rename(id: string, expected: string, name: string) {

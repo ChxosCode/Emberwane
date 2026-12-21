@@ -92,6 +92,17 @@ export function useScenarioLibrary(
     },
     reviewImport,
     reviewExport,
+    refreshState: sync,
+    shareSaved() {
+      if (ui.busy || ui.host || !ui.active || ui.inspecting) return
+      present('standalone')
+      ui.page = 'exportFile'
+      loadExport(ui.active)
+    },
+    keepWorkingOpening: false,
+    get replacingOpening() {
+      return !!source?.link.openingEdited || (this.diverged && this.keepWorkingOpening)
+    },
     downloadFile,
     openFile,
     component: null,
@@ -231,7 +242,7 @@ export function useScenarioLibrary(
       return observer.inspection.inspecting
     },
     get opening() {
-      if (this.page === 'update' && source?.link.record) {
+      if (this.page === 'update' && source?.link.record && !this.replacingOpening) {
         return { ...source.sky, opening: source.link.record.scenario.opening }
       }
       return this.currentView ? now : (source?.sky ?? null)
@@ -268,6 +279,7 @@ export function useScenarioLibrary(
     link.importedTitle = null
     link.custom = false
     link.diverged = false
+    link.openingEdited = false
     if (link === links.current.value) {
       observer.scenarioOpening.value = record.scenario.opening
       sync()
@@ -281,7 +293,8 @@ export function useScenarioLibrary(
       for (const link of [links.current.value, links.origin()?.link])
         if (link?.record?.id === id) checkpoints.orphan(link, repository)
     }
-    if (ui.active?.id === id) observer.scenarioOpening.value = null
+    if (ui.active?.id === id && !links.current.value.openingEdited)
+      observer.scenarioOpening.value = null
     links.forget(id)
     sync()
   }
@@ -490,6 +503,7 @@ export function useScenarioLibrary(
     ui.page = action
     ui.unavailable = null
     ui.selectedWork = null
+    ui.keepWorkingOpening = false
     ui.currentView = ui.canUseCurrentView = false
     ui.name = ''
     ui.selected = null
@@ -543,7 +557,7 @@ export function useScenarioLibrary(
   // Keep the selected, validated definition fixed from review through
   // confirmation. It carries no workspace, database revision or write token.
   function reviewFile(page: 'importFile' | 'exportFile') {
-    if (ui.busy || ui.host !== 'explore' || ui.inspecting) return false
+    if (ui.busy || !ui.host || ui.inspecting) return false
     if (ui.page === 'list') {
       listError = ui.error
       listRetry = ui.retryLabel
@@ -571,6 +585,10 @@ export function useScenarioLibrary(
 
   function reviewExport(item: LibrarySummary) {
     if (!reviewFile('exportFile')) return
+    loadExport(item)
+  }
+
+  function loadExport(item: Pick<LibrarySummary, 'id' | 'revision'>) {
     void run(async () => {
       const request = sequence
       const result = await repository!.read(item.id)
@@ -599,11 +617,18 @@ export function useScenarioLibrary(
     })
   }
 
-  function downloadFile() {
+  function downloadFile(draft?: ReturnType<Panel['sharingDraft']>) {
     if (ui.busy || ui.page !== 'exportFile' || !ui.filePreview) return
-    retry = downloadFile
+    const selected = draft && { ...draft, ...(draft.view && { view: { ...draft.view } }) }
+    retry = () => downloadFile(selected)
     try {
-      const result = panel!.encodeScenarioFile(ui.fileTitle, ui.filePreview.scenario)
+      const saved = ui.filePreview.scenario
+      const reviewed = selected ? panel!.sharedScenario(saved, selected).scenario : saved
+      if (!reviewed) {
+        ui.error = 'Check the shared location and camera.'
+        return
+      }
+      const result = panel!.encodeScenarioFile(ui.fileTitle, reviewed)
       if (!result.ok) {
         ui.error = result.message
         return
@@ -644,7 +669,8 @@ export function useScenarioLibrary(
         dismiss(true)
         notify(
           ui.canSave
-            ? 'Opened from file · Save a copy to keep this sky.'
+            ? 'Opened from file · Save a copy to keep this sky.' +
+                (file.scenario.opening.autoplay ? '' : ' Paused · Press Play to begin.')
             : 'Opened from file. Local saving is unavailable.',
         )
       }, false)
@@ -694,7 +720,10 @@ export function useScenarioLibrary(
     }
     writing = true
     let result: Result<LocalScenario>
-    if (updating && record) result = await db.update(record.id, record.revision, sky)
+    if (updating && record)
+      result = ui.replacingOpening
+        ? await db.updateWithOpening(record.id, record.revision, sky)
+        : await db.update(record.id, record.revision, sky)
     else if (checkpoints?.has(target.link)) {
       result = await checkpoints.name(target.link, db, ui.name, sky)
       if (!result.ok) return failure(result)

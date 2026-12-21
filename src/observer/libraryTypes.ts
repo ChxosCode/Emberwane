@@ -35,9 +35,13 @@ export interface ScenarioLibraryController {
   filePreview: ScenarioFile | null
   fileTitle: string
   fileChanged: boolean
+  shareSaved(): void
+  readonly replacingOpening: boolean
+  keepWorkingOpening: boolean
   reviewImport(file: Blob): void
   reviewExport(item: LibrarySummary): void
-  downloadFile(): void
+  refreshState(): void
+  downloadFile(draft?: ReturnType<typeof import('./sharedScenario').sharingDraft>): void
   openFile(): void
   dirty: boolean
   count: number | null

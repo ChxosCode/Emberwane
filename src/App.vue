@@ -2,6 +2,8 @@
 import { authoredLabel } from './observer/authoredSky'
 import { meteorActionsKey } from './observer/meteorActions'
 import MeteorHost from './components/MeteorHost.vue'
+import ScenarioHost from './components/ScenarioHost.vue'
+import { composeKey, type CompositionRequest } from './observer/compositionAccess'
 import CelestialOverlay from './components/CelestialOverlay.vue'
 import CameraPanel from './components/CameraPanel.vue'
 import { cameraTurnStep } from './observer/cameraControls'
@@ -290,7 +292,8 @@ defineExpose({
 })
 provide(fireballCommand, tryFireball)
 watch(observationRevision, () => {
-  if (!scenarioOpening.value) return
+  // A guided composition still owns a parked observation and panel layout.
+  if (!scenarioOpening.value || example.value) return
   savedPanels = null
   returnLocal = false
 })
@@ -622,6 +625,13 @@ function finishLeave() {
 function cancelSearch() {
   inspection.navigationRevision++
 }
+const composer = useTemplateRef('composer')
+function compose(request?: CompositionRequest) {
+  cancelSearch()
+  syncSky()
+  composer.value?.show(request)
+}
+provide(composeKey, compose)
 function saveUnderlyingSky() {
   cancelSearch()
   library.begin(library.active ? 'update' : 'create')
@@ -703,19 +713,24 @@ async function dismissCamera() {
   else focusHeader(compact.value ? 'More' : 'Camera')
 }
 function showSettings() {
+  openSetup(false)
+}
+function openSetup(composition: boolean) {
   if (!settings.value || settings.value.isOpen()) return
   if (scenery.intent === 'live') scenery.cancel()
-  if (!prepareTerrain(showSettings)) return
+  if (!prepareTerrain(() => openSetup(composition))) return
   cancelSearch()
   holdSettings(true)
-  settings.value.show(observationSetup())
+  settings.value.show(observationSetup(), composition ? scenarioOpening.value : null)
 }
-function configure(setup: ObservationSetup) {
+function configure(setup: ObservationSetup, keepOpening = false) {
+  const chosen = keepOpening ? scenarioOpening.value : null
   const apply = () =>
     openMap(setup, () => {
       savedPanels = null
       returnLocal = false
       homeView.value = initialView
+      if (chosen) observer.applyOpening(chosen)
       skyExpanded.value = entriesExpanded.value = !compact.value
       settings.value?.dismiss()
     })
@@ -724,6 +739,7 @@ function configure(setup: ObservationSetup) {
   const restart =
     !library.active &&
     !library.importedTitle &&
+    !observer.links.current.value.openingEdited &&
     !example.value &&
     sameSettings(setup, observationSetup())
   protectSky(apply, restart ? 'restart' : 'apply')
@@ -1207,6 +1223,7 @@ onBeforeUnmount(() => {
           @restart="(which) => (which === 'physics' ? inspection.restartCalculation() : retrySky())"
           @settings="showSettings"
           @aurora="skyPanelRef?.openAurora()"
+          @compose="compose()"
           @open="openExplore"
           @close="closeExplore"
           @launch="launch"
@@ -1260,6 +1277,14 @@ onBeforeUnmount(() => {
             <Ellipsis :size="18" /> More
           </button>
           <Teleport defer to="#more-display" :disabled="!compact">
+            <button
+              v-if="compact && snapshot && !inspection.inspecting"
+              type="button"
+              aria-haspopup="dialog"
+              @click="compose()"
+            >
+              <NotebookText aria-hidden="true" />Scenario
+            </button>
             <button
               v-if="inspection.inspecting"
               type="button"
@@ -1388,6 +1413,10 @@ onBeforeUnmount(() => {
           ref="skyPanelRef"
           v-if="snapshot && optics"
           :mixed="!!inspection.authored.events.length"
+          :composed="
+            !!(inspection.authored.events.length || observer.auroraUI.saved || scenarioOpening)
+          "
+          @compose="compose()"
           :visible="!inspection.inspecting && !hidden"
           v-model:expanded="skyExpanded"
           :example="!!example"
@@ -1604,6 +1633,14 @@ onBeforeUnmount(() => {
       @retry="restartSky"
     />
     <MeteorHost v-if="ready" :inspection="inspection" />
+    <ScenarioHost
+      v-if="ready"
+      ref="composer"
+      :app="observer"
+      :library="library"
+      @settings="openSetup(true)"
+      @aurora="skyPanelRef?.openAurora()"
+    />
     <CameraPanel
       ref="cameraPanel"
       :view="view"

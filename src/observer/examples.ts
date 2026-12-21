@@ -40,7 +40,7 @@ type Example = {
   readonly model: SkyModel
   readonly structure: Structure
 } & (
-  | { readonly action: 'sky' | 'demo' }
+  | { readonly action: 'sky' | 'demo' | 'composition' }
   | { readonly action: 'landscapes'; readonly flightId: string }
   | {
       readonly action: 'watch' | 'inspect' | 'fireball' | 'train' | 'split' | 'erosion'
@@ -101,6 +101,14 @@ export const examples = {
     action: 'watch',
     label: 'Watch Perseids',
     description: 'August in Chicago. Look high in the south in 7 seconds.',
+  },
+  winter: {
+    ...winter,
+    landscapeId: 'mountain-valley',
+    view: { azimuth: 0, altitude: 24, fov: 72 },
+    action: 'composition',
+    label: 'Winter’s Last Light',
+    description: 'Three Geminids under an aurora. Watch for 22 seconds, then remix in Scenario.',
   },
   moonlit: {
     ...winter,

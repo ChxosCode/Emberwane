@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed, inject, ref, useTemplateRef, watch } from 'vue'
+import { composeKey } from '../observer/compositionAccess'
+import { sharingDraft, sharedScenario, siteFields, canOmitAurora } from '../observer/sharedScenario'
 import { Check, ChevronDown, Download, MapPin } from '@lucide/vue'
 import { compassDirection } from '../observer/activityReadings'
 import { conditionsSummary } from '../observer/conditionPresets'
@@ -14,7 +16,45 @@ import { showerName } from './workspaceLabels'
 const { library } = defineProps<{ library: ScenarioLibraryController }>()
 defineEmits<{ choose: [] }>()
 const exporting = computed(() => library.page === 'exportFile')
-const scenario = computed(() => library.filePreview?.scenario)
+const compose = inject(composeKey)
+const saved = computed(() => library.filePreview?.scenario)
+const draft = ref(saved.value && sharingDraft(saved.value))
+const checked = ref<string[]>([])
+watch(saved, (s) => {
+  draft.value = s && sharingDraft(s)
+})
+const proposed = computed(() =>
+  saved.value && draft.value && exporting.value ? sharedScenario(saved.value, draft.value) : null,
+)
+const scenario = computed(() => proposed.value?.scenario ?? saved.value)
+watch(
+  () => [
+    draft.value?.alternate,
+    draft.value?.omit,
+    draft.value?.latitudeDeg,
+    draft.value?.longitudeDeg,
+    draft.value?.elevationM,
+  ],
+  () => {
+    checked.value = []
+    if (draft.value) draft.value.view = null
+  },
+)
+function preview(event: MouseEvent) {
+  // WebKit leaves clicked buttons unfocused. Give the nested preview a return target.
+  if (event.currentTarget instanceof HTMLButtonElement)
+    event.currentTarget.focus({ preventScroll: true })
+  const file = proposed.value?.scenario
+  if (!file) return
+  compose?.({
+    file,
+    accept(view, report) {
+      if (!draft.value || file !== proposed.value?.scenario) return
+      draft.value.view = { ...view }
+      checked.value = report
+    },
+  })
+}
 const review = computed(() => scenario.value && scenarioFileReview(scenario.value))
 const titleError = computed(() => (exporting.value ? scenarioTitleError(library.fileTitle) : ''))
 const location = useTemplateRef('location')
@@ -97,138 +137,187 @@ const camera = computed(() => {
       <p v-if="exporting && library.fileChanged" class="warning">
         The saved version differs from the working sky. Your current changes are excluded.
       </p>
-      <div class="summary">
-        <div class="opening">
-          <strong>{{ showerName(scenario.sky.shower.id) }} · {{ review.landscape }}</strong>
-          <p>{{ review.opening }}</p>
+      <div v-if="exporting && draft && saved" class="sharing">
+        <label class="choice"
+          ><input type="checkbox" v-model="draft.alternate" />Choose another location</label
+        >
+        <template v-if="draft.alternate">
           <p>
-            {{ modelLabels[scenario.sky.model] }} ·
-            {{ scenario.opening.autoplay ? 'Plays' : 'Paused' }} at {{ scenario.opening.rate }}×
+            Only this file changes. Meteors and any creative aurora stay in place. Some may leave
+            the view or fall below the horizon.
           </p>
-          <p>{{ camera }}</p>
+          <div class="site-inputs">
+            <label class="field" v-for="[key, label] in siteFields" :key="key">
+              {{ label }}
+              <input
+                class="ui-field"
+                :aria-label="label"
+                inputmode="text"
+                v-model="draft[key]"
+                :aria-invalid="!!proposed?.errors[key]"
+                :aria-describedby="proposed?.errors[key] ? 'share-' + key : undefined"
+              />
+              <span v-if="proposed?.errors[key]" :id="'share-' + key" role="alert">{{
+                proposed.errors[key]
+              }}</span>
+            </label>
+          </div>
+          <p>
+            Use negative values for south and west. A different site cannot guarantee anonymity.
+          </p>
+        </template>
+        <label v-if="canOmitAurora(saved)" class="choice">
+          <input type="checkbox" v-model="draft.omit" />Exclude inactive aurora settings and anchor
+          from this file
+        </label>
+        <p v-if="draft.omit">
+          This copy will have no saved aurora. The original keeps every setting.
+        </p>
+        <p v-if="proposed?.issue" role="alert">{{ proposed.issue }}</p>
+      </div>
+      <template v-if="!proposed?.issue">
+        <div class="summary">
+          <div class="opening">
+            <strong>{{ showerName(scenario.sky.shower.id) }} · {{ review.landscape }}</strong>
+            <p>{{ review.opening }}</p>
+            <p>
+              {{ modelLabels[scenario.sky.model] }} ·
+              {{ scenario.opening.autoplay ? 'Plays' : 'Paused' }} at {{ scenario.opening.rate }}×
+            </p>
+            <p>{{ camera }}</p>
+          </div>
+          <div
+            ref="location"
+            class="location"
+            role="group"
+            aria-labelledby="file-location"
+            tabindex="-1"
+          >
+            <strong id="file-location">
+              <MapPin :size="15" aria-hidden="true" /> Included location
+            </strong>
+            <p id="file-coordinates">
+              <span class="ui-sr-only">Latitude </span>{{ review.latitude }} ·
+              <span class="ui-sr-only">Longitude </span>{{ review.longitude }} ·
+              <span class="ui-sr-only">Elevation </span>{{ review.elevation }}
+            </p>
+            <p v-if="exporting">Anyone with this file can see the exact location.</p>
+          </div>
         </div>
         <div
-          ref="location"
+          v-if="review.aurora && scenario.aurora"
           class="location"
           role="group"
-          aria-labelledby="file-location"
-          tabindex="-1"
+          aria-labelledby="included-aurora"
         >
-          <strong id="file-location">
-            <MapPin :size="15" aria-hidden="true" /> Included location
-          </strong>
-          <p id="file-coordinates">
-            <span class="ui-sr-only">Latitude </span>{{ review.latitude }} ·
-            <span class="ui-sr-only">Longitude </span>{{ review.longitude }} ·
-            <span class="ui-sr-only">Elevation </span>{{ review.elevation }}
+          <strong id="included-aurora">Aurora</strong>
+          <p id="aurora-disclosure">
+            {{ review.aurora.preset }} ·
+            {{ scenario.aurora.enabled ? 'On' : 'Off, settings included' }} ·
+            {{ review.aurora.placement }}
           </p>
-          <p v-if="exporting">Anyone with this file can see the exact location.</p>
+          <p v-if="review.aurora.anchor" id="aurora-anchor" class="warning">
+            This file includes the exact aurora anchor, which can reveal an earlier location.
+            <span class="coordinates">
+              <span class="ui-sr-only">Latitude </span>{{ review.aurora.anchor.latitude }} ·
+              <span class="ui-sr-only">Longitude </span>{{ review.aurora.anchor.longitude }} ·
+              <span class="ui-sr-only">Elevation </span>{{ review.aurora.anchor.elevation }}
+            </span>
+          </p>
         </div>
-      </div>
-      <div
-        v-if="review.aurora && scenario.aurora"
-        class="location"
-        role="group"
-        aria-labelledby="included-aurora"
-      >
-        <strong id="included-aurora">Aurora</strong>
-        <p id="aurora-disclosure">
-          {{ review.aurora.preset }} ·
-          {{ scenario.aurora.enabled ? 'On' : 'Off, settings included' }} ·
-          {{ review.aurora.placement }}
-        </p>
-        <p v-if="review.aurora.anchor" id="aurora-anchor" class="warning">
-          This file includes the exact aurora anchor, which can reveal an earlier location.
-          <span class="coordinates">
-            <span class="ui-sr-only">Latitude </span>{{ review.aurora.anchor.latitude }} ·
-            <span class="ui-sr-only">Longitude </span>{{ review.aurora.anchor.longitude }} ·
-            <span class="ui-sr-only">Elevation </span>{{ review.aurora.anchor.elevation }}
-          </span>
-        </p>
-      </div>
-      <div v-if="review.authored" role="group" class="meteors" aria-labelledby="included-meteors">
-        <strong id="included-meteors">Authored meteors</strong>
-        <p>{{ review.authored.summary }}</p>
-        <p v-if="review.authored.relocated">
-          {{ review.authored.relocated }} with custom entry coordinates
-        </p>
-        <p id="meteor-disclosure" class="warning">
-          The file includes meteor names, applied settings and exact entry coordinates. Original
-          sources can reveal an earlier location even after you move a meteor or change sites.
-        </p>
+        <div v-if="review.authored" role="group" class="meteors" aria-labelledby="included-meteors">
+          <strong id="included-meteors">Authored meteors</strong>
+          <p>{{ review.authored.summary }}</p>
+          <p v-if="review.authored.relocated">
+            {{ review.authored.relocated }} with custom entry coordinates
+          </p>
+          <p id="meteor-disclosure" class="warning">
+            The file includes meteor names, applied settings and exact entry coordinates. Original
+            sources can reveal an earlier location even after you move a meteor or change sites.
+          </p>
+          <details>
+            <summary>Review included meteors <ChevronDown :size="15" aria-hidden="true" /></summary>
+            <ol>
+              <li v-for="(event, i) in review.authored.events" :key="i">
+                <strong
+                  ><bdi>{{ event.label }}</bdi></strong
+                >
+                <p>{{ event.rule }} · {{ event.body }}</p>
+                <p v-for="line in event.details" :key="line">{{ line }}</p>
+              </li>
+            </ol>
+          </details>
+        </div>
+        <div v-if="exporting && compose && !library.demo" class="sharing">
+          <button class="ui-button" @click="preview">Preview shared sky</button>
+          <p v-if="draft?.view">Opening camera reviewed for this file.</p>
+          <details v-if="checked.length">
+            <summary>Framing report</summary>
+            <p v-for="(text, index) in checked" :key="index">{{ text }}</p>
+          </details>
+          <p v-else-if="draft?.alternate">Preview to check the new view before downloading.</p>
+        </div>
+        <div v-if="review.warnings.length || review.fast || review.authored?.fast">
+          <p v-if="review.warnings.length" class="warning">{{ review.warnings.join(' · ') }}</p>
+          <p v-if="review.authored?.fast" class="warning">
+            {{ scenario.opening.autoplay ? 'Autoplay hides' : 'Playing at this speed hides' }}
+            {{ review.fast ? 'generated and authored' : 'authored' }} flights. Pause or slow to 1×
+            to watch them.
+          </p>
+          <p v-else-if="review.fast" class="warning">
+            {{ scenario.opening.autoplay ? 'Autoplay hides' : 'Playing at this speed hides' }}
+            {{ modelLabels[scenario.sky.model] }} flights. Pause or slow to 1× to see them.
+          </p>
+        </div>
         <details>
-          <summary>Review included meteors <ChevronDown :size="15" aria-hidden="true" /></summary>
-          <ol>
-            <li v-for="(event, i) in review.authored.events" :key="i">
-              <strong
-                ><bdi>{{ event.label }}</bdi></strong
-              >
-              <p>{{ event.rule }} · {{ event.body }}</p>
-              <p v-for="line in event.details" :key="line">{{ line }}</p>
-            </li>
-          </ol>
+          <summary>Scenario details <ChevronDown :size="15" aria-hidden="true" /></summary>
+          <dl>
+            <dt>Observation start</dt>
+            <dd>{{ review.start }}</dd>
+            <dt>Opening time</dt>
+            <dd v-if="scenario.opening.time.kind === 'relative'">
+              {{ scenario.opening.time.offsetMs }} ms from start
+            </dd>
+            <dd v-else>Fixed UTC</dd>
+            <dt>Sky conditions</dt>
+            <dd>{{ conditionsSummary(scenario.sky.conditions) }}</dd>
+            <dt>{{ review.authored ? 'Generated minimum mass' : 'Minimum mass' }}</dt>
+            <dd>{{ scenario.sky.minimumMg }} mg</dd>
+            <template v-if="scenario.sky.model !== 'empirical'">
+              <dt>Material</dt>
+              <dd>
+                {{
+                  scenario.sky.profile === 'population'
+                    ? 'Population defaults'
+                    : materialProfiles[scenario.sky.profile].name
+                }}
+              </dd>
+            </template>
+            <template v-if="scenario.sky.model === 'thermal'">
+              <dt>Breakup</dt>
+              <dd>
+                {{
+                  scenario.sky.structure === 'population'
+                    ? 'Population defaults'
+                    : structureLabels[scenario.sky.structure]
+                }}
+              </dd>
+            </template>
+            <dt>Simulation seed</dt>
+            <dd>{{ scenario.sky.seed }}</dd>
+            <dt>Observer seed</dt>
+            <dd>{{ scenario.sky.conditions.observerSeed }}</dd>
+            <template v-if="scenario.aurora">
+              <dt>Aurora seed</dt>
+              <dd>{{ scenario.aurora.seed }}</dd>
+              <dt>Aurora brightness</dt>
+              <dd>{{ Math.round(scenario.aurora.brightness * 100) }}%</dd>
+              <dt>Aurora colors</dt>
+              <dd>{{ scenario.aurora.palette === 'custom' ? 'Custom palette' : 'Simulated' }}</dd>
+            </template>
+          </dl>
         </details>
-      </div>
-      <div v-if="review.warnings.length || review.fast || review.authored?.fast">
-        <p v-if="review.warnings.length" class="warning">{{ review.warnings.join(' · ') }}</p>
-        <p v-if="review.authored?.fast" class="warning">
-          {{ scenario.opening.autoplay ? 'Autoplay hides' : 'Playing at this speed hides' }}
-          {{ review.fast ? 'generated and authored' : 'authored' }} flights. Pause or slow to 1× to
-          watch them.
-        </p>
-        <p v-else-if="review.fast" class="warning">
-          {{ scenario.opening.autoplay ? 'Autoplay hides' : 'Playing at this speed hides' }}
-          {{ modelLabels[scenario.sky.model] }} flights. Pause or slow to 1× to see them.
-        </p>
-      </div>
-      <details>
-        <summary>Scenario details <ChevronDown :size="15" aria-hidden="true" /></summary>
-        <dl>
-          <dt>Observation start</dt>
-          <dd>{{ review.start }}</dd>
-          <dt>Opening time</dt>
-          <dd v-if="scenario.opening.time.kind === 'relative'">
-            {{ scenario.opening.time.offsetMs }} ms from start
-          </dd>
-          <dd v-else>Fixed UTC</dd>
-          <dt>Sky conditions</dt>
-          <dd>{{ conditionsSummary(scenario.sky.conditions) }}</dd>
-          <dt>{{ review.authored ? 'Generated minimum mass' : 'Minimum mass' }}</dt>
-          <dd>{{ scenario.sky.minimumMg }} mg</dd>
-          <template v-if="scenario.sky.model !== 'empirical'">
-            <dt>Material</dt>
-            <dd>
-              {{
-                scenario.sky.profile === 'population'
-                  ? 'Population defaults'
-                  : materialProfiles[scenario.sky.profile].name
-              }}
-            </dd>
-          </template>
-          <template v-if="scenario.sky.model === 'thermal'">
-            <dt>Breakup</dt>
-            <dd>
-              {{
-                scenario.sky.structure === 'population'
-                  ? 'Population defaults'
-                  : structureLabels[scenario.sky.structure]
-              }}
-            </dd>
-          </template>
-          <dt>Simulation seed</dt>
-          <dd>{{ scenario.sky.seed }}</dd>
-          <dt>Observer seed</dt>
-          <dd>{{ scenario.sky.conditions.observerSeed }}</dd>
-          <template v-if="scenario.aurora">
-            <dt>Aurora seed</dt>
-            <dd>{{ scenario.aurora.seed }}</dd>
-            <dt>Aurora brightness</dt>
-            <dd>{{ Math.round(scenario.aurora.brightness * 100) }}%</dd>
-            <dt>Aurora colors</dt>
-            <dd>{{ scenario.aurora.palette === 'custom' ? 'Custom palette' : 'Simulated' }}</dd>
-          </template>
-        </dl>
-      </details>
+      </template>
       <p id="file-consequences" v-if="exporting">
         Private experiments, studies and unfinished edits stay out of the file.
       </p>
@@ -241,9 +330,9 @@ const camera = computed(() => {
         <button
           v-if="exporting"
           class="ui-primary"
-          :disabled="library.busy || !!titleError"
+          :disabled="library.busy || !!titleError || !proposed?.scenario"
           :aria-describedby="disclosure"
-          @click="library.downloadFile()"
+          @click="proposed?.scenario && library.downloadFile(draft)"
         >
           <Download :size="16" aria-hidden="true" /> Download file
         </button>
@@ -262,6 +351,27 @@ const camera = computed(() => {
 </template>
 
 <style scoped>
+.sharing {
+  display: grid;
+  gap: var(--space-2);
+}
+.site-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
+  gap: var(--space-2);
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  cursor: pointer;
+}
+.choice input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
 .meteors {
   display: grid;
   gap: var(--space-1);

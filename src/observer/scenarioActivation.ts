@@ -1,4 +1,6 @@
 import { observeAt } from '../astronomy/observation'
+import type { PreviewRect, View } from './view'
+import type { MotionSolution } from '../simulation/solutions'
 import type { LandscapeId } from '../landscapes/registry'
 import { auroraScience } from '../simulation/aurora/config'
 import type { AuroraDisplay } from '../renderer/aurora'
@@ -98,11 +100,8 @@ function openingLayers(
     sampleEntries?.(Math.floor(utcMs), snapshot.solarLongitudeJ2000Deg, minimumMg, earliestUtcMs) ??
     null
   const flightView = flights ? createFlightView(site, seed, shower) : null
-  const light =
-    flightView &&
-    (model === 'empirical'
-      ? flightView.sample(utcMs, minimumMg, enhanced)
-      : { flights: coverage?.motions ?? [], observer: flightView.observer, utcMs, enhanced })
+  const lightingAt = createObservationLighting()
+  const blocked = obstructionFor(terrain)
   const spectra = spectral
     ? new Map(
         shower.populations.map(({ id }) => [
@@ -111,23 +110,11 @@ function openingLayers(
         ]),
       )
     : null
-  const suspended = opening.autoplay && opening.rate > 1
-  const frame = light
-    ? {
-        ...light,
-        flights: composeFlights(authored, light.flights, utcMs, suspended),
-        eventEmission: (id: string) => authored.find(id)?.emission,
-        eventOptics: (id: string) => authored.find(id)?.definition.appearance,
-        blocked: obstructionFor(terrain),
-        appearance: { ...defaultAppearance, optics },
-        emissionFor: (id: string) => spectra?.get(id),
-      }
-    : undefined
   const emission = scenario.aurora && auroraScience(scenario.aurora)
-  const env = environment(
-    snapshot,
-    emission ? { ...sky.conditions, aurora: emission } : sky.conditions,
-  )
+  const conditions = emission ? { ...sky.conditions, aurora: emission } : sky.conditions
+  let lastTick = tick
+  let skyAt = snapshot
+  let env = environment(snapshot, conditions)
   return {
     controls,
     sampleEntries,
@@ -141,24 +128,58 @@ function openingLayers(
       grassMotion: boolean,
       flashes: boolean,
       aurora: AuroraDisplay | null = null,
+      preview?: {
+        instant: number
+        view: Readonly<View>
+        rect: PreviewRect
+        playing: boolean
+        rate: number
+        motions: readonly MotionSolution[]
+      },
     ) {
-      // A staged draw borrows its own grid, leaving the active sky intact
-      // until the renderer accepts this opening (including allocation retry).
+      // Activation and rehearsal share the exact sky, shutter and lighting.
+      // Only the preview advances these private queries past the initial draw.
+      const at = preview?.instant ?? utcMs
+      const rate = preview?.rate ?? opening.rate
+      const playing = preview?.playing ?? opening.autoplay
+      const second = Math.floor((at - epochUtcMs) / 1000)
+      if (lastTick !== second) {
+        const next = observeAt(observation, second, shower)
+        skyAt = sampleEntries ? streamSky(next, shower) : next
+        env = environment(skyAt, conditions)
+        lastTick = second
+      }
+      const suspended = playing && rate > 1
+      const light =
+        flightView &&
+        (model === 'empirical'
+          ? flightView.sample(at, minimumMg, enhanced)
+          : {
+              flights: preview?.motions ?? coverage?.motions ?? [],
+              observer: flightView.observer,
+              utcMs: at,
+              enhanced,
+            })
+      const frame = light
+        ? {
+            ...light,
+            flights: composeFlights(authored, light.flights, at, suspended),
+            eventEmission: (id: string) => authored.find(id)?.emission,
+            eventOptics: (id: string) => authored.find(id)?.definition.appearance,
+            blocked,
+            appearance: { ...defaultAppearance, optics },
+            emissionFor: (id: string) => spectra?.get(id),
+          }
+        : undefined
       const lighting =
         flashes && frame && !suspended && authored.events.length
-          ? createObservationLighting()(authored.events, utcMs, frame.observer, env, frame.blocked)
+          ? lightingAt(authored.events, at, frame.observer, env, blocked)
           : null
-      renderer.setView(opening.view, snapshot, env, null, terrain)
-      renderer.setSceneTime(
-        utcMs,
-        opening.rate,
-        { ...presentation, twinkling },
-        grassMotion,
-        aurora,
-        opening.autoplay,
-      )
+      renderer.setView(preview?.view ?? opening.view, skyAt, env, preview?.rect ?? null, terrain)
+      renderer.setSceneTime(at, rate, { ...presentation, twinkling }, grassMotion, aurora, playing)
       renderer.setGuides(null)
       renderer.render([], frame, null, lighting?.field ?? null, lighting?.landscape ?? null)
+      return env
     },
   }
 }
@@ -176,6 +197,7 @@ interface Preparation {
   readonly limit: number
   readonly signal: AbortSignal
   readonly progress?: (completed: number, total: number) => void
+  readonly previous?: AuthoredSky
   /** A restored inspection can use a different panorama and UTC from its parked map. */
   readonly inspectionLandscape?: LandscapeId
   readonly coverageTime?: (config: Configuration, authored: AuthoredSky) => Promise<number | null>
@@ -216,7 +238,7 @@ export async function prepareOpening(destination: Destination, request: Preparat
       definitions,
       sky.epochUtcMs,
       signal,
-      undefined,
+      request.previous,
       request.progress,
     )
     const config = {

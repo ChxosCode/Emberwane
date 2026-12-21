@@ -15,6 +15,8 @@ export function skyLink(baseline: Scenario | null, custom = false, temporary = f
     // Merely opening a named sky leaves its private work unclaimed.
     session: null as WorkspaceSession | null,
     baseline,
+    // Only a deliberate Apply opening may replace a named sky's opening.
+    openingEdited: false,
     custom,
     // A resumed investigation can refer to an older definition and opening.
     // Keep that distinction until the user explicitly saves the sky.
@@ -25,8 +27,8 @@ export function skyLink(baseline: Scenario | null, custom = false, temporary = f
 export type SkyLink = ReturnType<typeof skyLink>
 
 export function changedSky(link: SkyLink, sky: Scenario) {
-  if (!link.record && (link.temporary || link.custom))
-    return link.custom || !!sky.meteors || !!sky.aurora
+  if (!link.record && (link.custom || link.openingEdited)) return true
+  if (!link.record && link.temporary && !link.baseline) return !!sky.meteors || !!sky.aurora
   const baseline = link.record?.scenario ?? link.baseline
   return (
     !!baseline &&
@@ -34,7 +36,7 @@ export function changedSky(link: SkyLink, sky: Scenario) {
       !sameSettings(sky.aurora, baseline.aurora) ||
       !sameSettings(sky.sky, baseline.sky) ||
       !sameSettings(sky.presentation, baseline.presentation) ||
-      (link.diverged && !sameSettings(sky.opening, baseline.opening)))
+      ((link.diverged || link.openingEdited) && !sameSettings(sky.opening, baseline.opening)))
   )
 }
 
@@ -71,6 +73,7 @@ export function useScenarioLinks() {
     origin = null
     link.diverged = false
     link.temporary = false
+    link.openingEdited = false
     link.importedTitle = null
     link.baseline = baseline
     link.custom = custom

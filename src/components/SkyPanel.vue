@@ -47,6 +47,7 @@ const nav = useCelestial()
 const props = defineProps<{
   example?: boolean
   mixed: boolean
+  composed?: boolean
   visible: boolean
   canReturnToDemo: boolean
   restoreLabel: string
@@ -55,7 +56,7 @@ const props = defineProps<{
   view: View
   marker: { x: number; y: number } | null
 }>()
-const emit = defineEmits<{ center: []; demo: []; look: [az: number, alt: number] }>()
+const emit = defineEmits<{ center: []; demo: []; compose: []; look: [az: number, alt: number] }>()
 const conditions = defineModel<Conditions>('conditions', { required: true })
 const adjusting = ref<'conditions' | 'aurora' | null>(null)
 const editor = shallowRef<(typeof import('./AuroraPanel.vue'))['default']>()
@@ -226,6 +227,16 @@ const rangeKm = computed(() => {
         @look="look"
       />
       <template v-else-if="!adjusting">
+        <button
+          v-if="composed"
+          class="ui-button"
+          type="button"
+          aria-haspopup="dialog"
+          aria-label="Compose scenario"
+          @click="$emit('compose')"
+        >
+          <Sparkles :size="15" aria-hidden="true" /> Scenario
+        </button>
         <SkyGuideControls ref="guides" :season="!!sky.radiant" @identify="revealObject" />
         <div class="site">
           <MapPin :size="16" />{{ location }}

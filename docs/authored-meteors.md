@@ -114,7 +114,7 @@ Open **Explore → Authored meteors** for the complete working collection, inclu
 4. Use **Open scenario file** and review the opening. Choose **Open sky**. The previous observation stays held through preparation. If you cancel or any meteor fails, the previous sky remains available. Retry a temporary interruption.
 5. Open the collection and find both events. **Save a copy** keeps an independent local version. Changing the copy leaves the file and the original record intact.
 
-[Portable file rules](scenario-storage.md#file-contract) describe the byte limits, version checks and privacy boundary. Site substitution and preview at another location remain planned for 9H.
+[Portable file rules](scenario-storage.md#file-contract) describe the byte limits, version checks and privacy boundary. [9H](scenario-composition.md#share-a-copy) previews another site without relocating any meteor.
 
 ## Local compatibility
 
