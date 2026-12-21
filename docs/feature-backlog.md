@@ -58,7 +58,7 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 ### 3.18 Custom celestial events
 
-**Planned for M9.** Allow one generated shower, one auroral system and several [authored meteors](roadmap.md#apply-to-sky) in one sky. Choose a fixed UTC date and time or an offset from the scenario start for each authored event. Rewinding, changing the opening view or resuming private work preserves that schedule. Keep an applied meteor fixed in place when the observer moves. Relocation and duplication are explicit creative actions.
+**Partial today.** One generated shower and multiple [authored meteors](authored-meteors.md#scheduling-and-placement-in-9c3) can share a sky. An optional auroral system is planned for M9. Choose a fixed UTC date and time or an offset from the scenario start for each authored event. Rewinding, changing the opening view or resuming private work preserves that schedule. Moving the observer leaves applied meteors fixed in place. Relocation and duplication are explicit creative actions.
 
 **Proposed beyond M9.** Extend scheduling to fictional eclipses, comets, stellar explosions, unlikely alignments and storms as those systems become available. [Worldbuilding](roadmap.md#18-fictional-skies-and-worldbuilding) could combine them on an invented world. Apply the [same rule for overrides](roadmap.md#two-equally-valid-approaches) throughout. For example, extending a simulated totality should change supported daylight and terrain responses. An artistic tint alone leaves the calculated light unchanged.
 
@@ -80,7 +80,9 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 **Partial today.** Existing controls range from choosing an entire stream to experimenting on one flight. The public observation runs one shower. [9C.1](authored-meteors.md) implements independent event IDs, replacement claims, duplication and physical reconstruction in memory. [9C.2](authored-meteors.md#apply-to-sky-in-9c2) adds Apply to sky, updating, restoration, replay, a chronological list and local saving.
 
-**Remaining in M9.** Extend independent additions with full scheduling, duplication and relocation. Combine generated and authored events in timelines and reports, including when a changed peak falls in a different reporting minute. Qualify authored file exchange and overlapping environmental light.
+[9C.3](authored-meteors.md#scheduling-and-placement-in-9c3) adds millisecond scheduling, independent copies, explicit geographic placement and a calculated preview at the current site.
+
+**Remaining in M9.** Combine generated and authored events in timelines and reports, including when a changed peak falls in a different reporting minute. Qualify authored file exchange and overlapping environmental light.
 
 | Area              | What exists                                                                                                                                                                                                                                                                              | Deferred or proposed extension                                                                                                                                                                                                                                                         |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

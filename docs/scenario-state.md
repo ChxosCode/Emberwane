@@ -101,6 +101,8 @@ While playing above 1×, numerical flights suspend. The clock, sky and entry mar
 
 ## Private workspace and temporary state
 
+**9C.3.** The [placement editor](authored-meteors.md#scheduling-and-placement-in-9c3) owns the unconfirmed draft and temporary worker. Only a confirmed schedule and optional geographic coordinates enter the working definition. Relative offsets use the configured start. The creator's opening, observation cursor, Flight cursor and study positions retain separate meanings.
+
 **9C.2.** [Apply to sky](authored-meteors.md#apply-to-sky-in-9c2) promotes a reviewed definition into the working observation. A named save and a private checkpoint can contain different applied versions, and the active Flight can hold yet another private trial. Undo covers one authored operation in memory. A private reset restores the applied version.
 
 **9C.1.** A [separate Flight projection](authored-meteors.md#capture-and-reconstruction) reads only the verified whole trial and its active color recipe. Explicit custom optics can carry four fields from one chosen look. This produces an in-memory definition without writing to the sky or its workspace. The existing capture paths remain separate.

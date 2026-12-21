@@ -6,6 +6,10 @@
 
 ## Authored events in 9C.2
 
+[9C.3](authored-meteors.md#scheduling-and-placement-in-9c3) keeps both local envelopes. The event reader accepts the original version 1 ray and version 2 with validated fixed coordinates. A timing rule alone needs no version change. Never down-convert a relocated ray when updating a Flight trial. Choosing Original location deliberately returns to version 1 geometry.
+
+When an event moves, [rebind the retained trial](../src/observer/experimentHistory.ts) to the new incident state. Shift the Flight cursor and graph range by their offsets from entry and take the new applied peak. Keep Train and Recovery offsets relative to flight end. Recalculate private results on restoration. A copy has no claim on this work. The placement editor’s temporary draft and its calculated preview expire on dismissal.
+
 [Apply to sky](authored-meteors.md#apply-to-sky-in-9c2) changes the working observation and schedules a private checkpoint. An explicit save includes the applied definitions. The named opening remains independent. A later preview, private diagnostics and solver buffers never enter that saved definition.
 
 [Local compatibility](authored-meteors.md#local-compatibility) adds version 2 scenarios with an authored collection and version 3 checkpoints for those working skies. Generated skies keep the established version 1 definition and version 2 checkpoint. An earlier client cannot open a newer record. The store layout stays at version 1. Authored skies have a **Local only** label. The export blocker protects them from incomplete downloads.
