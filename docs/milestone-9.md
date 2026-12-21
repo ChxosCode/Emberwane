@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 21, 2026 · 9D complete.** [Overlapping authored fireballs](#9d-verification) light the sky and terrain during observation. [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) is next for discussion. Named scenario saves remain explicit. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
+**December 21, 2026 · 9E ready for review.** Compare two working aurora renderers in the [local viewer](aurora-study.md). [9D](#9d-verification) is complete. [9E verification](#9e-verification) is complete pending the artistic decision. Named scenario saves remain explicit. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
 
 ## What success looks like
 
@@ -20,7 +20,7 @@ This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sk
 | [9B · Scenario library and persistence](#9b-scenario-library-and-persistence)                           | Complete | [9B.6 verified](#9b6-verification) independent workspaces, portable scenarios, failed imports and compatibility with the 9B.4 application. |
 | [9C · Authored meteors and experiment application](#9c-authored-meteors-and-experiment-application)     | Complete | [9C.6 verified](#9c6-verification) authored replay, configuration changes, overlap, resource bounds and upgrade from 9C.4.                 |
 | [9D · Multi-event playback and illumination](#9d-multi-event-playback-and-illumination)                 | Complete | [Verified](#9d-verification) off-camera lighting, direct seeks, overlap and recovery across both landscapes.                               |
-| [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Planned  | Approve the visual direction and a measured rendering approach on both landscapes.                                                         |
+| [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Review   | [Prototypes verified](#9e-verification) on both landscapes. Review the motion and choose the direction for 9F.                             |
 | [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Planned  | Recover the same evolving display in either hemisphere through camera turns, varied frame rates, pause, acceleration and seeks.            |
 | [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Planned  | Demonstrate simulated effects on visibility and terrain. Show that appearance-only changes preserve readings.                              |
 | [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Planned  | Compose, preview, exchange and remix a night across desktop and phone layouts.                                                             |
@@ -535,6 +535,24 @@ Two visual accessibility cases paused at 08:01:25 UTC, just as the introductory 
 
 **Distribution.** The 59 files total 8,839,853 bytes. SHA-256 `8e3eafa4ec9d5126dce72faeec3a996dbc5b20639be90c2488a0b888add4d736`. The same eight initial JS and CSS files total 1,669,650 bytes or 521,134 compressed individually with gzip, a 1,026-byte compressed increase from 9C.6. The numerical landscape helpers share the existing science bundle. No dependency, storage or file format changes. No publication.
 
+### 9E verification
+
+**Implemented on local commit `2d86ae1`, awaiting artistic review.** Start the [dedicated viewer](aurora-study.md) with `npm run study:aurora`. It opens AU02 on Open Prairie with the 3D curtain method. The engineering recommendation is **B** for the extra depth in moving folds. Compare both methods at normal speed before recording an artistic decision. This does not yet select a production renderer.
+
+| Check                                             | Result                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `VITEST_MAX_WORKERS=4 npm run check`              | 1,670 tests in 229 files, lint, formatting, strict types, dependency notices and production build.                                                                                                                                                                                         |
+| [Viewer checks](../tools/visual/aurora/review.ts) | Chromium 160, Firefox 162 and WebKit 27.2 passed switching, replay, exact paused images after seeking, touch or keyboard interaction, compact layout and recovery checks as applicable.                                                                                                    |
+| Time and view                                     | In Chromium, both methods returned to the same pixels after 30, 60 and 120 Hz time steps and irregular steps. The overhead view matched after a full turn. Crossing north from 359.99° to 0.01° changed mean absolute display levels by less than 0.2. Recovery restored the paused image. |
+| Existing sky                                      | Off matched the same ten reference views in a separate Chromium build of the normal scenario fixture with no study plugin. The real interface stayed readable in spot checks over a bright curtain at 1280 × 800, 390 × 844 and 844 × 390.                                                 |
+| Review set                                        | 45 matched stills, six approximately eight second VP9 clips checked by decoding, and seven samples from a minute of AU03. Each method has its own expected appearance.                                                                                                                     |
+| [Performance](aurora-study.md#frame-cost)         | Across 24 runs with headless Chromium and M5 Metal, all recorded 59.88–59.96 WebGL catalog submissions/s. Typical added GPU time at 1280 × 800 was 2.13 ms for A and 2.51 ms for B. Both cost more in the storm.                                                                           |
+| `npm run check:authored`                          | 126 focused tests, all 18 reference skies, 25 browser cases and the 9C.4 upgrade passed. The study is absent from the production package.                                                                                                                                                  |
+
+**Evidence.** Study measurements and review logs are local in `release-evidence/2026-12-21T18-03-13.406Z-aurora-yNQZ2W/`. See `release-evidence/2026-12-21T17-59-43.460Z-authored-4833f716/authored.md` for packaged regressions. Production matched 9D byte for byte across 59 files, totaling 8,839,853 bytes. SHA-256 `8e3eafa4ec9d5126dce72faeec3a996dbc5b20639be90c2488a0b888add4d736`. No new dependencies. No changes to saved scenarios, checkpoints, main, tags or the tester site.
+
+**Limits.** These are staged artistic comparisons. Placement is fictional. Auroral brightness affects the picture only. Firefox logged nonfatal warnings about texture initialization and task ordering. Physical phone performance, native Safari, long term stability and production rendering remain unqualified. Final sign-off requires reviewing the live viewer and choosing the direction for 9F.
+
 ## Scope and sequence
 
 M9 supports one generated shower from the existing Geminids or Perseids, one optional auroral system and multiple individually authored meteors. The familiar opening remains available with the aurora off. Preserve Vue, TypeScript, Three.js, WebGL 2, the simulation boundary and the existing worker model. Extend shared behavior when two features actually need it.
@@ -594,9 +612,9 @@ The local toggle, off-camera illumination, [numerical playback limits](numerical
 
 ### 9E Aurora visual research and artistic direction
 
-Compare quiet arcs, draped curtains, active bands, overhead coronas and extreme displays. Review stills and motion over Open Prairie and Mountain Valley. Look for depth when turning toward the zenith, fine rays, slowly evolving structure, legible stars, natural darkness and readable controls.
+**Ready for review in a single milestone.** The [ten scenes](aurora-study.md#what-to-watch) cover quiet arcs, draped curtains, active bands, overhead coronas and extreme displays over Open Prairie and Mountain Valley. Judge depth when turning toward the zenith, fine rays, evolving structure, star visibility, dark gaps and readable controls.
 
-Compare a procedural sky shader with three-dimensional curtains and procedural shading under matched cameras, exposures and workloads. The hybrid approach is a candidate. Select the technique after reviewing the appearance, motion, memory and frame costs. Review licenses and attribution before incorporating references, data or assets.
+Compare A’s directional sky shader and B’s three-dimensional curtains using the same seed, camera, exposure and simulation time. [Review the reference choices, costs and limitations](aurora-study.md#results-and-recommendation) and confirm the artistic direction before closing this step. The [source list](aurora-study.md#references-and-artistic-choices) credits the observation and rendering references.
 
 ### 9F Aurora simulation and rendering
 
@@ -663,3 +681,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-21 | [9C.5 verified](#9c5-verification) on `c0d72c8`. Named and managed authored events, protected private work and exchanged complete saved skies between Chromium, Firefox and WebKit.                                                  | Discuss 9C.6, determinism and integration verification.                                      |
 | 2026-12-21 | [9C.6 verified](#9c6-verification) on `4c90cc3`. Qualified authored event replay, scientific readings, limits and upgrades. This closes 9C.                                                                                          | Discuss 9D, multi-event playback and illumination.                                           |
 | 2026-12-21 | [9D verified](#9d-verification) on `20f5ab8` and `d029772`. Combined environmental flashes during observation and qualified replay on Open Prairie and Mountain Valley.                                                              | Discuss 9E, aurora visual research and artistic direction.                                   |
+| 2026-12-21 | [9E verified](#9e-verification) on `2d86ae1`. Dedicated viewer, two live techniques, ten scenes, six clips and a measured recommendation.                                                                                            | Review the motion and choose the artistic direction for 9F.                                  |

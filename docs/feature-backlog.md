@@ -17,7 +17,7 @@
 | In progress | Work has started and there is an active record in the project tracker.                  |
 | Deferred    | Work was explicitly set aside. Resume from its existing record.                         |
 
-[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.5](milestone-9.md#9a5-verification) verified in-memory capture and replay. [9B](milestone-9.md#9b-scenario-library-and-persistence) is complete. The [local library](scenario-storage.md#saving-and-opening-a-sky) supports private autosaves and portable skies. [9C](milestone-9.md#9c-authored-meteors-and-experiment-application) is complete. [9D](milestone-9.md#9d-verification) adds multi-event illumination. Aurora visual research is next. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
+[M9 · Scenarios and Aurora](milestone-9.md#progress) is underway on a separate branch. [9A.5](milestone-9.md#9a5-verification) verified in-memory capture and replay. [9B](milestone-9.md#9b-scenario-library-and-persistence) is complete. The [local library](scenario-storage.md#saving-and-opening-a-sky) supports private autosaves and portable skies. [9C](milestone-9.md#9c-authored-meteors-and-experiment-application) is complete. [9D](milestone-9.md#9d-verification) adds multi-event illumination. [9E](aurora-study.md) is ready for artistic review. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. M10–18 identify flexible proposals. Unassigned ideas remain available for discussion. A milestone applies only to the portion described, even when a backlog item spans several releases.
 
 The [roadmap](roadmap.md#three-ways-to-enjoy-one-sky) sets the product direction. For each major feature, identify what someone can observe, discover and create in its first release. Keep established behavior in the technical guides and future extensions here.
 
@@ -172,7 +172,7 @@ Later options include a constellation, a train of separately moving satellites o
 
 ## Atmosphere and landscape
 
-Aurora is planned for M9. [M15 · Living Environments](roadmap.md#15-living-environments) proposes shared weather, light pollution and landscape refinements. The smaller optical effects remain individual options. Follow the existing [visual direction](visual-direction.md). Start with the same seed, UTC, site, exposure and camera. A clear, still reference should remain available. Avoid assuming that a geographic site, panorama, sky brightness and weather are interchangeable.
+Aurora is in visual review for M9. [M15 · Living Environments](roadmap.md#15-living-environments) proposes shared weather, light pollution and landscape refinements. The smaller optical effects remain individual options. Follow the existing [visual direction](visual-direction.md). Start with the same seed, UTC, site, exposure and camera. A clear, still reference should remain available. Avoid assuming that a geographic site, panorama, sky brightness and weather are interchangeable.
 
 ### 2.4 Clouds and atmospheric weather
 
@@ -183,6 +183,8 @@ Use the same layers for obscuration and for light scattered from the Sun, Moon, 
 **First comparison.** Replay [Moonlit Geminids](moon-and-atmosphere.md#watch-the-same-meteor-twice) through a moving cloud edge. Keep the crossing and emitted power fixed. Compare the rendered streak, received light and observer estimate before and after a seek. Compare simulated cloud cover with an explicitly visual treatment that leaves measurements unchanged.
 
 ### 2.5 Aurora
+
+**9E · In review.** Compare ten scenes in the [experimental viewer](aurora-study.md). The shader and the folded 3D curtains use staged placement, a separate seed and a shared clock. Production rendering, geographic placement, visibility estimates, landscape lighting and saved settings are still planned.
 
 **Planned for M9.** Start with a [science-inspired aurora and creative overrides](roadmap.md#aurora). Approximate geomagnetic conditions and activity inform plausible displays in either hemisphere. Explain the site’s visibility and give creators presets, geographic placement, colors, motion, structural controls and procedural variation. Use [oxygen and nitrogen emission](https://science.nasa.gov/sun/auroras/) as color references. Treat this as a simulation without forecasting claims.
 
@@ -230,7 +232,7 @@ Use the same layers for obscuration and for light scattered from the Sun, Moon, 
 
 **Partial.** [Open Prairie and Mountain Valley](landscapes.md) already have distinct silhouettes, sky masks, [material-based lighting](landscape-rendering.md) and a reproducible visibility comparison. Open Prairie adds optional grass motion.
 
-**Planned for M9.** Let the terrain respond subtly to strong auroras and briefly to flashes from bright authored meteors.
+**Implemented in 9D.** Bright authored meteors can briefly light the terrain. **Planned for 9G.** Let the terrain respond subtly to strong auroras.
 
 **Proposed · M15.** Refine those two landscapes first. Consider new environments, more detailed horizon silhouettes, atmospheric perspective, changing terrain light and landscape-specific skyglow suggestions. Water reflections need a suitable surface and a way to distinguish it from the painted sky and terrain. Preserve the distinction between scenery and actual site data. Keep the observer stationary.
 
