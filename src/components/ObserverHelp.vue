@@ -470,6 +470,17 @@ defineExpose({ show })
               Timelines and searches currently list only the remaining generated meteors.
             </p>
             <p>
+              Choose <strong>Edit</strong> to schedule atmospheric entry at a fixed UTC or an offset
+              from the scenario start. First light and peak brightness follow from the flight.
+              <strong>Location</strong> moves the entry above the observer, by compass bearing and
+              distance, or to specific coordinates. It stays there when you change sites.
+            </p>
+            <p>
+              <strong>More → Duplicate</strong> creates an independent copy five seconds later by
+              default. Adjust its timing and location before adding it. Coincident meteors can
+              appear as one brighter event.
+            </p>
+            <p>
               Choose <strong>Update meteor</strong> to apply later edits. Reset returns to the
               applied version. Restore original removes a replacement. Undo is available for the
               most recent change in this visit.

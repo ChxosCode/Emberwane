@@ -41,7 +41,7 @@ type Observer = Pick<
 >
 
 type Source = { link: SkyLink; sky: Scenario }
-type Guard = { sources: Source[]; proceed: () => void; file: boolean }
+type Guard = { sources: Source[]; proceed: () => void; file: boolean; applying: boolean }
 type Panel = typeof import('../components/ScenarioLibrary.vue')
 
 function title({ sky, presentation }: Scenario) {
@@ -812,7 +812,7 @@ export function useScenarioLibrary(
     )
       sources.push({ link: origin.link, sky: origin.sky })
     if (!sources.length) return proceedWithChange()
-    guard = { sources, proceed: proceedWithChange, file }
+    guard = { sources, proceed: proceedWithChange, file, applying }
     fromList = ui.host === 'explore' && (ui.page === 'list' || file)
     present(ui.host ?? 'standalone')
     showGuard()
@@ -830,7 +830,9 @@ export function useScenarioLibrary(
         ? 'Your previous observation has changes to '
         : 'You have changes to ') +
       sky +
-      '. Continuing without saving will discard them. Meteor experiments are separate.'
+      (guard!.applying && first.link === links.current.value && first.sky.meteors
+        ? '. Continuing replaces the current observation without saving it. Your authored meteors carry over. Relative times follow the new start.'
+        : '. Continuing without saving will discard them. Meteor experiments are separate.')
     ui.page = 'guard'
     void run(async () => {}, false)
   }

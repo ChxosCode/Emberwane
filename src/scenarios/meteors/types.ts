@@ -10,7 +10,11 @@ import type { ScenarioTime } from '../time'
 import type { ScenarioIssue } from '../types'
 
 /** This revision belongs to the event, independently of the sky or file wrapper. */
-export const meteorVersion = 1
+export const meteorVersion = 2
+export interface EntryLocation {
+  readonly latitudeDeg: number
+  readonly longitudeDeg: number
+}
 export type AuthoredId = `authored:${string}`
 
 /** Original generator cell and crossing, even after a time or shower change. */
@@ -37,6 +41,8 @@ export interface MeteorValues {
   readonly source: MeteorSource
   /** Atmospheric entry in whole milliseconds. The solver determines peak time. */
   readonly time: ScenarioTime
+  /** Omitted for the exact original ray (event v1). Fixed coordinates in v2. */
+  readonly placement?: EntryLocation
   readonly profile: MaterialProfileId
   /** A complete, uniform Thermal trial with explicit luminous efficiency. */
   readonly experiment: Experiment
@@ -60,7 +66,7 @@ export interface MeteorCompatibility {
 }
 
 export interface AuthoredMeteor extends MeteorValues {
-  readonly version: typeof meteorVersion
+  readonly version: 1 | typeof meteorVersion
   readonly compatibility: MeteorCompatibility
 }
 

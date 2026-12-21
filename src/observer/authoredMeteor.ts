@@ -91,6 +91,7 @@ export function captureMeteor(
         populationId,
         seed: sky.seed,
       },
+      ...(applied?.definition.placement && { placement: applied.definition.placement }),
       time: applied?.definition.time ?? {
         kind: 'absolute',
         utcMs: utcMs + (request.role === 'addition' ? (request.delaySeconds ?? 5) * 1000 : 0),

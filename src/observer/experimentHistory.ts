@@ -1,4 +1,5 @@
 import { shallowRef } from 'vue'
+import type { AppliedMeteor } from './authoredSky'
 import { sameSettings } from './workProtection'
 import type { Entry } from '../simulation/arrivals'
 import { modelReason, showerKey } from '../simulation/showers'
@@ -65,6 +66,38 @@ export interface SavedExperiment extends SolutionRestore {
   readonly recovery: RecoverySession | null
   readonly trainOffsetMs: number
   readonly investigation: CapturedInvestigation | null
+}
+
+/** Retain the private inputs, including end-relative Train and Recovery
+ * cursors. Only Flight and its graph use absolute UTC. Recompute the study
+ * on restore with the new incident ray and its actual luminous interval. */
+export function rebindExperiment(saved: SavedExperiment, event: AppliedMeteor): SavedExperiment {
+  const entry = event.incident
+  if (entry.id !== saved.entry.id) throw Error('The study belongs to another meteor.')
+  const shift = (utc: number) => entry.utcMs + (utc - saved.entry.utcMs)
+  const skyPeakMs = event.solution.peakMs
+  const investigation = saved.investigation
+  const flight = investigation?.flight
+  const range = flight?.graphRange
+  return {
+    ...saved,
+    entry,
+    skyPeakMs,
+    utcMs: shift(saved.utcMs),
+    investigation:
+      investigation && flight
+        ? {
+            ...investigation,
+            flight: {
+              ...flight,
+              entry: { ...flight.entry, utcMs: entry.utcMs },
+              skyPeakMs,
+              utcMs: shift(flight.utcMs),
+              graphRange: range ? { fromMs: shift(range.fromMs), toMs: shift(range.toMs) } : null,
+            },
+          }
+        : null,
+  }
 }
 
 export function useExperimentHistory(ui: FlightInspection) {

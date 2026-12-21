@@ -71,6 +71,14 @@ In Flight, edit a physical experiment and choose **Apply to sky** to replace the
 
 Use **Explore → Authored meteors** to watch or inspect an event. Watch starts at 1×. Faster playback can skip authored meteors. A meteor outside your view, behind terrain or without visible light stays on the list. Changing the shower seed leaves these creations intact. Timelines and search results currently cover the remaining generated meteors only.
 
+### Schedule or move a meteor
+
+1. In **Explore → Authored meteors**, choose **Edit** to change the event or **More → Duplicate** to add a separate copy. The copy starts five seconds later. You can change that delay before adding it.
+2. In **Timing**, choose **Fixed UTC** or **Relative to scenario start**. Switching rules preserves the entry instant. Enter a date and UTC time with milliseconds, or a signed number of seconds from the configured start. Negative offsets are allowed. Rewinding or changing the opening leaves the schedule intact.
+3. In **Location**, keep the original entry, place it above the observer, enter a compass bearing and ground distance, or type latitude and longitude. The location stays fixed when you change sites. Choose **Original location** to undo just the relocation.
+4. Choose **Preview** to review first light, peak emission and the brightest moment received at this site. A meteor can travel some distance before lighting up. Two overlapping copies can look like one event.
+5. Choose **Apply changes** or **Add duplicate**. Playback stays paused. Choose **Watch** on the resulting card to see the flight. Save the working sky separately to keep it by name.
+
 ## Share a saved sky
 
 Skies with authored meteors are local to this browser. Export is unavailable for those saved versions.

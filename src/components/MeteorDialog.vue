@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, useTemplateRef, watch } from 'vue'
+import { computed, inject, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { standalone, magnitude } from '../observer/measurements'
 import { Sparkles, Telescope, Undo2 } from '@lucide/vue'
 import { meteorActionsKey } from '../observer/meteorActions'
 import { structureLabels } from '../simulation/fragmentation/settings'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import PanelClose from './PanelClose.vue'
+import MeteorPlacement from './MeteorPlacement.vue'
+import { offsetText } from '../observer/meteorSchedule'
 const props = defineProps<{ inspection: FlightInspection }>()
 const actions = inject(meteorActionsKey)!
 const { state, preview, events } = actions
 const heading = useTemplateRef('heading')
+const more = ref('')
+const cards = useTemplateRef<HTMLElement[]>('cards')
 const cancel = useTemplateRef('cancel')
 const destructive = computed(() => state.page === 'remove' || state.page === 'undo')
 const restoring = computed(() => state.target?.definition.role === 'replacement')
@@ -72,6 +76,16 @@ watch(
   async (page) => {
     if (!page) return
     await nextTick()
+    if (page === 'edit') more.value = ''
+    if (page === 'list' && state.focus) {
+      const target = cards.value?.find((card) => card.dataset.event === state.focus)
+      state.focus = null
+      if (target) {
+        target.focus()
+        target.scrollIntoView({ block: 'nearest' })
+        return
+      }
+    }
     if (destructive.value) cancel.value?.focus()
     else heading.value?.focus()
   },
@@ -80,18 +94,23 @@ watch(
 </script>
 
 <template>
-  <div v-if="state.page" class="body">
+  <MeteorPlacement v-if="state.page === 'edit' && state.edit" :edit="state.edit" />
+  <div v-else-if="state.page" class="body">
     <div class="headline">
       <h2 id="meteor-title" ref="heading" tabindex="-1" class="ui-heading">{{ title }}</h2>
       <PanelClose label="Close meteor dialog" @click="actions.close" />
     </div>
     <div class="scroll ui-scroll">
       <template v-if="state.page === 'list'">
+        <p v-if="state.error" role="alert">{{ state.error }}</p>
         <p v-if="state.notice" role="status">{{ state.notice }}</p>
         <p v-if="!events.length">No authored meteors remain in this sky.</p>
         <article
           v-for="{ event, info } of listed"
           :key="event.definition.id"
+          ref="cards"
+          tabindex="-1"
+          :data-event="event.definition.id"
           :aria-label="event.shower.singular + ' · ' + time(event.entry.utcMs)"
         >
           <strong
@@ -99,6 +118,14 @@ watch(
             {{ event.definition.role === 'replacement' ? 'Replacement' : 'Addition' }}</strong
           >
           <time class="ui-number">{{ time(event.entry.utcMs) }}</time>
+          <p>
+            {{
+              event.definition.time.kind === 'relative'
+                ? offsetText(event.definition.time.offsetMs) + ' from start'
+                : 'Fixed UTC'
+            }}
+            · {{ event.definition.placement ? 'Relocated' : 'Original location' }}
+          </p>
           <p>
             {{ mass(event.entry.massMg) }} ·
             {{
@@ -113,6 +140,23 @@ watch(
               }}
             </button>
             <button class="ui-button" @click="actions.inspect(event)">Inspect</button>
+            <button
+              class="ui-button"
+              aria-label="Edit timing and location"
+              @click="actions.edit(event)"
+            >
+              Edit
+            </button>
+            <button
+              class="ui-button"
+              :aria-expanded="more === event.entry.id"
+              @click="more = more === event.entry.id ? '' : event.entry.id"
+            >
+              More
+            </button>
+          </div>
+          <div class="row" v-if="more === event.entry.id">
+            <button class="ui-button" @click="actions.edit(event, true)">Duplicate</button>
             <button class="ui-button ui-danger" @click="actions.remove(event)">
               {{ event.definition.role === 'replacement' ? 'Restore original' : 'Remove' }}
             </button>
@@ -164,6 +208,9 @@ watch(
           will leave neither version visible here.
         </p>
         <p v-else>Remove this independent meteor. Other events stay in the sky.</p>
+        <p v-if="actions.discardsPrivateStudy()">
+          This will also discard the private experiment and studies for this meteor.
+        </p>
         <p v-if="inspection.inspecting">
           This can also replace the current experiment and any unapplied changes to this meteor.
         </p>
@@ -216,8 +263,10 @@ watch(
             {{ proposed.definition.experiment.efficiencyPercent }}%
           </p>
           <p>
-            The entry stays at the original location. The observation keeps its shutter, display
-            gain and lighting. Private comparisons, probes and studies stay separate.
+            The entry keeps its
+            {{ state.target?.definition.placement ? 'relocated' : 'original' }} location. The
+            observation keeps its shutter, display gain and lighting. Private comparisons, probes
+            and studies stay separate.
           </p>
         </details>
         <fieldset v-if="!state.target" :disabled="state.busy">
@@ -286,6 +335,14 @@ watch(
   </div>
 </template>
 <style scoped>
+article .row button {
+  flex: auto;
+  padding-inline: var(--space-2);
+}
+article:focus-visible {
+  border-color: var(--mint);
+}
+
 .body {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;

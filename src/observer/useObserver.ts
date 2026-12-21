@@ -1,4 +1,10 @@
-import { composeFlights, emptyAuthored, type AuthoredSky, type AppliedMeteor } from './authoredSky'
+import {
+  composeFlights,
+  prepareAuthored,
+  emptyAuthored,
+  type AuthoredSky,
+  type AppliedMeteor,
+} from './authoredSky'
 import { useMeteorActions } from './meteorActions'
 import type { FlightSolution } from '../simulation/solutions'
 import { defaultLandscape } from '../landscapes/registry'
@@ -100,7 +106,12 @@ import { sampleFlash } from '../simulation/illumination'
 import { sampleTrain } from '../simulation/trains'
 import { createSceneLighting, toggleLandscapeView } from './landscape'
 import type { LandscapeLight } from '../renderer/landscape'
-import { describeExperiment, useExperimentHistory, type SavedExperiment } from './experimentHistory'
+import {
+  describeExperiment,
+  rebindExperiment,
+  useExperimentHistory,
+  type SavedExperiment,
+} from './experimentHistory'
 import { useRecovery, gazeField, type RecoverySlot, type RecoverySession } from './useRecovery'
 import { exposurePresets } from '../simulation/appearance'
 import { fitTrain, restoreTrain } from './useTrain'
@@ -249,7 +260,9 @@ export function useObserver(
   )
   const restoreLabel = computed(() => {
     const saved = history.last.value
-    return saved && history.compatible(saved) ? describeExperiment(shower.value, saved.entry) : ''
+    return saved && history.compatible(saved)
+      ? describeExperiment(authored.value.find(saved.entry.id)?.shower ?? shower.value, saved.entry)
+      : ''
   })
   const canRestore = computed(() => !!restoreLabel.value)
   let recoverySession: RecoverySession | null = null
@@ -527,6 +540,7 @@ export function useObserver(
       galaxy.interrupt(graphicsLost)
       if (graphicsLost) {
         authoring.close()
+        cancelMap()
         graphicsInterrupted()
         deferred.interrupt()
         scenery.interrupt()
@@ -1393,8 +1407,15 @@ export function useObserver(
     }
     return {
       reason: '',
-      warning: assessment.probability < 0.1 ? 'Very faint under these conditions.' : '',
+      warning:
+        assessment.probability < 0.1
+          ? env.conditions.sunlight && env.sky.sun.altitudeDeg > 0
+            ? 'Difficult to detect in daylight.'
+            : 'Very faint under these conditions.'
+          : '',
       mag: assessment.receivedMag,
+      receivedMs: assessment.receivedMs,
+      direction: flightDirection(flight, observer, assessment.receivedMs, blocked),
     }
   }
 
@@ -1452,7 +1473,11 @@ export function useObserver(
       !!key && (key === id || next.excluded.includes(key) || old.excluded.includes(key))
     userNavigation()
     playing.value = false
-    if (affected(history.last.value?.entry.id)) history.last.value = null
+    const savedTrial = history.last.value
+    if (savedTrial && affected(savedTrial.entry.id)) {
+      history.last.value =
+        prior && event && savedTrial.entry.id === id ? rebindExperiment(savedTrial, event) : null
+    }
     if (affected(lastViewed.value?.flight.entry.id)) lastViewed.value = null
     if (parked) {
       if (affected(parked.selected?.id)) parked.selected = null
@@ -1528,6 +1553,8 @@ export function useObserver(
 
   const authoring = useMeteorActions({
     sky: authored,
+    savedId: () => history.last.value?.entry.id,
+    cursor: () => skyTime!.bookmark().utcMs,
     ui: inspection,
     capture: () => captureScenario(),
     hasDrafts: () =>
@@ -1968,6 +1995,7 @@ export function useObserver(
   // Replace all fields as one transaction. Layer and population watchers
   // must not clear a just-restored experiment or start an intermediate sky.
   function installObservation(saved: ObservationBookmark, prepared?: OpeningLayers) {
+    cancelMap()
     const unsupported = modelReason(saved.shower, saved.model)
     if (unsupported) throw new RangeError(unsupported)
     camera.cancel()
@@ -2082,9 +2110,21 @@ export function useObserver(
   const setupHasSavedWork = computed(
     () => !!history.last.value || !!priorObservation.value?.experiment || edited(),
   )
-  function replacementPrompt(next: string) {
+  // Configuring a sky carries its own authored events forward. A private
+  // trial attached to one of them can be rebound even across shower changes.
+  const retainedStudy = computed(() => {
+    const saved = history.last.value
+    return saved && authored.value.find(saved.entry.id) ? saved : null
+  })
+  const setupDiscardsWork = computed(
+    () =>
+      (!!history.last.value && !retainedStudy.value) ||
+      !!priorObservation.value?.experiment ||
+      edited(),
+  )
+  function replacementPrompt(next: string, keepAuthored = false) {
     const lost: string[] = []
-    if (history.last.value)
+    if (history.last.value && !(keepAuthored && retainedStudy.value))
       lost.push('your saved ' + describeExperiment(shower.value, history.last.value.entry))
     if (edited() && inspection.selected)
       lost.push('your current ' + describeExperiment(shower.value, inspection.selected))
@@ -2385,43 +2425,100 @@ export function useObserver(
     },
   })
 
+  const mapPreparation = shallowRef<{ error: string; progress?: string } | null>(null)
+  let mapRequest: AbortController | undefined
+  let retryMap: (() => void) | undefined
+  function cancelMap() {
+    mapRequest?.abort()
+    mapRequest = undefined
+    mapPreparation.value = null
+    retryMap = undefined
+  }
+  onBeforeUnmount(cancelMap)
+
   function openMap(settings: ObservationSetup, committed?: () => void) {
-    if (activation.value !== 'idle') return
+    if (activation.value !== 'idle' || mapRequest) return
     if (!prepareTerrain(() => openMap(settings, committed))) return
     const unsupported = modelReason(settings.shower, settings.model)
     if (unsupported) throw new RangeError(unsupported)
     if (!settings.shower.massThresholds.includes(settings.minimumMg))
       throw new RangeError('Invalid minimum mass for this shower')
-    ask(setupHasSavedWork.value, replacementPrompt(settings.shower.name), () => {
+    ask(setupDiscardsWork.value, replacementPrompt(settings.shower.name, true), () => {
       const custom =
         !!example.value ||
         !skyTime ||
         links.current.value.custom ||
         !sameSettings(observationSetup(), settings)
-      if (links.current.value.record) checkpoint?.depart()
-      const previous = bookmarkObservation()
-      const original = priorObservation.value ?? previous
-      scenery.switchTo(settings.landscapeId, () => {
-        if (!original.observation && startInDemo) demo = original
-        endVisit()
-        installObservation({
-          ...settings,
-          ...skyStart(settings.observation),
-          authored: previous.authored ?? emptyAuthored,
-          rate: 1,
-          playing: previous.playing,
-          view: previous.view,
-          allSky: false,
-          featured: null,
-          selected: null,
-          recent: null,
-          experiment: null,
+      const before = authored.value
+      const epoch = settings.observation.epochUtcMs
+      const install = (events: AuthoredSky) => {
+        const previous = bookmarkObservation()
+        const original = priorObservation.value ?? previous
+        const study = retainedStudy.value
+        const event = study && events.find(study.entry.id)
+        const experiment = study && event ? rebindExperiment(study, event) : null
+        scenery.switchTo(settings.landscapeId, () => {
+          if (links.current.value.record) checkpoint?.depart()
+          if (!original.observation && startInDemo) demo = original
+          endVisit()
+          installObservation({
+            ...settings,
+            ...skyStart(settings.observation),
+            authored: events,
+            rate: 1,
+            playing: previous.playing,
+            view: previous.view,
+            allSky: false,
+            featured: null,
+            selected: null,
+            recent: null,
+            experiment,
+          })
+          centerRadiant()
+          links.configure(underlyingSky(), custom)
+          committed?.()
+          checkpoint?.configured(custom)
         })
-        centerRadiant()
-        links.configure(underlyingSky(), custom)
-        committed?.()
-        checkpoint?.configured(custom)
-      })
+      }
+      // Stage the new UTCs and solutions before starting a landscape change,
+      // retiring a checkpoint or replacing the clock. Retry keeps this draft.
+      if (
+        epoch === skyTime?.observation.epochUtcMs ||
+        !before.definitions.some((d) => d.time.kind === 'relative')
+      )
+        return install(before)
+      const prepare = async () => {
+        const request = new AbortController()
+        mapRequest = request
+        mapPreparation.value = { error: '' }
+        let events: AuthoredSky
+        try {
+          events = await prepareAuthored(
+            before.definitions,
+            epoch,
+            request.signal,
+            before,
+            (completed, total) => {
+              if (request === mapRequest && total > 1)
+                mapPreparation.value = { error: '', progress: completed + ' of ' + total }
+            },
+          )
+          if (request.signal.aborted) return
+          if (authored.value !== before || activation.value !== 'idle' || !activeRenderer())
+            throw Error('The observation changed. Review the settings again.')
+        } catch (error) {
+          if (!request.signal.aborted) {
+            mapPreparation.value = {
+              error: error instanceof Error ? error.message : 'Could not reschedule the meteors.',
+            }
+          }
+          return
+        }
+        cancelMap()
+        install(events)
+      }
+      retryMap = () => void prepare()
+      retryMap()
     })
   }
 
@@ -2952,6 +3049,12 @@ export function useObserver(
     observationSetup,
     observationRevision,
     setupHasSavedWork,
+    setupDiscardsWork,
+    mapPreparation,
+    cancelMap,
+    retryMap: () => {
+      if (mapPreparation.value?.error) retryMap?.()
+    },
     snapshot,
     conditions,
     optics,

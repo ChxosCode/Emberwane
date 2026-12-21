@@ -65,3 +65,65 @@ test('a local authored Perseid survives process restarts independently of the la
   await expect(mass(next)).toHaveValue('710')
   expect((await rows(next)).skies).toEqual([saved])
 })
+
+test('a rescheduled and relocated meteor and its independent private trial survive a cold restart', async ({
+  profile,
+}) => {
+  test.setTimeout(130_000)
+  const name = 'Northwest pass'
+  const sky = await profile.launch()
+  await start(sky)
+  await click(sky, 'Explore', 'Inspect a Geminid', 'Edit experiment')
+  await trial(sky, 316)
+  await click(sky, 'Apply to sky')
+  await sky.getByRole('dialog').getByRole('button', { name: 'Apply to sky' }).click()
+  await expect(button(sky, 'Watch in sky')).toBeEnabled()
+  await trial(sky, 710)
+  await click(sky, 'View example sky', 'Explore', 'Authored meteors', 'Edit timing and location')
+  await sky.getByLabel('Schedule atmospheric entry').selectOption('relative')
+  await sky.getByLabel('Seconds from scenario start').fill('9.321')
+  await click(sky, 'Location')
+  await sky.getByLabel('Entry location').selectOption('coordinates')
+  await sky.getByLabel('Latitude (°)', { exact: true }).fill('42.2')
+  await sky.getByLabel('Longitude (°)', { exact: true }).fill('-88.1')
+  await click(sky, 'Apply changes')
+  const card = sky.getByRole('article')
+  await expect(card).toContainText('08:01:35.321 UTC')
+  await expect(card).toContainText('Relocated')
+  await click(sky, 'Close meteor dialog', 'Explore', 'Save current sky')
+  await nameSky(sky, name)
+  const saved = await rows(sky)
+  const event = saved.skies[0]!.scenario.meteors![0]!
+  expect(event).toMatchObject({
+    version: 2,
+    time: { kind: 'relative', offsetMs: 9321 },
+    placement: { latitudeDeg: 42.2, longitudeDeg: -88.1 },
+    experiment: { massMg: 316 },
+  })
+  const previous = saved.named[0]!.snapshot.previous!.flight
+  expect(previous.entry.id).toBe(event.id)
+  expect(previous.entry.utcMs).toBe(Date.UTC(2026, 11, 14, 8, 1, 35, 321))
+  expect(previous.trial?.massMg).toBe(710)
+  const opened = await profile.launch()
+  await start(opened)
+  await openSky(opened, name)
+  await click(opened, 'Explore', 'Authored meteors', 'Inspect', 'Edit experiment')
+  await expect(mass(opened)).toHaveValue('316')
+  const work = await profile.launch()
+  await start(work)
+  await resume(work, 'Observation', name)
+  const panel = button(work, 'Geminids activity')
+  if ((await panel.getAttribute('aria-expanded')) === 'false') await panel.click()
+  await click(work, 'Restore last experiment')
+  await expect(mass(work)).toHaveValue('710')
+  await expect(work.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    new Date(previous.utcMs).toISOString().slice(11, 23) + ' UTC',
+  )
+  await click(work, 'Update meteor')
+  await work.getByRole('dialog').getByRole('button', { name: 'Update meteor' }).click()
+  await expect
+    .poll(async () => (await rows(work)).named[0]?.snapshot.scenario.meteors?.[0])
+    .toMatchObject({ ...event, experiment: { ...event.experiment, massMg: 710 } })
+  expect((await rows(work)).skies).toEqual(saved.skies)
+})

@@ -20,6 +20,7 @@ import {
   type MeteorValues,
   type ResolvedMeteor,
 } from './types'
+import { relocateEntry } from './placement'
 import { readMeteor, readMeteorValues } from './validation'
 
 export * from './types'
@@ -126,16 +127,29 @@ function bind(
   if (!original)
     return problem(issues, path + '.source', 'Could not reproduce the original crossing.')
 
-  // In version 1 the original determines both the Earth-fixed entry ray and
-  // the physical random stream. Neither can be overridden by an input ID.
+  // The source supplies the physical draw even on a relocated ray.
+  let ray = original
+  if (values.placement) {
+    try {
+      ray = relocateEntry(original, values.placement)
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      return problem(issues, path + '.placement', error.message)
+    }
+  }
   const draws = Object.freeze({
     physical: original.id,
     observer: role === 'replacement' ? original.id : id,
   })
-  const incident = freezeEntry({ ...original, id, utcMs, draws })
+  const incident = freezeEntry({ ...ray, id, utcMs, draws })
   const entry = freezeEntry(experimentEntry(incident, values.experiment))
   const definition =
-    saved ?? Object.freeze({ ...values, version: meteorVersion, compatibility: expected })
+    saved ??
+    Object.freeze({
+      ...values,
+      version: values.placement ? meteorVersion : 1,
+      compatibility: expected,
+    })
   return Object.freeze({ definition, shower, original: freezeEntry(original), incident, entry })
 }
 

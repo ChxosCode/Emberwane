@@ -1,5 +1,7 @@
 import { computed, onBeforeUnmount, shallowReactive, type InjectionKey, type ShallowRef } from 'vue'
-import type { AuthoredId, AuthoredMeteor } from '../scenarios/meteors'
+import type { Horizontal } from '../astronomy/frames'
+import type { ScenarioSky } from '../scenarios'
+import { duplicateMeteor, type AuthoredId, type AuthoredMeteor } from '../scenarios/meteors'
 import type { FlightSolution } from '../simulation/solutions'
 import { captureMeteor, newMeteorId } from './authoredMeteor'
 import { prepareAuthored, type AppliedMeteor, type AuthoredSky } from './authoredSky'
@@ -11,8 +13,20 @@ export interface Visibility {
   reason: string
   warning: string
   mag: number | null
+  receivedMs?: number
+  direction?: Horizontal | null
+}
+export interface PlacementEdit {
+  readonly previous: AuthoredSky
+  readonly sky: ScenarioSky
+  readonly event: AppliedMeteor
+  readonly base: AuthoredMeteor
+  readonly currentUtcMs: number
+  readonly duplicate: boolean
 }
 type Commands = {
+  savedId: () => string | undefined
+  cursor: () => number
   sky: ShallowRef<AuthoredSky>
   ui: FlightInspection
   capture: () => ObservationCapture
@@ -26,12 +40,14 @@ type Commands = {
   sourcePresent: (event: AppliedMeteor) => boolean
 }
 type Change = { definitions: readonly AuthoredMeteor[]; id: AuthoredId }
-type Page = 'list' | 'review' | 'remove' | 'undo' | 'applied'
+type Page = 'edit' | 'list' | 'review' | 'remove' | 'undo' | 'applied'
 export type MeteorActions = ReturnType<typeof useMeteorActions>
 export const meteorActionsKey: InjectionKey<MeteorActions> = Symbol('authored meteor actions')
 
 export function useMeteorActions({
   sky,
+  cursor,
+  savedId,
   ui,
   capture,
   hasDrafts,
@@ -47,6 +63,8 @@ export function useMeteorActions({
   const state = shallowReactive({
     page: null as Page | null,
     target: null as AppliedMeteor | null,
+    edit: null as PlacementEdit | null,
+    focus: null as AuthoredId | null,
     id: null as AuthoredId | null,
     role: 'replacement' as AuthoredMeteor['role'],
     delay: 5 as 0 | 5 | 10,
@@ -67,6 +85,8 @@ export function useMeteorActions({
     state.busy = false
     state.error = ''
     state.target = null
+    state.edit = null
+    state.focus = null
     state.id = null
     if (state.page) hold(false)
     state.page = null
@@ -111,6 +131,59 @@ export function useMeteorActions({
       return { value: null, issue: (e as Error).message, unchanged: false }
     }
   })
+  function edit(event: AppliedMeteor, duplicate = false) {
+    const current = capture()
+    if (!current.ok) {
+      state.error = current.message
+      return
+    }
+    if (sky.value.find(event.entry.id) !== event) return
+    const setup = current.scenario.sky
+    let base = event.definition
+    if (duplicate) {
+      const copy = duplicateMeteor(base, newMeteorId(), setup.epochUtcMs)
+      if (!copy.ok) {
+        state.error = copy.issues[0]!.message
+        return
+      }
+      base = copy.value.definition
+    }
+    state.edit = {
+      previous: sky.value,
+      sky: setup,
+      event,
+      base,
+      currentUtcMs: Math.round(cursor()),
+      duplicate,
+    }
+    state.notice = ''
+    show('edit')
+  }
+  function backToList(id = state.edit?.event.definition.id) {
+    state.focus = id ?? null
+    state.edit = null
+    show('list')
+  }
+  function applyPlacement(edit: PlacementEdit, proposed: AuthoredMeteor, prepared: AuthoredSky) {
+    const live = capture()
+    const id = edit.base.id
+    if (
+      state.edit !== edit ||
+      sky.value !== edit.previous ||
+      !live.ok ||
+      !sameSettings(live.scenario.sky, edit.sky) ||
+      !sameSettings(prepared.find(id)?.definition, proposed) ||
+      prepared.events.length !== edit.previous.events.length + Number(edit.duplicate) ||
+      edit.previous.events.some((e) => e.entry.id !== id && prepared.find(e.entry.id) !== e) ||
+      (edit.duplicate && sky.value.find(id))
+    ) {
+      throw Error('The sky changed. Reopen the editor to review this meteor.')
+    }
+    commit(prepared, id, false)
+    state.undo = { definitions: edit.previous.definitions, id }
+    state.notice = edit.duplicate ? 'Independent meteor added' : 'Meteor updated in sky'
+    backToList(id)
+  }
   function remove(event: AppliedMeteor) {
     state.target = event
     state.id = event.definition.id
@@ -124,7 +197,7 @@ export function useMeteorActions({
   async function confirm() {
     const page = state.page
     const id = state.id
-    if (!id || page === 'list' || page === 'applied' || !page || pending) return
+    if (!id || page === 'list' || page === 'edit' || page === 'applied' || !page || pending) return
     const operation = new AbortController()
     pending = operation
     state.busy = true
@@ -193,6 +266,15 @@ export function useMeteorActions({
     flights,
     sourcePresent,
     review,
+    discardsPrivateStudy: () =>
+      !!state.id &&
+      savedId() === state.id &&
+      (state.page === 'remove' ||
+        (state.page === 'undo' && !state.undo?.definitions.some((d) => d.id === state.id))),
+    edit,
+    backToList,
+    applyPlacement,
+    cancel: () => (state.edit ? backToList() : close()),
     remove,
     undo,
     confirm,

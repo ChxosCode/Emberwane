@@ -200,6 +200,7 @@ test('a phone can add, watch and remove an independent meteor using the compact 
   await expect(flight(p)).toHaveCount(0)
   await click(p, 'Pause', 'Explore', 'Authored meteors')
   await expect(modal(p)).toContainText('Addition')
+  await modal(p).getByRole('button', { name: 'More', exact: true }).click()
   await click(p, 'Remove')
   await confirm(p, 'Remove meteor')
   await expect.poll(async () => (await rows(p)).unnamed[0]?.snapshot.scenario.formatVersion).toBe(1)
@@ -310,4 +311,155 @@ test('an authored Geminid plays through an Empirical sky and Last meteor reopens
   await openTool(p, 'Edit experiment')
   await expect(mass(p)).toHaveValue('250000')
   await expect(button(p, 'Watch in sky')).toBeEnabled()
+})
+
+async function list(p: Page) {
+  await setup(p)
+  await click(p, 'Apply to sky')
+  await confirm(p, 'Apply to sky')
+  await click(p, 'View example sky', 'Explore', 'Authored meteors')
+  await expect(modal(p).getByRole('article')).toHaveCount(1)
+}
+const action = (p: Page, name: string) => modal(p).getByRole('button', { name, exact: true })
+const offset = (p: Page) => modal(p).getByLabel('Seconds from scenario start')
+const rule = (p: Page) => modal(p).getByLabel('Schedule atmospheric entry')
+const location = (p: Page) => modal(p).getByLabel('Entry location')
+const preview = (p: Page) => modal(p).getByRole('region', { name: 'Observation preview' })
+test('signed offsets survive rule switches and observer changes without moving a fixed copy', async ({
+  page: p,
+}) => {
+  test.slow()
+  await list(p)
+  await action(p, 'Edit timing and location').click()
+  await expect(modal(p).getByRole('heading').first()).toBeFocused()
+  await expect(preview(p)).toContainText('08:01:26.533')
+  await rule(p).selectOption('relative')
+  await expect(offset(p)).toHaveValue('0.533')
+  await offset(p).fill('-2.1234')
+  await expect(offset(p)).toHaveAttribute('aria-invalid', 'true')
+  await expect(action(p, 'Apply changes')).toBeDisabled()
+  await expect(preview(p)).not.toContainText('Peak emission')
+  await offset(p).fill('-2.123')
+  await rule(p).selectOption('absolute')
+  await expect(modal(p).getByLabel('Time (UTC)', { exact: true })).toHaveValue('08:01:23.877')
+  await rule(p).selectOption('relative')
+  await expect(preview(p)).toContainText('Before scenario start')
+  await action(p, 'Apply changes').click()
+  await expect(modal(p).getByRole('article')).toBeFocused()
+  await action(p, 'More').click()
+  await action(p, 'Duplicate').click()
+  await expect(offset(p)).toHaveValue('2.877')
+  await rule(p).selectOption('absolute')
+  await action(p, 'Add duplicate').click()
+  await expect(modal(p).getByRole('article')).toHaveCount(2)
+  await click(p, 'Close meteor dialog', 'Observation settings')
+  const settings = p.getByRole('dialog', { name: 'Observation settings' })
+  await settings.getByLabel('Start time (UTC)').fill('08:02:26')
+  await settings.getByLabel('Latitude (°)').fill('64')
+  await settings.getByLabel('Longitude (°)').fill('-22')
+  await click(p, 'Start custom observation', 'Discard and continue')
+  await expect(settings).toHaveCount(0)
+  await click(p, 'Explore', 'Authored meteors')
+  const entries = modal(p).getByRole('article')
+  await expect(entries.nth(0)).toContainText('08:01:28.877 UTC')
+  await expect(entries.nth(1)).toContainText('08:02:23.877 UTC')
+  await expect(entries.nth(1)).toContainText('Below the horizon')
+  await expect(action(p, 'Watch').first()).toBeDisabled()
+  await entries.nth(1).getByRole('button', { name: 'Edit timing and location' }).click()
+  await action(p, 'Location').click()
+  await location(p).selectOption('above')
+  await expect(preview(p)).toContainText('64.0000°, -22.0000°')
+  await expect(preview(p)).toContainText('Brightest received')
+  await action(p, 'Apply changes').click()
+  await expect(entries.nth(1)).toContainText('Relocated')
+  await entries.nth(1).getByRole('button', { name: 'Watch' }).click()
+  await expect(button(p, 'Pause')).toBeVisible()
+  await expect(p.getByLabel('Playback speed', { exact: true })).toHaveValue('1')
+})
+
+test('duplicate placement works on a phone and survives invalid coordinates and rotation', async ({
+  page: p,
+}) => {
+  test.slow()
+  await p.setViewportSize({ width: 390, height: 844 })
+  await list(p)
+  await action(p, 'More').click()
+  await action(p, 'Duplicate').click()
+  await action(p, '-5 s').click()
+  await expect(preview(p)).toContainText('meteors overlap')
+  await action(p, 'Preview').click()
+  await expect(preview(p)).toBeFocused()
+  await expect(preview(p)).toBeInViewport()
+  await action(p, 'Location').click()
+  await location(p).selectOption('coordinates')
+  const latitude = modal(p).getByLabel('Latitude (°)')
+  await latitude.fill('91')
+  await expect(latitude).toHaveAttribute('aria-invalid', 'true')
+  await p.setViewportSize({ width: 568, height: 320 })
+  await expect(latitude).toHaveValue('91')
+  await expect(action(p, 'Add duplicate')).toBeDisabled()
+  await expect(action(p, 'Cancel')).toBeInViewport()
+  await location(p).selectOption('direction')
+  await modal(p).getByLabel('Bearing (°)').fill('270')
+  await modal(p).getByLabel('Ground distance (km)').fill('50')
+  await expect(preview(p)).toContainText('Brightest received')
+  await expect(preview(p)).not.toContainText('meteors overlap')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await action(p, 'Add duplicate').click()
+  await expect(modal(p).getByRole('article')).toHaveCount(2)
+  const added = modal(p).getByRole('article').filter({ hasText: 'Addition' })
+  await expect(added).toContainText('Relocated')
+  await expect(added).toBeFocused()
+  await action(p, 'Undo meteor change').click()
+  await confirm(p, 'Undo change')
+  await click(p, 'Explore', 'Authored meteors')
+  await expect(modal(p).getByRole('article')).toHaveCount(1)
+  await expect(modal(p)).toContainText('Original location')
+})
+
+test('a failed or superseded preview cannot change playback or the working sky', async ({
+  page: p,
+}) => {
+  test.slow()
+  await list(p)
+  await p.evaluate(() => {
+    let count = 0
+    Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {
+      apply(send, worker: Worker, args) {
+        if (args[0]?.entry?.draws) {
+          count++
+          if (count === 1) {
+            queueMicrotask(() =>
+              worker.dispatchEvent(new MessageEvent('message', { data: { error: 'Interrupted' } })),
+            )
+            return
+          }
+          if (count === 3) {
+            document.body.dataset.stalled = 'true'
+            return
+          }
+        }
+        return Reflect.apply(send, worker, args)
+      },
+    })
+  })
+  await action(p, 'Edit timing and location').click()
+  await action(p, '+5 s').click()
+  await expect(preview(p)).toContainText('Your sky is unchanged')
+  await action(p, 'Retry').click()
+  await expect(preview(p)).toContainText('08:01:31.533')
+  await action(p, '+1 s').click()
+  await p.waitForFunction(() => document.body.dataset.stalled === 'true')
+  await expect(action(p, 'Apply changes')).toBeDisabled()
+  await action(p, '+1 s').click()
+  await expect(preview(p)).toContainText('08:01:33.533')
+  await p.keyboard.press('Escape')
+  await expect(modal(p).getByRole('article')).toContainText('08:01:26.533 UTC')
+  await expect(modal(p).getByRole('article')).toBeFocused()
+  await click(p, 'Close meteor dialog', 'Play', 'Explore', 'Authored meteors')
+  await action(p, 'Edit timing and location').click()
+  await action(p, 'Use current time').click()
+  await action(p, 'Cancel').click()
+  await click(p, 'Close meteor dialog')
+  await expect(button(p, 'Pause')).toBeVisible()
 })

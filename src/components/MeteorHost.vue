@@ -34,7 +34,7 @@ watch(
     ref="dialog"
     class="meteor-dialog ui-controls"
     aria-labelledby="meteor-title"
-    @cancel.prevent="actions.close"
+    @cancel.prevent="actions.cancel"
     @click.self="actions.close"
   >
     <component :is="review" v-if="review && actions.state.page" :inspection="inspection" />

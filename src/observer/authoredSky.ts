@@ -86,6 +86,7 @@ export async function prepareAuthored(
   epoch: number,
   signal: AbortSignal,
   previous = emptyAuthored,
+  progress?: (completed: number, total: number) => void,
 ): Promise<AuthoredSky> {
   signal.throwIfAborted()
   if (!definitions?.length) return emptyAuthored
@@ -116,6 +117,7 @@ export async function prepareAuthored(
       )
     events.push(event)
     byId.set(event.entry.id, event)
+    progress?.(events.length, set.value.events.length)
   }
   return Object.freeze({
     events: Object.freeze(events),

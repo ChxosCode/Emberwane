@@ -206,7 +206,8 @@ const {
   restoreWorkspace,
   activateScenario,
   cancelActivation,
-  setupHasSavedWork,
+  setupDiscardsWork,
+  mapPreparation,
   snapshot,
   conditions,
   optics,
@@ -1573,7 +1574,11 @@ onBeforeUnmount(() => {
       :has-observation="!!snapshot"
       :current-utc-ms="snapshot?.utcMs"
       :example="!!example"
-      :has-saved-work="setupHasSavedWork"
+      :has-saved-work="setupDiscardsWork"
+      :preparation="mapPreparation"
+      :meteor-count="observer.authored.value.events.length"
+      @cancel-preparation="observer.cancelMap"
+      @retry-preparation="observer.retryMap"
       :origin="visitOrigin"
       :playing="playing"
       :featured="!!featured"

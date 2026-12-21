@@ -165,3 +165,154 @@ it('reuses prepared events and enforces bounds and complete cancellation before 
   expect(composeFlights(one, [], one.events[0]!.solution.peakMs, true)).toEqual([])
   expect(composeFlights(emptyAuthored, [], epoch)).toEqual([])
 })
+
+async function workingTrial() {
+  const app = await selected()
+  const { authoring: actions, inspection: ui } = app
+  actions.review()
+  const apply = actions.confirm()
+  jobs.shift()!.reply()
+  await apply
+  await settle()
+  ui.experiment({ ...ui.trial!, massMg: 710 }, ui.trialBreakup!)
+  await settle()
+  app.seekFlight(ui.active!.peakMs)
+  const utcMs = ui.utcMs
+  app.beginTrain()
+  ui.editTrain({ diffusivity: 90 })
+  app.leaveTrain()
+  app.beginRecovery()
+  app.switchObserver('B')
+  app.recovery.edit({ strength: 2 })
+  app.leaveRecovery()
+  app.exitFlight('return')
+  await settle()
+  expect(app.canRestore.value).toBe(true)
+  return { app, actions, ui, utcMs }
+}
+
+it('rebinds private work to a moved ray through undo, duplication, a restart and reapplication', async () => {
+  const { app, actions, ui, utcMs } = await workingTrial()
+  const applied = app.authored.value.events[0]!
+  const epoch = capture(app).sky.epochUtcMs
+  const placement = { latitudeDeg: 41.8, longitudeDeg: -87.6 }
+  const time = { kind: 'relative', offsetMs: applied.entry.utcMs - epoch + 3700 } as const
+  async function edit(duplicate = false) {
+    actions.list()
+    actions.edit(app.authored.value.find(applied.entry.id)!, duplicate)
+    const edit = actions.state.edit!
+    const definitions = edit.previous.definitions.filter((d) => d.id !== edit.base.id)
+    const proposal = { ...edit.base, time, placement, version: 2 as const }
+    const prepared = prepareAuthored(
+      [...definitions, proposal],
+      epoch,
+      new AbortController().signal,
+      edit.previous,
+    )
+    jobs.shift()!.reply()
+    actions.applyPlacement(edit, proposal, await prepared)
+    actions.close()
+    await settle()
+  }
+  await edit()
+  const check = async (delta: number) => {
+    const snapshot = await app.captureWorkspace()
+    if (!snapshot.ok) throw Error(snapshot.message)
+    expect(snapshot.snapshot.previous!.train?.settings.diffusivity).toBe(90)
+    expect(snapshot.snapshot.previous!.recovery).toMatchObject({ slot: 'B', b: { strength: 2 } })
+    expect(snapshot.snapshot.previous!.flight).toMatchObject({
+      entry: { id: applied.entry.id, utcMs: applied.entry.utcMs + delta },
+      utcMs: utcMs + delta,
+      trial: { massMg: 710 },
+    })
+  }
+  await check(3700)
+  actions.undo()
+  const undo = actions.confirm()
+  jobs.shift()!.reply()
+  await undo
+  await settle()
+  expect(app.authored.value.events[0]!.entry).toEqual(applied.entry)
+  await check(0)
+  await edit()
+  await edit(true)
+  expect(app.authored.value.events).toHaveLength(2)
+  await check(3700)
+  app.restoreExperiment()
+  await settle()
+  expect(ui.selected).toMatchObject(placement)
+  expect(ui.utcMs).toBe(utcMs + 3700)
+  expect(ui.trial!.massMg).toBe(710)
+  expect(ui.trainSettings.diffusivity).toBe(90)
+  app.beginRecovery()
+  expect(app.recovery.settings.strength).toBe(2)
+  app.leaveRecovery()
+  actions.review()
+  expect(actions.preview.value?.value?.definition).toMatchObject({
+    time,
+    placement,
+    version: 2,
+    experiment: { massMg: 710 },
+  })
+})
+
+it('cancels and retries an epoch change atomically, recomputing only relative flights', async () => {
+  const { app, actions, ui, utcMs } = await workingTrial()
+  const first = app.authored.value.events[0]!
+  const epoch = capture(app).sky.epochUtcMs
+  actions.list()
+  actions.edit(first, true)
+  const edit = actions.state.edit!
+  const pending = prepareAuthored(
+    [first.definition, edit.base],
+    epoch,
+    new AbortController().signal,
+    edit.previous,
+  )
+  jobs.shift()!.reply()
+  const pair = await pending
+  actions.applyPlacement(edit, edit.base, pair)
+  actions.edit(first)
+  const move = actions.state.edit!
+  const proposal = { ...first.definition, time: { kind: 'relative' as const, offsetMs: 0 } }
+  const planned = prepareAuthored([proposal, edit.base], epoch, new AbortController().signal, pair)
+  jobs.shift()!.reply()
+  const ready = await planned
+  expect(() => actions.applyPlacement(move, first.definition, ready)).toThrow('changed')
+  actions.applyPlacement(move, proposal, ready)
+  actions.close()
+  await settle()
+  const before = app.authored.value
+  const fixed = before.find(edit.base.id)
+  const setup = app.observationSetup()
+  const next = { ...setup, observation: { ...setup.observation, epochUtcMs: epoch + 60000 } }
+  const done = vi.fn()
+  app.openMap(next, done)
+  expect(app.mapPreparation.value).toEqual({ error: '', progress: '1 of 2' })
+  const cancelled = jobs.shift()!
+  app.cancelMap()
+  cancelled.reply()
+  await settle()
+  expect(app.authored.value).toBe(before)
+  expect(app.observationSetup()).toEqual(setup)
+  app.openMap(next, done)
+  jobs.shift()!.reply(true)
+  await settle()
+  expect(app.mapPreparation.value?.error).toContain('calculated')
+  expect(app.authored.value).toBe(before)
+  expect(done).not.toHaveBeenCalled()
+  app.retryMap()
+  expect(jobs).toHaveLength(1)
+  expect(jobs[0]!.job.entry.utcMs).toBe(epoch + 60000)
+  jobs.shift()!.reply()
+  await settle()
+  expect(done).toHaveBeenCalledTimes(1)
+  expect(app.mapPreparation.value).toBeNull()
+  expect(app.authored.value.find(edit.base.id)).toBe(fixed)
+  expect(app.authored.value.events[1]!.entry.utcMs).toBe(epoch + 60000)
+  expect(app.canRestore.value).toBe(true)
+  app.restoreExperiment()
+  await settle()
+  expect(ui.trial!.massMg).toBe(710)
+  expect(ui.utcMs).toBe(epoch + 60000 + (utcMs - first.entry.utcMs))
+})

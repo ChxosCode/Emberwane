@@ -243,7 +243,7 @@ it('requires the event dependencies even when the surrounding sky would not use 
     )
   }
   rejects(
-    resolveMeteor({ ...definition, version: 2 }, epoch),
+    resolveMeteor({ ...definition, version: 3 }, epoch),
     'meteor.version',
     'unsupported-format',
   )

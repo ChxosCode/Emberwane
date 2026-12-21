@@ -126,7 +126,21 @@ function toggle(option: 'shell' | 'camo') {
     </div>
 
     <template v-if="inspection.panel === 'entry' && source">
-      <p v-if="active?.experiment">Original entry before experiment changes</p>
+      <template v-if="inspection.applied">
+        <p>
+          Authored {{ inspection.shower.singular }} ·
+          {{ inspection.applied.definition.placement ? 'Relocated' : 'Original location' }} ·
+          {{
+            inspection.applied.definition.time.kind === 'relative' ? 'Relative time' : 'Fixed UTC'
+          }}
+        </p>
+        <p>
+          Entry before trial changes. Speeds in space and radiant offset describe the generated
+          source. The authored path may differ from the shower radiant.
+        </p>
+        <p>{{ new Date(source.utcMs).toISOString().slice(0, 10) }}</p>
+      </template>
+      <p v-else-if="active?.experiment">Original entry before experiment changes</p>
       <div class="stamp ui-number">{{ stamp(source.utcMs) }} UTC</div>
       <details class="identity">
         <summary>Event identifier</summary>
@@ -146,15 +160,17 @@ function toggle(option: 'shell' | 'camo') {
         <dd>{{ (source.elevationM / 1000).toFixed(2) }} km</dd>
         <dt>Mass</dt>
         <dd>{{ standalone(source.massMg, 'mg', 3) }}</dd>
-        <dt>Geocentric speed</dt>
+        <dt>{{ inspection.applied ? 'Source geocentric speed' : 'Geocentric speed' }}</dt>
         <dd>{{ source.geocentricKmS.toFixed(2) }} km/s</dd>
-        <dt>Earth-centered speed at entry</dt>
+        <dt>
+          {{ inspection.applied ? 'Source Earth-centered speed' : 'Earth-centered speed at entry' }}
+        </dt>
         <dd>{{ source.entryKmS.toFixed(2) }} km/s</dd>
         <dt>Air-relative speed</dt>
         <dd>{{ source.relativeKmS.toFixed(2) }} km/s</dd>
         <dt>Entry angle</dt>
         <dd>{{ source.entryAngleDeg.toFixed(2) }}°</dd>
-        <dt>Radiant offset</dt>
+        <dt>{{ inspection.applied ? 'Source radiant offset' : 'Radiant offset' }}</dt>
         <dd>{{ source.offsetDeg.toFixed(3) }}°</dd>
       </dl>
       <p>

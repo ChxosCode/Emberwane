@@ -1,6 +1,7 @@
 import { materialProfiles } from '../../simulation/materials'
 import {
   choice,
+  range,
   identifier,
   keys,
   nullable,
@@ -27,6 +28,7 @@ import {
   type MeteorCompatibility,
   type MeteorSource,
   type MeteorValues,
+  type EntryLocation,
   type MeteorSpectrum,
 } from './types'
 
@@ -73,23 +75,40 @@ const inputs = {
   appearance: nullable(record(opticalFields)),
 }
 
-export const readMeteorValues = record<MeteorValues>(inputs)
-
-export const readMeteor = record<AuthoredMeteor>({
-  version: (value, path, issues) =>
-    value === meteorVersion
-      ? meteorVersion
-      : problem(issues, path, 'Unsupported authored meteor version.', 'unsupported-format'),
-  ...inputs,
-  compatibility: record<MeteorCompatibility>({
-    generator: identifier,
-    calibrationVersion: revision,
-    sharedScience: revision,
-    thermal: revision,
-    material: identifier,
-    breakup: nullable(identifier),
-    composition: nullable(revision),
-    emission: nullable(revision),
-    appearance: nullable(revision),
-  }),
+const placement = record<EntryLocation>({
+  latitudeDeg: range(-90, 90),
+  longitudeDeg: range(-180, 180),
 })
+const originalValues = record(inputs)
+const movedValues = record({ ...inputs, placement })
+export const readMeteorValues: Reader<MeteorValues> = (value, path, issues) =>
+  value && typeof value === 'object' && Object.hasOwn(value, 'placement')
+    ? movedValues(value, path, issues)
+    : originalValues(value, path, issues)
+
+const compatibility = record<MeteorCompatibility>({
+  generator: identifier,
+  calibrationVersion: revision,
+  sharedScience: revision,
+  thermal: revision,
+  material: identifier,
+  breakup: nullable(identifier),
+  composition: nullable(revision),
+  emission: nullable(revision),
+  appearance: nullable(revision),
+})
+const original = record({
+  ...inputs,
+  compatibility,
+  version: (value, path, issues) =>
+    value === 1
+      ? (1 as const)
+      : problem(issues, path, 'Unsupported authored meteor version.', 'unsupported-format'),
+})
+const moved = record({ ...inputs, compatibility, version: choice(meteorVersion), placement })
+export const readMeteor: Reader<AuthoredMeteor> = (value, path, issues) =>
+  value &&
+  typeof value === 'object' &&
+  Object.getOwnPropertyDescriptor(value, 'version')?.value === meteorVersion
+    ? moved(value, path, issues)
+    : original(value, path, issues)

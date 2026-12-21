@@ -67,7 +67,9 @@ Detection covers the whole event. **Watching best path** assumes you look at the
 
 Open **Explore → Authored meteors** to watch or inspect a creation, even after its minute passes. A dark or hidden meteor remains available for inspection. The generated timeline and reports exclude replaced sources and omit authored events. Use 1× or slower for authored playback.
 
-**Update meteor** changes the applied version. **View applied version** checks it without losing a new preview. **Restore original meteor** removes a replacement. If the original’s shower, seed or mass filter changed, that crossing may be absent. **Remove meteor** deletes an independent addition. Undo is available for one meteor change in this visit and expires on reload or replacement of the observation.
+To adjust an applied event, return to the observation and choose **Explore → Authored meteors → Edit**. Timing controls atmospheric entry. The preview shows when the meteor lights up. Location moves the entry while preserving its heading and descent. The new path can differ from the generated shower radiant. **More → Duplicate** copies the applied version with its own schedule. Your private trial stays with the original event.
+
+**Update meteor** changes the applied version and keeps its schedule and location. **View applied version** checks it without losing a new preview. **Restore original meteor** removes a replacement. If the original’s shower, seed or mass filter changed, that crossing may be absent. **Remove meteor** deletes an independent addition. Undo is available for one meteor change in this visit and expires on reload or replacement of the observation.
 
 ## Protect your work
 

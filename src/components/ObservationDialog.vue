@@ -32,10 +32,14 @@ import ConditionsPanel from './ConditionsPanel.vue'
 import SkyDisplay from './SkyDisplay.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
 
-const props = defineProps<SetupContext>()
+const props = defineProps<
+  SetupContext & { preparation: { error: string; progress?: string } | null; meteorCount: number }
+>()
 const emit = defineEmits<{
   apply: [setup: ObservationSetup]
   dismiss: []
+  cancelPreparation: []
+  retryPreparation: []
 }>()
 const dialog = useTemplateRef('dialog')
 const fields = useTemplateRef('fields')
@@ -49,7 +53,9 @@ const simulationInvalid = shallowRef(false)
 const selector = useTemplateRef('selector')
 const landscape = useLandscape()
 const activating = computed(
-  () => landscape.intent === 'setup' && !!(landscape.pending || landscape.failure),
+  () =>
+    !!props.preparation ||
+    (landscape.intent === 'setup' && !!(landscape.pending || landscape.failure)),
 )
 const draft = shallowRef<SetupDraft>()
 const takeSetup = useStagedSetup()
@@ -128,12 +134,14 @@ function show(setup: ObservationSetup) {
 }
 function cancelLandscape() {
   if (!activating.value) return
-  landscape.cancel()
+  if (props.preparation) emit('cancelPreparation')
+  else landscape.cancel()
   void nextTick(() => footer.value?.focus())
 }
 function dismiss() {
   if (!draft.value) return
-  if (activating.value) landscape.cancel()
+  if (props.preparation) emit('cancelPreparation')
+  else if (activating.value) landscape.cancel()
   dialog.value?.close()
   draft.value = undefined
   emit('dismiss')
@@ -314,6 +322,9 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
           </div>
         </div>
         <h3 class="section-heading">Meteor activity</h3>
+        <p v-if="meteorCount" class="season">
+          Authored meteors keep their locations and fixed UTCs. Relative times follow the new start.
+        </p>
         <label class="entries">
           <input
             ref="flightToggle"
@@ -416,8 +427,25 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
         </div>
       </div>
       <div v-if="draft" class="submit-area">
+        <div class="reschedule" v-if="preparation">
+          <span v-if="preparation.error" role="alert"
+            >{{ preparation.error }} Your sky is unchanged.</span
+          >
+          <span v-else role="status"
+            >Rescheduling meteors… <span aria-hidden="true">{{ preparation.progress }}</span></span
+          >
+          <button type="button" class="ui-button" @click="cancelLandscape">Cancel</button>
+          <button
+            type="button"
+            class="ui-primary"
+            v-if="preparation.error"
+            @click="emit('retryPreparation')"
+          >
+            Retry
+          </button>
+        </div>
         <LandscapeStatus
-          v-if="activating && landscape.phase !== 'pending'"
+          v-else-if="activating && landscape.phase !== 'pending'"
           @cancel="cancelLandscape"
           @retry="landscape.retry"
         />
@@ -442,6 +470,21 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
 </template>
 
 <style scoped>
+.reschedule {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--inset);
+}
+.reschedule span {
+  flex: 1 1 13rem;
+}
+.reschedule button {
+  min-height: var(--target);
+  padding-inline: var(--space-3);
+}
+
 dialog {
   --dialog-width: 496px;
   width: min(var(--dialog-width), 94vw);
