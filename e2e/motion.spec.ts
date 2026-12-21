@@ -217,6 +217,11 @@ test('holding a toggle acts once while continuous steps and zoom repeat', async 
   await p.clock.resume()
   const graph = p.getByLabel('Flight time', { exact: true })
   await expect(graph).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
+  // The selected UTC can appear under the launch dialog. Shortcuts are
+  // deliberately ignored until the dialog closes and the model is ready.
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await expect(button(p, 'Compare')).toBeEnabled()
+  await expect(button(p, 'Compare')).toHaveAttribute('aria-pressed', 'false')
   await repeat('c')
   await expect(button(p, 'Compare')).toHaveAttribute('aria-pressed', 'true')
   await repeat('l')

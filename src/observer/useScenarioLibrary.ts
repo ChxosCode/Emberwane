@@ -766,7 +766,12 @@ export function useScenarioLibrary(
 
   // Protect the active visit and the parked original separately. No discard
   // takes effect until the observer actually commits a replacement.
-  function protect(proceedWithChange: () => void, visitOnly = false, applying = false) {
+  function protect(
+    proceedWithChange: () => void,
+    action: 'replace' | 'guide' | 'restart' | 'apply' = 'replace',
+  ) {
+    const visitOnly = action === 'guide'
+    const applying = action === 'apply' || action === 'restart'
     const file = ui.page === 'importFile' && !!ui.filePreview
     const sources: Source[] = []
     const current = sync()
@@ -778,13 +783,17 @@ export function useScenarioLibrary(
     // the trials they would discard. Keep the separate sky prompt for a
     // changed definition or for work that no experiment prompt covers.
     const warnsAboutExperiment = observer.experimentNeedsConfirmation()
+    // A temporary inspector can queue a capture just by comparing viewing
+    // conditions or undoing an edit. The experiment guard knows whether
+    // the trial still differs. Drafts and failed writes stay protected.
+    const progressOnly = applying || (visitOnly && observer.inspection.inspecting)
     if (
       sky &&
-      (changedSky(links.current.value, sky) ||
+      ((action !== 'restart' && changedSky(links.current.value, sky)) ||
         observer.hasObservationDrafts(applying) ||
         (!warnsAboutExperiment &&
           (observer.hasInvestigationDrafts() ||
-            checkpoints?.unprotected(links.current.value, applying ? false : 'applied'))))
+            checkpoints?.unprotected(links.current.value, progressOnly ? false : 'applied'))))
     )
       sources.push({ link: links.current.value, sky })
     const origin = links.origin()

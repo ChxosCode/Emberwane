@@ -184,7 +184,7 @@ it('protects the changes behind a temporary guide only for a permanent replaceme
   app.launchExample('watchPerseids')
   await settle()
   const replace = vi.fn()
-  protect(replace, true)
+  protect(replace, 'guide')
   expect(replace).toHaveBeenCalledOnce()
   protect(replace)
   await flush()

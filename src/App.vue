@@ -8,7 +8,7 @@ import SkyInterruption from './components/SkyInterruption.vue'
 import { useWorkspaceModules } from './observer/useWorkspaceModules'
 import { useAutomaticCheckpoints } from './observer/useAutomaticCheckpoints'
 import { useScenarioLibrary } from './observer/useScenarioLibrary'
-import { useFeedback } from './observer/workProtection'
+import { sameSettings, useFeedback } from './observer/workProtection'
 import LandscapeTransition from './components/LandscapeTransition.vue'
 import { landscapes } from './landscapes/registry'
 import ConfirmChange from './components/ConfirmChange.vue'
@@ -542,7 +542,7 @@ function launch(id: ExampleId, accept: () => void) {
         skyExpanded.value = entriesExpanded.value = false
       })
     }, id)
-  if (example.value) protectSky(start, true)
+  if (example.value) protectSky(start, 'guide')
   else start()
 }
 function leave(accept?: () => void) {
@@ -552,7 +552,7 @@ function leave(accept?: () => void) {
         accept?.()
         leaveExample(finishLeave)
       }),
-    true,
+    'guide',
   )
 }
 function chooseExit(action: Exit) {
@@ -679,7 +679,14 @@ function configure(setup: ObservationSetup) {
       skyExpanded.value = entriesExpanded.value = !compact.value
       settings.value?.dismiss()
     })
-  protectSky(apply, false, true)
+  // Restarting this same unnamed definition moves the clock and camera.
+  // Keep the guard for private drafts, failed writes and experiments.
+  const restart =
+    !library.active &&
+    !library.importedTitle &&
+    !example.value &&
+    sameSettings(setup, observationSetup())
+  protectSky(apply, restart ? 'restart' : 'apply')
 }
 function inspectSighting(entry: Entry, ms: number) {
   returnLocal = !allSky.value
