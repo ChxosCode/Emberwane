@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 20, 2026 · 9B complete.** [9B.6](#9b6-verification) verified persistence, transfer and upgrades. [9C · Authored meteors and experiment application](#9c-authored-meteors-and-experiment-application) is next for discussion. Named scenario saves remain explicit. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
+**December 20, 2026 · 9C in progress.** [9C.1](#9c1-verification) establishes authored meteor identity and reconstruction. [9C.2 · Experiment application and restoration](#9c-authored-meteors-and-experiment-application) is next for discussion. Named scenario saves remain explicit. The local feature branch `codex/m9-scenarios-and-aurora` starts at `d252506` on `main`. Gold D remains deferred until production release preparation begins.
 
 ## What success looks like
 
@@ -14,17 +14,17 @@ This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sk
 
 ## Progress
 
-| Phase                                                                                                   | Status   | Evidence needed to finish                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| [9A · Scenario architecture and simulation state](scenario-architecture.md)                             | Complete | [9A.5 verified](#9a5-verification) capture, activation and replay for both showers, including previously unseen crossings.                 |
-| [9B · Scenario library and persistence](#9b-scenario-library-and-persistence)                           | Complete | [9B.6 verified](#9b6-verification) independent workspaces, portable scenarios, failed imports and compatibility with the 9B.4 application. |
-| [9C · Authored meteors and experiment application](#9c-authored-meteors-and-experiment-application)     | Planned  | Apply, reschedule, duplicate, relocate and restore an edited meteor. Regenerate the shower without losing or doubling the event.           |
-| [9D · Multi-event playback and illumination](#9d-multi-event-playback-and-illumination)                 | Planned  | Replay overlapping fireballs and recover their combined lighting on a direct seek, including a source behind the observer.                 |
-| [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Planned  | Approve the visual direction and a measured rendering approach on both landscapes.                                                         |
-| [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Planned  | Recover the same evolving display in either hemisphere through camera turns, varied frame rates, pause, acceleration and seeks.            |
-| [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Planned  | Demonstrate simulated effects on visibility and terrain. Show that appearance-only changes preserve readings.                              |
-| [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Planned  | Compose, preview, exchange and remix a night across desktop and phone layouts.                                                             |
-| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Planned  | Pass the complete replay exercise, existing Gold regressions and the agreed performance and accessibility checks.                          |
+| Phase                                                                                                   | Status      | Evidence needed to finish                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| [9A · Scenario architecture and simulation state](scenario-architecture.md)                             | Complete    | [9A.5 verified](#9a5-verification) capture, activation and replay for both showers, including previously unseen crossings.                 |
+| [9B · Scenario library and persistence](#9b-scenario-library-and-persistence)                           | Complete    | [9B.6 verified](#9b6-verification) independent workspaces, portable scenarios, failed imports and compatibility with the 9B.4 application. |
+| [9C · Authored meteors and experiment application](#9c-authored-meteors-and-experiment-application)     | In progress | [9C.1 verified](#9c1-verification) the internal contract. Connect it to Flight, observation, recovery and file exchange.                   |
+| [9D · Multi-event playback and illumination](#9d-multi-event-playback-and-illumination)                 | Planned     | Replay overlapping fireballs and recover their combined lighting on a direct seek, including a source behind the observer.                 |
+| [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Planned     | Approve the visual direction and a measured rendering approach on both landscapes.                                                         |
+| [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Planned     | Recover the same evolving display in either hemisphere through camera turns, varied frame rates, pause, acceleration and seeks.            |
+| [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Planned     | Demonstrate simulated effects on visibility and terrain. Show that appearance-only changes preserve readings.                              |
+| [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Planned     | Compose, preview, exchange and remix a night across desktop and phone layouts.                                                             |
+| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Planned     | Pass the complete replay exercise, existing Gold regressions and the agreed performance and accessibility checks.                          |
 
 Use this table for delivery status. Record each material decision, verification result, revision and remaining issue in the [progress log](#progress-log). The [roadmap](roadmap.md) owns product direction and the [backlog](feature-backlog.md) retains ideas beyond the agreed scope.
 
@@ -355,6 +355,29 @@ An early WebKit export reported one ResizeObserver notification while changing l
 
 In the first full Chromium run a draft test used the availability of Leave example to infer that a Perseid sky was ready to capture. Capture correctly declined during the change. The [test](../e2e/workspace-drafts.spec.ts) now waits for capture to identify the expected shower on entry and return. Commit `4888d16` changed only this test. Twelve focused repetitions across three workers passed before the complete rerun. See `release-evidence/b6-repeated-drafts.log` and the first attempt in `release-evidence/2026-12-21T01-37-27.233Z-integration-7bde2802/`.
 
+### 9C.1 verification
+
+**Internal contract complete on `c7ab3c1`.** The [authored meteor model](authored-meteors.md) resolves an experiment from its own generated source. A replacement suppresses one exact crossing. A duplicate has a separate event ID and observer draw, inherits the physical realization and leaves the replacement claim alone. The [Flight projection](../src/observer/authoredMeteor.ts) requires a verified whole trial with matching inputs and explicit draft status. It neither changes the working sky nor expands the current file or checkpoint formats.
+
+The [identity fixtures](../src/scenarios/meteors/identity.test.ts) reproduce both showers through JSON and worker data copies. The original and its duplicates match in material, empirical light profile, breakup, solver samples and energy budget. Branches have distinct IDs. Tests move a replacement to a new minute, change the seed and restore it, keep a dark event, and retain a Perseid below a new observer’s horizon in a winter Geminid sky. Replaying the 9B.6 reference Perseid one minute later preserved the original readings.
+
+|  Trial | Original emission peak UTC | Rescheduled peak UTC | Emitted power | Received magnitude |
+| -----: | -------------------------- | -------------------- | ------------: | -----------------: |
+| 316 mg | 08:18:22.244               | 08:19:22.244         |      17,819 W |          −2.92 mag |
+| 710 mg | 08:18:22.277               | 08:19:22.277         |      39,570 W |          −3.81 mag |
+
+The [validation cases](../src/scenarios/meteors/validation.test.ts) reject competing replacements, duplicate IDs, stale scientific revisions, malformed source references and injected private data. [Observer tests](../src/observer/authoredMeteor.test.ts) reject superseded or failed edits, compare the whole trial while a fragment is selected and reconstruct the same material color. These are in-memory checks. The packaged browser checks below exercise the existing observation, workspace and file workflows.
+
+| Check                                    | Result                                                                                                                                                                                         | Local evidence                                                              |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `npm run check` with four Vitest workers | 1,588 tests in 216 files, lint, formatting, strict types, notices and production build                                                                                                         | `release-evidence/9c1-verified-development.log`                             |
+| `npm run check:science`                  | Perseid checks, Gold references and material benchmarks                                                                                                                                        | `release-evidence/2026-12-21T03-01-47.393Z-science-1536bf4c/summary.md`     |
+| `npm run check:persistence`              | 8 exports, 22 imports, 34 process restarts, 66 storage cases, 24 invalid inputs and the 9B.4 upgrade. Replay includes 20 focused unit cases, 12 browser journeys and six matching comparisons. | `release-evidence/2026-12-21T03-02-13.086Z-persistence-c8271d62/summary.md` |
+| `npm run check:production`               | 52 packaged cases and four standalone guides                                                                                                                                                   | `release-evidence/2026-12-21T03-12-35.859Z-production-72b6c178/summary.md`  |
+| `npm run check:integration`              | 502 Chromium cases in 96 files without retries or resize errors                                                                                                                                | `release-evidence/2026-12-21T03-14-57.780Z-integration-19b9b279/summary.md` |
+
+The initial distribution check caught an extra 133-byte module after extracting the shared ID allocator. Keeping it in the existing lazy storage bundle restored the reviewed 56-file inventory. The two final packaged inventories match at 8,743,564 bytes. Initial JS and CSS remain at eight files and total 1,624,007 bytes, or 506,978 bytes compressed individually with gzip, 398 bytes above 9B.6. No dependencies or storage revisions changed. [Apply to sky](#9c-authored-meteors-and-experiment-application) is next.
+
 ## Scope and sequence
 
 M9 supports one generated shower from the existing Geminids or Perseids, one optional auroral system and multiple individually authored meteors. The familiar opening remains available with the aurora off. Preserve Vue, TypeScript, Three.js, WebGL 2, the simulation boundary and the existing worker model. Extend shared behavior when two features actually need it.
@@ -394,6 +417,17 @@ The library retains one checkpoint per named sky and a single unnamed slot. Open
 Make **Apply to sky** explicit. Unapplied trials remain private. Preserve the original generated event for restoration and keep the applied event independent of the active shower. Separate its authored identity, its source entry and the physical realization that determines its behavior. A duplicate has its own identity without claiming the same replacement.
 
 Follow the [time and location rules](roadmap.md#apply-to-sky). Support fixed UTC and offsets from the configured start. Moving the observer changes what they can see. Relocation changes where the event occurs. Test seed and shower changes in both directions. Reconcile playback, inspection, searches and sighting reports so a replaced source appears only once. Distinguish authored events from the generated population in statistics.
+
+| Step                                                                    | Status   | Acceptance                                                                                                                                                                          |
+| ----------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [9C.1 · Authored meteor architecture and identity](authored-meteors.md) | Complete | [Verified](#9c1-verification) an immutable event definition, explicit source claims, private input boundaries and deterministic reconstruction from a compatible source.            |
+| 9C.2 · Experiment application and restoration                           | Planned  | Apply, update and restore a whole meteor. Preserve Flight and the original crossing. Protect working changes separately from explicit saves. Provide Watch in sky and basic replay. |
+| 9C.3 · Scheduling, duplication and relocation                           | Planned  | Edit entry UTC or an offset, make independent copies and explicitly move an entry ray. Keep the event geographically fixed when the observer moves.                                 |
+| 9C.4 · Observation integration and scientific reporting                 | Planned  | Reconcile timelines, searches, picking and sightings before ranking. Keep generated shower statistics distinguishable from authored contributions.                                  |
+| 9C.5 · Scenario integration and authored meteor management              | Planned  | Manage events even when hidden. Qualify saved skies, private work and portable files with versioned references, privacy disclosure and guided visit protection.                     |
+| 9C.6 · Determinism and integration verification                         | Planned  | Verify the complete user workflow under changed seeds, showers, sites and time windows, including upgrades and transfers.                                                           |
+
+In 9C.2 default to replacing the selected meteor at its original entry UTC and location. Allow an independent addition. Applying changes the working sky. Keep Flight paused. Save changes remains explicit. Resetting an experiment, restoring its original generated meteor and removing a copy have distinct consequences. Preserve work through navigation as these operations become available. Keep version 1 sky readers strict until the new format can be activated and recovered safely.
 
 ### 9D Multi-event playback and illumination
 
@@ -465,3 +499,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-20 | [9B.4 verified](#9b4-verification). Review and exchange saved skies, keep personal work local and open compatible files independently.                                                                                               | Discuss 9B.5, workflow integration and recovery.                                             |
 | 2026-12-20 | [9B.5 verified](#9b5-verification). Protect live and parked work, distinguish storage failures and require a separate confirmation to remove one unavailable autosave.                                                               | Discuss 9B.6, persistence and transfer verification.                                         |
 | 2026-12-20 | [9B.6 verified](#9b6-verification). All three engines exchanged skies and restored independent private studies. The historical client update, origin boundary and failed imports passed. This closes 9B.                             | Discuss 9C, authored meteors and experiment application.                                     |
+| 2026-12-20 | [9C.1 verified](#9c1-verification) on `c7ab3c1`. Independently reconstructed authored trials preserve physical draws, exclusive replacement claims and private editing boundaries.                                                   | Discuss 9C.2, experiment application and restoration.                                        |

@@ -101,6 +101,8 @@ While playing above 1×, numerical flights suspend. The clock, sky and entry mar
 
 ## Private workspace and temporary state
 
+**9C.1.** A [separate Flight projection](authored-meteors.md#capture-and-reconstruction) reads only the verified whole trial and its active color recipe. Explicit custom optics can carry four fields from one chosen look. This produces an in-memory definition without writing to the sky or its workspace. The existing capture paths remain separate.
+
 **9B.5.** An [unavailable autosave review](scenario-storage.md#workflow-integration-and-recovery-in-9b5) is a short-lived decision in one library connection. It cannot authorize edits, survive a restart or travel in a scenario file. Retain the current and parked drafts separately when visiting an example. A deliberate discard retires affected writers, while live unsaved edits can still be preserved in a separate copy.
 
 **9B.4.** The imported title identifies the current visit in Explore. It cannot select a local ID, restore a private study or authorize a write. The original opening remains the default for Reset view and Save a copy. Opening another sky retires this temporary association. The [transfer checks](scenario-storage.md#verify-file-exchange) compare every downloaded field with the saved scenario and the reviewed title.
