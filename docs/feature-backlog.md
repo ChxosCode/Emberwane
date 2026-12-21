@@ -68,7 +68,9 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 **Implemented in 9B.4.** [Portable files](scenario-storage.md#portable-scenario-files-in-9b4) carry the saved scenario, opening and public title. Export discloses the exact site and excludes private work. Recipients can experiment immediately and save a separate version. [9B.5](scenario-storage.md#workflow-integration-and-recovery-in-9b5) adds guarded recovery for individual unavailable autosaves. [9B.6](milestone-9.md#9b6-verification) verifies exchange and recipient ownership through restarts. Automatic repair, private workspace files and bulk cleanup remain outside M9.
 
-**Planned for M9.** Include applied meteors and auroras as those systems become available. Let creators preview a different shared site and flag hidden events. See [the scenario and sharing rules](roadmap.md#what-a-scenario-keeps).
+**Implemented in [9C.5](authored-meteors.md#manage-and-share-in-9c5).** Share complete saved skies with up to 32 authored events. Review the location clues in each source and placement. Recipients can keep personal copies with the same meteor identities.
+
+**Planned for M9.** Include auroras when available. Let creators preview a different shared site and flag hidden events. See [the scenario and sharing rules](roadmap.md#what-a-scenario-keeps).
 
 **Proposed checks.** Reopen the file on another device with an empty library. Recompute derived histories from the saved settings. Verify site, UTC, model choices, independent seeds, event timing, camera direction and overrides on compatible versions. A narrower screen can change framing. Validate imports, explain missing data or incompatible versions and protect the recipient’s existing work. Flag location clues in event positions as well as the chosen site.
 
@@ -84,7 +86,9 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 [9C.4](authored-meteors.md#combined-observation-in-9c4) combines both populations in local crossings, all-sky reports and searches. A source breakdown keeps shower activity separate from authored detections.
 
-**Remaining in M9.** Qualify authored file exchange and overlapping environmental light.
+[9C.5](authored-meteors.md#manage-and-share-in-9c5) adds optional names, a collection summary, event details, saved and working counts, and portable authored scenarios.
+
+**Remaining in M9.** Verify end-to-end replay across configuration changes and upgrades in 9C.6. Combine light from overlapping events in 9D.
 
 | Area              | What exists                                                                                                                                                                                                                                                                              | Deferred or proposed extension                                                                                                                                                                                                                                                         |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

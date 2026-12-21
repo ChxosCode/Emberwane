@@ -1,6 +1,6 @@
 # Inspect a meteor
 
-**Apply to sky** adds a completed experiment to the working observation. Check [the application and restoration walkthrough](authored-meteors.md#apply-to-sky-in-9c2) for the differences between a private preview, an applied meteor and the generated original. Authored skies can be saved and resumed locally. [Edit timing and location](authored-meteors.md#scheduling-and-placement-in-9c3) in Explore. Flight updates preserve both. Source measurements in Entry details describe the generated crossing, even for a relocated meteor.
+**Apply to sky** adds a completed experiment to the working observation. Check [the application and restoration walkthrough](authored-meteors.md#apply-to-sky-in-9c2) for the differences between a private preview, an applied meteor and the generated original. Authored skies can be [named and shared](authored-meteors.md#manage-and-share-in-9c5). Resume restores the private workspace locally. [Edit timing and location](authored-meteors.md#scheduling-and-placement-in-9c3) in Explore. Flight updates preserve both. Source measurements in Entry details describe the generated crossing, even for a relocated meteor.
 
 For a standalone walkthrough, open **Help → All guides** or read the [Flight visitor guide](guides/flight.md).
 

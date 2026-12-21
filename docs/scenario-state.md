@@ -101,6 +101,8 @@ While playing above 1×, numerical flights suspend. The clock, sky and entry mar
 
 ## Private workspace and temporary state
 
+**9C.5.** A [public meteor name](authored-meteors.md#manage-and-share-in-9c5) belongs to the applied definition. The rename field, list focus, preparation progress and review state expire with the interaction. The file carries the reviewed saved definition and title. Library IDs, checkpoint ownership and undo never cross that boundary. Opening keeps the event IDs. Saving a personal copy assigns a new local scenario ID.
+
 **9C.4.** The [combined timeline and report](authored-meteors.md#combined-observation-in-9c4) are derived from the working sky. Restore a marker from the applied entry, and reconstruct a trial from the incident particle and the saved experimental inputs. Keep the witnessed time independent. The report cache, source totals and calculated rankings remain in memory.
 
 **9C.3.** The [placement editor](authored-meteors.md#scheduling-and-placement-in-9c3) owns the unconfirmed draft and temporary worker. Only a confirmed schedule and optional geographic coordinates enter the working definition. Relative offsets use the configured start. The creator's opening, observation cursor, Flight cursor and study positions retain separate meanings.
