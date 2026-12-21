@@ -132,7 +132,7 @@ describe('Recent meteor selection', () => {
   })
 })
 
-it('picks the closest sample per meteor with brightness and ID as stable tie breaks', () => {
+it('picks the nearest meteor and inspects its brightest local sample, with stable ties', () => {
   const hit = (id: string, x: number, mag: number, instant = epoch) => ({
     flight: { ...thermal, entry: { ...entry, id } },
     instant,
@@ -142,11 +142,13 @@ it('picks the closest sample per meteor with brightness and ID as stable tie bre
   })
   const closer = hit('a', 50.1, 4)
   const brighter = hit('b', 51, -5)
-  const tail = hit('a', 51.5, -6)
-  const tied = hit('c', 50.1, 4)
-  const nearby = [brighter, tail, closer, tied]
-  expect(pickFlight(nearby, 500, 250, 1000, 500)).toBe(closer)
-  expect(pickFlight(nearby.reverse(), 500, 250, 1000, 500)).toBe(closer)
+  const peak = hit('a', 51.5, -3, epoch + 58)
+  const outside = hit('a', 52.1, -8)
+  const tied = hit('c', 50.1, -3)
+  const nearby = [brighter, peak, closer, tied, outside]
+  expect(pickFlight(nearby, 500, 250, 1000, 500)).toBe(peak)
+  expect(pickFlight(nearby.reverse(), 500, 250, 1000, 500)).toBe(peak)
+  expect(pickFlight([closer, brighter, outside], 500, 250, 1000, 500)).toBe(closer)
   expect(pickFlight([closer, hit('d', 50.1, 1)], 500, 250, 1000, 500)?.flight.entry.id).toBe('d')
   expect(pickFlight(nearby, 500, 270, 1000, 500)).toBeUndefined()
   expect(pickFlight([closer, hit('a', 50.1, 4, epoch + 1)], 500, 250, 1000, 500)?.instant).toBe(

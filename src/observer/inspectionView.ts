@@ -169,8 +169,9 @@ export interface ViewedFlight extends SkyPoint {
   readonly mag: number
 }
 
-/** Multiple samples (and multiple luminous fragments) can belong to one
- * root. Reduce to its nearest point before comparing events in CSS pixels. */
+/** The nearest sample chooses the event. Keep the established inspection
+ * instant at its brightest qualifying sample inside the same hit area. A
+ * cluster of fragments still supplies just one candidate for its root. */
 export function pickFlight(
   hits: readonly ViewedFlight[],
   x: number,
@@ -184,13 +185,13 @@ export function pickFlight(
     if (distance >= 20) continue
     const id = hit.flight.entry.id
     const best = closest.get(id)
-    if (
-      !best ||
-      distance < best.distance ||
-      (distance === best.distance &&
-        (hit.mag < best.hit.mag || (hit.mag === best.hit.mag && hit.instant > best.hit.instant)))
-    )
+    if (!best) {
       closest.set(id, { hit, distance })
+      continue
+    }
+    best.distance = Math.min(best.distance, distance)
+    if (hit.mag < best.hit.mag || (hit.mag === best.hit.mag && hit.instant > best.hit.instant))
+      best.hit = hit
   }
   return [...closest.values()].sort(
     (a, b) => a.distance - b.distance || compareHits(a.hit, b.hit),
