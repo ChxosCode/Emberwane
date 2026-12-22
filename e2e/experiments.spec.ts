@@ -1,3 +1,4 @@
+import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { openTool } from './tools'
 
@@ -13,6 +14,7 @@ async function referenceFlight(page: Page, mobile = false) {
   await page.getByLabel('Show Geminid flights').check()
   await button(page, 'Restart observation').click()
   if (mobile) await button(page, 'Geminids activity').tap()
+  else await openActivity(page)
   await button(page, 'All sky').click()
   await button(page, 'Next reference sighting').click()
   await expect(button(page, 'Thermal')).toBeEnabled()

@@ -1,3 +1,4 @@
+import { openActivity } from './observationRoutes'
 import { openTool } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -20,6 +21,7 @@ async function open(p: Page, touch = false) {
   await field(p, 'Sky model').selectOption('thermal')
   await run('Restart observation')
   if (touch) await run('Geminids activity')
+  else await openActivity(p)
   await run('Inspect flight', 'Jump to thermal emission peak')
   await openTool(p, 'Illumination')
   await run('Landscape')

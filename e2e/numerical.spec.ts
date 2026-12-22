@@ -1,3 +1,4 @@
+import { openActivity, openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -18,6 +19,7 @@ async function open(page: Page, time = '08:00:00') {
   await page.getByLabel('Show Geminid flights').check()
   await model(page).selectOption('thermal')
   await button(page, 'Restart observation').click()
+  await openActivity(page)
 }
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
@@ -63,6 +65,7 @@ test('a paused numerical head survives turning, replay, a model switch and recen
 }) => {
   await open(page, '08:01:26')
   const click = (name: string) => button(page, name).click()
+  await openSubject(page, 'Meteors')
   await click('Enhanced')
   await click('Inspect flight')
   await expect(button(page, 'Thermal')).toContainText('1,480 W')
@@ -133,6 +136,7 @@ test('collapsing All sky cancels hidden work and leaves layers, selection, time 
 }) => {
   test.setTimeout(70000)
   await open(page)
+  await openSubject(page, 'Meteors')
   await button(page, 'Entry markers').click()
   const az = await page.getByTestId('azimuth').innerText()
   await button(page, 'All sky').click()
@@ -176,7 +180,7 @@ test('simulation and observer seeds validate integer drafts without applying inv
   await seed.press('Escape')
   await expect(seed).toHaveValue('837294')
   await expect(page.getByRole('alert')).toHaveCount(0)
-  await button(page, 'Sky conditions').click()
+  await openConditions(page)
   const observer = page.getByLabel('Observer seed')
   await observer.fill('436')
   await observer.press('Enter')
@@ -199,7 +203,6 @@ test.describe('narrow sky controls', () => {
     page,
   }) => {
     await open(page)
-    await button(page, 'Geminids activity').tap()
     await expect(page.getByText('21 entries · 150 km radius')).toBeVisible()
     await model(page).selectOption('classical')
     await expect(button(page, 'Brightest geometric peak')).toBeEnabled({ timeout: 10000 })

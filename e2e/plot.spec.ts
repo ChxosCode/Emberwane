@@ -1,3 +1,4 @@
+import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -10,6 +11,7 @@ async function referenceFlight(page: Page, phone = false) {
   await page.getByLabel('Show Geminid flights').check()
   await button(page, 'Restart observation').click()
   if (phone) await button(page, 'Geminids activity').tap()
+  else await openActivity(page)
   await button(page, 'All sky').click()
   await button(page, 'Next reference sighting').click()
 

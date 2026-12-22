@@ -1,3 +1,4 @@
+import { openActivity, openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { openTool, waitForSurvey } from './tools'
 
@@ -8,6 +9,7 @@ async function openMap(page: Page, entries = false) {
   await page.getByLabel('Show Geminid flights').check()
   if (entries) await page.getByLabel('Show entry markers').check()
   await page.getByRole('button', { name: 'Start observation', exact: true }).click()
+  await openActivity(page)
   await expect(page.getByRole('complementary', { name: 'Geminid entry inspector' })).toBeVisible()
 }
 
@@ -161,7 +163,6 @@ test.describe('portrait phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   test('scrubs a flight while keeping the meteor in view', async ({ page }) => {
     await openMap(page)
-    await page.getByRole('button', { name: 'Geminids activity', exact: true }).tap()
     await page.getByRole('button', { name: 'Inspect flight' }).tap()
     const inspector = page.getByRole('complementary', { name: 'Geminid entry inspector' })
     await expect(page.getByTestId('phase')).toHaveText('Emission peak')
@@ -187,6 +188,7 @@ test('the 8-bit WebGL fallback draws the same flight without float render target
   })
   await openMap(page)
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await openSubject(page, 'Meteors')
   await click('Enhanced')
   await click('Brightest geometric peak')
   await expect(page.getByTestId('phase')).toHaveText('Emission peak')

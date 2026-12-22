@@ -1,3 +1,4 @@
+import { openSubject } from '../e2e/observationRoutes'
 import type { ScenarioFile } from '../src/scenarios/file'
 import { expect, type Page } from '../tools/release/browser'
 import { click } from '../e2e-durability/profile'
@@ -44,14 +45,12 @@ export const crop = async (p: Page, clip = center) => {
 }
 
 export async function setFlashes(p: Page, enabled: boolean) {
-  const map = p.getByRole('button', { name: /^Sky map / })
-  const folded = (await map.getAttribute('aria-expanded')) === 'false'
-  if (folded) await map.click()
+  await openSubject(p, 'Meteors')
   const flashes = button(p, 'Environmental flashes')
   await expect(flashes).toHaveAttribute('aria-pressed', String(!enabled))
   await flashes.click()
   await expect(flashes).toHaveAttribute('aria-pressed', String(enabled))
-  if (folded) await map.click()
+  await button(p, 'Close sky controls').click()
 }
 
 export async function recoverGraphics(p: Page) {

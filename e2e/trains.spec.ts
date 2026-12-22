@@ -1,3 +1,4 @@
+import { openActivity } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -21,6 +22,7 @@ async function open(page: Page, thermal = true, touch = false) {
   }
   await run('Restart observation')
   if (touch) await run('Geminids activity')
+  else await openActivity(page)
   await run('Inspect flight')
   if (thermal) await run('Jump to thermal emission peak')
   return run

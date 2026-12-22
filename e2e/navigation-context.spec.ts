@@ -71,8 +71,16 @@ test('canceling a switch or restart keeps the scrolled chooser, its focus and it
 })
 
 async function openFeaturedFlight(page: Page) {
+  // An expensive startup must not add wall time to the observation
+  // before the visitor parks the opening sky for this round trip.
+  const epoch = Date.UTC(2026, 11, 14)
+  await page.clock.install({ time: epoch })
+  await page.clock.pauseAt(epoch + 1000)
   await page.goto('/')
-  await click(page, 'Pause', 'Rewind 10 seconds', 'Geminids activity', 'Inspect featured Geminid')
+  await click(page, 'Pause', 'Rewind 10 seconds')
+  await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
+  await page.clock.resume()
+  await click(page, 'Geminids activity', 'Inspect featured Geminid')
   // The loading dialog has a rollback action with the same name as Flight's
   // exit. Measure the actual workspace only once the dialog has closed.
   await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(

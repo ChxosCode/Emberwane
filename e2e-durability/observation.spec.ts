@@ -1,3 +1,4 @@
+import { openSubject } from '../e2e/observationRoutes'
 import { rows } from '../e2e/fixtures/workspaceRows'
 import { click, evidence, expect, readings, resume, start, test, type Page } from './profile'
 
@@ -52,7 +53,7 @@ test('Observation', async ({ profile }) => {
   await click(next, 'Back to observation', 'Inspect featured Geminid')
   const peak = await sighting(next, '08:01:27.462', '+0.82', featured!.id)
   await click(next, 'Back to observation', 'Collapse Geminids panel')
-  await next.getByRole('button', { name: /14 Dec 2026/ }).click()
+  await openSubject(next, 'Stars & planets')
   await click(next, 'Sky guides', 'Show shower guide', 'Frame shower guide')
   await field(next, 'Playback speed').selectOption('5')
   await expect

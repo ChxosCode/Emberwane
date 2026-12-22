@@ -315,7 +315,13 @@ test('a canceled workspace download cannot open over the previous sky', async ({
     await route.continue()
   })
   await enter(p)
-  await click(p, 'Observation settings', 'Restart observation', 'Inspect flight')
+  await click(
+    p,
+    'Observation settings',
+    'Restart observation',
+    'Geminids activity',
+    'Inspect flight',
+  )
   await expect(graphics(p)).toContainText('Opening Flight')
   await graphics(p).getByRole('button', { name: 'Back to observation' }).click()
   const downloaded = p.waitForResponse(

@@ -55,7 +55,7 @@ async function compose(p: Page) {
   const seed = field(p, 'Aurora seed')
   await seed.fill('150')
   await seed.press('Enter')
-  await click(p, 'Back to sky map', 'Sky map 14 Dec 2026', 'Explore', 'Scenario')
+  await click(p, 'Close sky controls', 'Explore', 'Scenario')
   const dialog = p.getByRole('dialog', { name: 'Scenario', exact: true })
   await expect(dialog.getByRole('article')).toHaveCount(2)
   await dialog.getByRole('button', { name: 'Edit opening' }).press('Enter')

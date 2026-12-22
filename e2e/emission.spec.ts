@@ -1,3 +1,4 @@
+import { openActivity, openSubject } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -14,6 +15,7 @@ async function open(page: Page) {
   await page.getByLabel('Show Geminid flights').check()
   await page.getByRole('combobox', { name: 'Sky model' }).selectOption('thermal')
   await button(page, 'Restart observation').click()
+  await openActivity(page)
 }
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
@@ -67,6 +69,7 @@ for (const fallback of [false, true]) {
         })
       const click = (n: string) => button(page, n).click()
       await open(page)
+      await openSubject(page, 'Meteors')
       await expect(button(page, 'Classic')).toHaveAttribute('aria-pressed', 'true')
       await click('Inspect flight')
       await click('Jump to thermal emission peak')
@@ -101,6 +104,7 @@ test('spectral sky, measured ratios, interactive spectrum and local edits are in
 }) => {
   const click = (n: string) => button(page, n).click()
   await open(page)
+  await openSubject(page, 'Meteors')
   await click('Spectral')
   await click('Brightest geometric peak')
   await click('Jump to thermal emission peak')
@@ -137,6 +141,7 @@ test('whole-sky color changes keep the paused sky, report and cached worker', as
   const click = (name: string) => button(page, name).click()
   await open(page)
   await page.getByRole('combobox', { name: 'Min. mass' }).selectOption('100')
+  await openSubject(page, 'Meteors')
   await click('Enhanced')
   await click('Inspect flight')
   await click('Jump to thermal emission peak')
@@ -193,7 +198,6 @@ test.describe('Emission on a phone', () => {
   test('selects a comparison and loops with the inspector still open', async ({ page }) => {
     const tap = (n: string) => button(page, n).tap()
     await open(page)
-    await tap('Geminids activity')
     await tap('Inspect flight')
     await tap('Tools')
     await tap('Emission')

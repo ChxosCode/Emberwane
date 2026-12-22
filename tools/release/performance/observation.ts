@@ -93,12 +93,14 @@ export async function observation(
 
   await visit('View the Milky Way')
   await openSky('14 Jul 2026')
+  await button('Atmosphere').click()
   await button('Sky conditions').click()
   await appearance.selectOption('detailed')
   await expect(appearance).toHaveValue('detailed')
   await button('Done').click()
-  const guides = button('Sky guides')
-  if ((await guides.getAttribute('aria-expanded')) !== 'true') await guides.click()
+  await button('Back to sky map').click()
+  await button('Stars & planets').click()
+  await button('Sky guides').click()
   const figures = page.getByRole('group', { name: 'Constellation figures' })
   await figures.getByRole('button', { name: 'All', exact: true }).click()
   for (const name of ['Constellation names', 'Bright star names', 'Planet names'])
@@ -110,6 +112,7 @@ export async function observation(
 
   await visit('Moonlit Geminids')
   await openSky('14 Dec 2024')
+  await button('Atmosphere').click()
   await button('Sky conditions').click()
   // Star appearance persists across examples. Restore the original preference.
   await appearance.selectOption('natural')

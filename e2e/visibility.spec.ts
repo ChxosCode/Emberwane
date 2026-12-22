@@ -1,3 +1,4 @@
+import { openActivity, openConditions, openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { openTool, waitForSurvey } from './tools'
 
@@ -13,6 +14,7 @@ async function sky(page: Page, date = '2026-12-14', time = '08:00:00') {
   await page.getByLabel('Start time (UTC)').fill(time)
   await page.getByLabel('Show Geminid flights').check()
   await button(page, 'Restart observation').click()
+  await openActivity(page)
 }
 
 async function centerPixels(page: Page) {
@@ -91,6 +93,7 @@ test('all-sky candidates include distant flights and reference sightings across 
   await click('Previous minute')
   await expect(status.locator('dd')).toHaveText(['1.28', '0'])
   await page.keyboard.press('ArrowRight')
+  await openSubject(page, 'Meteors')
   await click('Enhanced')
   await expect(button(page, 'Enhanced')).toHaveAccessibleDescription(/40× display gain/)
   await expect(button(page, 'Enhanced')).toHaveAttribute('aria-pressed', 'true')
@@ -142,7 +145,7 @@ test('changing sky brightness and transmission preserves the selected flight and
 
 test('moonlight and daylight overrides restore the same astronomical sky', async ({ page }) => {
   await sky(page, '2024-12-14')
-  await button(page, 'Sky conditions').click()
+  await openConditions(page)
   await button(page, 'Center Moon').click()
   const skyMag = page.getByTestId('zenith-sky')
   await expect(skyMag).toHaveText('18.52')
@@ -160,12 +163,14 @@ test('moonlight and daylight overrides restore the same astronomical sky', async
     'datetime',
     '2024-12-14T17:00:00.000Z',
   )
-  await button(page, 'Sky conditions').click()
+  await openConditions(page)
   await button(page, 'Center Sun').click()
   expect(parseFloat((await skyMag.innerText()).replace('−', '-'))).toBeLessThan(6)
   const day = await centerPixels(page)
   await page.getByLabel('Sunlight', { exact: true }).uncheck()
-  await expect(page.getByText('Forced night')).toBeVisible()
+  await expect(
+    page.getByRole('group', { name: 'Sky conditions' }).getByText('Forced night'),
+  ).toBeVisible()
   expect((await centerPixels(page)).equals(day)).toBe(false)
   await page.getByLabel('Sunlight', { exact: true }).check()
   expect((await centerPixels(page)).equals(day)).toBe(true)
@@ -187,7 +192,7 @@ test('a changed seed, mass filter or manual limit refreshes the worker while pau
   await page.getByLabel('Min. mass').selectOption('1000')
   await expect(summary.locator('dd').first()).toHaveText('0.03')
   await page.getByLabel('Min. mass').selectOption('0.2')
-  await button(page, 'Sky conditions').click()
+  await openConditions(page)
   await page.getByLabel('Manual stellar limit').check()
   await page.getByRole('slider', { name: 'Stellar limit' }).press('Home')
   await expect(
@@ -210,7 +215,6 @@ test.describe('touch visibility controls', () => {
     page,
   }) => {
     await sky(page)
-    await button(page, 'Geminids activity').tap()
     await button(page, 'All sky').tap()
     await button(page, 'Brightest received').tap()
     await expect(page.getByTestId('received-mag')).toHaveText('+1.73')

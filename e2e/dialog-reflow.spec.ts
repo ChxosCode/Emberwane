@@ -21,8 +21,7 @@ async function focused(control: Locator) {
     .toBe(true)
 }
 
-async function fitsDialog(page: Page) {
-  const dialog = page.getByRole('dialog')
+async function fitsDialog(page: Page, dialog = page.getByRole('dialog')) {
   await expect(dialog).toBeInViewport({ ratio: 0.99 })
   expect(
     await dialog.evaluate((el) =>
@@ -153,7 +152,7 @@ test('More, Current view, Camera and sky search remain usable with wider text', 
   await search.fill('HIP 36850')
   await search.press('ArrowDown')
   await focused(button(page, 'Castor'))
-  await fitsDialog(page)
+  await fitsDialog(page, page.getByRole('search', { name: 'Find in sky' }))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Selected object' })).toContainText('HIP 36850')
 })

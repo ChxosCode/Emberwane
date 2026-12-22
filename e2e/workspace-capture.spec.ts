@@ -42,7 +42,7 @@ test('a framed sky and two staged shower choices survive capture of an invalid l
   page,
 }) => {
   await page.getByRole('button', { name: /14 Dec 2026/ }).click()
-  await click(page, 'Sky guides', 'Show shower guide', 'Frame shower guide')
+  await click(page, 'Stars & planets', 'Sky guides', 'Show shower guide', 'Frame shower guide')
   await expect(page.getByRole('region', { name: 'Selected object' })).toContainText('Gemini')
   const base = await capture(page)
   expect(base.kind).toBe('observation')

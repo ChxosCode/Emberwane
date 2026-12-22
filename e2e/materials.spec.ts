@@ -1,3 +1,4 @@
+import { openActivity } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 import { openTool } from './tools'
 
@@ -18,6 +19,7 @@ async function open(page: Page) {
   await expect(profile(page)).toHaveValue('reference')
   await profile(page).selectOption('mixture')
   await button(page, 'Restart observation').click()
+  await openActivity(page)
 }
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
@@ -121,7 +123,6 @@ test.describe('phone material inspector', () => {
   }) => {
     await open(page)
     const tap = (name: string) => button(page, name).tap()
-    await tap('Geminids activity')
     await profile(page).selectOption('variable')
     await tap('Inspect flight')
     await expect(flightTime(page)).toHaveAttribute('aria-valuetext', '08:01:27.727 UTC')

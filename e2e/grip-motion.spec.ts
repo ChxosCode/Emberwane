@@ -149,7 +149,7 @@ test('control feedback follows reduced motion and releases focus immediately', a
   await p.emulateMedia({ reducedMotion: 'no-preference' })
   await p.goto('/')
   await button(p, 'Pause').click()
-  const disclosure = p.locator('button[aria-label^="Sky map"] svg')
+  const disclosure = p.locator('button[aria-label^="Sky map"] svg.carat')
   await expect(disclosure).toHaveCSS('transition-duration', '0.14s')
   const fov = p.getByLabel('Field of view', { exact: true })
   await fov.hover()

@@ -331,7 +331,7 @@ test('opening can be canceled while preparing the terrain without abandoning the
   await start(p)
   await click(p, 'Explore', 'Save current sky')
   await save(p, 'Prairie')
-  await click(p, 'Sky map 14 Dec 2026', 'Sky conditions')
+  await click(p, 'Sky map 14 Dec 2026', 'Atmosphere', 'Sky conditions')
   const landscape = p.getByRole('combobox', { name: 'Landscape', exact: true })
   await landscape.selectOption('mountain-valley')
   await expect(landscape).toHaveAttribute('aria-busy', 'false')

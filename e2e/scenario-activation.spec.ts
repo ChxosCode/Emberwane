@@ -1,3 +1,4 @@
+import { openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import type { Scenario } from '../src/scenarios'
 import { waitForSurvey } from './tools'
@@ -29,6 +30,7 @@ async function valley(p: Page) {
   await p.getByLabel('Start time (UTC)').fill('08:01:20')
   await p.getByRole('combobox', { name: 'Landscape', exact: true }).selectOption('mountain-valley')
   await click(p, 'Restart observation')
+  await openSubject(p, 'Atmosphere')
   await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
   await click(p, 'Camera')
   for (const [name, value] of [
@@ -92,7 +94,9 @@ test('a paused 60× Thermal opening restores the same meteor pixels and inspecti
   await click(p, 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
   await p.getByRole('combobox', { name: 'Sky model' }).selectOption('thermal')
-  await click(p, 'Restart observation', 'Enhanced', 'Inspect flight')
+  await click(p, 'Restart observation')
+  await openSubject(p, 'Meteors')
+  await click(p, 'Enhanced', 'Geminids activity', 'Inspect flight')
   await expect(p.getByLabel('Flight time')).toHaveAttribute('aria-valuetext', /^08:01:27\.711/)
   await click(p, 'Continue from here')
   const last = p.getByRole('button', { name: /Inspect last meteor/ })

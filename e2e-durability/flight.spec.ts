@@ -1,3 +1,4 @@
+import { openActivity } from '../e2e/observationRoutes'
 import { edit, trial, mass } from './experiment'
 import { interceptFlightEdits } from '../e2e/fixtures/experiment'
 import { nameSky, openSky, rows } from '../e2e/fixtures/workspaceRows'
@@ -164,7 +165,9 @@ test('Previous experiment', async ({ profile }) => {
   await start(p)
   await click(p, 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
-  await click(p, 'Restart observation', 'Inspect flight', 'Edit experiment')
+  await click(p, 'Restart observation')
+  await openActivity(p)
+  await click(p, 'Inspect flight', 'Edit experiment')
   await trial(p, 316)
   await click(p, 'Close panel', 'Next entry', 'Edit experiment')
   await trial(p, 710)

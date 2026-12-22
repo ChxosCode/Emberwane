@@ -1,3 +1,4 @@
+import { openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { waitForSurvey } from './tools'
 
@@ -16,7 +17,7 @@ async function openPrairie(p: Page, touch = false) {
   await button(p, 'Restart observation').click()
   if (touch) await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
   else await button(p, 'Reset view').click()
-  await button(p, 'Sky conditions').click()
+  await openConditions(p)
   await p.locator('[data-landscape] summary:visible').click()
   await expect(motion(p)).not.toBeChecked()
 }

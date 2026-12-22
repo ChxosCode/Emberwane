@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
+import { openActivity } from './observationRoutes'
 import { openTool } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -56,6 +57,27 @@ test('keyboard aiming holds the displayed sky, preserves pause, and resumes the 
   await altitude.press('Escape')
   await expect(panel(p)).toHaveCount(0)
   await expect(button(p, 'Play')).toBeVisible()
+})
+
+test('observation zoom buttons match keyboard steps and never move the clock', async ({
+  page: p,
+}) => {
+  await p.goto('/')
+  await button(p, 'Pause').click()
+  const utc = p.getByLabel('Simulation UTC')
+  const held = await utc.getAttribute('datetime')
+  const fov = p.getByRole('slider', { name: 'Field of view' })
+  await click(p, 'Zoom in')
+  await expect(fov).toHaveValue('69')
+  await p.keyboard.press('-')
+  await expect(fov).toHaveValue('72')
+  await fov.press('Home')
+  await expect(button(p, 'Zoom in')).toBeDisabled()
+  await click(p, 'Zoom out')
+  await expect(fov).toHaveAttribute('aria-valuetext', '2.2 degrees')
+  await click(p, 'Reset view')
+  await expect(fov).toHaveValue('72')
+  await expect(utc).toHaveAttribute('datetime', held!)
 })
 
 test('Flight preserves tracking on zoom, releases it on a turn and keeps the experiment draft', async ({
@@ -121,7 +143,9 @@ test('ordinary Flight and Observation headers clear Camera through the toolbar b
   await click(p, 'Pause')
   for (const flight of [false, true]) {
     if (flight) {
-      await click(p, 'Observation settings', 'Restart observation', 'Inspect flight')
+      await click(p, 'Observation settings', 'Restart observation')
+      await openActivity(p)
+      await click(p, 'Inspect flight')
       await expect(p.getByLabel('Flight time', { exact: true })).toBeVisible()
     }
     for (const width of [
@@ -131,7 +155,7 @@ test('ordinary Flight and Observation headers clear Camera through the toolbar b
       await expect(button(p, width <= 760 ? 'More' : 'Camera')).toBeVisible()
       if (flight) await expect(button(p, width < 1180 ? 'Tools' : 'Overview')).toBeVisible()
       const overlap = await p
-        .locator('header button:visible,header .compass:visible')
+        .locator('header button:visible, footer .camera:visible, footer .compass:visible')
         .evaluateAll((nodes) => {
           const boxes = nodes.map((el) => el.getBoundingClientRect())
           return boxes.some(

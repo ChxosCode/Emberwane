@@ -1,3 +1,4 @@
+import { openActivity, openSubject, openConditions } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -24,6 +25,7 @@ test('Find a meteor selects a reference sighting and returns to the original loc
 }) => {
   await setup(page)
   await button(page, 'Restart observation').click()
+  await openActivity(page)
   await expect(page.getByText(/Taller ticks mean greater mass/)).toBeVisible()
   const original = await field(page, 'Simulation UTC').getAttribute('datetime')
   await button(page, 'Find a meteor').click()
@@ -70,6 +72,8 @@ test('reopening setup previews the new observation and supports cancel or restar
   }
   await edit()
   await dialog.getByRole('button', { name: 'Close observation settings' }).click()
+  await openActivity(page)
+  await openSubject(page, 'Meteors')
   await expect(field(page, 'Simulation seed')).toHaveValue('837294')
   await expect(button(page, 'Natural')).toHaveAttribute('aria-pressed', 'true')
   await expect(field(page, 'Simulation UTC')).toContainText('08:00:10')
@@ -77,10 +81,12 @@ test('reopening setup previews the new observation and supports cancel or restar
   await edit()
   await button(page, 'Restart observation').click()
   await button(page, 'Discard and continue').click()
+  await openActivity(page)
+  await openSubject(page, 'Meteors')
   await expect(field(page, 'Simulation seed')).toHaveValue('37')
   await expect(button(page, 'Enhanced')).toHaveAttribute('aria-pressed', 'true')
   await expect(field(page, 'Simulation UTC')).toContainText('08:00:00')
-  await button(page, 'Sky conditions').click()
+  await openConditions(page)
   await expect(page.getByTestId('zenith-sky')).toHaveText('17.00')
 })
 
@@ -88,6 +94,7 @@ test('manual discovery is cancellable and invalidated by a seek', async ({ page 
   const dialog = await setup(page)
   await dialog.getByLabel('Sky model').selectOption('thermal')
   await button(page, 'Restart observation').click()
+  await openActivity(page)
   await button(page, 'Find a meteor').click()
   await button(page, 'Cancel search').click()
   await expect(page.getByRole('status').filter({ hasText: 'Search canceled.' })).toBeVisible()

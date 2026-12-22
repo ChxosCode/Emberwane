@@ -1,3 +1,4 @@
+import { openSubject } from './observationRoutes'
 import { allowFault, test, expect, type Page } from '../tools/release/browser'
 import type { WorkingSnapshot } from '../src/persistence/workspace'
 
@@ -70,7 +71,7 @@ test('restores a framed sky, guides and original opening on a different screen',
   await page.goto(fixture)
   await button(page, 'Pause').click()
   await page.getByRole('button', { name: /14 Dec 2026/ }).click()
-  for (const name of ['Sky guides', 'Show shower guide', 'Frame shower guide'])
+  for (const name of ['Stars & planets', 'Sky guides', 'Show shower guide', 'Frame shower guide'])
     await button(page, name).click()
   const saved = await capture(page)
   expect(saved.observation.navigation?.celestial).toBe('constellation:Gem')
@@ -136,5 +137,6 @@ test('an inspection in the valley keeps its own mask above a prairie observation
   await button(page, 'Back to observation').click()
   await expect(page.getByLabel('Simulation UTC')).toBeVisible()
   await page.getByRole('button', { name: /14 Dec 2026/ }).click()
+  await openSubject(page, 'Atmosphere')
   await expect(button(page, 'Sky conditions')).toContainText('Open Prairie')
 })

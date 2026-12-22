@@ -13,7 +13,7 @@ async function openMap(p: Page) {
 }
 async function center(p: Page, name: string) {
   await p.keyboard.press('n')
-  const finder = p.getByRole('dialog', { name: 'Find in sky' })
+  const finder = p.getByRole('search', { name: 'Find in sky' })
   await finder.getByRole('searchbox').fill(name)
   await finder.getByRole('button', { name: 'Center ' + name, exact: true }).click()
   await expect(finder).toBeHidden()

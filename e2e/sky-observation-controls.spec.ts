@@ -1,3 +1,4 @@
+import { openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -19,7 +20,7 @@ test('planet bearings remain available with the display hidden and no change of 
 }) => {
   await p.goto('/')
   await click(p, 'Pause', 'Rewind 10 seconds')
-  await date(p).click()
+  await openSubject(p, 'Observation')
   await p.locator('summary').filter({ hasText: 'Astronomical details' }).press('Space')
   const readings = p.getByRole('region', { name: 'Planets above the horizon' })
   await expect(readings.getByRole('row')).toHaveCount(3)
@@ -40,8 +41,7 @@ test('planet bearings remain available with the display hidden and no change of 
   )
   await p.reload()
   await click(p, 'Pause')
-  await date(p).click()
-  await click(p, 'Sky conditions')
+  await openConditions(p)
   await expect(planets(p)).toBeChecked()
 })
 
@@ -84,6 +84,7 @@ test.describe('compact lunar view', () => {
     await p.goto('/')
     await click(p, 'Pause', 'Explore', 'Moonlit Geminids', 'Pause', 'Rewind 10 seconds')
     await date(p).tap()
+    await button(p, 'Atmosphere').tap()
     await button(p, 'Sky conditions').tap()
     const details = p.locator('.moon-details:visible')
     await details.locator('summary').tap()
@@ -93,12 +94,12 @@ test.describe('compact lunar view', () => {
     await expect(details).toContainText('362,818 km')
     await button(p, 'Center Moon').tap()
     await expect(date(p)).toHaveAttribute('aria-expanded', 'false')
-    await expect(date(p)).toBeFocused()
+    await expect(button(p, 'Sky conditions')).toBeFocused()
     await expect(p.getByTestId('azimuth')).toHaveText('266°')
     await expect(p.getByTestId('altitude')).toHaveText('45°')
     await field(p).press('Home')
     await p.setViewportSize({ width: 568, height: 320 })
-    await date(p).tap()
+    await button(p, 'Sky conditions').tap()
     await expect(details.locator('dl')).toBeVisible()
     await expect(details).toContainText('Waxing gibbous')
     await button(p, 'Center Moon').tap()

@@ -1,13 +1,9 @@
+import { openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const appearance = (p: Page) => p.getByRole('combobox', { name: 'Sky appearance' })
 const milkyWay = (p: Page) => p.getByRole('checkbox', { name: 'Milky Way', exact: true })
-
-async function conditions(p: Page) {
-  await p.getByRole('button', { name: /14 Dec 2026/ }).click()
-  await button(p, 'Sky conditions').click()
-}
 
 // This crop crosses the winter Milky Way to the left of Polaris, clear of the HUD.
 async function winterSky(p: Page) {
@@ -17,7 +13,7 @@ async function winterSky(p: Page) {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   )
-  return p.screenshot({ clip: { x: 365, y: 160, width: 320, height: 440 } })
+  return p.screenshot({ clip: { x: 430, y: 160, width: 320, height: 440 } })
 }
 
 test.afterEach(async ({ page }) => {
@@ -32,7 +28,7 @@ test('the Milky Way toggles on the paused sky without changing the scientific re
   await p.goto('/')
   await button(p, 'Pause').click()
   await button(p, 'Rewind 10 seconds').click()
-  await conditions(p)
+  await openConditions(p)
   await expect(appearance(p)).toHaveAccessibleDescription(/Natural.*Detailed.*Milky Way/)
   await expect(appearance(p)).toHaveValue('natural')
   await expect(milkyWay(p)).toBeChecked()
@@ -72,7 +68,7 @@ test.describe('compact sky appearance', () => {
   }) => {
     await p.goto('/')
     await button(p, 'Pause').tap()
-    await conditions(p)
+    await openConditions(p)
     await milkyWay(p).tap()
     await button(p, 'Reset conditions').tap()
     await expect(milkyWay(p)).not.toBeChecked()
@@ -82,14 +78,14 @@ test.describe('compact sky appearance', () => {
     await expect(milkyWay(p)).not.toBeChecked()
     await button(p, 'Done').tap()
     await p.setViewportSize({ width: 390, height: 844 })
-    await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
+    await button(p, 'Close sky controls').tap()
     await button(p, 'Explore').tap()
     await button(p, 'Inspect a Geminid').tap()
     await button(p, 'Observing conditions').tap()
     await expect(milkyWay(p)).not.toBeChecked()
     await p.reload()
     await button(p, 'Pause').tap()
-    await conditions(p)
+    await openConditions(p)
     await expect(milkyWay(p)).toBeChecked()
   })
 })

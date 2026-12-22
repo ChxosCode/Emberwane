@@ -1,3 +1,4 @@
+import { openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { openTool } from './tools'
 
@@ -30,13 +31,14 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
   await click(p, 'Pause', 'Observation settings')
   const setup = dialog(p, 'Observation settings')
   await setup.getByLabel('Start time (UTC)').fill('08:01:26')
-  await click(p, 'Restart observation', 'Inspect flight')
+  await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight')
   await edit(p, '412')
   await click(p, 'Back to observation')
   const restore = button(p, 'Restore last experiment')
   const identity = /Geminid experiment .*14 Dec 2026.*08:01:26\.533 UTC/
   await expect(restore).toBeVisible()
   await expect(restore).toHaveAccessibleDescription(identity)
+  await openSubject(p, 'Meteors')
   await click(p, 'Geminid flights')
   await expect(restore).toHaveCount(0)
   await expect(p.getByText(/Restorable in this tab.*Turn on Geminid flights/)).toBeVisible()

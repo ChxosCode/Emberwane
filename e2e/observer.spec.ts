@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
+import { openActivity, openSubject } from './observationRoutes'
 import { waitForSurvey } from './tools'
 
 async function skyFrame(page: Page) {
@@ -27,7 +28,7 @@ test.afterEach(async ({ page }) => {
 })
 
 test('rewinding restores the exact rendered sky while paused', async ({ page }) => {
-  const clock = page.locator('time')
+  const clock = page.getByLabel('Elapsed time', { exact: true })
   await expect(clock).toHaveText(/^\d{2}:\d{2}:\d{2}$/)
   await expect(clock).not.toHaveText('00:00:00')
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
@@ -93,11 +94,11 @@ test('a meteor behind the observer can be recovered after turning and rewinding'
   await page.keyboard.press('r')
   await expect(heading).toHaveText('000°')
   await page.keyboard.press('l')
-  await expect(page.locator('time')).toHaveText('00:00:10')
+  await expect(page.getByLabel('Elapsed time', { exact: true })).toHaveText('00:00:10')
   await lookSouth()
   expect((await skyFrame(page)).equals(opening)).toBe(false)
   await page.keyboard.press('j')
-  await expect(page.locator('time')).toHaveText('00:00:00')
+  await expect(page.getByLabel('Elapsed time', { exact: true })).toHaveText('00:00:00')
   expect((await skyFrame(page)).equals(opening)).toBe(true)
 })
 
@@ -144,6 +145,8 @@ test('the UTC map locates the radiant, rewinds Earth rotation and restores the p
   const utc = page.getByLabel('Simulation UTC')
   await expect(utc).toHaveAttribute('datetime', '2026-12-14T08:00:00.000Z')
   const panel = page.getByRole('complementary', { name: 'Sky map details' })
+  await openSubject(page, 'Observation')
+  await panel.getByText('Astronomical details', { exact: true }).click()
   await expect(panel).toContainText('261.96°')
   await expect(panel).toContainText('07:41:31')
   await expect(panel).toContainText('121.4 km')
@@ -166,11 +169,13 @@ test('the UTC map locates the radiant, rewinds Earth rotation and restores the p
 
   await page.keyboard.press('r')
   await expect(marker).toBeHidden()
+  await openSubject(page, 'Meteors')
   await panel.getByRole('button', { name: 'Center Geminid radiant' }).click()
   await expect(marker).toBeVisible()
   await page.getByRole('combobox').selectOption('3600')
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(utc).not.toHaveAttribute('datetime', '2026-12-14T08:00:00.000Z')
+  await openSubject(page, 'Observation')
   await panel.getByRole('button', { name: 'Return to demo' }).click()
   await page.getByRole('button', { name: 'Discard and continue' }).click()
   await expect(page.getByLabel('Elapsed time')).toHaveText('00:00:00')
@@ -195,7 +200,10 @@ test('map inputs respect UTC midnight, location, seasonal coverage and validatio
   await latitude.fill('-90')
   await expect(dialog).toContainText('Below horizon')
   await apply.click()
-  await expect(page.getByRole('complementary')).toContainText('Below horizon')
+  await openSubject(page, 'Meteors')
+  await expect(page.getByRole('complementary', { name: 'Sky map details' })).toContainText(
+    'Below horizon',
+  )
   await expect(page.getByTestId('radiant-marker')).toHaveCount(0)
 
   await page.keyboard.press('m')
@@ -210,18 +218,25 @@ test('map inputs respect UTC midnight, location, seasonal coverage and validatio
     'datetime',
     '2024-03-01T00:00:05.000Z',
   )
-  await expect(page.getByRole('complementary')).toContainText('1 Mar 2024')
+  await expect(
+    page.getByRole('button', { name: 'Observation settings', exact: true }),
+  ).toContainText('1 Mar 2024')
   await page.keyboard.press('j')
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
     'datetime',
     '2024-02-29T23:59:55.000Z',
   )
-  await expect(page.getByRole('complementary')).toContainText('Out of season')
+  await openSubject(page, 'Meteors')
+  await expect(page.getByRole('complementary', { name: 'Sky map details' })).toContainText(
+    'Out of season',
+  )
   await page.keyboard.press('m')
   await dialog.getByRole('button', { name: 'Use Chicago preset' }).click()
   await expect(dialog).toContainText('196.8° AZ')
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('complementary')).toContainText('Out of season')
+  await expect(page.getByRole('complementary', { name: 'Sky map details' })).toContainText(
+    'Out of season',
+  )
 })
 
 test('inspect and replay Geminid entries independently of camera, seed filters and playback speed', async ({
@@ -240,6 +255,8 @@ test('inspect and replay Geminid entries independently of camera, seed filters a
   const inspect = inspector.getByRole('button', { name: 'Inspect entry', exact: true })
   const next = inspector.getByRole('button', { name: 'Next entry', exact: true })
   const id = inspector.locator('code')
+  await openSubject(page, 'Meteors')
+  await openActivity(page)
   await expect(inspector).toContainText('21 entries')
   await expect(inspector).toContainText('0.01986')
   await expect(sky).toContainText('Geminid radiant · GMN')
@@ -284,6 +301,7 @@ test('inspect and replay Geminid entries independently of camera, seed filters a
   await page.keyboard.press('g')
   await expect(inspector).toBeHidden()
   await expect(sky).not.toContainText('GMN')
+  await openSubject(page, 'Observation')
   await sky.getByRole('button', { name: 'Return to demo' }).click()
   await page.getByRole('button', { name: 'Discard and continue' }).click()
   await expect(page.getByLabel('Elapsed time')).toBeVisible()
@@ -296,7 +314,9 @@ test('a fading marker from before the start seeks to its precise entry and recen
   await page.keyboard.press('m')
   await page.getByLabel('Show Geminid flights').uncheck()
   await page.getByRole('button', { name: 'Start observation', exact: true }).click()
+  await openSubject(page, 'Meteors')
   await page.getByRole('button', { name: 'Entry markers', exact: true }).click()
+  await page.getByRole('button', { name: 'Close sky controls', exact: true }).click()
   const point = page.getByRole('button', { name: /Inspect entry at 07:59:/ }).first()
   await expect(point).toBeVisible()
   const title = await point.getAttribute('aria-label')
@@ -343,6 +363,7 @@ test.describe('entry inspector on touch screens', () => {
     await expand.tap()
     await expect(page.locator('.entry-point.picked')).toBeInViewport({ ratio: 1 })
     await page.getByRole('button', { name: /14 Dec 2026/ }).tap()
+    await page.getByRole('button', { name: 'Observation', exact: true }).tap()
     await page.getByRole('button', { name: 'Return to demo' }).tap()
     await page.getByRole('button', { name: 'Discard and continue' }).tap()
     await expect(page.getByLabel('Elapsed time')).toBeVisible()

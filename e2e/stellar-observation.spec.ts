@@ -1,3 +1,4 @@
+import { openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { waitForSurvey } from './tools'
 
@@ -87,7 +88,7 @@ test('the opening is editable and both sky-only and demo visits restore the actu
   await click(p, 'Close observation settings', 'Forward 10 seconds')
   await p.keyboard.press('ArrowRight')
   const parked = await utc(p).getAttribute('datetime')
-  await date(p).click()
+  await openSubject(p, 'Meteors')
   await expect(button(p, 'Natural')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(p, 'Flight paths')).toHaveAttribute('aria-pressed', 'false')
   await click(p, 'Explore', 'Explore the night sky')
@@ -99,10 +100,10 @@ test('the opening is editable and both sky-only and demo visits restore the actu
   await expect(p.getByTestId('altitude')).toHaveText('40°')
   await click(p, 'Reset view')
   await expect(p.getByTestId('altitude')).toHaveText('45°')
-  await date(p).click()
+  await openSubject(p, 'Meteors')
   for (const layer of ['Geminid flights', 'Entry markers'])
     await expect(button(p, layer)).toHaveAttribute('aria-pressed', 'false')
-  await click(p, 'Sky conditions')
+  await openConditions(p)
   await expect(appearance(p)).toHaveValue('natural')
   await click(p, 'Explore', 'Fictional demo')
   await expect(p.getByRole('dialog')).toHaveCount(0)
@@ -188,8 +189,7 @@ test('star presentation changes the paused sky independently of meteor and obser
 }) => {
   await p.goto('/')
   await click(p, 'Pause', 'Rewind 10 seconds')
-  await date(p).click()
-  await click(p, 'Sky conditions')
+  await openConditions(p)
   await expect(appearance(p)).toHaveValue('natural')
   await expect(twinkle(p)).toBeChecked()
   await expect(p.getByTestId('zenith-limit')).toHaveText('6.52')
@@ -217,6 +217,7 @@ test('star presentation changes the paused sky independently of meteor and obser
   await click(p, 'Rewind 10 seconds')
   expect((await frame(p)).equals(natural)).toBe(true)
   await click(p, 'Done')
+  await openSubject(p, 'Meteors')
   await expect(button(p, 'Natural')).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -228,6 +229,7 @@ test.describe('compact sky settings', () => {
     await p.goto('/')
     await button(p, 'Pause').tap()
     await date(p).tap()
+    await button(p, 'Atmosphere').tap()
     await button(p, 'Sky conditions').tap()
     await expect(twinkle(p)).not.toBeChecked()
     await p.emulateMedia({ reducedMotion: 'no-preference' })
@@ -241,7 +243,7 @@ test.describe('compact sky settings', () => {
     await expect(appearance(p)).toBeInViewport({ ratio: 1 })
     await expect(twinkle(p)).toBeChecked()
     await button(p, 'Done').tap()
-    await date(p).tap()
+    await button(p, 'Close sky controls').tap()
     await click(p, 'Explore', 'Inspect a Geminid')
     await click(p, 'Observing conditions')
     await expect(appearance(p)).toHaveValue('detailed')

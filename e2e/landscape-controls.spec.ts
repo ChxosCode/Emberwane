@@ -1,3 +1,4 @@
+import { openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { landscapes, type LandscapeId } from '../src/landscapes/registry'
 
@@ -50,12 +51,14 @@ test('setup stages the panorama without changing the active sky until submit', a
   await action(p).click()
   await expect(dialog(p)).toBeHidden()
   expect(images).toHaveLength(1)
+  await openSubject(p, 'Atmosphere')
   const pane = button(p, 'Sky conditions')
   await expect(pane).toContainText('Mountain Valley')
   await button(p, 'Observation settings').click()
   await expect(land(p)).toHaveValue('mountain-valley')
   await action(p).click()
   await expect(dialog(p)).toBeHidden()
+  await openSubject(p, 'Atmosphere')
   await expect(pane).toContainText('Mountain Valley')
   expect(images).toHaveLength(1)
 })
@@ -86,6 +89,7 @@ test('a cancelled landscape request preserves the current map and the next setup
   release()
   await p.unrouteAll({ behavior: 'wait' })
   await expect(clock(p)).toHaveText(/08:00:00/)
+  await openSubject(p, 'Atmosphere')
   await expect(button(p, 'Sky conditions')).toContainText('Open Prairie')
 })
 
@@ -93,7 +97,7 @@ test('live selection updates the skyline independently of observer conditions or
   page: p,
 }) => {
   await action(p).click()
-  await button(p, 'Sky conditions').click()
+  await openConditions(p)
   await expect(land(p).locator('option')).toHaveText(landscapeNames)
   await expect(openSky(p)).toContainText(visible('open-prairie'))
   const detail = sky(p).getByText('Landscape details', { exact: true })
@@ -130,6 +134,7 @@ test.describe('compact landscape controls', () => {
     await expect(action(p)).toBeInViewport({ ratio: 1 })
     await action(p).tap()
     await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
+    await button(p, 'Atmosphere').tap()
     await button(p, 'Sky conditions').tap()
     await expect(land(p)).toBeInViewport({ ratio: 1 })
     await sky(p).getByText('Landscape details', { exact: true }).tap()

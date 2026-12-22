@@ -83,7 +83,7 @@ test('A faint crossing separates simulated light from tint and quality', async (
         .getByText('Color and appearance', { exact: true })
         .click()
       await p.getByLabel('Aurora quality', { exact: true }).selectOption('low')
-      await click(p, 'Back to sky map', 'Sky map 14 Dec 2026')
+      await click(p, 'Close sky controls')
     }
     const image = await crop(p)
     if ('palette' in change)

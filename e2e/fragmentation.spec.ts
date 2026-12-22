@@ -1,3 +1,4 @@
+import { openActivity, openSubject } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 import { openTool } from './tools'
 
@@ -17,6 +18,7 @@ async function open(p: Page, structure = 'intact', mobile = false) {
   await choose(p, 'Breakup', structure)
   await button(p, 'Restart observation').click()
   if (mobile) await button(p, 'Geminids activity').tap()
+  else await openActivity(p)
 }
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
@@ -95,6 +97,7 @@ test('whole sky, timeline and replay share the original ID and reaction to press
   const click = (name: string) => button(page, name).click()
   await open(page, 'split')
   await choose(page, 'Min. mass', '100')
+  await openSubject(page, 'Meteors')
   await click('Enhanced')
   await click('All sky')
   await expect(page.getByTestId('sightings')).toBeVisible({ timeout: 13000 })

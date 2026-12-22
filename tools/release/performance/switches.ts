@@ -142,6 +142,7 @@ export async function switches(
     for (let i = 0; i < 2; i++) await page.keyboard.press('Shift+ArrowDown')
     const details = button('Sky map 14 Dec 2026')
     if ((await details.getAttribute('aria-expanded')) === 'false') await details.click()
+    await button('Atmosphere').click()
     await button('Sky conditions').click()
     const scene = page.getByRole('combobox', { name: 'Landscape', exact: true })
     const quality = page.getByRole('combobox', { name: 'Landscape quality' })

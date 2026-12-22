@@ -1,3 +1,4 @@
+import { openSubject } from './observationRoutes'
 import { readFile } from 'node:fs/promises'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { guideScenario } from './fixtures/guideScenario'
@@ -327,6 +328,7 @@ test('terrain approval, cancellation and retry preserve the active and parked vi
   await click(p, 'Retry', 'Discard and continue', 'Discard and continue')
   await expect(p.getByRole('dialog')).toHaveCount(0, until)
   await click(p, 'Sky map 13 Aug 2026')
+  await openSubject(p, 'Atmosphere')
   await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
   await expect(button(p, 'Leave example')).toHaveCount(0)
   expect((await rows(p)).skies).toHaveLength(2)

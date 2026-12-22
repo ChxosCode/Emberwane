@@ -1,3 +1,4 @@
+import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -173,7 +174,8 @@ test('featured actions follow compatible settings and never attach to a matching
   await expect(button(page, 'Play')).toBeVisible()
   await expect(zoom).toHaveValue(previousZoom)
   await expect(page.getByTestId('azimuth')).toHaveText('189°')
-  await expect(button(page, 'Geminids activity')).toHaveAttribute('aria-expanded', 'true')
+  await expect(button(page, 'Geminids activity')).toHaveAttribute('aria-expanded', 'false')
+  await openActivity(page)
   await expect(featured(page)).toHaveCount(0)
 })
 

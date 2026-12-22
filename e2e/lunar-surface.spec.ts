@@ -1,3 +1,4 @@
+import { openConditions } from './observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -30,8 +31,8 @@ test('the lunar surface loads on demand, retries and survives a graphics interru
   await click('Pause')
   expect(downloads).toBe(0)
   await click('Explore', 'Moonlit Geminids', 'Pause', 'Rewind 10 seconds')
-  await p.getByRole('button', { name: /14 Dec 2024/ }).click()
-  await click('Sky conditions', 'Center Moon')
+  await openConditions(p)
+  await click('Center Moon')
   await p.getByLabel('Field of view', { exact: true }).press('Home')
   await expect(p.getByText(/Lunar surface unavailable/)).toBeVisible()
   const before = await crop(p)

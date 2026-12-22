@@ -1,3 +1,4 @@
+import { openConditions } from './observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { landscapes } from '../src/landscapes/registry'
 
@@ -23,7 +24,8 @@ async function stage(p: Page) {
   await expect(landscape(p)).toHaveValue(prairie)
 }
 async function activate(p: Page) {
-  await click(p, 'Restart observation', 'Sky conditions')
+  await click(p, 'Restart observation')
+  await openConditions(p)
   await details(p).click()
   await expect(quality(p)).toHaveValue('auto')
 }
@@ -169,6 +171,7 @@ test('quality changes preserve a selected flight and all visibility readings', a
   await expect(cursor).toHaveAttribute('aria-valuetext', '08:03:48.871 UTC')
   await click(p, 'View example sky')
   await p.getByRole('button', { name: /14 Dec 2026/ }).click()
+  await button(p, 'Atmosphere').click()
   await expect(button(p, 'Sky conditions')).toContainText('Open Prairie')
   await click(p, 'Sky conditions')
   await details(p).click()
@@ -305,6 +308,7 @@ test.describe('compact panorama controls', () => {
     await stage(p)
     await button(p, 'Restart observation').tap()
     await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
+    await button(p, 'Atmosphere').tap()
     await button(p, 'Sky conditions').tap()
     await details(p).tap()
     await expect(quality(p)).toHaveAccessibleDescription(/Using Compact/)

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
+import { openSubject } from './observationRoutes'
 import { measure } from '../tools/release/contrast'
 import { applyTextSpacing } from './textSpacing'
 
@@ -19,7 +20,9 @@ test('sky labels, transport and field of view remain legible over a white sky', 
 }) => {
   await start(page)
   const result = await measure(page, [
-    '.bearing span:not(.divider)',
+    '.bearing .angle span',
+    '.bearing output',
+    '.fov output',
     '.fov span',
     '.transport time',
     '.transport small',
@@ -40,10 +43,18 @@ test('increased contrast keeps the night palette and removes sky bleed-through',
   const time = page.getByLabel('Simulation UTC')
   const utc = await time.getAttribute('datetime')
   await page.emulateMedia({ contrast: 'more' })
-  for (const selector of ['.bearing', '.fov', '.transport.glass', '.panel']) {
-    await expect(page.locator(selector).first()).toHaveCSS('background-color', 'rgb(16, 21, 33)')
+  for (const selector of [
+    '.bearing',
+    '.fov',
+    '.transport',
+    '.observation-title',
+    '.observation-actions',
+  ]) {
+    await expect(page.locator(selector).first()).toHaveCSS('background-color', 'rgb(19, 20, 22)')
   }
-  await expect(button(page, 'Play')).toHaveCSS('background-color', 'rgb(255, 163, 73)')
+  await expect(button(page, 'Play')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await button(page, map).click()
+  await expect(page.locator('.carbon-sky')).toHaveCSS('background-color', 'rgb(13, 14, 16)')
   await expect(time).toHaveAttribute('datetime', utc!)
 })
 
@@ -56,10 +67,19 @@ test('selection and keyboard focus have independent marks without changing the t
   const all = button(page, 'All sky')
   await all.press('Shift+Tab')
   await expect(local).toBeFocused()
-  await expect(local).toHaveCSS('box-shadow', /3px 0px 0px 0px inset.*0px -2px 0px 0px inset/)
+  const mark = () => local.evaluate((el) => getComputedStyle(el, '::before').clipPath)
+  await expect(local).toHaveAttribute('aria-pressed', 'true')
+  await expect(local).toHaveCSS('background-color', 'rgb(198, 203, 211)')
+  await expect(local).toHaveCSS('color', 'rgb(20, 21, 23)')
+  await expect(local).toHaveCSS('box-shadow', 'none')
+  await expect(local).toHaveCSS('outline-style', 'none')
+  expect(await mark()).toContain('polygon')
   await local.press('Tab')
-  await expect(local).toHaveCSS('box-shadow', /3px 0px 0px 0px inset$/)
-  await expect(all).toHaveCSS('box-shadow', /0px -2px 0px 0px inset/)
+  await expect(local).toHaveCSS('background-color', 'rgb(51, 54, 59)')
+  expect(await mark()).toContain('polygon')
+  await expect(all).toBeFocused()
+  await expect(all).toHaveCSS('background-color', 'rgb(198, 203, 211)')
+  await expect(all).toHaveCSS('box-shadow', 'none')
   await expect(all).toHaveAttribute('aria-pressed', 'false')
 })
 
@@ -75,7 +95,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
       const fov = page.getByLabel('Field of view', { exact: true })
       await fov.press('ArrowRight')
       await expect(fov).toHaveValue('73')
-      await button(page, map).click()
+      await openSubject(page, 'Meteors')
       const paths = button(page, 'Flight paths')
       const knob = () =>
         paths.locator('i').evaluate((el) => {
@@ -95,8 +115,14 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await button(page, 'Geminids activity').click()
       const local = button(page, 'Local entries')
       await button(page, 'All sky').press('Shift+Tab')
-      await expect(local).toHaveCSS('text-decoration-line', 'underline')
-      await expect(local).toHaveCSS('outline-style', 'dashed')
+      await expect(local).toBeFocused()
+      await expect(local).toHaveCSS('outline-style', 'none')
+      await expect(local).toHaveCSS('text-decoration-line', 'none')
+      const focusFill = await local.evaluate((el) => getComputedStyle(el).backgroundColor)
+      await local.press('Tab')
+      await expect(button(page, 'All sky')).toHaveCSS('background-color', focusFill)
+      await expect(local).not.toHaveCSS('background-color', focusFill)
+      await expect(local).toHaveAttribute('aria-pressed', 'true')
       const seed = page.getByLabel('Simulation seed', { exact: true })
       await seed.fill('-1')
       await seed.press('Tab')
@@ -127,6 +153,8 @@ test('the timed replay prompt waits for keyboard zoom to finish on a short scree
   const replay = button(page, 'Watch again')
   await expect(replay).toBeHidden()
   await page.keyboard.press('Shift+Tab')
+  await expect(button(page, 'Geminids activity')).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
   await expect(page.getByLabel('Playback speed')).toBeFocused()
   await expect(replay).toBeVisible()
 })
@@ -153,7 +181,7 @@ test('observation reflows around the open panel with text spacing and a magnifie
       .poll(() =>
         page.evaluate(() => {
           const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
-          return box('.launch').bottom <= box('.panel').top && box('.fov').right <= innerWidth
+          return box('.launch').bottom <= box('.hint').top && box('.fov').right <= innerWidth
         }),
       )
       .toBe(true)
@@ -170,9 +198,11 @@ test('observation reflows around the open panel with text spacing and a magnifie
     await expect(time).toHaveAttribute('datetime', original!)
   }
   await page.setViewportSize({ width: 320, height: 256 })
-  await button(page, map).click()
+  await openSubject(page, 'Meteors')
   await button(page, 'Enhanced').click()
   await expect(button(page, 'Enhanced')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Meteors')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(button(page, map)).toBeFocused()
   await expect(page.getByLabel('Field of view', { exact: true })).toBeInViewport({ ratio: 1 })

@@ -1,3 +1,4 @@
+import { openActivity } from './observationRoutes'
 import { expect, test, type Locator, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -60,8 +61,9 @@ test('shared states protect native focus, invalid drafts and reduced motion', as
   await expect(select).toHaveCSS('outline-style', 'none')
   await expectFocusCue(dialog.locator('.choice').filter({ has: select }))
   await button(p, 'Restart observation').click()
-  await expect(button(p, 'Local entries')).toHaveCSS('color', 'rgb(137, 235, 220)')
-  await expect(button(p, 'Local entries')).toHaveCSS('font-weight', '550')
+  await openActivity(p)
+  await expect(button(p, 'Local entries')).toHaveCSS('color', 'rgb(245, 245, 244)')
+  await expect(button(p, 'Local entries')).toHaveCSS('font-weight', '600')
   await expect(button(p, 'Inspect flight')).toBeInViewport({ ratio: 1 })
   await button(p, 'Inspect flight').click()
   const cursor = label(p, 'Flight time')
@@ -130,6 +132,7 @@ test('scientific controls and measured timelines fit at compact boundaries', asy
   }
   await enter(p)
   await button(p, 'Restart observation').click()
+  await openActivity(p)
   await button(p, 'Inspect flight').click()
   await button(p, 'Jump to thermal emission peak').click()
   await button(p, 'Illumination').click()

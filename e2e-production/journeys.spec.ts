@@ -1,3 +1,4 @@
+import { openActivity, openConditions } from '../e2e/observationRoutes'
 import { checkCredits, checkGuideDownload, type GuideName } from '../tools/release/downloads'
 import { expect, test, type Page } from '../tools/release/browser'
 import { verifyFragmentLimit, verifyThermalLayout, waitForSurvey } from '../e2e/tools'
@@ -210,7 +211,9 @@ test('a custom 08:00 sky produces the pinned report and restores an edited mass'
   await open(page)
   await click(page, 'Pause', 'Observation settings')
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
-  await click(page, 'Restart observation', 'All sky')
+  await click(page, 'Restart observation')
+  await openActivity(page)
+  await click(page, 'All sky')
   await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:00:00.000Z')
   await expect(page.getByTestId('sightings').locator('dd').first()).toHaveText('1.28')
   await expect(page.getByText('All sky · 63 candidates')).toBeVisible()
@@ -262,14 +265,16 @@ test('the survey, lunar surface and daylight render in the public sky', async ({
   const lunar = page.waitForResponse((r) => /lunar-surface-.*\.jpg$/.test(r.url()))
   await click(page, 'Explore', 'Moonlit Geminids', 'Pause', 'Rewind 10 seconds')
   expect((await lunar).ok()).toBe(true)
-  await page.getByRole('button', { name: /14 Dec 2024/ }).click()
-  await click(page, 'Sky conditions', 'Center Moon')
+  await openConditions(page)
+  await click(page, 'Center Moon')
   await page.getByLabel('Field of view', { exact: true }).press('Home')
   await expect(page.getByText(/Loading lunar surface|Lunar surface unavailable/)).toHaveCount(0)
   await capture(page, 'moon')
   await click(page, 'Observation settings')
   await page.getByLabel('Start time (UTC)').fill('17:00:00')
-  await click(page, 'Start custom observation', 'Sky conditions', 'Center Sun')
+  await click(page, 'Start custom observation')
+  await openConditions(page)
+  await click(page, 'Center Sun')
   await expect(utc(page)).toHaveAttribute('datetime', '2024-12-14T17:00:00.000Z')
   expect(
     parseFloat((await page.getByTestId('zenith-sky').innerText()).replace('−', '-')),

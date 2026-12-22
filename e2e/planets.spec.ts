@@ -1,3 +1,4 @@
+import { openConditions } from './observationRoutes'
 import { expect, test } from '../tools/release/browser'
 import { waitForSurvey } from './tools'
 
@@ -12,8 +13,7 @@ test('the opening sky shows Mars and Jupiter at the predicted directions on an i
   await button('Rewind 10 seconds').click()
   for (let i = 0; i < 9; i++) await page.keyboard.press('Shift+ArrowRight')
   await expect(page.getByTestId('azimuth')).toHaveText('124°')
-  await page.getByRole('button', { name: /14 Dec 2026/ }).click()
-  await button('Sky conditions').click()
+  await openConditions(page)
   const planets = page.getByRole('checkbox', { name: 'Planets', exact: true })
   await expect(planets).toBeChecked()
   async function sky() {

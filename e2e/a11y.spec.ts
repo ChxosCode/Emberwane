@@ -195,6 +195,15 @@ test.describe('compact controls', () => {
     await page.keyboard.press('Escape')
     await expect(more).toBeFocused()
     await more.press('Enter')
+    // More now also has desktop actions. A stop that remains in the
+    // menu stays available; the Help action moves to the toolbar.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(button(page, 'Close more actions')).toBeFocused()
+    await expect(button(page, 'My scenarios')).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    const menuHelp = page.getByRole('dialog').getByRole('button', { name: 'Help', exact: true })
+    await menuHelp.focus()
+    await expect(menuHelp).toBeFocused()
     await page.setViewportSize({ width: 1280, height: 800 })
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(button(page, 'Help')).toBeFocused()
@@ -215,7 +224,20 @@ test.describe('compact controls', () => {
       [844, 390],
     ] as const) {
       await page.setViewportSize({ width, height })
-      const targets = page.locator('footer button,footer select,footer input,header button:visible')
+      for (const name of [
+        'Reset view',
+        'Play',
+        'Rewind 10 seconds',
+        'Forward 10 seconds',
+        'Geminids activity',
+      ]) {
+        await expect(button(page, name)).toBeVisible()
+      }
+      await expect(page.getByRole('slider', { name: 'Field of view' })).toBeVisible()
+      await expect(page.getByRole('combobox', { name: 'Playback speed' })).toBeVisible()
+      const targets = page.locator(
+        'footer button:visible,footer select:visible,footer input:visible,header button:visible',
+      )
       await expect
         .poll(() =>
           targets.evaluateAll((nodes) =>

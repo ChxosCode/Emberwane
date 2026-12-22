@@ -1,3 +1,4 @@
+import { openActivity } from '../e2e/observationRoutes'
 import { allowFault, expect, test, type Page, type Route } from '../tools/release/browser'
 import { waitForSurvey } from '../e2e/tools'
 
@@ -288,6 +289,7 @@ test('a failed guided train restores a playing observation and its saved trial',
   await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:01:26')
   await button(page, 'Restart observation').click()
+  await openActivity(page)
   await button(page, 'Inspect flight').click()
   await button(page, 'Edit experiment').click()
   const mass = page.getByLabel('Mass', { exact: true })

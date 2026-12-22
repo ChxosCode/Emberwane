@@ -1,3 +1,4 @@
+import { openConditions } from '../e2e/observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { makeUnavailable } from '../e2e/fixtures/unavailableWork'
 import { rows } from '../e2e/fixtures/workspaceRows'
@@ -180,8 +181,7 @@ test('packaged controls keep names and label references across observation, insp
   await button(page, 'Geminids activity').click()
   await verifySurface(page, 'Local entries')
   await button(page, 'Collapse Geminids panel').click()
-  await button(page, 'Sky map 14 Dec 2026').click()
-  await button(page, 'Sky conditions').click()
+  await openConditions(page)
   await expect(group(page, 'Sky conditions')).toBeVisible()
   await verifySurface(page, 'Sky conditions')
   await button(page, 'Observation settings').click()

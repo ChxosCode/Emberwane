@@ -43,6 +43,7 @@ export async function workspaces(
   await page.locator('canvas[data-milky-way="ready"]').waitFor()
   for (let cycle = 0; cycle < cycles; cycle++) {
     if ((await sky.getAttribute('aria-expanded')) === 'false') await sky.click()
+    await button('Atmosphere').click()
     await button('Sky conditions').click()
     for (const [id, name] of [
       ['mountain-valley', 'Mountain Valley'],

@@ -38,7 +38,7 @@ test('Aurora recipient restart', async ({ profile, browserName }) => {
   await expect(seed).toHaveValue('150')
   await seed.fill('311')
   await seed.press('Enter')
-  await click(p, 'Back to sky map', 'Sky map 14 Dec 2026', 'Explore', 'Save a copy')
+  await click(p, 'Close sky controls', 'Explore', 'Save a copy')
   await nameSky(p, name)
   const variation = { ...file.scenario, aurora: { ...file.scenario.aurora!, seed: 311 } }
   const saved = (await rows(p)).skies
@@ -79,7 +79,7 @@ test('Aurora recipient restart', async ({ profile, browserName }) => {
   expect(openingUtc).toBe('2026-12-14T08:01:24.000Z')
   await click(next, 'Explore', 'Aurora')
   await expect(next.getByRole('spinbutton', { name: 'Aurora seed' })).toHaveValue('311')
-  await click(next, 'Back to sky map', 'Sky map 14 Dec 2026')
+  await click(next, 'Close sky controls')
   const output = join(directory, browserName + '-aurora.emberwane.json')
   await downloadSky(next, name, title, output)
   const bytes = readFileSync(output)

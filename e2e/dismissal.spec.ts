@@ -27,10 +27,10 @@ test('Escape leaves a nested setting, then its own panel, before leaving the vis
   await escape(page)
   await expect(button(page, date)).toHaveAttribute('aria-expanded', 'false')
   await expect(button(page, activity)).toHaveAttribute('aria-expanded', 'true')
-  await click(page, date, 'Sky conditions')
+  await click(page, date, 'Atmosphere', 'Sky conditions')
   await page.getByRole('slider', { name: 'Field azimuth' }).press('Escape')
   await expect(button(page, 'Sky conditions')).toBeFocused()
-  await click(page, 'Sky guides')
+  await click(page, 'Back to sky map', 'Stars & planets', 'Sky guides')
   // Focus is now outside both panels, so close the one used most recently.
   await button(page, 'Play').focus()
   await page.keyboard.down('Escape')
@@ -38,6 +38,8 @@ test('Escape leaves a nested setting, then its own panel, before leaving the vis
   await page.keyboard.down('Escape')
   await page.keyboard.up('Escape')
   await expect(button(page, date)).toHaveAttribute('aria-expanded', 'true')
+  await escape(page)
+  await expect(button(page, 'Stars & planets')).toBeFocused()
   await escape(page)
   await expect(button(page, date)).toBeFocused()
   await expect(button(page, date)).toHaveAttribute('aria-expanded', 'false')
@@ -73,6 +75,7 @@ test('entry details return to activity first, and parked panels never intercept 
     page,
     'Pause',
     'Sky map 14 Dec 2026',
+    'Meteors',
     'Entry markers',
     'Geminid flights',
     'Geminids activity',

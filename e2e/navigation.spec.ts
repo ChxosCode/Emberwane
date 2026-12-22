@@ -1,3 +1,4 @@
+import { openActivity } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 import { openTool, type ToolName } from './tools'
 
@@ -126,6 +127,7 @@ test('the first-use hint dismisses and Explore cancels pending discovery', async
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')
   await button(page, 'Restart observation').click()
+  await openActivity(page)
   await button(page, 'Find a meteor').click()
   await expect(button(page, 'Cancel search')).toBeVisible()
   await button(page, 'Explore').click()

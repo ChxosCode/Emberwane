@@ -1,3 +1,4 @@
+import { openActivity } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const menu = (p: Page, name: string) => p.getByRole('combobox', { name, exact: true })
@@ -15,6 +16,7 @@ async function open(p: Page, model = 'thermal', mobile = false) {
   await menu(p, 'Sky model').selectOption(model)
   await button(p, 'Restart observation').click()
   if (mobile) await button(p, 'Geminids activity').tap()
+  else await openActivity(p)
   await button(p, 'Inspect flight').click()
   await expect(button(p, 'Jump to thermal emission peak')).toBeEnabled()
 }

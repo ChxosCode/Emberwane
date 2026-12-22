@@ -1,3 +1,4 @@
+import { openConditions } from './observationRoutes'
 import { readFile } from 'node:fs/promises'
 import { test, expect, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
@@ -533,7 +534,7 @@ test('leaving the combined guide restores the previous display and held observat
   const planets = page.getByRole('checkbox', { name: 'Planets', exact: true })
   const milky = page.getByRole('checkbox', { name: 'Milky Way', exact: true })
   const at = await time(page).getAttribute('datetime')
-  await click(page, map, 'Sky conditions')
+  await click(page, map, 'Atmosphere', 'Sky conditions')
   await appearance.selectOption('detailed')
   await planets.uncheck()
   await milky.uncheck()
@@ -542,7 +543,7 @@ test('leaving the combined guide restores the previous display and held observat
   await click(page, 'Leave example')
   await expect(time(page)).toHaveAttribute('datetime', at!)
   await expect(button(page, 'Play')).toBeVisible()
-  await click(page, 'Sky conditions')
+  await openConditions(page)
   await expect(appearance).toHaveValue('detailed')
   await expect(planets).not.toBeChecked()
   await expect(milky).not.toBeChecked()

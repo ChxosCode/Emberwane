@@ -1,3 +1,4 @@
+import { openConditions } from '../e2e/observationRoutes'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '../tools/release/browser'
@@ -33,11 +34,6 @@ async function click(p: Page, ...labels: string[]) {
 async function activity(p: Page, c: Transfer) {
   const toggle = button(p, c.name + ' activity')
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
-}
-async function conditions(p: Page) {
-  const map = p.getByRole('button', { name: /^Sky map .*2026$/ })
-  if ((await map.getAttribute('aria-expanded')) === 'false') await map.click()
-  await click(p, 'Sky conditions')
 }
 
 async function opening(p: Page, c: Transfer) {
@@ -186,7 +182,7 @@ async function auroraPair(p: Page, c: Transfer, path: string) {
   const seed = p.getByRole('spinbutton', { name: 'Aurora seed' })
   await seed.fill('150')
   await seed.press('Enter')
-  await click(p, 'Back to sky map', 'Sky map 14 Dec 2026', 'Explore', 'Save a copy')
+  await click(p, 'Close sky controls', 'Explore', 'Save a copy')
   await nameSky(p, localName)
   const initial = await opening(p, c)
   const saved = (await rows(p)).skies[0]!.scenario
@@ -312,7 +308,7 @@ async function create(p: Page, c: Transfer, path: string) {
   if (c.authored) return authoredPair(p, c, path)
   await click(p, 'Explore', 'Watch ' + c.name, 'Pause', 'Rewind 10 seconds')
   if (c.landscapeId === 'mountain-valley') {
-    await conditions(p)
+    await openConditions(p)
     const terrain = p.getByRole('combobox', { name: 'Landscape', exact: true })
     await terrain.selectOption(c.landscapeId)
     await expect(terrain).toHaveAttribute('aria-busy', 'false')
@@ -367,7 +363,7 @@ async function create(p: Page, c: Transfer, path: string) {
 
   // A working sky with a different applied seed and an unfinished draft must
   // never become the source of the file, even when it is the visible sky.
-  await conditions(p)
+  await openConditions(p)
   const observer = field(p, 'Observer seed')
   await observer.fill(String(privateSeed))
   await observer.press('Enter')

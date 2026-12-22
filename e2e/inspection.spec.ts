@@ -1,3 +1,4 @@
+import { openActivity, openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { openTool, waitForSurvey } from './tools'
 
@@ -9,6 +10,7 @@ async function open(p: Page, time = '08:00:00') {
   await p.getByLabel('Start time (UTC)').fill(time)
   await p.getByLabel('Show Geminid flights').check()
   await button(p, 'Restart observation').click()
+  await openActivity(p)
 }
 async function reference(p: Page) {
   await open(p)
@@ -147,6 +149,7 @@ test('a recent flash is selectable by keyboard or sight line and return restores
   await expect(page.getByTestId('altitude')).toHaveText('24°')
   await expect(page.getByLabel('Field of view')).toHaveValue('72')
   await expect(button(page, 'Play')).toBeVisible()
+  await openSubject(page, 'Atmosphere')
   await expect(button(page, 'Sky conditions')).toContainText('21.7')
   // Projected point for this event at the default 1280×720 Playwright size.
   await page.mouse.click(665, 430)

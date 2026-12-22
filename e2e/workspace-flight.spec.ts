@@ -21,7 +21,7 @@ async function openTrial(p: Page) {
   await p.goto('/e2e/fixtures/scenario.html')
   await click(p, 'Pause', 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
-  await click(p, 'Restart observation', 'Inspect flight')
+  await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight')
   await expect(time(p)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
   await expect(button(p, 'Jump to thermal emission peak')).toBeEnabled()
   await click(p, 'Edit experiment')

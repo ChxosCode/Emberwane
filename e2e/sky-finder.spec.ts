@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '../tools/release/browser'
+import { openSubject } from './observationRoutes'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const date = (p: Page) => p.getByRole('button', { name: /14 Dec 2026/ })
-const finder = (p: Page) => p.getByRole('dialog', { name: 'Find in sky' })
+const finder = (p: Page) => p.getByRole('search', { name: 'Find in sky' })
 const field = (p: Page) => finder(p).getByRole('searchbox', { name: 'Search sky' })
 const selected = (p: Page) => p.getByRole('region', { name: 'Selected object' })
 const fov = (p: Page) => p.getByLabel('Field of view', { exact: true })
@@ -66,7 +67,7 @@ test('name, designation and HIP lookup separate selection from camera movement',
 test('guides and planet navigation keep independent display and navigation settings', async ({
   page: p,
 }) => {
-  await date(p).click()
+  await openSubject(p, 'Stars & planets')
   await button(p, 'Sky guides').click()
   const modes = p.getByRole('group', { name: 'Constellation figures' })
   await expect(modes.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
@@ -78,6 +79,7 @@ test('guides and planet navigation keep independent display and navigation setti
   await expect(opacity).toHaveAttribute('aria-valuetext', '100 percent')
   await opacity.press('Escape')
   await expect(button(p, 'Sky guides')).toBeFocused()
+  await openSubject(p, 'Observation')
   await p.locator('summary').filter({ hasText: 'Astronomical details' }).click()
   await button(p, 'Center Jupiter').click()
   await expect(selected(p)).toContainText('Jupiter')
@@ -86,6 +88,7 @@ test('guides and planet navigation keep independent display and navigation setti
   await expect(selected(p)).toBeHidden()
   await button(p, 'Back to view').click()
   await expect(p.getByTestId('azimuth')).toHaveText('349°')
+  await openSubject(p, 'Stars & planets')
   await button(p, 'Sky guides').click()
   await expect(names).toBeChecked()
   await expect(modes.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
@@ -118,9 +121,9 @@ test.describe('Find on touch', () => {
     // A fresh sky snapshot must not auto-close a panel the observer just opened.
     await date(p).tap()
     await button(p, 'Forward 10 seconds').tap()
-    await expect(date(p)).toHaveAttribute('aria-expanded', 'true')
+    await expect(p.getByRole('complementary', { name: 'Sky map details' })).toBeVisible()
     await button(p, 'Rewind 10 seconds').tap()
-    await date(p).tap()
+    await button(p, 'Close sky controls').tap()
     await p.setViewportSize({ width: 568, height: 320 })
     await expect(selected(p)).toBeInViewport({ ratio: 1 })
     await button(p, 'Back to view').tap()

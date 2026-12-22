@@ -57,6 +57,7 @@ test('an edited meteor remains identifiable in Help even with both simulation la
     'Pause',
     'Observation settings',
     'Restart observation',
+    'Geminids activity',
     'Inspect flight',
     'Edit experiment',
   )

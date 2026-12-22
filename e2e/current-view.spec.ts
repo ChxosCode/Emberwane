@@ -101,7 +101,7 @@ test('sky orientation distinguishes a selected object, camera center and mean ra
   await p.goto('/')
   await click(p, 'Pause', 'Rewind 10 seconds')
   await p.keyboard.press('n')
-  const find = p.getByRole('dialog', { name: 'Find in sky' })
+  const find = p.getByRole('search', { name: 'Find in sky' })
   await find.getByRole('searchbox').fill('Castor')
   await find.getByRole('button', { name: 'Castor', exact: true }).click()
   await open(p)

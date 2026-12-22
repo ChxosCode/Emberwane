@@ -1,3 +1,4 @@
+import { openSubject } from './observationRoutes'
 import { readFileSync } from 'node:fs'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { landscapes, type LandscapeId } from '../src/landscapes/registry'
@@ -173,6 +174,7 @@ test('a bad setup mask preserves the entire settings draft for a fresh retry', a
   await expect(start).toHaveValue('09:44:13')
   await expect(landscape).toHaveValue('mountain-valley')
   await click(page, 'Retry landscape')
+  await openSubject(page, 'Atmosphere')
   await expect(button(page, 'Sky conditions')).toContainText('Mountain Valley')
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
     'datetime',

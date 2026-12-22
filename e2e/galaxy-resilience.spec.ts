@@ -1,3 +1,4 @@
+import { openConditions } from './observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 
 const survey = /\/milky-way[^/]*\.bin(?:\?.*)?$/
@@ -28,8 +29,7 @@ async function visit(p: Page) {
   await p.goto('/')
   for (const name of ['Pause', 'Explore', 'View the Milky Way', 'Pause', 'Rewind 10 seconds'])
     await button(p, name).click()
-  await p.getByRole('button', { name: /14 Jul 2026/ }).click()
-  await button(p, 'Sky conditions').click()
+  await openConditions(p)
   await heldSky(p)
 }
 

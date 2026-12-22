@@ -1,3 +1,4 @@
+import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -181,6 +182,7 @@ test('individual local crossings are keyboard accessible and survive switching m
   await expect(entries).toHaveAccessibleDescription('Geminid crossings at 120 kilometers altitude.')
   await entries.check()
   await button(p, 'Restart observation').click()
+  await openActivity(p)
   const picker = field(p, 'Local entry by UTC')
   const inspect = button(p, 'Inspect chosen entry')
   await expect(inspect).toBeDisabled()
@@ -192,9 +194,12 @@ test('individual local crossings are keyboard accessible and survive switching m
   const date = p.getByRole('button', { name: /14 Dec 2026/ })
   const gem = button(p, 'Geminids activity')
   await expect(gem).toHaveAttribute('aria-expanded', 'true')
+  await expect(date).toBeHidden()
+  await button(p, 'Collapse Geminids panel').click()
   await expect(date).toHaveAttribute('aria-expanded', 'false')
   await date.click()
   await expect(gem).toHaveAttribute('aria-expanded', 'false')
+  await button(p, 'Close sky controls').click()
   await gem.click()
   await expect(picker).toHaveValue(id)
   await picker.press('Tab')
@@ -365,6 +370,7 @@ test.describe('touch observation', () => {
     await p.setViewportSize({ width: 844, height: 390 })
     await expect(seed).toHaveValue('-2')
     const date = p.getByRole('button', { name: /14 Dec 2026/ })
+    await button(p, 'Collapse Geminids panel').tap()
     await date.tap()
     await expect(field(p, 'Simulation seed')).toHaveCount(0)
     await button(p, 'Geminids activity').tap()

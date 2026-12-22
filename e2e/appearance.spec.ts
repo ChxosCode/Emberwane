@@ -1,3 +1,4 @@
+import { openActivity, openSubject } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -18,6 +19,8 @@ async function open(page: Page, phone = false, ref = false) {
   await run('Restart observation')
   if (phone) await run('Geminids activity')
   else {
+    await openSubject(page, 'Meteors')
+    await openActivity(page)
     await expect(label(page, 'Meteor optics')).toHaveValue('refined')
     if (ref) await label(page, 'Meteor optics').selectOption('reference')
   }
