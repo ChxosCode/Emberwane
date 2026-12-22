@@ -3,6 +3,7 @@ import '@fontsource-variable/outfit'
 import '../../src/style.css'
 import '../../src/styles/editors.css'
 import App from '../../src/App.vue'
+import '../../src/styles/carbon.css'
 import { trackKeyboard } from '../../src/observer/keyboardViewport'
 
 type ScenarioControls = Pick<
