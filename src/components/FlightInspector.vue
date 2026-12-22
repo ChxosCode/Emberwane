@@ -2047,6 +2047,15 @@ const rise = computed(() =>
     min-height: 32px;
   }
 }
+
+@media (max-height: 430px) {
+  .side-editor .drawer:has(.model-calculation .calculation-panel) {
+    scroll-padding-bottom: 68px;
+  }
+  .side-editor .model-calculation {
+    bottom: -10px;
+  }
+}
 </style>
 
 <style>

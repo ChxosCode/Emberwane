@@ -255,4 +255,30 @@ span {
     min-height: var(--target);
   }
 }
+
+/* A 320px landscape screen can have just 110px of editor left above
+   the plot. Let the explanation scroll while keeping both actions in reach. */
+@media (max-height: 430px) {
+  .side-editor .calculation-panel {
+    max-height: 66px;
+    padding: 2px 4px;
+    margin: 0;
+    font-size: 12px;
+  }
+  .side-editor .outcome > div:first-child {
+    overflow-y: auto;
+    max-height: 62px;
+    scrollbar-width: thin;
+  }
+  .side-editor .actions {
+    flex-direction: column;
+    gap: 2px;
+    max-width: 48%;
+  }
+  .side-editor .actions button {
+    padding: 1px 4px;
+    min-height: 30px;
+    line-height: 1.12;
+  }
+}
 </style>
