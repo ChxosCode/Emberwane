@@ -212,8 +212,15 @@ export function checkDistribution(
     required.add('MeteorDialog.js')
     required.add('MeteorDialog.css')
   }
-  // Both deferred dialogs share the same event and location descriptions.
-  if (existsSync(join(sourceRoot, 'src/observer/meteorSummary.ts')))
+  // Carbon uses the meteor descriptions in the live observation bundle.
+  // Earlier writers shared a separate chunk between the two deferred dialogs.
+  const highlights = new Map<string, string>()
+  if (existsSync(join(sourceRoot, 'src/components/carbon/CarbonHighlights.vue'))) {
+    for (const image of ['aurora.jpg', 'shower.jpg']) {
+      required.add(image)
+      highlights.set(image, 'src/assets/highlights/' + image)
+    }
+  } else if (existsSync(join(sourceRoot, 'src/observer/meteorSummary.ts')))
     required.add('meteorSummary.js')
   const names = new Map<string, string>()
   const sources = new Map<string, string>()
@@ -227,7 +234,7 @@ export function checkDistribution(
     )
       throw Error('Unreviewed or duplicate production file: ' + file.path)
     names.set(key, file.path)
-    const source = paths[key]
+    const source = paths[key] ?? highlights.get(key)
     if (source) {
       if (sha256(readFileSync(join(sourceRoot, source))) !== file.sha256)
         throw Error('Incorrect distributed bytes: ' + file.path)

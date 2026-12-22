@@ -41,6 +41,19 @@ it('rejects unreviewed content, links and incomplete distributions', () => {
   expect(() => inventory(dir)).toThrow(/symlink/)
 })
 
+it.each(['aurora', 'shower'])(
+  'checks the original bytes of the %s highlight only in Carbon',
+  (name) => {
+    const dir = temporary()
+    mkdirSync(join(dir, 'assets'))
+    const path = join(dir, 'assets', name + '-12345678.jpg')
+    writeFileSync(path, 'substitute')
+    const current = inventory(dir)
+    expect(() => checkDistribution(dir, current)).toThrow(/Incorrect distributed bytes/)
+    expect(() => checkDistribution(dir, current, '/', temporary())).toThrow(/Unreviewed/)
+  },
+)
+
 it('keeps every attempt separate and leaves an unfinished run blocked after interruption', async () => {
   const root = temporary()
   const a = createRun(root, 'release'),
