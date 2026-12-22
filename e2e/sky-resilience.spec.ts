@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
+import { openActivity } from './observationRoutes'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 async function open(page: Page, thermal = false) {
@@ -7,6 +8,7 @@ async function open(page: Page, thermal = false) {
   await button(page, 'Observation settings').click()
   if (thermal) await page.getByLabel('Sky model').selectOption('thermal')
   await button(page, 'Start observation').click()
+  if (!thermal) await openActivity(page)
 }
 
 type JobKind = 'report' | 'local' | 'exposure'
@@ -111,6 +113,7 @@ test('a failed ranking can retry without changing the minute or local entry cont
 }) => {
   await interrupt(page, 'local')
   await open(page, true)
+  await openActivity(page)
   await expect(
     page.getByRole('status').filter({ hasText: 'Could not rank local entries' }),
   ).toBeVisible()
