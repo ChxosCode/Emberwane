@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 21, 2026 · 9I in verification.** [Compose a night](scenario-composition.md) from the live sky or try **Explore → Winter’s Last Light** on `codex/m9-scenarios-and-aurora`. See [9H verification](#9h-verification). The default sky starts with aurora off. Named saves remain explicit. Main and the hosted tester build are unchanged. Gold D remains deferred.
+**December 21, 2026 · Milestone 9 complete on the feature branch.** [Compose a night](scenario-composition.md) from the live sky or try **Explore → Winter’s Last Light** on `codex/m9-scenarios-and-aurora`. See [9I verification](#9i-verification). The default sky starts with aurora off. Named saves remain explicit. Main and the hosted tester build are unchanged. Gold D remains deferred.
 
 ## What success looks like
 
@@ -14,7 +14,7 @@ This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sk
 
 ## Progress
 
-| Phase                                                                                                   | Status      | Evidence needed to finish                                                                                                                  |
+| Phase                                                                                                   | Status      | Implementation and verification                                                                                                            |
 | ------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | [9A · Scenario architecture and simulation state](scenario-architecture.md)                             | Complete    | [9A.5 verified](#9a5-verification) capture, activation and replay for both showers, including previously unseen crossings.                 |
 | [9B · Scenario library and persistence](#9b-scenario-library-and-persistence)                           | Complete    | [9B.6 verified](#9b6-verification) independent workspaces, portable scenarios, failed imports and compatibility with the 9B.4 application. |
@@ -24,7 +24,7 @@ This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sk
 | [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Implemented | [Geographic rendering](#9f-verification) provides the visual foundation. Keep the viewer available for artistic comparisons.               |
 | [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Complete    | [Verified](#9g-verification) live editing, background contrast, ambient terrain, replay, library, file transfer and autosaves.             |
 | [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Complete    | [Compose](scenario-composition.md), preview, exchange and remix a night across desktop and phone layouts.                                  |
-| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | In progress | Pass the complete replay exercise, existing Gold regressions and the agreed performance and accessibility checks.                          |
+| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Complete    | [Qualified locally](#9i-verification) across three engines and on the reference desktop. Physical device testing remains deferred.         |
 
 Use this table for delivery status. Record each material decision, verification result, revision and remaining issue in the [progress log](#progress-log). The [roadmap](roadmap.md) owns product direction and the [backlog](feature-backlog.md) retains ideas beyond the agreed scope.
 
@@ -609,6 +609,22 @@ Two visual accessibility cases paused at 08:01:25 UTC, just as the introductory 
 
 The [composition tests](../src/observer/composition.test.ts) check three example trajectories, framing, signed and fractional times, opening edits, visibility and identity, export disclosure and private replay. The [browser journeys](../e2e/scenario-composition.spec.ts) exercise opening and preview, file-only changes, abort and retry, temporary terrain, conflicts, keyboard access and graphics recovery. The [technical guide](scenario-composition.md#implementation-and-verification) explains the separation between ordinary playback, preview and private work.
 
+### 9I verification
+
+**Milestone 9 qualified locally on `4dbc017`.** [Results, timings and local evidence](scenario-qualification.md#local-qualification-results) cover one candidate on the feature branch. The default sky retains its original crossing. The new `npm run check:m9` adds eight packaged journeys per engine and four timed desktop workloads. Paused preview turns reuse the light at the same instant. Clear-night terrain uses the original lighting order.
+
+| Check               | Result                                                                                                                                                                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clean release       | 1,744 unit tests in 239 files, 545 development browser cases, 55 production cases, five upgrade cases, 23 Python tests, science and runtime benchmarks, 42 reference stills, 35 sky controls and three clips. Unchanged pre-Gold references.               |
+| Local hosting paths | Root and Pages builds passed. Eight cases per engine across both mounts in Chromium, Firefox and WebKit. No publication.                                                                                                                                   |
+| Authored events     | 129 unit cases, 25 browser cases, 18 references, six environmental and 16 visual replays, eight cross-engine comparisons and three packaged journeys including the 9C.4 upgrade.                                                                           |
+| Persistence         | 14 exact exports and 40 imports including version 3. 66 storage cases, 12 browser replays, 14 durability journeys and 13 additional journeys including a 9B.4 upgrade. 37 process restarts and 33 rejected inputs.                                         |
+| Accessibility       | 48 focused development cases and seven packaged cases. The combined journeys also cover a keyboard preview, a bright background, a phone rotation, assistive descriptions and two axe checks per engine.                                                   |
+| Combined skies      | 24 packaged cases and four desktop timing cases passed. Matched broad curtain structure, faint-event readings, off-camera flashes, scheduling, restoration and shared-copy behavior.                                                                       |
+| Desktop performance | All 19 Gold qualification stages passed. The ordinary Geminids, Perseids, northern curtains and creative storm each sustained 60.00 catalog submissions/s. Thermal seeks still took up to 3.72 s and the 32-event stress test reached 39.84 submissions/s. |
+
+**Remaining evidence.** A second physical device, native Safari, phone FPS, actual lock transitions, energy and memory pressure remain outside local qualification. [Gold deferrals](gold/README.md#deferred-checks) remain in place. Merge and publication require separate decisions.
+
 ## Scope and sequence
 
 M9 supports one generated shower from the existing Geminids or Perseids, one optional auroral system and multiple individually authored meteors. The familiar opening remains available with the aurora off. Preserve Vue, TypeScript, Three.js, WebGL 2, the simulation boundary and the existing worker model. Extend shared behavior when two features actually need it.
@@ -743,3 +759,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-21 | [9F implemented](#9f-verification) on `ce1b20c`. Native curtains, geographic and creative placement, deterministic evolution, directional sampling and twelve new review scenes.                                                     | Review the 9F display before 9G controls and environmental interaction.                      |
 | 2026-12-21 | [9G implemented](#9g-verification) on `60be78b`. Live editing, directional light, visibility, terrain, files and workspaces.                                                                                                         | Review the integrated experience before 9H scenario composition and sharing.                 |
 | 2026-12-21 | [9H implemented](#9h-verification) on `e3fd533`. Scenario composition, cross-device preview, shareable copies and Winter’s Last Light.                                                                                               | Review the combined experience before 9I integration, optimization and qualification.        |
+| 2026-12-21 | [9I verified](#9i-verification) on `4dbc017`. Milestone 9 is complete on the feature branch.                                                                                                                                         | Review the branch and decide separately about integration and deployment.                    |
