@@ -129,9 +129,15 @@ for (const study of ['Train', 'Recovery'] as const) {
         exact: true,
       })
       const before = await cursor.getAttribute('aria-valuetext')
+      // Opening a study can persist the default position before the later
+      // seek. Reload only once the requested position has reached IndexedDB.
       await expect
-        .poll(async () => (await rows(p)).unnamed[0]?.snapshot.kind, until)
-        .toBe(study.toLowerCase())
+        .poll(async () => {
+          const saved = (await rows(p)).unnamed[0]?.snapshot
+          if (!saved || (saved.kind !== 'train' && saved.kind !== 'recovery')) return null
+          return [saved.kind, saved.investigation[saved.kind]?.endOffsetMs]
+        }, until)
+        .toEqual([study.toLowerCase(), study === 'Train' ? 10000 : 1000])
       await p.setViewportSize(
         study === 'Train' ? { width: 390, height: 844 } : { width: 568, height: 320 },
       )
