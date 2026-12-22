@@ -59,7 +59,7 @@ Detection covers the whole event. **Watching best path** assumes you look at the
 3. Compare the new light curve with Thermal. Change the graph to remaining mass. At the same time, how much of each body survives?
 4. In **Breakup**, try a split. Selecting a fragment changes its graph and measurements. The other fragments still contribute to the event’s light and detection. **Reset breakup** restores the original breakup rule and keeps your edited physical values.
 
-In **Tools**, **Emission** explores color and elemental composition. **Appearance** compares exposure and optics in slots A and B. **Illumination** explores the flash on the sky and ground. Element, illumination and surface graphs describe one solution. Their model cards compare **Emitted power at cursor**. Use **Chart readings** for the graph’s own units.
+In **Tools**, **Emission** explores color and elemental composition. **Appearance** compares exposure and optics in slots A and B. **Illumination** explores the flash on the sky and ground. Element, illumination and surface graphs describe one solution. For these quantities the model rows compare **Emitted power at cursor**. Use **Chart readings** for the graph’s own units.
 
 **Enhanced** boosts displayed light 40×. Physical measurements and detection stay unchanged. **Tools → After flight** opens the glowing train and observer recovery studies. Select **Use Thermal** if prompted.
 

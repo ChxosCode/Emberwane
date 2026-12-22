@@ -14,11 +14,11 @@ import { editorPeakSide } from '../observer/flightReadout'
 import { useShortcutTitle, useShortcuts } from '../observer/shortcuts'
 import { stepDuration } from '../observer/timelineSteps'
 import PanelClose from './PanelClose.vue'
-import { decimal, enhancementDetail, magnitude as mag } from '../observer/measurements'
+import { decimal, enhancementDetail, magnitude as mag, standalone } from '../observer/measurements'
 import { flightVisibility } from '../observer/flightVisibility'
 import { flightModelState, flightSnapshot } from '../observer/flightSnapshot'
 import { flightToolFor } from '../observer/flightTools'
-import { usePanelFocus, useCompactPanel } from '../observer/usePanelFocus'
+import { usePanelFocus } from '../observer/usePanelFocus'
 import { computed, nextTick, onBeforeUnmount, ref, toRef, useTemplateRef, watch } from 'vue'
 import {
   ChevronDown,
@@ -81,7 +81,6 @@ const landscapeChoices = {
   'open-prairie': 'Prairie',
   'mountain-valley': 'Valley',
 }
-const narrowRail = useCompactPanel('(max-width:630px) and (orientation: landscape)')
 const root = useTemplateRef('root')
 const props = defineProps<{
   display: FlightLayout
@@ -137,12 +136,8 @@ const step = computed({
 })
 const drawer = useTemplateRef('drawer')
 const feedbackTarget = useTemplateRef('modelFeedback')
-const { compact, rail, editing, layout, size, resize, toggleFold, deckHeight } = useFlightLayout(
-  ui,
-  display,
-  root,
-  drawer,
-)
+const { compact, rail, narrowRail, editing, layout, size, resize, toggleFold, deckHeight } =
+  useFlightLayout(ui, display, root, drawer)
 // The active result and its recovery actions can change the usable scroll
 // area even when the outer editor and timeline have not moved.
 watch(
@@ -577,7 +572,7 @@ const rise = computed(() =>
       <div class="flight-identity" :data-model="ui.current">
         <strong>{{ ui.shower.singular }} flight</strong>
         <small v-if="ui.current === 'experiment' && ui.trial && ui.trialStatus === 'ready'">
-          {{ ui.trial.massMg }} mg ·
+          {{ standalone(ui.trial.massMg, 'mg') }} ·
           {{ ui.appliedMatch ? 'Applied' : compact ? 'Trial' : 'Private trial' }}
         </small>
         <small v-else>{{ modelLabels[ui.current] }} · {{ location }}</small>
@@ -1196,8 +1191,8 @@ const rise = computed(() =>
             </select>
           </Teleport>
         </div>
-        <Teleport to="#more-playback" defer :disabled="!rail || !narrowRail"
-          ><span v-if="rail && narrowRail" class="speed-title">Speed</span>
+        <Teleport to="#more-playback" defer :disabled="!narrowRail"
+          ><span v-if="narrowRail" class="speed-title">Speed</span>
           <select aria-label="Playback speed" v-model.number="rate">
             <option v-for="n in [0.01, 0.05, 0.1, 0.25, 0.5, 1]" :key="n" :value="n">
               {{ n }}×

@@ -2,6 +2,8 @@
 
 The first Carbon implementation replaces observation controls on the Milestone 9 branch. The starting revision is `1c4bde2`. No preference, parallel interface, database change or renderer switch is needed.
 
+[Carbon II.B](carbon-flight.md) continues the redesign in Flight. The boundaries and verification below describe the first observation milestone.
+
 ## Route inventory
 
 | Task                      | Entry point                                                        | Continuity rule                                                                                                                                        |

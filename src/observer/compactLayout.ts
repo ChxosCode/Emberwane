@@ -6,9 +6,10 @@ const actionLayout: InjectionKey<{
   compact: Ref<boolean>
   short: Ref<boolean>
   rail: Ref<boolean>
+  narrowRail: Ref<boolean>
 }> = Symbol('action layout')
 
-// A rotation can change all three queries. Publish them together so the
+// A rotation can change multiple queries. Publish them together so the
 // header, camera shortcuts and editor agree when measuring the next view.
 export function provideActionLayout() {
   const header = window.matchMedia(compactQuery)
@@ -16,14 +17,21 @@ export function provideActionLayout() {
     '(max-height: 420px) and (max-width:760px), (max-height: 500px) and (max-width:439px)',
   )
   const side = window.matchMedia('(orientation: landscape) and (min-width: 560px)')
-  const layout = { compact: ref(false), short: ref(false), rail: ref(false) }
+  const narrow = window.matchMedia('(max-width: 630px)')
+  const layout = {
+    compact: ref(false),
+    short: ref(false),
+    rail: ref(false),
+    narrowRail: ref(false),
+  }
   function update() {
     layout.compact.value = header.matches
     layout.short.value = camera.matches
     layout.rail.value = header.matches && side.matches
+    layout.narrowRail.value = layout.rail.value && narrow.matches
   }
   update()
-  for (const query of [header, camera, side]) {
+  for (const query of [header, camera, side, narrow]) {
     query.addEventListener('change', update)
     onBeforeUnmount(() => query.removeEventListener('change', update))
   }

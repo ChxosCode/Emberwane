@@ -14,7 +14,7 @@ This example starts with **Enhanced** on. Switch it off and back on while watchi
 
 ## Follow a train from your own meteor
 
-Tap a passing meteor or use **Inspect** beside a featured meteor. In Flight, choose **After flight**. On a phone, open **Tools** first. Choose **Use Thermal** if prompted, wait for the calculation and select **Simulate persistent train**.
+Tap a passing meteor or use **Inspect** beside a featured meteor. In Flight, choose **Tools → After flight**. Choose **Use Thermal** if prompted, wait for the calculation and select **Simulate persistent train**.
 
 The train needs the vapor released by a Thermal flight or a modified Thermal trial. You can inspect a Thermal prediction while the surrounding observation keeps its original sky model. Selecting a single fragment in Flight still leaves every branch contributing to the train.
 
@@ -57,7 +57,7 @@ With the sky focused, **J** steps back and **L** steps forward. Hold Alt for a o
 
 If autosave stops, keep this tab open. Retry when storage is available or use **Review work**. **Keep work** preserves an unavailable autosave. If a separate copy is available, use it to preserve your current edits. Exporting the underlying sky excludes this train study.
 
-**Back to flight** keeps this study. Choose **After flight → Resume train** to return to the saved offset. **Reset** in Wind, Deposits or Light restores the default train settings. **End experiment** discards train edits and returns to Flight with your physical trial intact.
+**Back to flight** keeps this study. Choose **Tools → After flight → Resume train** to return to the saved offset. **Reset** in Wind, Deposits or Light restores the default train settings. **End experiment** discards train edits and returns to Flight with your physical trial intact.
 
 The current observation can retain one previous edited meteor in this tab. After a reload, choose **Explore → My scenarios → Resume** beside a Train autosave. It reopens paused at the recorded offset from the end of flight. Use **Restore last experiment** in **Sky → Meteors → Meteor activity** to recover an edited flight, then resume its train. Check the entry time before replacing a stored experiment.
 

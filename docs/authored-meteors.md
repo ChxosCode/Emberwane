@@ -6,7 +6,7 @@
 
 ## Apply to sky in 9C.2
 
-1. Choose **Explore → Inspect a Geminid → Experiment → Physical**. On a phone open **Tools** first. Enter 316 mg for Mass, commit the field and wait for the experiment to finish. To work only on color or appearance, choose **Start Thermal trial** before opening those editors.
+1. Choose **Explore → Inspect a Geminid → Experiment → Physical**. Enter 316 mg for Mass, commit the field and wait for the experiment to finish. To work only on color or appearance, choose **Start Thermal trial** before opening those editors.
 2. Choose **Apply to sky**. Review the whole meteor, entry UTC and peak received light. Keep **Replace original meteor** or choose **Add as a separate meteor**. Additions default to five seconds after the original entry. Ten seconds and simultaneous entry are also available. An overlapping pair can look like one bright meteor.
 3. Keep the sky appearance or explicitly take the optical settings from A or B. Confirm. Flight stays paused at the same offset from entry. The working sky now includes the event. Your saved scenario still has its previous contents.
 4. Choose **Watch in sky** to frame the luminous path and play at 1× from about three seconds before the light appears. The camera remains free. Back to observation retains its usual return position. The saved opening is unchanged.

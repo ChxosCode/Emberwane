@@ -15,7 +15,7 @@ export function useFlightLayout(
   root: ElementRef,
   drawer: ElementRef,
 ) {
-  const { compact, rail } = useActionLayout()
+  const { compact, rail, narrowRail } = useActionLayout()
   const size = computed(() => (display.folded ? 'collapsed' : display.sheet))
   const editing = computed(() => !!ui.panel && !display.folded)
   const layout = computed(() => ({
@@ -173,5 +173,5 @@ export function useFlightLayout(
     window.visualViewport?.removeEventListener('scroll', schedule)
     cancelAnimationFrame(frame)
   })
-  return { compact, rail, size, editing, layout, resize, toggleFold, deckHeight }
+  return { compact, rail, narrowRail, size, editing, layout, resize, toggleFold, deckHeight }
 }

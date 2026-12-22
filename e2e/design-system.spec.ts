@@ -147,6 +147,7 @@ test('scientific controls and measured timelines fit at compact boundaries', asy
   await openTool(p, 'Illumination')
   await button(p, 'Try 1 kg fireball').click()
   await expect(p.getByTestId('flash-power')).toHaveText('11.44 MW')
+  await expect(p.locator('.flight-identity')).toContainText('1 kg')
   await button(p, 'Close panel').click()
   const utc = await p.getByLabel('Flight time', { exact: true }).getAttribute('aria-valuetext')
   for (const [w, h] of sizes) {

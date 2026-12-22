@@ -1555,8 +1555,14 @@ function key(e: KeyboardEvent) {
   .plot-head {
     --row: min(36px, var(--carbon-row));
   }
+  /* At tablet widths the attached plot has two direct zoom controls
+     in place of the single compact launcher. Allow for both buttons. */
+  .plot-head:not(:has(.zoom-button)) {
+    --row: 32px;
+    --inset: 6px;
+  }
   .picker {
-    min-width: 94px;
+    min-width: 86px;
   }
   .cursor-reading {
     margin-left: 0;

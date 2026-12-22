@@ -106,7 +106,7 @@ const hidden = ref(false)
 const shortcuts = provideShortcuts()
 const surfaces = provideNavigationSurfaces()
 const shortcut = (label: string, key: string) => shortcutTitle(label, key, shortcuts.value)
-const { compact, short } = provideActionLayout()
+const { compact, short, narrowRail } = provideActionLayout()
 const narrowSky = useCompactPanel('(max-width:1060px)')
 const more = ref<InstanceType<typeof MoreActions> | null>(null)
 const moreButton = ref<HTMLButtonElement | null>(null)
@@ -543,7 +543,7 @@ function showMore() {
 
 // Keep an open panel with the focused control when a wide map folds.
 // Otherwise prefer the activity panel, including any in-progress search.
-watch([compact, short], async ([small], [wasSmall]) => {
+watch([compact, short, narrowRail], async ([small], [wasSmall]) => {
   const focused = document.activeElement
   const restore = more.value?.beforeReflow(focused)
   if (!small && inspection.inspecting) more.value?.close()

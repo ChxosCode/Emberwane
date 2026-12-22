@@ -20,7 +20,7 @@ Choose **Restart observation** from the opening sky, **Start custom observation*
 
 ## Relate the meteor to the sky
 
-In Flight, open **Overview** and choose **Summary** or **Observation**. Read the current constellation and angular separation from the mean shower radiant as you scrub. The peak constellation uses the position of the selected solution at its emission peak. **Show radiant relationship** pauses the flight and fits its path and backward extension alongside the shower guide. Use **Return to flight** or Escape for the exact camera and playhead. The diagram is a projection of the [physical trajectory](sky-navigation.md), including its offset from the mean.
+In Flight, open **Tools → Overview** and choose **Summary** or **Observation**. Read the current constellation and angular separation from the mean shower radiant as you scrub. The peak constellation uses the position of the selected solution at its emission peak. **Show radiant relationship** pauses the flight and fits its path and backward extension alongside the shower guide. Use **Return to flight** or Escape for the exact camera and playhead. The diagram is a projection of the [physical trajectory](sky-navigation.md), including its offset from the mean.
 
 ## Compare landscapes
 
@@ -42,7 +42,7 @@ Look under **Other exits** when there are three or more destinations. On a phone
 
 Use **Camera** or **More → Camera** to aim or zoom without dragging. The clock holds the displayed instant while you enter angles or use the step buttons. Closing Camera returns to the prior playback state. Azimuth wraps at north. Altitude runs from 0° to 90°. Zoom alone keeps Follow active.
 
-Select **Zoom** by the playback options or the magnifying glass next to **Chart readings** on compact screens. If an editor covers the plot, fold it first. Repeated **+** and **−** presses adjust the time span by a factor of 1.5 around the cursor, down to 20 ms. **Full** shows the entire flight. **Done** or Escape restores the regular header. The flight stays paused after an adjustment so you can examine the new range. Without an adjustment, playback returns to its prior state.
+Select **Zoom** by the playback options or the magnifying glass next to **Chart readings** on compact screens. If the graph is hidden, choose **Graph** to show it. Repeated **+** and **−** presses adjust the time span by a factor of 1.5 around the cursor, down to 20 ms. **Full** shows the entire flight. **Done** or Escape restores the regular header. The flight stays paused after an adjustment so you can examine the new range. Without an adjustment, playback returns to its prior state.
 
 On a phone, Escape folds an expanded editor before closing it on a second press. Selecting the same tool in **Tools** reopens the folded editor with its section, scroll position and draft text. The × closes the editor directly. A focused numeric draft uses Escape to restore its applied value first.
 
@@ -112,7 +112,7 @@ Emitted optical power measures light production in watts. Absolute magnitude exp
 
 **Emission peak** always refers to the source, including when another quantity is plotted. **Observation** offers **Received peak** for the brightest light at the site and **Best contrast** for the most detectable instant along the visible path. These can differ. In **Inspect a Perseid**, the Classical solution reaches those three instants at 08:18:22.357, 08:18:22.364 and 08:18:22.363 UTC respectively. For a selected fragment, emission peak follows that track. Detection and the two observation jumps still cover the entire event.
 
-Each model card reports the selected comparison quantity at the cursor. Element, illumination and surface graphs describe a single solution. For those graphs, model cards compare **Emitted power at cursor**. Use **Chart readings** for the graph’s own values and units.
+Each row in Models reports the selected comparison quantity at the cursor. Element, illumination and surface graphs describe a single solution. For those graphs, the model rows compare **Emitted power at cursor**. Use **Chart readings** for the graph’s own values and units.
 
 The **Sky** label identifies the original observation model. **Summary** separates light-curve measurements from physical termination and provides jumps to the relevant physical maxima. The numerical +6.5 crossing is an absolute reference at 100 km. It is independent of the observer's own visual threshold.
 

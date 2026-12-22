@@ -100,16 +100,21 @@ test('desktop selects and display actions move to More and back without activati
   await speed.selectOption('0.5')
   for (const action of [
     button(page, 'Frame flight'),
+    speed,
     page.getByLabel('Step size'),
     button(page, 'Camera'),
     button(page, 'Hide controls'),
   ]) {
     await moveIntoMore(page, action, 568, 320)
-    await expect(page.locator('.ui-deck [aria-label="Playback speed"]')).toHaveValue('0.5')
+    await expect(popup(page).getByLabel('Playback speed')).toHaveValue('0.5')
     await page.setViewportSize({ width: 1280, height: 800 })
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await focused(action)
   }
+  await page.setViewportSize({ width: 844, height: 390 })
+  await moveIntoMore(page, speed, 568, 320)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await focused(speed)
   await expect(speed).toHaveValue('0.5')
   await expect(button(page, 'Play')).toBeVisible()
 })

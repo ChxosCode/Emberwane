@@ -7,13 +7,13 @@ Recovery illustrates one possible response to light. Its numbers describe the si
 ## Try the Chicago fireball
 
 1. From the sky choose **Explore → Explore a fireball**. This example changes the mass of a Geminid to 1 kg for a hypothetical trial. Wait for the flight to open.
-2. Select **After flight → Study recovery**. On a phone open **Tools** first. Recovery begins paused at the meteor’s emission peak. If you see **Observer A** beside the sky, select it to open the controls.
+2. Select **Tools → After flight → Study recovery**. Recovery begins paused at the meteor’s emission peak. If you see **Observer A** beside the sky, select it to open the controls.
 3. Leave A in **Adaptation** mode. Choose **+5s** to examine the sky five seconds after the flight ends. Look under **More** for time jumps on a small screen.
 4. Open **Stars** and select **HIP 760**. Read **Margin at cursor**. Switch to **HIP 104756** without moving time. In this example the first star should already meet the model’s visibility threshold. The second should still fall just below it.
 5. Use **Jump to star recovery** for each star. Expect about two seconds for HIP 760 and thirteen seconds for HIP 104756 under the example settings. The jump moves time. Choose **+5s** again before making another comparison at five seconds.
 6. Switch to **Observer B**, then back to A. Watch how the result changes for the same target and time. **B** on the keyboard switches slots and pauses playback.
 
-For your own meteor, tap a passing streak or choose a featured **Inspect** action. In Flight open **After flight** and select **Use Thermal** if prompted. Wait for a successful Thermal flight or trial before starting Recovery. A faint meteor may cause very little change.
+For your own meteor, tap a passing streak or choose a featured **Inspect** action. In Flight open **Tools → After flight** and select **Use Thermal** if prompted. Wait for a successful Thermal flight or trial before starting Recovery. A faint meteor may cause very little change.
 
 ## Separate the camera from the observer
 
@@ -59,7 +59,7 @@ The study uses the selected flight’s physical flash. A visible persistent trai
 
 If autosave stops, keep this tab open. Retry when storage is available or use **Review work**. **Keep work** preserves an unavailable autosave. If a separate copy is available, use it to preserve your current edits. Exporting the underlying sky excludes this observer comparison.
 
-**Back to flight** or **O** keeps the study. Reopen it from After flight to resume paused. If you change mass or breakup, Emberwane recalculates the study and keeps the same offset from the new flight end where possible.
+**Back to flight** or **O** keeps the study. Reopen it from **Tools → After flight** to resume paused. If you change mass or breakup, Emberwane recalculates the study and keeps the same offset from the new flight end where possible.
 
 **Reset** in the observer panel affects the selected slot. **To B** or **To A** copies the current observer into the other slot. Both share one target. **Reset study** restores both observers, the target and the initial timeline.
 

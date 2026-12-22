@@ -4,6 +4,8 @@
 
 **December 21, 2026 · Milestone 9 complete on the feature branch.** [Compose a night](scenario-composition.md) from the live sky or try **Explore → Winter’s Last Light** on `codex/m9-scenarios-and-aurora`. See [9I verification](#9i-verification). The default sky starts with aurora off. Named saves remain explicit. Main and the hosted tester build are unchanged. Gold D remains deferred.
 
+**December 22, 2026 · Flight redesign.** [Carbon II.B](carbon-flight.md) applies the approved D2 layout to live Flight, private experiments and chart analysis. Train, Recovery and dedicated dialogs remain available. The branch is local pending review.
+
 **December 22, 2026 · Observation redesign.** The local [Carbon Neutral implementation](carbon-neutral.md) follows 9I. Use **Sky → View all** for the current composition and **Find** for objects, authored entries, controls and guided visits. Scenario still owns opening previews. The Milestone 9 retrospective and deployment require separate decisions.
 
 ## What success looks like
@@ -763,3 +765,4 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-21 | [9H implemented](#9h-verification) on `e3fd533`. Scenario composition, cross-device preview, shareable copies and Winter’s Last Light.                                                                                               | Review the combined experience before 9I integration, optimization and qualification.        |
 | 2026-12-21 | [9I verified](#9i-verification) on `4dbc017`. Milestone 9 is complete on the feature branch.                                                                                                                                         | Review the branch and decide separately about integration and deployment.                    |
 | 2026-12-22 | [Carbon Neutral](carbon-neutral.md#local-verification) implemented locally after 9I, from `1c4bde2` through `1436b93`. Verified observation controls, recovery, distribution, replay and pacing.                                     | Review the working interface before the retrospective. Publishing remains separate.          |
+| 2026-12-22 | [Carbon II.B](carbon-flight.md) implemented on the M9 branch. Verified the D2 Flight workspace and scientific controls. No tester deployment.                                                                                        |
