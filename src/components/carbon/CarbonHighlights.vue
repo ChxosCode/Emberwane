@@ -1,0 +1,84 @@
+<script setup lang="ts">
+import { ChevronRight, ListVideo, MapPin, Orbit, Sparkles, Waves } from '@lucide/vue'
+import { auroraPresets } from '../../simulation/aurora/config'
+import { useAurora } from '../../observer/useAurora'
+import type { SkyPage } from './skyRoutes'
+import showerArt from '../../assets/highlights/shower.jpg?no-inline'
+import auroraArt from '../../assets/highlights/aurora.jpg?no-inline'
+
+const props = defineProps<{ shower: string; count: number }>()
+const emit = defineEmits<{ open: [page: SkyPage] }>()
+const aurora = useAurora()
+const subjects = [
+  { page: 'place', icon: MapPin, title: 'Observation', hint: 'Time, location & landscape' },
+  { page: 'shower', icon: Orbit, title: 'Meteors', hint: 'Shower, sightings & authored meteors' },
+  { page: 'atmosphere', icon: Waves, title: 'Atmosphere', hint: 'Aurora & sky conditions' },
+  {
+    page: 'stars',
+    icon: Sparkles,
+    title: 'Stars & planets',
+    hint: 'Sky display, guides & objects',
+  },
+] as const
+</script>
+
+<template>
+  <section class="sky-highlights" aria-label="Highlights">
+    <div class="sky-summary">
+      <div class="sky-list-title">
+        <strong>In this sky</strong>
+        <button type="button" class="carbon-button all" @click="emit('open', 'overview')">
+          View all <ChevronRight :size="15" aria-hidden="true" />
+        </button>
+      </div>
+      <div class="sky-previews">
+        <button type="button" class="sky-preview" @click="emit('open', 'shower')">
+          <img :src="showerArt" loading="lazy" decoding="async" alt="" />
+          <b>{{ props.shower }}</b><small>Meteor shower</small>
+        </button>
+        <button
+          v-if="aurora.config.enabled"
+          type="button"
+          class="sky-preview"
+          aria-label="Aurora"
+          :aria-description="auroraPresets[aurora.config.preset]"
+          @click="emit('open', 'aurora')"
+        >
+          <img :src="auroraArt" loading="lazy" decoding="async" alt="" />
+          <b>Aurora</b><small>{{ auroraPresets[aurora.config.preset] }}</small>
+        </button>
+      </div>
+      <button
+        v-if="count"
+        type="button"
+        class="carbon-button authored-link"
+        @click="emit('open', 'overview')"
+      >
+        <ListVideo :size="17" aria-hidden="true" />Authored meteors
+        <small>{{ count }} {{ count === 1 ? 'entry' : 'entries' }}</small>
+        <ChevronRight :size="15" aria-hidden="true" />
+      </button>
+    </div>
+    <nav class="subject-list" aria-label="Browse by subject">
+      <strong>Browse by subject</strong>
+      <button
+        v-for="{ page, icon, title, hint } in subjects"
+        :key="page"
+        type="button"
+        class="carbon-button subject"
+        :aria-label="title"
+        :aria-description="hint"
+        @click="emit('open', page)"
+      >
+        <component :is="icon" :size="18" aria-hidden="true" />
+        <span
+          >{{ title
+          }}<small>{{
+            page === 'atmosphere' && !aurora.config.enabled ? 'Aurora off · Sky conditions' : hint
+          }}</small></span
+        >
+        <ChevronRight :size="15" aria-hidden="true" />
+      </button>
+    </nav>
+  </section>
+</template>
