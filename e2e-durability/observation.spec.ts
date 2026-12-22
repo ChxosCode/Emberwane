@@ -83,14 +83,14 @@ test('Staged settings', async ({ profile }) => {
   await start(phone)
   await click(phone, 'Observation settings')
   const latitude = 'Latitude (°)'
-  const model = (p: Page) =>
-    p.getByRole('dialog', { name: 'Observation settings' }).getByLabel('Sky model')
-  await model(phone).selectOption('thermal')
-  await field(phone, 'Meteor shower').selectOption('PER')
-  await field(phone, latitude).fill('43')
-  await field(phone, latitude).press('Enter')
-  await field(phone, latitude).fill('-91')
-  await field(phone, latitude).press('Enter')
+  const setting = (p: Page, name: string) =>
+    p.getByRole('dialog', { name: 'Observation settings' }).getByLabel(name, { exact: true })
+  await setting(phone, 'Sky model').selectOption('thermal')
+  await setting(phone, 'Meteor shower').selectOption('PER')
+  await setting(phone, latitude).fill('43')
+  await setting(phone, latitude).press('Enter')
+  await setting(phone, latitude).fill('-91')
+  await setting(phone, latitude).press('Enter')
   await expect
     .poll(
       async () =>
@@ -112,14 +112,14 @@ test('Staged settings', async ({ profile }) => {
   await expect(button(side, 'Explore')).toContainText('Geminids')
   await expect(button(side, 'Play')).toBeVisible()
   await button(side, 'Observation settings').press('Enter')
-  await expect(field(side, 'Meteor shower')).toHaveValue('PER')
-  await expect(field(side, latitude)).toHaveValue('-91')
-  await expect(field(side, latitude)).toHaveAttribute('aria-invalid', 'true')
-  await expect(field(side, latitude)).toHaveAccessibleDescription(/Last committed 43/)
-  await field(side, latitude).press('Escape')
-  await expect(field(side, latitude)).toHaveValue('43')
-  await field(side, 'Meteor shower').selectOption('GEM')
-  await expect(model(side)).toHaveValue('thermal')
+  await expect(setting(side, 'Meteor shower')).toHaveValue('PER')
+  await expect(setting(side, latitude)).toHaveValue('-91')
+  await expect(setting(side, latitude)).toHaveAttribute('aria-invalid', 'true')
+  await expect(setting(side, latitude)).toHaveAccessibleDescription(/Last committed 43/)
+  await setting(side, latitude).press('Escape')
+  await expect(setting(side, latitude)).toHaveValue('43')
+  await setting(side, 'Meteor shower').selectOption('GEM')
+  await expect(setting(side, 'Sky model')).toHaveValue('thermal')
   await click(side, 'Close observation settings')
   await expect.poll(async () => (await current(side))?.snapshot.observation.drafts).toEqual([])
   const cleaned = (await current(side))!
@@ -131,9 +131,9 @@ test('Staged settings', async ({ profile }) => {
   await start(desktop)
   await resume(desktop, 'Observation')
   await click(desktop, 'Observation settings')
-  await expect(field(desktop, latitude)).not.toHaveValue('43')
-  await expect(field(desktop, latitude)).not.toHaveAttribute('aria-invalid', 'true')
-  await expect(model(desktop)).toHaveValue('empirical')
+  await expect(setting(desktop, latitude)).not.toHaveValue('43')
+  await expect(setting(desktop, latitude)).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(setting(desktop, 'Sky model')).toHaveValue('empirical')
   evidence({
     drafts: saved.snapshot.observation.drafts.length,
     afterClose: cleaned.snapshot.observation.drafts.length,
