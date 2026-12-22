@@ -4,6 +4,7 @@ import './style.css'
 import './styles/editors.css'
 import { trackKeyboard } from './observer/keyboardViewport'
 import App from './App.vue'
+import './styles/carbon.css'
 
 declare global {
   interface Window {

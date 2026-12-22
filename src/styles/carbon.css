@@ -1,0 +1,212 @@
+/* Only live observation and its own portalled controls use Carbon.
+   Native dialogs and the scientific workspaces keep their existing tokens. */
+.hud.carbon,
+.carbon-surface {
+  --carbon-panel: #18191b;
+  --carbon-deep: #131416;
+  --carbon-field: #25272b;
+  --carbon-hover: #2a2d31;
+  --carbon-selected: #33363b;
+  --carbon-main: #e9ebee;
+  --carbon-ink: #141517;
+  --carbon-soft: #c3c6cc;
+  --carbon-text: #f5f5f4;
+  --carbon-line: #3b3d42;
+  --carbon-edge: #81858c;
+  --carbon-focus: #c6cbd3;
+  --carbon-focus-text: #141517;
+  --carbon-warning: #ffda80;
+  --carbon-sans: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  --carbon-mono: Menlo, 'SFMono-Regular', Consolas, monospace;
+  --carbon-radius: 6px;
+  --carbon-control: 3px;
+  --carbon-row: 34px;
+  --carbon-gap: 24px;
+  --carbon-shadow: 0 0 0 1px #ffffff30, 0 3px 14px #0003;
+  color: var(--carbon-text);
+  text-shadow: none;
+  font: 400 14px/1.4 var(--carbon-sans);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px), (max-height: 600px), (pointer: coarse) {
+  .hud.carbon,
+  .carbon-surface {
+    --carbon-gap: 12px;
+    --carbon-row: 44px;
+  }
+}
+@media (prefers-contrast: more) {
+  .hud.carbon,
+  .carbon-surface {
+    --carbon-panel: #0d0e10;
+    --carbon-text: #fff;
+    --carbon-main: #fff;
+    --carbon-soft: #ebecef;
+    --carbon-selected: #45474c;
+    --carbon-line: #737780;
+    --carbon-edge: #cfd1d5;
+    --carbon-focus: #fff;
+    --carbon-shadow: 0 0 0 1px #cfd1d5;
+  }
+}
+/* Adapt the existing small controls in reused editors, without reaching
+   unrelated dialogs mounted further up the tree. */
+:is(
+  .carbon-surface,
+  .hud.carbon :where(.map-panel, .entries-panel, .carbon-box, .hint, .celestial-card)
+) {
+  --font-ui: var(--carbon-sans);
+  --font-mono: var(--carbon-mono);
+  --text: var(--carbon-text);
+  --secondary: var(--carbon-soft);
+  --muted: var(--carbon-soft);
+  --mint: var(--carbon-main);
+  --accent: var(--carbon-main);
+  --action: var(--carbon-main);
+  --action-ink: var(--carbon-ink);
+  --action-hover: #fff;
+  --error: var(--carbon-warning);
+  --panel: var(--carbon-panel);
+  --control: var(--carbon-field);
+  --rest: var(--carbon-field);
+  --hover: var(--carbon-hover);
+  --selected: var(--carbon-selected);
+  --line: var(--carbon-line);
+  --line-strong: #56595f;
+  --field-line: var(--carbon-edge);
+  --selection-line: transparent;
+  --shadow-panel: var(--carbon-shadow);
+  --radius-panel: var(--carbon-radius);
+  --radius-control: var(--carbon-control);
+  --control-height: var(--carbon-row);
+  --panel-pad: 14px;
+  --size-note: 13px;
+  --size-body: 14px;
+  --size-title: 16px;
+  --size-section: 14px;
+  --size-dense: 13px;
+  --size-axis: 12px;
+}
+.carbon-box {
+  pointer-events: auto;
+  background: var(--carbon-panel);
+  box-shadow: var(--carbon-shadow);
+  border-radius: var(--carbon-radius);
+  color: var(--carbon-text);
+  min-width: 0;
+}
+:is(.carbon-button, .carbon-icon, .carbon-primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--carbon-row);
+  padding: 4px 10px;
+  border-radius: var(--carbon-control);
+  font: 500 14px/1.25 var(--carbon-sans);
+  letter-spacing: -0.1px;
+  color: var(--carbon-text);
+  pointer-events: auto;
+}
+.carbon-icon {
+  min-width: var(--carbon-row);
+  padding: 0;
+  flex: none;
+}
+.carbon-primary {
+  background: var(--carbon-main);
+  color: var(--carbon-ink);
+  font-weight: 600;
+}
+:is(.carbon-button, .carbon-icon, .carbon-primary) svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+@media (hover: hover) {
+  :is(.carbon-button, .carbon-icon):enabled:hover {
+    background: var(--carbon-hover);
+  }
+  .carbon-primary:enabled:hover {
+    background: #fff;
+  }
+}
+/* A filled diamond, check or switch thumb identifies selection when focus
+   and selection coincide. Focus must never draw a ring around a container. */
+:is(.carbon-surface, .hud.carbon)
+  :is(button, summary, a, [role='slider']):not(dialog *):focus-visible,
+.carbon-surface :is(button, summary, a, [role='slider']):focus-visible,
+:is(.carbon-surface, .hud.carbon) :is(input, select):not(dialog *, .ui-focus *):focus-visible,
+:is(.carbon-surface, .hud.carbon) .ui-focus:not(dialog *):has(:focus-visible) {
+  --state-mark: none;
+  --focus-cue: transparent;
+  color: var(--carbon-focus-text) !important;
+  background: var(--carbon-focus) !important;
+  outline: none !important;
+  box-shadow: none !important;
+  text-shadow: none;
+  transition: none;
+}
+:is(.carbon-surface, .hud.carbon)
+  :is(button, summary, a):not(dialog *):focus-visible
+  :is(span, svg, small, time, strong, b),
+.carbon-surface button:focus-visible :is(svg, small, span) {
+  color: inherit !important;
+  text-shadow: none;
+}
+:is(.carbon-surface, .hud.carbon)
+  button:not(dialog *):is(.ui-primary, .carbon-primary):focus-visible {
+  color: #fff !important;
+  background: #50545c !important;
+}
+:is(.carbon-surface, .hud.carbon)
+  button:not(dialog *, .entries):is(
+    [aria-pressed='true'],
+    [aria-selected='true'],
+    [aria-current='true'],
+    [data-active='true']
+  ),
+.carbon-surface button:is([aria-pressed='true'], [aria-selected='true']) {
+  --state-mark: none;
+  box-shadow: none !important;
+  outline: none;
+  text-decoration: none;
+  border-color: transparent;
+  background-color: var(--carbon-selected);
+  color: var(--carbon-text);
+  font-weight: 600;
+}
+.hud.carbon
+  :is(.map-panel, .entries-panel)
+  .ui-segments
+  button:is([aria-pressed='true'], [aria-selected='true'], [data-active='true'])::before {
+  content: '✓';
+  flex: none;
+  font-size: 12px;
+}
+.hud.carbon :is(.map-panel, .entries-panel) .ui-segments button {
+  gap: 3px;
+  border-radius: var(--carbon-control);
+}
+.hud.carbon .ui-scroll:focus-visible {
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  :is(.hud.carbon, .carbon-surface) {
+    --carbon-focus: Highlight;
+    --carbon-focus-text: HighlightText;
+    --carbon-selected: ButtonFace;
+    --carbon-text: CanvasText;
+    --carbon-main: ButtonText;
+    --carbon-ink: ButtonFace;
+  }
+  :is(.carbon-surface, .hud.carbon)
+    :is(button, a, input, select, summary, [role='slider']):not(dialog *):focus-visible,
+  :is(.carbon-surface, .hud.carbon) .ui-focus:not(dialog *):has(:focus-visible),
+  .carbon-surface button:focus-visible {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+}
