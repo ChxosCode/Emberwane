@@ -178,7 +178,7 @@ async function benchmarkPanoramas() {
   for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowDown')
   await page.keyboard.press('ArrowUp')
   await expect(page.getByTestId('altitude')).toHaveText('5°')
-  await click('Sky conditions')
+  await click('Sky map 14 Dec 2026', 'Atmosphere', 'Sky conditions')
   const device = await page.evaluate(() => {
     const gl = document.querySelector('canvas').getContext('webgl2')
     const info = gl.getExtension('WEBGL_debug_renderer_info')
@@ -263,7 +263,7 @@ async function benchmarkPanoramas() {
     'Display textures · requested RGBA8 mip storage, including outgoing texture in swapMiB',
   )
   console.table(results)
-  await click('Done', 'Explore', 'Explore a fireball')
+  await click('Close sky controls', 'Explore', 'Explore a fireball')
   await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
     'aria-valuetext',
     '08:01:28.297 UTC',

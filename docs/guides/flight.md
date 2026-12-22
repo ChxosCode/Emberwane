@@ -69,7 +69,7 @@ Detection covers the whole event. **Watching best path** assumes you look at the
 
 Open **Explore → Authored meteors** to watch or inspect a creation, even after its minute passes. A dark or hidden meteor remains available for inspection. Applied events appear alongside generated meteors in Local entries, All sky and searches. Replacements suppress their original throughout the observation. Updates can move a peak to a different reporting minute. The generated shower model and mass cut leave the applied trial unchanged. Use 1× or slower for authored playback.
 
-In Observation, bright applied meteors illuminate the sky and terrain together. Flight isolates the selected event for measurement, including its fragments. Choosing Off or changing gain in Flight leaves ordinary playback unchanged. To hide environmental lighting during observation, turn off **Environmental flashes** under Sky map → Display.
+In Observation, bright applied meteors illuminate the sky and terrain together. Flight isolates the selected event for measurement, including its fragments. Choosing Off or changing gain in Flight leaves ordinary playback unchanged. To hide environmental lighting during observation, turn off **Environmental flashes** under **Sky → Meteors** with flights enabled.
 
 To adjust an applied event, return to the observation and choose **Explore → Authored meteors → Edit**. Timing controls atmospheric entry. The preview shows when the meteor lights up. Location moves the entry while preserving its heading and descent. The new path can differ from the generated shower radiant. **More → Duplicate** copies the applied version with its own schedule. Your private trial stays with the original event.
 
@@ -81,7 +81,7 @@ If autosave stops, keep this tab open. Retry when storage is available or use **
 
 **Back to observation** restores the original time and view. **Continue from here** keeps the inspected time and direction, paused, with the original sky model. In a guided visit, **View example sky** stays in the example. **Leave example** returns to the observation from before the visit and can discard edits made in the example. Check **Other exits** or **More** for these choices.
 
-When you leave an edited meteor, choose **Restore last experiment** from the shower panel or **Experiment → Physical** to reopen it paused. Check the shower and entry time. Restoring from another edited meteor swaps the two. Leaving a different edited meteor normally asks before replacing the retained one.
+When you leave an edited meteor, choose **Restore last experiment** from **Sky → Meteors → Meteor activity** or **Experiment → Physical** to reopen it paused. Check the shower and entry time. Restoring from another edited meteor swaps the two. Leaving a different edited meteor normally asks before replacing the retained one.
 
 **Reset entire experiment** clears the private changes to the trial, breakup, colors, appearance, lighting and studies. On an authored meteor it returns to the applied version. A restart or a change to the simulation seed, mass cutoff or sky model can clear retained work. Review the warning before continuing.
 

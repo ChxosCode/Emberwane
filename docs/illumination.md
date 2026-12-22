@@ -1,6 +1,6 @@
 # Atmospheric illumination
 
-A fireball can change the sky even if you are looking in the other direction. During observation, Emberwane automatically combines [light from applied meteors](authored-meteors.md#environmental-flashes-in-9d). Use **Sky map → Display → Environmental flashes** to disable the effect in this tab. Generated shower meteors keep their usual direct images.
+A fireball can change the sky even if you are looking in the other direction. During observation, Emberwane automatically combines [light from applied meteors](authored-meteors.md#environmental-flashes-in-9d). Use **Sky → Meteors → Environmental flashes** with flights enabled to disable the effect in this tab. Generated shower meteors keep their usual direct images.
 
 During Flight, **Illumination** lets you examine that effect for one Thermal flight or one temporary thermal experiment. This study starts **Off**. The [Landscape and Surface views](landscape.md) add optional terrain lighting and reference measurements. This guide uses the Sky view. The seeded meteor population, reference observer and all-sky reports are unchanged.
 
@@ -11,7 +11,7 @@ Choose **Explore → Explore a fireball** to begin at peak light with the sky an
 For the opposite sky at the meteor's elevation, open **Illumination → Sky** from the original framing and start at step 5. To compare with the smaller original meteor, begin at step 1.
 
 1. Pause playback, press **M** and select **Geminids → Use Chicago preset**. Keep December 14, 2026, enter **08:01:26 UTC**, enable **Show Geminid flights** and choose **Thermal**, **3D reference**, **Breakup → Disabled**. Use seed 837294 and the default 0.2 mg cutoff.
-2. Choose **Restart observation**, then **Local entries → Inspect flight**. On a phone, expand **Geminids** first. The next arrival is 110.734 mg at 08:01:26.533 UTC. Open **Illumination** from the tool strip or the **Tools** menu. If you started from a different sky model, **Use Thermal** switches just the selected entry.
+2. Choose **Restart observation**, open the activity panel beside playback and choose **Local entries → Inspect flight**. The next arrival is 110.734 mg at 08:01:26.533 UTC. Open **Illumination** from the tool strip or the **Tools** menu. If you started from a different sky model, **Use Thermal** switches just the selected entry.
 3. Compare **Off** with **Physical**. This small meteor should barely change the surrounding sky. **Inspect** amplifies the display for a closer look at faint changes.
 4. Choose **Physical → Try 1 kg**. This creates a temporary experiment with the selected entry's speed, reference material settings for its profile and current sky breakup rule. The mass changes to 1 kg. The view pauses at the trial's emission peak at 08:01:28.297 UTC, hides path annotations and opens to 72°. This is a stress test of an extrapolated entry model. An existing experiment is preserved and the button becomes **Edit trial**. To discard it, open that editor and press **Reset entire experiment**.
 5. Choose **Look away**, then **Pin probe**. The camera turns to about 170° azimuth, 33.8° elevation. The meteor is out of frame, yet it raises the modeled luminance here by about 59% at the intrinsic peak. The short-exposure reading is slightly different. Switch between **Off** and **Physical**, keeping the UTC fixed.

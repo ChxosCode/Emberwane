@@ -20,7 +20,7 @@ Choose **Explore → Follow a persistent train** to start at one minute after th
 
 1. Pause Emberwane, press **M**, select **Geminids** and choose **Use Chicago preset**. Keep 14 December 2026, set **Start time (UTC)** to **08:01:26** and enable **Show Geminid flights**.
 2. Select **Thermal**, **3D reference** and **Breakup → Continuous erosion**. Check the default seed 837294 and minimum mass 0.2 mg in **Advanced shower settings**, then choose **Restart observation**.
-3. In **Local entries**, choose **Inspect flight**. On a narrow screen, expand **Geminids** first. The entry at 08:01:26.533 UTC has an initial mass of 110.734 mg.
+3. Open the activity panel beside playback and choose **Local entries → Inspect flight**. The entry at 08:01:26.533 UTC has an initial mass of 110.734 mg.
 4. Choose **After flight → Simulate persistent train**. On compact screens, open **Tools** first. The camera frames the train one minute after the last branch finishes. On small screens tap **Train settings** to open the controls. The header identifies the model and shower. The first **Wind** row gives the east and north components at 95 km in m/s.
 5. Choose **+2m**, **Fit** and **Enhanced**. The bend near the top comes from the change in wind direction across the layer. **Path** adds the original trajectory. Choose **Fixed** in the camera selector to keep the stars and the moving gas in the same field of view as you switch between **Still**, **East** and **Shear** at this UTC.
 

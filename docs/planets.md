@@ -1,6 +1,6 @@
 # Five bright planets
 
-Open the date panel and expand **Astronomical details** for the planets above the geometric horizon. Azimuth increases clockwise from north. Bright sky, haze, an intervening lunar disk or the landscape can obscure a listed object. **Planets** in **Sky conditions** hides or restores their light without changing the time, astronomical readings, observer field or meteor statistics. While inspecting a flight, the same setting is in **Observing conditions**.
+Open **Sky → Observation** and expand **Astronomical details** for the planets above the geometric horizon. Azimuth increases clockwise from north. Bright sky, haze, an intervening lunar disk or the landscape can obscure a listed object. **Planets** in **Sky → Stars & planets → Sky display** hides or restores their light without changing the time, astronomical readings, observer field or meteor statistics. While inspecting a flight, the same setting is in **Observing conditions**.
 
 ## Where to look
 

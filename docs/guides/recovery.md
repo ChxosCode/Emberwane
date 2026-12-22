@@ -63,7 +63,7 @@ If autosave stops, keep this tab open. Retry when storage is available or use **
 
 **Reset** in the observer panel affects the selected slot. **To B** or **To A** copies the current observer into the other slot. Both share one target. **Reset study** restores both observers, the target and the initial timeline.
 
-Your current observation can retain one previous edited meteor in this tab. Choose **Restore last experiment** in the shower panel, then reopen Recovery. After a reload, use **Explore → My scenarios → Resume** beside a Recovery autosave to reopen both observers and the selected target, paused. During an example, **View example sky** stays in the visit. **Leave example** restores your earlier sky and can discard edits made during the example. Look in **Other exits** or **More** for additional choices.
+Your current observation can retain one previous edited meteor in this tab. Choose **Restore last experiment** in **Sky → Meteors → Meteor activity**, then reopen Recovery. After a reload, use **Explore → My scenarios → Resume** beside a Recovery autosave to reopen both observers and the selected target, paused. During an example, **View example sky** stays in the visit. **Leave example** restores your earlier sky and can discard edits made during the example. Look in **Other exits** or **More** for additional choices.
 
 ## Troubleshooting
 

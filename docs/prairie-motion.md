@@ -4,7 +4,7 @@
 
 ## Try it
 
-1. Open the date panel and choose **Sky conditions** (called **Observing conditions** by screen readers). Select **Open Prairie**.
+1. Choose **Sky → Observation → Landscape**. Select **Open Prairie**.
 2. Expand **Landscape details** and check **Grass motion**. Close the panel and set playback to **1×**.
 3. Point the camera near the horizon with a field of view around 72°. Try **Shift + Down** until altitude reaches 0°. Watch the grass at the bottom of the view. The distant trees stay fixed.
 4. Pause, advance ten seconds with **L**, then return with **J**. The same instant restores the same grass position with the same camera and speed.

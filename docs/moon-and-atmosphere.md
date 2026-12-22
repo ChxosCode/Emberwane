@@ -3,7 +3,7 @@
 ## Watch the same meteor twice
 
 1. In the observation view choose **Explore → Moonlit Geminids**. At 1× look just below and left of the Moon after about eight seconds. The bright point above the meteor is Jupiter.
-2. Pause. Open the date panel, choose **Sky conditions** and clear **Moonlight**. Close the settings and choose **Geminids → Watch again**. Replay restores the featured framing and keeps Moonlight off. This override removes both the disk and scattered moonlight. It leaves the trajectory, atmospheric transmission and observer seed intact.
+2. Pause. Choose **Sky → Atmosphere → Sky conditions** and clear **Moonlight**. Close Sky and choose **Watch again** in the activity panel beside playback. Replay restores the featured framing and keeps Moonlight off. This override removes both the disk and scattered moonlight. It leaves the trajectory, atmospheric transmission and observer seed intact.
 3. Choose **Inspect** beside **Watch again**. Flight opens at the exact Empirical peak, 901.742 ms after entry. The UTC readout shows completed milliseconds (08:06:07.990), while the nearest millisecond is 08:06:07.991. In Flight open **Observing conditions** and toggle **Moonlight**. The reference observer faces 265° throughout. The camera is independent.
 4. **Leave example** restores the parked observation and saved experiment. Switching among examples keeps that same way back.
 
@@ -22,7 +22,7 @@ This is one [modeled sighting](sightings.md). The probability does not control w
 
 ## A closer look
 
-With the sky paused, select the altitude next to **Moonlight**. This centers the Moon once. The compact panel folds out of the way. Pinch, use the wheel, or focus **Field of view** and press Home for 2°. Expand **Moon details** for phase, illuminated fraction, distance, angular diameter and azimuth. A geometric position above zero elevation can still be behind terrain. The sky keeps rotating during playback.
+With the sky paused, choose **Sky → Atmosphere → Sky conditions** and select the altitude next to **Moonlight**. This centers the Moon once. The compact panel folds out of the way. Pinch, use the wheel, or focus **Field of view** and press Home for 2°. Expand **Moon details** for phase, illuminated fraction, distance, angular diameter and azimuth. A geometric position above zero elevation can still be behind terrain. The sky keeps rotating during playback.
 
 The apparent lunar diameter is distance-dependent. A centered 0.5° disk covers about 4.8 CSS pixels at 72° and 200 at 2° on an 800-pixel-high canvas. At ordinary scale the phase, limb and glare dominate. At narrow fields the mapped surface becomes legible. The fictional demo retains 30°–108° and inspection retains 1°–108°. **Reset view** restores the starting direction and field of the current example.
 

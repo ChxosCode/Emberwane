@@ -110,10 +110,9 @@ try {
   await click('Explore', 'Explore the night sky')
   await expect(p.getByRole('button', { name: 'Explore' })).toContainText('Sky map')
   await measure('Sky only')
-  await p.getByRole('button', { name: /14 Dec 2026/ }).click()
-  await click('Sky conditions')
+  await click('Sky map 14 Dec 2026', 'Atmosphere', 'Sky conditions')
   await p.getByRole('combobox', { name: 'Sky appearance' }).selectOption('detailed')
-  await click('Done')
+  await click('Close sky controls')
   await measure('Detailed')
   await measure('Panning', true)
   await click('Explore', 'View the Milky Way')
@@ -124,15 +123,12 @@ try {
   // Same Chile view with all 88 figures in the projection set and each
   // astronomical label category enabled. No selected target or overlays.
   async function toggleGuides(visible) {
-    const date = p.getByRole('button', { name: /14 Jul 2026/ })
-    await date.click()
-    const guides = p.getByRole('button', { name: 'Sky guides', exact: true })
-    if ((await guides.getAttribute('aria-expanded')) !== 'true') await guides.click()
+    await click('Sky map 14 Jul 2026', 'Stars & planets', 'Sky guides')
     const figures = p.getByRole('group', { name: 'Constellation figures' })
     await figures.getByRole('button', { name: visible ? 'All' : 'Off', exact: true }).click()
     for (const name of ['Constellation names', 'Bright star names', 'Planet names'])
       await p.getByRole('checkbox', { name, exact: true }).setChecked(visible)
-    await date.click()
+    await click('Close sky controls')
   }
   await toggleGuides(true)
   await expect(p.getByTestId('celestial-label').first()).toBeVisible()
@@ -142,13 +138,12 @@ try {
   await measure('Paused guides', false, 20)
   await toggleGuides(false)
   await click('Explore', 'Moonlit Geminids')
-  await p.getByRole('button', { name: /14 Dec 2024/ }).click()
-  await click('Sky conditions', 'Center Moon')
+  await click('Sky map 14 Dec 2024', 'Atmosphere', 'Sky conditions', 'Center Moon')
   await expect(
     p.getByRole('status').filter({ hasText: /Loading lunar surface|Lunar surface unavailable/ }),
   ).toHaveCount(0)
   await p.getByLabel('Field of view', { exact: true }).press('Home')
-  await click('Done')
+  await click('Close sky controls')
   await measure('Moon 2°')
   await measure('Moon pan 2°', true)
   await click('Pause')

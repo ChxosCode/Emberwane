@@ -16,9 +16,17 @@ Choose **Explore → Scenario**. Select the third marker, then **Inspect** to ex
 
 The [example definition](../src/observer/winterSky.ts) pins the original identity, timing, geographic entry points, experiment inputs, aurora and camera. Its solutions come from the ordinary Thermal worker. The camera stays free. The three entries above are the authored events. Ordinary generated meteors may appear too.
 
+## Browse the working composition
+
+Open **Sky → View all**. On desktop the selected item appears next to the list. In portrait, a sheet opens above playback. In short landscape it sits on the left. Choose **Opening details** on compact screens or **Overview** on desktop to see the configured opening and the link to Scenario. If the display says **Opening not set**, times are measured from the observation start.
+
+In Winter’s Last Light, pause about twelve seconds in. Select **Through the veil**. The filled diamond marks its entry at +10.800 s. The upright line marks your current position. Resume playback. The cursor continues past **Last light** at +17.800 s while the selection stays on Through the veil. Choosing an item never seeks or aims the camera. Watch and Inspect have their own actions.
+
+**Sky → View all** also lets you adjust live controls, including Aurora. Choose **Scenario** for the rendered preview and opening edits. Entering that workspace holds the observation.
+
 ## Choose the opening
 
-**Scenario** is available in Explore during an astronomical observation, in More on a compact screen and in Sky map when a composition is present. It holds the live observation at the displayed instant. Open **My scenarios** separately to manage the library. In Flight, Train and Recovery, **Save underlying sky** continues to use the return observation.
+**Scenario** is available beside Find during an astronomical observation, in **Explore** and under **More** on compact screens. Open **My scenarios** separately to manage the library. In Flight, Train and Recovery, **Save underlying sky** continues to use the return observation.
 
 | Position          | What it controls                                                                  |
 | ----------------- | --------------------------------------------------------------------------------- |

@@ -66,7 +66,7 @@ The initial limits are 32 events and 32 MiB of retained trajectory buffers per w
 
 ## Combined observation in 9C.4
 
-Try the opening Chicago observation. Pause, rewind ten seconds, expand **Geminids** and choose **Inspect** beside the featured meteor. In **Experiment → Physical**, enter 316 mg. **Apply to sky** as a replacement and choose **Back to observation**. The original Empirical meteor has been replaced by the applied Thermal trial. A later private edit stays out of these readings until you apply it.
+Try the opening Chicago observation. Pause, rewind ten seconds, open **Sky → Meteors → Meteor activity** and choose **Inspect** beside the featured meteor. In **Experiment → Physical**, enter 316 mg. **Apply to sky** as a replacement and choose **Back to observation**. The original Empirical meteor has been replaced by the applied Thermal trial. A later private edit stays out of these readings until you apply it.
 
 | Surface                    | What qualifies                                                                                           | Which instant opens                                           |
 | -------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -78,7 +78,7 @@ Try the opening Chicago observation. Pause, rewind ten seconds, expand **Geminid
 | Find a meteor and Sighting | A simulated detection in the fixed reference field                                                       | Best contrast inside that field                               |
 | Last meteor                | A qualifying event encountered by the camera                                                             | The retained witnessed instant                                |
 
-**Reading the marks.** Squares mark authored events. Diamonds identify reference detections. A tick can carry both. The two pickers name an authored event's source shower and distinguish simultaneous entries by their stable order. Selecting an authored entry shows its applied mass and speed. Original stream quantities are labeled separately. Clicking the sky selects the nearest qualifying meteor within 20 CSS pixels. Apparent brightness and stable identity settle ties. Flight opens at the brightest qualifying sample of that meteor within the hit area. Use the picker or previous and next controls to reach coincident meteors individually.
+**Reading the marks.** On the activity charts, squares mark authored events. Diamonds identify reference detections. A tick can carry both. The two pickers name an authored event's source shower and distinguish simultaneous entries by their stable order. Selecting an authored entry shows its applied mass and speed. Original stream quantities are labeled separately. Clicking the sky selects the nearest qualifying meteor within 20 CSS pixels. Apparent brightness and stable identity settle ties. Flight opens at the brightest qualifying sample of that meteor within the hit area. Use the picker or previous and next controls to reach coincident meteors individually.
 
 **Reading the totals.** For this replacement, Local entries shows 23 generated and one authored crossing. All sky shows 72 generated and one authored candidate. Expand **Detection breakdown**. The remaining generated candidates contribute 0.59 expected detections and zero simulated sightings. The replacement contributes 0.98 expected detections and one simulated sighting. The combined result is 1.57 expected and one simulated. The app sums unrounded probabilities. The original unedited observation had 1.42 expected and one simulated. Removing a replacement releases its claim if the original generator still supplies it.
 
@@ -97,6 +97,10 @@ The [observation report](../src/observer/authoredReports.ts) combines the valida
 Run `npm test -- src/observer/authoredReports.test.ts src/observer/useSkyReport.test.ts src/observer/inspectionView.test.ts` and `npm run test:e2e -- e2e/authored-observation.spec.ts`. See [verification](milestone-9.md#9c4-verification).
 
 ## Manage and share in 9C.5
+
+In **Sky → View all**, select an event by name or entry marker to see its applied details while playback continues. The filled diamond marks selection and the upright line tracks time. Times refer to entry from the opening, or from the observation start if no opening is set. The **Schedule** field identifies the rule behind that entry time. See [Browse the working composition](scenario-composition.md#browse-the-working-composition).
+
+**Edit timing & location** opens the existing editor. Apply or cancel to return directly to the meteor. Use **More** to rename, duplicate or remove an event. Duplicating selects the new entry. Removing an addition or restoring an original returns to the collection. A private experiment changes the working sky only when explicitly applied.
 
 Open **Explore → Authored meteors** for the complete working collection, including events outside the current minute and events hidden from the site. Cards show the source shower, replacement or addition, resolved entry UTC, scheduling rule, placement, mass and breakup. **Details** includes the original crossing, any custom coordinates, applied physical settings, spectrum type, optics and brightest received magnitude when available.
 
@@ -187,7 +191,7 @@ The [worker contract](../src/observer/flightCalculation.ts) checks the serial, s
 
 ## Environmental flashes in 9D
 
-Use **Sky map → Display → Environmental flashes** with flights enabled. This switch starts on and lasts until reload. Turn it off before opening a file if you prefer to watch the meteors without brightening the whole scene. The switch affects ordinary observation in this tab, including opened files and resumed work. Saving a sky or checkpoint leaves the preference with the viewer.
+Use **Sky → Meteors → Environmental flashes** with flights enabled. This switch starts on and lasts until reload. Turn it off before opening a file if you prefer to watch the meteors without brightening the whole scene. The switch affects ordinary observation in this tab, including opened files and resumed work. Saving a sky or checkpoint leaves the preference with the viewer.
 
 1. Choose **Explore → My scenarios → Open scenario file** and open D02 from the [verification set](#determinism-and-verification-in-9c6). It opens paused over Open Prairie. Play at 1×. The fireballs reach peak emission about 4.26 seconds after playback begins.
 2. Reopen the same file, face east and watch the grass and sky. The northern and southern fireballs can both lie outside your field of view. Both still illuminate the scene. Pause near the peak and switch Environmental flashes off and on.

@@ -18,7 +18,7 @@ The example opens at the best unobstructed contrast, about five milliseconds bef
 ## Choose or change a landscape
 
 1. In **Observation settings**, review the thumbnail, the fraction of sky visible above the terrain and the highest obstruction. Changing **Landscape** keeps your coordinates and UTC. Starting or restarting loads the selected panorama before replacing the current observation. If loading fails, retry or return to your draft. Closing settings keeps your original sky.
-2. **Sky conditions** in the date panel changes the live surroundings. In Flight, Train and Recovery use **Observing conditions**. Use **Sky brightness preset** to change the atmospheric background independently.
+2. Choose **Sky → Observation → Landscape** to change the live surroundings. In Flight, Train and Recovery use **Observing conditions**. Use **Sky brightness preset** to change the atmospheric background independently. During observation, find it in **Sky → Atmosphere → Sky conditions**.
 3. Open **Landscape details**. Tap the profile or focus its slider and use the arrow keys to turn toward a bearing. The profile shows the highest obstruction per bin. The simulation also checks gaps below that outline.
 4. In either landscape, choose **Landscape quality** under **Landscape details**. The preference lasts until reload. The text underneath reports the active tier. A 4K fallback preserves every observer measurement.
 5. With Open Prairie selected, enable **Grass motion** under **Landscape details** to animate the nearest grass. At the low meteor's original 40° field the moving area is below the frame. Tilt down and widen the view to about 72°. [The 7F study](prairie-motion.md) shows the result at night and in daylight.

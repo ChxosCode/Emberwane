@@ -7,7 +7,7 @@ The editor checks whole fragment and batch counts, trigger bounds and the order 
 ## First experiment
 
 1. Pause playback and press **M**, then select **Geminids → Use Chicago preset**, set the UTC start to **08:01:26** on December 14, 2026, and enable Geminid flights. Keep seed 837294, **Thermal**, **3D reference** and breakup **Disabled**.
-2. Choose **Restart observation**. Expand **Geminids** if needed and select **Local entries → Inspect flight**. The first arrival is a 110.734 mg particle at 08:01:26.533 UTC.
+2. Choose **Restart observation**. Open the activity panel beside playback and select **Local entries → Inspect flight**. The first arrival is a 110.734 mg particle at 08:01:26.533 UTC.
 3. Choose **Experiment → Breakup → Try 8 fragments at +1.15 s → Inspect trial emission peak**. The trial uses the selected material, a uniform temperature, fixed efficiency and the incident trajectory. The original sky remains intact. **Enhanced** increases display gain without changing measurements.
 4. Choose **History**. The light curve marks the transfer with an amber line. Select the history row to pause at the release. The triangular marker on the plot also seeks to the event. Closely spaced transfers share the available marker space. Each remains accessible from History.
 5. Switch **Inspect** from **Entire event** to the original body or a fragment group. Selecting a track jumps to its own peak. The selected model's curve and readouts now describe that group. With comparison on, the extra pale dashed curve retains the event total. The sky still renders all siblings. Changing model resets component selection.
@@ -17,7 +17,7 @@ At +1.15 s, 57.62 mg remains. The simulated pieces inherit the parent's temperat
 
 ## Sky policies
 
-Choose **Breakup** in the Thermal settings or switch it in the live Geminids panel. Changes preserve the current UTC while paused, the camera, the material and the incoming arrivals. Each selection invalidates the previous trajectory cache, pending rankings, reports, and recent meteor shortcut. Empirical and Classical stay intact. Numerical observation runs up to 1×. Faster rates navigate in time. A cold interval or a full minute of sightings may take several seconds to calculate.
+Choose **Breakup** in the Thermal settings or switch it in the activity panel beside playback. Changes preserve the current UTC while paused, the camera, the material and the incoming arrivals. Each selection invalidates the previous trajectory cache, pending rankings, reports, and recent meteor shortcut. Empirical and Classical stay intact. Numerical observation runs up to 1×. Faster rates navigate in time. A cold interval or a full minute of sightings may take several seconds to calculate.
 
 | Setting            | Trigger                             | Behavior at and after onset                                                                                     |
 | ------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |

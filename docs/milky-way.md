@@ -4,11 +4,11 @@
 
 Choose **Explore → View the Milky Way** and pause. The visit opens at 00:00 UTC on 14 July 2026 at a simulated northern Chile site (30° S, 70° W, 1,800 m). The illustrative Open Prairie landscape is independent of location. With the camera at azimuth 100°, elevation 51° and vertical field 72°, the Galactic origin is close to the middle of the view. The Sun is 26° below the horizon and the Moon is 33° below it. Both meteor layers start off. **Reset view** restores this framing.
 
-Open the date panel and choose **Sky conditions**. During inspection use **Observing conditions**.
+Open **Sky → Stars & planets → Sky display**. During inspection use **Observing conditions**.
 
 - Switch **Milky Way** off and back on. Individual stars, time, sky readings and the simulated observer's sighting criteria stay the same.
 - Choose **Detailed** under **Sky appearance** for stronger structure and color in both stellar layers. **Natural** is the default. Only individual stars twinkle.
-- Compare Dark rural, Suburban and Urban. Background contrast falls as the local sky brightens. Press **H** for an unobstructed view.
+- In **Sky → Atmosphere → Sky conditions**, compare Dark rural, Suburban and Urban. Background contrast falls as the local sky brightens. Press **H** for an unobstructed view.
 - **Leave example** restores the parked observation and experiment. The Chile visit temporarily enables the Milky Way. Leaving or switching examples restores its earlier visibility. Sky appearance and twinkling remain session preferences.
 
 The Chicago opening stays in December, when the Galactic origin is about 63.3° below the horizon. Its quieter winter band crosses the left side of the wide view. For an intermediate comparison, choose Chicago on 14 July 2026 at 05:00 UTC. Turn off the Geminids, face 192° and look 18° up. Expect stronger extinction and possible terrain obstruction.

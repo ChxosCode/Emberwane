@@ -4,6 +4,8 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
+**Carbon Neutral on the M9 branch.** Use **Sky** for live controls, **Find** for objects and tools, and **Scenario** for the opening and its preview. The observation title opens **Observation settings**. [Browse the live sky](docs/guides/observation.md#browse-the-live-sky) for a quick tour.
+
 **[Compose and share a night](docs/scenario-composition.md).** On the M9 branch, run `npm run dev` and choose **Explore → Winter’s Last Light**. Watch three Geminids of increasing brightness under an aurora, then choose **Explore → Scenario** to frame a meteor, preview phone and desktop views and save a personal variation.
 
 **[Try Aurora](docs/aurora-controls.md).** On the M9 branch, run `npm run dev` and choose **Explore → Aurora**. Select **Creative storm** for an immediate display or try the simulated oval. Edit live, compare detection in Flight and save the sky from Explore. The default opening keeps auroras off. The [9F comparison viewer](docs/aurora.md) remains available separately.
@@ -12,29 +14,29 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 Emberwane opens on a **simulated Geminid shower** at 1× over Chicago on December 14, 2026. Keep looking near the center for about seven seconds. The observer starts on **Open Prairie** with illustrative dark rural conditions, independent of actual Chicago sky brightness. Press **H** for an unobstructed view. Press **M** to configure the observation.
 
-After the streak fades, **Watch again** restores the original framing and plays at 1× from three seconds before the meteor lights up. **Inspect** pauses the featured meteor at its Empirical peak. Missed the prompt? Both actions stay in the **Geminids** or **Perseids** panel, even after the minute changes. **Rewind 10 seconds** keeps your current direction. **Last meteor** or **I** can select a fainter meteor that passed through the view more recently.
+After the streak fades, **Watch again** restores the original framing and plays at 1× from three seconds before the meteor lights up. **Inspect** pauses the featured meteor at its Empirical peak. Missed the prompt? Both actions stay in **Sky → Meteors → Meteor activity**, even after the minute changes. **Rewind 10 seconds** keeps your current direction. **Last meteor** or **I** can select a fainter meteor that passed through the view more recently.
 
 For a summer sky, choose **Explore → Watch Perseids**. Look high in the south for a bright streak across Pegasus about seven seconds in. **Explore → Inspect a Perseid** opens the same meteor at maximum light. See the [Perseid observing guide](docs/perseids/observing.md) for the exact event and settings.
 
-Open the date panel and choose **Sky conditions** for **Sky appearance**, **Planets**, **Milky Way** and **Twinkling**. Natural and Detailed use the same 8,870 catalog stars. For a quiet sky choose **Explore → Explore the night sky**. For the original camera demo choose **Explore → Fictional demo** or open the app with `?demo` in its URL. See the [stellar rendering and validation guide](docs/stellar-rendering.md).
+Choose **Sky → Stars & planets → Sky display** for **Sky appearance**, **Planets**, **Milky Way** and **Twinkling**. Natural and Detailed use the same 8,870 catalog stars. For a quiet sky choose **Explore → Explore the night sky**. For the original camera demo choose **Explore → Fictional demo** or open the app with `?demo` in its URL. See the [stellar rendering and validation guide](docs/stellar-rendering.md).
 
 Choose **Explore → View the Milky Way** for a dark July night in northern Chile. The Galactic center is near the middle of the screen. Pause and switch between **Natural** and **Detailed** to compare the same sky. **Leave example** restores your observation. The [Milky Way guide](docs/milky-way.md) explains the source data and display limits.
 
-Choose **Explore → Moonlit Geminids** to see a meteor pass beneath a nearly full Moon and Jupiter. Turn **Moonlight** off in Sky conditions and choose **Watch again** to compare. Expand **Astronomical details** in the date panel for planet bearings. The [Moon and atmosphere guide](docs/moon-and-atmosphere.md) and [planet guide](docs/planets.md) cover the calculations, controls and reference observations.
+Choose **Explore → Moonlit Geminids** to see a meteor pass beneath a nearly full Moon and Jupiter. Turn **Moonlight** off in **Sky → Atmosphere → Sky conditions** and choose **Watch again** to compare. Expand **Astronomical details** under **Sky → Observation** for planet bearings. The [Moon and atmosphere guide](docs/moon-and-atmosphere.md) and [planet guide](docs/planets.md) cover the calculations, controls and reference observations.
 
-Press **N** or open the date panel and choose **Find in sky**. Try `Castor`, `α Gem`, `66 Gem`, `HIP 36850` or `Gemini`. **Sky guides → Show shower guide → Frame shower guide** shows the Geminid radiant relative to Castor and Pollux. For a flight comparison choose **Explore → Inspect a Geminid → Overview → Show radiant relationship**. See [navigation and meteor geometry](docs/sky-navigation.md) and the [catalog sources](docs/sky-catalog.md).
+Choose **Find** or press **N**. Try `Castor`, `α Gem`, `66 Gem`, `HIP 36850` or `Gemini`. **Sky → Stars & planets → Sky guides → Show shower guide → Frame shower guide** shows the Geminid radiant relative to Castor and Pollux. For a flight comparison choose **Explore → Inspect a Geminid → Overview → Show radiant relationship**. See [navigation and meteor geometry](docs/sky-navigation.md) and the [catalog sources](docs/sky-catalog.md).
 
 ## Apply a meteor to your sky
 
 Choose **Explore → Inspect a Geminid → Experiment → Physical**. On a phone open **Tools** first. Set Mass to 316 mg. Once the trial is ready, scroll to **Apply to sky**. Replace the original or keep it and add a second meteor. Confirm and choose **Watch in sky**.
 
-**Explore → Authored meteors** lists your creations, including dark or hidden events. Inspect one to try more edits. **Update meteor** changes the working sky. Reset returns to the applied version. **Restore original meteor** removes a replacement. **Remove meteor** deletes an independent addition. One-step undo is available in this visit.
+**Sky → View all** opens the working sky. Select a meteor to see its details without moving the camera or clock. **Explore → Authored meteors** lists your creations, including dark or hidden events. Inspect one to try more edits. **Update meteor** changes the working sky. Reset returns to the applied version. **Restore original meteor** removes a replacement. **Remove meteor** deletes an independent addition. One-step undo is available in this visit.
 
-Choose **Edit** for timing and location. Use fixed UTC or signed seconds from the configured scenario start. **More → Duplicate** creates a separate copy five seconds later by default. Try **Location → Bearing and ground distance**, enter 315° and 75 km, and choose **Preview**. Confirm, then **Watch** the copy. Moving the observer leaves the entry at those coordinates.
+Choose **Edit timing & location** in View all or **Edit** on an authored meteor card. Use fixed UTC or signed seconds from the configured scenario start. **More → Duplicate** creates a separate copy five seconds later by default. Try **Location → Bearing and ground distance**, enter 315° and 75 km, and choose **Preview**. Confirm, then **Watch** the copy. Moving the observer leaves the entry at those coordinates.
 
-Bright authored meteors illuminate the sky and landscape together, even behind you. For a comparison at the same instant, pause and switch **Sky map → Display → Environmental flashes** off and on with flights enabled. This local choice lasts until reload. See the [eight lighting scenarios](docs/authored-meteors.md#eight-lighting-scenarios).
+Bright authored meteors illuminate the sky and landscape together, even behind you. For a comparison at the same instant, pause and switch **Sky → Meteors → Environmental flashes** off and on with flights enabled. This local choice lasts until reload. See the [eight lighting scenarios](docs/authored-meteors.md#eight-lighting-scenarios).
 
-Play at 1× or slower to see authored flights. Squares mark authored meteors on both timelines. **All sky → Detection breakdown** separates generated and authored contributions to the current minute. The shower seed and minimum mass affect only generated meteors. [Authored meteor details and limits](docs/authored-meteors.md#preparing-and-presenting-the-working-sky) explain the playback, private editing and reporting rules.
+Play at 1× or slower to see authored flights. Squares mark authored meteors on the Local entries and All sky timelines. **All sky → Detection breakdown** separates generated and authored contributions to the current minute. The shower seed and minimum mass affect only generated meteors. [Authored meteor details and limits](docs/authored-meteors.md#preparing-and-presenting-the-working-sky) explain the playback, private editing and reporting rules.
 
 ## Save a sky
 
@@ -86,7 +88,7 @@ Open the local address printed by Vite. The app loads its font, shaders and land
 - If the horizon check fails, choose **Retry** to check it again or **Stay here** to keep watching the demo. A failed landscape change keeps the current panorama and observation.
 - If Flight, Train or Recovery cannot open, retry or return to your previous view. A failed guided launch can return directly to the observation you parked. After repeated failures, **Reload and discard work** starts a fresh session and clears unsaved changes and in-tab experiments. Scenarios already saved to the local library remain available.
 - Switching tabs or locking the device freezes the sky at the last displayed instant. Returning resumes the previous speed if playback was running. A paused observation stays paused.
-- If you see **Illustrative Milky Way**, open the date panel, choose **Sky conditions** and use **Retry** beside the Milky Way setting. The sky remains usable with an approximate band.
+- If you see **Illustrative Milky Way**, choose **Sky → Stars & planets → Sky display** and use **Retry** beside the Milky Way setting. The sky remains usable with an approximate band.
 - If the sky loses its graphics context, wait for the redraw. **Retry** can rebuild the graphics without replacing your open experiment. Reload only if you accept losing this session.
 - For temporary calculation failures, **Retry sky** keeps the requested UTC. A search retry continues from the interrupted minute. After 30 visible seconds without forward progress, a restart option becomes available. There is no automatic timeout.
 - If an experiment reaches a solver limit, adjust the inputs or choose **Restore previous settings**. For complex erosion, try fewer mass bins or release batches. These settings affect the result, so Emberwane leaves the choice to you.
@@ -113,7 +115,19 @@ If a guide fails, choose **Retry download**. An old tab may request a file that 
 
 **Explore** starts with **Watch Geminids**, **Watch Perseids** and **Custom observation**. Under **Explore the sky**, visit a moonlit shower, a quiet winter sky, the Milky Way or the fictional demo. **Investigate meteors** opens a paused scientific study. **Compare** offers landscapes and fragment exposures.
 
-Use the telescope or **M** for **Observation settings**. The date opens the live **Sky map**, with object search, guides, sky conditions and display controls. Open **Geminids · Activity** or **Perseids · Activity** to find and inspect meteors. On phones the handles show just the date and shower name.
+Open **Sky** for highlights and four subjects. These controls follow the current playback state. Use the minus button to fold an editor and the named shortcut to reopen it.
+
+| Choose                    | What you can do                                                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sky → Observation**     | Check astronomical details and planet bearings, change landscapes or open settings for a different time or place.                                               |
+| **Sky → Meteors**         | Switch flights, markers, paths, color and enhancement. Open **Meteor activity** to inspect the local and all-sky timelines.                                     |
+| **Sky → Atmosphere**      | Open Aurora or adjust sky brightness, clarity, sunlight, moonlight and the reference observer in **Sky conditions**.                                            |
+| **Sky → Stars & planets** | Set sky appearance, Milky Way, planet visibility and twinkling in **Sky display**, or use **Sky guides** to identify objects and trace constellations.          |
+| **Sky → View all**        | Browse the current shower, aurora, authored meteors and environment. Choose an item beside the list on desktop or open its details in the same space on mobile. |
+
+**Find** searches the sky catalog, named meteors in this sky, controls and temporary examples. Try “Geminids” to distinguish the radiant, shower controls and a guided visit. **Back to results** restores the search. **Find a meteor** in the activity panel runs a separate search for a simulated sighting.
+
+**View all** keeps the sky running or paused as you left it. Select **Overview** on desktop or **Opening details** in a compact layout. Event offsets use the configured opening, or the observation start when no opening is set. Choose **Scenario** to hold the live observation and preview an opening. [Try this sequence](docs/scenario-composition.md#browse-the-working-composition) with Winter’s Last Light.
 
 **Explore** holds the last displayed moment. Closing the menu resumes the same speed or keeps the sky paused. **Help** lets playback continue and updates its snapshot when you choose **Refresh**.
 
@@ -160,17 +174,17 @@ With three or more destinations, use **Other exits** for secondary actions. On s
 
 Choose **Explore → Compare landscapes**. In Flight, switch between **Open Prairie** and **Mountain Valley**. The sky, camera, seeded meteor, UTC and physical light curve stay fixed. Look at the received magnitude and visibility. The south-facing reference observer sees the meteor over the prairie. The valley trees obscure it completely. Choose **Leave example** to return.
 
-To change the landscape in a custom sky, open the date panel and choose **Sky conditions**. During Flight, Train or Recovery, open **Observing conditions**. The **Landscape** selector is independent of coordinates, time and the **Sky brightness preset**. Expand **Landscape details** to see how much sky is open and turn the camera with the horizon profile. The landscapes are illustrative at every site.
+To change the landscape in a custom sky, choose **Sky → Observation → Landscape**. During Flight, Train or Recovery, open **Observing conditions**. The **Landscape** selector is independent of coordinates, time and the **Sky brightness preset**. Expand **Landscape details** to see how much sky is open and turn the camera with the horizon profile. The landscapes are illustrative at every site.
 
 Both landscapes cover a full 360° turn. Mountain Valley frames a broad southeastern saddle with dark pines, layered blue ridges and traces of snow. Open Prairie keeps a low skyline, an isolated oak and a field of fine, wind-combed grasses. Use **Landscape details → Landscape quality** to choose **Compact** (4K), **High** (8K) or **Auto**. Both tiers use the same scientific mask for each location.
 
-To try the [prairie breeze](docs/prairie-motion.md), open the date panel and select **Sky conditions → Open Prairie → Landscape details → Grass motion**. Point the camera toward the horizon at 1×. Motion starts off, stops during fast-forward at 30× and above, and follows your device’s reduced-motion setting.
+To try the [prairie breeze](docs/prairie-motion.md), choose **Sky → Observation → Landscape**. Select **Open Prairie**, then expand **Landscape details** and enable **Grass motion**. Point the camera toward the horizon at 1×. Motion starts off, stops during fast-forward at 30× and above, and follows your device’s reduced-motion setting.
 
 Read the [panorama production and performance guide](docs/panorama-production.md), [landscape switching and validation guide](docs/landscapes.md) and the [Open Prairie asset guide](docs/prairie-assets.md).
 
 ### Configure a sky
 
-Open **Observation settings** with the telescope, **M** or **Explore → Custom observation**. The clock holds while you edit. To adjust the current sky without restarting, use the date or shower panel instead.
+Open **Observation settings** from the title in the upper left, with **M** or through **Explore → Custom observation**. The clock holds while you edit. To adjust the current sky without restarting, use **Sky** or the activity button beside playback.
 
 1. **Choose a shower.** Switching to Perseids in December keeps the December date. Choose **Use peak date** beside the seasonal warning to set the modeled peak date in the selected year. It keeps your UTC time and location. You can also keep an inactive date.
 2. **Set location and time.** All dates and times are UTC, even if the picker uses AM and PM. Use negative coordinates for south and west. **Use Chicago preset** replaces the coordinates, elevation, date and time with Chicago at 08:00 UTC on December 14, 2026 for Geminids or August 13, 2026 for Perseids. It keeps the other settings. For a specific framed meteor, use the matching **Watch** example in Explore.
@@ -185,7 +199,7 @@ From a guided example, **Start custom observation** ends the visit. From the dir
 
 ### Find and inspect a meteor
 
-In the **Geminids** or **Perseids** panel, choose **Local entries → Find a meteor** for the next sighting by the simulated observer. The search includes the entire sky, even behind the camera. It opens a flight at its reference detection instant. **Last meteor** instead recalls a recent visible meteor in your own view. Select **All sky** for candidate rankings or **Activity details** for local flux and speed.
+In **Sky → Meteors → Meteor activity**, choose **Local entries → Find a meteor** for the next sighting by the simulated observer. The search includes the entire sky, even behind the camera. It opens a flight at its reference detection instant. **Last meteor** instead recalls a recent visible meteor in your own view. Select **All sky** for candidate rankings or **Activity details** for local flux and speed.
 
 The flight tool strip becomes **Tools** below 1180 px. Choose **Overview** for visibility and measurements, **Models** for calibration, and **Experiment** for physical settings, material and breakup. **Emission**, **Appearance** and **Illumination** share the flight timeline. **After flight** leads to Train and Recovery. See the [flight workspace guide](docs/inspection.md). Open **?** for instructions, keyboard shortcuts and model explanations for the current view.
 
@@ -197,13 +211,13 @@ The flight tool strip becomes **Tools** below 1180 px. Choose **Overview** for v
 - **Current view** starts with a short explanation followed by the captured time and measurements. In Observation, check the camera direction, shower and selected object. In Flight, compare the selected body at the cursor with the visibility of the whole meteor. Train separates source light from received light and reports mean drift. Recovery describes the selected observer at the target star.
 - **Chart readings** follows the cursor as you step. The focused slider gives the precise time, names, values and units without repeating the interpretation. In **Keyboard shortcuts**, turn off **Single-key shortcuts** for this session if they interfere with assistive software.
 - During inspection, hiding controls keeps the current framing. Rotating the screen updates the visible area while preserving your camera direction and zoom. If a focused command moves into **More**, open **More** to resume at that command.
-- For a larger interface, use the browser’s page zoom. On short screens, close the open map, shower panel or object card to reveal the direction and FOV controls. If the Flight model cards no longer fit, choose **Tools → Models**.
+- For a larger interface, use the browser’s page zoom. On short screens, close the Sky or activity panel or the object card to reveal the direction and FOV controls. If the Flight model cards no longer fit, choose **Tools → Models**.
 - To read a plot without relying on color, match its line patterns with **Chart readings**. Diamonds on the All sky timeline mark simulated detections. With system colors active the plots follow your palette. The sky and material color samples retain their simulated colors.
 - Pinch on the sky or Flight graph to adjust its zoom. Pinch elsewhere for page magnification. Ctrl or Command plus the mouse wheel is reserved for the browser. With single-key shortcuts enabled, use `+` or `-` on a focused Flight timeline to zoom the graph.
 
 ### Camera and playback
 
-Choose **Camera** in the upper toolbar, **More → Camera** on a small screen, or the four-arrow button in the Radiant relationship view. Use the buttons to nudge the view or enter azimuth, altitude and field of view in degrees. Enter or leaving a field applies a valid value. Escape restores an unfinished edit first. Closing Camera resumes the previous playback state and speed. Turning releases Follow. Zooming preserves it. Camera edits leave the reference field and Recovery gaze unchanged.
+Choose **Camera** beside the zoom controls, **More → Camera** on a small screen, or the four-arrow button in the Radiant relationship view. Use the buttons to nudge the view or enter azimuth, altitude and field of view in degrees. Enter or leaving a field applies a valid value. Escape restores an unfinished edit first. Closing Camera resumes the previous playback state and speed. Turning releases Follow. Zooming preserves it. Camera edits leave the reference field and Recovery gaze unchanged.
 
 On either observation timeline, Enter or Space inspects the tick closest to the displayed cursor. Local entries use atmospheric crossing times. All sky uses emission peaks and opens the chosen candidate at best contrast. For a specific meteor, choose its UTC from the list.
 
@@ -212,8 +226,8 @@ In Flight, choose **Zoom** beside the playback options or the magnifying glass b
 | Action                        | Control                                                                                                                                                      |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Find a celestial object       | Press `N` on an astronomical observation. Use ↑ / ↓ to browse, Enter for details and Tab to reach the camera action.                                         |
-| Identify a star or planet     | Tap a visible point. If a meteor overlaps, open **Sky guides → Identify** first.                                                                             |
-| Frame the shower              | Turn on **Show shower guide** under **Sky guides** in the date panel. Select **Frame shower guide** to move the camera.                                      |
+| Identify a star or planet     | Tap a visible point. If a meteor overlaps, open **Sky → Stars & planets → Sky guides → Identify** first.                                                     |
+| Frame the shower              | Turn on **Show shower guide** under **Sky → Stars & planets → Sky guides**. Select **Frame shower guide** to move the camera.                                |
 | Turn or look up               | Drag with a mouse or finger, or use the arrow keys. Shift increases the keyboard step from 5° to 15°.                                                        |
 | Change vertical field of view | Use the FOV slider, pinch, scroll or press `+` / `-`. The astronomical sky spans 2°–108°, the demo 30°–108° and inspection 1°–108°.                          |
 | Study observer recovery       | Press `O` during a Thermal flight inspection. Use `B` to switch observer slots at the same UTC.                                                              |
@@ -234,7 +248,7 @@ Press Tab to leave a field or menu before using sky shortcuts. In the Experiment
 
 The following Chicago walkthroughs start from the opening Geminids observation. If you changed showers, first select **Geminids** in Observation settings.
 
-Press **M**, choose **Use Chicago preset**, enable **Show Geminid flights** and pick **Thermal** under **Sky model**. Choose **Restart observation**. The Geminids panel also lets you switch at the current UTC without changing your observing site, camera or seeded arrivals. On a phone, tap **Geminids** to expand it. The × folds this panel and cancels a pending search. The sky layers stay active. Use **V** to toggle flights and **G** to toggle entry markers.
+Press **M**, choose **Use Chicago preset**, enable **Show Geminid flights** and pick **Thermal** under **Sky model**. Choose **Restart observation**. Open the activity panel beside playback or through **Sky → Meteors → Meteor activity** to switch models at the current UTC without changing your site, camera or seeded arrivals. The × closes this panel and cancels a pending search. The sky layers stay active. Use **V** to toggle flights and **G** to toggle entry markers.
 
 - **Empirical** is the default calibrated light profile. **Classical** uses effective mass loss. **Thermal** calculates heating and evaporation with optional fragmentation. Both are experimental. Both calculate deceleration and luminosity.
 - Watch at **1×** or slower for fully simulated numerical flights. Faster speeds navigate through time with the meteor layer suspended. Pause or slow down to calculate the sky there. Playback holds UTC when the required interval is unavailable.
@@ -245,7 +259,7 @@ See [numerical sky operation and performance](docs/numerical-sky.md), [trajector
 ### Compare visibility before and after a fireball
 
 1. Pause playback, press **M** and pick **Use Chicago preset** for December 14, 2026. Set **08:01:26 UTC**, enable Geminid flights, select **Thermal** and keep **3D reference** and **Breakup → Disabled**.
-2. Choose **Restart observation**, then **Local entries → Inspect flight → Illumination → Try 1 kg → Study recovery**. On phones expand **Geminids** first. For the original small meteor, skip the 1 kg trial or press **O** directly during inspection.
+2. Choose **Restart observation**, open the activity panel beside playback and choose **Local entries → Inspect flight → Illumination → Try 1 kg → Study recovery**. For the original small meteor, skip the 1 kg trial or press **O** directly during inspection.
 3. At **+5s**, switch between **Observer A** (Adaptation) and **B** (Reference). In **Stars**, compare HIP 760 and HIP 104756. Choose **Look away** in **Gaze** to test a different fixed observer direction. Pan to inspect the sky without changing that gaze.
 
 Press **O** to return to Flight and again to resume the same study, paused. Changing mass or breakup recalculates recovery at the same offset from flight end. **Reset study** starts over at the new peak. This selected-flight experiment uses adjustable sensitivity assumptions. It leaves all-sky reference sightings unchanged. See the [recovery guide](docs/recovery.md), [response model](docs/perception-model.md), [display](docs/perception-rendering.md) and [benchmark results](docs/perception-validation.md).
@@ -257,7 +271,7 @@ For a quick comparison, choose **Explore → Explore a fireball → Look away**.
 To set up a manual trial, follow these steps.
 
 1. Pause playback, press **M** and choose **Use Chicago preset**. Set **08:01:26 UTC** on December 14, 2026. Enable Geminid flights, select **Thermal**, and keep **3D reference** with **Breakup → Disabled**.
-2. Choose **Restart observation**, then **Local entries → Inspect flight → Illumination → Landscape → Try 1 kg**. On a phone, expand **Geminids** first. The temporary trial pauses at peak with the landscape in view and the meteor behind the camera.
+2. Choose **Restart observation**, open the activity panel beside playback and choose **Local entries → Inspect flight → Illumination → Landscape → Try 1 kg**. The temporary trial pauses at peak with the landscape in view and the meteor behind the camera.
 3. Compare **Sky only** with **Sky + landscape**. The two single-channel buttons isolate direct and scattered light on the terrain at the same UTC. Choose **Restore view** to return to your earlier camera.
 4. Switch to **Surface**. Compare **Toward** with **Away** and select a reading to graph it. Change the material or tilt to study the local sample independently of the panorama.
 
@@ -266,7 +280,7 @@ Mountain Valley uses approximate orientation and material maps derived in the sh
 ### Watch a fireball light up the sky
 
 1. Pause, press **M** and choose **Use Chicago preset**. Set **08:01:26 UTC**, enable Geminid flights, choose **Thermal**, and leave **3D reference** and **Breakup → Disabled** in place.
-2. Choose **Restart observation**, then **Local entries → Inspect flight → Illumination**. On a phone, expand **Geminids** first. Compare **Off** and **Physical** for the original entry.
+2. Choose **Restart observation**, open the activity panel beside playback and choose **Local entries → Inspect flight → Illumination**. Compare **Off** and **Physical** for the original entry.
 3. Choose **Try 1 kg** for a temporary mass experiment. At peak, select **Look away → Pin probe**. Compare the opposite sky at the same UTC with illumination on and off. Use **Face meteor** to see the source while the graph continues measuring the pinned direction. **Inspect** boosts the displayed sky and any enabled terrain lighting.
 
 During this study, only the selected Thermal event illuminates the sky. Landscape lighting is optional. Returning to Observation restores any combined lighting from applied meteors. Reference sighting statistics are unchanged. See the [guide](docs/illumination.md), [source and shutter](docs/illumination-source.md), [atmospheric model](docs/illumination-physics.md), [rendering](docs/illumination-rendering.md) and [validation](docs/illumination-validation.md).
@@ -274,7 +288,7 @@ During this study, only the selected Thermal event illuminates the sky. Landscap
 ### Follow a persistent train
 
 1. Pause, press **M** and select **Use Chicago preset**. Set the start time to **08:01:26 UTC**. Enable Geminid flights and choose **Thermal → 3D reference → Continuous erosion**.
-2. Choose **Restart observation**, then **Local entries → Inspect flight → After flight → Simulate persistent train**. On a phone, expand **Geminids** first. Train settings open from the wind icon.
+2. Choose **Restart observation**, open the activity panel beside playback and choose **Local entries → Inspect flight → After flight → Simulate persistent train**. Train settings open from the wind icon.
 3. Try **+2m → Fit → Enhanced**. Compare **Still**, **East** and **Shear** with **Path** on. Rewind to **End** and select **First 30 s** to see the transition from afterglow to delayed light.
 4. Choose **Back to flight** to revisit the same entry or **Back to observation** to restore the observation. This experiment uses synthetic winds and relative light. It adds no automatic trains or sightings to the sky map.
 
@@ -283,7 +297,7 @@ See the [train guide](docs/trains.md), [physics](docs/train-physics.md), [render
 ### Separate motion blur from a fragment wake
 
 1. Pause and press **M**. Choose **Use Chicago preset**, set the UTC start to **08:01:26**, enable flights and select **Thermal**. Keep **3D reference** and set **Breakup** to **Continuous erosion**.
-2. Choose **Restart observation**, expand **Geminids** if necessary, then select **Local entries → Inspect flight**. Press **A** or choose the aperture icon for **Appearance**.
+2. Choose **Restart observation**, open the activity panel, then select **Local entries → Inspect flight**. Press **A** or choose the aperture icon for **Appearance**.
 3. Choose **Clean preview**, **2°** and **16 ms**. These settings hide the guides, center the target and collect 16 ms of light. Select **Measure**. Press **B** to switch to the instantaneous view at the same UTC. Press it again to restore the 16 ms shutter.
 4. In **Exposure**, try **Track motion**. The shutter keeps the leading body aligned while the slower grains retain their own positions. Try **1°** and **Loop**. Use **Back to observation** to restore the original observation.
 
@@ -292,7 +306,7 @@ See the [train guide](docs/trains.md), [physics](docs/train-physics.md), [render
 ### Try differential ablation
 
 1. Pause playback, press **M**, choose **Use Chicago preset**, set **Start time (UTC)** to **08:01:26** and enable **Show Geminid flights**. Choose **Thermal**, **3D reference** and leave breakup disabled.
-2. Choose **Restart observation**, then **Local entries → Inspect flight**. On a phone, expand **Geminids** first. For a breakup comparison, choose **Experiment → Breakup → Try 8 fragments at +1.15 s → Inspect trial emission peak**.
+2. Choose **Restart observation**, open the activity panel beside playback and choose **Local entries → Inspect flight**. For a breakup comparison, choose **Experiment → Breakup → Try 8 fragments at +1.15 s → Inspect trial emission peak**.
 3. Choose **Fraction remaining** in the flight graph. Press **E** and open **Composition**. Compare **Uniform** with **Na 4×** on the CI chondrite analogue. Watch the sodium curve fall earlier at the same UTC. Try **Loop flight** while editing the abundances or release preferences.
 4. Open **Evolution**. Switch **Time to 50%** between **Vapor** and **Line light**. Click a metal to jump to its half time. In the timed split, select **Fragments × 8** and **Mass balance** to see how much sodium each piece inherited.
 
@@ -301,7 +315,7 @@ Browsing emission tabs leaves the graph and color source unchanged. Editing comp
 ### Explore meteor color
 
 1. Pause, press **M**, choose **Use Chicago preset** and set the UTC start to **08:01:26**. Enable **Show Geminid flights**, select **Thermal** and choose **Restart observation**.
-2. In the left Sky Map panel, **Classic** keeps the original warm wake. Choose **Spectral** to render the whole sky using the survey comparison. **Natural / Enhanced** controls display gain independently. On a phone, tap the date to expand the panel and collapse it again before opening **Geminids**.
+2. In **Sky → Meteors**, **Classic** keeps the original warm wake. Choose **Spectral** to render the whole sky using the survey comparison. **Natural / Enhanced** controls display gain independently. Choose **Meteor activity** to open the minute timeline.
 3. Choose **Local entries → Inspect flight → Emission** or press **E** during inspection. Try **Geminid SX336** and **Geminid SX337**. The swatches and the spectrum change at the same 1,480 W peak. Select **Na** to examine 589 nm. The chart also supports dragging, tapping and arrow keys.
 4. Adjust the line ratios, change the assumed **Line share** and try **Fade with speed** during **Loop flight**. These edits enable Spectral for this entry only. Select **Classic** for a direct comparison, or **Reset** to discard emission edits and restore the sky setting. Use **Restore last experiment** to revisit the edited meteor after switching entries.
 
@@ -310,9 +324,9 @@ The model uses relative emission measurements. The 50% line share and optional s
 ### Break up one Geminid
 
 1. Pause playback, press **M**, choose **Use Chicago preset**, set the UTC start to **08:01:26** and enable **Show Geminid flights**. Choose **Thermal**, **3D reference**, and leave **Breakup** disabled.
-2. Choose **Restart observation**, then **Local entries → Inspect flight**. On a phone, first expand **Geminids**.
+2. Choose **Restart observation**, open the activity panel beside playback and choose **Local entries → Inspect flight**.
 3. Choose **Experiment → Breakup → Try 8 fragments at +1.15 s → Inspect trial emission peak**. Enable **Compare** to see the 2,915 W experimental maximum alongside the 1,480 W intact maximum. Select a release in **History**, inspect a group or loop the trial.
-4. For a population experiment, return to the observation and choose **Mixed structures** in the Geminids panel. Other experimental modes apply one rule to every meteor. One incoming meteoroid still counts as a single event, including all its luminous descendants.
+4. For a population experiment, return to the observation and choose **Mixed structures** in the meteor activity panel. Other experimental modes apply one rule to every meteor. One incoming meteoroid still counts as a single event, including all its luminous descendants.
 
 See the [fragmentation guide](docs/fragmentation.md), [physics and conservation](docs/fragmentation-physics.md), [trajectory and light sampling](docs/fragmentation-solutions.md), [observation model](docs/fragmentation-observer.md) and [measured comparison](docs/fragmentation-validation.md). All earlier examples assume **Breakup → Disabled**.
 
@@ -321,9 +335,9 @@ See the [fragmentation guide](docs/fragmentation.md), [physics and conservation]
 **Material** appears after selecting Classical or Thermal. Leave **3D reference** selected to reproduce the original calculations. **Variable density** varies particle density around the same 2,000 kg/m³ mean. **Experimental mixture** assigns each entry to a porous, intermediate or compact family. The probabilities are illustrative. Neither profile has been fitted to the Geminid stream.
 
 1. Pause, press **M**, choose **Use Chicago preset** and set the UTC start to **08:01:26**. Enable flights, select **Thermal** and **Experimental mixture**, then choose **Restart observation**.
-2. Choose **Local entries → Inspect flight**. With seed 837294, this opens the 110.734 mg compact particle at its 08:01:27.750 UTC peak.
+2. Open the activity panel beside playback and choose **Local entries → Inspect flight**. With seed 837294, this opens the 110.734 mg compact particle at its 08:01:27.750 UTC peak.
 3. Open **Experiment → Material**. Compare the marked density with the population mean. Expand **Physical and thermal properties** for the grain density, model assumptions and thermal constants.
-4. Choose **Experiment with material**. Change the density or ablation heat. **Reset entire experiment** restores this particle’s assigned values. **Back to observation** restores the observation. Change **Material** in the Geminids panel to compare the same entries without resetting the time or pointing.
+4. Choose **Experiment with material**. Change the density or ablation heat. **Reset entire experiment** restores this particle’s assigned values. **Back to observation** restores the observation. Change **Material** in the meteor activity panel to compare the same entries without resetting the time or pointing.
 
 See [material profiles](docs/materials.md), [paired sky studies](docs/material-study.md) and [calibration and coverage](docs/calibration.md). The app always uses material draw zero. The offline studies can repeat the same incoming shower with additional draws.
 
@@ -331,15 +345,15 @@ See [material profiles](docs/materials.md), [paired sky studies](docs/material-s
 
 The remaining examples assume **3D reference** for numerical comparisons.
 
-1. Pause, press **M**, choose **Use Chicago preset**, enable **Show Geminid flights** and select **Empirical**. Choose **Restart observation**. On phones, expand **Geminids**.
+1. Pause, press **M**, choose **Use Chicago preset**, enable **Show Geminid flights** and select **Empirical**. Choose **Restart observation**. Open the activity panel beside playback.
 2. Choose **All sky** and then **Sighting**. With the original seeds this opens a 110.73 mg Geminid at 08:01:27.462 UTC. Switching flight models in this workspace changes only the selected particle.
 3. Enable **Compare** and click **Thermal** to compare at the same UTC, then its **Emission peak** button to jump 249 ms later. Switch the graph from emitted light to remaining mass, temperature or distance lag. Drag the graph to pause and scrub, use the wheel or pinch to zoom, and select **Full flight** to see all solutions together.
 4. Choose **Experiment → Physical** to vary mass (0.01 mg to 1 kg), bulk density (100 to 8,000 kg/m³), air-relative speed at entry, heat of ablation or luminous efficiency. **Reset breakup** in the Breakup panel restores the original breakup rule while preserving those edits. **Reset entire experiment** restores this meteor’s original physical and visual settings, including both appearance slots, Train and Recovery. **Back to observation** restores the original observation. **Continue from here** leaves you paused at the inspected time and direction.
-5. During ordinary Sky Map playback, click a passing meteor or press **I** to inspect the last one sampled in your view. Press **I** again to return.
+5. During ordinary observation, click a passing meteor or press **I** to inspect the last one sampled in your view. Press **I** again to return.
 
 ### Revisit an edited meteor
 
-Choose **Restore last experiment** in the active shower panel or the flight inspector’s **Experiment** panel. The flight reopens paused after recalculation. Check the shower and entry time beside the button. Each observation keeps one previous edited meteor in this tab. Reloading ends that session. If leaving another edited meteor would replace that record, a confirmation identifies both meteors. Restoring from another edited meteor swaps the records. With both layers off, check **Help → Current view** and re-enable flights in the date panel to reach the shower’s restoration control.
+Choose **Restore last experiment** in the meteor activity panel or the flight inspector’s **Experiment** panel. The flight reopens paused after recalculation. Check the shower and entry time beside the button. Each observation keeps one previous edited meteor in this tab. Reloading ends that session. If leaving another edited meteor would replace that record, a confirmation identifies both meteors. Restoring from another edited meteor swaps the records. With both layers off, check **Help → Current view** and re-enable flights under **Sky → Meteors** to reach the shower’s restoration control.
 
 Restoration tries the latest valid settings once, including any pending or failed change. If that attempt fails, you can retry or go back to the last successful settings. Returning to the sky preserves the configured start even when a fading entry or a Recovery study took you to an earlier instant.
 
@@ -360,19 +374,19 @@ See the [inspection guide](docs/inspection.md), [trajectory sampling and perform
 
 These examples use the default Empirical sky model.
 
-1. Pause, press **M**, choose **Use Chicago preset**, check **Show Geminid flights**, then select **Restart observation**. In **Geminids**, choose **All sky**. This tab includes flights from beyond the local 150 km entry sample.
+1. Pause, press **M**, choose **Use Chicago preset**, check **Show Geminid flights**, then select **Restart observation**. Open **Sky → Meteors → Meteor activity → All sky**. This tab includes flights from beyond the local 150 km entry sample.
 2. Select **Brightest received**. In the first minute, a meteor reaches its brightest received light near **08:00:51.964 UTC** at an altitude of 15.6°. Its geometric magnitude is +1.00. With the default atmosphere, roughly 51% of the light reaches the observer, giving +1.73.
 3. Open **Observing conditions** with the sliders button. Change **Environment** from Dark rural to Urban. The sky brightens and detection probability falls. The received magnitude stays the same. Now change **Clarity** to Hazy. The meteor dims to about +2.64. Use **Reset** to restore the original conditions. The simulation seed, flight and playhead are unchanged.
 4. Choose **Back to observation** to restore the observation. The bar heights show detection probability if watching each meteor's part of the sky. **Expected detections** and **Simulated detections** apply to the indicated reference field only. Gold ticks mark sightings for one reproducible observer. **Sighting** jumps to the next such event, near 08:01:27 UTC with default settings. **Most detectable** selects the maximum probability in the current minute. The arrows and **Next candidate** step between possible detections. Each search checks the current minute and up to ten adjacent minutes. Pause or use 60× or slower for the live report.
-5. To compare moonlight, set the date to **December 14, 2024** at 08:00 UTC. In **Sky conditions**, select the altitude next to Moonlight to center the Moon. Toggle Moonlight to compare the same scene. The Sun has equivalent controls. Turning sunlight off forces night. Overrides stay active until reset during this session.
+5. To compare moonlight, set the date to **December 14, 2024** at 08:00 UTC. In **Sky → Atmosphere → Sky conditions**, select the altitude next to Moonlight to center the Moon. Toggle Moonlight to compare the same scene. The Sun has equivalent controls. Turning sunlight off forces night. Overrides stay active until reset during this session.
 
-On phones, expand **Geminids** to use the timeline. Use the sliders button while inspecting a flight to adjust conditions. Both panels scroll. The default sky is hypothetical even when the site is a real city. Brightness and transparency are manually configurable and independent of geography. A manual stellar limit or a different observer seed changes the statistics only.
+On phones, use the activity button beside playback to reach the timeline. Use the sliders button while inspecting a flight to adjust conditions. Both panels scroll. The default sky is hypothetical even when the site is a real city. Brightness and transparency are manually configurable and independent of geography. A manual stellar limit or a different observer seed changes the statistics only.
 
 Read about [atmospheric optics](docs/optics.md), [reference observer calibration](docs/sightings.md) and [sky rendering](docs/sky-rendering.md). The model approximates daylight, haze and human perception. It has no weather feed, geographic light pollution map or dynamic eye adaptation.
 
 ### Watch and replay a local flight
 
-1. Pause, press **M**, select **Use Chicago preset**, enable **Show Geminid flights**, then click **Restart observation**. On phones, expand **Geminids**.
+1. Pause, press **M**, select **Use Chicago preset**, enable **Show Geminid flights**, then click **Restart observation**. Open the activity panel beside playback.
 2. Select **Brightest geometric peak** to center the brightest modeled peak in the local minute. Toggle **Enhanced** with the sun button to apply or remove a 40× display boost. Physical measurements and detection stay unchanged. Clipping and percent of display white can change.
 3. Click **Replay** or **Loop**. Toggle **Follow** to track the head, or drag the light curve to scrub from entry through the fading wake. Use the milestone buttons and the 1, 10 or 100 ms steps for fine timing.
 4. **Overview → Entry details** shows the original particle. **Back to observation** restores the previous time, speed, view and settings. Toggle luminous flights with **V**, entry markers with **G** and projected flight paths with **T**.
@@ -382,8 +396,8 @@ The full sky uses [empirical](docs/flight-region.md) or [numerical](docs/numeric
 ### Inspect a Geminid entry
 
 1. Pause, press **M**, choose **Use Chicago preset**, turn off **Show Geminid flights**, enable **Show entry markers** and select **Restart observation**. Press **G** on the map to toggle this layer. The active guide uses the measured GMN radiant. The plain sky map retains its IMO calendar guide.
-2. Teal rings mark the last 12 seconds of crossings at 120 km altitude. The one-minute timeline counts particles within a 150 km radius of the point above your site, including entries outside the camera. Taller ticks represent larger masses. The orange line shows the current instant.
-3. Click a marker, a timeline tick or **Inspect entry**. Playback pauses and the camera centers on the event. The inspector shows its stable ID, millisecond UTC time, physical position, mass, speed, entry angle and radiant offset. Use its arrows to review neighboring entries or minutes. On phones, expand **Geminids** for details and collapse it to see the sky.
+2. Open **Sky → Meteors → Meteor activity**. Teal rings mark the last 12 seconds of crossings at 120 km altitude. The one-minute timeline counts particles within a 150 km radius of the point above your site, including entries outside the camera. Taller ticks represent larger masses. The cursor marks the current instant.
+3. Click a marker, a timeline tick or **Inspect entry**. Playback pauses and the camera centers on the event. The inspector shows its stable ID, millisecond UTC time, physical position, mass, speed, entry angle and radiant offset. Use its arrows to review neighboring entries or minutes. On phones, open the activity panel for details and close it to see the sky.
 4. Change the minimum mass to filter the same population. Change the seed to generate another realization. Returning to seed 837294 and the 0.2 mg threshold restores the original sample. At 08:00 UTC on 14 December 2026 the Chicago example has 21 entries in the first minute. These are simulated physical arrivals. The number you would see also depends on observing conditions and perception.
 
 See [simulation API and assumptions](docs/arrivals.md), [GMN flux data and attribution](docs/flux-source.md) and [direction and speed calibration](docs/kinematics.md).
@@ -391,9 +405,9 @@ See [simulation API and assumptions](docs/arrivals.md), [GMN flux data and attri
 ### Try the Chicago sky map
 
 1. Pause playback. Press `M`, select **Use Chicago preset**, turn off **Show Geminid flights**, keep **Show entry markers** off and click **Restart observation**. The example uses 14 December 2026 at 08:00 UTC, 41.8781° N, 87.6298° W and 180 m elevation.
-2. With both Geminid layers off, the orange ring marks the mean Geminid radiant near azimuth 196.8° and altitude 80.7°. The approximate seasonal model uses the [IMO calendar](https://www.imo.net/files/meteor-shower/cal2026.pdf#page=20). Expand **Astronomical details** in the date panel for the local apparent sidereal time, J2000 solar longitude, Sun altitude and distance along your viewing direction to the 120 km boundary.
-3. Play at 600×. Watch the stars and radiant move while the ground stays fixed. Click the radiant readout to center it again, or rewind to revisit a previous direction. The time display uses UTC and stops rewinding at the chosen start.
-4. Choose **Explore → Fictional demo** to try the original synthetic view. **Leave example** restores the sky. If you started directly with `?demo` and configured a sky, **Return to demo** in the date panel restores that original demo session.
+2. With both Geminid layers off, the orange ring marks the mean Geminid radiant near azimuth 196.8° and altitude 80.7°. The approximate seasonal model uses the [IMO calendar](https://www.imo.net/files/meteor-shower/cal2026.pdf#page=20). Expand **Astronomical details** under **Sky → Observation** for the local apparent sidereal time, J2000 solar longitude, Sun altitude and distance along your viewing direction to the 120 km boundary.
+3. Play at 600×. Watch the stars and radiant move while the ground stays fixed. Choose the radiant readout under **Sky → Meteors** to center it again, or rewind to revisit a previous direction. The time display uses UTC and stops rewinding at the chosen start.
+4. Choose **Explore → Fictional demo** to try the original synthetic view. **Leave example** restores the sky. If you started directly with `?demo` and configured a sky, **Sky → Observation → Return to demo** restores that original demo session.
 
 The map combines individual catalog stars with a [catalog-derived Galactic background](docs/milky-way.md) and an illustrative landscape. Try 13:15 UTC and face southeast for dawn. See [astronomical conventions and accuracy](docs/astronomy.md).
 
@@ -415,7 +429,7 @@ Run `npm run bench:thermal` to compare empirical and numerical light curves, che
 
 ## Visual design system
 
-Observation, Flight, Train and Recovery share [typography, panel surfaces and control states](docs/design-system.md). Amber highlights primary actions, teal marks scientific selections and a blue outline shows keyboard focus. Large standalone readings use engineering units such as **11.44 MW**. Graphs, comparisons and editable fields keep their labeled units.
+Carbon Neutral uses charcoal surfaces, off-white actions and compact controls in Observation. A contrasting fill indicates keyboard focus. Selection uses a distinct surface and a symbol such as a check or filled diamond, which remains visible when the same row has focus. Flight, Train and Recovery retain their [scientific workspace styling](docs/design-system.md). Large standalone readings use engineering units such as **11.44 MW**. Graphs, comparisons and editable fields keep their labeled units.
 
 The [Milestone 4H.5 QA report](docs/qa-4h5.md) covers interruptions, experiment protection and cross-device testing. [5A](docs/landscapes.md) adds interchangeable landscapes. [5B](docs/panorama-production.md) covers display quality, setup previews and repeatable asset validation. [6A](docs/stellar-rendering.md) introduces catalog-only astronomical stars and the editable Geminids opening. [6B](docs/milky-way.md) adds the Milky Way from NASA SVS Deep Star Maps 2020 and a southern sky observation. [6C](docs/moon-and-atmosphere.md) adds the mapped Moon, five planets, twilight gradients and Moonlit Geminids. [6D](docs/sky-navigation.md) adds 88 constellation figures, local object lookup, reversible framing and a paused flight-to-radiant comparison.
 

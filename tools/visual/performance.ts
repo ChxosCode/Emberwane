@@ -45,7 +45,8 @@ export async function measurePerformance(
       // Keep the V02 flight and clock. Lower and widen the view to put
       // about 41% of the center column below the geometric horizon.
       const sky = page.getByRole('complementary', { name: 'Sky map details' })
-      await sky.getByRole('button', { name: /14 Dec 2026/ }).click()
+      await button('Sky map 14 Dec 2026').click()
+      await button('Atmosphere').click()
       await button('Sky conditions').click()
       const landscape = sky.getByRole('combobox', { name: 'Landscape', exact: true })
       await landscape.selectOption('open-prairie')
@@ -58,7 +59,7 @@ export async function measurePerformance(
       await motion.setChecked(grassMotion)
       await expect(motion).toBeChecked({ checked: grassMotion })
       await page.getByLabel('Field of view', { exact: true }).fill('90')
-      await button('Done').click()
+      await button('Close sky controls').click()
       for (const key of ['Shift+ArrowDown', 'Shift+ArrowDown', 'ArrowDown'])
         await page.keyboard.press(key)
       await expect(page.getByTestId('azimuth')).toHaveText('349°')

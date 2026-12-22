@@ -4,7 +4,11 @@
 
 ## See it in the app
 
-From the project root run `npm run dev` and follow the local URL. The default sky still opens over Chicago with aurora off. Choose **Explore → Aurora** or open the date panel and choose **Aurora**. Both routes open the same live editor, including with meteor flights off. The historical `npm run study:aurora` viewer remains a visual comparison.
+From the project root run `npm run dev` and follow the local URL. The default sky still opens over Chicago with aurora off. Choose **Sky → Atmosphere → Aurora**, **Explore → Aurora** or search **Find** for “northern lights”. You can open the editor even with meteor flights off. Turn on Aurora to use the displayed preset. Selecting another preset starts that display.
+
+Once enabled, the Aurora preview in **Sky** is a shortcut to the same controls. In **Sky → View all**, choose **Aurora** to switch from a meteor to the live editor. Opening the editor leaves the camera alone. The minus button folds it. Reopen the named shortcut to continue an unfinished seed edit, including after rotating a phone. **Back to results** returns to the earlier query when you came from Find.
+
+The historical `npm run study:aurora` viewer remains a visual comparison.
 
 **For a quick preview**, select Creative storm. Turn toward the horizon, then compare the default and a blue custom palette. Pause for a matched view of the grass or an exposed ridge. Try the same change during a fireball. **Find aurora** aims toward the strongest unobstructed modeled patch and folds the editor on narrow screens. Changing direction leaves the fixed reference observer alone.
 

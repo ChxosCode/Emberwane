@@ -1,6 +1,6 @@
 # Inspecting meteor appearance
 
-In the live Sky Map, enable **Geminid flights**. The **Meteor optics** menu defaults to **Refined**, which spreads each source over a narrow core, a soft envelope and broad glare. **Reference** uses the earlier point sprites. The fictional demo keeps its original artwork. These settings affect the image only. The physical solver, instantaneous magnitudes and observer report do not use the display profile.
+In **Sky → Meteors**, enable **Geminid flights**. The **Meteor optics** menu defaults to **Refined**, which spreads each source over a narrow core, a soft envelope and broad glare. **Reference** uses the earlier point sprites. The fictional demo keeps its original artwork. These settings affect the image only. The physical solver, instantaneous magnitudes and observer report do not use the display profile.
 
 Open a flight and press **A** or choose **Appearance** from the strip or **Tools**. **T** toggles the guides. **Clean preview** hides the projected arc, head ring, peak tags and any group markers while leaving the editor and timeline available. **H** hides the entire interface.
 
@@ -11,7 +11,7 @@ Copying a slot also copies its illumination and surface settings. Overwriting a 
 For a guided comparison use **Explore → Inspect a split** or **Inspect grain lag**. Each opens **Measure** at 1° with A fixed and B tracking the leading body. Both slots use a 16 ms shutter, no wake and normal gain. **B** switches slots without moving the camera. See [the matched exposure study](exceptional-meteors.md#try-the-two-shutters) for the expected readings. To reconstruct the views manually, follow the steps below.
 
 1. Pause playback, press **M**, then select **Geminids → Use Chicago preset** and set 14 December 2026 at **08:01:26 UTC**. Enable Geminid flights. Choose **Thermal**, **3D reference**, **Continuous erosion**. Retain seed 837294 and minimum mass 0.2 mg.
-2. Choose **Restart observation**, then **Local entries → Inspect flight**. On a phone, expand **Geminids** first. This particle crosses at 08:01:26.533 UTC.
+2. Choose **Restart observation**, open the activity panel beside playback and choose **Local entries → Inspect flight**. This particle crosses at 08:01:26.533 UTC.
 3. For a particularly clear grain wake, seek to **+1.018 s**, or 08:01:27.551 UTC. On a keyboard focus the Flight time slider and press Home, Page Up ten times, Shift + Right twice and Left twice. Alternatively drag and zoom the graph, then use the step controls. Choose **Zoom → + → Done** to narrow the graph around the cursor without changing the camera.
 4. Open **Appearance**, enable **Clean preview** and select **1°**. This centers the camera and enables Follow. Use **Enhanced** for the faint grains. For a changing spectral mixture use **Emission → Composition → Na 4×** before opening Appearance.
 5. In **A**, choose **16 ms** and open **Measure**. The instantaneous central 90% spans about 3.09 arcminutes, while the exposure spans 12.54 arcminutes. Switch to **B** for the instantaneous image. The slower grains are still visible. Switch back to A. In **Exposure**, enable **Track motion**. The 16 ms exposure now spans about 3.24 arcminutes. The leader is aligned, but the grains still lag.
