@@ -117,3 +117,50 @@ test('Carbon Stack preserves selection and draft during rotation, folding and sp
   await expect(seed).toHaveValue('-9')
   await expect(seed).toHaveAttribute('aria-invalid', 'true')
 })
+
+test('the live cursor can pass a later entry while a different meteor stays selected', async ({
+  page: p,
+}) => {
+  test.slow()
+  const epoch = new Date('2026-01-01T00:00:00Z')
+  await p.clock.install({ time: epoch })
+  await p.clock.pauseAt(new Date(epoch.getTime() + 1000))
+  await p.goto('/')
+  await button(p, 'Explore').click()
+  await button(p, 'Winter’s Last Light').click()
+  // Present Mountain Valley on animation frames before measuring elapsed time.
+  await expect
+    .poll(
+      async () => {
+        await p.clock.runFor(32)
+        return (
+          (await p.getByRole('dialog').count()) === 0 &&
+          (await button(p, 'Leave example').isVisible())
+        )
+      },
+      { timeout: 15000 },
+    )
+    .toBe(true)
+  await button(p, 'Pause').click()
+  await button(p, 'Rewind 10 seconds').click()
+  await button(p, 'Play').click()
+  await p.clock.fastForward(12240)
+  await openSky(p)
+  await button(p, 'View all').click()
+  await named(p, 'Through the veil').click()
+  const track = region(p).getByRole('group', { name: 'Meteor entry timeline' })
+  const cursor = track.locator('time').first()
+  await expect(cursor).toHaveText('+12.240 s')
+  await expect(named(p, 'Last light')).toContainText('+17.800 s')
+  await p.clock.fastForward(10000)
+  await button(p, 'Pause').click()
+  await p.clock.runFor(120)
+  await expect(cursor).toHaveText('+22.240 s')
+  await expect(track).toContainText('After range')
+  await expect(named(p, 'Through the veil')).toHaveAttribute('aria-current', 'true')
+  await button(p, 'Rewind 10 seconds').click()
+  await p.clock.fastForward(10000)
+  await p.clock.runFor(120)
+  await expect(cursor).toHaveText('+12.240 s')
+  await expect(named(p, 'Through the veil')).toHaveAttribute('aria-current', 'true')
+})

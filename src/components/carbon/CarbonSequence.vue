@@ -214,6 +214,14 @@ time {
   border-radius: 50%;
   background: var(--carbon-text);
 }
+@media (forced-colors: active) {
+  .axis,
+  .cursor,
+  .cursor::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
 .scale {
   font-size: 12px;
   margin-top: -3px;

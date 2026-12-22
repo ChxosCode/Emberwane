@@ -105,7 +105,7 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
         <dt>Observation settings</dt>
         <dd>M</dd>
         <template v-if="map">
-          <dt>Find in sky</dt>
+          <dt>Find objects, meteors, controls and examples</dt>
           <dd>N</dd>
           <dt>Entry markers</dt>
           <dd>G</dd>

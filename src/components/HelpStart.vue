@@ -133,30 +133,29 @@ const shower = computed(() => ui.shower)
     <template v-else-if="!ui.flightsEnabled">
       <h3>Explore the sky</h3>
       <p>
-        Open the date panel and turn on <strong>{{ shower.singular }} flights</strong> to see
-        streaks and inspect meteors.
+        In <strong>Sky → Meteors</strong>, turn on <strong>{{ shower.singular }} flights</strong> to
+        see streaks and inspect meteors.
       </p>
       <p>
-        Use <strong>Find in sky</strong> to locate a star or constellation. Choose
-        <strong>Sky conditions</strong> to change the view.
+        Use <strong>Find</strong> to locate a star, constellation or control. Choose
+        <strong>Sky → Atmosphere → Sky conditions</strong> to change the view.
       </p>
     </template>
     <template v-else>
       <h3>Observing the {{ shower.name }}</h3>
       <template v-if="featured">
         <p>
-          Missed the meteor? Choose <strong>{{ shower.name }} → Watch again</strong> and look near
-          the center.
+          Missed it? Choose <strong>{{ shower.name }} activity → Watch again</strong> beside
+          playback.
         </p>
         <p>
-          <strong>Inspect</strong> pauses at its emission peak. Tap a different streak in the sky to
-          examine that flight.
+          <strong>Inspect</strong> pauses at its emission peak. Tap another streak to inspect it.
         </p>
       </template>
       <template v-else>
         <p>
-          Open <strong>{{ shower.name }} → Local entries → Find a meteor</strong> for the next
-          simulated sighting.
+          Open <strong>{{ shower.name }} activity → Local entries → Find a meteor</strong> for the
+          next simulated sighting.
         </p>
         <p>
           Tap a streak or use <strong>Last meteor</strong> to inspect a recent flight in your view.

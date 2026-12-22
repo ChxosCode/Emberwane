@@ -150,4 +150,18 @@ h2 {
   height: 18px;
   color: var(--mint);
 }
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 520px) {
+  dialog.carbon-surface {
+    width: min(520px, 94vw);
+    border-radius: var(--carbon-radius);
+  }
+  .carbon-surface #more-display {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  }
+  .carbon-surface #more-display :deep(button) {
+    overflow-wrap: anywhere;
+    gap: var(--space-2);
+    padding: 4px 8px;
+  }
+}
 </style>

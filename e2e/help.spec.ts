@@ -15,7 +15,7 @@ test('Help reopens at the first relevant task, even after scrolling and changing
   const dialog = help(p)
   const body = dialog.getByRole('region', { name: 'Using this view' })
   await expect(dialog).toContainText('Playback paused')
-  await expect(body.getByText(/Geminids → Watch again/)).toBeInViewport()
+  await expect(body.getByText(/Geminids activity → Watch again/)).toBeInViewport()
   const snapshot = dialog.getByText('Current view', { exact: true })
   await snapshot.click()
   await body.evaluate((el) => {
@@ -124,7 +124,7 @@ test.describe('Touch Help', () => {
       await button(p, 'More').tap()
       await button(p, 'Help').tap()
       const body = help(p).getByRole('region', { name: 'Using this view' })
-      await expect(body.getByText(/Geminids → Watch again/)).toBeInViewport({ ratio: 1 })
+      await expect(body.getByText(/Geminids activity → Watch again/)).toBeInViewport({ ratio: 1 })
       await expect(button(p, 'Download Observation guide (.md)')).toBeInViewport({ ratio: 1 })
       await expect(button(p, 'Close help')).toBeInViewport({ ratio: 1 })
       await button(p, 'All guides').tap()

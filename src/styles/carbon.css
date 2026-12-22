@@ -138,7 +138,7 @@
   :is(button, summary, a, [role='slider']):not(dialog *):focus-visible,
 .carbon-surface :is(button, summary, a, [role='slider']):focus-visible,
 :is(.carbon-surface, .hud.carbon) :is(input, select):not(dialog *, .ui-focus *):focus-visible,
-:is(.carbon-surface, .hud.carbon) .ui-focus:not(dialog *):has(:focus-visible) {
+:is(.carbon-surface, .hud.carbon) .ui-focus:not(dialog *):has(> :is(input, select):focus-visible) {
   --state-mark: none;
   --focus-cue: transparent;
   color: var(--carbon-focus-text) !important;
@@ -155,10 +155,12 @@
   color: inherit !important;
   text-shadow: none;
 }
-:is(.carbon-surface, .hud.carbon)
-  button:not(dialog *):is(.ui-primary, .carbon-primary):focus-visible {
-  color: #fff !important;
-  background: #50545c !important;
+@media not (forced-colors: active) {
+  :is(.carbon-surface, .hud.carbon)
+    button:not(dialog *):is(.ui-primary, .carbon-primary):focus-visible {
+    color: #fff !important;
+    background: #50545c !important;
+  }
 }
 :is(.carbon-surface, .hud.carbon)
   button:not(dialog *, .entries):is(
@@ -185,6 +187,8 @@
   flex: none;
   width: 11px;
   height: 11px;
+  /* The check is a glyph, so retain the system text color in forced colors. */
+  forced-color-adjust: none;
   background: currentColor;
   clip-path: polygon(0 48%, 11% 36%, 39% 64%, 89% 12%, 100% 24%, 39% 88%);
 }
@@ -206,7 +210,7 @@
   }
   :is(.carbon-surface, .hud.carbon)
     :is(button, a, input, select, summary, [role='slider']):not(dialog *):focus-visible,
-  :is(.carbon-surface, .hud.carbon) .ui-focus:not(dialog *):has(:focus-visible),
+  :is(.carbon-surface, .hud.carbon) .ui-focus:not(dialog *):has(> :is(input, select):focus-visible),
   .carbon-surface button:focus-visible {
     forced-color-adjust: none;
     background: Highlight !important;
@@ -228,4 +232,10 @@
 }
 .hud.carbon .carbon-find .search:has(input:focus-visible) button {
   color: var(--carbon-focus-text);
+}
+@media (hover: hover) {
+  .hud.carbon .carbon-find .search:has(input:focus-visible) button:hover {
+    background: var(--carbon-ink);
+    color: var(--carbon-main);
+  }
 }

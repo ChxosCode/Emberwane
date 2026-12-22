@@ -960,7 +960,7 @@ function instant() {
   if (!inspectRecent()) {
     message.value = inspection.flightsEnabled
       ? 'No recent meteor in your view. Try Find a meteor in ' + inspection.shower.name + '.'
-      : 'Enable ' + inspection.shower.singular + ' flights in Sky Map first'
+      : 'Enable ' + inspection.shower.singular + ' flights in Sky → Meteors first'
     clearTimeout(messageTimer)
     messageTimer = window.setTimeout(() => {
       message.value = ''
@@ -1410,16 +1410,6 @@ onBeforeUnmount(() => {
                   <Share2 aria-hidden="true" /><span v-if="compact">Share saved sky</span>
                 </button>
               </Teleport>
-              <button
-                v-if="compact || !inspection.inspecting"
-                ref="moreButton"
-                class="glass more"
-                aria-label="More"
-                aria-haspopup="dialog"
-                @click="showMore"
-              >
-                <Ellipsis :size="18" /><span v-if="inspection.inspecting">More</span>
-              </button>
               <Teleport defer to="#more-display" :disabled="!compact">
                 <button
                   v-if="compact && snapshot && !inspection.inspecting"
@@ -1518,6 +1508,16 @@ onBeforeUnmount(() => {
                   <span v-if="compact">{{ fullscreen ? 'Exit fullscreen' : 'Fullscreen' }}</span>
                 </button>
               </Teleport>
+              <button
+                v-if="compact || !inspection.inspecting"
+                ref="moreButton"
+                class="glass more"
+                aria-label="More"
+                aria-haspopup="dialog"
+                @click="showMore"
+              >
+                <Ellipsis :size="18" /><span v-if="inspection.inspecting">More</span>
+              </button>
               <Teleport v-if="!inspection.inspecting" defer to="#more-display">
                 <button v-if="!compact" type="button" @click="showHelp(true)">
                   <NotebookText aria-hidden="true" />Current view
@@ -1860,11 +1860,6 @@ onBeforeUnmount(() => {
   clip-path: inset(50%);
   pointer-events: none;
 }
-@media (min-width: 761px) and (min-height: 601px) {
-  header .compass {
-    max-width: calc(100% - 10 * var(--icon-size) - 8 * clamp(10px, 1.25vw, 20px) - 24px);
-  }
-}
 .save-sky {
   position: relative;
 }
@@ -1932,11 +1927,6 @@ header {
   .inspecting header,
   .inspecting header .tools {
     gap: var(--space-1);
-  }
-}
-@media (max-width: 1119px) and (min-width: 761px) {
-  header:has(.exits) .compass {
-    display: none;
   }
 }
 @media (max-width: 760px), (max-height: 600px) {

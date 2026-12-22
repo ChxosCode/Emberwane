@@ -444,6 +444,17 @@
   top: var(--sky-top);
   bottom: auto;
 }
+/* In the smallest panned strip, let Find use the row normally kept for
+   playback so the search field and a complete result stay tappable. */
+:root[data-short-keyboard][data-keyboard='map'] .hud.carbon:has(.sky-search) {
+  --transport-space: 0px;
+}
+:root[data-short-keyboard][data-keyboard='map'] .hud.carbon:has(.sky-search) footer {
+  display: none;
+}
+:root[data-short-keyboard][data-keyboard='map'] .hud.carbon .carbon-sky.sky-search {
+  --sky-size: min(460px, 100vw - var(--sky-left) - var(--sky-right));
+}
 :root[data-short-keyboard][data-keyboard='map'] .carbon-sky .sky-head {
   padding-block: 0;
 }

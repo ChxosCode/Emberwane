@@ -158,7 +158,7 @@ const track = (value: number, min: number, max: number) => ({
           ? 'The manual limit keeps the detection threshold fixed.'
           : 'Automatic limits include the local glow.'
       }}
-      Adjust Aurora in Sky map.</small
+      Adjust Aurora in Sky → Atmosphere.</small
     >
     <div class="fields presets">
       <label

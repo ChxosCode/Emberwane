@@ -14,11 +14,14 @@ async function pan(page: Page, height: number, offsetTop: number) {
   await keyboard(page, height, offsetTop)
   await expect
     .poll(() =>
-      page.getByRole('dialog').evaluate((el) => {
-        const { top, bottom } = el.getBoundingClientRect()
-        const viewport = visualViewport!
-        return top >= viewport.offsetTop && bottom <= viewport.offsetTop + viewport.height
-      }),
+      page
+        .getByRole('dialog')
+        .or(page.getByRole('search'))
+        .evaluate((el) => {
+          const { top, bottom } = el.getBoundingClientRect()
+          const viewport = visualViewport!
+          return top >= viewport.offsetTop && bottom <= viewport.offsetTop + viewport.height
+        }),
     )
     .toBe(true)
 }

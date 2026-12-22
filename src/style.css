@@ -132,28 +132,6 @@ header {
   background: #353643;
   border-color: #ffffff94;
 }
-footer {
-  bottom: max(clamp(20px, 1.75vw, 40px), env(safe-area-inset-bottom));
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 16px;
-}
-.bearing {
-  justify-self: start;
-}
-.bearing,
-.fov {
-  display: flex;
-  background: var(--sky-backing);
-  border-radius: var(--radius-panel);
-  box-shadow: 0 0 0 var(--space-1) var(--sky-backing);
-  align-items: center;
-  gap: clamp(10px, 1.08vw, 18px);
-  font-size: clamp(12px, 1.22vw, 19px);
-  letter-spacing: 0.045em;
-  color: var(--secondary);
-  font-weight: 380;
-}
 time,
 output {
   color: var(--text);
@@ -164,33 +142,6 @@ output {
 .divider {
   background: var(--line-strong);
   width: 1px;
-}
-.bearing .divider {
-  margin: 0 0.65em;
-  height: 1.35em;
-}
-.bearing button {
-  width: 40px;
-  height: 42px;
-  margin-left: -6px;
-  margin-right: 0.2em;
-  color: white;
-  border-radius: 50%;
-}
-.bearing button:hover {
-  color: var(--accent);
-}
-.bearing svg {
-  width: clamp(24px, 2vw, 32px);
-  height: auto;
-  stroke-width: 1.55;
-}
-.fov {
-  justify-self: end;
-  gap: clamp(12px, 1.4vw, 22px);
-}
-.fov output {
-  min-width: 3ch;
 }
 input[type='range'] {
   --track: linear-gradient(to right, var(--accent) var(--level), var(--field-line) var(--level));
@@ -246,9 +197,7 @@ input[type='range']::-moz-range-thumb {
     --track: GrayText;
     --knob: GrayText;
   }
-  .glass,
-  .bearing,
-  .fov {
+  .glass {
     background: Canvas;
   }
 }
@@ -315,54 +264,14 @@ main > [role='alert'] {
 }
 
 @media (max-width: 1040px) {
-  .bearing,
-  .fov {
-    gap: 9px;
-  }
-  .bearing .divider {
-    margin-inline: 3px;
-  }
-  .bearing button {
-    margin-right: 0;
-  }
   input[type='range'] {
     width: 11vw;
-  }
-}
-/* Allow a four-digit playback speed and user-supplied text spacing
-   before the bearing and lens move to their own row. */
-@media (min-width: 861px) and (max-width: 945px) and (min-height: 601px) {
-  footer {
-    column-gap: 10px;
-  }
-  .bearing,
-  .fov {
-    --digits: 15px;
-    gap: 5px;
-  }
-  .fov input {
-    width: 9vw;
   }
 }
 @media (max-width: 860px) {
   :root {
     --edge: 18px;
     --digits: 16px;
-  }
-  footer {
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  .transport {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    justify-self: center;
-  }
-  .bearing,
-  .fov {
-    color: #e3e3e8;
-    gap: 7px;
-    font-size: var(--size-note);
   }
   input[type='range'] {
     width: clamp(70px, 20vw, 135px);
@@ -375,21 +284,6 @@ main > [role='alert'] {
   :root {
     --edge: 14px;
     --icon-size: var(--target);
-  }
-  .bearing,
-  .fov {
-    --digits: 14px;
-    gap: 5px;
-  }
-
-  .bearing svg {
-    width: 20px;
-  }
-  .bearing .divider {
-    margin-inline: 2px;
-  }
-  footer {
-    bottom: max(12px, env(safe-area-inset-bottom));
   }
   dialog section {
     padding: var(--space-5) var(--space-4);
@@ -405,10 +299,6 @@ main > [role='alert'] {
   :root {
     --top: max(8px, env(safe-area-inset-top));
   }
-  footer {
-    bottom: max(5px, env(safe-area-inset-bottom));
-    gap: 0;
-  }
 }
 
 @media (max-width: 760px), (max-height: 600px) {
@@ -416,74 +306,12 @@ main > [role='alert'] {
     --icon-size: var(--target);
     --top: calc(6px + env(safe-area-inset-top));
   }
-  footer {
-    bottom: max(8px, env(safe-area-inset-bottom));
-    row-gap: var(--space-1);
-  }
-  .bearing button,
-  .fov input {
-    height: var(--target);
-  }
-  .bearing button {
-    width: var(--target);
-    margin-left: 0;
-  }
-}
-@media (max-width: 390px) {
-  footer {
-    left: max(8px, env(safe-area-inset-left));
-    right: max(8px, env(safe-area-inset-right));
-    column-gap: 0;
-    grid-template-columns: auto 1fr;
-  }
-  .bearing,
-  .fov {
-    gap: var(--space-1);
-  }
-  .fov input {
-    width: clamp(52px, calc(100vw - 266px), 82px);
-  }
-  .bearing .divider {
-    margin-inline: 0;
-  }
-}
-
-@media (min-width: 560px) and (max-height: 600px) and (max-width: 980px) {
-  footer {
-    grid-template-columns: 1fr minmax(308px, 40vw) 1fr;
-    column-gap: var(--space-1);
-    --digits: 14px;
-  }
-  footer .transport {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .fov,
-  .bearing {
-    gap: var(--space-1);
-  }
-  .fov input {
-    width: clamp(46px, calc(20vw - 64px), 92px);
-  }
-}
-@media (min-width: 560px) and (max-height: 600px) and (max-width: 719px) {
-  footer {
-    grid-template-columns: 1fr minmax(308px, 50vw) 1fr;
-  }
-  .bearing :is(span, output),
-  .fov span {
-    display: none;
-  }
 }
 
 /* Keep white controls legible over the daylight disk and bright horizons. */
 .bright-sky header,
 .bright-sky footer {
   filter: drop-shadow(0 1px 3px #09172eb0);
-}
-.bright-sky .bearing,
-.bright-sky .fov {
-  color: var(--text);
 }
 .bright-sky .glass {
   background-color: #061027c7;
@@ -506,15 +334,6 @@ dialog dd {
   font-variant-numeric: tabular-nums;
 }
 
-/* At these widths the floating map panels sit beside the transport.
-   Leave space above the bearing and FOV controls on short displays. */
-@media (min-width: 1140px) and (min-height: 601px) and (max-height: 780px) {
-  .hud .ui-panel:is(.panel, .entries-panel) {
-    top: calc(var(--top) + var(--icon-size) + var(--space-6));
-    max-height: calc(100% - var(--top) - var(--icon-size) - 110px);
-  }
-}
-
 /* Extreme page zoom can leave less room than a landscape phone. The
    active panel borrows the bearing row until closed. Playback stays put. */
 @media (max-width: 559px) and (max-height: 339px) {
@@ -528,10 +347,6 @@ dialog dd {
   }
   .hud:has(.map-panel:not(.folded), .celestial-card) footer :is(.bearing, .fov) {
     display: none;
-  }
-  .hud:not(.inspecting) .map-panel.ui-panel.ui-drawer {
-    --map-top: calc(var(--short-panel-top) - var(--target) - var(--space-2) - 2px);
-    --map-footer: var(--short-panel-bottom);
   }
   .hud .celestial-card {
     --reserve-top: var(--short-panel-top);

@@ -199,9 +199,6 @@ const stamp = computed(() => props.date.split('·').at(-1)?.trim())
 .observation-actions :deep(.tools > button) {
   padding: 0;
 }
-.observation-actions :deep(.tools > button.more) {
-  order: 1;
-}
 .observation-actions :deep(.tools > button svg) {
   width: 18px;
   height: 18px;

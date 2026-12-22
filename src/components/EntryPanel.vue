@@ -895,22 +895,9 @@ function inspectNearest(event: MouseEvent) {
     overflow: auto;
   }
   .hud.carbon .entries-panel .title-row.map-head {
-    position: sticky;
-    max-width: none;
-    margin-inline: calc(-1 * var(--panel-pad));
-    width: calc(100% + 2 * var(--panel-pad));
-    padding-inline: var(--panel-pad) 4px;
+    padding-inline-end: 4px;
     min-height: 44px;
     padding-block: 0;
-  }
-  .hud.carbon .entries-panel .map-details {
-    position: static;
-    border: none;
-    box-shadow: none;
-    max-height: none;
-    width: 100%;
-    padding: 0;
-    overflow: visible;
   }
 }
 @media (min-width: 560px) and (max-height: 600px) and (orientation: landscape),
@@ -1021,6 +1008,11 @@ function inspectNearest(event: MouseEvent) {
   opacity: 1;
   background: #4bf7e228;
 }
+.entry-point:focus-visible i {
+  background: var(--carbon-focus);
+  color: var(--carbon-focus-text);
+  box-shadow: none;
+}
 .entry-point.picked i {
   width: 21px;
   height: 21px;
@@ -1062,7 +1054,7 @@ function inspectNearest(event: MouseEvent) {
   padding: var(--space-1);
   text-wrap: balance;
   color: var(--action-hover);
-  background: #ffa34914;
+  background: var(--control);
 }
 .mode-row {
   display: flex;
@@ -1072,7 +1064,7 @@ function inspectNearest(event: MouseEvent) {
 }
 .switch {
   color: var(--action-hover);
-  background: #ffa34914;
+  background: var(--control);
   padding: 6px 10px;
 }
 .title-row,
@@ -1094,34 +1086,6 @@ button {
 button:not(.find):hover:not(:disabled),
 a:hover {
   color: var(--text);
-}
-.expand {
-  min-width: 0;
-  color: var(--mint);
-  font-size: var(--size-title);
-  font-weight: 550;
-  width: 100%;
-  height: 45px;
-  gap: 10px;
-  justify-content: start;
-}
-.expand span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-@media (max-width: 760px), (max-height: 600px) {
-  .activity-label {
-    display: none;
-  }
-}
-@media (max-width: 480px) {
-  .title-row {
-    max-width: calc(100vw - 156px - 2 * var(--edge));
-  }
-}
-.expand[aria-expanded='true'] svg:last-child {
-  transform: rotate(180deg);
 }
 .icon {
   width: var(--control-height);
@@ -1296,9 +1260,6 @@ label {
     --size-body: 13px;
     --panel-pad: 12px;
   }
-  .expand {
-    height: 40px;
-  }
   .source {
     padding-block: var(--space-1);
   }
@@ -1337,8 +1298,7 @@ label {
     width: var(--target);
     height: var(--target);
   }
-  .entries-panel
-    :is(.expand, .chart, .inspect, .back, .switch, .activity summary, .pager button, .icon) {
+  .entries-panel :is(.chart, .inspect, .back, .switch, .activity summary, .pager button, .icon) {
     min-height: var(--target);
   }
   .entries-panel .icon {

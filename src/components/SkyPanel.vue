@@ -535,7 +535,7 @@ defineExpose({
             <p v-if="restoreLabel && !active">
               Restorable in this tab · {{ restoreLabel }}. Turn on
               {{ mixed ? 'Meteor' : sky.shower.singular }} flights, then choose
-              {{ sky.shower.name }} → Restore last experiment.
+              {{ sky.shower.name }} activity → Restore last experiment.
             </p>
             <h3 class="section-title">Display</h3>
             <SkyDisplay

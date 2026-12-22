@@ -59,6 +59,17 @@ function step(direction: -1 | 1) {
       @skip="emit('skip', $event)"
     />
     <div class="fov carbon-box">
+      <button
+        v-if="!compact"
+        type="button"
+        class="carbon-icon camera"
+        aria-label="Camera"
+        aria-haspopup="dialog"
+        title="Camera · Aim and zoom the sky"
+        @click="emit('camera')"
+      >
+        <Move aria-hidden="true" />
+      </button>
       <div class="angle altitude">
         <output aria-live="off" data-testid="altitude" aria-label="Altitude"
           >{{ Math.round(view.altitude) }}°</output
@@ -100,17 +111,6 @@ function step(direction: -1 | 1) {
       >
         <Plus aria-hidden="true" />
       </button>
-      <button
-        v-if="!compact"
-        type="button"
-        class="carbon-icon camera"
-        aria-label="Camera"
-        aria-haspopup="dialog"
-        title="Camera · Aim and zoom the sky"
-        @click="emit('camera')"
-      >
-        <Move aria-hidden="true" />
-      </button>
     </div>
   </footer>
 </template>
@@ -141,6 +141,7 @@ function step(direction: -1 | 1) {
   background: var(--carbon-deep);
 }
 .carbon-footer .bearing {
+  justify-self: start;
   width: min(100%, 316px);
 }
 .carbon-footer .fov {
@@ -186,8 +187,8 @@ function step(direction: -1 | 1) {
 .carbon-footer .zoom svg {
   width: 15px;
 }
-.camera {
-  order: -1;
+.carbon-footer .fov output {
+  min-width: 3ch;
 }
 .zoom-track {
   padding-inline: 5px;
@@ -232,7 +233,6 @@ function step(direction: -1 | 1) {
 @media (max-width: 925px) {
   .carbon-footer:not(.compact) .bearing {
     width: auto;
-    justify-self: start;
   }
   .carbon-footer:not(.compact) .bearing .compass,
   .carbon-footer:not(.compact) .zoom-track span {
@@ -296,8 +296,6 @@ function step(direction: -1 | 1) {
     );
     justify-content: flex-end;
   }
-}
-@media (orientation: landscape) and (min-width: 560px) {
   .hud.carbon footer.carbon-footer.compact:not(.covered) {
     display: grid;
     grid-template-columns: minmax(52px, 1fr) auto minmax(80px, 1fr);

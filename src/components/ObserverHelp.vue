@@ -288,7 +288,8 @@ defineExpose({ show })
                 which can differ from the featured meteor.
               </p>
               <p>
-                With flights on, choose <strong>Local entries → Find a meteor</strong> or
+                With flights on, open <strong>{{ shower.name }} activity</strong> beside playback.
+                Choose <strong>Local entries → Find a meteor</strong> or
                 <strong>All sky → Sighting</strong> for the next reference sighting. In Classical
                 and Thermal, pause or slow to 1× to see flights.
               </p>
@@ -312,8 +313,8 @@ defineExpose({ show })
               <p v-if="example">Your previous sky · {{ actions.leave.detail }}</p>
               <p>
                 <strong>Explore → Custom observation</strong> opens
-                <strong>Observation settings</strong>, just like the telescope button. Changing
-                <strong>Meteor shower</strong> keeps your location, date and time.
+                <strong>Observation settings</strong>, just like selecting the sky name at the top
+                left. Changing <strong>Meteor shower</strong> keeps your location, date and time.
                 <strong>Use peak date</strong> changes only the UTC date in your selected year.
                 <strong>Use Chicago preset</strong> replaces the site and sets the shower’s 2026
                 preset date at 08:00 UTC.
@@ -351,9 +352,10 @@ defineExpose({ show })
             <details v-if="map">
               <summary>Find and shape an aurora</summary>
               <p>
-                Open <strong>Explore → Aurora</strong> or choose <strong>Aurora</strong> in the date
-                panel. Turn it on and choose <strong>Find aurora</strong> to face the brightest
-                visible band. Adjustments take effect as the sky plays.
+                Open <strong>Explore → Aurora</strong> or choose
+                <strong>Sky → Atmosphere → Aurora</strong>. Turn it on and choose
+                <strong>Find aurora</strong> to face the brightest visible band. Adjustments take
+                effect as the sky plays.
               </p>
               <p>
                 The auroral oval uses approximate magnetic coordinates and simulated activity. If
@@ -368,12 +370,36 @@ defineExpose({ show })
               </p>
             </details>
             <details v-if="map">
+              <summary>Browse the current sky</summary>
+              <p>
+                Open <strong>Sky</strong> for highlights. Browse by subject to reach controls even
+                when a layer is off. <strong>View all</strong> shows the working sky. Browsing
+                leaves playback and the camera alone.
+              </p>
+              <p>
+                Choose an authored meteor by name or marker. Its entry time stays fixed while the
+                cursor follows playback. Times count from the opening, or from the observation start
+                if no opening is set. Choose <strong>Watch</strong> for a replay or
+                <strong>Inspect</strong> for Flight.
+              </p>
+              <p>
+                Use <strong>Scenario</strong> to preview the opening. It holds playback until you
+                return. Fold a live editor with the minus button and select its name to resume
+                editing.
+              </p>
+            </details>
+            <details v-if="map">
               <summary>Find stars and constellations</summary>
               <p>
-                Open the date panel and choose <strong>Find in sky</strong
+                Choose <strong>Find</strong
                 ><template v-if="shortcuts"> or press <strong>N</strong></template
-                >. Search for a name, designation or HIP number. Arrow keys browse results. Enter
-                identifies the object. Tab reaches Center or Frame.
+                >. Search by name, designation or HIP number. Arrow keys browse results. Enter
+                identifies an object. Tab reaches Center or Frame.
+              </p>
+              <p>
+                Find also lists controls, authored meteors and guided examples. Use
+                <strong>Visit example</strong> to start a visit.
+                <strong>Back to results</strong> restores your search.
               </p>
               <p>
                 Center turns once at the current zoom. Frame fits a constellation.
@@ -383,8 +409,9 @@ defineExpose({ show })
               </p>
               <p>
                 Tap a visible object to identify it. Meteors take priority. Use
-                <strong>Sky guides → Identify</strong> to pick a star behind a flight, or aim with
-                the arrow keys and choose <strong>Identify center</strong>.
+                <strong>Sky → Stars &amp; planets → Sky guides → Identify</strong> to pick a star
+                behind a flight, or aim with the arrow keys and choose
+                <strong>Identify center</strong>.
               </p>
               <p>
                 <strong>Show shower guide</strong> highlights the {{ shower.singular }} radiant and
@@ -403,9 +430,7 @@ defineExpose({ show })
                 <template v-if="inspection.inspecting"
                   >Open <strong>Observing conditions</strong>.</template
                 >
-                <template v-else
-                  >Open the date panel and choose <strong>Sky conditions</strong>.</template
-                >
+                <template v-else>Open <strong>Sky → Atmosphere → Sky conditions</strong>.</template>
                 Choose <strong>Natural</strong> for subtle colors or <strong>Detailed</strong> to
                 bring out faint stars and dark lanes of dust in the Milky Way.
               </p>
@@ -425,7 +450,7 @@ defineExpose({ show })
                 <strong>Retry</strong> to load it again at the current time and direction.
               </p>
               <p v-if="!inspection.inspecting">
-                Open <strong>Astronomical details</strong> in the date panel for planet positions
+                Open <strong>Sky → Observation → Astronomical details</strong> for planet positions
                 above the horizon. Terrain, moonlight, city lights and twilight can still hide them.
               </p>
               <h3>The Moon</h3>
@@ -493,9 +518,9 @@ defineExpose({ show })
             </p>
             <p>
               Bright authored meteors light the sky and landscape, even behind you. Pause or play at
-              1× or slower. Turn off <strong>Environmental flashes</strong> in Sky map → Display to
-              keep the meteor image alone. This choice lasts until reload. Enhanced affects the
-              meteor image only. Flight studies the selected meteor's light separately.
+              1× or slower. Turn off <strong>Environmental flashes</strong> in Sky → Meteors →
+              Display to keep the meteor image alone. This choice lasts until reload. Enhanced
+              affects the meteor image only. Flight studies the selected meteor's light separately.
             </p>
             <p>
               Choose <strong>Edit</strong> to schedule atmospheric entry at a fixed UTC or an offset
@@ -642,7 +667,7 @@ defineExpose({ show })
             <p>
               Open the shower’s Activity panel or the Flight experiment editor and choose
               <strong>Restore last experiment</strong>. If the panel is hidden, turn flights on in
-              the date panel. Check Current view for the retained meteor.
+              <strong>Sky → Meteors</strong>. Check Current view for the retained meteor.
             </p>
             <p>
               Restoring while editing another meteor swaps the two. A regular departure can replace
@@ -684,8 +709,8 @@ defineExpose({ show })
               elsewhere or hold Ctrl or Command while scrolling.
             </p>
             <p>
-              At high page zoom, close the map or shower panel to reveal the camera controls. During
-              Flight, find model choices under <strong>Tools → Models</strong>. Open
+              At high page zoom, close Sky or the activity panel to reveal the camera controls.
+              During Flight, find model choices under <strong>Tools → Models</strong>. Open
               <strong>Chart readings</strong> to match each line pattern to its measurement.
             </p>
           </details>

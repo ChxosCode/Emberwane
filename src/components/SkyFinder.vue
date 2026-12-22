@@ -425,6 +425,16 @@ h3 {
     font-size: 16px;
   }
 }
+[data-short-keyboard] .find-top {
+  padding-block: 2px;
+}
+[data-short-keyboard] #finder-hint {
+  display: none;
+}
+[data-short-keyboard] h3 {
+  padding-block: 2px;
+  margin-top: 0;
+}
 @media (max-height: 480px) {
   #finder-hint {
     display: none;
