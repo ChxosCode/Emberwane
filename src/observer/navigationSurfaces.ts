@@ -31,9 +31,13 @@ function createSurfaces() {
       .reverse()
       .filter(({ element }) => element.getClientRects().length && !element.closest('[inert]'))
     const focused = document.activeElement
+    // The floating Sky and activity launchers live outside their panels.
+    // Escape on either follows the same ownership as focus inside its panel.
+    const controls = focused?.getAttribute('aria-controls')
+    const controlled = controls ? document.getElementById(controls) : null
     const surface =
       visible.find((s) => s.overlay) ??
-      visible.find((s) => s.element.contains(focused)) ??
+      visible.find((s) => s.element.contains(focused) || s.element.contains(controlled)) ??
       visible[0]
     if (!surface) return false
     const details = focused?.closest('details[open]')
