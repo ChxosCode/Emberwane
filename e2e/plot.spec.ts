@@ -1,4 +1,4 @@
-import { delayOneReply, showFlightGraph, showModels } from './tools'
+import { delayOneReply, flightPreview, showFlightGraph, showModels } from './tools'
 import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -279,9 +279,22 @@ test.describe('phone inspection timeline', () => {
       await page.setViewportSize({ width, height })
       await picker.selectOption(metric)
       await frame()
-      const before = await plot.boundingBox()
       const ring = page.locator('.head-ring')
       await expect(ring).toBeVisible()
+      // Showing the graph (or rotating) changes the sky's usable area.
+      // Wait for the renderer to present that framing before testing whether
+      // the temporary zoom controls move the plot or the meteor.
+      await expect
+        .poll(async () => {
+          const center = await flightPreview(page)
+          const rect = (await ring.boundingBox())!
+          return Math.max(
+            Math.abs(rect.x + rect.width / 2 - center.x),
+            Math.abs(rect.y + rect.height / 2 - center.y),
+          )
+        })
+        .toBeLessThan(2)
+      const before = await plot.boundingBox()
       const head = await ring.boundingBox()
       const noOverflow = () => header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
       expect(await noOverflow()).toBe(true)
