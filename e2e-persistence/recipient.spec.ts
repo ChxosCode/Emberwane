@@ -53,7 +53,7 @@ test('Aurora recipient restart', async ({ profile, browserName }) => {
     .click()
   await click(p, 'Edit experiment')
   await trial(p, 710)
-  await click(p, 'Close panel', 'Jump to experiment emission peak')
+  await click(p, 'Close panel', 'Models', 'Jump to experiment emission peak', 'Watch')
   await button(p, 'Play').focus()
   const before = await readings(p)
   expect(before.Entry).toBe('authored:companion')
@@ -143,7 +143,7 @@ test('Recipient restart', async ({ profile, browserName }) => {
   expect(saved[0]!.scenario).toEqual(variation)
   await click(p, 'Inspect flight', 'Edit experiment')
   await trial(p, 710)
-  await click(p, 'Close panel', 'Jump to experiment emission peak')
+  await click(p, 'Close panel', 'Models', 'Jump to experiment emission peak', 'Watch')
   await button(p, 'Play').focus()
   const before = await readings(p)
   expect(before).toMatchObject({

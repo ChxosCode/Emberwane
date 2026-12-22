@@ -92,7 +92,7 @@ for (const landscape of ['open-prairie', 'mountain-valley'] as const) {
       .locator('article[data-event="' + primary + '"]')
       .getByRole('button', { name: 'Inspect', exact: true })
       .click()
-    await click(p, 'Jump to experiment emission peak')
+    await click(p, 'Models', 'Jump to experiment emission peak', 'Watch')
     await openTool(p, 'Illumination')
     await expect(button(p, 'Off')).toHaveAttribute('aria-pressed', 'true')
     await click(p, 'Inspect')

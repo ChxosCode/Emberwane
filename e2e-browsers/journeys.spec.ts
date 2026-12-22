@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
-import { waitForSurvey } from '../e2e/tools'
+import { showModels, waitForSurvey } from '../e2e/tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const clock = (page: Page) => page.getByLabel('Flight time', { exact: true })
@@ -29,9 +29,11 @@ async function open(page: Page, width: number, height: number, demo = false) {
 async function inspect(page: Page, shower: string, empirical: string, thermal: string) {
   await click(page, 'Inspect featured ' + shower)
   await expect(clock(page)).toHaveAttribute('aria-valuetext', empirical, { timeout: 20000 })
+  await showModels(page)
   const peak = button(page, 'Jump to thermal emission peak')
   await expect(peak).toBeEnabled({ timeout: 20000 })
   await peak.click()
+  await button(page, 'Watch').click()
   await expect(clock(page)).toHaveAttribute('aria-valuetext', thermal)
 }
 
@@ -87,9 +89,9 @@ test('Geminid workers and studies', async ({ page }) => {
   await capture(page)
   await page.keyboard.press('Escape')
   await expect(readings).toBeHidden()
-  await click(page, 'After flight', 'Study recovery')
+  await click(page, 'Tools', 'After flight', 'Study recovery')
   await expect(button(page, 'Play recovery')).toBeVisible({ timeout: 20000 })
-  await click(page, 'Back to flight', 'After flight', 'Simulate persistent train')
+  await click(page, 'Back to flight', 'Tools', 'After flight', 'Simulate persistent train')
   await expect(button(page, 'Play train')).toBeVisible({ timeout: 20000 })
   await click(page, 'Back to flight', 'Back to observation')
   await expect(button(page, 'Play')).toBeVisible()
@@ -132,7 +134,7 @@ test('Tablet editor continuity', async ({ page }) => {
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC', {
     timeout: 20000,
   })
-  await click(page, 'Tools', 'Edit experiment')
+  await click(page, 'Edit experiment')
   const mass = page.getByRole('spinbutton', { name: 'Mass', exact: true })
   await mass.fill('-1')
   await page.setViewportSize({ width: 844, height: 390 })

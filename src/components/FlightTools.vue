@@ -1,231 +1,283 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useShortcuts, useShortcutTitle } from '../observer/shortcuts'
-import { ChevronDown, ChevronRight, PanelsTopLeft } from '@lucide/vue'
+import { ChevronDown, ChevronUp, ChevronRight, Grid2X2, Eye } from '@lucide/vue'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import { flightToolFor, flightTools, toggleTool } from '../observer/flightTools'
-import { useCompactPanel } from '../observer/usePanelFocus'
-import { flightToolsQuery } from '../observer/compactLayout'
 import { useNavigationSurfaces } from '../observer/navigationSurfaces'
+import { draggedSize, type SheetSize } from '../observer/useInspectorLayout'
+import { useGrip } from '../observer/useGrip'
 import PanelClose from './PanelClose.vue'
 
-const { inspection: ui } = defineProps<{ inspection: FlightInspection }>()
+const {
+  inspection: ui,
+  size,
+  compact,
+  rail,
+  title,
+} = defineProps<{
+  inspection: FlightInspection
+  size: SheetSize
+  compact: boolean
+  rail: boolean
+  title: string
+}>()
+const emit = defineEmits<{ resize: [size: SheetSize | 'reopen'] }>()
 const dialog = ref<HTMLDialogElement | null>(null)
-const compact = useCompactPanel(flightToolsQuery)
 const shortcuts = useShortcuts()
 const shortcut = useShortcutTitle()
 const surfaces = useNavigationSurfaces()
-const nav = ref<HTMLElement | null>(null)
 const active = computed(() => flightToolFor(ui.panel))
+const folded = computed(() => size === 'collapsed')
+const primary = flightTools.filter((t) => t.id === 'models' || t.id === 'experiment')
+const groups = [
+  ['Read and compare', flightTools.slice(0, 2)],
+  ['Experiment and render', flightTools.slice(2, 6)],
+  ['Beyond the flight', flightTools.slice(6)],
+] as const
 const gain = computed(() =>
   ui.thermal && ui.appearance.illumination.mode === 'inspect'
     ? ui.appearance.illumination.gain
     : null,
 )
-function choose(tool: (typeof flightTools)[number]) {
+function showWatch() {
+  ui.panel = null
+  emit('resize', 'reopen')
+}
+function choose(tool: (typeof flightTools)[number], fromMenu = false) {
   dialog.value?.close()
-  // In the chooser a destination always opens. Retain the mounted editor
-  // and its exact subsection, including Material and Breakup.
-  if (compact.value && active.value === tool) {
-    surfaces.reopenTool(true)
-    return
-  }
+  if (active.value === tool && surfaces.reopenTool(fromMenu)) return
   ui.panel = toggleTool(ui.panel, tool)
 }
-watch(compact, async (small) => {
-  const inside = nav.value?.contains(document.activeElement)
-  dialog.value?.close()
-  await nextTick()
-  if (!inside || document.querySelector('dialog[open]')) return
-  const target = small ? '.trigger' : '.strip [aria-pressed="true"]'
-  const first =
-    nav.value?.querySelector<HTMLElement>(target) ??
-    nav.value?.querySelector<HTMLElement>('.strip button')
-  first?.focus({ preventScroll: true })
-})
+const { cue, events } = useGrip<SheetSize | 'reopen'>(
+  () => rail,
+  (delta) => {
+    if (delta === 'tap') return folded.value ? 'reopen' : 'collapsed'
+    if (rail) return delta < 0 === folded.value ? null : folded.value ? 'reopen' : 'collapsed'
+    const next = draggedSize(size, delta)
+    return next === size ? null : next
+  },
+  (next) => emit('resize', next),
+)
 </script>
 <template>
-  <nav ref="nav" class="flight-tools" aria-label="Flight tools">
+  <nav class="flight-tools" aria-label="Flight tools">
+    <button type="button" :aria-pressed="!ui.panel" @click="showWatch"><Eye />Watch</button>
     <button
-      v-if="compact"
+      v-for="tool in primary"
+      :key="tool.id"
       type="button"
-      class="trigger glass"
+      :aria-pressed="active === tool"
+      :aria-description="tool.description"
+      :aria-label="tool.id === 'experiment' ? 'Edit experiment' : tool.label"
+      :title="tool.description"
+      @click="choose(tool)"
+    >
+      <component :is="tool.icon" />{{ tool.label }}
+    </button>
+    <button
+      type="button"
+      class="trigger"
       aria-label="Tools"
+      title="Flight tools"
       :aria-description="active?.label"
       aria-haspopup="dialog"
+      :data-active="!!ui.panel && (!active || !primary.includes(active))"
       @click="dialog?.showModal()"
     >
-      <component :is="active?.icon ?? PanelsTopLeft" :size="16" />
-      <span>Tools</span><span v-if="active" class="tool-name">{{ active.label }}</span>
-      <ChevronDown :size="14" />
-      <small v-if="gain" class="boost">×{{ gain }}</small>
+      <Grid2X2 /><span>Tools</span><small v-if="gain">×{{ gain }}</small>
     </button>
-    <dialog ref="dialog" aria-labelledby="tool-title" @click.self="dialog?.close()">
+    <div class="editor-handle">
+      <button
+        type="button"
+        data-resize-editor
+        class="handle-grip"
+        :aria-label="
+          compact && ui.panel
+            ? (folded ? 'Reopen ' : 'Collapse ') + title
+            : folded
+              ? 'Open editor'
+              : 'Fold editor'
+        "
+        :aria-expanded="!folded"
+        :aria-keyshortcuts="shortcuts ? 'K' : undefined"
+        :title="shortcut(folded ? 'Open editor' : 'Fold editor', 'K')"
+        :data-grip-direction="cue"
+        v-on="events"
+      >
+        <component :is="folded !== (compact && !rail) ? ChevronDown : ChevronUp" />
+        <span>{{ folded ? 'Open' : 'Fold' }}</span>
+      </button>
+    </div>
+    <dialog
+      ref="dialog"
+      class="carbon-surface"
+      aria-labelledby="tool-title"
+      @click.self="dialog?.close()"
+    >
       <h2 id="tool-title">Flight tools</h2>
       <PanelClose class="close" label="Close tools" @click="dialog?.close()" />
-      <div id="compact-tools"></div>
-    </dialog>
-    <Teleport to="#compact-tools" :disabled="!compact" defer>
-      <div class="destinations ui-controls" :class="compact ? 'list' : 'strip glass'">
-        <button
-          v-for="tool in flightTools"
-          :key="tool.id"
-          :aria-pressed="active === tool"
-          :aria-keyshortcuts="shortcuts ? tool.shortcut : undefined"
-          :aria-description="tool.description"
-          :aria-label="tool.id === 'experiment' ? 'Edit experiment' : tool.label"
-          :title="shortcut(tool.description, tool.shortcut)"
-          @click="choose(tool)"
-        >
-          <component :is="tool.icon" class="symbol" :size="16" />
-          <span
-            >{{ tool.label
-            }}<small v-if="compact"
-              >{{ tool.description
-              }}{{ tool.requiresThermal && !ui.thermal ? ' · Needs Thermal' : '' }}</small
-            ></span
+      <div class="destinations">
+        <section v-for="[label, tools] in groups" :key="label">
+          <h3>{{ label }}</h3>
+          <button
+            v-for="tool in tools"
+            :key="tool.id"
+            type="button"
+            :aria-pressed="active === tool"
+            :aria-keyshortcuts="shortcuts ? tool.shortcut : undefined"
+            :aria-description="tool.description"
+            :aria-label="tool.id === 'experiment' ? 'Edit experiment' : tool.label"
+            @click="choose(tool, true)"
           >
-          <ChevronRight v-if="compact" :size="16" />
-          <small v-if="!compact && tool.id === 'illumination' && gain" class="boost"
-            >×{{ gain }}</small
-          >
-        </button>
+            <component :is="tool.icon" />
+            <span
+              >{{ tool.label
+              }}<small
+                >{{ tool.description
+                }}{{ tool.requiresThermal && !ui.thermal ? ' · Needs Thermal' : '' }}</small
+              ></span
+            >
+            <ChevronRight />
+          </button>
+        </section>
       </div>
-    </Teleport>
+    </dialog>
   </nav>
 </template>
 <style scoped>
 .flight-tools {
-  pointer-events: auto;
-  min-width: 0;
-  margin-inline: auto;
-}
-.strip {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-panel);
+  padding: 6px;
+  background: var(--carbon-deep);
+  border-radius: inherit;
+  pointer-events: auto;
+  container: tools / inline-size;
 }
-.strip button {
+.flight-tools .editor-handle {
+  margin: 0;
+  padding: 0;
+  position: static;
+  border: 0;
+  background: transparent;
+}
+.flight-tools .handle-grip::before {
+  display: none;
+}
+.flight-tools > button,
+.flight-tools .handle-grip {
   position: relative;
-  white-space: nowrap;
-  min-height: 32px;
-  font-size: var(--size-note);
-  padding-inline: var(--space-2);
+  min-height: var(--carbon-row);
+  padding: 0 5px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 550;
+  gap: 5px;
+  flex: 1 1 auto;
+  background: transparent;
+  justify-content: center;
+  border-radius: var(--carbon-control);
 }
-.strip button:not([aria-pressed='true']):not(:hover) {
-  background: none;
-}
-.strip .symbol {
+.flight-tools .handle-grip {
   color: var(--secondary);
+  min-width: var(--carbon-row);
 }
-.strip button[aria-pressed='true'] .symbol {
-  color: var(--mint);
+.flight-tools :is(button:hover, button[data-grip-direction]) {
+  background: var(--carbon-hover);
 }
-.boost {
+.flight-tools > button[aria-pressed='true']::after,
+.flight-tools > button[data-active='true']::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.flight-tools svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.trigger small {
   position: absolute;
-  top: calc(100% - 5px);
   right: 0;
-  background: var(--control);
-  padding: 2px 4px;
-  border-radius: 6px;
-  color: var(--action-hover);
-  font-size: var(--size-axis);
-}
-.trigger {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--icon-size);
-  padding: 0 12px;
-  border-radius: 100px;
-  font-size: var(--size-body);
-}
-.trigger:has(.tool-name) {
-  color: var(--mint);
-}
-.tool-name {
-  border-left: 1px solid var(--line-strong);
-  padding-left: var(--space-2);
+  top: -5px;
+  background: var(--carbon-panel);
 }
 dialog {
-  padding: var(--space-5);
-  width: min(380px, 94vw);
+  width: min(400px, 94vw);
+  padding: 16px;
+  background: var(--carbon-panel);
+  color: var(--text);
 }
 dialog[open] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
-#compact-tools {
+.destinations {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-.list {
-  display: grid;
-  gap: var(--space-1);
+.destinations h3 {
+  margin: 12px 0 6px;
+  color: var(--secondary);
+  font-size: 13px;
 }
-.list button {
+.destinations button {
+  display: flex;
+  align-items: center;
   text-align: left;
   justify-content: start;
-  gap: var(--space-3);
-  min-height: var(--target);
-  padding: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  gap: 12px;
+  white-space: normal;
 }
-.list button svg {
-  flex: none;
-}
-.list button svg:last-child {
+.destinations svg:last-child {
   margin-left: auto;
 }
-.list small {
+.destinations small {
   display: block;
-  margin-top: 2px;
   color: var(--secondary);
-  font-size: var(--size-note);
+  font-size: 13px;
   font-weight: 400;
 }
-@media (max-width: 1419px) {
-  .strip .symbol {
+@container tools (max-width:404px) {
+  .flight-tools > button:not(.trigger) svg,
+  .flight-tools .handle-grip span,
+  .trigger span {
     display: none;
   }
-}
-/* Reserve room for spaced labels beside the example exits at both
-   breakpoints, including the point where the icons return. */
-@media (max-width: 1499px) {
-  .strip button {
-    padding-inline: 3px;
+  .flight-tools > button.trigger {
+    flex: 0 0 var(--carbon-row);
   }
 }
-@media (max-width: 980px) and (min-width: 761px), (max-width: 580px) {
-  .tool-name {
-    display: none;
-  }
-}
-@media (max-width: 580px) {
-  .trigger {
-    gap: 3px;
-    padding: 0 6px;
-  }
-}
-@media (max-width: 399px) {
-  .trigger {
-    padding: 0 8px;
-  }
-  .trigger svg:last-of-type {
-    display: none;
-  }
-}
-@media (max-width: 349px) {
-  .trigger {
+@container tools (max-width:324px) {
+  .flight-tools > button,
+  .flight-tools .handle-grip {
+    padding: 0 2px;
     gap: 2px;
-    padding: 0 8px;
-    font-size: var(--size-note);
+    font-size: 12px;
   }
-  .trigger svg {
-    display: none;
+  .flight-tools > button[aria-pressed='true']::after {
+    width: 4px;
+    height: 4px;
+  }
+}
+@container tools (max-width:270px) {
+  .flight-tools > button.trigger,
+  .flight-tools .handle-grip {
+    min-width: 32px;
+    flex-basis: 32px;
+  }
+  .flight-tools > button {
+    padding-inline: 0;
   }
 }
 </style>

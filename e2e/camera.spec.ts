@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '../tools/release/browser'
 import { openActivity } from './observationRoutes'
-import { openTool } from './tools'
+import { showFlightGraph, openTool } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const panel = (p: Page) => p.getByRole('dialog', { name: 'Camera', exact: true })
@@ -107,7 +107,16 @@ test('Flight preserves tracking on zoom, releases it on a turn and keeps the exp
 
 test('aiming does not redirect Recovery gaze or alter the study time', async ({ page: p }) => {
   await p.goto('/')
-  await click(p, 'Pause', 'Explore', 'Inspect a Geminid', 'After flight', 'Study recovery', 'Gaze')
+  await click(
+    p,
+    'Pause',
+    'Explore',
+    'Inspect a Geminid',
+    'Tools',
+    'After flight',
+    'Study recovery',
+    'Gaze',
+  )
   const gaze = p.getByLabel('Gaze azimuth', { exact: true })
   const value = await gaze.inputValue()
   const time = p.getByLabel('Recovery time', { exact: true })
@@ -146,6 +155,7 @@ test('ordinary Flight and Observation headers clear Camera through the toolbar b
       await click(p, 'Observation settings', 'Restart observation')
       await openActivity(p)
       await click(p, 'Inspect flight')
+      await showFlightGraph(p)
       await expect(p.getByLabel('Flight time', { exact: true })).toBeVisible()
     }
     for (const width of [
@@ -153,7 +163,7 @@ test('ordinary Flight and Observation headers clear Camera through the toolbar b
     ]) {
       await p.setViewportSize({ width, height: width === 568 ? 320 : 800 })
       await expect(button(p, width <= 760 ? 'More' : 'Camera')).toBeVisible()
-      if (flight) await expect(button(p, width < 1180 ? 'Tools' : 'Overview')).toBeVisible()
+      if (flight) await expect(button(p, 'Tools')).toBeVisible()
       const overlap = await p
         .locator('header button:visible, footer .camera:visible, footer .compass:visible')
         .evaluateAll((nodes) => {

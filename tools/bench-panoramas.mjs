@@ -269,7 +269,15 @@ async function benchmarkPanoramas() {
     '08:01:28.297 UTC',
     { timeout: 15000 },
   )
-  await click('Illumination', 'Landscape', 'Frame landscape', 'Sky + landscape', 'Close panel')
+  await click(
+    'Tools',
+    'Illumination',
+    'Landscape',
+    'Frame landscape',
+    'Sky + landscape',
+    'Close panel',
+  )
+  await expect(page.getByRole('slider', { name: 'Flight time' })).toBeVisible()
   const lit = []
   async function record(scene, tier) {
     const { fps, p95 } = await turn()

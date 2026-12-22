@@ -1,3 +1,4 @@
+import { flightPreview, showModels, openTool } from './tools'
 import { openActivity, openSubject } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 
@@ -32,7 +33,10 @@ async function sky(page: Page) {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   )
-  return page.screenshot({ clip: { x: 585, y: 170, width: 110, height: 250 } })
+  const { x, y } = (await page.locator('.workspace').isVisible())
+    ? await flightPreview(page)
+    : { x: 640, y: 295 }
+  return page.screenshot({ clip: { x: x - 55, y: y - 125, width: 110, height: 250 } })
 }
 
 // Decode a crop of the actual WebGL scene. A comparison against Classic alone
@@ -72,7 +76,9 @@ for (const fallback of [false, true]) {
       await openSubject(page, 'Meteors')
       await expect(button(page, 'Classic')).toHaveAttribute('aria-pressed', 'true')
       await click('Inspect flight')
+      await showModels(page)
       await click('Jump to thermal emission peak')
+      await button(page, 'Watch').click()
       await click('Flight paths')
       const classic = await sky(page)
       const mag = await page.getByTestId('received-mag').innerText()
@@ -107,10 +113,12 @@ test('spectral sky, measured ratios, interactive spectrum and local edits are in
   await openSubject(page, 'Meteors')
   await click('Spectral')
   await click('Brightest geometric peak')
+  await showModels(page)
   await click('Jump to thermal emission peak')
+  await button(page, 'Watch').click()
   const time = page.getByLabel('Flight time')
   const at = await time.inputValue()
-  await click('Emission')
+  await openTool(page, 'Emission')
   await expect(button(page, 'Spectral')).toHaveAttribute('aria-pressed', 'true')
   await expect(emitted(page)).toHaveText('#60D283')
   await profile(page).selectOption('SX336')
@@ -128,7 +136,9 @@ test('spectral sky, measured ratios, interactive spectrum and local edits are in
   await expect(exposure(page)).toHaveText(/^#/)
   await click('Inspect emission peak')
   await expect(time).toHaveValue(at)
+  await click('Watch')
   await click('Next entry')
+  await openTool(page, 'Emission')
   await expect(profile(page)).toHaveValue('geminid')
   await expect(page.getByLabel('Fade with speed')).not.toBeChecked()
   await click('Classic')
@@ -144,7 +154,9 @@ test('whole-sky color changes keep the paused sky, report and cached worker', as
   await openSubject(page, 'Meteors')
   await click('Enhanced')
   await click('Inspect flight')
+  await showModels(page)
   await click('Jump to thermal emission peak')
+  await button(page, 'Watch').click()
   await click('Continue from here')
   await click('All sky')
   const report = page.getByTestId('sightings')
@@ -177,7 +189,7 @@ test('instantaneous and historical colors straddle an eight-way breakup', async 
   await click('Breakup')
   await click('Try 8 fragments at +1.15 s')
   await click('Inspect trial emission peak')
-  await click('Emission')
+  await openTool(page, 'Emission')
   await click('Spectral')
   const scope = page.getByLabel('Inspect emission component')
   await expect(page.getByTestId('emission-power')).toHaveText('2,915 W')
@@ -190,6 +202,7 @@ test('instantaneous and historical colors straddle an eight-way breakup', async 
   await expect(page.getByTestId('component-exposure')).toHaveText('Exposure 7.16%')
   await expect(page.getByLabel('Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.683 UTC')
   await click('Reset emission')
+  await showModels(page)
   await expect(button(page, 'Experiment')).toContainText('2,915 W')
 })
 

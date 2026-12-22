@@ -1,3 +1,4 @@
+import { showModels, openTool } from '../e2e/tools'
 import { openConditions } from '../e2e/observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { makeUnavailable } from '../e2e/fixtures/unavailableWork'
@@ -196,6 +197,7 @@ test('packaged controls keep names and label references across observation, insp
     '08:01:27.711 UTC',
   )
   await verifySurface(page, 'Flight')
+  await showModels(page)
   await button(page, 'Compare').click()
   await expect(button(page, 'Show Thermal emission peak position · 1.178 s')).toBeVisible()
   await verifySurface(page, 'Model comparison')
@@ -208,8 +210,8 @@ test('packaged controls keep names and label references across observation, insp
     'Appearance',
     'Illumination',
     'After flight',
-  ]) {
-    await button(page, tool).click()
+  ] as const) {
+    await openTool(page, tool)
     await expect(button(page, 'Close panel')).toBeVisible()
     await verifySurface(page, tool)
     if (tool === 'Edit experiment') {
@@ -234,7 +236,7 @@ test('packaged controls keep names and label references across observation, insp
   await expect(button(page, 'Play recovery')).toBeVisible()
   await verifySurface(page, 'Recovery')
   await button(page, 'Back to flight').click()
-  await button(page, 'After flight').click()
+  await openTool(page, 'After flight')
   await button(page, 'Simulate persistent train').click()
   await expect(group(page, 'Train measurements')).toBeVisible()
   await verifySurface(page, 'Train')

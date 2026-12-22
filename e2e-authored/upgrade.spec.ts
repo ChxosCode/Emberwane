@@ -33,9 +33,11 @@ async function card(p: Page, which: number) {
   await expect(cards).toHaveCount(2)
   return cards.nth(which)
 }
-async function inspect(p: Page) {
+async function inspect(p: Page, historical = false) {
   await (await card(p, 0)).getByRole('button', { name: 'Inspect', exact: true }).click()
+  if (!historical) await click(p, 'Models')
   await click(p, 'Jump to experiment emission peak')
+  if (!historical) await click(p, 'Watch')
   const sample = await readings(p)
   const result = Object.fromEntries([...keys, 'Captured UTC'].map((k) => [k, sample[k]]))
   expect(result['Captured UTC']).toBe('2026-08-13 08:18:22.244 UTC')
@@ -64,7 +66,7 @@ if (process.env.EMBER_ENGINE === 'chromium') {
       const old = await profile.launch(undefined, origin)
       await boot(old, oldBundle)
       await click(old, 'Explore', 'Inspect a Perseid', 'Edit experiment')
-      await trial(old, 316)
+      await trial(old, 316, true)
       await click(old, 'Apply to sky')
       await dialog(old).getByRole('button', { name: 'Apply to sky' }).click()
       await click(old, 'View example sky', 'Explore', 'Authored meteors', 'More', 'Duplicate')
@@ -76,13 +78,13 @@ if (process.env.EMBER_ENGINE === 'chromium') {
       await dialog(old).getByLabel('Longitude (°)', { exact: true }).fill('-88.1')
       await click(old, 'Add duplicate', 'Close meteor dialog', 'Explore', 'Save current sky')
       await nameSky(old, name)
-      const before = await inspect(old)
+      const before = await inspect(old, true)
       await click(old, 'Edit experiment')
-      await trial(old, 710)
+      await trial(old, 710, true)
       await click(old, 'Update meteor')
       await dialog(old).getByRole('button', { name: 'Update meteor' }).click()
       await expect(dialog(old)).toHaveCount(0)
-      await trial(old, 880)
+      await trial(old, 880, true)
       await expect
         .poll(async () => (await rows(old)).named[0]?.snapshot.investigation?.flight.trial?.massMg)
         .toBe(880)

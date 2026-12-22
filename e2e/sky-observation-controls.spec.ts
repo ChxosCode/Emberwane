@@ -67,7 +67,7 @@ test('sky, demo and inspection keep their own zoom limits and restore the zoomed
   await expect(fov).toHaveAttribute('min', '30')
   await fov.press('Home')
   await expect(fov).toHaveValue('30')
-  await click(p, 'Explore', 'Inspect a Geminid', 'Appearance')
+  await click(p, 'Explore', 'Inspect a Geminid', 'Tools', 'Appearance')
   await p.locator('#inspect-fov').press('Home')
   await expect(p.getByTestId('inspection-fov')).toHaveText('1°')
   await click(p, 'Other exits', 'Leave example')

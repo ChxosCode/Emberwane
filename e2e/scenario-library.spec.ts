@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '../tools/release/browser'
 import { listenForResizeErrors, type ResizeDiagnostic } from '../tools/release/resizeDiagnostics'
-import { openTool } from './tools'
+import { showFlightGraph, openTool } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const dialog = (p: Page, name: string) => p.getByRole('dialog', { name, exact: true })
@@ -446,6 +446,7 @@ test.describe('compact library', () => {
     await tap('Back to Explore', 'Inspect a Geminid', 'More', 'Save underlying sky')
     await expect(dialog(p, 'Save scenario')).toBeVisible()
     await tap('Cancel')
+    await showFlightGraph(p)
     await expect(p.getByLabel('Flight time', { exact: true })).toBeVisible()
   })
 })

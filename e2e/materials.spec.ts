@@ -1,6 +1,6 @@
 import { openActivity } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
-import { openTool } from './tools'
+import { showModels, expectFlightModel, openTool } from './tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const profile = (page: Page) => page.getByRole('combobox', { name: 'Material profile' })
@@ -35,6 +35,7 @@ test('the same ID retains its assigned body through inspection, a trial, reset a
   await expect(profile(page)).toHaveValue('mixture')
   await click('Inspect flight')
   await expect(flightTime(page)).toHaveAttribute('aria-valuetext', '08:01:27.750 UTC')
+  await showModels(page)
   await expect(button(page, 'Thermal')).toContainText('1,466 W')
   await openTool(page, 'Edit experiment')
   await click('Material')
@@ -49,7 +50,7 @@ test('the same ID retains its assigned body through inspection, a trial, reset a
   expect(Number(original)).toBeCloseTo(2805.1016, 2)
   await density(page).fill('1650')
   await density(page).press('Enter')
-  await expect(button(page, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'experiment')
   await page.getByRole('button', { name: / · Show original material$/ }).click()
   await expect(page.getByTestId('trial-density')).toContainText('1,650 kg/m³')
   await expect(assigned(page)).toHaveText('2,805.1 kg/m³')
@@ -57,7 +58,7 @@ test('the same ID retains its assigned body through inspection, a trial, reset a
   await click('Reset entire experiment')
   await click('Reset experiment')
   await expect(density(page)).toHaveValue(original)
-  await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'thermal')
   await click('Close panel')
   await click('Continue from here')
   await expect(page.getByRole('button', { name: /Inspect last meteor/ })).toBeEnabled({
@@ -96,7 +97,9 @@ test('changing the material replaces pending sky reports and inspector cache ent
     await expect(page.getByLabel('Simulation UTC')).toContainText('08:01:26')
     await expect(page.getByTestId('sightings')).toBeVisible({ timeout: 12000 })
     await click('Next reference sighting')
+    await showModels(page)
     await click('Jump to thermal emission peak')
+    await button(page, 'Watch').click()
     await expect(flightTime(page)).toHaveAttribute('aria-valuetext', '08:01:27.' + time + ' UTC')
     await openTool(page, 'Edit experiment')
     await click('Material')
@@ -110,7 +113,7 @@ test('changing the material replaces pending sky reports and inspector cache ent
   await expect(profile(page)).toHaveValue('variable')
   await click('Local entries')
   await click('Brightest geometric peak')
-  await expect(button(page, 'Classical')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'classical')
   await openTool(page, 'Edit experiment')
   await click('Material')
   await expect(assigned(page)).toHaveText('2,307.7 kg/m³')

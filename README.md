@@ -28,7 +28,7 @@ Choose **Find** or press **N**. Try `Castor`, `α Gem`, `66 Gem`, `HIP 36850` or
 
 ## Apply a meteor to your sky
 
-Choose **Explore → Inspect a Geminid → Experiment → Physical**. On a phone open **Tools** first. Set Mass to 316 mg. Once the trial is ready, scroll to **Apply to sky**. Replace the original or keep it and add a second meteor. Confirm and choose **Watch in sky**.
+Choose **Explore → Inspect a Geminid → Experiment → Physical**. Choose **316** in the mass presets. Compare the light at the cursor with the new peak and choose **Apply to sky** when ready. Replace the original or keep it and add a second meteor. Confirm and choose **Watch in sky**.
 
 **Sky → View all** opens the working sky. Select a meteor to see its details without moving the camera or clock. **Explore → Authored meteors** lists your creations, including dark or hidden events. Inspect one to try more edits. **Update meteor** changes the working sky. Reset returns to the applied version. **Restore original meteor** removes a replacement. **Remove meteor** deletes an independent addition. One-step undo is available in this visit.
 
@@ -201,17 +201,17 @@ From a guided example, **Start custom observation** ends the visit. From the dir
 
 In **Sky → Meteors → Meteor activity**, choose **Local entries → Find a meteor** for the next sighting by the simulated observer. The search includes the entire sky, even behind the camera. It opens a flight at its reference detection instant. **Last meteor** instead recalls a recent visible meteor in your own view. Select **All sky** for candidate rankings or **Activity details** for local flux and speed.
 
-The flight tool strip becomes **Tools** below 1180 px. Choose **Overview** for visibility and measurements, **Models** for calibration, and **Experiment** for physical settings, material and breakup. **Emission**, **Appearance** and **Illumination** share the flight timeline. **After flight** leads to Train and Recovery. See the [flight workspace guide](docs/inspection.md). Open **?** for instructions, keyboard shortcuts and model explanations for the current view.
+Flight opens in **Watch** with the graph tucked away. Choose **Models** to compare predictions or **Experiment** for physical settings, material and breakup. Open **Tools → Overview** for visibility and measurements. **Emission**, **Appearance** and **Illumination** share the flight timeline. **After flight** leads to Train and Recovery. See the [flight workspace guide](docs/inspection.md). Open **?** for instructions, keyboard shortcuts and model explanations for the current view.
 
 ### Small screens and accessible controls
 
-- In Flight, Train or Recovery, tap the editor heading to fold the panel and reveal the timeline. Tap again to resume editing. In portrait, drag the handle up or down or use the expand button. Short landscape displays have a collapsible side panel.
+- In Flight, use **Fold** or **K** to set the editor aside without losing its draft. Toggle **Graph** with **G**. Expand the chart temporarily or choose **Detach** to keep it separate. In Train and Recovery, tap the editor heading to fold or reopen the panel. In portrait, drag the handle up or down or use the expand button. Short landscape displays have a collapsible side panel.
 - Use **More** for additional navigation, playback speed, replay, looping and time jumps. **Tools** opens the scientific editors. Reselect a folded tool to return to its section, draft and scroll position. Escape folds an expanded editor, then closes the folded panel on a second press. **Back to flight** leaves Train or Recovery.
 - Choose an individual entry or candidate by UTC below the minute chart and select **Inspect**. Use **Chart readings** beside a scientific graph to read the values at the cursor. The table icon opens it on narrow screens.
 - **Current view** starts with a short explanation followed by the captured time and measurements. In Observation, check the camera direction, shower and selected object. In Flight, compare the selected body at the cursor with the visibility of the whole meteor. Train separates source light from received light and reports mean drift. Recovery describes the selected observer at the target star.
 - **Chart readings** follows the cursor as you step. The focused slider gives the precise time, names, values and units without repeating the interpretation. In **Keyboard shortcuts**, turn off **Single-key shortcuts** for this session if they interfere with assistive software.
 - During inspection, hiding controls keeps the current framing. Rotating the screen updates the visible area while preserving your camera direction and zoom. If a focused command moves into **More**, open **More** to resume at that command.
-- For a larger interface, use the browser’s page zoom. On short screens, close the Sky or activity panel or the object card to reveal the direction and FOV controls. If the Flight model cards no longer fit, choose **Tools → Models**.
+- For a larger interface, use the browser’s page zoom. On short screens, close the Sky or activity panel or the object card to reveal the direction and FOV controls. Use **Models** for the comparison table at any width.
 - To read a plot without relying on color, match its line patterns with **Chart readings**. Diamonds on the All sky timeline mark simulated detections. With system colors active the plots follow your palette. The sky and material color samples retain their simulated colors.
 - Pinch on the sky or Flight graph to adjust its zoom. Pinch elsewhere for page magnification. Ctrl or Command plus the mouse wheel is reserved for the browser. With single-key shortcuts enabled, use `+` or `-` on a focused Flight timeline to zoom the graph.
 

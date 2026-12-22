@@ -1,3 +1,4 @@
+import { showModels } from './tools'
 import { test, expect, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -15,7 +16,7 @@ test('a fixed field draw stays paired with its own probability at every width', 
   page: p,
 }) => {
   await perseid(p)
-  await click(p, 'Jump to thermal emission peak')
+  await click(p, 'Models', 'Jump to thermal emission peak', 'Watch')
   const chance = p.getByTestId('field-chance')
   const outcome = p.getByTestId('reference')
   await expect(chance).toHaveText('100.00%')
@@ -29,12 +30,12 @@ test('a fixed field draw stays paired with its own probability at every width', 
     'aria-valuetext',
     /^North, 0 degrees azimuth, .* degrees altitude/,
   )
-  await click(p, 'Overview', 'Observation')
+  await click(p, 'Tools', 'Overview', 'Observation')
   await expect(p.getByTestId('detect')).toHaveText('100.00%')
   await expect(chance).toHaveText('1.81%')
   await expect(outcome).toHaveText('Missed')
   await expect(p.getByRole('group', { name: 'Whole flight visibility' })).toContainText('North')
-  await click(p, 'Overview')
+  await click(p, 'Watch')
   for (const [width, height] of [
     [390, 844],
     [320, 568],
@@ -47,15 +48,15 @@ test('a fixed field draw stays paired with its own probability at every width', 
     await expect(outcome).toHaveText('Missed')
     const field = p.getByRole('group', { name: 'Whole flight visibility' })
     await expect(field).toContainText('Reference field')
+    // The attached graph shares the flyout with a scrollable Watch pane.
+    await field.scrollIntoViewIfNeeded()
     await expect(field).toBeInViewport({ ratio: 1 })
     await expect
       .poll(() =>
         field.evaluate((el) => {
-          const camera = document.querySelector('.upper .sky-actions')?.getBoundingClientRect()
-          const bottom = camera?.height
-            ? camera.top
-            : document.querySelector('.ui-deck')!.getBoundingClientRect().top
-          return el.getBoundingClientRect().bottom <= bottom
+          const facts = el.closest('.facts')!.getBoundingClientRect()
+          const r = el.getBoundingClientRect()
+          return r.top >= facts.top && r.bottom <= facts.bottom
         }),
       )
       .toBe(true)
@@ -66,10 +67,11 @@ test('emission, received and contrast jumps use distinct instants for one Classi
   page: p,
 }) => {
   await perseid(p)
+  await showModels(p)
   await p.getByLabel('Graph quantity').selectOption('received')
   await click(p, 'Jump to classical emission peak')
   await expect(cursor(p)).toHaveAttribute('aria-valuetext', '08:18:22.357 UTC')
-  await click(p, 'Overview', 'Observation', 'Received peak')
+  await click(p, 'Tools', 'Overview', 'Observation', 'Received peak')
   await expect(cursor(p)).toHaveAttribute('aria-valuetext', '08:18:22.364 UTC')
   await click(p, 'Best contrast')
   await expect(cursor(p)).toHaveAttribute('aria-valuetext', '08:18:22.363 UTC')
@@ -80,7 +82,7 @@ test('specialized graphs identify their emitted-power comparison and preserve th
   page: p,
 }) => {
   await perseid(p)
-  await click(p, 'Jump to thermal emission peak')
+  await click(p, 'Models', 'Jump to thermal emission peak')
   const quantity = p.getByLabel('Graph quantity')
   const card = button(p, 'Thermal')
   await expect(button(p, 'Empirical')).toHaveAccessibleDescription(/Calibrated.*Sky model/)
@@ -89,7 +91,9 @@ test('specialized graphs identify their emitted-power comparison and preserve th
   const mass = await card.innerText()
   for (const key of ['normalLux', 'surfaceReflected', 'solid']) {
     await quantity.selectOption(key)
-    await expect(p.locator('.models')).toContainText('Emitted power at cursor')
+    await expect(p.getByRole('table', { name: 'Flight model' })).toContainText(
+      'Emitted power at cursor',
+    )
     await expect(card).toHaveAccessibleDescription(/Emitted power at cursor.*6,415 W/)
     await expect(card).toContainText('6,415 W')
     await expect(cursor(p)).toHaveAttribute('aria-valuetext', '08:18:22.207 UTC')

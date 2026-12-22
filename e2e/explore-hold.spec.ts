@@ -1,3 +1,4 @@
+import { expectFlightModel } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -32,7 +33,7 @@ test('reading Explore for 15 seconds preserves the opening crossing on Escape', 
     'aria-valuetext',
     '08:01:27.462 UTC',
   )
-  await expect(button(p, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(p, 'empirical')
 })
 
 test('close and backdrop preserve pause, then a hidden tab retains its own hold', async ({

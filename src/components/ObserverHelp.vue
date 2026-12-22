@@ -217,21 +217,29 @@ defineExpose({ show })
           <details v-else-if="inspection.inspecting">
             <summary>Explore this flight</summary>
             <p>
-              On a phone, open <strong>Tools</strong>. Fold an editor for more sky and select its
-              tool again to return to the same section.
+              Start with <strong>Watch</strong> for readings and nearby entries. Choose
+              <strong>Models</strong> to compare predictions or <strong>Experiment</strong> to try a
+              change privately. <strong>Tools</strong> opens detailed readings, emission,
+              appearance, illumination and the studies after flight.
+            </p>
+            <p>
+              <strong>Fold</strong> keeps your draft and leaves the graph usable.
+              <strong>Graph</strong> shows or hides the chart. Expanding the timeline lifts it out
+              of the editor until you restore its size. Choose <strong>Keep detached</strong> or
+              <strong>Detach</strong> to keep it separate. <strong>Attach</strong> brings it back.
             </p>
             <p>
               Use <strong>Chart readings</strong> to read values at the cursor. Choose a model to
               keep the instant or <strong>Emission peak</strong> to jump to maximum emitted light.
             </p>
             <p>
-              In <strong>Overview → Observation</strong>, Received peak finds the brightest light at
-              the site. Best contrast accounts for the sky behind the meteor. The fixed field chance
-              determines the simulated result.
+              In <strong>Tools → Overview → Observation</strong>, Received peak finds the brightest
+              light at the site. Best contrast accounts for the sky behind the meteor. The fixed
+              field chance determines the simulated result.
             </p>
             <p>
-              Choose <strong>Overview → Show radiant relationship</strong> to trace the flight
-              backward. Its direction can differ from the shower mean.
+              Choose <strong>Tools → Overview → Show radiant relationship</strong> to trace the
+              flight backward. Its direction can differ from the shower mean.
               <strong>Return to flight</strong> restores the camera and cursor.
             </p>
             <p v-if="inspection.panel === 'experiment'">

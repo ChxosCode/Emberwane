@@ -2,7 +2,7 @@ import { expect, test, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
 import { checkGuideRecovery } from '../tools/release/guideRecovery'
 import { checkCredits, checkGuideDownload } from '../tools/release/downloads'
-import { waitForSurvey } from '../e2e/tools'
+import { showModels, waitForSurvey } from '../e2e/tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const clock = (page: Page) => page.getByLabel('Flight time', { exact: true })
@@ -40,16 +40,24 @@ test('the mounted Geminids load both workers, credits, guides and all science wo
   })
   await click(page, 'Inspect featured Geminid')
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
+  await showModels(page)
   await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled({ timeout: 20000 })
-  await click(page, 'Jump to thermal emission peak')
+  await click(page, 'Jump to thermal emission peak', 'Watch')
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
   await click(page, 'Help')
   await checkGuideDownload(page, 'flight')
-  await click(page, 'Close help', 'After flight', 'Study recovery')
+  await click(page, 'Close help', 'Tools', 'After flight', 'Study recovery')
   await expect(button(page, 'Play recovery')).toBeVisible({ timeout: 20000 })
   await click(page, 'Help')
   await checkGuideDownload(page, 'recovery')
-  await click(page, 'Close help', 'Back to flight', 'After flight', 'Simulate persistent train')
+  await click(
+    page,
+    'Close help',
+    'Back to flight',
+    'Tools',
+    'After flight',
+    'Simulate persistent train',
+  )
   await expect(button(page, 'Play train')).toBeVisible({ timeout: 20000 })
   await click(page, 'Help')
   await checkGuideDownload(page, 'train')
@@ -103,8 +111,10 @@ test.describe('mobile Pages navigation', () => {
     ])
       await button(page, name).tap()
     await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
+    await showModels(page)
     await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled({ timeout: 20000 })
     await button(page, 'Jump to thermal emission peak').tap()
+    await button(page, 'Watch').tap()
     await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:18:22.207 UTC')
     await click(page, 'More', 'Help', 'How the model works')
     await checkCredits(page)

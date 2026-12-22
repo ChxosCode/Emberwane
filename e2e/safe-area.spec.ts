@@ -1,3 +1,4 @@
+import { showFlightGraph } from './tools'
 import { expect, test } from '../tools/release/browser'
 import {
   emulateScreen,
@@ -85,6 +86,7 @@ for (const study of [
     await rail.controls(study.collapse, ...steps)
     await rail.reading(page.locator('.edit-stamp'))
     await tap(page, study.collapse, 'Back to flight')
+    await showFlightGraph(page)
     await expect(page.getByLabel('Flight time', { exact: true })).toBeVisible()
   })
 }

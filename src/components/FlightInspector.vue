@@ -6,27 +6,28 @@ import { toggleLandscapeView } from '../observer/landscape'
 import { exampleEntry } from '../observer/examples'
 import { sameSettings } from '../observer/workProtection'
 import { landscapes } from '../landscapes/registry'
-import EditorHandle from './EditorHandle.vue'
-import { useInspectorLayout } from '../observer/useInspectorLayout'
-import { useGrip } from '../observer/useGrip'
-import { useFlightReadout } from '../observer/useFlightReadout'
-import { zoomFlight, type FlightRange } from '../observer/flightZoom'
+import FlightTools from './FlightTools.vue'
+import { useFlightLayout } from '../observer/useFlightLayout'
+import { toggleDock, toggleGraphSize, type FlightLayout } from '../observer/flightLayout'
+import { zoomFlight } from '../observer/flightZoom'
 import { editorPeakSide } from '../observer/flightReadout'
-import { useShortcutTitle } from '../observer/shortcuts'
+import { useShortcutTitle, useShortcuts } from '../observer/shortcuts'
 import { stepDuration } from '../observer/timelineSteps'
 import PanelClose from './PanelClose.vue'
 import { decimal, enhancementDetail, magnitude as mag } from '../observer/measurements'
 import { flightVisibility } from '../observer/flightVisibility'
 import { flightModelState, flightSnapshot } from '../observer/flightSnapshot'
 import { flightToolFor } from '../observer/flightTools'
-import { usePanelFocus } from '../observer/usePanelFocus'
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { usePanelFocus, useCompactPanel } from '../observer/usePanelFocus'
+import { computed, nextTick, onBeforeUnmount, ref, toRef, useTemplateRef, watch } from 'vue'
 import {
   ChevronDown,
-  ChevronUp,
+  Maximize2,
+  Minimize2,
+  ChartSpline,
+  Crosshair,
   ChevronLeft,
   ChevronRight,
-  Layers,
   RotateCcw,
   StepBack,
   StepForward,
@@ -53,7 +54,7 @@ import { LIGHT_HISTORY_MS } from '../simulation/flights/exposure'
 import { environmentAtPeak, type Sighting } from '../simulation/visibility/sightings'
 import type { Conditions, Environment } from '../simulation/visibility/environment'
 import { terrainBlocks, type Terrain } from '../observer/terrain'
-import { formatMetric, modelColors, modelLabels, type Metric } from '../observer/plot'
+import { formatMetric, modelColors, modelLabels } from '../observer/plot'
 import { cardQuantity, modelInfo } from '../observer/flightModelInfo'
 import type { ElementMetric } from '../observer/elementPlot'
 import type { FlightInspection, InspectorPanel } from '../observer/useFlightInspection'
@@ -74,13 +75,16 @@ import ExperimentPanel from './ExperimentPanel.vue'
 import RestoreExperiment from './RestoreExperiment.vue'
 
 const shortcut = useShortcutTitle()
+const shortcuts = useShortcuts()
 const scenery = useLandscape()
 const landscapeChoices = {
   'open-prairie': 'Prairie',
   'mountain-valley': 'Valley',
 }
+const narrowRail = useCompactPanel('(max-width:630px) and (orientation: landscape)')
 const root = useTemplateRef('root')
 const props = defineProps<{
+  display: FlightLayout
   holdGraphZoom: (active: boolean) => void
   graphHidden: boolean
   restoreLabel: string
@@ -109,8 +113,18 @@ const playing = defineModel<boolean>('playing', { required: true })
 const rate = defineModel<number>('rate', { required: true })
 const conditions = defineModel<Conditions>('conditions', { required: true })
 const ui = props.inspection
-const facts = useTemplateRef('facts')
-const metric = ref<Metric>('power')
+const display = props.display
+const metric = toRef(display, 'metric')
+const folded = toRef(display, 'folded')
+const graphToggle = useTemplateRef('graphToggle')
+function toggleGraph() {
+  display.shown = !display.shown
+  if (
+    !display.shown &&
+    root.value?.querySelector('.flight-chart')?.contains(document.activeElement)
+  )
+    graphToggle.value?.focus({ preventScroll: true })
+}
 function graphElements(name: ElementMetric | null) {
   if (name) ui.chooseElements(name)
   else ui.elementMetric = null
@@ -121,20 +135,14 @@ const step = computed({
     ui.flightStep = value
   },
 })
-const collapsed = ref(false)
 const drawer = useTemplateRef('drawer')
 const feedbackTarget = useTemplateRef('modelFeedback')
-const { compact, short, rail, editing, layout, folded, size, resize, deckHeight } =
-  useInspectorLayout(
-    ui,
-    'flight',
-    root,
-    drawer,
-    () => ui.panel,
-    () => {
-      ui.panel = null
-    },
-  )
+const { compact, rail, editing, layout, size, resize, toggleFold, deckHeight } = useFlightLayout(
+  ui,
+  display,
+  root,
+  drawer,
+)
 // The active result and its recovery actions can change the usable scroll
 // area even when the outer editor and timeline have not moved.
 watch(
@@ -146,12 +154,12 @@ watch(
   },
   { flush: 'post' },
 )
-usePanelFocus(drawer, () => ui.panel, 'Overview', 'Tools')
+usePanelFocus(drawer, () => ui.panel, 'Tools')
 const breakupPanel = useTemplateRef('breakupPanel')
 const experimentPanel = useTemplateRef('experimentPanel')
 async function showHistory() {
   ui.panel = 'breakup'
-  if (folded.value) resize('reopen')
+  resize('reopen')
   await nextTick()
   breakupPanel.value?.showHistory()
   drawer.value?.scrollTo(0, 0)
@@ -230,12 +238,6 @@ const active = computed(() => ui.subject)
 const scopeLabel = computed(() => flightSubject(ui))
 const sourceLabel = computed(() => flightSource(ui))
 const sample = computed(() => active.value?.sample(ui.utcMs))
-useFlightReadout(
-  ui,
-  facts,
-  playing,
-  () => !!(props.restorationFeedback || sample.value?.extrapolated || ui.thermalPreview),
-)
 const date = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
   day: 'numeric',
@@ -396,6 +398,10 @@ const marks = computed(() => {
   }
   return guides
 })
+function openExperiment() {
+  ui.panel = 'experiment'
+  resize('reopen')
+}
 function open(panel: InspectorPanel) {
   ui.panel = ui.panel === panel ? null : panel
 }
@@ -406,7 +412,7 @@ function switchAppearance(slot: 'A' | 'B') {
   seek(ui.utcMs)
   ui.appearanceSlot = slot
 }
-const windowRange = shallowRef<FlightRange>(null)
+const windowRange = toRef(display, 'graphRange')
 function readFlightEditor() {
   return { metric: metric.value, folded: folded.value, graphRange: windowRange.value }
 }
@@ -421,10 +427,17 @@ function restoreFlightEditor(saved: ReturnType<typeof readFlightEditor>) {
     range[1] >= ui.utcMs
       ? range
       : null
-  if (compact.value && ui.panel && saved.folded !== folded.value)
-    resize(saved.folded ? 'collapsed' : 'reopen')
+  resize(saved.folded ? 'collapsed' : 'reopen')
+  if (windowRange.value || ui.panel) display.shown = true
 }
-defineExpose({ workspaceKind: 'flight', readSnapshot, readFlightEditor, restoreFlightEditor })
+defineExpose({
+  workspaceKind: 'flight',
+  readSnapshot,
+  readFlightEditor,
+  restoreFlightEditor,
+  toggleFold,
+  toggleGraph,
+})
 const from = computed(() => windowRange.value?.[0] ?? ui.start)
 const to = computed(() => windowRange.value?.[1] ?? ui.stop)
 const zooming = ref(false)
@@ -433,12 +446,18 @@ const compactZoom = useTemplateRef('compactZoom')
 const advancing = computed(() => playing.value && !zooming.value)
 
 function openZoom() {
+  display.shown = true
   props.holdGraphZoom(true)
   zooming.value = true
 }
 
 function focusZoom() {
-  if (editing.value || props.graphHidden || zooming.value || document.querySelector('dialog[open]'))
+  if (
+    !display.shown ||
+    props.graphHidden ||
+    zooming.value ||
+    document.querySelector('dialog[open]')
+  )
     return
   const launcher = compact.value ? compactZoom.value : desktopZoom.value
   launcher?.focus({ preventScroll: true })
@@ -466,25 +485,29 @@ function togglePlayback() {
 
 // The hold alone preserves the original playback intent. A real range
 // change pauses inspection, even if Full is chosen before leaving Zoom.
-function zoom(factor: number | 'full', anchorMs: number) {
+function zoom(factor: number | 'full', anchorMs: number, explicit = false) {
   const next = factor === 'full' ? null : zoomFlight(ui, windowRange.value, factor, anchorMs)
-  if (zooming.value && next !== windowRange.value) playing.value = false
+  if (next !== windowRange.value) {
+    // Direct controls have no preceding zoom hold. Freeze the sampled
+    // instant before the playback clock can extrapolate another frame.
+    if (explicit && playing.value && !zooming.value) seek(ui.utcMs)
+    else if (zooming.value) playing.value = false
+  }
   windowRange.value = next
 }
 
 // A hidden row must never hold the sky. Let a new editor or dialog keep
 // focus rather than sending it back to the departing zoom launcher.
-watch([editing, () => props.graphHidden, () => props.entry.id, () => ui.panel], () => closeZoom())
+watch([() => display.shown, () => props.graphHidden], ([shown, hidden]) => {
+  if (!shown || hidden) closeZoom()
+})
 watch(playing, (play) => {
   if (play) closeZoom()
 })
 watch(zooming, (open, _, cleanup) => {
   if (!open) return
   const outside = (event: FocusEvent) => {
-    if (
-      event.target instanceof Element &&
-      !root.value?.querySelector('.deck')?.contains(event.target)
-    )
+    if (event.target instanceof Element && !event.target.closest('.flight-chart, .deck'))
       closeZoom()
   }
   document.addEventListener('focusin', outside)
@@ -501,38 +524,20 @@ watch(
     )
       windowRange.value = null
   },
+  { immediate: true },
 )
 const previousIndex = computed(() => ui.entryMinute.findIndex((e) => e.id === props.entry.id))
 function neighbor(offset: number) {
   const e = ui.entryMinute[previousIndex.value + offset]
   if (e) emit('select', e)
 }
-const showCamera = computed(
-  () =>
-    !showingAppearance.value &&
-    !showingExperiment.value &&
-    ui.panel !== 'emission' &&
-    ui.panel !== 'after',
-)
-
 watch(
   () => [ui.panel, ui.emissionTab, ui.appearanceTab, ui.illuminationTab],
   () => drawer.value?.scrollTo(0, 0),
 )
 watch(
   () => props.entry.id,
-  () => {
-    windowRange.value = null
-    collapsed.value = false
-  },
-)
-const { cue, events: gripEvents } = useGrip(
-  () => false,
-  (delta) => {
-    const fold = delta === 'tap' ? !collapsed.value : delta > 0
-    return fold === collapsed.value ? null : fold
-  },
-  (fold) => (collapsed.value = fold),
+  () => closeZoom(),
 )
 function loopTrial() {
   if (ui.trialStatus !== 'ready') return
@@ -563,184 +568,83 @@ const rise = computed(() =>
   <div
     ref="root"
     class="workspace ui-controls"
-    :class="[layout, { fold: collapsed }]"
+    :class="layout"
+    :data-preview="JSON.stringify(ui.preview)"
+    :data-graph-size="display.graphSize"
     :style="{ '--deck': deckHeight + 'px', '--tone': modelColors[ui.current] }"
   >
-    <div class="upper" :inert="editing">
-      <div
-        v-if="!ui.panel || (folded && !rail)"
-        ref="facts"
-        class="facts"
-        :class="{ 'landscape-example': comparingLandscapes || fireballGuide }"
+    <Teleport defer to="#flight-title">
+      <div class="flight-identity" :data-model="ui.current">
+        <strong>{{ ui.shower.singular }} flight</strong>
+        <small v-if="ui.current === 'experiment' && ui.trial && ui.trialStatus === 'ready'">
+          {{ ui.trial.massMg }} mg ·
+          {{ ui.appliedMatch ? 'Applied' : compact ? 'Trial' : 'Private trial' }}
+        </small>
+        <small v-else>{{ modelLabels[ui.current] }} · {{ location }}</small>
+      </div>
+    </Teleport>
+    <Teleport defer to="#flight-commands">
+      <button
+        ref="graphToggle"
+        data-resize-editor
+        class="graph-toggle"
+        :aria-keyshortcuts="shortcuts ? 'G' : undefined"
+        aria-label="Graph"
+        :aria-pressed="display.shown"
+        :title="shortcut('Show or hide the scientific graph', 'G')"
+        @click="toggleGraph"
       >
-        <div class="shower">
-          <span role="status" v-if="restorationFeedback">{{ restorationFeedback }}</span>
-          <span v-else class="stream-name" :title="ui.applied?.definition.name">{{
-            ui.applied ? authoredLabel(ui.authored, ui.applied.entry.id) : ui.shower.name
-          }}</span>
-          <i /> <span data-testid="phase">{{ phase }}</span>
-        </div>
-        <h2 :aria-description="sourceLabel">
-          {{ modelLabels[ui.current] }}
-          <small v-if="ui.applied && ui.current === 'experiment'">{{
-            ui.appliedMatch ? 'Applied meteor' : 'Private preview'
-          }}</small>
-          <small v-else-if="ui.current === 'experiment' && ui.active">Modified trial</small>
-          <small v-else-if="ui.current !== ui.skyModel">Sky · {{ modelLabels[ui.skyModel] }}</small>
-          <small v-else-if="ui.thermalPreview && ui.current === 'thermal'">Previous result</small>
-        </h2>
-        <button v-if="ui.active?.system" class="scope" @click="open('breakup')">
-          {{ scopeLabel }}<ChevronDown :size="14" />
-        </button>
-        <div
-          v-else-if="comparingLandscapes"
-          class="landscape-switch ui-segments"
-          role="group"
-          aria-label="Compare landscapes"
+        <ChartSpline /> <span>Graph</span>
+      </button>
+    </Teleport>
+    <Teleport :to="compact ? '#more-camera' : '#flight-commands'" defer>
+      <div class="sky-actions" v-show="!showingAppearance || folded || compact">
+        <button
+          aria-label="Frame flight"
+          :title="shortcut('Frame flight', 'R')"
+          @click="emit('frame')"
         >
-          <button
-            v-for="(shortName, name) in landscapeChoices"
-            :key="name"
-            :aria-label="landscapes[name].name"
-            :title="landscapes[name].name"
-            :aria-pressed="scenery.id === name"
-            @click="scenery.switchTo(name)"
-          >
-            <span class="full-name">{{ landscapes[name].name }}</span>
-            <span class="short-name">{{ shortName }}</span>
-          </button>
-        </div>
-        <div
-          v-else-if="fireballGuide"
-          class="landscape-switch ui-segments"
-          role="group"
-          aria-label="Compare fireball lighting"
-        >
-          <button :disabled="ui.activeBlocked" @click="lookAway">
-            {{ ui.landscapeBookmark ? 'Restore view' : 'Look away' }}
-          </button>
-          <button
-            v-if="pairedFlash"
-            aria-label="Environmental flash"
-            :aria-pressed="ui.appearanceSlot === 'A'"
-            :title="shortcut('Compare with and without sky and landscape lighting', 'B')"
-            @click="switchAppearance(ui.appearanceSlot === 'A' ? 'B' : 'A')"
-          >
-            Flash {{ ui.appearanceSlot === 'A' ? 'on' : 'off' }}
-          </button>
-          <button v-else @click="open('illumination')">Lighting</button>
-        </div>
-        <div v-else class="place">{{ location }} · {{ date.format(ui.utcMs) }}</div>
-        <dl class="ui-readings" :aria-label="'At cursor · ' + scopeLabel">
-          <dt class="height">{{ active?.system ? 'Lead height' : 'Height' }}</dt>
-          <dd>{{ sample ? sample.heightKm.toFixed(compact ? 1 : 2) + ' km' : '—' }}</dd>
-          <dt class="speed" aria-label="Air-relative speed">Speed</dt>
-          <dd>{{ sample ? decimal(sample.speedKmS, compact ? 1 : 3, true) + ' km/s' : '—' }}</dd>
-          <dt class="power">Emitted power</dt>
-          <dd>
-            {{
-              sample ? formatMetric('power', sample, observer, optics, terrain, 'standalone') : '—'
-            }}
-          </dd>
-          <dt v-show="ui.compare" class="extra">Geometric mag</dt>
-          <dd v-show="ui.compare" class="extra" data-testid="apparent-mag">
-            {{ mag(ui.reading?.apparentMag) }}
-          </dd>
-          <dt class="received">Received mag</dt>
-          <dd data-testid="received-mag">{{ received }}</dd>
-        </dl>
-        <div v-if="visibility" class="visibility" aria-label="Whole flight visibility" role="group">
-          <div v-if="!compact" class="chance">
-            <span>{{ visibility.summary }}</span>
-            <strong class="ui-number" data-testid="detect">{{ visibility.chance }}</strong>
-          </div>
-          <div class="outcome">
-            <span>Reference field<span class="whole"> · whole flight</span></span>
-            <span class="field-result"
-              ><strong class="ui-number" data-testid="field-chance">{{
-                compact ? visibility.compactField : visibility.fieldChance
-              }}</strong>
-              <strong data-testid="reference">{{ visibility.reference }}</strong></span
-            >
-          </div>
-        </div>
-        <button v-if="sample?.extrapolated" class="caution" @click="open('info')">
-          CAMO extrapolated
+          <Scan /><span v-if="compact">Frame flight</span>
         </button>
         <button
-          v-if="active?.termination === 'step-limit' || active?.termination === 'time-limit'"
-          class="caution"
-          @click="open('summary')"
+          aria-label="Center meteor"
+          title="Center meteor"
+          :disabled="!ui.reading"
+          @click="emit('center')"
         >
-          Incomplete flight
+          <LocateFixed /><span v-if="compact">Center meteor</span>
         </button>
+        <button
+          aria-label="Follow"
+          title="Follow meteor"
+          :aria-pressed="ui.follow"
+          @click="ui.follow = !ui.follow"
+        >
+          <Focus /><span v-if="compact">Follow</span>
+        </button>
+        <button
+          aria-label="Flight paths"
+          :title="shortcut('Flight paths', 'T')"
+          :aria-pressed="ui.paths"
+          @click="ui.paths = !ui.paths"
+        >
+          <Route /><span v-if="compact">Flight paths</span>
+        </button>
+        <button
+          aria-label="Enhanced"
+          :title="enhancementDetail"
+          :aria-description="enhancementDetail"
+          :aria-pressed="ui.enhanced"
+          @click="ui.enhanced = !ui.enhanced"
+        >
+          <Sun /><span>Enhanced</span><small v-if="ui.enhanced">40×</small>
+        </button>
+        <span class="camera" :class="{ 'ui-sr-only': !compact }"
+          >{{ wrap(Math.round(view.azimuth)) }}° AZ · {{ view.altitude.toFixed(0) }}° ALT ·
+          {{ view.fov.toFixed(0) }}° FOV</span
+        >
       </div>
-      <Teleport to="#more-camera" defer :disabled="!short || !compact">
-        <div class="sky-actions" v-show="showCamera || folded || short">
-          <button
-            aria-label="Frame flight"
-            :title="shortcut('Frame flight', 'R')"
-            @click="emit('frame')"
-          >
-            <Scan /><span v-if="short">Frame flight</span>
-          </button>
-          <button
-            aria-label="Center meteor"
-            title="Center meteor"
-            :disabled="!ui.reading"
-            @click="emit('center')"
-          >
-            <LocateFixed /><span v-if="short">Center meteor</span>
-          </button>
-          <button
-            aria-label="Follow"
-            title="Follow meteor"
-            :aria-pressed="ui.follow"
-            @click="ui.follow = !ui.follow"
-          >
-            <Focus /><span>Follow</span>
-          </button>
-          <button
-            aria-label="Flight paths"
-            :title="shortcut('Flight paths', 'T')"
-            :aria-pressed="ui.paths"
-            @click="ui.paths = !ui.paths"
-          >
-            <Route /><span v-if="short">Flight paths</span>
-          </button>
-          <button
-            aria-label="Enhanced"
-            :title="enhancementDetail"
-            :aria-description="enhancementDetail"
-            :aria-pressed="ui.enhanced"
-            @click="ui.enhanced = !ui.enhanced"
-          >
-            <Sun /><span>Enhanced</span><small v-if="ui.enhanced">40×</small>
-          </button>
-          <span class="camera"
-            >{{ wrap(Math.round(view.azimuth)) }}° AZ · {{ view.altitude.toFixed(0) }}° ALT ·
-            {{ view.fov.toFixed(0) }}° FOV</span
-          >
-        </div>
-      </Teleport>
-      <div class="neighbors">
-        <slot name="navigation">
-          <button aria-label="Previous entry" :disabled="previousIndex <= 0" @click="neighbor(-1)">
-            <ChevronLeft />
-          </button>
-          <span v-if="previousIndex >= 0"
-            >Entry {{ previousIndex + 1 }} / {{ ui.entryMinute.length }}</span
-          ><span v-else>{{ ui.applied ? 'Authored' : 'In view' }}</span>
-          <button
-            aria-label="Next entry"
-            :disabled="previousIndex < 0 || previousIndex + 1 >= ui.entryMinute.length"
-            @click="neighbor(1)"
-          >
-            <ChevronRight />
-          </button>
-        </slot>
-      </div>
-    </div>
+    </Teleport>
     <div
       v-if="
         ui.thermal && ui.flashPoint && ui.panel === 'illumination' && ui.illuminationTab === 'sky'
@@ -772,7 +676,7 @@ const rise = computed(() =>
         :key="p.model"
         class="peak-guide"
         :disabled="p.model === 'thermal' && ui.thermalUnapplied"
-        :inert="editing"
+        :inert="editing && compact && !rail"
         :class="{ left: p.left, named: p.named, 'marker-only': p.markerOnly }"
         :style="{
           left: p.x + '%',
@@ -793,102 +697,489 @@ const rise = computed(() =>
         <span v-if="p.named">Peak </span>{{ p.elapsed }} s
       </button>
     </template>
-    <div class="deck ui-deck">
-      <div class="sheet">
-        <button
-          :aria-label="ui.shower.name"
-          :aria-expanded="!collapsed"
-          class="grip"
-          :data-grip-direction="cue"
-          v-on="gripEvents"
+
+    <div class="flight-stack">
+      <div class="flyout">
+        <FlightTools
+          :inspection="ui"
+          :size="size"
+          :compact="compact"
+          :rail="rail"
+          :title="title"
+          @resize="resize"
+        />
+        <FlightCalculationStatus
+          :inspection="ui"
+          @open-experiment="openExperiment"
+          :editing="editing"
+          :trial-editor="trialEditor"
+          :model-feedback="folded ? null : feedbackTarget"
+          :draft="!!(experimentPanel?.hasDraft || breakupPanel?.hasDraft)"
+        />
+        <div
+          v-if="!ui.panel && !folded"
+          class="facts"
+          :class="{ 'landscape-example': comparingLandscapes || fireballGuide }"
         >
-          <component :is="collapsed ? ChevronUp : ChevronDown" />{{
-            collapsed ? modelLabels[ui.current] : ui.shower.name
-          }}
-        </button>
-        <button
-          :aria-pressed="ui.compare"
-          :disabled="!ui.canCompare"
-          @click="ui.compare = !ui.compare"
+          <div class="shower">
+            <span role="status" v-if="restorationFeedback">{{ restorationFeedback }}</span>
+            <span v-else class="stream-name" :title="ui.applied?.definition.name">{{
+              ui.applied ? authoredLabel(ui.authored, ui.applied.entry.id) : ui.shower.name
+            }}</span>
+            <i /> <span data-testid="phase">{{ phase }}</span>
+          </div>
+          <h2 :aria-description="sourceLabel">
+            {{ modelLabels[ui.current] }}
+            <small v-if="ui.applied && ui.current === 'experiment'">{{
+              ui.appliedMatch ? 'Applied meteor' : 'Private preview'
+            }}</small>
+            <small v-else-if="ui.current === 'experiment' && ui.active">Modified trial</small>
+            <small v-else-if="ui.current !== ui.skyModel"
+              >Sky · {{ modelLabels[ui.skyModel] }}</small
+            >
+            <small v-else-if="ui.thermalPreview && ui.current === 'thermal'">Previous result</small>
+          </h2>
+          <button v-if="ui.active?.system" class="scope" @click="open('breakup')">
+            {{ scopeLabel }}<ChevronDown :size="14" />
+          </button>
+          <div
+            v-else-if="comparingLandscapes"
+            class="landscape-switch ui-segments"
+            role="group"
+            aria-label="Compare landscapes"
+          >
+            <button
+              v-for="(shortName, name) in landscapeChoices"
+              :key="name"
+              :aria-label="landscapes[name].name"
+              :title="landscapes[name].name"
+              :aria-pressed="scenery.id === name"
+              @click="scenery.switchTo(name)"
+            >
+              <span class="full-name">{{ landscapes[name].name }}</span>
+              <span class="short-name">{{ shortName }}</span>
+            </button>
+          </div>
+          <div
+            v-else-if="fireballGuide"
+            class="landscape-switch ui-segments"
+            role="group"
+            aria-label="Compare fireball lighting"
+          >
+            <button :disabled="ui.activeBlocked" @click="lookAway">
+              {{ ui.landscapeBookmark ? 'Restore view' : 'Look away' }}
+            </button>
+            <button
+              v-if="pairedFlash"
+              aria-label="Environmental flash"
+              :aria-pressed="ui.appearanceSlot === 'A'"
+              :title="shortcut('Compare with and without sky and landscape lighting', 'B')"
+              @click="switchAppearance(ui.appearanceSlot === 'A' ? 'B' : 'A')"
+            >
+              Flash {{ ui.appearanceSlot === 'A' ? 'on' : 'off' }}
+            </button>
+            <button v-else @click="open('illumination')">Lighting</button>
+          </div>
+          <div v-else class="place">{{ location }} · {{ date.format(ui.utcMs) }}</div>
+          <dl class="ui-readings" :aria-label="'At cursor · ' + scopeLabel">
+            <dt class="height">{{ active?.system ? 'Lead height' : 'Height' }}</dt>
+            <dd>{{ sample ? sample.heightKm.toFixed(compact ? 1 : 2) + ' km' : '—' }}</dd>
+            <dt class="speed" aria-label="Air-relative speed">Speed</dt>
+            <dd>{{ sample ? decimal(sample.speedKmS, compact ? 1 : 3, true) + ' km/s' : '—' }}</dd>
+            <dt class="power">Emitted power</dt>
+            <dd>
+              {{
+                sample
+                  ? formatMetric('power', sample, observer, optics, terrain, 'standalone')
+                  : '—'
+              }}
+            </dd>
+            <dt v-show="ui.compare" class="extra">Geometric mag</dt>
+            <dd v-show="ui.compare" class="extra" data-testid="apparent-mag">
+              {{ mag(ui.reading?.apparentMag) }}
+            </dd>
+            <dt class="received">Received mag</dt>
+            <dd data-testid="received-mag">{{ received }}</dd>
+          </dl>
+          <div
+            v-if="visibility"
+            class="visibility"
+            aria-label="Whole flight visibility"
+            role="group"
+          >
+            <div v-if="!compact" class="chance">
+              <span>{{ visibility.summary }}</span>
+              <strong class="ui-number" data-testid="detect">{{ visibility.chance }}</strong>
+            </div>
+            <div class="outcome">
+              <span>Reference field<span class="whole"> · whole flight</span></span>
+              <span class="field-result"
+                ><strong class="ui-number" data-testid="field-chance">{{
+                  compact ? visibility.compactField : visibility.fieldChance
+                }}</strong>
+                <strong data-testid="reference">{{ visibility.reference }}</strong></span
+              >
+            </div>
+          </div>
+          <button v-if="sample?.extrapolated" class="caution" @click="open('info')">
+            CAMO extrapolated
+          </button>
+          <button
+            v-if="active?.termination === 'step-limit' || active?.termination === 'time-limit'"
+            class="caution"
+            @click="open('summary')"
+          >
+            Incomplete flight
+          </button>
+          <div class="neighbors">
+            <slot name="navigation">
+              <button
+                aria-label="Previous entry"
+                :disabled="previousIndex <= 0"
+                @click="neighbor(-1)"
+              >
+                <ChevronLeft />
+              </button>
+              <span v-if="previousIndex >= 0"
+                >Entry {{ previousIndex + 1 }} / {{ ui.entryMinute.length }}</span
+              ><span v-else>{{ ui.applied ? 'Authored' : 'In view' }}</span>
+              <button
+                aria-label="Next entry"
+                :disabled="previousIndex < 0 || previousIndex + 1 >= ui.entryMinute.length"
+                @click="neighbor(1)"
+              >
+                <ChevronRight />
+              </button>
+            </slot>
+          </div>
+        </div>
+        <div
+          v-if="ui.panel"
+          v-show="!folded"
+          ref="drawer"
+          role="region"
+          aria-labelledby="flight-drawer-title"
+          tabindex="-1"
+          class="drawer ui-drawer"
+          :data-panel="ui.panel"
+          :class="{
+            spectral: ui.panel === 'emission' || showingAppearance,
+            appearance: showingAppearance,
+          }"
         >
-          <Layers />Compare
-        </button>
-      </div>
-      <div class="model-space">
-        <aside class="models ui-panel" :aria-label="ui.shower.singular + ' entry inspector'">
-          <FlightModels
-            :inspection="ui"
-            :cards="cards"
-            :quantity="quantity"
-            @peak="emit('peak', $event)"
+          <div class="drawer-head ui-heading">
+            <span id="flight-drawer-title" :class="{ 'ui-sr-only': showingExperiment }">{{
+              title
+            }}</span>
+            <div
+              v-if="showingExperiment"
+              class="sections ui-segments"
+              role="group"
+              aria-label="Experiment sections"
+            >
+              <button
+                v-for="[id, label] in experimentSections"
+                :key="id"
+                :disabled="!!ui.experimentReason && id === 'breakup'"
+                :aria-description="
+                  id !== 'material' ? (ui.experimentReason ?? undefined) : undefined
+                "
+                :aria-pressed="ui.panel === id"
+                @click="ui.panel = id"
+              >
+                {{ label }}
+              </button>
+            </div>
+            <!-- The detailed trial status may be below the desktop scrollport.
+             Keep the single live announcement in FlightCalculationStatus. -->
+            <small
+              v-if="
+                trialEditor &&
+                ui.calculationModel === 'experiment' &&
+                ui.calculationPhase === 'working'
+              "
+              aria-hidden="true"
+              class="trial-progress ui-sr-only"
+              >Calculating…</small
+            >
+            <div
+              class="color-mode ui-segments"
+              v-if="ui.panel === 'emission'"
+              role="group"
+              aria-label="Selected meteor color"
+            >
+              <button :aria-pressed="!ui.spectral" @click="ui.spectral = false">Classic</button>
+              <button :aria-pressed="ui.spectral" @click="ui.spectral = true">Spectral</button>
+            </div>
+            <div
+              class="color-mode ui-segments"
+              v-if="showingAppearance"
+              role="group"
+              aria-label="Appearance comparison"
+            >
+              <button
+                v-for="slot in ['A', 'B'] as const"
+                :key="slot"
+                :aria-label="'Appearance ' + slot"
+                :aria-pressed="ui.appearanceSlot === slot"
+                :title="shortcut('Pause and switch settings', 'B')"
+                @click="switchAppearance(slot)"
+              >
+                {{ slot }}
+              </button>
+            </div>
+            <button
+              v-if="compact && !rail"
+              data-resize-editor
+              class="ui-icon"
+              :aria-label="size === 'expanded' ? 'Use half-height editor' : 'Expand editor'"
+              @click="resize(size === 'expanded' ? 'intermediate' : 'expanded')"
+            >
+              <Minimize2 v-if="size === 'expanded'" /><Maximize2 v-else />
+            </button>
+            <PanelClose label="Close panel" @click="ui.panel = null" />
+          </div>
+          <template v-if="ui.panel === 'conditions'">
+            <p class="model-guide">{{ sourceLabel }} · {{ scopeLabel }} · At cursor</p>
+            <dl class="observed-now ui-readings">
+              <dt>Geometric magnitude</dt>
+              <dd data-testid="apparent-mag">{{ mag(ui.reading?.apparentMag) }}</dd>
+              <dt>Received magnitude</dt>
+              <dd data-testid="received-mag">{{ received }}</dd>
+            </dl>
+            <FlightDetection
+              v-if="visibility"
+              :visibility="visibility"
+              :azimuth="conditions.azimuthDeg"
+            />
+          </template>
+          <ConditionsPanel
+            v-if="ui.panel === 'conditions'"
+            v-model="conditions"
+            :optics="optics"
+            @back="ui.panel = null"
+            @look="(a, b) => emit('look', a, b)"
           />
-        </aside>
+          <div v-else-if="ui.panel === 'after'" class="after-flight">
+            <p v-if="ui.thermalReason">{{ ui.thermalReason }} Both studies require Thermal.</p>
+            <template v-else-if="!ui.thermal">
+              <p>
+                Both studies need a Thermal flight. Switching this entry keeps the current time and
+                leaves the sky model unchanged.
+              </p>
+              <button
+                v-if="!ui.errors.thermal && !ui.thermalUnapplied"
+                :disabled="!ui.solutions.some((s) => s.model === 'thermal')"
+                @click="ui.activate('thermal')"
+              >
+                {{ ui.pending.includes('thermal') ? 'Calculating Thermal…' : 'Use Thermal' }}
+              </button>
+            </template>
+            <p v-else>{{ modelLabels[ui.current] }} · All branches</p>
+            <h3>Persistent train</h3>
+            <p>
+              Follow the glowing vapor for 15 minutes. Synthetic winds and relative light illustrate
+              how it moves and fades.
+            </p>
+            <button :disabled="!ui.canStudy" @click="emit('train')">
+              {{ ui.trainEnabled ? 'Resume train' : 'Simulate persistent train' }}
+            </button>
+            <h3>Observer recovery</h3>
+            <p>
+              Compare how a flash affects sensitivity and star visibility at a fixed gaze. These
+              experimental estimates leave reference sightings unchanged.
+            </p>
+            <button :disabled="!ui.canStudy" @click="emit('recovery')">Study recovery</button>
+          </div>
+          <MaterialDetails
+            v-else-if="ui.panel === 'material' && ui.material"
+            :material="ui.material"
+            :model="ui.current"
+            :entry="entry"
+            :trial="ui.trial"
+            :thermal-reason="ui.experimentReason"
+            @experiment="ui.panel = 'experiment'"
+          />
+          <fieldset
+            class="experiment-fields"
+            v-else-if="ui.panel === 'breakup' && !ui.experimentReason"
+            :disabled="ui.canRevertThermal && !ui.trial"
+          >
+            <BreakupPanel
+              ref="breakupPanel"
+              :inspection="ui"
+              @seek="seek"
+              @center="emit('center')"
+              @replay="loopTrial"
+            />
+          </fieldset>
+          <AppearancePanel
+            @recovery="emit('recovery')"
+            v-else-if="showingAppearance"
+            :inspection="ui"
+            :view="view"
+            :observer="observer"
+            :optics="optics"
+            :terrain="terrain"
+            :playing="playing"
+            :flash="flashGraph"
+            :peak-environment="peakEnvironment"
+            @flash="graphFlash"
+            @seek="seek"
+            @center="emit('center')"
+            @frame="emit('frame')"
+            @peak="emit('peak', ui.current)"
+            @pause="playing = false"
+            @loop="loopFlight"
+          />
+          <EmissionPanel
+            v-else-if="ui.panel === 'emission'"
+            :inspection="ui"
+            :observer="observer"
+            :extinction="conditions.extinction"
+            :terrain="terrain"
+            :playing="playing"
+            @peak="emit('peak', ui.current)"
+            @seek="seek"
+            @pause="playing = false"
+            @loop="loopFlight"
+          />
+          <template v-else-if="showingExperiment">
+            <RestoreExperiment v-if="restoreLabel" :label="restoreLabel" @click="emit('restore')" />
+            <fieldset class="experiment-fields" :disabled="ui.canRevertThermal && !ui.trial">
+              <ExperimentPanel
+                ref="experimentPanel"
+                :read-assessment="readAssessment"
+                :optics="optics"
+                :terrain="terrain"
+                :observer="observer"
+                :inspection="ui"
+                :entry="entry"
+                @replay="loopTrial"
+                @peak="emit('peak', $event)"
+              >
+                <MeteorActions :ui="ui" :draft="!!experimentPanel?.hasDraft" />
+              </ExperimentPanel>
+            </fieldset>
+          </template>
+          <FlightDetails
+            v-else
+            :class="{ 'model-body': ui.panel === 'info' }"
+            :inspection="ui"
+            :optics="optics"
+            :terrain="terrain"
+            :assessment="assessment"
+            :visibility="visibility"
+            @seek="seek"
+          >
+            <template v-if="ui.panel === 'info'">
+              <FlightModels
+                :inspection="ui"
+                :cards="cards"
+                :quantity="quantity"
+                @peak="emit('peak', $event)"
+              />
+              <p class="model-guide">
+                The shower uses {{ modelLabels[ui.skyModel] }}.
+                <template v-if="ui.applied"
+                  >This authored meteor uses its applied Thermal trial.</template
+                >
+                Switching models here keeps the cursor time and leaves the observation unchanged.
+                Each emission peak marks maximum emitted power in seconds after entry.
+              </p>
+              <p class="model-guide">
+                Compare overlays available model curves and peak markers. Element and lighting
+                graphs show one solution, so model cards compare emitted power at the cursor.
+              </p>
+              <p v-for="info in descriptions" :key="info.model" class="model-guide">
+                <strong>{{ modelLabels[info.model] }}</strong> · {{ info.description }}
+              </p>
+            </template>
+          </FlightDetails>
+          <MeteorActions
+            v-if="
+              (showingExperiment && ui.panel !== 'experiment') ||
+              (ui.trial && (ui.panel === 'emission' || ui.panel === 'appearance'))
+            "
+            :ui="ui"
+            :draft="!!(experimentPanel?.hasDraft || breakupPanel?.hasDraft)"
+          />
+          <div v-if="ui.panel === 'info'" ref="modelFeedback" class="model-calculation"></div>
+        </div>
       </div>
-      <FlightCalculationStatus
-        :inspection="ui"
-        :editing="editing"
-        :trial-editor="trialEditor"
-        :model-feedback="folded ? null : feedbackTarget"
-        :draft="!!(experimentPanel?.hasDraft || breakupPanel?.hasDraft)"
-      />
-      <FlightPlot
-        v-model:metric="metric"
-        :zooming="zooming"
-        :inactive="graphHidden || editing"
-        :full-range="!windowRange"
-        @close-zoom="closeZoom(true)"
-        :preview="ui.current === 'thermal' || ui.compare ? ui.thermalPreview : ''"
-        :model-state="modelState"
-        :failed="!!ui.activeError"
-        :thermal="!!ui.thermal"
-        :elements="ui.elementGraph"
-        :flash="flashGraph"
-        @flash="graphFlash"
-        @elements="graphElements"
-        :solutions="ui.graphSolutions"
-        :system="ui.active?.system ?? null"
-        :total="ui.selectedBranch ? ui.active : null"
-        :component-label="ui.selectedBranch ? scopeLabel : ''"
-        :active="ui.current"
-        :compare="ui.compare"
-        :utc-ms="ui.utcMs"
-        :from-ms="from"
-        :to-ms="to"
-        :optics="optics"
-        :terrain="terrain"
-        @history="showHistory"
-        @zoom="zoom"
-        @seek="seek"
-      >
-        <button
-          v-if="compact"
-          ref="compactZoom"
-          class="zoom-button ui-icon"
-          aria-label="Zoom graph"
-          title="Zoom graph"
-          @click="openZoom"
+      <div v-show="display.shown" class="flight-chart">
+        <FlightPlot
+          v-model:metric="metric"
+          :zooming="zooming"
+          :inactive="graphHidden || !display.shown"
+          :graph-size="display.graphSize"
+          :detached="display.detached"
+          @toggle-dock="toggleDock(display)"
+          @toggle-size="toggleGraphSize(display, $event)"
+          @hide-graph="toggleGraph"
+          :full-range="!windowRange"
+          @close-zoom="closeZoom(true)"
+          :preview="ui.current === 'thermal' || ui.compare ? ui.thermalPreview : ''"
+          :model-state="modelState"
+          :failed="!!ui.activeError"
+          :thermal="!!ui.thermal"
+          :elements="ui.elementGraph"
+          :flash="flashGraph"
+          @flash="graphFlash"
+          @elements="graphElements"
+          :solutions="ui.graphSolutions"
+          :applied="ui.applied?.solution"
+          :applied-match="!!ui.appliedMatch"
+          :thermal-unapplied="ui.thermalUnapplied"
+          :system="ui.active?.system ?? null"
+          :total="ui.selectedBranch ? ui.active : null"
+          :component-label="ui.selectedBranch ? scopeLabel : ''"
+          :active="ui.current"
+          :compare="ui.compare"
+          :utc-ms="ui.utcMs"
+          :from-ms="from"
+          :to-ms="to"
+          :optics="optics"
+          :terrain="terrain"
+          @history="showHistory"
+          @zoom="zoom"
+          @seek="seek"
         >
-          <ZoomIn :size="16" />
-        </button>
-      </FlightPlot>
+          <button
+            v-if="compact"
+            ref="compactZoom"
+            class="zoom-button ui-icon"
+            aria-label="Zoom graph"
+            title="Zoom graph"
+            @click="openZoom"
+          >
+            <ZoomIn :size="16" />
+          </button>
+        </FlightPlot>
+      </div>
+    </div>
+    <div class="deck ui-deck">
       <div class="bar">
         <div class="playback">
           <button :aria-label="'Back ' + stepDuration(step)" @click="seek(ui.utcMs - step)">
-            <StepBack />{{ step }} ms
+            <StepBack />
           </button>
-          <button class="play ui-primary" :disabled="ui.activeBlocked" @click="togglePlayback">
-            <Pause v-if="advancing" fill="currentColor" /><Play v-else fill="currentColor" />{{
-              advancing ? 'Pause' : 'Play'
-            }}
+          <button
+            class="play ui-primary"
+            :aria-label="advancing ? 'Pause' : 'Play'"
+            :disabled="ui.activeBlocked"
+            @click="togglePlayback"
+          >
+            <Pause v-if="advancing" fill="currentColor" /><Play v-else fill="currentColor" /><span
+              v-if="!compact"
+              >{{ advancing ? 'Pause' : 'Play' }}</span
+            >
           </button>
           <button :aria-label="'Forward ' + stepDuration(step)" @click="seek(ui.utcMs + step)">
-            {{ step }} ms<StepForward />
+            <StepForward />
           </button>
-          <strong class="edit-stamp ui-number"
-            ><span v-if="showingExperiment">Cursor</span>+{{
-              ((ui.utcMs - ui.start) / 1000).toFixed(3)
-            }}
-            s</strong
+          <strong class="edit-stamp ui-number" :title="new Date(ui.utcMs).toISOString()"
+            >+{{ ((ui.utcMs - ui.start) / 1000).toFixed(3) }} s</strong
           >
           <Teleport to="#more-playback" :disabled="!compact" defer>
             <button
@@ -905,15 +1196,17 @@ const rise = computed(() =>
             </select>
           </Teleport>
         </div>
+        <Teleport to="#more-playback" defer :disabled="!rail || !narrowRail"
+          ><span v-if="rail && narrowRail" class="speed-title">Speed</span>
+          <select aria-label="Playback speed" v-model.number="rate">
+            <option v-for="n in [0.01, 0.05, 0.1, 0.25, 0.5, 1]" :key="n" :value="n">
+              {{ n }}×
+            </option>
+          </select></Teleport
+        >
+
         <Teleport to="#more-playback" :disabled="!compact" defer>
           <div class="play-options">
-            <span class="speed-title" v-if="compact">Speed</span>
-            <select aria-label="Playback speed" v-model.number="rate">
-              <option v-for="n in [0.01, 0.05, 0.1, 0.25, 0.5, 1]" :key="n" :value="n">
-                {{ n }}×
-              </option>
-            </select>
-
             <button
               :aria-pressed="ui.loop"
               aria-label="Loop"
@@ -938,12 +1231,6 @@ const rise = computed(() =>
               {{ empirical ? 'Onset' : compact ? '+6.5 mag onset' : '+6.5 in' }}
             </button>
             <button
-              :disabled="ui.activeBlocked || !ui.active?.light.peak"
-              @click="emit('peak', ui.current)"
-            >
-              Emission peak
-            </button>
-            <button
               :disabled="ui.activeBlocked"
               @click="goTo(active ? lastHead(active) : undefined)"
             >
@@ -951,249 +1238,16 @@ const rise = computed(() =>
             </button>
           </div>
         </Teleport>
-      </div>
-    </div>
-    <div
-      v-if="ui.panel"
-      ref="drawer"
-      role="region"
-      aria-labelledby="flight-drawer-title"
-      tabindex="-1"
-      class="drawer ui-panel ui-drawer"
-      :class="{
-        spectral: ui.panel === 'emission' || showingAppearance,
-        appearance: showingAppearance,
-
-        'with-camera': showCamera,
-      }"
-    >
-      <EditorHandle
-        v-if="compact"
-        :title="title"
-        close-label="Close panel"
-        :size="size"
-        :rail="rail"
-        @resize="resize"
-        @close="ui.panel = null"
-      />
-      <div class="drawer-head ui-heading">
-        <span id="flight-drawer-title">{{ title }}</span>
-        <!-- The detailed trial status may be below the desktop scrollport.
-             Keep the single live announcement in FlightCalculationStatus. -->
-        <small
-          v-if="
-            trialEditor && ui.calculationModel === 'experiment' && ui.calculationPhase === 'working'
-          "
-          aria-hidden="true"
-          class="trial-progress"
-          >Calculating…</small
-        >
-        <div
-          class="color-mode ui-segments"
-          v-if="ui.panel === 'emission'"
-          role="group"
-          aria-label="Selected meteor color"
-        >
-          <button :aria-pressed="!ui.spectral" @click="ui.spectral = false">Classic</button>
-          <button :aria-pressed="ui.spectral" @click="ui.spectral = true">Spectral</button>
-        </div>
-        <div
-          class="color-mode ui-segments"
-          v-if="showingAppearance"
-          role="group"
-          aria-label="Appearance comparison"
-        >
-          <button
-            v-for="slot in ['A', 'B'] as const"
-            :key="slot"
-            :aria-label="'Appearance ' + slot"
-            :aria-pressed="ui.appearanceSlot === slot"
-            :title="shortcut('Pause and switch settings', 'B')"
-            @click="switchAppearance(slot)"
-          >
-            {{ slot }}
-          </button>
-        </div>
-        <PanelClose v-if="!compact" label="Close panel" @click="ui.panel = null" />
-      </div>
-      <div
-        v-if="showingExperiment"
-        class="sections ui-segments"
-        role="group"
-        aria-label="Experiment sections"
-      >
         <button
-          v-for="[id, label] in experimentSections"
-          :key="id"
-          :disabled="!!ui.experimentReason && id === 'breakup'"
-          :aria-description="id !== 'material' ? (ui.experimentReason ?? undefined) : undefined"
-          :aria-pressed="ui.panel === id"
-          @click="ui.panel = id"
+          class="jump-peak"
+          aria-label="Emission peak"
+          title="Emission peak"
+          :disabled="ui.activeBlocked || !ui.active?.light.peak"
+          @click="emit('peak', ui.current)"
         >
-          {{ label }}
+          <Crosshair /> <span v-if="!compact">Emission peak</span>
         </button>
       </div>
-      <template v-if="ui.panel === 'conditions'">
-        <p class="model-guide">{{ sourceLabel }} · {{ scopeLabel }} · At cursor</p>
-        <dl class="observed-now ui-readings">
-          <dt>Geometric magnitude</dt>
-          <dd data-testid="apparent-mag">{{ mag(ui.reading?.apparentMag) }}</dd>
-          <dt>Received magnitude</dt>
-          <dd data-testid="received-mag">{{ received }}</dd>
-        </dl>
-        <FlightDetection
-          v-if="visibility"
-          :visibility="visibility"
-          :azimuth="conditions.azimuthDeg"
-        />
-      </template>
-      <ConditionsPanel
-        v-if="ui.panel === 'conditions'"
-        v-model="conditions"
-        :optics="optics"
-        @back="ui.panel = null"
-        @look="(a, b) => emit('look', a, b)"
-      />
-      <div v-else-if="ui.panel === 'after'" class="after-flight">
-        <p v-if="ui.thermalReason">{{ ui.thermalReason }} Both studies require Thermal.</p>
-        <template v-else-if="!ui.thermal">
-          <p>
-            Both studies need a Thermal flight. Switching this entry keeps the current time and
-            leaves the sky model unchanged.
-          </p>
-          <button
-            v-if="!ui.errors.thermal && !ui.thermalUnapplied"
-            :disabled="!ui.solutions.some((s) => s.model === 'thermal')"
-            @click="ui.activate('thermal')"
-          >
-            {{ ui.pending.includes('thermal') ? 'Calculating Thermal…' : 'Use Thermal' }}
-          </button>
-        </template>
-        <p v-else>{{ modelLabels[ui.current] }} · All branches</p>
-        <h3>Persistent train</h3>
-        <p>
-          Follow the glowing vapor for 15 minutes. Synthetic winds and relative light illustrate how
-          it moves and fades.
-        </p>
-        <button :disabled="!ui.canStudy" @click="emit('train')">
-          {{ ui.trainEnabled ? 'Resume train' : 'Simulate persistent train' }}
-        </button>
-        <h3>Observer recovery</h3>
-        <p>
-          Compare how a flash affects sensitivity and star visibility at a fixed gaze. These
-          experimental estimates leave reference sightings unchanged.
-        </p>
-        <button :disabled="!ui.canStudy" @click="emit('recovery')">Study recovery</button>
-      </div>
-      <MaterialDetails
-        v-else-if="ui.panel === 'material' && ui.material"
-        :material="ui.material"
-        :model="ui.current"
-        :entry="entry"
-        :trial="ui.trial"
-        :thermal-reason="ui.experimentReason"
-        @experiment="ui.panel = 'experiment'"
-      />
-      <fieldset
-        class="experiment-fields"
-        v-else-if="ui.panel === 'breakup' && !ui.experimentReason"
-        :disabled="ui.canRevertThermal && !ui.trial"
-      >
-        <BreakupPanel
-          ref="breakupPanel"
-          :inspection="ui"
-          @seek="seek"
-          @center="emit('center')"
-          @replay="loopTrial"
-        />
-      </fieldset>
-      <AppearancePanel
-        @recovery="emit('recovery')"
-        v-else-if="showingAppearance"
-        :inspection="ui"
-        :view="view"
-        :observer="observer"
-        :optics="optics"
-        :terrain="terrain"
-        :playing="playing"
-        :flash="flashGraph"
-        :peak-environment="peakEnvironment"
-        @flash="graphFlash"
-        @seek="seek"
-        @center="emit('center')"
-        @frame="emit('frame')"
-        @peak="emit('peak', ui.current)"
-        @pause="playing = false"
-        @loop="loopFlight"
-      />
-      <EmissionPanel
-        v-else-if="ui.panel === 'emission'"
-        :inspection="ui"
-        :observer="observer"
-        :extinction="conditions.extinction"
-        :terrain="terrain"
-        :playing="playing"
-        @peak="emit('peak', ui.current)"
-        @seek="seek"
-        @pause="playing = false"
-        @loop="loopFlight"
-      />
-      <template v-else-if="showingExperiment">
-        <RestoreExperiment v-if="restoreLabel" :label="restoreLabel" @click="emit('restore')" />
-        <fieldset class="experiment-fields" :disabled="ui.canRevertThermal && !ui.trial">
-          <ExperimentPanel
-            ref="experimentPanel"
-            :inspection="ui"
-            :entry="entry"
-            @replay="loopTrial"
-          />
-        </fieldset>
-      </template>
-      <FlightDetails
-        v-else
-        :class="{ 'model-body': ui.panel === 'info' }"
-        :inspection="ui"
-        :optics="optics"
-        :terrain="terrain"
-        :assessment="assessment"
-        :visibility="visibility"
-        @seek="seek"
-      >
-        <template v-if="ui.panel === 'info'">
-          <!-- The compact drawer covers the original model controls in the timeline. -->
-          <FlightModels
-            v-if="editing"
-            :inspection="ui"
-            :cards="cards"
-            :quantity="quantity"
-            @peak="emit('peak', $event)"
-            embedded
-          />
-          <p class="model-guide">
-            The shower uses {{ modelLabels[ui.skyModel] }}.
-            <template v-if="ui.applied"
-              >This authored meteor uses its applied Thermal trial.</template
-            >
-            Switching models here keeps the cursor time and leaves the observation unchanged. Each
-            emission peak marks maximum emitted power in seconds after entry.
-          </p>
-          <p class="model-guide">
-            Compare overlays available model curves and peak markers. Element and lighting graphs
-            show one solution, so model cards compare emitted power at the cursor.
-          </p>
-          <p v-for="info in descriptions" :key="info.model" class="model-guide">
-            <strong>{{ modelLabels[info.model] }}</strong> · {{ info.description }}
-          </p>
-        </template>
-      </FlightDetails>
-      <MeteorActions
-        v-if="
-          showingExperiment || (ui.trial && (ui.panel === 'emission' || ui.panel === 'appearance'))
-        "
-        :ui="ui"
-        :draft="!!(experimentPanel?.hasDraft || breakupPanel?.hasDraft)"
-      />
-      <div v-if="ui.panel === 'info'" ref="modelFeedback" class="model-calculation"></div>
     </div>
   </div>
 </template>
@@ -1339,11 +1393,6 @@ const rise = computed(() =>
   }
 }
 .workspace {
-  /* The timeline owns its intrinsic height. CSS sizes the editor in
-     the remaining row before ResizeObserver reads either rectangle. */
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-columns: minmax(0, 1fr);
   --sub: var(--secondary);
   --thin: var(--line);
   --desk: clamp(18px, 2.4vw, 40px);
@@ -1355,117 +1404,10 @@ const rise = computed(() =>
   font-variant-numeric: tabular-nums;
   overflow: hidden;
 }
-.upper {
-  container: flight-sky / size;
-  position: absolute;
-  inset: max(60px, 48px + env(safe-area-inset-top)) var(--desk-right) calc(var(--deck) + 12px)
-    var(--desk-left);
-}
 .workspace button svg {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
-}
-.facts {
-  position: absolute;
-  top: 45%;
-  left: 0;
-  transform: translateY(-50%);
-  text-shadow:
-    0 1px 5px #000,
-    0 0 18px #040715;
-  width: 232px;
-  color: var(--secondary);
-  isolation: isolate;
-}
-.facts::before {
-  content: '';
-  position: absolute;
-  inset: -12px -8px -12px -12px;
-  z-index: -1;
-  background: color-mix(in srgb, var(--panel) 86%, transparent);
-  border-radius: var(--radius-panel);
-}
-.shower {
-  font-size: var(--size-note);
-  text-transform: uppercase;
-  letter-spacing: 0.115em;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.shower i {
-  width: 3px;
-  height: 3px;
-  background: #a5afc4;
-  border-radius: 50%;
-}
-.stream-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.shower span:not(.stream-name) {
-  font-size: var(--size-note);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--tone);
-}
-h2 {
-  color: var(--text);
-  margin: 5px 0;
-  font-size: var(--size-value);
-  font-weight: 550;
-}
-.whole {
-  display: none;
-}
-.place {
-  font-size: var(--size-body);
-}
-dl {
-  margin: 16px 0 11px;
-  font-size: var(--size-body);
-  gap: 7px 14px;
-  width: 100%;
-  min-width: 178px;
-  grid-template-columns: auto 1fr;
-}
-dd {
-  color: var(--text);
-  font: var(--size-note) var(--font-mono);
-}
-.sky-actions,
-.neighbors {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.workspace .sky-actions button,
-.neighbors > button {
-  background: #131c2bce;
-  border-color: var(--thin);
-  padding: 6px 8px;
-}
-.workspace .sky-actions button[aria-pressed='true'] {
-  background: #103031e8;
-  color: var(--mint);
-}
-.sky-actions,
-.neighbors {
-  position: absolute;
-  bottom: 0;
-  max-width: 50%;
-  color: #d9e0ef;
-}
-.sky-actions {
-  left: 0;
-}
-.neighbors {
-  right: 0;
-  pointer-events: auto;
-  font-size: var(--size-body);
 }
 .neighbors :deep(.timeline) {
   margin: 0;
@@ -1484,21 +1426,6 @@ dd {
   padding: var(--space-2);
   border-radius: 6px;
   min-width: 185px;
-}
-.camera {
-  font: var(--size-axis) var(--font-mono);
-  margin-left: var(--space-2);
-}
-.camera,
-.neighbors > span {
-  background: var(--label-background);
-  border-radius: var(--radius-control);
-  box-shadow: 0 0 0 2px var(--label-background);
-}
-.workspace .caution {
-  color: #ffba7c;
-  padding-left: 0;
-  font-size: var(--size-note);
 }
 .head-ring {
   position: absolute;
@@ -1570,1064 +1497,710 @@ dd {
   padding: 0;
   width: 24px;
 }
-.model-space {
+
+/* A single plot and editor share a column. display:contents lets the plot
+   float without remounting either surface or losing the active input. */
+.workspace {
+  --desk: var(--carbon-gap);
+  --pad-top: max(var(--desk), var(--visible-top));
+  --pad-bottom: max(var(--desk), var(--visible-bottom));
+  --column: min(436px, 45vw);
+  --fly-top: calc(var(--pad-top) + var(--carbon-row) + 30px);
+  --base: calc(var(--pad-bottom) + var(--deck) + 12px);
+  --room: calc(100% - var(--base) - var(--fly-top));
+  --plot: 224px;
+  --space: 8px;
+}
+.flight-stack,
+.separate .flyout,
+.separate .flight-chart,
+.deck {
+  position: absolute;
+  background: var(--carbon-panel);
+  box-shadow: var(--carbon-shadow);
+  border-radius: var(--carbon-radius);
+  z-index: 2;
+  pointer-events: auto;
+}
+.flight-stack,
+.separate .flyout {
+  left: var(--desk-left);
+  top: var(--fly-top);
+  width: var(--column);
+  max-height: var(--room);
+}
+.flight-stack,
+.flyout {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.flyout {
+  border-radius: inherit;
+}
+.flight-chart {
+  height: var(--plot);
+  flex-shrink: 0;
+  border-radius: 0 0 var(--carbon-radius) var(--carbon-radius);
+  box-shadow: 0 -1px var(--line);
+}
+.separate .flight-stack {
   display: contents;
 }
-.models,
-.drawer {
-  pointer-events: auto;
+.separate .flight-chart {
+  bottom: var(--base);
+  left: max(calc(var(--desk-left) + var(--column) + 12px), 50% - 368px);
+  width: min(736px, 100% - var(--desk-left) - var(--desk-right) - var(--column) - 12px);
 }
-.models {
-  position: absolute;
-  right: var(--desk-right);
-  bottom: calc(100% + (100dvh - var(--deck) - 20px) / 2);
-  transform: translateY(50%);
-  width: clamp(260px, 20vw, 288px);
-  padding: var(--space-3);
-  max-height: calc(100dvh - var(--deck) - 123px);
+.workspace[data-graph-size='tiny'] {
+  --plot: 100px;
+}
+.workspace[data-graph-size='large'] {
+  --plot: min(305px, 36dvh);
+}
+.workspace[data-graph-size='large'] .flight-chart {
+  width: min(980px, 100% - var(--desk-left) - var(--desk-right));
+  left: 50%;
+  transform: translateX(-50%);
+}
+.workspace[data-graph-size='large'].separate .flyout {
+  max-height: calc(var(--room) - var(--plot) - var(--space));
+}
+.drawer,
+.facts {
+  padding: 0 14px 12px;
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--carbon-edge) transparent;
+  border-top: 1px solid var(--line);
+  min-height: 0;
+  scroll-padding-block: 8px;
+}
+.drawer-head,
+.neighbors,
+.shower,
+.facts h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.drawer-head {
+  margin: 6px 0;
+  font-size: 14px;
+}
+#flight-drawer-title {
+  margin-right: auto;
+}
+.drawer-head .ui-icon,
+.zoom-button {
+  min-width: var(--carbon-row);
+  min-height: var(--carbon-row);
 }
 .drawer .observed-now {
-  width: 100%;
-  font-size: var(--size-body);
-  gap: 6px;
-  margin: 0 0 12px;
-  color: var(--sub);
+  margin: 8px 0;
 }
-.drawer-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  color: var(--sub);
+.sections button,
+.color-mode button {
+  flex: 1;
 }
-.drawer {
-  z-index: 4;
-  grid-row: 1 / 2;
-  position: absolute;
-  --drawer-top: max(62px, 48px + env(safe-area-inset-top));
-  top: var(--drawer-top);
-  left: var(--desk-left);
-  width: min(336px, 100vw - var(--desk-left) - var(--desk-right));
-  max-height: calc(100% - var(--drawer-top) - 16px);
-  scroll-padding-top: calc(var(--control-height) + var(--space-4));
-  overflow-y: auto;
-  padding: 0 var(--panel-pad) var(--panel-pad);
-  overscroll-behavior: contain;
+.facts {
+  padding-top: 12px;
 }
-/* Keep camera actions accessible below the drawers which leave them visible. */
-@media (min-width: 761px) {
-  .drawer.with-camera {
-    max-height: calc(100% - var(--drawer-top) - 16px - var(--control-height));
-  }
+.facts h2 {
+  font-size: 16px;
+  margin: 4px 0;
 }
-/* Keep model feedback in the editor without covering the focused option.
-   On very short screens let the entire editor scroll below its handle. */
-@media (min-width: 560px) and (min-height: 300px), (min-height: 550px) {
-  .workspace:not(.editor-folded) .drawer:has(.model-body) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(44px, 1fr) auto;
-  }
-  .model-body {
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scroll-padding-block: var(--space-1);
-  }
-}
-.model-calculation:has(.calculation-panel) {
-  margin-top: var(--space-1);
-}
-.drawer-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: var(--space-2) var(--panel-pad);
-  margin: 0 calc(-1 * var(--panel-pad));
-  background: var(--panel);
-  color: var(--tone);
-}
-.drawer-head .ui-icon {
-  color: var(--text);
-}
-.trial-progress {
-  margin-left: auto;
+.shower {
   color: var(--secondary);
   font-size: var(--size-note);
+  justify-content: space-between;
 }
-.color-mode button {
-  padding: 3px clamp(6px, 1.05vw, 15px);
-  font-size: var(--size-note);
-}
-.appearance .color-mode button {
-  min-width: 43px;
-}
-.drawer.spectral {
-  padding-bottom: 10px;
-}
-@media (min-width: 761px) {
-  .drawer.spectral {
-    width: min(380px, 38vw);
-  }
-}
-.deck {
-  --plot-height: clamp(114px, 20dvh, 215px);
-  grid-row: 2;
-  position: relative;
-  min-width: 0;
-  pointer-events: auto;
-  padding: var(--space-3) var(--desk-right) max(var(--space-3), env(safe-area-inset-bottom))
-    var(--desk-left);
-}
-.zoom-button {
-  border-color: var(--line);
-}
-@media (pointer: coarse) {
-  .zoom-button {
-    width: var(--target);
-    min-height: var(--target);
-  }
-}
-.bar button:not(.play, [aria-pressed='true']),
-.sheet button:not([aria-pressed='true']) {
-  background: transparent;
-}
-.bar button:enabled:not(.play):hover {
-  background: var(--hover);
-}
-.sheet {
+.shower i {
   display: none;
 }
-.bar {
-  border-top: 1px solid var(--thin);
-  padding-top: 10px;
-  margin-top: var(--space-2);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1);
-}
-.bar > div {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-.playback .play {
-  border-radius: 22px;
-  min-width: 96px;
-  min-height: 38px;
-  font-weight: 550;
-  font-size: var(--size-body);
-}
-.bar button {
+.stream-name {
+  max-width: 60%;
+  text-overflow: ellipsis;
+  overflow: hidden;
   white-space: nowrap;
 }
-.jumps button {
-  color: var(--sub);
+.place,
+.camera,
+.trial-progress {
+  font-size: var(--size-note);
+  color: var(--secondary);
 }
-@media (min-width: 881px) and (min-height: 600px) and (max-height: 685px) {
-  .workspace .deck {
-    --plot-height: 22dvh;
-  }
+.facts dl {
+  margin: 10px 0;
+  gap: 4px;
+  font-size: var(--size-note);
 }
-@media (max-height: 820px) {
-  .models {
-    padding: 8px 10px;
-  }
-  dl {
-    margin: 10px 0;
-    row-gap: var(--space-1);
-    font-size: var(--size-body);
-  }
+.facts dl dd {
+  font-family: var(--font-mono);
+  font-weight: 550;
 }
-@media (max-height: 685px) {
-  .deck {
-    --plot-height: 108px;
-    padding-block: var(--space-2) max(var(--space-2), env(safe-area-inset-bottom));
-  }
-  .bar {
-    padding-top: 6px;
-    margin-top: var(--space-1);
-  }
-  .extra {
-    display: none;
-  }
-  .models {
-    max-height: calc(100dvh - var(--deck) - 136px);
-  }
+.neighbors {
+  position: relative;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--secondary);
 }
-@media (max-width: 1000px) {
-  .bar button {
-    padding-inline: 6px;
-  }
-  .camera,
-  .sky-actions span {
-    display: none;
-  }
-  .playback .play {
-    min-width: 79px;
-  }
+.neighbors > button,
+.scope,
+.caution {
+  min-height: var(--carbon-row);
+  padding: 3px 9px;
 }
-@media (max-width: 880px) {
-  .bar button {
-    padding-inline: var(--space-1);
-    font-size: var(--size-note);
-    gap: 3px;
-  }
-  .bar select {
-    font-size: var(--size-note);
-    padding-inline: 2px;
-  }
+.neighbors :deep(.timeline) {
+  width: 100%;
+  min-width: 0;
+}
+.neighbors :deep(.pager) {
+  background: var(--control);
+  border: none;
+}
+.caution {
+  color: var(--error);
+}
+.sky-actions,
+.deck,
+.bar,
+.playback,
+.play-options,
+.jumps {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.deck {
+  bottom: var(--pad-bottom);
+  left: var(--desk-left);
+  right: var(--desk-right);
+  max-width: calc(100% - var(--desk-left) - var(--desk-right));
+  width: max-content;
+  margin: auto;
+  padding: 6px;
+  background: var(--carbon-deep);
+  border: none;
+}
+.bar {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.bar button,
+.sky-actions button,
+.graph-toggle {
+  border: 0;
+  min-height: var(--carbon-row);
+  min-width: var(--carbon-row);
+  border-radius: var(--carbon-control);
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  padding: 0 7px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.bar button:enabled:hover,
+.sky-actions button:enabled:hover {
+  background: var(--carbon-hover);
+}
+.bar .play {
+  background: var(--carbon-main);
+  color: var(--carbon-ink);
+  min-width: 76px;
+}
+.bar .play:enabled:hover {
+  background: white;
+}
+.bar button[aria-label='Replay'] {
+  order: -1;
+}
+.bar .jump-peak {
+  background: var(--carbon-field);
+}
+.bar select {
+  border: 0;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 0 4px;
+}
+.edit-stamp {
+  display: inline;
+  order: 2;
+  min-width: 9ch;
+  text-align: center;
+  font: 600 14px var(--carbon-mono);
+  margin-inline: 7px;
+  white-space: nowrap;
+}
+.sky-actions button svg,
+.graph-toggle svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.sky-actions small {
+  color: var(--secondary);
+}
+.bar .play-options span {
+  display: none;
+}
+.graph-toggle[aria-pressed='true']::after,
+.sky-actions button[aria-pressed='true']::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
 
-  .workspace {
-    --desk: 14px;
+@media (max-width: 1000px) {
+  .bar button,
+  .sky-actions button {
+    padding: 0 3px;
+    font-size: 12px;
   }
-}
-@media (max-width: 760px) and (orientation: portrait), (max-width: 439px) {
-  .deck {
-    padding: 0 12px max(9px, env(safe-area-inset-bottom));
-    --plot-height: clamp(78px, 14dvh, 138px);
-  }
-  .sheet {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-block: 2px;
-  }
-  .sheet button {
-    padding: 4px 6px;
-    font-size: var(--size-note);
-  }
-  .sheet .grip {
-    touch-action: pan-x pinch-zoom;
-    cursor: ns-resize;
-    color: var(--tone);
-    padding-left: 0;
-    gap: 2px;
-  }
-  .models {
-    position: static;
-    transform: none;
-    width: auto;
-    padding: 0;
-    margin: 0 0 9px;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: none;
-    overflow: visible;
-    max-height: none;
-    backdrop-filter: none;
-  }
-  .extra {
+  .sky-actions button span,
+  .sky-actions small {
     display: none;
-  }
-  .bar {
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    justify-content: center;
-  }
-  .bar button {
-    padding-inline: 5px;
-  }
-  .playback,
-  .play-options {
-    flex: 1;
-    justify-content: space-between;
-  }
-  .jumps {
-    justify-content: space-between;
-    width: 100%;
   }
   .bar .play {
-    min-height: var(--control-height);
-  }
-  .bar .play-options {
-    flex: 0;
-  }
-  .facts::before {
-    inset: -6px -4px -6px -6px;
-    border-radius: var(--radius-control);
-  }
-  .upper {
-    top: 56px;
-  }
-  .facts {
-    width: min(146px, 39vw);
-  }
-  .facts h2 {
-    font-size: var(--size-title);
-    margin: 4px 0;
-  }
-  .shower {
-    font-size: var(--size-axis);
-    gap: 3px;
-    letter-spacing: 0.05em;
-  }
-  .shower span,
-  .place {
-    font-size: var(--size-axis);
-  }
-  dl {
-    min-width: 0;
-    gap: 5px 8px;
-    font-size: var(--size-note);
-  }
-  dd {
-    font-size: var(--size-axis);
-  }
-  .workspace .peak-guide {
-    font-size: var(--size-axis);
-  }
-  .workspace .peak-guide:before {
-    width: 6px;
-  }
-  .sky-actions {
-    gap: 1px;
-  }
-  .neighbors {
-    max-width: 49%;
-  }
-  .workspace .sky-actions button {
-    padding: 3px 5px;
-  }
-  .neighbors :deep(.pager button) {
-    font-size: 0;
-    padding: 0;
-    gap: 1px;
-  }
-  .neighbors :deep(.pager) {
-    gap: 1px;
-    padding: 0 4px;
-  }
-  .neighbors :deep(.pager button:nth-child(2)) {
-    width: 32px;
-  }
-  .neighbors :deep(.pager button:last-child) {
-    padding: 0;
-    width: 36px;
-  }
-  .neighbors > span {
-    font-size: var(--size-axis);
-  }
-  .fold .models,
-  .fold .jumps,
-  .fold .play-options,
-  .fold .sheet > button:not(.grip) {
-    display: none;
-  }
-  .fold .sheet {
-    justify-content: center;
-  }
-  .fold .deck {
-    --plot-height: 72px;
-  }
-  .fold .playback {
-    justify-content: center;
-  }
-}
-@media (max-width: 479px) and (orientation: portrait) {
-  .bar {
-    column-gap: 6px;
-  }
-  .bar .playback {
-    flex-basis: 100%;
-    justify-content: center;
-    gap: 7px;
-  }
-  .bar .play-options,
-  .bar .jumps {
-    justify-content: center;
-    gap: var(--space-1);
-  }
-
-  .bar .play-options {
-    flex: 0 1 auto;
-  }
-  .bar .jumps {
-    width: auto;
-    flex: 1;
-  }
-  .bar .jumps button {
-    padding: 2px;
-    font-size: var(--size-axis);
-  }
-  .bar .play-options button {
-    font-size: var(--size-axis);
-    padding: 3px;
-  }
-  .bar select {
-    padding-inline: 1px;
-  }
-}
-@media (max-width: 369px) {
-  .sheet button {
-    font-size: var(--size-axis);
-    padding: 3px;
-  }
-  .bar .jumps {
-    width: 100%;
-    flex: auto;
-  }
-  .bar .play-options {
-    flex: 1;
-  }
-  .neighbors > span {
-    font-size: 0;
-  }
-}
-@media (max-height: 665px) and (orientation: portrait) {
-  .deck {
-    --plot-height: 75px;
-  }
-  .facts .place {
-    display: none;
-  }
-  .models {
-    margin-bottom: 3px;
-  }
-  .upper {
-    top: 48px;
-  }
-  .facts {
-    top: 36%;
-  }
-  .facts .visibility {
-    margin: 0;
-    padding-top: 2px;
-  }
-  .facts h2 {
-    margin-block: 2px;
-  }
-  .facts dl {
-    margin-block: var(--space-1);
-    row-gap: 2px;
-  }
-}
-@media (max-height: 555px) and (orientation: landscape) and (min-width: 440px) {
-  .workspace {
-    --desk: 12px;
-  }
-  .upper {
-    top: 41px;
-    bottom: calc(var(--deck) + 4px);
-  }
-  /* Browser bars and cutouts change the available card space without
-     necessarily changing the layout breakpoint. */
-  .model-space {
-    display: block;
-    position: absolute;
-    inset: auto var(--desk-right) calc(100% + 4px) var(--desk-left);
-    height: calc(100dvh - var(--deck) - var(--editor-top) - 4px);
-    container: flight-models / size;
-    pointer-events: none;
-  }
-  .models {
-    width: 208px;
-    padding: 4px 7px;
-    max-height: 100%;
-    bottom: 50%;
-    right: 0;
-  }
-  .deck {
-    --plot-height: clamp(64px, 19dvh, 94px);
-    padding: 4px 10px;
-  }
-  .bar {
-    margin-top: 2px;
-    padding-top: 3px;
-  }
-  .bar button {
-    padding: 2px 3px;
-    min-height: 27px;
-  }
-  .bar select {
-    min-height: 27px;
-    padding: 2px;
-  }
-  .playback .play {
     min-width: 60px;
   }
-  .camera,
-  .place {
-    display: none;
+  .edit-stamp {
+    margin-inline: 1px;
   }
-  .bar .jumps {
-    gap: 0;
+}
+@media (max-height: 730px) {
+  .workspace[data-graph-size='normal'] {
+    --plot: 184px;
   }
-  .jumps button {
-    font-size: var(--size-axis);
+}
+.compact-flight {
+  --desk: 12px;
+  --fly-top: calc(var(--pad-top) + 64px);
+  --column: calc(100% - var(--desk-left) - var(--desk-right));
+  --base: calc(var(--pad-bottom) + var(--deck) + 10px);
+  --room: calc(100% - var(--base) - var(--fly-top));
+}
+.workspace.compact-flight[data-graph-size='normal'] {
+  --plot: clamp(120px, 21dvh, 190px);
+}
+.compact-flight .deck {
+  width: min(100%, 436px);
+  padding: 4px;
+}
+.compact-flight .bar {
+  flex: 1;
+  justify-content: space-evenly;
+  gap: 2px;
+  flex-wrap: nowrap;
+}
+.compact-flight .bar button {
+  min-width: var(--carbon-row);
+  padding: 0;
+}
+.compact-flight .bar .jump-peak {
+  background: none;
+}
+.compact-flight .bar .edit-stamp {
+  font-size: 12px;
+}
+.compact-flight .bar select {
+  max-width: 68px;
+  min-height: 44px;
+}
+.compact-flight .playback {
+  gap: 2px;
+}
+.compact-flight .facts,
+.compact-flight .drawer {
+  padding-inline: 10px;
+}
+.compact-flight .facts dl {
+  grid-template-columns: 1fr auto;
+  gap: 3px;
+}
+.compact-flight .drawer-head {
+  margin: 2px 0;
+}
+.compact-flight:not(.side-editor) {
+  --sheet-room: calc(var(--room) - clamp(52px, 15dvh, 156px));
+}
+.compact-flight.editor-expanded:not(.side-editor) {
+  --sheet-room: var(--room);
+}
+.compact-flight:not(.side-editor) .flight-stack,
+.compact-flight.separate:not(.side-editor) .flyout {
+  top: auto;
+  bottom: var(--base);
+  max-height: var(--sheet-room);
+}
+.compact-flight.separate:not(.side-editor) .flight-stack {
+  display: flex;
+  box-shadow: none;
+  background: none;
+  flex-direction: column-reverse;
+  gap: var(--space);
+}
+.compact-flight.separate:not(.side-editor) .flight-stack > :is(.flyout, .flight-chart) {
+  position: static;
+  transform: none;
+  width: 100%;
+  box-shadow: var(--carbon-shadow);
+  background: var(--carbon-panel);
+  max-height: none;
+}
+.compact-flight[data-graph-size='large']:not(.side-editor) {
+  --plot: clamp(154px, 31dvh, 264px);
+}
+.side-editor {
+  --column: min(380px, 46vw, 100% - var(--desk-left) - var(--desk-right) - 228px);
+  --fly-top: var(--pad-top);
+  --room: calc(100% - var(--pad-top) - var(--pad-bottom));
+}
+.workspace.side-editor[data-graph-size='normal'] {
+  --plot: clamp(114px, 40dvh, 192px);
+}
+.side-editor .deck {
+  left: calc(var(--desk-left) + var(--column) + 10px);
+  max-width: calc(100% - var(--desk-left) - var(--desk-right) - var(--column) - 10px);
+}
+.side-editor.separate .flight-chart {
+  width: calc(100% - var(--desk-left) - var(--desk-right) - var(--column) - 10px);
+  left: auto;
+  right: var(--desk-right);
+  transform: none;
+}
+.side-editor.separate .flyout {
+  max-height: var(--room) !important;
+}
+.side-editor.separate[data-graph-size='large'] {
+  --plot: min(54dvh, var(--room) - 168px);
+}
+.side-editor.separate[data-graph-size='normal'] {
+  --plot: min(38dvh, var(--room) - 192px);
+}
+.compact-flight[data-graph-size='tiny'] {
+  --plot: 94px;
+}
+@media (max-width: 695px) and (orientation: landscape), (max-width: 360px) {
+  .compact-flight .bar button {
+    min-width: 36px;
   }
-  .facts {
-    width: 218px;
-    top: 39%;
+  .compact-flight .bar .edit-stamp {
+    font-size: 11px;
+    margin-inline: 0;
   }
-  .facts .extra {
-    display: none;
-  }
-  .facts dl {
-    font-size: var(--size-axis);
-    row-gap: 2px;
-    margin: 3px 0;
-  }
-  .facts h2 {
-    font-size: var(--size-title);
-    margin: 2px 0;
-  }
-  .facts dd {
-    font-size: var(--size-axis);
-  }
-  .neighbors {
-    right: 50%;
-    transform: translateX(50%);
-    bottom: 0;
-  }
-  .neighbors :deep(.pager button) {
-    font-size: 0;
+  .compact-flight .bar select {
+    font-size: 12px;
     padding: 0;
-    gap: 0;
   }
-  .neighbors :deep(.pager) {
-    margin: 0;
-    gap: 6px;
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .sky-actions,
+  .play-options,
+  .jumps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
   }
+  .sky-actions button,
+  .play-options button,
+  .jumps button {
+    flex: auto;
+    padding: 4px 8px;
+  }
+  .sky-actions button span {
+    display: inline;
+  }
+  .camera {
+    width: 100%;
+    text-align: center;
+  }
+}
+@media (max-height: 500px) {
+  .compact-flight:not(.side-editor) {
+    --sheet-room: var(--room);
+  }
+  .compact-flight:not(.side-editor).editor-open .flight-chart {
+    max-height: 100px;
+  }
+}
+:root[data-keyboard='inspection'] .workspace .flight-chart {
+  display: none;
+}
+:root[data-keyboard='inspection'] .workspace .flyout,
+:root[data-keyboard='inspection'] .workspace .flight-stack {
+  max-height: var(--room);
+}
+:root[data-keyboard='inspection'] .workspace .drawer {
+  scroll-padding-block: 6px;
+}
+:root[data-keyboard='inspection'] .workspace .deck {
+  bottom: var(--visible-bottom);
 }
 
-@media (min-width: 761px) and (max-height: 700px) {
-  .models:has(.trial) {
-    padding-block: 6px;
+.drawer-head .sections {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.drawer-head .sections button {
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: 13px;
+}
+.drawer-head .sections + button {
+  margin-left: auto;
+}
+.drawer-head:has(.sections) {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+.drawer-head :is(.ui-icon, button) {
+  flex-shrink: 0;
+}
+.drawer-head .sections :is(button) {
+  flex-shrink: 1;
+}
+.drawer[data-panel='experiment'] {
+  max-height: 390px;
+}
+.compact-flight .drawer[data-panel='experiment'] {
+  max-height: none;
+}
+@media (min-width: 1100px) and (min-height: 720px) {
+  .workspace.separate[data-graph-size='normal'] .flight-chart {
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(736px, 100% - var(--desk-left) - var(--desk-right));
+  }
+  .workspace.separate[data-graph-size='normal'] .flyout {
+    max-height: calc(var(--room) - var(--plot) - var(--space));
   }
 }
-@media (max-width: 820px) {
-  .bar .playback {
-    gap: 2px;
+@media (max-width: 870px) and (min-width: 761px) and (min-height: 601px) {
+  .bar button span {
+    display: none;
   }
-}
-@media (max-width: 380px) {
-  .bar .playback button {
-    padding-inline: 3px;
-    gap: 3px;
-  }
-  .bar .playback .play {
-    min-width: 65px;
-  }
-}
-@media (min-width: 440px) and (max-width: 760px) and (orientation: landscape) {
-  .bar {
-    display: grid;
-    grid-template-columns: auto auto auto;
-    justify-content: space-between;
+  .bar .play {
+    min-width: var(--carbon-row);
   }
   .bar button,
   .bar select {
-    font-size: var(--size-axis);
-    padding: 3px 2px;
-    gap: 3px;
-  }
-  .bar .playback .play {
-    min-width: 44px;
-    font-size: 0;
-    gap: 0;
-  }
-  .workspace .neighbors :deep(.pager button) {
-    font-size: 0;
-    gap: 0;
-  }
-  .workspace .neighbors :deep(.pager) {
-    padding: 0 4px;
+    padding-inline: 2px;
   }
 }
-@media (min-width: 440px) and (max-height: 350px) {
-  .models {
-    padding-block: 3px;
+@media (max-width: 360px), (orientation: landscape) and (max-width: 700px) {
+  .drawer-head .sections button {
+    padding: 0 2px;
+    font-size: 12px;
   }
-  .facts dl {
-    min-width: 130px;
-  }
-  .workspace .sky-actions button {
-    padding: 1px 5px;
-    min-height: 24px;
-  }
-  .facts {
-    top: 38%;
-  }
-  .workspace .peak-guide {
-    font-size: var(--size-axis);
-    min-height: 24px;
-  }
-}
-@media (max-width: 439px) and (max-height: 500px) {
-  .deck {
-    --plot-height: 62px;
-  }
-  /* Let Teleport move the camera and playback controls into More.
-     Hiding them first would discard keyboard focus before the handoff. */
-  .place,
-  .facts dl {
-    display: none;
-  }
-  .workspace .sheet {
-    display: flex;
-    justify-content: space-between;
-  }
-  .upper {
-    top: 40px;
-  }
-  .facts {
-    top: 45%;
-  }
-}
-@media (orientation: landscape) and (max-height: 415px) and (min-width: 440px) {
-  .models {
-    width: clamp(166px, 33vw, 208px);
-    padding: var(--space-1);
-    border-radius: 10px;
-  }
-  .facts {
-    top: 37%;
-  }
-  .facts dl,
-  .workspace .sky-actions button,
-  .workspace .neighbors > button {
-    margin-block: 3px;
-    font-size: var(--size-axis);
-    row-gap: 3px;
-    min-width: 0;
-  }
-  .facts dd {
-    font-size: var(--size-axis);
-  }
-  .sky-actions {
-    gap: 2px;
-  }
-  .workspace .sky-actions button,
-  .workspace .neighbors > button {
-    padding: 3px 4px;
-    min-height: 24px;
-  }
-  .bar .playback .play {
-    min-height: 29px;
-  }
-  .upper {
-    top: 45px;
-    bottom: calc(var(--deck) + 2px);
-  }
-}
-@media (orientation: landscape) and (min-width: 440px) and (max-height: 350px) {
-  .facts dl {
-    display: none;
-  }
-  .facts {
-    top: 35%;
-  }
-  .workspace .neighbors {
-    bottom: 2px;
-  }
-}
-@media (max-height: 350px) {
-  .workspace .peak-guide,
-  .workspace .peak-guide.named {
-    font-size: 0;
-    gap: 0;
-    padding: 0;
-    width: 24px;
-    min-height: 24px;
-  }
-  .peak-guide.named span {
-    display: none;
-  }
-  .workspace .peak-guide:before {
-    display: block;
-    height: 2px;
-  }
-}
-@media (orientation: landscape) and (min-width: 440px) and (max-width: 565px) {
-  .bar {
-    display: flex;
-  }
-  .bar .playback button {
-    gap: 1px;
-    padding: 1px;
-  }
-  .bar .playback .play {
-    min-width: 28px;
-  }
-  .bar .playback button:nth-child(4) {
-    display: none;
-  }
-  .bar .jumps button {
-    font-size: var(--size-axis);
-    padding: 1px;
-  }
-  .workspace .neighbors {
-    right: 56%;
-  }
-}
-@media (min-width: 440px) and (max-width: 760px) and (min-height: 556px) and (orientation: landscape) {
-  .bar .playback .play {
-    min-width: 28px;
-  }
-  .deck {
-    --plot-height: 90px;
-  }
-  .models {
-    width: 208px;
-  }
-  .upper .facts {
-    width: 165px;
-  }
-  .upper .facts dl {
-    min-width: 125px;
-  }
-}
-.workspace .scope {
-  display: flex;
-  gap: var(--space-1);
-  padding: 3px 6px;
-  font-size: var(--size-note);
-  color: var(--tone);
-  background: #10192ac9;
-  white-space: nowrap;
-}
-@media (max-width: 380px) {
-  .sheet button {
-    padding-inline: 3px;
-    font-size: var(--size-axis);
-  }
-}
-@media (max-height: 415px) and (orientation: landscape) {
-  .workspace .scope {
-    font-size: var(--size-axis);
-    padding-block: 0;
-    min-height: 16px;
-  }
-}
-@media (max-width: 760px) {
-  .workspace .scope {
-    min-height: 18px;
-    font-size: var(--size-axis);
-    padding-block: 0;
-  }
-}
-@media (max-width: 360px) {
-  .facts dl {
-    margin-block: var(--space-1);
-    font-size: var(--size-axis);
-    gap: var(--space-1);
-  }
-  .facts dd {
-    font-size: var(--size-axis);
-  }
-  .facts .scope {
-    font-size: var(--size-axis);
-  }
-}
-@media (pointer: coarse) and (min-height: 601px) {
-  .bar .play,
   .drawer-head .ui-icon {
-    min-height: var(--target);
-    min-width: var(--target);
+    min-width: 36px;
   }
-  .bar .play {
-    min-width: 76px;
+  .drawer-head .sections {
+    gap: 1px;
+    padding-inline: 1px;
   }
-}
-/* Leave the projected head and navigation clear when retry actions share a
-   short screen. The detailed values and models remain accessible in Tools. */
-@media (max-height: 680px) and (max-width: 760px), (max-height: 465px) {
-  .workspace:has(.calculation-panel) .facts :is(dl, .place, .visibility, .caution) {
-    display: none;
-  }
-  .workspace:has(.calculation-panel) .facts {
-    top: 0;
-    transform: none;
+  .drawer {
+    padding-inline: 6px;
   }
 }
-@media (max-height: 465px) and (orientation: landscape) {
-  .workspace:has(.calculation-panel) .models {
-    display: none;
+@media (max-height: 440px) and (max-width: 559px) {
+  .compact-flight:not(.side-editor) .flight-stack {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    pointer-events: auto;
   }
-  .workspace:has(.calculation-panel) .upper .neighbors {
-    top: 0;
-    bottom: auto;
-    right: 0;
-    transform: none;
+  .compact-flight:not(.side-editor) .flyout {
+    min-height: max-content;
   }
-  .workspace .deck:has(.calculation-panel) {
-    --plot-height: 56px;
+  .compact-flight:not(.side-editor) .facts {
+    display: flex;
+    flex-direction: column;
+  }
+  .compact-flight:not(.side-editor) .neighbors {
+    order: -1;
+    margin-top: 0;
   }
 }
-/* Keep the fixed-field result legible above the camera row on short screens. */
-@media (orientation: landscape) and (max-height: 600px) {
-  .facts .field-result {
-    width: auto;
+@media (max-height: 300px) and (max-width: 559px) {
+  .workspace.compact-flight {
+    --desk: 4px;
+    --fly-top: calc(var(--pad-top) + 56px);
+    --base: calc(var(--pad-bottom) + var(--deck) + 4px);
   }
+  .compact-flight .facts {
+    padding-top: 0;
+  }
+  .compact-flight .neighbors > button {
+    min-height: 32px;
+  }
+}
+</style>
 
-  .facts h2 small {
-    padding-inline-start: var(--space-1);
-    display: inline;
-  }
-  .upper .facts {
-    top: 4px;
-    transform: none;
-  }
-  .upper .facts::before {
-    inset: -4px -6px;
-  }
+<style>
+.hud.flight-hud > header {
+  --icon-size: var(--carbon-row);
+  inset-inline: max(var(--carbon-gap), env(safe-area-inset-left))
+    max(var(--carbon-gap), env(safe-area-inset-right));
+  filter: none;
+  padding-top: max(var(--carbon-gap), var(--visible-top));
+  justify-content: flex-start;
+  gap: 0;
 }
-/* Size the readout to the actual gap between the header and measured deck.
-   A trial, folded editor or multi-line model name can change that gap. */
-@container flight-sky (max-height: 272px) and (min-height: 256px) {
-  .upper .facts dl {
-    margin-block: var(--space-1);
-    row-gap: 2px;
-  }
-  .upper .facts .visibility {
-    padding-top: var(--space-1);
-  }
+.flight-hud :is(.exits, #flight-title, .tools) {
+  display: flex;
+  align-items: center;
+  background: var(--carbon-deep);
+  min-height: calc(var(--carbon-row) + 14px);
+  box-shadow: var(--carbon-shadow);
+  border-radius: var(--carbon-radius);
+  padding: 5px;
+  gap: 2px;
 }
-@container flight-sky (max-height: 255px) {
-  .upper .facts {
-    top: 5px;
-    transform: none;
-  }
-  .upper .facts :is(.speed, .speed + dd, .place) {
-    display: none;
-  }
-  .upper .facts:has(.scope, .landscape-switch, .caution) dl {
-    display: none;
-  }
+.flight-hud .exits {
+  border-radius: 6px 0 0 6px;
+  flex: none;
 }
-@container flight-sky (max-height: 210px) and (max-width: 730px) {
-  .upper .facts :is(.height, .height + dd, .power, .power + dd) {
-    display: none;
-  }
+.flight-hud #flight-title {
+  min-width: 0;
+  pointer-events: auto;
+  border-radius: 0 6px 6px 0;
+  font-size: 14px;
+  line-height: 1.25;
+  padding-inline: 12px;
 }
-@container flight-sky (max-height: 145px) {
-  .upper .facts dl {
-    display: none;
-  }
-}
-@media (orientation: portrait) and (max-width: 760px) {
-  .facts dl {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .facts .shower {
-    flex-wrap: wrap;
-  }
-}
-@media (max-width: 360px) and (orientation: portrait) {
-  .facts .shower {
-    display: grid;
-    gap: 0;
-  }
-  .facts .shower i {
-    display: none;
-  }
-}
-
-/* Model choices and comparison remain available under Tools → Models.
-   At narrow landscape sizes the three cards would occupy the graph itself. */
-@media (max-width: 439px) and (max-height: 500px), (max-width: 559px) and (max-height: 350px) {
-  .workspace .deck :is(.sheet, .models) {
-    display: none;
-  }
-}
-@media (orientation: landscape) and (max-height: 420px) {
-  /* Two cutouts can leave less space than the nominal screen width.
-     Reserve the right edge for entry navigation in the narrow layout. */
-  @container flight-models (max-width: 536px) {
-    .workspace .deck .models {
-      display: none;
-    }
-  }
-  @container flight-sky (max-height: 141px) {
-    .upper:has(.sky-actions) .facts:has(button) h2 {
-      display: none;
-    }
-  }
-  @container flight-sky (max-height: 110px) {
-    .upper:has(.sky-actions) .facts[data-readout='magnitude'] dl,
-    .upper:has(.sky-actions) .facts:has(button) .visibility {
-      display: none;
-    }
-  }
-  /* Keep the reference result clear of the camera row when browser
-     controls leave only two lines above it. */
-  @container flight-sky (max-height: 96px) and (min-height: 65px) {
-    .upper:has(.sky-actions) .facts:has(button) .shower,
-    .upper:has(.sky-actions) .facts h2 small {
-      display: none;
-    }
-    .upper:has(.sky-actions) .facts:not(:has(button)) {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      flex-wrap: wrap;
-      width: min(38cqw, 272px);
-    }
-    .upper:has(.sky-actions) .facts :is(h2, .landscape-switch) {
-      margin: 0;
-    }
-    .upper:has(.sky-actions) .facts .visibility {
-      width: 100%;
-    }
-  }
-}
-/* Leave space for the camera row when increased text spacing wraps the
-   model and speed. Full details remain in Overview. */
-@container flight-sky (min-width: 731px) and (max-height: 310px) {
-  .upper .facts {
-    top: 6px;
-    transform: none;
-  }
-  .upper .facts :is(.place, .speed, .speed + dd) {
-    display: none;
-  }
-  .upper .facts dl {
-    margin-block: var(--space-1);
-  }
-  .upper .facts:has(.scope, .landscape-switch, .caution) dl {
-    display: none;
-  }
-}
-@container flight-sky (max-height: 120px) and (max-width: 525px) {
-  .upper .facts {
-    top: 0;
-    transform: none;
-  }
-  .upper .facts :is(.visibility, .place, dl),
-  .upper .facts:has(button) :is(h2, .shower) {
-    display: none;
-  }
-  .upper .neighbors {
-    right: 0;
-    transform: none;
-    z-index: 1;
-  }
-}
-@container flight-sky (max-height: 64px) {
-  .upper .facts:not(:has(button)) {
-    display: none;
-  }
-}
-@container flight-sky (max-height: 24px) {
-  .upper .neighbors,
-  .upper .facts {
-    display: none;
-  }
-}
-/* When there is only space for one cursor quantity, keep site brightness
-   distinct from the whole-flight reference result. */
-.upper .facts[data-readout='magnitude'] {
-  width: min(33vw, 200px);
-}
-.upper .facts[data-readout='magnitude'] h2 {
-  font-size: var(--size-section);
-  margin: 1px 0 3px;
-}
-.upper .facts[data-readout='magnitude'] dl {
+.flight-hud .flight-identity {
   display: grid;
-  margin: 0 0 4px;
-  font-size: var(--size-note);
-  grid-template-columns: 1fr auto;
+  min-width: 0;
 }
-.facts[data-readout='magnitude'] dl > :not(.received, .received + dd) {
+.flight-hud .flight-identity :is(strong, small) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.flight-hud .flight-identity small {
+  font-size: 12px;
+  color: var(--carbon-soft);
+}
+.hud.flight-hud header .tools {
+  margin-left: auto;
+  flex: none;
+  gap: 2px;
+}
+.flight-hud #flight-commands {
+  display: contents;
+}
+.flight-hud header :is(.tools, .exits) .glass {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  border-radius: var(--carbon-control);
+  color: var(--carbon-text);
+  padding: 0;
+}
+.flight-hud header .exits .glass {
+  padding-inline: 6px;
+  font-size: 13px;
+}
+.flight-hud header .exits .primary svg,
+.flight-hud header .exits .continue svg {
+  display: block;
+}
+.flight-hud header .exits .primary {
+  border-radius: 6px 0 0 6px;
+}
+.flight-hud header .tools {
+  margin-inline-start: 8px;
+}
+.flight-hud header .save-sky .work-mark {
+  right: -1px;
+  bottom: -1px;
+}
+.flight-hud header .tools .graph-toggle {
+  flex: none;
+}
+.flight-hud header .tools .glass {
+  flex: none;
+}
+.flight-hud header :is(.tools, .exits) button:hover {
+  background-color: var(--carbon-hover);
+}
+.flight-hud header .tools button {
+  width: auto;
+  min-width: var(--carbon-row);
+  border-radius: var(--carbon-control);
+}
+.flight-hud header .tools .glass {
+  width: var(--carbon-row);
+}
+.flight-hud header .tools .more span,
+.flight-hud header .exits .continue small {
   display: none;
 }
-.facts[data-readout='magnitude'] .received + dd {
-  font-size: var(--size-section);
-  font-weight: 600;
-}
-@media (orientation: portrait) and (min-width: 382px) and (max-width: 760px) {
-  .upper .facts[data-readout='strip'] {
-    display: grid;
-    grid-template-columns: max-content max-content 1fr max-content;
-    align-items: baseline;
-    width: 100%;
-    top: auto;
-    bottom: 50px;
-    transform: none;
-    border-radius: 12px;
-    background: #101521ed;
-    border: 1px solid var(--line);
-    padding: 8px 10px 7px;
-    text-shadow: none;
-    white-space: nowrap;
-    font-size: var(--size-note);
+@media (max-width: 1119px) {
+  .flight-hud header .exits .primary span,
+  .flight-hud header .exits .continue {
+    font-size: 0;
   }
-  .facts[data-readout='strip']::before,
-  .facts[data-readout='strip'] .shower i {
+  .flight-hud header .exits .glass {
+    min-width: var(--carbon-row);
+    gap: 0;
+  }
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .flight-hud header .exits .primary span {
     display: none;
   }
-  .facts[data-readout='strip'] .shower {
-    display: contents;
+  .flight-hud header .exits .glass {
+    min-width: 44px;
   }
-  .facts[data-readout='strip'] .stream-name,
-  .facts[data-readout='strip'] h2 {
-    font: 600 var(--size-body) var(--font-ui);
-    margin: 0;
-    text-transform: none;
-    letter-spacing: normal;
-    color: var(--text);
-  }
-  .facts[data-readout='strip'] .stream-name::after {
-    content: ' · ';
-    white-space: pre;
-  }
-  .facts[data-readout='strip'] .shower span:last-child {
-    grid-area: 1 / 3;
-    justify-self: center;
+  .flight-hud header #flight-title {
     padding-inline: 6px;
-    font-size: var(--size-note);
-    font-weight: 500;
   }
-  .facts[data-readout='strip'] .place {
-    display: block;
-    font-size: var(--size-note);
+  .flight-hud header .tools {
+    margin-inline-start: auto;
   }
-  .upper .facts[data-readout='strip'] dl {
-    grid-column: 1/-1;
-    margin: 7px 0 6px;
-    grid-auto-flow: column;
-    grid-template-columns: repeat(4, max-content);
-    grid-template-rows: auto 16px;
-    justify-content: space-between;
-    gap: 2px 8px;
-    line-height: 1.2;
+  .flight-hud .flight-identity {
+    max-width: 140px;
   }
-  .facts[data-readout='strip'] dd {
-    font-size: var(--size-note);
-    font-weight: 600;
-    text-align: left;
+  .hud.flight-hud header .tools {
+    margin-left: auto;
   }
-  .facts[data-readout='strip'] dd:last-child {
-    font-size: 15px;
-    text-align: right;
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 600px),
+  (orientation: landscape) and (min-width: 560px) and (max-width: 760px) {
+  .hud.flight-hud > header {
+    left: calc(
+      max(12px, env(safe-area-inset-left)) +
+        min(
+          380px,
+          46vw,
+          100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)) -
+            228px
+        ) +
+        10px
+    );
   }
-  .facts[data-readout='strip'] .visibility {
-    grid-column: 1/-1;
-    font-size: var(--size-note);
-    padding-top: 5px;
+}
+@media (max-width: 360px), (max-width: 720px) and (orientation: landscape) {
+  .flight-hud .graph-toggle span {
+    display: none;
   }
-  .facts[data-readout='strip'] .outcome {
-    flex-wrap: nowrap;
-  }
-  .facts[data-readout='strip'] .whole {
-    display: inline;
-  }
-  .facts[data-readout='strip'] .field-result {
-    width: auto;
-    flex-wrap: nowrap;
-  }
-  .upper:has([data-readout='strip']) .sky-actions {
-    max-width: none;
-    gap: var(--space-1);
-  }
-  .upper:has([data-readout='strip']) :is(.sky-actions, .neighbors) > button {
-    width: 39px;
-    height: 40px;
+  .flight-hud #flight-title {
+    font-size: 12px;
   }
 }
 </style>

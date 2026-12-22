@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
-import { openTool } from './tools'
+import { showFlightGraph, openTool } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const snapshot = (p: Page) => p.getByRole('region', { name: 'Current view', exact: true })
@@ -132,7 +132,7 @@ test('a Perseid snapshot pairs the reference result with its own chance and pres
   page: p,
 }) => {
   await guided(p, 'Inspect a Perseid')
-  await click(p, 'Jump to thermal emission peak', 'Observing conditions')
+  await click(p, 'Models', 'Jump to thermal emission peak', 'Watch', 'Observing conditions')
   await field(p, 'Field azimuth').press('Home')
   await expect(p.getByTestId('field-chance')).toHaveText('1.81%')
   await click(p, 'Help')
@@ -237,7 +237,9 @@ test.describe('compact snapshots', () => {
     await guided(p, 'Inspect a Geminid')
     await click(p, 'More', 'Help', 'Keyboard shortcuts')
     await p.getByRole('checkbox', { name: 'Single-key shortcuts' }).uncheck()
-    await click(p, 'Close help', 'Zoom graph', 'Zoom in', 'Done')
+    await click(p, 'Close help')
+    await showFlightGraph(p)
+    await click(p, 'Zoom graph', 'Zoom in', 'Done')
     const cursor = field(p, 'Flight time')
     const max = await cursor.getAttribute('max')
     await openTool(p, 'Edit experiment')

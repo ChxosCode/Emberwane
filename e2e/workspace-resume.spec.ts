@@ -1,3 +1,4 @@
+import { showFlightGraph } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 import { nameSky, openSky, rows } from './fixtures/workspaceRows'
 import { libraryDatabaseName } from '../src/persistence/databaseName'
@@ -120,8 +121,9 @@ for (const study of ['Train', 'Recovery'] as const) {
       await start(p)
       await click(p, 'Explore', 'Inspect a Geminid')
       await expect(p.getByRole('dialog')).toHaveCount(0, until)
+      await showFlightGraph(p)
       await p.getByLabel('Graph quantity', { exact: true }).selectOption('mass')
-      await click(p, 'After flight')
+      await click(p, 'Tools', 'After flight')
       if (study === 'Train') await click(p, 'Simulate persistent train', 'Still', '+10s')
       else await click(p, 'Study recovery', 'Observer B', 'Adaptation', '+1s')
       const cursor = p.getByRole('slider', {
@@ -150,7 +152,7 @@ for (const study of ['Train', 'Recovery'] as const) {
       await expect(cursor).toHaveAttribute('aria-valuetext', before!)
       await expect(button(p, 'Play ' + study.toLowerCase())).toBeVisible()
       await click(p, 'Back to flight')
-      await expect(p.getByRole('slider', { name: 'Flight time' })).toHaveAttribute(
+      await expect(p.getByLabel('Flight time', { exact: true })).toHaveAttribute(
         'aria-valuetext',
         // One second into Recovery is still inside this crossing’s Flight
         // interval. The ten-second Train returns to its parked cursor.

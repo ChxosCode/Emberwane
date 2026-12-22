@@ -7,7 +7,7 @@ Flight lets you stop a meteor in midair. You can examine its last few millisecon
 ## Compare two predictions in one minute
 
 1. From the sky, choose **Explore → Inspect a Geminid**. The example opens paused on the same particle that streaks across the opening view. This time you are looking at its Thermal prediction.
-2. Choose **Compare** and select **Emitted optical power** in the graph. On a small screen, use **Tools → Models** if the model buttons are hidden. Close or fold the editor to see the timeline.
+2. Choose **Models**, turn on **Compare** and select **Emitted optical power** in the graph. The curves use the same clock and vertical scale.
 3. Choose **Emission peak** beside **Empirical**. At 08:01:27.462 UTC the model predicts about 1,049 watts of light. **Chart readings** gives the numbers at the cursor.
 4. Select **Thermal** by its name. The time stays fixed. Thermal predicts about 308 watts at this same instant.
 5. Choose Thermal’s **Emission peak**. The cursor advances 249 milliseconds to 08:01:27.711 UTC. The prediction is now about 1,480 watts. The Empirical flight has already ended.
@@ -24,11 +24,15 @@ Use **Refresh** for a new snapshot. **Chart readings** follows the cursor instea
 
 ## Move through a flight
 
+**Watch** opens with the graph hidden. Choose **Graph** or press **G** to show or hide it. **Fold** or **K** sets aside the editor while keeping its draft. Fold and graph visibility work independently. The clock keeps its current play or pause state.
+
+**Expand timeline** temporarily moves the chart outside the editor. Restore its size to bring it back. Use **Keep detached** while expanded or **Detach** at normal size to leave it floating. **Attach** puts it back below the editor. On phones, a detached chart sits above the editor in portrait and beside it in landscape. If the keyboard covers the available room, finish typing to reveal the graph again.
+
 - Drag the graph to pause and seek. The horizontal scale measures seconds from the original atmospheric crossing at 120 km. The UTC clock gives the corresponding instant in the sky.
 - Choose **Zoom** by the playback options or the magnifying glass beside **Chart readings** on a phone. Use **+** and **−** to change the time span around the cursor. **Full** restores the whole flight. Choose **Done** to keep the new range, then **Play** when ready. Closing without a change restores the previous play state.
 - Choose **Camera** or **More → Camera** to aim by angle or adjust the field of view. The clock holds while Camera is open. Turning stops Follow. Changing only the field of view keeps Follow on.
 - Scroll or pinch over the graph to zoom in time. Pinch or scroll over the sky to change the camera view. Drag the sky to look around. **Frame flight** fits the path, **Center meteor** moves to the current head and **Follow** tracks it. Zooming or tapping to reveal controls keeps tracking on. Drag the sky to release it. Lift both fingers after a pinch before starting a new gesture.
-- Select **Replay** to start at entry. **Loop** repeats the flight. On a phone, look under **More** for playback options and extra exits. Tap the editor heading to fold it and reveal the graph. Tap again to return to your edits. When you drag the heading, a highlighted edge shows which way the panel will move on release.
+- Select **Replay** to start at entry. **Loop** repeats the flight. On a phone, look under **More** for playback options and extra exits. Use the chevron beside **Tools** to fold or reopen the editor. Drag it up or down in portrait or sideways in landscape.
 - With the sky focused, Space toggles playback. **J** and **L** step backward and forward by the selected 1, 10 or 100 milliseconds. Hold Alt for 1 ms or Shift for 100 ms. **P** jumps to the emission peak and **C** toggles comparison.
 - With the graph focused, Left and Right move 1 ms, or 10 ms with Shift. Page Up and Page Down move 100 ms. Home and End jump to the visible edges. Open **Help → Keyboard shortcuts** for the commands available here.
 
@@ -36,28 +40,28 @@ Use **Refresh** for a new snapshot. **Chart readings** follows the cursor instea
 
 **Models** explains the assumptions. Empirical uses observed meteor behavior. Classical estimates drag and mass loss. Thermal adds heating and evaporation. The two numerical models are experimental. An **Experiment** is a trial using your settings. All of these are simulated flights.
 
-**Overview → Entry details** describes the original particle. Geocentric speed describes its approach before Earth’s gravitational acceleration. Earth-centered speed at entry includes that acceleration. Air-relative speed also accounts for the atmosphere turning with Earth. **Flight data** shows how the selected body changes as you move through time.
+**Tools → Overview → Entry details** describes the original particle. Geocentric speed describes its approach before Earth’s gravitational acceleration. Earth-centered speed at entry includes that acceleration. Air-relative speed also accounts for the atmosphere turning with Earth. **Flight data** shows how the selected body changes as you move through time.
 
-To answer “How bright was it from here?”, choose **Overview → Observation → Received peak** and read **Received magnitude**. Lower numbers mean brighter light.
+To answer “How bright was it from here?”, choose **Tools → Overview → Observation → Received peak** and read **Received magnitude**. Lower numbers mean brighter light.
 
 - **Emitted optical power** measures light produced by the meteor in watts. **Emission peak** always jumps to its maximum, whichever graph is open.
 - **Absolute magnitude** gives brightness at a standard distance of 100 km. **Geometric magnitude** uses your actual distance from the meteor. **Received magnitude** also accounts for atmospheric loss and obstructions.
 - **Best contrast** finds the most detectable instant against the sky. In the Classical Perseid example, emission peaks at 08:18:22.357 UTC, received brightness at 08:18:22.364 and contrast at 08:18:22.363.
 
-When an aurora is active, **Overview → Observation** shows the estimated share of sky light from the aurora at the cursor. In automatic mode, compare the reference-field chance with and without the aurora. A bright fold can reduce contrast or move the easiest instant to see the meteor while its direct received magnitude stays the same. Estimates use broad bands. Individual rays and custom colors are visual detail.
+When an aurora is active, **Tools → Overview → Observation** shows the estimated share of sky light from the aurora at the cursor. In automatic mode, compare the reference-field chance with and without the aurora. A bright fold can reduce contrast or move the easiest instant to see the meteor while its direct received magnitude stays the same. Estimates use broad bands. Individual rays and custom colors are visual detail.
 
 Detection covers the whole event. **Watching best path** assumes you look at the most detectable part of the flight. **Reference field chance** applies to the simulated observer’s fixed field. That second probability goes with **Seen** or **Missed**. Turning your camera leaves both probabilities unchanged.
 
 ## Try a heavier particle
 
-1. In the Geminid example, open **Experiment → Physical**. On a phone, open **Tools** first.
-2. Set **Mass** to 316 mg. Press Enter or tap outside the field. Wait for the calculation, then choose the Experiment emission peak.
+1. In the Geminid example, open **Experiment → Physical**.
+2. Choose the **316** mg preset. At the original Thermal peak the trial emits about 3,887 W. Choose **Peak detail** to compare the curves without moving the clock. The new peak reaches about 4,162 W another 61.4 ms later. Select that peak to jump to it.
 3. Compare the new light curve with Thermal. Change the graph to remaining mass. At the same time, how much of each body survives?
 4. In **Breakup**, try a split. Selecting a fragment changes its graph and measurements. The other fragments still contribute to the event’s light and detection. **Reset breakup** restores the original breakup rule and keeps your edited physical values.
 
-**Emission** explores color and elemental composition. **Appearance** compares exposure and optics in slots A and B. **Illumination** explores the flash on the sky and ground. Element, illumination and surface graphs describe one solution. Their model cards compare **Emitted power at cursor**. Use **Chart readings** for the graph’s own units.
+In **Tools**, **Emission** explores color and elemental composition. **Appearance** compares exposure and optics in slots A and B. **Illumination** explores the flash on the sky and ground. Element, illumination and surface graphs describe one solution. Their model cards compare **Emitted power at cursor**. Use **Chart readings** for the graph’s own units.
 
-**Enhanced** boosts displayed light 40×. Physical measurements and detection stay unchanged. **After flight** opens the glowing train and observer recovery studies. Select **Use Thermal** if prompted.
+**Enhanced** boosts displayed light 40×. Physical measurements and detection stay unchanged. **Tools → After flight** opens the glowing train and observer recovery studies. Select **Use Thermal** if prompted.
 
 ## Apply a meteor to the sky
 

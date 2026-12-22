@@ -1,6 +1,6 @@
 import { openActivity } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
-import { openTool, type ToolName } from './tools'
+import { showModels, openTool, type ToolName } from './tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const tools: [ToolName, string][] = [
@@ -25,7 +25,9 @@ async function inspect(page: Page) {
   await expect(button(page, 'Continue from here')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(exits).toBeFocused()
+  await showModels(page)
   await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled()
+  await button(page, 'Watch').click()
 }
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
@@ -68,7 +70,8 @@ for (const [width, height] of [
         await expect(button(page, 'Reopen After flight')).toBeVisible()
         await page.keyboard.press('Escape')
       }
-      await expect(button(page, width < 1180 ? 'Tools' : 'After flight')).toBeFocused()
+      await expect(button(page, 'Tools')).toBeFocused()
+      await showModels(page)
       await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
       await expect(button(page, 'Compare')).toHaveAttribute('aria-pressed', 'false')
       await expect(button(page, 'Play')).toBeVisible()
@@ -92,8 +95,10 @@ test('a compact picker, Escape and contextual help keep focus and comparison sta
   await expect(button(page, 'Reopen Models')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(button(page, 'Tools')).toBeFocused()
+  await showModels(page)
   await expect(button(page, 'Classical')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(page, 'Compare')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Watch').click()
   await button(page, 'More').click()
   await button(page, 'Help').click()
   const dialog = page.getByRole('dialog', { name: 'Help' })
@@ -157,7 +162,7 @@ test('guided controls fit short displays and both sides of the toolbar breakpoin
     [1920, 1080],
   ] as const) {
     await page.setViewportSize({ width, height })
-    await expect(button(page, width >= 1180 ? 'Overview' : 'Tools')).toBeVisible()
+    await expect(button(page, 'Tools')).toBeVisible()
     await expect(button(page, 'View example sky')).toBeVisible()
     await expect(button(page, width <= 760 || height <= 600 ? 'More' : 'Other exits')).toBeVisible()
     const overlaps = await page.locator('header button:visible').evaluateAll((buttons) => {

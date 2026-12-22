@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Locator } from '../tools/release/browser'
-import { openTool } from './tools'
+import { flightPreview, openTool, showModels } from './tools'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 async function click(page: Page, ...labels: string[]) {
   for (const label of labels) await button(page, label).click()
@@ -44,7 +44,9 @@ test('editor resize, rotation and keyboard collapse keep the same draft and proj
   await mass.fill('0.009')
   await expect(mass).toHaveAttribute('aria-invalid', 'true')
   await button(p, 'Expand editor').press('Enter')
-  await expect.poll(async () => (await box(panel)).height).toBeGreaterThan(680)
+  // The live graph occupies its own row even while the sheet expands.
+  await expect.poll(async () => (await box(panel)).height).toBeGreaterThan(baseline + 90)
+  await hit(time)
   await grip.press('Space')
   await expect(time).toBeVisible()
   await expect(time).toHaveAttribute('aria-valuetext', initial!)
@@ -71,12 +73,10 @@ test('editor resize, rotation and keyboard collapse keep the same draft and proj
     await expect
       .poll(async () => {
         const frame = await box(head),
-          r = await box(panel)
-        const center = width > height ? r.x + r.width : 0
-        const bottom = width > height ? (await box(p.locator('.ui-deck'))).y : r.y
+          center = await flightPreview(p)
         return Math.max(
-          Math.abs(frame.x + frame.width / 2 - (width + center) / 2),
-          Math.abs(frame.y + frame.height / 2 - (54 + bottom) / 2),
+          Math.abs(frame.x + frame.width / 2 - center.x),
+          Math.abs(frame.y + frame.height / 2 - center.y),
         )
       })
       .toBeLessThan(6)
@@ -91,6 +91,7 @@ test('editor resize, rotation and keyboard collapse keep the same draft and proj
   await click(p, 'Close panel')
   await expect(button(p, 'Tools')).toBeFocused()
   await expect(time).toHaveAttribute('aria-valuetext', initial!)
+  await showModels(p)
   await expect(button(p, 'Experiment')).toHaveCount(0)
 })
 test('touch grip snaps without scrubbing and persists size for each workspace', async ({

@@ -1,3 +1,4 @@
+import { delayOneReply, showFlightGraph, showModels } from './tools'
 import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -19,6 +20,7 @@ async function referenceFlight(page: Page, phone = false) {
   const quantity = plot.getByLabel('Graph quantity')
   const time = plot.getByLabel('Flight time')
   // Wait for the full time domain but keep single-model plots for scrubbing.
+  await showModels(page)
   await expect(button(page, 'Thermal')).toBeEnabled()
   await expect(button(page, 'Classical')).toBeEnabled()
   await expect(plot.locator('g[data-curve]')).toHaveCount(1)
@@ -150,6 +152,99 @@ test('zoom holds a moving flight, resumes on unchanged dismissal and leaves an e
   await expect(time).not.toHaveValue(held)
 })
 
+async function guidedTrial(page: Page) {
+  await page.goto('/')
+  for (const name of ['Pause', 'Explore', 'Inspect a Geminid', 'Edit experiment'])
+    await button(page, name).click()
+  const graph = page.getByRole('region', { name: 'Scientific graph' })
+  const time = graph.getByRole('slider', { name: 'Flight time' })
+  await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  const cursor = await time.inputValue()
+  await button(page, '316').click()
+  await expect(graph.locator('.cursor-reading')).toHaveText('3,887 W')
+  await expect(graph.locator('[data-curve]')).toHaveCount(2)
+  await expect(graph.locator('[data-curve=thermal]')).toBeVisible()
+  await expect(graph.locator('[data-curve=experiment]')).toBeVisible()
+  return { graph, time, cursor }
+}
+
+test('direct time zoom and peak detail keep the original and trial on a shared clock', async ({
+  page,
+}) => {
+  const { graph, time, cursor } = await guidedTrial(page)
+  const readRange = () =>
+    time.evaluate((el: HTMLInputElement) => [Number(el.min), Number(el.max)] as const)
+  const full = await readRange()
+  await button(page, 'Peak detail').click()
+  const detail = await readRange()
+  expect(detail[1] - detail[0]).toBeCloseTo(350, 2)
+  expect(detail[0]).toBeLessThan(Number(cursor))
+  expect(detail[1]).toBeGreaterThan(Number(cursor) + 61.4)
+  await expect(time).toHaveValue(cursor)
+  await button(page, 'Full flight').click()
+  expect(await readRange()).toEqual(full)
+  await expect(button(page, 'Zoom out of time range')).toBeDisabled()
+
+  await button(page, 'Play').click()
+  await button(page, 'Zoom into time range').click()
+  await expect(button(page, 'Play')).toBeVisible()
+  const held = await time.inputValue()
+  const zoomed = await readRange()
+  expect(zoomed[1] - zoomed[0]).toBeCloseTo((full[1] - full[0]) / 1.5, 2)
+  await button(page, 'Zoom out of time range').click()
+  expect(await readRange()).toEqual(full)
+  await expect(time).toHaveValue(held)
+  await expect(graph.getByRole('combobox', { name: 'Graph quantity' })).toHaveValue('power')
+})
+
+test('a pending Thermal replacement cannot become an implicit trial baseline', async ({ page }) => {
+  await delayOneReply(page)
+  const { graph, time, cursor } = await guidedTrial(page)
+  await showModels(page)
+  await page.getByLabel('CAMO photometry').check()
+  await expect(graph.locator('[data-curve=experiment]')).toBeVisible()
+  await expect(graph.locator('[data-curve=thermal]')).toHaveCount(0)
+  await expect(button(page, 'Peak detail')).toHaveCount(0)
+  await expect(time).not.toHaveAccessibleDescription(/Thermal/)
+  await button(page, 'Revert settings').click()
+  await expect(graph.locator('[data-curve=thermal]')).toBeVisible()
+  await expect(button(page, 'Peak detail')).toBeEnabled()
+  await expect(time).toHaveValue(cursor)
+})
+
+test('an applied meteor stands alone until re-edited, then supplies its own baseline', async ({
+  page,
+}) => {
+  const { graph, time, cursor } = await guidedTrial(page)
+  await button(page, 'Apply to sky').click()
+  await page
+    .locator('dialog.meteor-dialog[open]')
+    .getByRole('button', { name: 'Apply to sky' })
+    .click()
+  await expect(graph.locator('[data-curve]')).toHaveCount(1)
+  await expect(graph.locator('.legend')).toContainText('Applied')
+  await expect(button(page, 'Peak detail')).toHaveCount(0)
+  await button(page, '1,000').click()
+  await expect(graph.locator('[data-curve=applied]')).toBeVisible()
+  await expect(graph.locator('[data-curve=experiment]')).toBeVisible()
+  await expect(graph.locator('[data-curve=thermal]')).toHaveCount(0)
+  await expect(graph.locator('.legend')).toContainText('Trial · 1,000 mg')
+  await button(page, 'Peak detail').click()
+  await button(page, 'Chart readings').click()
+  const readings = page.getByRole('region', { name: 'Chart readings' })
+  await expect(readings.locator('dt')).toHaveText(['Trial', 'Applied'])
+  const applied = readings.locator('dd').last()
+  await expect(applied.locator('[aria-hidden=true]')).toHaveText('3,887 W')
+  await expect(applied.locator('.ui-sr-only')).toHaveText('3,887 watts')
+  await button(page, 'Close chart readings').click()
+  await showModels(page)
+  await button(page, 'Compare').click()
+  await expect(graph.locator('[data-curve=applied]')).toHaveCount(0)
+  await expect(graph.locator('[data-curve=thermal]')).toBeVisible()
+  await expect(graph.locator('[data-curve=experiment]')).toBeVisible()
+  await expect(time).toHaveValue(cursor)
+})
+
 test.describe('phone inspection timeline', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   test('the temporary header preserves the plot, cursor and camera through repeated taps and rotation', async ({
@@ -159,6 +254,7 @@ test.describe('phone inspection timeline', () => {
     await page.goto('/')
     for (const name of ['Pause', 'Explore', 'Inspect a Geminid']) await button(page, name).tap()
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    await showFlightGraph(page)
     const time = page.getByRole('slider', { name: 'Flight time' })
     await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
     const cursor = await time.inputValue()

@@ -21,7 +21,7 @@ async function open(p: Page, touch = false, trial = true) {
   await run('Restart observation')
   if (touch) await run('Geminids activity')
   else await openActivity(p)
-  await run('Inspect flight', 'Jump to thermal emission peak')
+  await run('Inspect flight', 'Models', 'Jump to thermal emission peak', 'Watch')
   if (trial) {
     await openTool(p, 'Illumination')
     await run('Try 1 kg fireball')
@@ -70,8 +70,11 @@ for (const path of ['directly', 'through Flight'] as const) {
       await click('Pause')
       await click('Explore')
       await click('Inspect a Geminid')
-      await expect(label(p, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
-      await click('After flight')
+      await expect(p.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+        'aria-valuetext',
+        '08:01:27.711 UTC',
+      )
+      await openTool(p, 'After flight')
       await click('Study recovery')
       await expect(button(p, 'Play recovery')).toBeVisible()
       if (path === 'through Flight') await click('Back to flight')
@@ -145,7 +148,7 @@ test.describe('Fixed-gaze observer', () => {
         await run('Recovery', 'Within 0.05 mag · Jump to observer recovery')
         await expect(age).toHaveText('+17.074 s')
         await run('Back to flight')
-        await expect(label(page, 'Flight time')).toHaveAttribute(
+        await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
           'aria-valuetext',
           '08:01:28.297 UTC',
         )
@@ -325,7 +328,10 @@ test.describe('Fixed-gaze observer', () => {
     await expect(button(page, 'Pause recovery')).toBeVisible()
     await run('Pause recovery', 'Before')
     await page.keyboard.press('o')
-    await expect(label(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+    await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+      'aria-valuetext',
+      '08:01:27.711 UTC',
+    )
     await page.keyboard.press('o')
     await expect(button(page, 'Play recovery')).toBeVisible()
     await expect(age).toHaveText('−2.436 s')

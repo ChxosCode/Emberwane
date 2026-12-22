@@ -1,8 +1,8 @@
 import { test, expect, type Page } from '../tools/release/browser'
-import { delayOneReply, openTool } from './tools'
+import { expectFlightModel, delayOneReply, openTool, showModels, showFlightGraph } from './tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const time = (page: Page) => page.getByRole('slider', { name: 'Flight time' })
+const time = (page: Page) => page.getByLabel('Flight time', { exact: true })
 const status = (page: Page) => page.getByRole('region', { name: 'Flight calculations' })
 const notice = (page: Page) => page.getByTestId('flight-notice')
 async function click(page: Page, ...names: string[]) {
@@ -54,7 +54,7 @@ test('Thermal replacement keeps the previous result labeled and locks only depen
   await expect(button(page, 'Replay')).toBeDisabled()
   await expect(button(page, 'Classical')).toBeEnabled()
   await expect(notice(page)).toHaveText(/interrupted.*Last Thermal result.*Retry Thermal/)
-  await click(page, 'After flight')
+  await click(page, 'Tools', 'After flight')
   await expect(button(page, 'Study recovery')).toBeDisabled()
   await expect(button(page, 'Simulate persistent train')).toBeDisabled()
   await click(page, 'Edit experiment')
@@ -66,7 +66,7 @@ test('Thermal replacement keeps the previous result labeled and locks only depen
   await expect(time(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
   await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled()
   await expect(button(page, 'Replay')).toBeEnabled()
-  await click(page, 'After flight')
+  await click(page, 'Tools', 'After flight')
   await expect(button(page, 'Study recovery')).toBeEnabled()
 })
 test('revert on compact screens keeps the same time and ignores the retired worker', async ({
@@ -76,12 +76,10 @@ test('revert on compact screens keeps the same time and ignores the retired work
   await delayOneReply(page)
   await launch(page)
   await expect(button(page, 'Revert settings')).toBeInViewport()
-  // The compact editor hides most of the deck. Its announcement must remain
-  // accessible, including while the old result is shown.
+  // The announcement stays accessible while the old result is shown.
   await expect(notice(page)).toBeVisible()
   await expect(notice(page)).toContainText('Last Thermal result')
-  // Feedback must move back to the timeline when its local editor is
-  // folded, without a second announcement or an inaccessible action.
+  // Folding must preserve the recovery action without a second announcement.
   const announced = await notice(page).textContent()
   await click(page, 'Collapse Models')
   await expect(button(page, 'Revert settings')).toBeInViewport()
@@ -98,6 +96,7 @@ test('revert on compact screens keeps the same time and ignores the retired work
   await expect(notice(page)).toHaveText('Thermal results available. GMN · uniform')
   await expect(status(page)).toHaveCount(0)
   await click(page, 'Close panel')
+  await showModels(page)
   await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled()
   await expect(time(page)).toHaveAccessibleDescription(/Thermal.*1,480 watts/)
   await expect(time(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
@@ -115,9 +114,11 @@ test('a missing initial solution reports failure and can be retried from the sam
   await expect(status(page)).toContainText('Thermal calculation in progress')
   await page.evaluate(() => window.dispatchEvent(new Event('reject-thermal')))
   await expect(page.getByTestId('phase')).toHaveText('Calculation failed')
+  await showFlightGraph(page)
   await expect(page.locator('.flight-plot .empty')).toHaveText('Thermal calculation failed')
   await expect(button(page, 'Revert settings')).toHaveCount(0)
   await click(page, 'Retry Thermal')
+  await showModels(page)
   await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled()
   await expect(button(page, 'Play')).toBeEnabled()
   await expect(status(page)).toHaveCount(0)
@@ -169,11 +170,12 @@ test('a late successful trial stays quiet while a newer mass is incomplete', asy
   await mass.fill('275')
   await mass.press('Enter')
   await expect(notice(page)).toContainText('Experiment calculation in progress')
-  await expect(page.locator('.trial-progress')).toBeInViewport()
+  await expect(page.locator('.experiment-status')).toHaveText('Calculating…')
+  await expect(page.locator('.experiment-status')).toBeInViewport()
   await expect(status(page)).toHaveCount(0)
   await mass.fill('-1')
   await page.evaluate(() => window.dispatchEvent(new Event('finish-trial')))
-  await expect(button(page, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'experiment')
   await page.clock.fastForward(300)
   await expect(notice(page)).toBeEmpty()
   await expect(button(page, 'Loop experiment')).toBeDisabled()

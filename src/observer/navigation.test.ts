@@ -9,7 +9,7 @@ import {
   restoreRoute,
 } from './navigation'
 
-it('routes restoration from studies, the folded Flight menu and an observation with layers off', () => {
+it('routes restoration from studies, the Flight shortcuts and an observation with layers off', () => {
   const { shower } = initialObservation('watchPerseids')
   const ui = {
     shower,
@@ -18,15 +18,15 @@ it('routes restoration from studies, the folded Flight menu and an observation w
     trainMode: false,
     recoveryMode: false,
   }
-  expect(restoreRoute(ui, false, true)).toMatch(
+  expect(restoreRoute(ui, false)).toMatch(
     /Turn on Perseid flights.*Perseids → Restore last experiment/,
   )
-  expect(restoreRoute(ui, true, false)).toBe('Perseids → Restore last experiment')
+  expect(restoreRoute(ui, true)).toBe('Perseids → Restore last experiment')
   ui.inspecting = true
-  expect(restoreRoute(ui, false, false)).toBe('Experiment → Physical → Restore last experiment')
+  expect(restoreRoute(ui, false)).toBe('Experiment → Physical → Restore last experiment')
   for (const key of ['trainMode', 'recoveryMode']) {
-    expect(restoreRoute({ ...ui, [key]: true }, false, true)).toBe(
-      'Back to flight → Tools → Experiment → Physical → Restore last experiment',
+    expect(restoreRoute({ ...ui, [key]: true }, false)).toBe(
+      'Back to flight → Experiment → Physical → Restore last experiment',
     )
   }
 })

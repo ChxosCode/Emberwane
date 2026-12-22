@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
-import { openTool } from './tools'
+import { showModels, expectFlightModel, openTool } from './tools'
 
 test.use({ actionTimeout: 15000 })
 
@@ -31,6 +31,7 @@ test('the same faint Perseid has three distinct peaks and neutral material compa
   const click = (name: string) => button(page, name).click()
   const time = page.getByRole('slider', { name: 'Flight time' })
   await click('Inspect flight')
+  await showModels(page)
   await expect(time).toHaveAttribute('aria-valuetext', /^08:00:02\.511/)
   await click('Jump to classical emission peak')
   await expect(time).toHaveAttribute('aria-valuetext', /^08:00:02\.752/)
@@ -129,6 +130,7 @@ test('Perseid illumination, surface, train and recovery keep the selected trial'
   await open(page)
   const click = (name: string) => button(page, name).click()
   await click('Inspect flight')
+  await showModels(page)
   await click('Jump to thermal emission peak')
   await openTool(page, 'Illumination')
   await click('Landscape')
@@ -152,5 +154,5 @@ test('Perseid illumination, surface, train and recovery keep the selected trial'
   await expect(page.getByTestId('train-age')).toHaveText('+1:00')
   await click('Back to flight')
   await expect(page.getByLabel('Flight time')).toHaveValue(peak)
-  await expect(button(page, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'experiment')
 })

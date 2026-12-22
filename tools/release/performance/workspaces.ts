@@ -61,7 +61,9 @@ export async function workspaces(
     await button('Explore').click()
     await sample('P10 Open Flight', async () => {
       await button('Inspect a Geminid').click()
-      await visible('[aria-label="Flight time"][aria-valuetext="08:01:27.711 UTC"]')
+      await visible(
+        '.workspace:has([aria-label="Flight time"][aria-valuetext="08:01:27.711 UTC"]) .edit-stamp',
+      )
     })
     await openTool(page, 'Edit experiment')
     const speed = field('Air-relative speed at entry')
@@ -125,7 +127,7 @@ export async function workspaces(
     })
     await sample('P14 Return to Flight', async () => {
       await button('Back to flight').click()
-      await visible('[aria-label="Flight time"]')
+      await visible('.workspace:has([aria-label="Flight time"]) .edit-stamp')
     })
     await button((await button('More').isVisible()) ? 'More' : 'Other exits').click()
     await button('Leave example').click()

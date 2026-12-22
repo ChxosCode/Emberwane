@@ -1,7 +1,7 @@
 import { openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import type { Scenario } from '../src/scenarios'
-import { waitForSurvey } from './tools'
+import { expectFlightModel, waitForSurvey } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const utc = (p: Page) => p.getByLabel('Simulation UTC')
@@ -114,7 +114,7 @@ test('a paused 60× Thermal opening restores the same meteor pixels and inspecti
   await expect(last).toBeEnabled()
   await last.click()
   await expect(p.getByLabel('Flight time')).toHaveAttribute('aria-valuetext', /^08:01:27\.711/)
-  await expect(button(p, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(p, 'thermal')
 })
 
 test('canceling a pending panorama keeps the current sky and rejects concurrent work', async ({

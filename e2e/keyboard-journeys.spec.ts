@@ -73,7 +73,10 @@ async function inspect(page: Page) {
   await activate(page, 'Inspect a Geminid')
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
   await expect(region(page, 'Flight inspection')).toBeFocused()
-  await expect(slider(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.711 UTC',
+  )
 }
 
 test.use({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
@@ -107,9 +110,9 @@ test('keyboard only: correct an experiment, read and step Flight and Train, then
   await page.keyboard.press('ArrowRight')
   await expect(cursor).toHaveAttribute('aria-valuetext', '08:01:27.712 UTC')
 
-  await reach(page, button(page, 'After flight'), 'Shift+Tab')
+  await reach(page, button(page, 'Tools'), 'Shift+Tab')
   await page.keyboard.press('Enter')
-  await activate(page, 'Simulate persistent train')
+  await activate(page, 'After flight', 'Simulate persistent train')
   await expect(region(page, 'Persistent train')).toBeFocused()
   const train = slider(page, 'Time after flight')
   await reach(page, train)

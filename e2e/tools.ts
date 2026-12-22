@@ -1,3 +1,5 @@
+import type { PreviewRect } from '../src/observer/view'
+import type { Model } from '../src/simulation/solutions'
 import { expect, type Locator, type Page } from '@playwright/test'
 
 // Compare astronomical pixels only after the optional survey's final frame.
@@ -6,6 +8,19 @@ export async function waitForSurvey(page: Page) {
     'data-milky-way',
     'ready',
   )
+}
+
+// Sample the same sky coordinates used for framing even in clean preview,
+// where the ring and paths are intentionally absent.
+export async function flightPreview(page: Page) {
+  const rect = JSON.parse(
+    (await page.locator('.workspace').getAttribute('data-preview'))!,
+  ) as PreviewRect
+  return {
+    ...rect,
+    x: Math.round(rect.left + rect.width / 2),
+    y: Math.round(rect.top + rect.height / 2),
+  }
 }
 
 export type ToolName =
@@ -18,9 +33,30 @@ export type ToolName =
   | 'After flight'
 
 export async function openTool(page: Page, name: ToolName) {
-  const tools = page.getByRole('button', { name: 'Tools', exact: true })
-  if (await tools.isVisible()) await tools.click()
-  await page.getByRole('button', { name, exact: true }).click()
+  await page.getByRole('button', { name: 'Tools', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Flight tools' })
+    .getByRole('button', { name, exact: true })
+    .click()
+}
+
+// Watch starts with the graph stowed. Keep reading the single mounted
+// Flight clock via its label, and explicitly reveal the graph to interact.
+export async function showFlightGraph(page: Page) {
+  const graph = page.getByRole('button', { name: 'Graph', exact: true })
+  if ((await graph.getAttribute('aria-pressed')) !== 'true') await graph.click()
+  await expect(page.getByRole('slider', { name: 'Flight time', exact: true })).toBeVisible()
+}
+
+export async function expectFlightModel(page: Page, model: Model, options?: { timeout: number }) {
+  await expect(page.locator('.flight-identity')).toHaveAttribute('data-model', model, options)
+}
+
+export async function showModels(page: Page) {
+  const panel = page.getByRole('region', { name: 'Models', exact: true })
+  if (!(await panel.isVisible()))
+    await page.getByRole('button', { name: 'Models', exact: true }).click()
+  await expect(panel).toBeVisible()
 }
 
 // Only the first matching Thermal reply is held. Retry runs the real solver.

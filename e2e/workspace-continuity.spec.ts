@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
-import { waitForSurvey } from './tools'
+import { showFlightGraph, waitForSurvey } from './tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const sky = (page: Page) => page.getByLabel('Night sky', { exact: true })
@@ -19,8 +19,9 @@ test('an expanded editor keeps a valid camera and draft through a hidden rotatio
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page)
+  await button(page, 'More').click()
   await button(page, 'Follow').click()
-  await button(page, 'Tools').click()
+  await page.keyboard.press('Escape')
   await button(page, 'Edit experiment').click()
   const mass = page.getByRole('spinbutton', { name: 'Mass', exact: true })
   await mass.fill('-1')
@@ -30,8 +31,7 @@ test('an expanded editor keeps a valid camera and draft through a hidden rotatio
   await page.keyboard.press('h')
   await expect(sky(page)).toBeFocused()
 
-  // The rail is measurable. Returning to a full-height sheet leaves no
-  // sky, so the fallback must discard the rail's horizontal offset.
+  // The reframed sky follows the Flyout and graph through hidden rotation.
   for (const [width, height] of [
     [844, 390],
     [390, 844],
@@ -43,12 +43,13 @@ test('an expanded editor keeps a valid camera and draft through a hidden rotatio
         page.evaluate(() => {
           const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
           const head = box('.head-ring')
-          const left = innerWidth > innerHeight ? box('.workspace .ui-drawer').right : 0
-          const top = box('header').bottom + 4
-          const bottom = box('.ui-deck').top
+          const root = box('.workspace')
+          const { left, top, width, height } = JSON.parse(
+            document.querySelector('.workspace')!.getAttribute('data-preview')!,
+          )
           return Math.hypot(
-            head.x + head.width / 2 - (innerWidth + left) / 2,
-            head.y + head.height / 2 - (bottom + top) / 2,
+            head.x + head.width / 2 - root.left - left - width / 2,
+            head.y + head.height / 2 - root.top - top - height / 2,
           )
         }),
       )
@@ -61,6 +62,7 @@ test('an expanded editor keeps a valid camera and draft through a hidden rotatio
   await expect(mass).toHaveAttribute('aria-invalid', 'true')
   await button(page, 'Close panel').click()
   await expect(flightTime(page)).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
+  await button(page, 'More').click()
   await expect(button(page, 'Follow')).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -69,6 +71,7 @@ test('fullscreen entry and browser exit preserve the hidden Flight, graph range 
 }) => {
   await open(page)
   await button(page, 'Follow').click()
+  await showFlightGraph(page)
   const cursor = flightTime(page)
   const full = await cursor.getAttribute('max')
   await cursor.press('+')
@@ -106,6 +109,7 @@ test('hiding an open chart removes its popover and cancels unfinished sky and gr
   page,
 }) => {
   await open(page, 'Inspect a Geminid')
+  await showFlightGraph(page)
   await button(page, 'Chart readings').click()
   await page.keyboard.press('h')
   await expect(sky(page)).toBeFocused()

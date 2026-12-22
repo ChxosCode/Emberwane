@@ -61,7 +61,7 @@ export async function verifyTabletExperiment(page: Page) {
   await open(page, 'Inspect a Geminid')
   const time = page.getByLabel('Flight time', { exact: true })
   await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
-  await tap(page, 'Tools', 'Edit experiment')
+  await tap(page, 'Edit experiment')
   const field = page.getByRole('spinbutton', { name: 'Efficiency', exact: true })
   await field.fill('-1')
   const cursor = page.locator('.edit-stamp')

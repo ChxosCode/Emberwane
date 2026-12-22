@@ -1,3 +1,4 @@
+import { showModels, flightPreview } from './tools'
 import { openActivity, openSubject } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 
@@ -24,7 +25,7 @@ async function open(page: Page, phone = false, ref = false) {
     await expect(label(page, 'Meteor optics')).toHaveValue('refined')
     if (ref) await label(page, 'Meteor optics').selectOption('reference')
   }
-  await run('Inspect flight', 'Jump to thermal emission peak')
+  await run('Inspect flight', 'Models', 'Jump to thermal emission peak', 'Watch')
   await expect(label(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
 }
 test.afterEach(async ({ page }) => {
@@ -44,9 +45,8 @@ async function frame(p: Page) {
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   )
-  const deck = await p.locator('.deck').boundingBox()
-  const y = Math.round((deck!.y + Math.min(58, deck!.y * 0.17)) / 2)
-  return p.screenshot({ clip: { x: 565, y: y - 148, width: 150, height: 232 }, scale: 'css' })
+  const { x, y } = await flightPreview(p)
+  return p.screenshot({ clip: { x: x - 75, y: y - 148, width: 150, height: 232 }, scale: 'css' })
 }
 async function litLength(p: Page, b: Buffer) {
   return p.evaluate(async (bytes) => {
@@ -78,12 +78,18 @@ for (const dpr of [1, 2]) {
         'Breakup',
         'Try 8 fragments at +1.15 s',
         'Inspect trial emission peak',
+        'Tools',
         'Emission',
         'Composition',
         'Na 4×',
       )
       await page.keyboard.press('a')
-      await run('Clean preview', 'Enhanced', 'Inspect at 1 degree', '16 ms', 'Measure')
+      await run('Clean preview')
+      await page
+        .getByRole('region', { name: 'Appearance', exact: true })
+        .getByRole('button', { name: 'Enhanced', exact: true })
+        .click()
+      await run('Inspect at 1 degree', '16 ms', 'Measure')
       await expect(page.locator('.peak-guide,.head-ring,.paths')).toHaveCount(0)
       await expect(page.getByTestId('instantDeg')).toHaveText('0.00″')
       await expect(page.getByTestId('exposureDeg')).toHaveText(/12\.5\d′/)
@@ -105,8 +111,9 @@ for (const dpr of [1, 2]) {
       await run('Back 10 milliseconds', 'Forward 10 milliseconds')
       expect((await frame(page)).equals(continuous)).toBe(true)
       await expect(label(page, 'Flight time')).toHaveValue(at)
+      await showModels(page)
       await expect(button(page, 'Experiment')).toContainText('2,915 W')
-      await run('Emission')
+      await run('Tools', 'Emission')
       await expect(page.getByTestId('emission-power')).toHaveText('2,915 W')
       await run('Back to observation')
       await expect(label(page, 'Field of view')).toHaveValue('72')
@@ -121,7 +128,13 @@ test('late erosion, grain markers and branch measurements survive tracked exposu
   const run = click(page)
   await run('Edit experiment', 'Breakup')
   await label(page, 'Breakup mechanism').selectOption('erosion')
-  await run('Inspect trial emission peak', 'Appearance', 'Inspect at 2 degrees', 'Clean preview')
+  await run(
+    'Inspect trial emission peak',
+    'Tools',
+    'Appearance',
+    'Inspect at 2 degrees',
+    'Clean preview',
+  )
   const time = label(page, 'Flight time')
   await time.press('Home')
   for (let i = 0; i < 10; i++) await time.press('PageUp')
@@ -144,8 +157,15 @@ test('late erosion, grain markers and branch measurements survive tracked exposu
   await expect(page.getByTestId('instantDeg')).toHaveText('3.09′')
   await run('Clean preview')
   await expect(page.locator('.component-point')).toHaveCount(0)
-  await run('Frame flight')
-  await expect(button(page, 'Follow')).toHaveAttribute('aria-pressed', 'false')
+  await page
+    .getByRole('region', { name: 'Appearance', exact: true })
+    .getByRole('button', { name: 'Frame flight', exact: true })
+    .click()
+  await expect(
+    page
+      .getByRole('region', { name: 'Appearance', exact: true })
+      .getByRole('button', { name: 'Follow', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('glare steps through 3.5% and preserves an explicit 1% train edit on restore', async ({
@@ -153,7 +173,7 @@ test('glare steps through 3.5% and preserves an explicit 1% train edit on restor
 }) => {
   await open(page)
   const run = click(page)
-  await run('Appearance', 'Optics')
+  await run('Tools', 'Appearance', 'Optics')
   const glare = label(page, 'Glare')
   await expect(glare).toHaveValue('1')
   await expect(glare).toHaveAttribute('step', '0.5')
@@ -175,6 +195,7 @@ test('glare steps through 3.5% and preserves an explicit 1% train edit on restor
     'Appearance A',
     'Back to observation',
     'Restore last experiment',
+    'Tools',
     'Appearance',
     'Optics',
   )
@@ -189,7 +210,7 @@ test('custom exposure and optics stay local to the inspector and copies detach',
 }) => {
   await open(page, false, true)
   const run = click(page)
-  await run('Appearance', 'Clean preview', 'Inspect at 5 degrees', 'Optics')
+  await run('Tools', 'Appearance', 'Clean preview', 'Inspect at 5 degrees', 'Optics')
   await expect(button(page, 'Reference')).toHaveAttribute('aria-pressed', 'true')
   const reference = await frame(page)
   await run('Refined')
@@ -247,13 +268,14 @@ test('sudden dust and combined breakups keep their calibrated power as the shutt
     await run('Edit experiment', 'Breakup')
     if (await button(page, 'Configure').isVisible()) await run('Configure')
     await label(page, 'Breakup mechanism').selectOption(mode)
-    await run('Inspect trial emission peak', 'Appearance')
+    await run('Inspect trial emission peak', 'Tools', 'Appearance')
     if ((await button(page, 'Clean preview').getAttribute('aria-pressed')) === 'false')
       await run('Clean preview')
     await run('Inspect at 5 degrees', 'Observation')
     const exposed = await frame(page)
     await run('1 ms')
     expect((await frame(page)).equals(exposed)).toBe(false)
+    await showModels(page)
     await expect(button(page, 'Experiment')).toContainText(peak)
   }
 })

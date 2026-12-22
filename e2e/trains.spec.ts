@@ -24,7 +24,7 @@ async function open(page: Page, thermal = true, touch = false) {
   if (touch) await run('Geminids activity')
   else await openActivity(page)
   await run('Inspect flight')
-  if (thermal) await run('Jump to thermal emission peak')
+  if (thermal) await run('Models', 'Jump to thermal emission peak', 'Watch')
   return run
 }
 
@@ -106,7 +106,7 @@ test.describe('Atmospheric replay', () => {
     page,
   }) => {
     const run = await open(page)
-    const time = await label(page, 'Flight time').inputValue()
+    const time = await page.getByLabel('Flight time', { exact: true }).inputValue()
     await page.keyboard.press('d')
     await run('Simulate persistent train', 'Enhanced')
     const age = page.getByTestId('train-age')
@@ -151,12 +151,12 @@ test.describe('Atmospheric replay', () => {
     )
     expect(change).toBeGreaterThan(600)
     await run('Reset train', '+2m', 'Back to flight')
-    await expect(label(page, 'Flight time')).toHaveValue(time)
+    await expect(page.getByLabel('Flight time', { exact: true })).toHaveValue(time)
     await expect(label(page, 'Playback speed')).toHaveValue('0.1')
-    await run('After flight', 'Resume train')
+    await run('Tools', 'After flight', 'Resume train')
     await expect(age).toHaveText('+2:00')
     await run('End experiment')
-    await expect(button(page, 'After flight')).toHaveAttribute('aria-pressed', 'false')
+    await expect(button(page, 'Watch')).toHaveAttribute('aria-pressed', 'true')
     await run('Back to observation')
     await expect(label(page, 'Field of view')).toHaveValue('72')
     await expect(label(page, 'Breakup')).toHaveValue('erosion')
@@ -166,7 +166,14 @@ test.describe('Atmospheric replay', () => {
     page,
   }) => {
     const run = await open(page, false)
-    await run('After flight', 'Use Thermal', 'Simulate persistent train', 'First 30 seconds', '+2s')
+    await run(
+      'Tools',
+      'After flight',
+      'Use Thermal',
+      'Simulate persistent train',
+      'First 30 seconds',
+      '+2s',
+    )
     const age = page.getByTestId('train-age')
     await expect(age).toHaveText('+2.000 s')
     await label(page, 'Time after flight').press('ArrowRight')
@@ -193,9 +200,12 @@ test.describe('Atmospheric replay', () => {
     await expect(age).toHaveText('+15:00')
     await expect(button(page, 'Play train')).toBeVisible()
     await run('Emission peak', 'Back to flight')
-    await expect(label(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+    await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+      'aria-valuetext',
+      '08:01:27.711 UTC',
+    )
     await run('Next entry')
-    await expect(button(page, 'After flight')).toHaveAttribute('aria-pressed', 'false')
+    await expect(button(page, 'Watch')).toHaveAttribute('aria-pressed', 'true')
     await run('Back to observation')
     await expect(label(page, 'Sky model')).toHaveValue('empirical')
   })

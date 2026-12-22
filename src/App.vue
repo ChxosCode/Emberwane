@@ -21,7 +21,7 @@ import WorkspaceExits from './components/WorkspaceExits.vue'
 import { destinations, restoreRoute, type Exit } from './observer/navigation'
 import { provideNavigationSurfaces } from './observer/navigationSurfaces'
 import MoreActions from './components/MoreActions.vue'
-import { flightToolsQuery, provideActionLayout } from './observer/compactLayout'
+import { provideActionLayout } from './observer/compactLayout'
 import { availableFocusTarget, useCompactPanel } from './observer/usePanelFocus'
 import { timelineIncrement } from './observer/timelineSteps'
 import {
@@ -39,7 +39,7 @@ import SkyStatus from './components/SkyStatus.vue'
 import ExploreSky from './components/ExploreSky.vue'
 import ObservationHint from './components/ObservationHint.vue'
 import { createOpeningHints, type OpeningHint } from './observer/openingHints'
-import FlightTools from './components/FlightTools.vue'
+import { flightLayout } from './observer/flightLayout'
 import ObserverHelp from './components/ObserverHelp.vue'
 import { fireballCommand, flightTools, toggleTool } from './observer/flightTools'
 import {
@@ -133,6 +133,8 @@ const supportsFullscreen = document.fullscreenEnabled
 const reader = useTemplateRef<
   SnapshotReader & {
     workspaceKind: 'flight' | 'train' | 'recovery'
+    toggleFold?(): void
+    toggleGraph?(): void
     readFlightEditor?(): FlightEditor
     restoreFlightEditor?(editor: FlightEditor): void
   }
@@ -328,6 +330,13 @@ const galaxyNotice = computed(() => {
 })
 const actions = computed(() => destinations(visitOrigin.value))
 const inStudy = computed(() => inspection.trainMode || inspection.recoveryMode)
+const inFlight = computed(() => inspection.inspecting && !inStudy.value)
+const flightDisplay = ref(flightLayout())
+watch(
+  [() => inspection.inspecting, () => inspection.selected?.id, () => inspection.editorRevision],
+  () => Object.assign(flightDisplay.value, flightLayout(), { shown: !!inspection.panel }),
+)
+
 const workspace = computed(() =>
   inspection.recoveryMode
     ? 'Observer recovery'
@@ -394,11 +403,7 @@ function currentView(): ViewSnapshot {
       ])
   }
   if (restoreLabel.value) {
-    const route = restoreRoute(
-      inspection,
-      entriesEnabled.value,
-      window.matchMedia(flightToolsQuery).matches,
-    )
+    const route = restoreRoute(inspection, entriesEnabled.value)
     context.push(['Restorable in this tab', restoreLabel.value + '. ' + route + '.'])
   }
   if (
@@ -1149,7 +1154,14 @@ function handleShortcut(event: KeyboardEvent) {
       event.preventDefault()
       return
     }
-    if (key === 'v' || key === 'g' || key === 'm') return
+    if (key === 'g' || key === 'k') {
+      hidden.value = false
+      if (key === 'g') reader.value?.toggleGraph?.()
+      else reader.value?.toggleFold?.()
+      event.preventDefault()
+      return
+    }
+    if (key === 'v' || key === 'm') return
     if (key === 'r' || key === 'c' || key === 'p' || key === 'j' || key === 'l') {
       if (key === 'r') frameFlight()
       else if (key === 'c') {
@@ -1302,6 +1314,7 @@ onBeforeUnmount(() => {
       class="hud"
       :class="{
         carbon: !inspection.inspecting,
+        'carbon-surface flight-hud': inFlight,
         'bright-sky': optics && optics.zenith.skyMag < 12,
         inspecting: inspection.inspecting,
         training: inspection.trainMode,
@@ -1369,13 +1382,11 @@ onBeforeUnmount(() => {
               @open="cancelSearch"
               @choose="chooseExit"
             />
-            <FlightTools
-              v-if="inspection.inspecting && !inspection.trainMode && !inspection.recoveryMode"
-              :inspection="inspection"
-            />
+            <div v-show="inFlight" id="flight-title"></div>
           </template>
           <template #tools>
             <div class="tools">
+              <div v-show="inFlight" id="flight-commands"></div>
               <button
                 v-if="inspection.inspecting"
                 class="glass"
@@ -1713,6 +1724,7 @@ onBeforeUnmount(() => {
         "
         :inspection="inspection"
         :key="inspection.editorRevision"
+        :display="flightDisplay"
         :entry="inspection.selected"
         :read-assessment="readFlightAssessment"
         :hold-graph-zoom="holdGraphZoom"
@@ -1843,7 +1855,11 @@ onBeforeUnmount(() => {
     <!-- Safari 27.2 can omit later dialogs from its accessibility tree
          after More has hosted playback selects. Keep this dialog last.
          Its controls use deferred Teleports so they can mount first. -->
-    <MoreActions v-if="ready" ref="more" :class="{ 'carbon-surface': !inspection.inspecting }" />
+    <MoreActions
+      v-if="ready"
+      ref="more"
+      :class="{ 'carbon-surface': !inspection.inspecting || inFlight }"
+    />
   </main>
 </template>
 

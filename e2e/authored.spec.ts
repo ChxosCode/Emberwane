@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '../tools/release/browser'
 import { rows, nameSky, openSky } from './fixtures/workspaceRows'
-import { openTool } from './tools'
+import { showFlightGraph, openTool } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 async function click(p: Page, ...names: string[]) {
@@ -307,6 +307,7 @@ test('an authored Geminid plays through an Empirical sky and Last meteor reopens
   await click(p, 'Pause')
   await expect(button(p, 'Inspect featured Geminid')).toHaveCount(0)
   await p.keyboard.press('i')
+  await showFlightGraph(p)
   await expect(flight(p)).toBeVisible()
   await openTool(p, 'Edit experiment')
   await expect(mass(p)).toHaveValue('250000')

@@ -1,6 +1,6 @@
 import { openActivity, openConditions, openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
-import { openTool, waitForSurvey } from './tools'
+import { flightPreview, showModels, openTool, waitForSurvey } from './tools'
 
 function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true })
@@ -23,7 +23,10 @@ async function centerPixels(page: Page) {
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   )
-  return page.screenshot({ clip: { x: 495, y: 220, width: 290, height: 280 } })
+  const { x, y } = (await page.locator('.workspace').isVisible())
+    ? await flightPreview(page)
+    : { x: 640, y: 360 }
+  return page.screenshot({ clip: { x: x - 145, y: y - 140, width: 290, height: 280 } })
 }
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
@@ -80,6 +83,7 @@ test('all-sky candidates include distant flights and reference sightings across 
   await click('Flight data')
   await expect(page.getByText('276.8 km')).toBeVisible()
   await click('Observation')
+  await click('Watch')
   await click('Next reference sighting')
   await expect(page.getByTestId('reference')).toHaveText('Seen')
   const flight = page.getByLabel('Flight time')
@@ -112,7 +116,9 @@ test('changing sky brightness and transmission preserves the selected flight and
   const received = page.getByTestId('received-mag')
   const detect = page.getByTestId('detect')
   await expect(received).toHaveText('+3.54')
+  await showModels(page)
   await expect(button(page, 'Classical')).toBeEnabled()
+  await click('Watch')
   // Compare WebGL light without subpixel antialiasing of the SVG path.
   await click('Flight paths')
   const atPeak = await centerPixels(page)
@@ -218,15 +224,17 @@ test.describe('touch visibility controls', () => {
     await button(page, 'All sky').tap()
     await button(page, 'Brightest received').tap()
     await expect(page.getByTestId('received-mag')).toHaveText('+1.73')
-    // The Flight chart grip is separate from the activity panel in the sky.
-    const expand = button(page, 'Geminids')
+    // The graph follows its own control when switching between Watch and conditions.
+    const expand = button(page, 'Graph')
+    await expect(expand).toHaveAttribute('aria-pressed', 'false')
     await expand.tap()
-    await expect(expand).toHaveAttribute('aria-expanded', 'false')
+    await expect(expand).toHaveAttribute('aria-pressed', 'true')
     await button(page, 'Observing conditions').tap()
     await page.getByLabel('Atmospheric clarity').selectOption({ label: 'Hazy' })
     await button(page, 'Done').tap()
+    await expect(expand).toHaveAttribute('aria-pressed', 'true')
     await expand.tap()
-    await expect(expand).toHaveAttribute('aria-expanded', 'true')
+    await expect(expand).toHaveAttribute('aria-pressed', 'false')
     await expect(page.getByTestId('received-mag')).toHaveText('+2.64')
     await expect(page.getByLabel('Flight time')).toHaveAttribute('aria-valuetext', /^08:00:51\./)
   })

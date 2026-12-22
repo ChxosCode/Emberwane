@@ -1,3 +1,4 @@
+import { expectFlightModel } from '../e2e/tools'
 import { nameSky } from '../e2e/fixtures/workspaceRows'
 import { click, expect, start, type Page } from './profile'
 
@@ -8,10 +9,11 @@ export async function edit(p: Page, value: number) {
   await mass(p).press('Enter')
 }
 
-export async function trial(p: Page, value: number) {
+export async function trial(p: Page, value: number, historical = false) {
   await edit(p, value)
   await expect(button(p, 'Loop experiment')).toBeEnabled()
-  await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  if (historical) await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  else await expectFlightModel(p, 'experiment')
 }
 
 export async function createStudy(p: Page, name: string) {

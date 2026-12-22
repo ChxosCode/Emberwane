@@ -9,8 +9,8 @@ import { canScale, decimal, magnitude, standalone } from './measurements'
 export const modelColors: Record<Model, string> = {
   empirical: '#ffae60',
   classical: '#c5a1ff',
-  thermal: '#7aebd6',
-  experiment: '#7bbcff',
+  thermal: '#85d8f2',
+  experiment: '#96e4bb',
 }
 export const modelLabels: Record<Model, string> = {
   empirical: 'Empirical',
@@ -19,10 +19,10 @@ export const modelLabels: Record<Model, string> = {
   experiment: 'Experiment',
 }
 export const modelDashes: Record<Model, string> = {
-  empirical: 'none',
+  empirical: '9 3 2 3',
   classical: '7 4',
   thermal: '2 4',
-  experiment: '9 3 2 3',
+  experiment: 'none',
 }
 
 // The graph, its hover readings and the model selector all use this catalog.

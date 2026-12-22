@@ -1,3 +1,4 @@
+import { showFlightGraph } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -24,12 +25,17 @@ test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 test.beforeEach(async ({ page }) => {
   await page.goto('/e2e/fixtures/scenario.html')
   await click(page, 'Pause', 'Explore', 'Inspect a Geminid')
-  await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC', {
-    timeout: 15000,
-  })
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.711 UTC',
+    {
+      timeout: 15000,
+    },
+  )
   await field(page, 'Playback speed').selectOption('0.05')
+  await showFlightGraph(page)
   await field(page, 'Graph quantity').selectOption('velocity')
-  await click(page, 'After flight', 'Simulate persistent train')
+  await click(page, 'Tools', 'After flight', 'Simulate persistent train')
   await expect(field(page, 'Time after flight')).toHaveAttribute(
     'aria-valuetext',
     '60 seconds after flight end',
@@ -69,9 +75,13 @@ test('a freshly loaded Train restores age, wind, fixed camera, Flight graph and 
   await expect(wind).toHaveValue('0')
   expect((await capture(page)).investigation?.drafts).toEqual([])
   await click(page, 'Back to flight')
+  await showFlightGraph(page)
   await expect(field(page, 'Graph quantity')).toHaveValue('velocity')
   await expect(field(page, 'Playback speed')).toHaveValue('0.05')
-  await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.711 UTC',
+  )
   await click(page, 'Back to observation')
   await expect(button(page, 'Play')).toBeVisible()
   expect((await capture(page)).observation).toEqual(work.observation)
@@ -83,8 +93,9 @@ test('Recovery rejects an absent target intact, then restores the observer, read
   test.slow()
   const train = (await capture(page)).investigation!.train
   await click(page, 'Back to flight')
+  await showFlightGraph(page)
   await field(page, 'Graph quantity').selectOption('mass')
-  await click(page, 'After flight', 'Study recovery', 'Observer B', 'Adaptation', '+1s')
+  await click(page, 'Tools', 'After flight', 'Study recovery', 'Observer B', 'Adaptation', '+1s')
   await field(page, 'Gaze azimuth').press('ArrowLeft')
   await click(page, 'Stars', 'Custom at gaze', 'Mark star')
   await field(page, 'Recovery speed').selectOption('30')
@@ -115,10 +126,14 @@ test('Recovery rejects an absent target intact, then restores the observer, read
   await expect(page.getByTestId('target-margin')).toHaveText(margin)
   expect(await capture(page)).toEqual(work)
   await click(page, 'Back to flight')
+  await showFlightGraph(page)
   await expect(field(page, 'Graph quantity')).toHaveValue('mass')
-  await click(page, 'After flight', 'Resume train')
+  await click(page, 'Tools', 'After flight', 'Resume train')
   await expect(button(page, 'Play train')).toBeVisible()
   expect((await capture(page)).investigation?.train).toEqual(train)
   await click(page, 'Emission peak', 'Back to flight')
-  await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.711 UTC',
+  )
 })

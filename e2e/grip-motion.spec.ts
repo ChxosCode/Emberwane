@@ -27,12 +27,13 @@ test.describe('compact grips', () => {
     )
   })
 
-  test('both grips preview the same threshold, ignore short drags and commit once', async ({
+  test('Watch and Experiment preview the same threshold, ignore short drags and commit once', async ({
     page: p,
   }) => {
     for (const editor of [false, true]) {
       if (editor) await openTool(p, 'Edit experiment')
-      const grip = p.locator(editor ? '.editor-handle .handle-grip' : '.sheet .grip')
+      const grip = p.locator('.flight-tools .handle-grip')
+      const idle = await grip.evaluate((el) => getComputedStyle(el).backgroundColor)
       let move = await startDrag(p, grip)
       await move(0, 18)
       await p.mouse.up()
@@ -41,7 +42,7 @@ test.describe('compact grips', () => {
       move = await startDrag(p, grip)
       await move(0, 28)
       await expect(grip).toHaveAttribute(cue, 'down')
-      await expect(grip).toHaveCSS('border-bottom-color', 'rgb(137, 235, 220)')
+      await expect(grip).not.toHaveCSS('background-color', idle)
       await expect(grip).toHaveAttribute('aria-expanded', 'true')
       await move(0, 1)
       await p.mouse.up()
@@ -99,7 +100,7 @@ test.describe('compact grips', () => {
     await mass.fill('0.009')
     const point = (await grip.boundingBox())!
     const touch = await p.context().newCDPSession(p)
-    const contact = { id: 1, x: point.x + 48, y: point.y + 22 }
+    const contact = { id: 1, x: point.x + point.width / 2, y: point.y + point.height / 2 }
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [contact] })
     await touch.send('Input.dispatchTouchEvent', {
       type: 'touchMove',

@@ -432,7 +432,10 @@ test.describe('touch observation', () => {
     await p.setViewportSize({ width: 390, height: 844 })
     await expect(field(p, 'Simulation UTC')).toContainText('08:00:00')
     await button(p, 'Inspect chosen candidate').tap()
-    await expect(field(p, 'Flight time')).toHaveAttribute('aria-valuetext', utc + ' UTC')
+    await expect(p.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+      'aria-valuetext',
+      utc + ' UTC',
+    )
     await button(p, 'Back to observation').tap()
     await expect(picker).toHaveValue(chosenId)
   })

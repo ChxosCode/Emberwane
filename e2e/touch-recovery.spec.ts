@@ -100,7 +100,6 @@ test('a single tap restores mass after scrolling the error above the keyboard', 
   await expect(p.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
   const time = p.getByLabel('Flight time', { exact: true })
   await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
-  await button(p, 'Tools').tap()
   await button(p, 'Edit experiment').tap()
   const mass = p.getByLabel('Mass', { exact: true })
   await prepend(p, mass, 390, '9999')

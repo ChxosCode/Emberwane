@@ -29,7 +29,10 @@ test('Find a meteor selects a reference sighting and returns to the original loc
   await expect(page.getByText(/Taller ticks mean greater mass/)).toBeVisible()
   const original = await field(page, 'Simulation UTC').getAttribute('datetime')
   await button(page, 'Find a meteor').click()
-  await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.462 UTC',
+  )
   await expect(button(page, 'Play')).toBeVisible()
   await button(page, 'Back to observation').click()
   await expect(field(page, 'Simulation UTC')).toHaveAttribute('datetime', original!)

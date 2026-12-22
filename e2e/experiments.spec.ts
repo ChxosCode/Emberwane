@@ -1,6 +1,6 @@
 import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
-import { openTool } from './tools'
+import { showModels, expectFlightModel, openTool } from './tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const field = (page: Page, name: string) => page.getByRole('spinbutton', { name, exact: true })
@@ -17,6 +17,7 @@ async function referenceFlight(page: Page, mobile = false) {
   else await openActivity(page)
   await button(page, 'All sky').click()
   await button(page, 'Next reference sighting').click()
+  await showModels(page)
   await expect(button(page, 'Thermal')).toBeEnabled()
   await expect(page.getByLabel('Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
 }
@@ -27,10 +28,12 @@ async function edit(page: Page, name: string, value: string) {
   await input.press('Enter')
 }
 
-async function ready(page: Page, curves = 1) {
+async function ready(page: Page, curves = 2) {
   await expect(page.getByText(/Experiment ready/)).toBeVisible()
-  await expect(trial(page)).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'experiment')
   await expect(page.locator('g[data-curve]')).toHaveCount(curves)
+  await expect(page.locator('g[data-curve=thermal]')).toHaveCount(1)
+  await expect(page.locator('g[data-curve=experiment]')).toHaveCount(1)
 }
 
 test.afterEach(async ({ page }) => {
@@ -51,7 +54,7 @@ test('rapid edits use the latest physical inputs and reset restores the thermal 
   await button(page, 'Compare').click()
   await openTool(page, 'Edit experiment')
   await expect(button(page, 'Loop experiment')).toBeDisabled()
-  await expect(trial(page)).toHaveCount(0)
+  await expect(page.locator('g[data-curve=experiment]')).toHaveCount(0)
   const originalMass = await field(page, 'Mass').inputValue()
   const originalSpeed = await field(page, 'Air-relative speed at entry').inputValue()
   // These are intentionally back-to-back. No waiting for intermediate
@@ -66,6 +69,7 @@ test('rapid edits use the latest physical inputs and reset restores the thermal 
   await expect(time).toHaveValue('0')
   await expect(field(page, 'Bulk density')).toHaveValue('8000')
   await expect(field(page, 'Heat of ablation')).toHaveValue('8.6')
+  await showModels(page)
   await expect(trial(page)).toContainText('332.75 mg')
   await expect(button(page, 'Thermal')).toContainText('110.73 mg')
   await graph.selectOption('velocity')
@@ -74,6 +78,7 @@ test('rapid edits use the latest physical inputs and reset restores the thermal 
   await graph.selectOption('efficiency')
   await expect(trial(page)).toContainText('1.35 %')
   await expect(button(page, 'Thermal')).toContainText('0.7 %')
+  await openTool(page, 'Edit experiment')
   await edit(page, 'Bulk density', '9000')
   await expect(field(page, 'Bulk density')).toHaveValue('9000')
   await expect(field(page, 'Bulk density')).toHaveAccessibleDescription(
@@ -83,9 +88,9 @@ test('rapid edits use the latest physical inputs and reset restores the thermal 
   await button(page, 'Reset entire experiment').click()
   await button(page, 'Reset experiment').click()
   await expect(page.locator('.correction')).toHaveCount(0)
-  await expect(trial(page)).toHaveCount(0)
+  await expect(page.locator('g[data-curve=experiment]')).toHaveCount(0)
   await expect(page.locator('g[data-curve]')).toHaveCount(3)
-  await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'empirical')
   await expect(field(page, 'Mass')).toHaveValue(originalMass)
   await expect(field(page, 'Air-relative speed at entry')).toHaveValue(originalSpeed)
   await expect(field(page, 'Bulk density')).toHaveValue('2000')
@@ -120,7 +125,7 @@ test('experiment drafts survive blur, reject invalid input and support correctio
   await expect(mass).toHaveValue('0.009')
   await expect(mass).toHaveAttribute('aria-invalid', 'true')
   await expect(mass).toHaveAccessibleDescription(/0\.01 to 1000000 milligrams.*Last applied 110\./)
-  await expect(trial(page)).toHaveCount(0)
+  await expect(page.locator('g[data-curve=experiment]')).toHaveCount(0)
   await edit(page, 'Mass', '100')
   await expect(notice).toBeEmpty()
   await ready(page)
@@ -183,6 +188,49 @@ test('the smallest mass and density support precise edits and adjacent keyboard 
   await expect(mass).toHaveValue('0.0223456789')
 })
 
+test('mass presets keep the cursor, distinguish received brightness from peak power and edit only mass', async ({
+  page,
+}) => {
+  await page.goto('/')
+  for (const name of ['Pause', 'Explore', 'Inspect a Geminid', 'Edit experiment']) {
+    await button(page, name).click()
+  }
+  const results = page.getByRole('region', { name: 'Experiment results' })
+  const time = page.getByLabel('Flight time', { exact: true })
+  const mass = field(page, 'Mass')
+  await expect(button(page, 'Original')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, '316').click()
+  await ready(page)
+  await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  await expect(results).toContainText('2.86× brighter here')
+  await expect(results).toContainText('+0.37 → −0.77 mag')
+  await expect(results.locator('.cursor')).toContainText('3,887 W')
+  const peak = results.getByRole('button', { name: 'Jump to experiment emission peak' })
+  await expect(peak).toContainText('4,162 W')
+  await expect(peak).toContainText('61.4 ms ahead')
+  await peak.click()
+  await expect(results.locator('.cursor')).toContainText('4,162 W')
+  await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.772 UTC')
+
+  await edit(page, 'Mass', '0.009')
+  await expect(results).toBeHidden()
+  await expect(button(page, 'Apply to sky')).toBeDisabled()
+  await button(page, '316').click()
+  await expect(mass).toHaveValue('316')
+  await expect(mass).toHaveAttribute('aria-invalid', 'false')
+  await edit(page, 'Bulk density', '1800')
+  for (const [preset, value] of [
+    ['50', '50'],
+    ['1,000', '1000'],
+    ['Original', '110.7338'],
+  ] as const) {
+    await button(page, preset).click()
+    await expect(mass).toHaveValue(value)
+    await expect(field(page, 'Bulk density')).toHaveValue('1800')
+  }
+  await ready(page)
+})
+
 test('zero efficiency leaves an inspectable dark solution and no light peak', async ({ page }) => {
   await referenceFlight(page)
   const time = page.getByLabel('Flight time')
@@ -192,13 +240,19 @@ test('zero efficiency leaves an inspectable dark solution and no light peak', as
   await page.getByLabel('Efficiency slider').press('Home')
   await ready(page)
   await expect(field(page, 'Efficiency')).toHaveValue('0')
+  await expect(page.getByRole('region', { name: 'Experiment results' })).toContainText(
+    'This meteor produces no visible light.',
+  )
+  await expect(button(page, 'Jump to experiment emission peak')).toBeDisabled()
+  await showModels(page)
   await expect(trial(page)).toContainText('0 W')
   await expect(button(page, 'Jump to experiment emission peak')).toBeDisabled()
   await button(page, 'Close panel').click()
   await expect(page.getByTestId('phase')).toHaveText('Dark')
   await expect(page.getByTestId('reference')).toHaveText('No light')
-  await expect(button(page, 'Compare')).toHaveAttribute('aria-pressed', 'false')
   await expect(page.getByTestId('received-mag')).toHaveText('—')
+  await showModels(page)
+  await expect(button(page, 'Compare')).toHaveAttribute('aria-pressed', 'false')
   await expect(button(page, 'Thermal')).toHaveText(originalPower, { useInnerText: true })
   await page.getByLabel('Graph quantity').selectOption('mass')
   await expect(trial(page)).toContainText('109.7 mg')
@@ -217,7 +271,9 @@ test('looping a trial and returning to observation preserves the original event 
   await openTool(page, 'Edit experiment')
   await edit(page, 'Efficiency', '1.4')
   await ready(page)
+  await showModels(page)
   await expect(trial(page)).toContainText('616 W')
+  await openTool(page, 'Edit experiment')
   await button(page, 'Loop experiment').click()
   await expect(button(page, 'Loop')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(page, 'Pause')).toBeVisible()
@@ -227,13 +283,15 @@ test('looping a trial and returning to observation preserves the original event 
   await expect.poll(progress, { intervals: [80, 120] }).toBeGreaterThan(0.6)
   await expect.poll(progress, { intervals: [80, 120] }).toBeLessThan(0.4)
   await button(page, 'Pause').click()
-  await expect(trial(page)).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'experiment')
   await button(page, 'Back to observation').click()
   await expect(page.getByTestId('sightings').locator('dd').first()).toHaveText('1.28')
   await button(page, 'Next reference sighting').click()
   await expect(time).toHaveAttribute('aria-valuetext', initial!)
+  await showModels(page)
   await expect(trial(page)).toHaveCount(0)
-  await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('g[data-curve=experiment]')).toHaveCount(0)
+  await expectFlightModel(page, 'empirical')
   await expect(button(page, 'Loop')).toHaveAttribute('aria-pressed', 'false')
   await expect(button(page, 'Thermal')).toHaveText(thermal, { useInnerText: true })
   await openTool(page, 'Edit experiment')
@@ -242,7 +300,7 @@ test('looping a trial and returning to observation preserves the original event 
 
 test.describe('touch experiment controls', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
-  test('an invalid trial stays between the sticky edges as focus and orientation change', async ({
+  test('an invalid trial remains clear of editor and playback through focus and orientation changes', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 })
@@ -257,7 +315,7 @@ test.describe('touch experiment controls', () => {
     const panel = page.getByRole('region', { name: 'Experiment', exact: true })
     const verifyTimes = async () => {
       await expect(page.locator('.peak-guide.named')).toHaveText(/Peak\s*1\.240 s/)
-      await expect(page.locator('.edit-stamp')).toHaveText(/Cursor\s*\+1\.178 s/)
+      await expect(page.locator('.edit-stamp')).toHaveText('+1.178 s')
     }
     const clear = async () => {
       await expect
@@ -265,7 +323,7 @@ test.describe('touch experiment controls', () => {
           panel.evaluate((el) => {
             const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect()
             return Math.min(
-              box('[aria-label="Mass"]').top - box('.editor-handle').bottom,
+              box('[aria-label="Mass"]').top - el.getBoundingClientRect().top,
               Math.min(el.getBoundingClientRect().bottom, box('.experiment-status').top) -
                 box('.correction').bottom,
             )
@@ -301,7 +359,7 @@ test.describe('touch experiment controls', () => {
     await expect(mass).toBeFocused()
     await expect(mass).toBeInViewport({ ratio: 1 })
     await keyboard(568)
-    await expect(panel.locator('.experiment-status')).toHaveCSS('position', 'sticky')
+    await expect(panel.locator('.experiment-status')).toHaveCSS('position', 'static')
     await mass.press('Tab')
     await expect(restore).toBeFocused()
     await clear()
@@ -338,13 +396,17 @@ test.describe('touch experiment controls', () => {
     expect(mass).toBeGreaterThan(80)
     expect(mass).toBeLessThan(125)
     await button(page, 'Close panel').tap()
-    await expect(trial(page)).toHaveAttribute('aria-pressed', 'true')
+    await expectFlightModel(page, 'experiment')
+    await showModels(page)
+    await trial(page).scrollIntoViewIfNeeded()
     await expect(trial(page)).toBeInViewport({ ratio: 1 })
     await button(page, 'Jump to experiment emission peak').tap()
+    await button(page, 'Watch').tap()
     await expect(page.getByTestId('phase')).toHaveText('Emission peak')
     const t = await page.getByLabel('Flight time').inputValue()
+    await showModels(page)
     await button(page, 'Thermal').tap()
-    await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
+    await expectFlightModel(page, 'thermal')
     await expect(page.getByLabel('Flight time')).toHaveValue(t)
   })
 })

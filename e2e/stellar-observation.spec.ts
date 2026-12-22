@@ -1,6 +1,6 @@
 import { openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
-import { waitForSurvey } from './tools'
+import { expectFlightModel, waitForSurvey } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const utc = (p: Page) => p.getByLabel('Simulation UTC')
@@ -70,7 +70,7 @@ for (const [width, height] of [
       await p.clock.resume()
       const time = p.getByLabel('Flight time', { exact: true })
       await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
-      await expect(button(p, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+      await expectFlightModel(p, 'empirical')
     },
   )
 }

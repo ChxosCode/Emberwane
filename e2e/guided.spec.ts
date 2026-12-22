@@ -1,3 +1,4 @@
+import { showModels, expectFlightModel, openTool } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -41,8 +42,12 @@ test('the demo, 1× Chicago sky and exact seeded Thermal flight share one return
   await expect(field(page, 'Field of view')).toHaveValue('72')
   await expect(field(page, 'Simulation UTC')).toHaveAttribute('datetime', /^2026-12-14T08:01:2/)
   await choose(page, 'Inspect a Geminid')
-  await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
-  await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.711 UTC',
+  )
+  await expectFlightModel(page, 'thermal')
+  await showModels(page)
   await expect(button(page, 'Compare')).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('g[data-curve]')).toHaveCount(1)
   await button(page, 'Other exits').click()
@@ -73,20 +78,26 @@ test('a guided fireball leaves the custom observation and its saved experiment i
   await button(page, 'Back to observation').click()
   await expect(button(page, 'Restore last experiment')).toBeVisible()
   await choose(page, 'Explore a fireball')
-  await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:28.297 UTC')
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:28.297 UTC',
+  )
   await expect(page.getByTestId('received-mag')).toHaveText('−9.48')
   const modes = page.getByRole('group', { name: 'Selected meteor color' })
   for (const mode of ['Spectral', 'Classic']) {
-    await button(page, 'Emission').click()
+    await openTool(page, 'Emission')
     const choice = modes.getByRole('button', { name: mode, exact: true })
     await choice.click()
     await expect(choice).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('emission-power')).toHaveText('11.44 MW')
-    await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:28.297 UTC')
+    await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+      'aria-valuetext',
+      '08:01:28.297 UTC',
+    )
     await button(page, 'Close panel').click()
     await expect(page.getByTestId('received-mag')).toHaveText('−9.48')
   }
-  await button(page, 'Illumination').click()
+  await openTool(page, 'Illumination')
   await expect(page.getByTestId('flash-power')).toHaveText('11.44 MW')
   await expect(button(page, 'Physical')).toHaveAttribute('aria-pressed', 'true')
   await button(page, 'Other exits').click()
@@ -94,7 +105,7 @@ test('a guided fireball leaves the custom observation and its saved experiment i
   await expect(field(page, 'Simulation UTC')).toHaveAttribute('datetime', time!)
   await expect(panel).toHaveAttribute('aria-expanded', 'true')
   await button(page, 'Restore last experiment').click()
-  await expect(button(page, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'experiment')
   await button(page, 'Edit experiment').click()
   await expect(mass).toHaveValue('321')
 })
@@ -137,7 +148,10 @@ test('a pending example can be cancelled and a failed calculation can be retried
   await expect(progress.getByRole('alert')).toHaveText(/could not be calculated/)
   await progress.getByRole('button', { name: 'Retry' }).click()
   await expect(progress).toBeHidden({ timeout: 12000 })
-  await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.711 UTC',
+  )
   await button(page, 'Other exits').click()
   await button(page, 'Leave example').click()
   await expect(button(page, 'Play')).toBeVisible()
@@ -148,7 +162,10 @@ test('the guided split stays coincident through a matched tracked exposure', asy
   const parked = await field(page, 'Elapsed time').innerText()
   await choose(page, 'Inspect a split')
   await expect(page.getByTestId('inspection-fov')).toHaveText('1°')
-  await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.683 UTC')
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.683 UTC',
+  )
   await expect(button(page, 'Measure')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(page, 'Clean preview')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByText('16 ms · Fixed')).toBeVisible()
@@ -161,7 +178,10 @@ test('the guided split stays coincident through a matched tracked exposure', asy
   await expect(button(page, 'Appearance B')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByText('16 ms · Tracked')).toBeVisible()
   await expect(page.getByTestId('exposureDeg')).toHaveText('0.00″')
-  await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.683 UTC')
+  await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.683 UTC',
+  )
   await button(page, 'Appearance A').click()
   await expect(page.getByTestId('exposureDeg')).toHaveText('12.54′')
   await button(page, 'Other exits').click()
@@ -189,7 +209,10 @@ for (const viewport of [
       await button(page, 'Appearance A').tap()
       await expect(page.getByTestId('exposureDeg')).toHaveText('12.54′')
       await button(page, 'Close panel').tap()
-      await expect(field(page, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.551 UTC')
+      await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+        'aria-valuetext',
+        '08:01:27.551 UTC',
+      )
       await button(page, 'More').tap()
       await button(page, 'Leave example').tap()
       await expect(button(page, 'Explore')).toContainText('Demo shower')
@@ -223,7 +246,7 @@ test('guided Thermal playback, steps and replay keep the peak across the next sk
   page,
 }) => {
   test.setTimeout(45000)
-  const clock = field(page, 'Flight time')
+  const clock = page.getByLabel('Flight time', { exact: true })
   const speed = field(page, 'Playback speed')
   const canvas = page.locator('canvas')
   const peak = async () => {
@@ -242,7 +265,9 @@ test('guided Thermal playback, steps and replay keep the peak across the next sk
     await expect(clock).toHaveAttribute('aria-valuetext', /^08:01:28\./, { timeout: 12000 })
     await expect(canvas).toHaveAttribute('aria-busy', 'false')
     // Jump pauses at the exact peak even when 0.1× is still playing.
+    await showModels(page)
     await button(page, 'Jump to thermal emission peak').click()
+    await button(page, 'Watch').click()
     await peak()
     await expect(button(page, 'Play')).toBeEnabled()
     await field(page, 'Step size').selectOption('100')
@@ -254,7 +279,9 @@ test('guided Thermal playback, steps and replay keep the peak across the next sk
     await button(page, 'Replay').click()
     await expect(clock).toHaveAttribute('aria-valuetext', /^08:01:26\./)
     await button(page, 'Pause').click()
+    await showModels(page)
     await button(page, 'Jump to thermal emission peak').click()
+    await button(page, 'Watch').click()
     await peak()
     await button(page, 'Other exits').click()
     await button(page, 'Leave example').click()

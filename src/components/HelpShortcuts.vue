@@ -77,6 +77,10 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
           </template>
           <dt>{{ actions.return.label }}</dt>
           <dd>I</dd>
+          <dt>Show or hide the graph</dt>
+          <dd>G</dd>
+          <dt>Fold or reopen the editor</dt>
+          <dd>K</dd>
           <dt>Frame flight</dt>
           <dd>R</dd>
           <dt>Inspect emission and color</dt>

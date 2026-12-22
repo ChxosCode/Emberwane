@@ -1,3 +1,4 @@
+import { showFlightGraph } from '../e2e/tools'
 import { rows } from '../e2e/fixtures/workspaceRows'
 import { click, evidence, expect, readings, resume, start, test, type Page } from './profile'
 
@@ -11,13 +12,15 @@ async function flight(p: Page) {
   await click(p, 'Explore', 'Inspect a Geminid')
   await expect(p.getByRole('dialog')).toHaveCount(0)
   await field(p, 'Playback speed').selectOption('0.05')
+  await showFlightGraph(p)
   await field(p, 'Graph quantity').selectOption('velocity')
-  await click(p, 'After flight')
+  await click(p, 'Tools', 'After flight')
 }
 
 async function returnToSky(p: Page, cursor: string, parkedUtcMs: number) {
   await click(p, 'Back to flight')
   await expect(button(p, 'Play')).toBeVisible()
+  await showFlightGraph(p)
   await expect(field(p, 'Graph quantity')).toHaveValue('velocity')
   await expect(field(p, 'Playback speed')).toHaveValue('0.05')
   await expect(field(p, 'Flight time')).toHaveAttribute('aria-valuetext', cursor)

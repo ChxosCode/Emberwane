@@ -5,11 +5,10 @@ import { useActionLayout } from './compactLayout'
 import { useNavigationSurface } from './navigationSurfaces'
 import { gripDistance } from './useGrip'
 
-type Workspace = 'flight' | 'train' | 'recovery'
+type Workspace = 'train' | 'recovery'
 type Panel = Readonly<Ref<HTMLElement | null>>
 export type SheetSize = 'collapsed' | 'intermediate' | 'expanded'
 const sizes: Record<Workspace, Exclude<SheetSize, 'collapsed'>> = {
-  flight: 'intermediate',
   train: 'intermediate',
   recovery: 'intermediate',
 }
@@ -75,9 +74,7 @@ export function useInspectorLayout(
     { flush: 'post' },
   )
 
-  // Read finalized bounds for the projection. Flight's editor shares a grid
-  // with the timeline. Feeding deckHeight back into that observed drawer's
-  // size would create a second layout in the same observer delivery.
+  // Read finalized bounds for the Train or Recovery projection.
   const deckHeight = ref(0)
   const preview = createInspectorPreview()
   function measure() {

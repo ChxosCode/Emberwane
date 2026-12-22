@@ -22,7 +22,7 @@ test('a keyboard over a cutout leaves the correction and the playback row operab
   const screen = await emulateScreen(page)
   await screen(portrait)
   await open(page, 'Inspect a Geminid')
-  await tap(page, 'Tools', 'Edit experiment')
+  await tap(page, 'Edit experiment')
   const input = page.getByLabel('Efficiency', { exact: true })
   await input.tap()
   await keyboard(page, 390, 94)
@@ -52,7 +52,13 @@ test('a keyboard over a cutout leaves the correction and the playback row operab
   await expect(input).toHaveValue('0.7')
   await keyboard(page)
   await expect(input).toBeFocused()
-  await exposed(page, input, 'Close panel')
+  // Flight keeps its Watch and fold actions fixed while the editor scrolls.
+  await exposed(page, input, 'Watch', 'Collapse Experiment')
+  const close = button(page, 'Close panel')
+  await close.scrollIntoViewIfNeeded()
+  await exposed(page, close)
+  await close.tap()
+  await expect(button(page, 'Watch')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('Train wind corrections follow a split window, rotation and tablet reflow', async ({
@@ -174,7 +180,7 @@ test('pinching a focused field never opens a keyboard layout or commits the draf
   page,
 }) => {
   await open(page, 'Inspect a Geminid')
-  await tap(page, 'Tools', 'Edit experiment')
+  await tap(page, 'Edit experiment')
   const mass = page.getByRole('spinbutton', { name: 'Mass', exact: true })
   await mass.fill('-1')
   const session = await page.context().newCDPSession(page)

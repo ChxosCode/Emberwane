@@ -1,3 +1,4 @@
+import { flightPreview, showModels, expectFlightModel, openTool } from './tools'
 import { openActivity } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -18,7 +19,9 @@ async function open(p: Page, model = 'thermal', mobile = false) {
   if (mobile) await button(p, 'Geminids activity').tap()
   else await openActivity(p)
   await button(p, 'Inspect flight').click()
+  await showModels(p)
   await expect(button(p, 'Jump to thermal emission peak')).toBeEnabled()
+  await button(p, 'Watch').click()
 }
 async function edit(p: Page, name: string, value: string) {
   await field(p, name).fill(value)
@@ -43,7 +46,7 @@ test('release preference changes spectral pixels and the timing of gas and light
   await click('Breakup')
   await click('Try 8 fragments at +1.15 s')
   await click('Inspect trial emission peak')
-  await click('Emission')
+  await openTool(p, 'Emission')
   await click('Composition')
   await expect(button(p, 'Uniform')).toHaveAttribute('aria-pressed', 'true')
   const instant = await time(p).inputValue()
@@ -54,7 +57,8 @@ test('release preference changes spectral pixels and the timing of gas and light
           requestAnimationFrame(() => requestAnimationFrame(() => done())),
         ),
     )
-    return p.screenshot({ clip: { x: 580, y: 170, width: 120, height: 230 } })
+    const { x, y } = await flightPreview(p)
+    return p.screenshot({ clip: { x: x - 60, y: y - 115, width: 120, height: 230 } })
   }
   const uniform = await sky()
   await click('Na 4×')
@@ -91,6 +95,7 @@ test('release preference changes spectral pixels and the timing of gas and light
   await expect(p.getByTestId('na-per-piece')).toContainText('36.36 µg')
   await click('Reset emission')
   await expect(button(p, 'Classic')).toHaveAttribute('aria-pressed', 'true')
+  await showModels(p)
   await expect(button(p, 'Experiment')).toContainText('2,915 W')
   await expect(graph(p)).toHaveValue('power')
 })
@@ -149,7 +154,9 @@ test('custom inventories preserve the balance and handle missing lines, neutral 
   await expect(source(p)).toHaveText('#60D283')
   await src.selectOption('material')
   await expect(source(p)).toHaveText('#BCBCBC')
+  await click('Watch')
   await click('Next entry')
+  await openTool(p, 'Emission')
   await expect(src).toHaveValue('profile')
   await click('Composition')
   await expect(preset).toHaveValue('ci')
@@ -182,7 +189,7 @@ test('the elemental graph is scoped to thermal histories and supports independen
   const click = (name: string) => button(p, name).click()
   await open(p, 'empirical')
   const at = await time(p).inputValue()
-  await click('Emission')
+  await openTool(p, 'Emission')
   await click('Composition')
   await click('Use Thermal')
   await expect(time(p)).toHaveValue(at)
@@ -197,15 +204,15 @@ test('the elemental graph is scoped to thermal histories and supports independen
   await click('Fe/Mg curve')
   await expect(p.locator('[data-curve]')).toHaveCount(1)
   await click('Logarithmic scale')
-  await click('Classical')
+  await p.keyboard.press('2')
   await expect(button(p, 'Use Thermal')).toBeVisible()
   await expect(graph(p)).toHaveValue('power')
-  await click('Thermal')
+  await p.keyboard.press('3')
   await expect(field(p, 'Iron release preference')).toHaveValue('2.7')
   await click('Edit experiment')
   await p.getByLabel('Efficiency slider').press('Home')
-  await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
-  await click('Emission')
+  await expectFlightModel(p, 'experiment')
+  await openTool(p, 'Emission')
   await click('Evolution')
   await click('Line light')
   await expect(button(p, 'Jump to half sodium light')).toBeDisabled()

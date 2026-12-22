@@ -1,3 +1,4 @@
+import { flightPreview, expectFlightModel } from './tools'
 import { openSubject, openConditions, openActivity } from './observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -42,8 +43,9 @@ async function picture(p: Page) {
   )
   // Chromium can rasterize the rounded edge of the HTML timestamp differently
   // after context loss. Compare the sky underneath it, including the meteor.
+  const { x, y } = await flightPreview(p)
   return p.screenshot({
-    clip: { x: 470, y: 180, width: 340, height: 275 },
+    clip: { x: x - 170, y: y - 137, width: 340, height: 275 },
     style: '.peak-guide { visibility: hidden !important }',
   })
 }
@@ -84,7 +86,16 @@ test('a paused study recomputes historical exposure and the visible train under 
   page: p,
 }) => {
   await enter(p)
-  await click(p, 'Jump to thermal emission peak', 'After flight', 'Study recovery', '+5s')
+  await click(
+    p,
+    'Models',
+    'Jump to thermal emission peak',
+    'Watch',
+    'Tools',
+    'After flight',
+    'Study recovery',
+    '+5s',
+  )
   const dose = p.getByTestId('eye-dose'),
     target = p.getByTestId('eye-margin'),
     stars = p.getByTestId('eye-count')
@@ -99,7 +110,7 @@ test('a paused study recomputes historical exposure and the visible train under 
   await expect(dose).toHaveText(initial[0]!)
   await expect(target).toHaveText(initial[1]!)
   await expect(stars).toHaveText(initial[2]!)
-  await click(p, 'Back to flight', 'After flight', 'Simulate persistent train')
+  await click(p, 'Back to flight', 'Tools', 'After flight', 'Simulate persistent train')
   const flux = p.getByTestId('train-flux')
   await expect(flux).toBeVisible()
   const original = await flux.innerText()
@@ -146,7 +157,7 @@ test('the worker refreshes All sky in place, and saved work reopens under the cu
   await choice(p).selectOption(valley)
   await expect(choice(p)).toHaveAttribute('aria-busy', 'false')
   await click(p, 'Restore last experiment')
-  await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(p, 'experiment')
   await click(p, 'Edit experiment')
   await expect(mass).toHaveValue('7500')
   await click(p, 'Observing conditions')

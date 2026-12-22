@@ -1,3 +1,4 @@
+import { showFlightGraph } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -14,7 +15,7 @@ async function capture(page: Page) {
 async function flight(page: Page) {
   await click(page, 'Explore', 'Inspect a Geminid')
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
-  const time = field(page, 'Flight time')
+  const time = page.getByLabel('Flight time', { exact: true })
   await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
   return time
 }
@@ -97,6 +98,7 @@ test('a zoomed Flight and an unapplied physical draft remain untouched and out o
 }) => {
   const time = await flight(page)
   const original = await page.evaluate(() => window.scenarios.captureScenario())
+  await showFlightGraph(page)
   await field(page, 'Graph quantity').selectOption('mass')
   const span = async () =>
     Number(await time.getAttribute('max')) - Number(await time.getAttribute('min'))
@@ -140,11 +142,12 @@ test('Train and Recovery retain distinct study clocks, a parked Flight and the o
 }) => {
   test.slow()
   const time = await flight(page)
+  await showFlightGraph(page)
   await field(page, 'Graph quantity').selectOption('velocity')
   await field(page, 'Playback speed').selectOption('0.05')
   const base = await capture(page)
   const flightAt = base.investigation!.flight.utcMs
-  await click(page, 'After flight', 'Simulate persistent train')
+  await click(page, 'Tools', 'After flight', 'Simulate persistent train')
   const age = field(page, 'Time after flight')
   await age.press('ArrowRight')
   await field(page, 'Train speed').selectOption('120')
@@ -173,8 +176,9 @@ test('Train and Recovery retain distinct study clocks, a parked Flight and the o
   await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
   // Park the newly mounted Flight editor with its own quantity. Recovery
   // should read this position, independently of the earlier Train visit.
+  await showFlightGraph(page)
   await field(page, 'Graph quantity').selectOption('mass')
-  await click(page, 'After flight', 'Study recovery', 'Observer B', '+1s')
+  await click(page, 'Tools', 'After flight', 'Study recovery', 'Observer B', '+1s')
   await field(page, 'Recovery graph').selectOption('margin')
   await field(page, 'Recovery speed').selectOption('30')
   const recovery = await capture(page)

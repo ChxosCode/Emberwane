@@ -56,12 +56,10 @@ export function restoreRoute(
     'inspecting' | 'trainMode' | 'recoveryMode' | 'shower' | 'flightsEnabled'
   >,
   entriesEnabled: boolean,
-  toolsMenu: boolean,
 ) {
   if (ui.inspecting) {
     return [
       (ui.trainMode || ui.recoveryMode) && 'Back to flight',
-      toolsMenu && 'Tools',
       'Experiment',
       'Physical',
       'Restore last experiment',

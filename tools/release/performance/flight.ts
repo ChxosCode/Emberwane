@@ -135,7 +135,7 @@ function probe() {
           const modal = document.querySelector('dialog[open]')
           const feedback = modal?.matches('[aria-labelledby="loading-title"],[data-interruption]')
             ? modal
-            : time
+            : document.querySelector('.flight-identity')
           if (feedback?.getClientRects().length) feedbackMs ??= elapsed()
           const play = document.querySelector<HTMLButtonElement>('.workspace button.play:enabled')
           if (!time || !play || time.getAttribute('aria-valuetext') !== peak) return
@@ -198,7 +198,10 @@ async function select(page: Page, route: FlightSample['route']) {
   await button(guided ? 'Inspect a Geminid' : 'Inspect featured Geminid').click()
   const result = await (await page.waitForFunction(() => window.flightResult)).jsonValue()
   assert.ok(result)
-  await expect(button(guided ? 'Thermal' : 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.flight-identity')).toHaveAttribute(
+    'data-model',
+    guided ? 'thermal' : 'empirical',
+  )
   await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
     'aria-valuetext',
     peak,

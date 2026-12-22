@@ -46,13 +46,15 @@ Select **Zoom** by the playback options or the magnifying glass next to **Chart 
 
 On a phone, Escape folds an expanded editor before closing it on a second press. Selecting the same tool in **Tools** reopens the folded editor with its section, scroll position and draft text. The × closes the editor directly. A focused numeric draft uses Escape to restore its applied value first.
 
-Choose **Entry time** or **Best contrast** beneath a minute chart, then **Inspect** for precise selection. On a phone, tap the tool heading to expose the graph and tap it again to return to your edits. Drag the handle vertically in portrait or use the expand control. In landscape the panel can fold against the left edge. **More** contains playback options, jumps and additional navigation.
+Choose **Entry time** or **Best contrast** beneath a minute chart, then **Inspect** for precise selection. On a phone, use the chevron beside **Tools** to set the editor aside or bring it back. Drag the handle vertically in portrait or use the expand control. In landscape the panel can fold against the left edge. **More** contains playback options, jumps and additional navigation.
 
 Use **Chart readings** to inspect the current time and values for visible models, selected elements, illumination or a reference surface. When fragments are present, **Open breakup history** lists exact release times, including events too close to select separately on the chart. On the focused time slider, arrows move 1 ms, Shift plus an arrow moves 10 ms, and Page Up or Page Down moves 100 ms. With single-key shortcuts enabled, plus and minus change graph zoom around the cursor.
 
 ## Choose a flight tool
 
-Use the strip above the meteor or open **Tools** on screens narrower than 1180 px. A single inspector opens alongside the flight. Close it to return to the short readout. Changing tools keeps the same event and clock.
+Start in **Watch** for readings and nearby entries. **Models** and **Experiment** open directly. **Tools** groups the full set of scientific views at every width. Close a panel to return to Watch. Use **Fold** to keep the same draft, subsection and scroll position. Playback is independent of the editor.
+
+The graph starts hidden. Choose **Graph** to show it in Watch. Opening a scientific tool also reveals it. **Expand timeline** lifts the plot temporarily and **Restore graph size** returns it. Choose **Detach** or **Keep detached** to keep it separate through size changes. **Attach** returns it to the editor. Hiding and showing the plot preserves its size and attachment during this inspection. The private checkpoint retains the selected quantity, valid time window and fold state. A reload starts with the ordinary attached layout.
 
 | Tool         | What it contains                                      |
 | ------------ | ----------------------------------------------------- |
@@ -86,7 +88,7 @@ The observer stays fixed in space. **Compare** starts off. Enable it for seconda
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Empirical, Classical, Thermal or Experiment                | Choose the source of the rendered meteor and live readings. Preserve time, orientation and zoom unless Follow is active.                                                                   |
 | Emission peak beside a model or the corresponding sky tick | Select that solution and pause at its intrinsic optical maximum.                                                                                                                           |
-| Compare                                                    | Show the other predictions on one graph, with one scale. Amber is empirical, lavender classical, mint thermal and blue the temporary experiment. Different line patterns distinguish them. |
+| Compare                                                    | Show the other predictions on one graph, with one scale. Amber is empirical, lavender classical, blue Thermal and mint the temporary experiment. Different line patterns distinguish them. |
 | Zoom, wheel or pinch on the plot                           | Narrow the time window while preserving the playhead. **Full** restores the complete range. Seeking outside a zoomed interval returns to that complete range.                              |
 | Replay and Loop                                            | Restart at entry or repeat the shared time span through the latest endpoint and 180 ms wake. A finished model has no further head positions.                                               |
 | Frame flight, Center meteor, Follow                        | Fit the arc, center the active head once or continuously track it. Panning releases Follow.                                                                                                |
@@ -94,9 +96,9 @@ The observer stays fixed in space. **Compare** starts off. Enable it for seconda
 | Back to observation / View example sky                     | Restore parked UTC, camera and zoom, observing conditions, layer selection, playback speed and play state.                                                                                 |
 | Continue from here                                         | Keep the inspected clock position, direction and observing conditions. Resume ordinary observation paused with the previous speed and field of view.                                       |
 
-On phones, tap or drag the **Geminids** handle to fold or expand the inspector. Use **Tools → Overview** for measurements and the sliders button for conditions. The detail sheet scrolls. In an especially short landscape viewport the controls are compact. Use the graph to seek precisely and pinch on the sky to zoom the camera.
+On phones, **Tools → Overview** opens readings and the sliders button opens conditions. In portrait a detached graph sits above the scrollable editor. In short landscape it sits to the right. Use the graph to seek precisely and pinch on the sky to zoom the camera.
 
-On a tall phone the measurements can sit below a fully visible track. When the track extends too low, Flight keeps the readings at the side. In landscape, **Received mag** is the brightness at the cursor. **Reference field** reports a chance and outcome for the whole flight. Select **Received magnitude → Chart readings** for detail if the overlay has too little room.
+In landscape, **Received mag** is the brightness at the cursor. **Reference field** reports a chance and outcome for the whole flight. Select **Received magnitude → Chart readings** for detail if the overlay has too little room.
 
 When you edit a trial, **Peak** marks the time of maximum emission and **Cursor** shows the selected instant. Both count from entry. Changing mass can move the peak while the cursor stays put. A short marker replaces the peak label in the smallest views.
 
@@ -165,6 +167,7 @@ Opening a drawer moves focus into it. Closing it returns focus to the opening co
 | Keys                                | During inspection                                                                           |
 | ----------------------------------- | ------------------------------------------------------------------------------------------- |
 | 1 / 2 / 3 / 4                       | Empirical / Classical / Thermal / Experiment when available                                 |
+| G / K                               | Show or hide the graph / fold or reopen the editor                                          |
 | C / P / T                           | Toggle comparison / jump to emission peak / toggle guides                                   |
 | J / L                               | Use the displayed 1, 10 or 100 ms step. Alt selects 1 ms and Shift selects 100 ms           |
 | Left / Right with the graph focused | Step 1 ms or 10 ms with Shift. Page Up / Down move 100 ms. Home / End seek to visible edges |

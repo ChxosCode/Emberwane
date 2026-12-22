@@ -1,5 +1,5 @@
 import { openActivity } from './observationRoutes'
-import { openTool } from './tools'
+import { flightPreview, openTool } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -22,7 +22,7 @@ async function open(p: Page, touch = false) {
   await run('Restart observation')
   if (touch) await run('Geminids activity')
   else await openActivity(p)
-  await run('Inspect flight', 'Jump to thermal emission peak')
+  await run('Inspect flight', 'Models', 'Jump to thermal emission peak', 'Watch')
   await openTool(p, 'Illumination')
   await run('Landscape')
   await expect(button(p, 'Off')).toHaveAttribute('aria-pressed', 'true')
@@ -45,14 +45,14 @@ test.afterEach(async ({ page }) => {
 // At 170° the southern pines cross the center of the shot. Use square
 // patches near 187° to sample exposed rock and the sky above it, with
 // the same angular area in both the desktop and portrait previews.
-async function frame(p: Page, touch = false) {
+async function frame(p: Page) {
   await p.evaluate(
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   )
-  const bottom = (await p.locator(touch ? '.drawer' : '.deck').boundingBox())!.y
-  const usable = bottom - Math.min(58, bottom * 0.17)
-  const x = Math.floor(p.viewportSize()!.width / 2 + 0.445 * usable)
+  const { top, height: usable, left, width } = await flightPreview(p)
+  const bottom = top + usable
+  const x = Math.floor(left + width / 2 + 0.445 * usable)
   const size = Math.floor(0.08 * usable)
   const crop = (fraction: number) =>
     p.screenshot({
@@ -98,7 +98,7 @@ test.describe('Lighting the ridge from behind the camera', () => {
             } as typeof original
           })
         const run = await open(page)
-        const time = field(page, 'Flight time')
+        const time = page.getByLabel('Flight time', { exact: true })
         const peak = await time.inputValue()
         const both = await frame(page)
         await run('Sky only')
@@ -124,7 +124,7 @@ test.describe('Lighting the ridge from behind the camera', () => {
         await run('Restore view', 'Frame landscape')
         await expect(time).toHaveValue(peak)
         expect((await frame(page)).ridge.equals(both.ridge)).toBe(true)
-        await run('Next entry', 'Landscape')
+        await run('Watch', 'Next entry', 'Tools', 'Illumination', 'Landscape')
         await expect(button(page, 'Frame landscape')).toBeVisible()
         await expect(button(page, 'Sky only')).toHaveAttribute('aria-pressed', 'true')
         await expect(button(page, 'Off')).toHaveAttribute('aria-pressed', 'true')
@@ -158,7 +158,7 @@ test.describe('Lighting the ridge from behind the camera', () => {
     await run('Appearance A')
     await expect(reflected).toHaveText(gray)
     await expect(field(page, 'Slope')).toHaveValue('45')
-    const time = field(page, 'Flight time')
+    const time = page.getByLabel('Flight time', { exact: true })
     const before = await time.inputValue()
     await run('Jump to surface peak')
     await expect(time).not.toHaveValue(before)
@@ -180,9 +180,9 @@ test.describe('Portrait landscape controls', () => {
     page,
   }) => {
     const run = await open(page, true)
-    const both = await frame(page, true)
+    const both = await frame(page)
     await run('Sky only')
-    const sky = await frame(page, true)
+    const sky = await frame(page)
     expect(both.sky.equals(sky.sky)).toBe(true)
     expect(await mean(page, both.ridge)).toBeGreaterThan((await mean(page, sky.ridge)) + 10)
     await run(

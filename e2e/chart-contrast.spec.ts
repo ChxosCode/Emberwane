@@ -1,3 +1,4 @@
+import { showFlightGraph, showModels, openTool } from './tools'
 import { expect, test, type Locator, type Page } from '../tools/release/browser'
 import { applyTextSpacing } from './textSpacing'
 
@@ -73,6 +74,7 @@ test('Flight axes, model traces and spectrum follow light and dark system colors
   page,
 }) => {
   await open(page, 'Inspect a Geminid')
+  await showModels(page)
   await button(page, 'Compare').click()
   const time = page.getByLabel('Flight time', { exact: true })
   const cursor = await time.inputValue()
@@ -88,7 +90,7 @@ test('Flight axes, model traces and spectrum follow light and dark system colors
     await expect(graph.locator('text').first()).toHaveCSS('fill', ink)
     await expect(graph.locator('circle').first()).toHaveCSS('fill', ink)
     await checkKey(page, curves, 3)
-    await button(page, 'Emission').click()
+    await openTool(page, 'Emission')
     await expect(page.locator('.spectrum svg g path').last()).toHaveCSS('stroke', ink)
     await expect(page.locator('.spectrum .cursor')).toHaveCSS('background-color', ink)
     await button(page, 'Close panel').click()
@@ -123,6 +125,7 @@ test('narrow charts keep quantities, units and controls together when text spaci
   await open(page, 'Inspect a Geminid')
   await page.setViewportSize({ width: 320, height: 568 })
   await applyTextSpacing(page)
+  await showFlightGraph(page)
   await page.getByLabel('Graph quantity').selectOption('density')
   const label = page.locator('.flight-plot .picker span')
   await expect(label).toHaveText('Density (mg/m³)')

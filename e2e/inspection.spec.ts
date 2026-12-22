@@ -1,6 +1,6 @@
 import { openActivity, openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
-import { openTool, waitForSurvey } from './tools'
+import { flightPreview, showModels, openTool, waitForSurvey } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 async function open(p: Page, time = '08:00:00') {
@@ -16,6 +16,7 @@ async function reference(p: Page) {
   await open(p)
   await button(p, 'All sky').click()
   await button(p, 'Next reference sighting').click()
+  await showModels(p)
   await expect(button(p, 'Classical')).toBeEnabled()
   return p.getByLabel('Flight time')
 }
@@ -27,9 +28,9 @@ async function exposure(p: Page) {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   )
-  const box = await p.locator('.deck').boundingBox()
+  const { x, y } = await flightPreview(p)
   return p.screenshot({
-    clip: { x: 510, y: Math.round((box!.y + 58) / 2) - 95, width: 260, height: 212 },
+    clip: { x: x - 130, y: y - 95, width: 260, height: 212 },
   })
 }
 
@@ -113,6 +114,7 @@ test('inspection step sizes, compare and camera shortcuts stay contextual', asyn
   await expect(time).toBeHidden()
   await page.keyboard.press('Escape')
   await expect(time).toBeVisible()
+  await button(page, 'Watch').click()
   await page.keyboard.press('Escape')
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
     'datetime',
@@ -120,6 +122,7 @@ test('inspection step sizes, compare and camera shortcuts stay contextual', asyn
   )
   await expect(page.getByTestId('sightings').locator('dd').first()).toHaveText('1.28')
   await button(page, 'Next reference sighting').click()
+  await showModels(page)
   await expect(button(page, 'Compare')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('g[data-curve]')).toHaveCount(3)
 })
@@ -187,7 +190,6 @@ test('switching thermal calibration and internal heating keeps time, flags extra
   const click = (n: string) => button(page, n).click()
   await click('Thermal')
   const original = await time.inputValue()
-  await openTool(page, 'Models')
   await page.getByLabel('CAMO photometry').check()
   await expect(page.getByText(/CAMO efficiency is extrapolated/)).toBeVisible()
   await page.getByLabel('Two-zone thermal model').check()

@@ -23,7 +23,11 @@ test('Help reopens at the first relevant task, even after scrolling and changing
   })
   await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
   await click(p, 'Close help', 'Explore', 'Inspect a Geminid')
-  await p.getByLabel('Flight time').waitFor()
+  await button(p, 'Watch').waitFor()
+  await expect(p.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+    'aria-valuetext',
+    '08:01:27.711 UTC',
+  )
   await p.getByRole('dialog').waitFor({ state: 'hidden' })
   await click(p, 'Edit experiment', 'Help')
   await expect(body.getByRole('heading', { name: 'Experiment' })).toBeInViewport()

@@ -70,7 +70,7 @@ async function inspect(p: Page, id: Target) {
   const chosen = p.locator('article[data-event="' + pin.id + '"]')
   await expect(chosen).toBeVisible()
   await chosen.getByRole('button', { name: 'Inspect', exact: true }).click()
-  await click(p, 'Jump to experiment emission peak', 'Center meteor')
+  await click(p, 'Models', 'Jump to experiment emission peak', 'Watch', 'Center meteor')
   await settled(p)
   const ring = p.locator('.head-ring')
   await expect(ring).toBeInViewport({ ratio: 1 })

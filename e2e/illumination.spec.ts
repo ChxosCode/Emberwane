@@ -1,5 +1,5 @@
 import { openActivity } from './observationRoutes'
-import { openTool } from './tools'
+import { expectFlightModel, openTool } from './tools'
 import { test, expect, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -22,7 +22,7 @@ async function open(page: Page, phone = false, thermal = true) {
   if (phone) await run('Geminids activity')
   else await openActivity(page)
   await run('Inspect flight')
-  if (thermal) await run('Jump to thermal emission peak')
+  if (thermal) await run('Models', 'Jump to thermal emission peak', 'Watch')
   await openTool(page, 'Illumination')
   return run
 }
@@ -82,7 +82,7 @@ test.describe('Offscreen fireball', () => {
         await expect(page.getByTestId('flash-power')).toHaveText('11.44 MW')
         await expect(page.getByText('1 kg trial', { exact: true })).toBeVisible()
         await expect(page.getByTestId('flash-ground')).toHaveText('8,728 µlx')
-        const time = label(page, 'Flight time')
+        const time = page.getByLabel('Flight time', { exact: true })
         const peak = await time.inputValue()
         await run('Look away', 'Pin probe')
         await expect(time).toHaveValue(peak)
@@ -112,7 +112,7 @@ test.describe('Offscreen fireball', () => {
         await expect(time).not.toHaveValue(peak)
         await run('Inspect emission peak')
         await expect(time).toHaveValue(peak)
-        await run('Next entry')
+        await run('Watch', 'Next entry', 'Tools', 'Illumination')
         await expect(button(page, 'Off')).toHaveAttribute('aria-pressed', 'true')
         await expect(button(page, 'Pin probe')).toHaveAccessibleDescription(
           'Probe follows the view center',
@@ -128,7 +128,7 @@ test.describe('Offscreen fireball', () => {
     await run('Physical', 'Clean preview', 'Edit experiment')
     await label(page, 'Efficiency').fill('0')
     await label(page, 'Efficiency').press('Enter')
-    await expect(button(page, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+    await expectFlightModel(page, 'experiment')
     await openTool(page, 'Illumination')
     await expect(page.getByTestId('flash-normal')).toHaveText('0 µlx')
     await expect(page.getByTestId('flash-added')).toHaveText('0 µcd/m²')

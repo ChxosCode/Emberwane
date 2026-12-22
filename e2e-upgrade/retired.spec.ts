@@ -1,3 +1,4 @@
+import { showModels } from '../e2e/tools'
 import { expect, type Page } from '../tools/release/browser'
 import { test } from './host'
 
@@ -85,7 +86,7 @@ for (const [name, action, play] of [
       await page.reload()
       await opening(page)
       await inspect(page)
-      await click(page, 'After flight', action)
+      await click(page, 'Tools', 'After flight', action)
       await expect(button(page, play)).toBeVisible()
       visit.expectReopened()
     },
@@ -133,6 +134,7 @@ test('retaining Flight assets isolates a retired physics worker from its empiric
   await page.reload()
   await opening(page)
   await click(page, 'Explore', 'Inspect a Perseid')
+  await showModels(page)
   await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled({ timeout: 15000 })
   visit.expectReopened()
 })

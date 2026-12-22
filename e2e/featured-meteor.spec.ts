@@ -1,3 +1,4 @@
+import { expectFlightModel } from './tools'
 import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -77,7 +78,7 @@ test('Last meteor and I recall a faint neighbor while Featured meteor retains th
   await click(page, 'Back to observation', 'All sky', geminid)
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
   await expect(page.getByTestId('received-mag')).toHaveText('+0.82')
-  await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'empirical')
   await click(page, 'Back to observation')
   await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:01:29.000Z')
   await expect(button(page, 'Play')).toBeVisible()
@@ -310,13 +311,13 @@ test.describe('Touch', () => {
       await button(page, name).tap()
       await page.clock.resume()
       await expect(clock(page)).toHaveAttribute('aria-valuetext', peak)
-      await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+      await expectFlightModel(page, 'empirical')
       await expect(button(page, 'Play')).toBeVisible()
       const cursor = await clock(page).inputValue()
       // Flight formats whole milliseconds. The Moonlit peak at +901.742 ms
       // after entry displays .990 UTC and rounds to .991 in the observing guide.
       if (example === 'Moonlit Geminids') expect(Number(cursor)).toBeCloseTo(901.742, 3)
-      await button(page, 'Jump to empirical emission peak').tap()
+      await button(page, 'Emission peak').tap()
       await expect(clock(page)).toHaveValue(cursor)
       for (const label of ['View example sky', 'More', 'Leave example'])
         await button(page, label).tap()

@@ -1,3 +1,4 @@
+import { showFlightGraph, showModels } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -7,6 +8,8 @@ async function guided(page: Page, example: string) {
   await page.goto('/')
   for (const name of ['Pause', 'Explore', example]) await button(page, name).click()
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+  if (example.startsWith('Inspect')) await showModels(page)
+  else if (example === 'Explore a fireball') await showFlightGraph(page)
   await expect(button(page, 'Chart readings')).toBeVisible()
 }
 test.afterEach(async ({ page }) => {
@@ -118,6 +121,7 @@ test.describe('Touch chart inspection', () => {
     await expect(values(page)).toContainText('+1:00')
     await button(page, 'Close chart readings').tap()
     await button(page, 'Back to flight').tap()
+    await showFlightGraph(page)
     await button(page, 'Chart readings').tap()
     await page.getByRole('button', { name: /Open breakup history/ }).tap()
     const events = page.getByRole('button', { name: /^Seek / })

@@ -1,3 +1,4 @@
+import { expectFlightModel } from './tools'
 import { openSubject } from './observationRoutes'
 import { readFile } from 'node:fs/promises'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
@@ -391,7 +392,7 @@ test('canceling experiment replacement keeps the trial and the import preview', 
   const panel = button(p, 'Geminids activity')
   if ((await panel.getAttribute('aria-expanded')) === 'false') await panel.click()
   await click(p, 'Restore last experiment')
-  await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true', until)
+  await expectFlightModel(p, 'experiment', until)
   await click(p, 'Edit experiment')
   await expect(mass).toHaveValue('316')
 })

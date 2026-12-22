@@ -1,6 +1,6 @@
 import { openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
-import { openTool } from './tools'
+import { showModels, expectFlightModel, openTool } from './tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const number = (p: Page, name: string) => p.getByRole('spinbutton', { name, exact: true })
@@ -70,7 +70,7 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
   await expect(setup.getByLabel('Start time (UTC)')).toHaveValue('12:34:56')
   await p.setViewportSize(viewport)
   await click(p, 'Close observation settings', 'Restore last experiment')
-  await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(p, 'experiment')
   await expect(p.getByText('Experiment restored', { exact: true })).toBeVisible()
   await openTool(p, 'Edit experiment')
   await expect(number(p, 'Mass')).toHaveValue('412')
@@ -119,7 +119,9 @@ test('one-step restoration protects the earlier meteor and a reset clears only i
   await click(p, 'Cancel')
   await expect(number(p, 'Mass')).toHaveValue('710')
   await click(p, 'Reset entire experiment', 'Reset experiment')
+  await showModels(p)
   await expect(button(p, 'Experiment')).toHaveCount(0)
+  await click(p, 'Edit experiment')
   await click(p, 'Restore last experiment', 'Edit experiment')
   await expect(number(p, 'Mass')).toHaveValue('316')
   await click(p, 'Other exits', 'Leave example')
@@ -134,6 +136,7 @@ test('browsing a generated trial does not ask for confirmation', async ({ page: 
   await expect(p.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
   await click(
     p,
+    'Tools',
     'Appearance',
     'Appearance B',
     'Close panel',
@@ -167,7 +170,7 @@ test.describe('phone experiment protection', () => {
     await expect(mass).toHaveValue('316')
     await expect(button(p, 'Loop experiment')).toBeEnabled()
     await button(p, 'Close panel').tap()
-    await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+    await expectFlightModel(p, 'experiment')
   })
   test('restored brightness returns when the short-screen notice expires', async ({ page: p }) => {
     await enter(p)

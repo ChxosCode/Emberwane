@@ -1,3 +1,4 @@
+import { showModels } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' })
@@ -220,6 +221,7 @@ test('holding a toggle acts once while continuous steps and zoom repeat', async 
   // The selected UTC can appear under the launch dialog. Shortcuts are
   // deliberately ignored until the dialog closes and the model is ready.
   await expect(p.getByRole('dialog')).toHaveCount(0)
+  await showModels(p)
   await expect(button(p, 'Compare')).toBeEnabled()
   await expect(button(p, 'Compare')).toHaveAttribute('aria-pressed', 'false')
   await repeat('c')

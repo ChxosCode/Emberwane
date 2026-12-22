@@ -1,3 +1,4 @@
+import { showFlightGraph } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -94,7 +95,7 @@ test('trace the actual flight in Cepheus to its own direction and return to the 
   page: p,
 }) => {
   await p.goto('/')
-  await click(p, 'Pause', 'Explore', 'Inspect a Geminid', 'Overview')
+  await click(p, 'Pause', 'Explore', 'Inspect a Geminid', 'Tools', 'Overview')
   const rel = button(p, 'Show radiant relationship')
   const time = p.getByLabel('Flight time', { exact: true })
   const instant = await time.getAttribute('aria-valuetext')
@@ -136,6 +137,7 @@ test.describe('Direct selection on touch', () => {
     await p.clock.fastForward(8084)
     await p.touchscreen.tap(124, 559)
     await p.clock.resume()
+    await showFlightGraph(p)
     await expect(p.getByLabel('Flight time', { exact: true })).toBeVisible()
     await expect(selected(p)).toBeHidden()
   })

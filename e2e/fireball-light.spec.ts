@@ -1,7 +1,8 @@
+import { flightPreview, openTool } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const time = (page: Page) => page.getByRole('slider', { name: 'Flight time' })
+const time = (page: Page) => page.getByLabel('Flight time', { exact: true })
 const flash = (page: Page) => button(page, 'Environmental flash')
 const peak = '08:01:28.297 UTC'
 
@@ -33,7 +34,7 @@ test('the illumination panel distinguishes the end of the flash from a disabled 
   page,
 }) => {
   await open(page)
-  await button(page, 'Illumination').click()
+  await openTool(page, 'Illumination')
   await button(page, 'Landscape').click()
   await expect(page.getByText('Direct and scattered light illuminate the landscape.')).toBeVisible()
   await time(page).press('End')
@@ -56,7 +57,11 @@ async function frame(page: Page) {
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   )
-  return page.screenshot({ clip: { x: 450, y: 115, width: 380, height: 270 }, scale: 'css' })
+  const { x, y } = await flightPreview(page)
+  return page.screenshot({
+    clip: { x: x - 190, y: y - 135, width: 380, height: 270 },
+    scale: 'css',
+  })
 }
 
 test.afterEach(async ({ page }) => {
@@ -95,7 +100,7 @@ test('the guided fireball compares the same shutter and restores both camera vie
   await expect(camera).toHaveText(originalView)
   expect((await frame(page)).equals(facing)).toBe(true)
 
-  await button(page, 'Illumination').click()
+  await openTool(page, 'Illumination')
   for (const [slot, mode] of [
     ['A', 'Physical'],
     ['B', 'Off'],

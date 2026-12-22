@@ -38,7 +38,6 @@ async function moveIntoMore(page: Page, item: Locator, width: number, height: nu
 }
 
 for (const [example, action, cursor] of [
-  ['Inspect a Geminid', 'Frame flight', 'Flight time'],
   ['Follow a persistent train', 'Fit train', 'Time after flight'],
   ['Explore a fireball', 'Center gaze direction', 'Recovery time'],
 ] as const) {
@@ -67,14 +66,46 @@ for (const [example, action, cursor] of [
   )
 }
 
+test('Flight camera commands stay in More across both short screen thresholds', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 700, height: 421 })
+  await launch(page, 'Inspect a Geminid')
+  await button(page, 'More').press('Enter')
+  const frame = button(page, 'Frame flight')
+  await frame.focus()
+  for (const [width, height] of [
+    [700, 420],
+    [700, 421],
+    [390, 500],
+    [390, 501],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await expect(popup(page)).toBeVisible()
+    await focused(frame)
+    await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
+      'aria-valuetext',
+      '08:01:27.711 UTC',
+    )
+  }
+  await page.keyboard.press('Escape')
+  await focused(button(page, 'More'))
+})
+
 test('desktop selects and display actions move to More and back without activating them', async ({
   page,
 }) => {
   await launch(page, 'Inspect a Geminid')
   const speed = page.getByRole('combobox', { name: 'Playback speed' })
   await speed.selectOption('0.5')
-  for (const action of [speed, button(page, 'Camera'), button(page, 'Hide controls')]) {
+  for (const action of [
+    button(page, 'Frame flight'),
+    page.getByLabel('Step size'),
+    button(page, 'Camera'),
+    button(page, 'Hide controls'),
+  ]) {
     await moveIntoMore(page, action, 568, 320)
+    await expect(page.locator('.ui-deck [aria-label="Playback speed"]')).toHaveValue('0.5')
     await page.setViewportSize({ width: 1280, height: 800 })
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await focused(action)

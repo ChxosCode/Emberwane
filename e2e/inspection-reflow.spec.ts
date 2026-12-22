@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '../tools/release/browser'
 import { applyTextSpacing } from './textSpacing'
-import { openTool } from './tools'
+import { showFlightGraph, expectFlightModel, openTool } from './tools'
 
 const half = { width: 640, height: 400 }
 const narrow = { width: 320, height: 256 }
@@ -48,12 +48,14 @@ test('magnified Flight preserves graph, model selection and draft correction wit
   await p.keyboard.press('Escape')
   await p.setViewportSize(narrow)
   await reachable(button(p, 'Next entry'))
+  await showFlightGraph(p)
+  await p.getByLabel('Graph quantity').focus()
   await reachable(p.getByLabel('Graph quantity'))
   await scrollGraph(p, 'Flight time', 'Play')
   await p.setViewportSize(narrow)
   await openTool(p, 'Models')
   await button(p, 'Classical').click()
-  await expect(button(p, 'Classical')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(p, 'classical')
   await button(p, 'Close panel').click()
   await openTool(p, 'Edit experiment')
   const field = p.getByLabel('Mass', { exact: true })
@@ -82,7 +84,10 @@ test('spaced Flight toolbar and readings stay clear of adjacent controls at desk
   for (const width of [1180, 1260, 1420, 1500]) {
     await p.setViewportSize({ width, height: 800 })
     const tools = p.getByRole('navigation', { name: 'Flight tools' })
+    await reachable(button(p, 'Tools'))
+    await button(p, 'Tools').click()
     await expect(button(p, 'After flight')).toBeVisible()
+    await button(p, 'Close tools').click()
     expect(
       await tools.evaluate((el) => el.scrollWidth - el.clientWidth),
       String(width),
@@ -94,7 +99,7 @@ test('spaced Flight toolbar and readings stay clear of adjacent controls at desk
     .poll(() =>
       p.evaluate(() => {
         const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
-        return rect('.sky-actions').top - rect('.facts').bottom
+        return rect('.ui-deck').top - rect('.facts').bottom
       }),
     )
     .toBeGreaterThanOrEqual(0)

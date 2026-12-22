@@ -1,3 +1,4 @@
+import { showFlightGraph } from './tools'
 import { measureCheckpoints } from './fixtures/checkpointTransactions'
 import { expect, test, type Page } from '../tools/release/browser'
 import { nameSky, openSky, rows } from './fixtures/workspaceRows'
@@ -249,8 +250,9 @@ test('a valid Train edit and Recovery comparison carry their own positions throu
   await page.goto('/')
   await click(page, 'Pause', 'Explore', 'Inspect a Geminid')
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+  await showFlightGraph(page)
   await page.getByLabel('Graph quantity', { exact: true }).selectOption('mass')
-  await click(page, 'After flight', 'Simulate persistent train', 'Still', '+10s')
+  await click(page, 'Tools', 'After flight', 'Simulate persistent train', 'Still', '+10s')
   const snapshot = async () => (await rows(page)).unnamed[0]?.snapshot
   await expect
     .poll(async () => (await snapshot())?.investigation?.train?.endOffsetMs, polling)
@@ -261,6 +263,7 @@ test('a valid Train edit and Recovery comparison carry their own positions throu
   await click(
     page,
     'Back to flight',
+    'Tools',
     'After flight',
     'Study recovery',
     'Observer B',
@@ -313,7 +316,7 @@ test('record warm capture cost independently of storage and the edit delay', asy
   await page.goto('/e2e/fixtures/scenario.html')
   await click(page, 'Pause', 'Explore', 'Inspect a Geminid')
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
-  await click(page, 'After flight', 'Study recovery', 'Observer B', 'Adaptation', '+1s')
+  await click(page, 'Tools', 'After flight', 'Study recovery', 'Observer B', 'Adaptation', '+1s')
   await expect(page.getByRole('region', { name: 'Recovery timeline' })).toHaveAttribute(
     'aria-busy',
     'false',

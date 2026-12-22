@@ -1,3 +1,4 @@
+import { expectFlightModel } from '../e2e/tools'
 import { openActivity } from '../e2e/observationRoutes'
 import { edit, trial, mass } from './experiment'
 import { interceptFlightEdits } from '../e2e/fixtures/experiment'
@@ -6,7 +7,7 @@ import manifest from '../docs/gold/pre-gold/manifest.json' with { type: 'json' }
 import { click, evidence, expect, readings, resume, start, test, type Page } from './profile'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
-const time = (p: Page) => p.getByRole('slider', { name: 'Flight time' })
+const time = (p: Page) => p.getByLabel('Flight time', { exact: true })
 const seed = (p: Page) => p.getByRole('spinbutton', { name: 'Simulation seed' })
 const graph = (p: Page) => p.getByLabel('Graph quantity', { exact: true })
 const speed = (p: Page) => p.getByLabel('Playback speed', { exact: true })
@@ -62,7 +63,10 @@ test('Flight', async ({ profile }) => {
   await click(
     p,
     'Close panel',
+    'Models',
     'Jump to experiment emission peak',
+    'Watch',
+    'Tools',
     'Appearance',
     '16 ms',
     'Close panel',
@@ -120,7 +124,7 @@ test('Flight', async ({ profile }) => {
   const after = await readings(next)
   expect(after).toEqual(before)
   expect((await rows(next)).named).toEqual([checkpoint])
-  await click(next, 'Appearance')
+  await click(next, 'Tools', 'Appearance')
   await expect(button(next, '16 ms')).toHaveAttribute('aria-pressed', 'true')
   await click(next, 'Edit experiment')
   await expect(mass(next)).toHaveValue('316')
@@ -184,7 +188,7 @@ test('Previous experiment', async ({ profile }) => {
     const next = await profile.launch()
     await start(next)
     await resume(next, 'Flight')
-    await expect(button(next, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+    await expectFlightModel(next, 'experiment')
     await expect(time(next)).toHaveAttribute(
       'aria-valuetext',
       new Date(from.utcMs).toISOString().slice(11, -1) + ' UTC',

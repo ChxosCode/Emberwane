@@ -157,11 +157,18 @@ test('Recovery keeps an unsubmitted catalog search separate from the parked Trai
   page,
 }) => {
   test.slow()
-  await click(page, 'Explore', 'Inspect a Geminid', 'After flight', 'Simulate persistent train')
+  await click(
+    page,
+    'Explore',
+    'Inspect a Geminid',
+    'Tools',
+    'After flight',
+    'Simulate persistent train',
+  )
   const wind = field(page, 'East wind at 95 km')
   await wind.fill('122')
   await wind.press('Enter')
-  await click(page, 'Back to flight', 'After flight', 'Study recovery', 'Stars')
+  await click(page, 'Back to flight', 'Tools', 'After flight', 'Study recovery', 'Stars')
   const star = field(page, 'Catalog ID')
   await star.fill('1234567')
   const original = await reload(page)
@@ -174,7 +181,7 @@ test('Recovery keeps an unsubmitted catalog search separate from the parked Trai
       { editor: 'train', field: 'wind.95.eastMS', text: '122' },
     ]),
   )
-  await click(page, 'Back to flight', 'After flight', 'Resume train')
+  await click(page, 'Back to flight', 'Tools', 'After flight', 'Resume train')
   await expect(wind).toHaveValue('122')
   await expect(wind).toHaveAttribute('aria-invalid', 'true')
   await wind.press('Escape')

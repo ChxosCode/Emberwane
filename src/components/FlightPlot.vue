@@ -2,13 +2,27 @@
 import { useShortcuts } from '../observer/shortcuts'
 import { createPointerGesture } from '../observer/pointerGesture'
 import { graphZoomStep, minimumSpanMs } from '../observer/flightZoom'
+import type { GraphSize } from '../observer/flightLayout'
 import { useNavigationSurface } from '../observer/navigationSurfaces'
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import ChartReadings from './ChartReadings.vue'
 import { flightInterpretation, flightReadings, selectedFirst } from '../observer/chartReadings'
 import type { FlightSystem } from '../simulation/fragmentation/types'
 import { releaseName } from '../observer/breakup'
-import { ChevronDown } from '@lucide/vue'
+import {
+  ChevronDown,
+  Maximize2,
+  Minimize2,
+  Minus,
+  MoveUpRight,
+  PanelLeftOpen,
+  Pin,
+  Scan,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from '@lucide/vue'
+import { standalone } from '../observer/measurements'
 import { flightObserver } from '../simulation/flights/observer'
 import type { FlightSolution, Model } from '../simulation/solutions'
 import type { Environment } from '../simulation/visibility/environment'
@@ -47,6 +61,9 @@ const shortcuts = useShortcuts()
 const props = defineProps<{
   solutions: readonly FlightSolution[]
   active: Model
+  applied: FlightSolution | undefined
+  appliedMatch: boolean
+  thermalUnapplied: boolean
   system: FlightSystem | null
   total: FlightSolution | null
   componentLabel: string
@@ -56,6 +73,8 @@ const props = defineProps<{
   toMs: number
   zooming: boolean
   inactive: boolean
+  graphSize: GraphSize
+  detached: boolean
   fullRange: boolean
   optics: Environment
   terrain: Terrain
@@ -70,11 +89,21 @@ const metric = defineModel<Metric>('metric', { required: true })
 const emit = defineEmits<{
   history: []
   seek: [utcMs: number]
-  zoom: [factor: number | 'full', anchorMs: number]
+  zoom: [factor: number | 'full', anchorMs: number, explicit?: boolean]
   closeZoom: []
+  toggleDock: []
+  toggleSize: [size: 'tiny' | 'large']
+  hideGraph: []
   elements: [metric: ElementMetric | null]
   flash: [metric: FlashMetric | null]
 }>()
+const minimized = computed(() => props.graphSize === 'tiny')
+const expanded = computed(() => props.graphSize === 'large')
+const shrinkAction = computed(() => (minimized.value ? 'Restore timeline' : 'Minimize timeline'))
+const expandAction = computed(() => (expanded.value ? 'Restore graph size' : 'Expand timeline'))
+const dockAction = computed(() =>
+  props.detached ? 'Attach' : expanded.value ? 'Keep detached' : 'Detach',
+)
 const chosen = computed<Metric | ElementMetric | FlashMetric>({
   get: () => props.flash?.metric ?? props.elements?.metric ?? metric.value,
   set: (name) => {
@@ -107,6 +136,21 @@ for (const name of Object.keys(metrics) as Metric[]) {
   groups.get(group)!.push(name)
 }
 const logMetrics = ref(new Set<Metric | ElementMetric | FlashMetric>(['density']))
+const supportsLog = computed(
+  () =>
+    props.flash ||
+    [
+      'density',
+      'mass',
+      'massLoss',
+      'deceleration',
+      'solid',
+      'released',
+      'rate',
+      'signal',
+      'ratios',
+    ].includes(chosen.value),
+)
 const logarithmic = computed(() => logMetrics.value.has(chosen.value))
 function toggleScale() {
   if (logarithmic.value) logMetrics.value.delete(chosen.value)
@@ -117,7 +161,7 @@ const scrubber = useTemplateRef('scrubber')
 const width = ref(680),
   height = ref(120)
 // The native menu keeps the complete names. Compact only the closed picker
-// so the scientific units and synchronized UTC stay visible on phones.
+// so the units and cursor measurement stay together in the flyout.
 const compactNames: Partial<Record<Metric, string>> = {
   power: 'Power',
   absolute: 'Absolute',
@@ -148,15 +192,16 @@ const quantity = computed(() => {
       : label + ' (' + unit + ')'
   }
   const [, label, unit] = metrics[metric.value]
-  const name = width.value < 460 ? (compactNames[metric.value] ?? label) : label
+  const name = width.value < 580 ? (compactNames[metric.value] ?? label) : label
   return name + ' (' + unit + ')'
 })
 let resize: ResizeObserver | undefined
 onMounted(() => {
   resize = new ResizeObserver(([entry]) => {
-    if (!entry?.contentRect.width || !entry.contentRect.height) return
+    if (!entry?.contentRect.width) return
     width.value = entry.contentRect.width
-    height.value = entry.contentRect.height
+    if (entry.contentRect.height) height.value = entry.contentRect.height
+    resetGesture()
   })
   resize.observe(wrap.value!)
   window.addEventListener('blur', resetGesture)
@@ -195,11 +240,14 @@ function zoomKey(e: KeyboardEvent) {
 }
 const left = computed(() => (width.value < 500 ? 42 : 52))
 const right = computed(() =>
-  props.toMs - entryMs.value >= 10000 ? 32 : width.value < 500 ? 21 : 27,
+  props.toMs - entryMs.value >= 10000 ? 32 : span.value < 200 ? 28 : width.value < 500 ? 21 : 27,
 )
 const innerWidth = computed(() => Math.max(1, width.value - left.value - right.value))
 const top = 8
-const bottom = computed(() => height.value - 21)
+// Very short landscape panels use a tighter time axis. Reserve enough
+// height between the first and last labels to keep both readable.
+const shortPlot = computed(() => height.value < 52)
+const bottom = computed(() => Math.max(top + 1, height.value - (shortPlot.value ? 15 : 21)))
 const x = (ms: number) => left.value + ((ms - props.fromMs) / span.value) * innerWidth.value
 const yAt = (fraction: number) => top + fraction * (bottom.value - top)
 const releases = computed(() => {
@@ -226,12 +274,34 @@ const formatElapsed = (ms: number) => '+' + ((ms - entryMs.value) / 1000).toFixe
 const site = computed(() => props.optics.sky.site)
 const observer = computed(() => flightObserver(site.value))
 const extinction = computed(() => props.optics.conditions.extinction)
+const trial = computed(() => props.solutions.find((s) => s.model === 'experiment'))
+// Match the experiment summary. A re-edit compares against the exact
+// version in the sky. Compare, fragment and specialized plots keep their
+// own series, and a stale Thermal result is never an implicit reference.
+const original = computed(() => {
+  if (
+    props.compare ||
+    props.active !== 'experiment' ||
+    !trial.value ||
+    props.componentLabel ||
+    props.flash ||
+    props.elements
+  )
+    return undefined
+  if (props.applied) return props.appliedMatch ? undefined : props.applied
+  if (!props.thermalUnapplied) return props.solutions.find((s) => s.model === 'thermal')
+  return undefined
+})
+const paired = computed(() => !!original.value)
+const appliedReference = computed(() => paired.value && !!props.applied)
 // Vue keeps this dependency stable even if the parent constructs a fresh
 // array of the same solutions each frame. No clock dependency for curves.
 const visible = computed<readonly FlightSolution[]>((old) => {
   const next = props.compare
     ? props.solutions
-    : props.solutions.filter((s) => s.model === props.active)
+    : original.value && trial.value
+      ? [original.value, trial.value]
+      : props.solutions.filter((s) => s.model === props.active)
   return old && old.length === next.length && next.every((s, i) => s === old[i]) ? old : next
 })
 const series = computed<PlotSeries<Model | Metal>[]>(() =>
@@ -241,8 +311,8 @@ const series = computed<PlotSeries<Model | Metal>[]>(() =>
       ? plotElements(props.elements, props.fromMs, props.toMs, innerWidth.value).filter(
           (s) => !hidden.value.has(s.model),
         )
-      : visible.value.map((solution) =>
-          plotSeries(
+      : visible.value.map((solution, index) => {
+          const trace = plotSeries(
             solution,
             metric.value,
             props.fromMs,
@@ -251,8 +321,11 @@ const series = computed<PlotSeries<Model | Metal>[]>(() =>
             observer.value,
             extinction.value,
             props.terrain,
-          ),
-        ),
+          )
+          // Both the applied and edited versions are experiment solutions.
+          // Reuse the otherwise free Thermal paint key for the baseline only.
+          return appliedReference.value && !index ? { ...trace, model: 'thermal' as const } : trace
+        }),
 )
 const totalSeries = computed(() =>
   !props.flash && !props.elements && props.total && props.compare
@@ -283,7 +356,28 @@ const axes = computed(() =>
     Math.min(4, Math.max(2, Math.floor((bottom.value - top) / 21))),
   ),
 )
-const times = computed(() => timeTicks(entryMs.value, props.fromMs, props.toMs, innerWidth.value))
+const times = computed(() => {
+  const ticks = timeTicks(entryMs.value, props.fromMs, props.toMs, innerWidth.value)
+  // At narrow widths a 350 ms peak study may contain only one round
+  // tick. Label its endpoints so the duration can still be read.
+  if (ticks.length < 2 && props.fromMs < props.toMs)
+    return [props.fromMs, props.toMs].map((ms, fraction) => ({
+      fraction,
+      label: Number(((ms - entryMs.value) / 1000).toFixed(3)) + ' s',
+    }))
+  const last = ticks.at(-1)
+  if (props.fullRange && last && (1 - last.fraction) * innerWidth.value > 54)
+    ticks.push({
+      label: Number(((props.toMs - entryMs.value) / 1000).toFixed(3)) + ' s',
+      fraction: 1,
+    })
+  return ticks
+})
+const axisTicks = computed(() => {
+  const { ticks } = axes.value
+  const gap = (bottom.value - top) / Math.max(1, ticks.length - 1)
+  return gap >= 15 ? ticks : ticks.filter((_, index) => !index || index === ticks.length - 1)
+})
 function path({ model, points }: PlotSeries<Model | Metal>) {
   let line = '',
     fill = '',
@@ -341,7 +435,7 @@ const explanation = computed(() => {
   return ''
 })
 function readingsAt(ms: number) {
-  return flightReadings(
+  const rows = flightReadings(
     {
       active: props.active,
       componentLabel: props.componentLabel,
@@ -357,9 +451,89 @@ function readingsAt(ms: number) {
     },
     ms,
   )
+  if (props.applied && !props.compare && !props.elements && !props.flash) {
+    for (const [index, row] of rows.entries()) {
+      if (row.model !== 'experiment') continue
+      if (appliedReference.value && index === 0) {
+        row.model = 'thermal'
+        row.color = colors.thermal
+        row.dash = dashes.thermal
+        row.name = 'Applied'
+      } else {
+        row.name =
+          (props.appliedMatch ? 'Applied' : 'Trial') +
+          (props.componentLabel ? ' · ' + props.componentLabel : '')
+      }
+    }
+  }
+  return rows
 }
 const current = computed(() => readingsAt(props.utcMs))
 const displayed = computed(() => selectedFirst(current.value, props.active))
+// Avoid promoting another model's reading to the cursor when the selected
+// solution is missing. Element traces have no active model curve.
+const cursorLabel = computed(() => {
+  if (props.elements) {
+    const first = current.value[0]
+    return first ? first.name + ' ' + first.label : '—'
+  }
+  return current.value.find((item) => item.model === props.active)?.label ?? '—'
+})
+function legendLabel({ model, name }: ReturnType<typeof readingsAt>[number]) {
+  if (
+    current.value.length > 2 &&
+    (width.value < 325 || (current.value.length > 4 && width.value < 450))
+  ) {
+    if (model === 'total') return 'Total'
+    return name.slice(0, 3)
+  }
+  if (!paired.value) return name
+  if (model === 'thermal') return appliedReference.value ? 'Applied' : 'Original'
+  if (model === 'experiment' && trial.value) {
+    if (width.value < 252 || (supportsLog.value && width.value < 450)) return 'Trial'
+    return 'Trial · ' + standalone(trial.value.entry.massMg, 'mg')
+  }
+  return name
+}
+const legend = computed(() =>
+  minimized.value ? current.value.filter((item) => item.model === props.active) : current.value,
+)
+// Peak detail operates in UTC and leaves the cursor in place. Fit both
+// emission peaks, including large shifts in unconstrained experiments.
+const peakWindow = computed(() => {
+  if (
+    !paired.value ||
+    !trial.value?.light.peak ||
+    !original.value?.light.peak ||
+    props.preview ||
+    props.failed
+  )
+    return null
+  const a = original.value.peakMs
+  const b = trial.value.peakMs
+  const mid = (a + b) / 2
+  const duration = Math.max(350, Math.abs(a - b) + 40, Math.abs(props.utcMs - mid) * 2 + 40)
+  if (duration >= span.value - 0.001) return null
+  const start = Math.max(props.fromMs, Math.min(props.toMs - duration, mid - duration / 2))
+  // zoomFlight holds the anchor at its fractional position in the old
+  // range. Solve for the anchor that puts the desired left edge at start.
+  const factor = duration / span.value
+  return { factor, anchor: props.fromMs + (start - props.fromMs) / (1 - factor) }
+})
+function focusPeaks() {
+  if (!props.fullRange) {
+    if (!paired.value && document.activeElement?.matches(':focus-visible'))
+      scrubber.value?.focus({ preventScroll: true })
+    emit('zoom', 'full', props.utcMs, true)
+  } else if (peakWindow.value) emit('zoom', peakWindow.value.factor, peakWindow.value.anchor, true)
+}
+const peakMarker = computed(() => {
+  if (!paired.value || !trial.value?.light.peak || metric.value !== 'power') return null
+  const ms = trial.value.peakMs
+  if (ms < props.fromMs || ms > props.toMs) return null
+  const value = trial.value.sample(ms)?.opticalW
+  return value ? { x: x(ms), y: yAt(axes.value.fraction(value)) } : null
+})
 function interpret() {
   return flightInterpretation(displayed.value, metric.value, props)
 }
@@ -412,7 +586,7 @@ function resetGesture() {
   gesture.reset()
   hover.value = null
 }
-watch(() => props.inactive, resetGesture)
+watch([() => props.inactive, () => props.graphSize, () => props.detached], resetGesture)
 function ratio(clientX: number) {
   const rect = scrubber.value!.getBoundingClientRect()
   return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
@@ -496,115 +670,199 @@ function key(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="flight-plot">
+  <section class="flight-plot carbon-surface" :class="{ minimized }" aria-label="Scientific graph">
     <div class="plot-head" :class="{ zooming }">
-      <label class="picker ui-focus">
-        <span aria-hidden="true">{{ quantity }}</span>
-        <select
-          v-model="chosen"
-          aria-label="Graph quantity"
-          :aria-description="explanation || undefined"
-          @keydown.stop
-        >
-          <optgroup v-if="thermal" label="Illumination · whole flight">
-            <option v-for="([label, unit], key) in skyMetrics" :key="key" :value="key">
-              {{ label }} ({{ unit }})
-            </option>
-          </optgroup>
-          <optgroup v-if="thermal" label="Reference surface">
-            <option v-for="([label, unit], key) in surfaceMetrics" :key="key" :value="key">
-              {{ label }} ({{ unit }})
-            </option>
-          </optgroup>
-          <optgroup v-if="thermal" label="Elements">
-            <option v-for="([label, unit], key) in elementMetrics" :key="key" :value="key">
-              {{ label }} ({{ unit }})
-            </option>
-          </optgroup>
-          <optgroup v-for="[group, items] in groups" :key="group" :label="group">
-            <option v-for="name in items" :key="name" :value="name">
-              {{ metrics[name][1] }} ({{ metrics[name][2] }})
-            </option>
-          </optgroup>
-        </select>
-        <ChevronDown :size="15" />
-      </label>
-      <button
-        v-if="
-          flash ||
-          [
-            'density',
-            'mass',
-            'massLoss',
-            'deceleration',
-            'solid',
-            'released',
-            'rate',
-            'signal',
-            'ratios',
-          ].includes(chosen)
-        "
-        class="scale"
-        aria-label="Logarithmic scale"
-        :aria-pressed="logarithmic"
-        @click="toggleScale"
-      >
-        Log
-      </button>
-      <ChartReadings
-        :description-id="readingsId"
-        :quantity="heading"
-        :time="formatTime(utcMs) + ' UTC · ' + formatElapsed(utcMs)"
-        :readings="displayed"
-        :interpret="interpret"
-        :status="status"
-        :scale-note="note"
-        :note="explanation"
-        :releases="releases.length"
-        @history="emit('history')"
-      />
-      <slot />
-      <div v-if="elements" class="metals" role="group" aria-label="Element curves">
-        <button
-          v-for="key in graphMetals(elements.metric)"
-          :key="key"
-          :style="{ color: elementColors[key] }"
-          :aria-pressed="!hidden.has(key)"
-          :aria-label="elementLabel(key, elements.metric) + ' curve'"
-          @click="toggleMetal(key)"
-        >
-          <svg width="16" height="6" aria-hidden="true">
-            <path
-              d="M0 3H16"
-              stroke="currentColor"
-              stroke-width="2"
-              :stroke-dasharray="elementDashes[key]"
-            />
-          </svg>
-          {{ elementLabel(key, elements.metric) }}
-        </button>
+      <div class="plot-actions">
+        <label class="picker ui-focus">
+          <span aria-hidden="true">{{ quantity }}</span>
+          <select
+            v-model="chosen"
+            aria-label="Graph quantity"
+            :aria-description="explanation || undefined"
+            @keydown.stop
+          >
+            <optgroup v-if="thermal" label="Illumination · whole flight">
+              <option v-for="([label, unit], key) in skyMetrics" :key="key" :value="key">
+                {{ label }} ({{ unit }})
+              </option>
+            </optgroup>
+            <optgroup v-if="thermal" label="Reference surface">
+              <option v-for="([label, unit], key) in surfaceMetrics" :key="key" :value="key">
+                {{ label }} ({{ unit }})
+              </option>
+            </optgroup>
+            <optgroup v-if="thermal" label="Elements">
+              <option v-for="([label, unit], key) in elementMetrics" :key="key" :value="key">
+                {{ label }} ({{ unit }})
+              </option>
+            </optgroup>
+            <optgroup v-for="[group, items] in groups" :key="group" :label="group">
+              <option v-for="name in items" :key="name" :value="name">
+                {{ metrics[name][1] }} ({{ metrics[name][2] }})
+              </option>
+            </optgroup>
+          </select>
+          <ChevronDown :size="15" />
+        </label>
+        <span class="cursor-reading" :title="cursorLabel">{{ cursorLabel }}</span>
+        <ChartReadings
+          :description-id="readingsId"
+          :quantity="heading"
+          :time="formatTime(utcMs) + ' UTC · ' + formatElapsed(utcMs)"
+          :readings="displayed"
+          :interpret="interpret"
+          :status="status"
+          :scale-note="note"
+          :note="explanation"
+          :releases="releases.length"
+          @history="emit('history')"
+        />
+        <div class="plot-controls">
+          <button
+            class="direct-zoom"
+            aria-label="Zoom into time range"
+            title="Zoom into time range"
+            :aria-disabled="atMinimum"
+            @click="!atMinimum && emit('zoom', 1 / graphZoomStep, utcMs, true)"
+          >
+            <ZoomIn :size="16" aria-hidden="true" />
+          </button>
+          <button
+            class="direct-zoom"
+            aria-label="Zoom out of time range"
+            title="Zoom out of time range"
+            :aria-disabled="fullRange"
+            @click="!fullRange && emit('zoom', graphZoomStep, utcMs, true)"
+          >
+            <ZoomOut :size="16" aria-hidden="true" />
+          </button>
+          <slot />
+          <button
+            data-resize-editor
+            :aria-label="shrinkAction"
+            :title="shrinkAction"
+            @click="emit('toggleSize', 'tiny')"
+          >
+            <component :is="minimized ? ChevronDown : Minus" :size="16" aria-hidden="true" />
+          </button>
+          <button
+            data-resize-editor
+            :aria-label="expandAction"
+            :title="expandAction"
+            @click="emit('toggleSize', 'large')"
+          >
+            <component :is="expanded ? Minimize2 : Maximize2" :size="16" aria-hidden="true" />
+          </button>
+          <button
+            class="close-graph"
+            data-resize-editor
+            aria-label="Close graph"
+            title="Close graph"
+            @click="emit('hideGraph')"
+          >
+            <X :size="16" aria-hidden="true" />
+          </button>
+        </div>
       </div>
-      <span v-if="flash" class="component-label"
-        >{{ modelLabels[active] }} ·
-        {{
-          flash.surface
-            ? flash.surface.tiltDeg + '° tilt · ' + flash.surface.azimuthDeg + '° AZ'
-            : flash.metric === 'scattered' && flash.probe
-              ? 'Pinned ' +
-                flash.probe.azimuthDeg.toFixed(1) +
-                '° / ' +
-                flash.probe.altitudeDeg.toFixed(1) +
-                '°'
-              : 'Whole flight'
-        }}
-        · Instant</span
-      >
-      <span class="component-label" v-else-if="componentLabel || elements"
-        >{{ elements ? modelLabels[active] + (componentLabel ? ' · ' : '') : ''
-        }}{{ componentLabel }} <span v-if="totalSeries"> · ┄ Event total</span></span
-      >
-      <div class="clock">
-        <span>{{ formatTime(utcMs) }} UTC</span><span>{{ formatElapsed(utcMs) }}</span>
+      <div class="plot-info">
+        <div v-if="elements" class="metals" role="group" aria-label="Element curves">
+          <button
+            v-for="key in graphMetals(elements.metric)"
+            :key="key"
+            :style="{ color: elementColors[key] }"
+            :aria-pressed="!hidden.has(key)"
+            :aria-label="elementLabel(key, elements.metric) + ' curve'"
+            @click="toggleMetal(key)"
+          >
+            <svg width="16" height="6" class="ui-chart" aria-hidden="true">
+              <path
+                d="M0 3H16"
+                stroke="currentColor"
+                stroke-width="2"
+                :stroke-dasharray="elementDashes[key]"
+              />
+            </svg>
+            {{ elementLabel(key, elements.metric) }}
+          </button>
+        </div>
+        <div
+          v-else
+          class="legend"
+          :class="{ many: legend.length > 2, paired, total: legend.length > 4 }"
+        >
+          <span
+            v-for="item in legend"
+            :key="item.model"
+            class="series"
+            :title="item.name + ' · ' + item.label"
+          >
+            <i :class="item.model" :style="{ '--series': item.color }" aria-hidden="true"></i>
+            <span>{{ legendLabel(item) }}</span>
+            <span class="series-value">{{ item.label }}</span>
+          </span>
+        </div>
+        <span v-if="flash" class="component-label">
+          {{
+            flash.surface
+              ? flash.surface.tiltDeg + '° tilt · ' + flash.surface.azimuthDeg + '° AZ'
+              : flash.metric === 'scattered' && flash.probe
+                ? 'Pinned ' +
+                  flash.probe.azimuthDeg.toFixed(1) +
+                  '° / ' +
+                  flash.probe.altitudeDeg.toFixed(1) +
+                  '°'
+                : 'Whole flight'
+          }}
+          · Instant</span
+        >
+        <span class="component-label" v-else-if="elements"
+          >{{ modelLabels[active] }}{{ componentLabel ? ' · ' + componentLabel : '' }}</span
+        >
+        <span v-if="minimized" class="elapsed">{{ formatElapsed(utcMs) }}</span>
+        <span v-else class="clock">{{ formatTime(utcMs) }} UTC</span>
+        <div class="chart-actions">
+          <button
+            v-if="supportsLog"
+            class="scale"
+            aria-label="Logarithmic scale"
+            title="Logarithmic scale"
+            :aria-pressed="logarithmic"
+            @click="toggleScale"
+          >
+            Log
+          </button>
+          <button
+            v-if="!minimized && (!fullRange || paired)"
+            class="peak-detail"
+            :aria-disabled="fullRange && !peakWindow"
+            :title="
+              fullRange
+                ? 'Zoom around the ' +
+                  (appliedReference ? 'applied' : 'original') +
+                  ' and trial emission peaks'
+                : 'Show the full flight'
+            "
+            @click="focusPeaks"
+          >
+            <Scan :size="14" aria-hidden="true" />
+            {{ fullRange ? 'Peak detail' : 'Full flight' }}
+          </button>
+          <span v-if="expanded && !detached" class="temporary">Temporary</span>
+          <button
+            class="dock-switch"
+            data-resize-editor
+            :aria-label="dockAction + ' graph'"
+            :title="dockAction + ' graph'"
+            @click="emit('toggleDock')"
+          >
+            <component
+              :is="detached ? PanelLeftOpen : expanded ? Pin : MoveUpRight"
+              :size="15"
+              aria-hidden="true"
+            />
+            <span>{{ dockAction }}</span>
+          </button>
+        </div>
       </div>
       <div
         v-if="zooming"
@@ -647,7 +905,7 @@ function key(e: KeyboardEvent) {
         </div>
       </div>
     </div>
-    <div ref="wrap" class="plot ui-focus" @wheel="wheel">
+    <div ref="wrap" class="plot" @wheel="wheel">
       <svg
         class="graph ui-chart"
         role="img"
@@ -664,7 +922,7 @@ function key(e: KeyboardEvent) {
           fill="#8eead8"
           opacity=".09"
         />
-        <g v-for="tick in axes.ticks" :key="tick.value">
+        <g v-for="tick in axisTicks" :key="tick.value">
           <line
             class="grid-line"
             :x1="left"
@@ -689,8 +947,14 @@ function key(e: KeyboardEvent) {
           fill="var(--secondary)"
           :key="tick.label"
           :x="left + tick.fraction * innerWidth"
-          :y="height - 3"
-          text-anchor="middle"
+          :y="height - (shortPlot ? 1 : 3)"
+          :text-anchor="
+            shortPlot && tick.fraction === 0
+              ? 'start'
+              : tick.fraction === 1 && times.length === 2
+                ? 'end'
+                : 'middle'
+          "
         >
           {{ tick.label }}
         </text>
@@ -704,7 +968,12 @@ function key(e: KeyboardEvent) {
           stroke-dasharray="3 3"
           opacity=".9"
         />
-        <g v-for="c in ordered" :key="c.model" :data-curve="c.model" :color="colors[c.model]">
+        <g
+          v-for="c in ordered"
+          :key="c.model"
+          :data-curve="appliedReference && c.model === 'thermal' ? 'applied' : c.model"
+          :color="colors[c.model]"
+        >
           <path v-if="c.model === active" :d="c.fill" fill="currentColor" opacity=".11" />
           <path
             :d="c.line"
@@ -732,8 +1001,29 @@ function key(e: KeyboardEvent) {
           />
           <path d="M -4 2 H 4 L 0 8 Z" fill="#ffc588" />
         </g>
+        <g
+          v-if="peakMarker"
+          :transform="'translate(' + peakMarker.x + ',0)'"
+          :color="colors.experiment"
+          aria-hidden="true"
+        >
+          <line
+            :y1="peakMarker.y"
+            :y2="bottom"
+            stroke="currentColor"
+            stroke-dasharray="2 4"
+            opacity=".7"
+          />
+          <path
+            :transform="'translate(0,' + peakMarker.y + ')'"
+            d="M0 -4L4 0L0 4L-4 0Z"
+            stroke="var(--carbon-deep)"
+            fill="currentColor"
+          />
+        </g>
         <g v-if="utcMs >= fromMs && utcMs <= toMs">
           <line
+            class="cursor-line"
             :x1="x(utcMs)"
             :x2="x(utcMs)"
             y1="2"
@@ -815,195 +1105,297 @@ function key(e: KeyboardEvent) {
         </div>
       </div>
     </div>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.metals,
-.metals button {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-}
-.metals {
-  gap: 3px;
-  white-space: nowrap;
-}
-.metals button {
-  padding: 3px 6px;
-  min-height: 29px;
-  border-radius: 6px;
-}
-.metals button[aria-pressed='false'] {
-  text-decoration: line-through;
-}
-.metals button:hover {
-  background: #ffffff10;
-}
-@media (max-width: 880px) {
-  .metals + .component-label {
-    display: none;
-  }
-}
-.event-marker {
-  position: absolute;
-  top: 0;
-  transform: translateX(-50%);
-  width: 24px;
-  min-height: 24px;
-  padding: 0;
-  height: 24px;
-  background: transparent;
-  border-radius: 3px;
-}
-.event-marker:hover {
-  background: #ffc58844;
-}
-.component-label {
-  color: #c1d4f2;
-  margin-left: 5px;
-  font-size: var(--size-note);
-  overflow-wrap: anywhere;
-}
 .flight-plot {
-  container-type: inline-size;
+  container-type: size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
   min-width: 0;
   pointer-events: auto;
-  font-size: var(--size-body);
+  border-radius: inherit;
+  background: var(--carbon-deep);
+  font-size: var(--size-note);
 }
-.plot-head,
+.plot-head {
+  --row: min(var(--carbon-row), 48cqh);
+  --action: min(34px, 42cqh);
+  --inset: clamp(5px, 2.6cqw, 12px);
+  position: relative;
+  min-width: 0;
+  margin: clamp(2px, 100cqh - 176px, 9px) var(--inset) 0;
+  padding-bottom: 4px;
+}
+.plot-actions,
 .picker,
-.clock,
+.plot-controls,
+.plot-info,
+.legend,
+.series,
+.metals,
+.chart-actions,
+.graph-zoom,
+.zoom-time,
 .preview div {
   display: flex;
   align-items: center;
 }
-.plot-head {
-  position: relative;
+.plot-actions,
+.plot-info {
   gap: 6px;
-  min-height: var(--control-height);
-  margin-bottom: 6px;
+  min-width: 0;
 }
-/* Preserve the measured deck and projection, even when the regular
-   header has two rows of element controls. */
-.plot-head.zooming {
-  visibility: hidden;
+.plot-info {
+  margin-top: 3px;
+  color: var(--secondary);
+  font-size: var(--size-axis);
 }
-.graph-zoom {
-  position: absolute;
-  inset: 0;
-  visibility: visible;
-  display: flex;
+.plot-head :is(.plot-controls, .plot-info, .graph-zoom) button,
+.plot-head :slotted(.zoom-button),
+.plot-head :deep(.readings-button) {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-}
-.graph-zoom button {
-  min-width: var(--control-height);
-  min-height: min(var(--control-height), 100%);
-  padding-inline: 6px;
-  border-color: var(--line);
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--carbon-control);
   font-size: var(--size-note);
+  font-weight: 550;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--text);
 }
-.graph-zoom .zoom-step {
-  font-size: 18px;
-  line-height: 1;
+.plot-controls,
+.chart-actions {
+  margin-left: auto;
+  flex: none;
 }
-.graph-zoom button[aria-disabled='true'] {
+.plot-controls button,
+.plot-head :slotted(.zoom-button),
+.plot-head :deep(.readings-button) {
+  flex: none;
+  width: var(--row);
+  height: var(--row);
+  min-width: 0;
+  min-height: 0;
+}
+.plot-head :deep(.readings-button span) {
+  display: none;
+}
+/* The same reading can open near the top of a short flyout or near
+   playback. Keep the complete list scrollable in either position. */
+.plot-head :deep(.readings-panel) {
+  --edge-y: clamp(
+    min(260px, 100dvh - var(--safe-bottom)),
+    var(--space),
+    100dvh - var(--safe-bottom)
+  );
+}
+.plot-head .plot-info button {
+  min-height: var(--action);
+  padding-inline: 8px;
+  background: var(--carbon-field);
+}
+.plot-head .plot-info .scale[aria-pressed='true']::before {
+  content: '';
+  border-radius: 50%;
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  forced-color-adjust: none;
+}
+.plot-head button[aria-disabled='true'] {
   opacity: 0.52;
   cursor: default;
 }
-.graph-zoom .done {
-  color: var(--mint);
-  border-color: var(--selection-line);
-}
-.zoom-time {
-  display: flex;
-  gap: var(--space-3);
-  margin-left: auto;
-  align-items: center;
-  color: var(--action-hover);
-  font-size: var(--size-note);
-}
-.zoom-time output {
-  color: var(--secondary);
-  font: inherit;
-}
-@container (max-width: 520px) {
-  .zoom-time {
-    flex-direction: column;
-    align-items: end;
-    gap: 0;
-    line-height: 1.1;
-    font-size: var(--size-axis);
-  }
-}
 .picker {
   position: relative;
-  min-width: 0;
+  min-height: var(--row);
+  min-width: min(98px, 23cqw);
+  flex: 0 1 max-content;
+  justify-content: space-between;
+  padding: 3px 8px;
+  gap: 4px;
+  line-height: 1.15;
+  font-weight: 550;
+  border-radius: var(--carbon-control);
+  background: var(--carbon-field);
 }
 .picker svg {
-  position: absolute;
-  right: 9px;
+  flex: none;
   pointer-events: none;
 }
-.picker,
-.scale {
-  appearance: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  color: #eef3fc;
-  background: #ffffff09;
-  font: inherit;
-  min-height: var(--control-height);
-  padding: 0 10px;
+.picker span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .picker select {
-  min-height: 0;
   position: absolute;
   inset: 0;
   width: 100%;
+  min-height: 0;
   height: 100%;
   opacity: 0;
   cursor: pointer;
   font: inherit;
 }
-.picker {
-  padding-right: 30px;
-  border-color: var(--field-line);
-  justify-content: space-between;
-  gap: var(--space-1);
-  flex: none;
-  max-width: 49%;
-  line-height: 1.2;
-}
-.picker span {
-  overflow-wrap: anywhere;
-}
 .picker option,
 .picker optgroup {
-  background: #131a27;
+  background: var(--carbon-panel);
+  color: var(--text);
 }
-.scale[aria-pressed='true'] {
-  background: #85e5da19;
-  color: var(--mint);
-  border-color: #85e5da45;
-}
-.clock {
-  gap: 14px;
-  margin-left: auto;
+.cursor-reading,
+.elapsed,
+.clock,
+.series-value {
+  font: 500 var(--size-axis)/1.2 var(--font-mono);
   white-space: nowrap;
-  color: var(--secondary);
-  font: var(--size-note) var(--font-mono);
 }
-.clock span:last-child {
-  font-size: var(--size-section);
-  color: var(--action-hover);
+.cursor-reading {
+  font-weight: 600;
+  margin-left: 3px;
+  max-width: 27%;
+  min-width: 7.2ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.elapsed {
+  margin-left: 6px;
+}
+.series > span,
+.component-label,
+.elapsed,
+.clock {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.legend,
+.series {
+  min-width: 0;
+  gap: 5px;
+}
+.legend {
+  margin-left: 2px;
+  gap: 3px 11px;
+}
+.series i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--series);
+  forced-color-adjust: none;
+}
+.series .thermal {
+  border-radius: 50%;
+}
+.series .experiment {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.series .classical {
+  transform: rotate(45deg);
+}
+.series .total {
+  height: 2px;
+}
+.series-value {
+  color: var(--text);
+}
+.metals,
+.chart-actions {
+  gap: 5px;
+}
+.plot-head .metals button {
+  padding-inline: 6px;
+  min-width: 32px;
+}
+.metals button[aria-pressed='false'] {
+  text-decoration: line-through;
+}
+.clock,
+.temporary {
+  margin-inline: 6px;
+}
+@media (hover: hover) {
+  .plot-head :is(.plot-controls, .plot-info, .graph-zoom) button:hover:not([aria-disabled='true']),
+  .plot-head :deep(.readings-button:hover),
+  .picker:hover {
+    background: var(--carbon-hover);
+  }
+}
+@media (forced-colors: active) {
+  .series i {
+    background: CanvasText;
+  }
+}
+/* The held zoom toolbar occupies exactly the same space as both rows.
+   No quantity, clock, camera or graph geometry change on open/close. */
+.plot-head.zooming > :not(.graph-zoom) {
+  visibility: hidden;
+}
+.graph-zoom {
+  position: absolute;
+  inset: 0;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-content: center;
+}
+.plot-head .graph-zoom button {
+  min-width: var(--row);
+  min-height: var(--row);
+  background: var(--carbon-field);
+  padding-inline: 7px;
+}
+.plot-head .graph-zoom .zoom-step {
+  font-size: 18px;
+}
+.plot-head .graph-zoom .done {
+  background: var(--carbon-main);
+  color: var(--carbon-ink);
+}
+.zoom-time {
+  gap: 8px;
+  margin-left: auto;
+  color: var(--secondary);
+  font-size: var(--size-axis);
+}
+.zoom-time output {
+  font: inherit;
 }
 .plot {
-  height: var(--plot-height, 140px);
+  margin: 2px 9px clamp(4px, 100cqh - 176px, 10px);
   position: relative;
+  min-width: 0;
   isolation: isolate;
+  min-height: 0;
+  border-radius: var(--carbon-control);
+}
+.minimized .plot {
+  visibility: hidden;
+  overflow: hidden;
+  height: 0;
+  margin-block: 0;
+}
+.minimized {
+  grid-template-rows: 1fr 0;
+}
+.minimized .plot-head {
+  align-self: center;
+  margin-block: 0;
+  padding-bottom: 0;
+}
+.plot:has(input:focus-visible) {
+  background: var(--carbon-selected);
+}
+.plot:has(input:focus-visible) .cursor-line {
+  stroke-width: 3;
 }
 .graph {
   width: 100%;
@@ -1013,7 +1405,7 @@ function key(e: KeyboardEvent) {
   overflow: visible;
 }
 .graph text {
-  font-size: var(--size-axis);
+  font: 500 var(--size-axis) var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .plot input[type='range'] {
@@ -1025,13 +1417,28 @@ function key(e: KeyboardEvent) {
   cursor: ew-resize;
   touch-action: none;
 }
+.event-marker {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  height: 24px;
+  background: transparent;
+  border: none;
+  border-radius: var(--carbon-control);
+}
+.event-marker:hover {
+  background: #ffc58844;
+}
 .preview,
 .empty {
   position: absolute;
   pointer-events: none;
-  background: #0b101cf5;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--carbon-panel);
+  border-radius: var(--carbon-control);
+  box-shadow: var(--carbon-shadow);
   text-shadow: none;
 }
 .empty {
@@ -1045,17 +1452,15 @@ function key(e: KeyboardEvent) {
   font-size: var(--size-note);
 }
 .preview {
-  top: 0;
+  bottom: 0;
   display: grid;
   gap: 3px;
   width: min(186px, 100%);
-  padding: 8px 10px;
-  font-size: var(--size-note);
-  color: #d0d8e6;
-  box-shadow: 0 3px 16px #0005;
+  padding: 6px 9px;
+  font-size: var(--size-axis);
+  color: var(--secondary);
 }
 .preview strong {
-  color: #ffb466;
   font: var(--size-axis) var(--font-mono);
 }
 .preview div {
@@ -1067,106 +1472,158 @@ function key(e: KeyboardEvent) {
   margin-left: auto;
   color: var(--text);
 }
-@container (max-width: 1024px) {
+@container (min-width: 700px) {
+  .cursor-reading {
+    font-size: var(--size-note);
+  }
+  .picker span {
+    min-width: 164px;
+  }
+}
+@container (max-width: 900px) {
+  .many .series-value {
+    display: none;
+  }
+}
+@container (max-width: 680px) {
+  .series-value,
+  .temporary,
   .clock {
-    gap: 3px;
-    flex-direction: column-reverse;
-    align-items: flex-end;
-    font-size: var(--size-axis);
+    display: none;
   }
-  .clock span:last-child {
-    font-size: var(--size-note);
+  .legend.many {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, max-content));
+    line-height: 1.2;
+    row-gap: 2px;
   }
-}
-@container (max-width: 695px) {
-  .plot-head {
-    min-height: 30px;
-    margin-bottom: var(--space-1);
-  }
-  .picker,
-  .scale {
-    min-height: 30px;
-    font-size: var(--size-note);
-    padding-left: 7px;
-  }
-  .scale {
-    padding-right: 7px;
-  }
-  .preview {
-    font-size: var(--size-axis);
-    padding: 5px 9px;
+  .legend.total {
+    grid-template-columns: repeat(3, minmax(0, max-content));
   }
 }
-@media (max-width: 760px), (max-height: 600px) {
-  /* Long comparisons can grow taller than a compact plot. Keep the
-     playback row clear even when the last value wraps to its own line. */
-  .preview {
-    top: auto;
-    bottom: 0;
+@container (max-width: 510px) {
+  .plot-head:not(:has(.zoom-button)) {
+    --row: min(36px, var(--carbon-row));
   }
-}
-@media (max-height: 500px) {
-  .plot-head {
-    min-height: 26px;
-    margin-bottom: var(--space-1);
+  .picker {
+    flex-basis: 118px;
   }
-  .picker,
-  .scale {
-    min-height: 26px;
-  }
-}
-
-@container (max-width: 610px) {
-  .plot-head {
-    gap: var(--space-1);
+  .plot-actions,
+  .plot-info {
+    gap: 4px;
   }
   .component-label {
     display: none;
   }
-  .picker {
-    flex: 0 1 auto;
-    min-width: min(96px, 38%);
-    padding-right: 22px;
+  .zoom-time {
+    flex-direction: column;
+    align-items: end;
+    gap: 0;
   }
-  .picker svg {
-    right: 4px;
-  }
-  .plot-head:has(.metals) {
-    flex-wrap: wrap;
-  }
-  .plot-head:has(.metals) .picker {
-    flex: 1;
-    min-width: 0;
-  }
-  .metals {
-    order: 5;
-    flex: 1 0 100%;
-    gap: var(--space-1);
-    font-size: var(--size-note);
-  }
-  .metals button {
-    flex: 1;
-    min-width: 24px;
-  }
-}
-@container (max-width: 345px) {
-  .clock span:first-child {
+  .plot-head .plot-controls:has(.zoom-button) .direct-zoom {
     display: none;
   }
 }
-@media (pointer: coarse) {
-  .graph-zoom button {
-    min-width: var(--target);
-    min-height: var(--target);
+@container (max-width: 405px) {
+  .plot-head .plot-controls .close-graph,
+  .peak-detail svg,
+  .metals svg {
+    display: none;
   }
-  .picker,
-  .scale {
-    min-height: var(--target);
+  .plot-head .plot-info button {
+    padding-inline: 6px;
+    font-size: var(--size-axis);
+  }
+  .cursor-reading,
+  .picker {
+    font-size: var(--size-axis);
+  }
+  .picker {
+    min-width: 80px;
+    padding-inline: 5px;
+  }
+  .metals,
+  .legend,
+  .chart-actions {
+    gap: 4px;
+  }
+  .plot-head .plot-info:has(.paired) button {
+    padding-inline: 4px;
   }
 }
-@media (pointer: coarse) and (min-height: 540px) {
-  .metals button {
-    min-height: var(--target);
+@container (max-width: 362px) {
+  .plot-head {
+    --row: min(36px, var(--carbon-row));
+  }
+  .picker {
+    min-width: 94px;
+  }
+  .cursor-reading {
+    margin-left: 0;
+  }
+  .legend.paired {
+    flex-direction: column;
+    align-items: start;
+    line-height: 1.2;
+    gap: 2px;
+  }
+  .legend.paired .series {
+    max-width: 100%;
+    gap: 2px;
+  }
+}
+@container (max-width: 342px) {
+  .cursor-reading,
+  .dock-switch svg {
+    display: none;
+  }
+  .picker {
+    flex: 1;
+    min-width: 80px;
+    padding-inline: 5px;
+  }
+  .picker span {
+    min-width: 0;
+  }
+}
+@container (max-width: 277px) {
+  .dock-switch span,
+  .zoom-time span {
+    display: none;
+  }
+  .plot-head .dock-switch svg {
+    display: block;
+  }
+  .plot-head .chart-actions .dock-switch {
+    min-width: 34px;
+  }
+}
+@container (max-height: 145px) {
+  .flight-plot:not(.minimized) .plot-head {
+    --row: 34px;
+    --action: 28px;
+    margin-top: 2px;
+    padding-bottom: 0;
+  }
+  .plot-info {
+    margin-top: 1px;
+  }
+  .plot {
+    margin-block: 2px;
+  }
+}
+@container (max-height: 116px) {
+  .flight-plot:not(.minimized) .plot-head {
+    --row: 28px;
+    --action: 26px;
+  }
+  .picker {
+    padding-block: 0;
+  }
+  .legend.paired,
+  .legend.many {
+    row-gap: 1px;
+    line-height: 1.1;
   }
 }
 </style>

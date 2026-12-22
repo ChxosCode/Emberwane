@@ -30,13 +30,6 @@
   overflow-anchor: none;
   scrollbar-width: thin;
 }
-/* Flight's grid already subtracts the timeline. The side rail still
-   occupies the full height, beside the timeline when editing. */
-.hud .workspace.compact-inspector:not(.side-editor) .ui-drawer {
-  --editor-bottom: var(--editor-inset, 0px);
-  --room: calc(100% - var(--editor-top) - var(--editor-bottom));
-  position: absolute;
-}
 .hud .compact-inspector.editor-expanded .ui-drawer {
   height: var(--room);
 }
@@ -62,21 +55,8 @@
 .hud
   .compact-inspector.editor-open
   .ui-deck
-  > :not(.bar, .study-transport, .calculation-panel, .ui-sr-only),
-.compact-inspector .drawer-head:not(:has(.color-mode)),
-.compact-inspector .drawer-head > #flight-drawer-title {
+  > :not(.bar, .study-transport, .calculation-panel, .ui-sr-only) {
   display: none;
-}
-.compact-inspector .drawer-head:has(.color-mode) {
-  position: static;
-  justify-content: space-between;
-  padding-block: var(--space-1);
-}
-.compact-inspector .drawer-head .color-mode {
-  width: 100%;
-}
-.compact-inspector .drawer-head .color-mode button {
-  flex: 1;
 }
 .editor-handle {
   display: flex;
@@ -371,61 +351,6 @@ button[data-grip-direction='right'] {
 #more-playback .play-options {
   gap: var(--space-2);
 }
-@media (max-height: 350px) and (orientation: landscape) {
-  .hud .compact-inspector .facts {
-    width: min(32vw, 180px);
-  }
-  .hud .compact-inspector .upper .neighbors {
-    bottom: 0;
-  }
-  .hud .compact-inspector .upper .sky-actions button {
-    min-width: 24px;
-    padding: 2px;
-  }
-}
-/* The full list remains in Tools → Models. Below the height needed for
-   three choices or a fourth trial, prioritize the active model and peak. */
-@container flight-models (max-height: 130px) {
-  .hud .side-editor .models .model:not(:has(.choice[aria-pressed='true'])) {
-    display: none;
-  }
-}
-@container flight-models (max-height: 174px) {
-  /* Keep the four names and their peaks when the readings would wrap. */
-  .hud .side-editor .models:has(.trial) {
-    padding-block: 2px;
-  }
-  .hud .side-editor .models .trial {
-    gap: 1px;
-  }
-  .hud .side-editor .models .trial .value {
-    display: none;
-  }
-  .hud .side-editor .models .trial .at {
-    padding: 0;
-    line-height: 1;
-  }
-}
-.hud .compact-inspector .peak-guide {
-  min-width: 24px;
-}
-.compact-inspector .experiment p.experiment-status:not(.idle),
-.compact-inspector .ui-drawer .status.experiment-status {
-  position: sticky;
-  bottom: calc(0px - var(--panel-pad));
-  margin: 0 calc(0px - var(--panel-pad));
-  padding: var(--space-2) var(--panel-pad);
-  background: var(--panel);
-  box-shadow: 0 -1px 0 var(--line);
-  font-size: var(--size-note);
-  z-index: 1;
-}
-@media (max-height: 420px) {
-  .hud .compact-inspector .ui-deck .model .choice,
-  .hud .compact-inspector .ui-deck .model .at {
-    min-height: 24px;
-  }
-}
 /* A full label is the target for the native checkbox, including its text. */
 .ui-drawer label:has(input[type='checkbox']),
 .ui-drawer summary {
@@ -470,7 +395,7 @@ button[data-grip-direction='right'] {
   display: inline;
 }
 #more-camera .sky-actions > span {
-  display: none;
+  display: block;
 }
 #more-camera button.ui-icon {
   min-width: var(--target);
@@ -485,41 +410,6 @@ button[data-grip-direction='right'] {
   }
   .compact-inspector .view-tools:has(.summary) {
     right: 0;
-  }
-}
-/* Keep the compact navigation and timeline selectors large enough to tap. */
-@media (pointer: coarse) and (min-height: 501px) {
-  .hud .compact-inspector .sky-actions button,
-  .hud .compact-inspector .neighbors > button {
-    min-height: 34px;
-    min-width: 30px;
-  }
-  .hud .compact-inspector .sheet button {
-    min-height: 36px;
-  }
-}
-@media (max-height: 500px) and (max-width: 439px) {
-  .hud .compact-inspector .upper .neighbors {
-    top: 0;
-    bottom: auto;
-  }
-  .hud .compact-inspector .upper .facts {
-    width: 42vw;
-  }
-}
-
-@media (max-height: 420px) and (orientation: landscape) {
-  .hud .compact-inspector .upper .facts {
-    top: 0;
-    transform: none;
-  }
-  .hud .compact-inspector .facts::before {
-    top: -2px;
-  }
-}
-@media (max-height: 380px) and (orientation: landscape) {
-  .hud .compact-inspector .upper .facts:not([data-readout='magnitude']) dl {
-    display: none;
   }
 }
 @media (max-height: 400px) and (max-width: 559px) {

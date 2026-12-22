@@ -1,7 +1,14 @@
 import { openActivity, openConditions } from '../e2e/observationRoutes'
 import { checkCredits, checkGuideDownload, type GuideName } from '../tools/release/downloads'
 import { expect, test, type Page } from '../tools/release/browser'
-import { verifyFragmentLimit, verifyThermalLayout, waitForSurvey } from '../e2e/tools'
+import {
+  showFlightGraph,
+  showModels,
+  expectFlightModel,
+  verifyFragmentLimit,
+  verifyThermalLayout,
+  waitForSurvey,
+} from '../e2e/tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const utc = (page: Page) => page.getByLabel('Simulation UTC')
@@ -88,7 +95,7 @@ test('Open Prairie starts at the full Geminid lead-in and selects the rendered h
   await page.mouse.click(640, 384)
   await page.clock.resume()
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
-  await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'empirical')
 })
 
 test('the featured replay opens the original Empirical Geminid after a neighboring flight', async ({
@@ -111,7 +118,7 @@ test('the featured replay opens the original Empirical Geminid after a neighbori
   await click(page, 'Geminids activity', 'Inspect featured Geminid')
   await page.clock.resume()
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
-  await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'empirical')
   await expect(page.getByTestId('received-mag')).toHaveText('+0.82')
   await click(page, 'Help')
   await page
@@ -134,9 +141,9 @@ test('guided Geminid, observer comparison and both contextual downloads', async 
   await click(page, 'Explore', 'Inspect a Geminid')
   const peak = '08:01:27.711 UTC'
   await expect(clock(page)).toHaveAttribute('aria-valuetext', peak, { timeout: 15000 })
-  await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'thermal')
   await guide(page, 'flight', entry)
-  await click(page, 'After flight', 'Study recovery')
+  await click(page, 'Tools', 'After flight', 'Study recovery')
   await expect(button(page, 'Play recovery')).toBeVisible()
   await click(page, 'Observer B', '+5s')
   await expect(page.getByTestId('recovery-age')).toHaveText('+5.000 s')
@@ -168,6 +175,7 @@ test('a guided train evolves and returns to Flight without losing the selected e
   await click(page, '+2m')
   await expect(age).toHaveText('+2:00')
   await click(page, 'Back to flight')
+  await showFlightGraph(page)
   await expect(clock(page)).toBeVisible()
   await click(page, 'Help')
   await page
@@ -225,7 +233,7 @@ test('a custom 08:00 sky produces the pinned report and restores an edited mass'
   await mass.fill('321')
   await mass.press('Enter')
   await expect(button(page, 'Loop experiment')).toBeEnabled()
-  await expect(button(page, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'experiment')
   expect(workers).toEqual(
     expect.arrayContaining([
       expect.stringMatching(/visibility\.worker-.*\.js$/),
@@ -237,6 +245,7 @@ test('a custom 08:00 sky produces the pinned report and restores an edited mass'
   await expect(button(page, 'Loop experiment')).toBeEnabled()
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:26.533 UTC')
   await page.getByLabel('Graph quantity').selectOption('mass')
+  await showModels(page)
   await expect(button(page, 'Experiment')).toContainText('321 mg')
   await expect(button(page, 'Thermal')).toContainText('110.73 mg')
 })
@@ -312,7 +321,8 @@ test.describe('Touch', () => {
     await expect(page.getByTestId('received-mag')).toHaveText('−1.24')
     await tap(page, 'View example sky', 'Explore', 'Inspect a Perseid')
     await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
-    await expect(button(page, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+    await expectFlightModel(page, 'empirical')
+    await showModels(page)
     await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled()
     await capture(page, 'inspect-perseid')
     await page.setViewportSize({ width: 568, height: 320 })

@@ -1,6 +1,6 @@
 import { openActivity, openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
-import { openTool, waitForSurvey } from './tools'
+import { flightPreview, showModels, showFlightGraph, openTool, waitForSurvey } from './tools'
 
 async function openMap(page: Page, entries = false) {
   await page.goto('/?demo')
@@ -13,7 +13,7 @@ async function openMap(page: Page, entries = false) {
   await expect(page.getByRole('complementary', { name: 'Geminid entry inspector' })).toBeVisible()
 }
 
-const aimedY = new WeakMap<Page, number>()
+const aimed = new WeakMap<Page, { x: number; y: number }>()
 async function head(page: Page) {
   await waitForSurvey(page)
   await page.evaluate(
@@ -22,12 +22,10 @@ async function head(page: Page) {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   )
-  // Inspection aims at the unobstructed viewport above the deck.
-  const deck = await page.locator('.deck').boundingBox()
-  // With H pressed the deck disappears but its camera framing persists.
-  if (deck) aimedY.set(page, Math.round((deck.y + Math.min(58, 0.17 * deck.y)) / 2))
-  const y = aimedY.get(page)!
-  return page.screenshot({ clip: { x: 580, y: y - 60, width: 120, height: 120 } })
+  // H hides the workspace but preserves its last framing.
+  if (await page.locator('.workspace').isVisible()) aimed.set(page, await flightPreview(page))
+  const { x, y } = aimed.get(page)!
+  return page.screenshot({ clip: { x: x - 60, y: y - 60, width: 120, height: 120 } })
 }
 
 test.afterEach(async ({ page }) => {
@@ -46,10 +44,13 @@ test('flight peak, dark approach, 10 ms stepping, photometry and exact exposure 
   const magnitude = page.getByTestId('apparent-mag')
   await button('Inspect flight').click()
   await expect(phase).toHaveText('Emission peak')
+  await showModels(page)
   await button('Compare').click()
+  await expect(button('Classical')).toBeEnabled()
+  await button('Watch').click()
+  await showFlightGraph(page)
   await expect(magnitude).toHaveText('+6.16')
   await expect(page.getByLabel('Flight time')).toHaveAttribute('aria-valuetext', '08:00:02.466 UTC')
-  await expect(button('Classical')).toBeEnabled()
   await button('Flight paths').click()
   const natural = await head(page)
   await button('Enhanced').click()
@@ -116,7 +117,9 @@ test('loop and follow the same event, then return to free playback', async ({ pa
   await button('Back 10 milliseconds').click()
   // The shared clock ends on the latest model. The empirical wake is already over.
   await expect(page.getByTestId('phase')).toHaveText('Ended')
+  await showModels(page)
   await button('Classical').click()
+  await button('Watch').click()
   await expect(page.getByTestId('phase')).toHaveText('Wake')
   expect(Number(await slider.inputValue())).toBeCloseTo(finished - 10, 2)
   await page.getByLabel('Playback speed').selectOption('0.01')
@@ -165,9 +168,16 @@ test.describe('portrait phone', () => {
   test('scrubs a flight while keeping the meteor in view', async ({ page }) => {
     await openMap(page)
     await page.getByRole('button', { name: 'Inspect flight' }).tap()
-    const inspector = page.getByRole('complementary', { name: 'Geminid entry inspector' })
+    const inspector = page.locator('.flyout')
     await expect(page.getByTestId('phase')).toHaveText('Emission peak')
-    expect((await inspector.boundingBox())!.y).toBeGreaterThan(844 / 2)
+    const top = (await inspector.boundingBox())!.y
+    const head = page.locator('.head-ring')
+    await expect(head).toBeInViewport({ ratio: 1 })
+    const ring = (await head.boundingBox())!
+    expect(ring.y + ring.height).toBeLessThan(top)
+    await page.getByRole('button', { name: 'Fold editor' }).tap()
+    await expect.poll(async () => (await inspector.boundingBox())!.y).toBeGreaterThan(844 / 2)
+    await page.getByRole('button', { name: 'Open editor' }).tap()
     await page.getByRole('button', { name: 'More', exact: true }).tap()
     await page.getByRole('button', { name: 'Onset', exact: true }).tap()
     await expect(page.getByTestId('phase')).toHaveText('Onset')
@@ -193,7 +203,9 @@ test('the 8-bit WebGL fallback draws the same flight without float render target
   await click('Enhanced')
   await click('Brightest geometric peak')
   await expect(page.getByTestId('phase')).toHaveText('Emission peak')
+  await showModels(page)
   await expect(page.getByRole('button', { name: 'Classical', exact: true })).toBeEnabled()
+  await click('Watch')
   await click('Flight paths')
   const lit = await head(page)
   await click('Onset')

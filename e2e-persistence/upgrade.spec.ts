@@ -78,7 +78,7 @@ if (process.env.EMBER_ENGINE === 'chromium') {
       await field.fill(String(workingSeed))
       await field.press('Enter')
       await click(old, 'Inspect featured Perseid', 'Edit experiment')
-      await trial(old, 316)
+      await trial(old, 316, true)
       await click(old, 'Close panel', 'Jump to experiment emission peak')
       await button(old, 'Play').focus()
       const before = await readings(old)

@@ -1,3 +1,4 @@
+import { showModels, expectFlightModel } from './tools'
 import { openActivity, openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -44,12 +45,14 @@ test('the whole-sky thermal report selects the reference sighting after empirica
   await click('Rewind 10 seconds')
   await click('Next reference sighting')
   await expect(flight(page)).toHaveAttribute('aria-valuetext', /^08:01:27\.715/, { timeout: 30000 })
-  await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'thermal')
   await expect(page.getByTestId('reference')).toHaveText('Seen')
+  await showModels(page)
   await expect(button(page, 'Empirical')).toContainText('Ended')
   await click('Classical')
   await expect(flight(page)).toHaveAttribute('aria-valuetext', /^08:01:27\.715/)
   await click('Jump to thermal emission peak')
+  await click('Watch')
   await expect(flight(page)).toHaveAttribute('aria-valuetext', /^08:01:27\.711/)
   await expect(page.getByTestId('received-mag')).toHaveText('+0.37')
   await click('Back to observation')
@@ -68,6 +71,7 @@ test('a paused numerical head survives turning, replay, a model switch and recen
   await openSubject(page, 'Meteors')
   await click('Enhanced')
   await click('Inspect flight')
+  await showModels(page)
   await expect(button(page, 'Thermal')).toContainText('1,480 W')
   await expect(flight(page)).toHaveAttribute('aria-valuetext', /^08:01:27\.711/)
   await click('Continue from here')
@@ -95,7 +99,7 @@ test('a paused numerical head survives turning, replay, a model switch and recen
   expect((await pixels()).equals(first)).toBe(true)
   await page.keyboard.press('i')
   await expect(flight(page)).toHaveAttribute('aria-valuetext', /^08:01:27\.711/)
-  await expect(button(page, 'Thermal')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'thermal')
 })
 
 test('navigation suspends light and the latest request wins across report, model and seed changes', async ({
@@ -128,7 +132,7 @@ test('navigation suspends light and the latest request wins across report, model
   await click('Local entries')
   await page.getByLabel('Min. mass').selectOption('0.2')
   await click('Brightest geometric peak')
-  await expect(button(page, 'Classical')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(page, 'classical')
 })
 
 test('collapsing All sky cancels hidden work and leaves layers, selection, time and camera intact', async ({
@@ -209,7 +213,7 @@ test.describe('narrow sky controls', () => {
     await expect(page.getByText('21 entries · 150 km radius')).toBeVisible()
     await expect(page.getByLabel('Simulation UTC')).toContainText('08:00:00')
     await button(page, 'Brightest geometric peak').tap()
-    await expect(button(page, 'Classical')).toHaveAttribute('aria-pressed', 'true')
+    await expectFlightModel(page, 'classical')
     await expect(page.getByTestId('phase')).toHaveText('Emission peak')
     await button(page, 'Back to observation').tap()
     await expect(model(page)).toHaveValue('classical')

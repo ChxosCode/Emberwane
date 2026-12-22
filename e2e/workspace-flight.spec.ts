@@ -1,9 +1,10 @@
+import { showModels, expectFlightModel } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 import type { WorkingSnapshot } from '../src/persistence/workspace'
 import { interceptFlightEdits } from './fixtures/experiment'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
-const time = (p: Page) => p.getByRole('slider', { name: 'Flight time' })
+const time = (p: Page) => p.getByLabel('Flight time', { exact: true })
 const mass = (p: Page) => p.getByRole('spinbutton', { name: 'Mass', exact: true })
 const speed = (p: Page) => p.getByLabel('Playback speed', { exact: true })
 const graph = (p: Page) => p.getByLabel('Graph quantity', { exact: true })
@@ -23,7 +24,9 @@ async function openTrial(p: Page) {
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
   await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight')
   await expect(time(p)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
+  await showModels(p)
   await expect(button(p, 'Jump to thermal emission peak')).toBeEnabled()
+  await button(p, 'Watch').click()
   await click(p, 'Edit experiment')
   await editMass(p, '316')
   await expect(button(p, 'Loop experiment')).toBeEnabled()
@@ -83,7 +86,7 @@ test('a fresh Flight restores the graph window and can swap both edited meteors'
     [saved.investigation.flight, saved.previous!.flight],
   ] as const) {
     await click(p, 'Edit experiment', 'Restore last experiment')
-    await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+    await expectFlightModel(p, 'experiment')
     await expect(button(p, 'Play')).toBeEnabled()
     await expect
       .poll(() =>
@@ -124,5 +127,5 @@ test('a failed 322 mg edit reopens once and retains 316 mg for Revert after Retr
   await expect(mass(p)).toHaveValue('316')
   await expect(button(p, 'Loop experiment')).toBeEnabled()
   await expect(button(p, 'Play')).toBeEnabled()
-  await expect(button(p, 'Experiment')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(p, 'experiment')
 })

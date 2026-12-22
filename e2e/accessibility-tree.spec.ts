@@ -1,3 +1,4 @@
+import { showModels } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -44,7 +45,9 @@ test('the hidden sky exposes a way back and separates the two Perseid visibility
   page,
 }) => {
   const read = await inspect(page, 'Inspect a Perseid')
+  await showModels(page)
   await button(page, 'Jump to thermal emission peak').click()
+  await button(page, 'Watch').click()
   await button(page, 'Observing conditions').click()
   await page.getByLabel('Field azimuth', { exact: true }).press('Home')
   await expect(page.getByTestId('field-chance')).toHaveText('1.81%')
@@ -116,12 +119,11 @@ test('a playing train exposes changing measurements outside live regions and a q
   expect((await read()).find('button', 'Pause train')?.properties.focused).toBe(true)
 })
 
-test('a compact drawer exposes the correction and the settled result while excluding the covered graph', async ({
+test('a compact drawer exposes the correction and the settled result alongside the active graph', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const read = await inspect(page, 'Inspect a Geminid')
-  await button(page, 'Tools').click()
   await button(page, 'Edit experiment').click()
   const mass = page.getByRole('spinbutton', { name: 'Mass', exact: true })
   await mass.fill('-1')
@@ -134,7 +136,7 @@ test('a compact drawer exposes the correction and the settled result while exclu
   )
   expect(invalid.messages).toEqual(['Mass. ' + field?.description])
   expect(invalid.find('button', 'Restore value')?.properties.focused).toBe(true)
-  expect(invalid.find('slider', 'Flight time')).toBeUndefined()
+  expect(invalid.find('slider', 'Flight time')?.description).toMatch(/Thermal.*1,480 watts/)
   await page.keyboard.press('Enter')
   const restored = await read()
   expect(restored.find('spinbutton', 'Mass')).toMatchObject({

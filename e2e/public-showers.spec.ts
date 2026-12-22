@@ -1,3 +1,4 @@
+import { showModels, expectFlightModel } from './tools'
 import { openActivity, openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -237,8 +238,9 @@ test('guided Perseids use the same Pegasus meteor, park the original sky and kee
   await click(p, 'Explore', 'Inspect a Perseid')
   const flight = p.getByLabel('Flight time')
   await expect(flight).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
-  await expect(button(p, 'Empirical')).toHaveAttribute('aria-pressed', 'true')
+  await expectFlightModel(p, 'empirical')
   await expect(p.getByTestId('received-mag')).toHaveText('−1.24')
+  await showModels(p)
   await click(p, 'Jump to classical emission peak')
   await expect(flight).toHaveAttribute('aria-valuetext', '08:18:22.357 UTC')
   await click(p, 'Jump to thermal emission peak')

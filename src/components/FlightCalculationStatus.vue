@@ -18,6 +18,7 @@ const {
   modelFeedback: HTMLElement | null
   draft: boolean
 }>()
+const emit = defineEmits<{ openExperiment: [] }>()
 const models: Numerical[] = ['thermal', 'classical', 'experiment']
 const outcomes = computed(() =>
   models.filter((model) => {
@@ -125,7 +126,7 @@ async function act(event: MouseEvent, action: () => void) {
   const buttons = page?.querySelectorAll<HTMLElement>(
     editing || modelFeedback
       ? '.drawer'
-      : '.ui-deck .play:enabled, .sheet .grip, .model .choice:enabled[aria-pressed=true]',
+      : '.ui-deck .play:enabled, .model .choice:enabled[aria-pressed=true]',
   )
   const target = buttons && Array.from(buttons).find((el) => el.getClientRects().length)
   ;(target ?? document.querySelector<HTMLElement>('.hud header'))?.focus({ preventScroll: true })
@@ -152,7 +153,7 @@ async function act(event: MouseEvent, action: () => void) {
           "
         >
           <template v-if="ui.errors[model]">
-            <button v-if="model === 'experiment'" @click="ui.panel = 'experiment'">
+            <button v-if="model === 'experiment'" @click="emit('openExperiment')">
               Open experiment
             </button>
             <button
@@ -184,6 +185,13 @@ async function act(event: MouseEvent, action: () => void) {
 </template>
 
 <style scoped>
+/* A long Models page can be scrolled well past the table. Keep recovery
+   controls visible from the photometry switches and the table alike. */
+:global(.model-calculation:has(> .calculation-panel)) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
 .calculation-panel {
   padding: var(--space-1) var(--space-2);
   margin-bottom: var(--space-1);
@@ -221,10 +229,15 @@ span {
 @container (max-width:440px) {
   .actions {
     flex-direction: column;
+    max-width: 47%;
+  }
+  .outcome button {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 @media (max-height: 420px) {
-  .compact-inspector:not(.editor-open) .calculation-panel {
+  .compact-flight:not(.editor-open) .calculation-panel {
     max-height: 56px;
   }
 }
@@ -234,9 +247,8 @@ span {
 .outcome button {
   padding: var(--space-1) var(--space-2);
   font-size: inherit;
-  border-color: var(--line-strong);
-  color: var(--mint);
-  white-space: nowrap;
+  background: var(--carbon-selected);
+  color: var(--text);
 }
 @media (pointer: coarse) {
   .outcome button {

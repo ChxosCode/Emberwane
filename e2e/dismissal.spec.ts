@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
-import { openTool } from './tools'
+import { showFlightGraph, openTool } from './tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const escape = (page: Page) => page.keyboard.press('Escape')
@@ -109,16 +109,16 @@ test('entry details return to activity first, and parked panels never intercept 
   } finally {
     release()
   }
-  await expect(page.getByLabel('Flight time', { exact: true })).toBeVisible()
   await expect(opening).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Flight inspection' })).toBeFocused()
   await expect(button(page, 'Back to observation')).toBeVisible()
+  await showFlightGraph(page)
   await escape(page)
   for (const name of ['Sky map 14 Dec 2026', 'Geminids activity'])
     await expect(button(page, name)).toHaveAttribute('aria-expanded', 'true')
 })
 
-test('the intermediate Tools chooser refocuses the same nested section while the full strip toggles', async ({
+test('Tools refocuses the same nested section while the direct shortcut toggles', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 })

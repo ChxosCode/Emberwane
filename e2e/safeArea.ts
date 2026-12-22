@@ -83,25 +83,26 @@ export async function verifyFlightInsets(page: Page) {
     { ...landscape, insets: { ...landscape.insets, left: 59, right: 0 } },
   ]) {
     const safe = await screen(layout)
-    await safe.controls(
-      'View example sky',
-      'More',
-      'Frame flight',
-      'Jump to empirical emission peak',
-      time,
-      ...steps,
-    )
+    await safe.controls('View example sky', 'More', 'Emission peak', 'Graph', ...steps)
     await safe.reading(field)
     await expect(field).toContainText('Reference field')
     await expect
       .poll(async () => {
         const r = (await field.boundingBox())!
-        return (await button(page, 'Frame flight').boundingBox())!.y - r.y - r.height
+        // The rail and transport sit side by side in Flight.
+        return (await button(page, 'Back 10 milliseconds').boundingBox())!.x - r.x - r.width
       })
       .toBeGreaterThanOrEqual(0)
+    await tap(page, 'More')
+    await button(page, 'Frame flight').scrollIntoViewIfNeeded()
+    await safe.controls('Frame flight')
+    await page.keyboard.press('Escape')
+    await tap(page, 'Graph')
+    await safe.controls(time)
+    await tap(page, 'Graph')
     await expect(time).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
   }
-  await tap(page, 'Tools', 'Edit experiment')
+  await tap(page, 'Edit experiment')
   // The time may wrap onto a second line alongside the narrower editor.
   for (const layout of [landscape, { ...landscape, width: 568, height: 320 }]) {
     const rail = await screen(layout)

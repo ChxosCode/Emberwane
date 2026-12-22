@@ -1,5 +1,5 @@
-/* Only live observation and its own portalled controls use Carbon.
-   Native dialogs and the scientific workspaces keep their existing tokens. */
+/* Observation, Flight and their portalled controls share these tokens.
+   Dedicated studies and standalone dialogs retain their own scopes. */
 .hud.carbon,
 .carbon-surface {
   --carbon-panel: #18191b;

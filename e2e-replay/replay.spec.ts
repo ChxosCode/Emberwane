@@ -66,8 +66,9 @@ async function pass(p: Page, afterMs: number) {
 async function peak(p: Page, c: ReplayCase, entry: string, expected: string, step: string) {
   // Last meteor opens on a sampled hit. Seek to a common instant before measuring.
   const label = c.model.charAt(0).toUpperCase() + c.model.slice(1)
+  await click(p, 'Models')
   await expect(button(p, label)).toHaveAttribute('aria-pressed', 'true')
-  await click(p, 'Jump to ' + c.model + ' emission peak')
+  await click(p, 'Jump to ' + c.model + ' emission peak', 'Watch')
   const clock = p.getByLabel('Flight time', { exact: true })
   await expect(clock).toHaveAttribute('aria-valuetext', expected.slice(11, -1) + ' UTC')
   await click(p, 'Center meteor')

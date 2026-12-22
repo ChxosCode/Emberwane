@@ -1,6 +1,6 @@
 import { openActivity } from '../e2e/observationRoutes'
 import { allowFault, expect, test, type Page, type Route } from '../tools/release/browser'
-import { waitForSurvey } from '../e2e/tools'
+import { openTool, waitForSurvey } from '../e2e/tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const interruption = (page: Page) => page.locator('dialog[data-interruption]')
@@ -268,7 +268,7 @@ for (const [study, action, stylesheet] of [
       await button(page, 'Entry').click()
       const flightTime = page.getByLabel('Flight time')
       await expect(flightTime).toHaveAttribute('aria-valuetext', '08:01:26.533 UTC')
-      await button(page, 'After flight').click()
+      await openTool(page, 'After flight')
       await button(page, action).click()
       const dialog = interruption(page)
       await expect(dialog).toContainText('Could not open ' + study)

@@ -75,7 +75,7 @@ async function peak(p: Page, c: Transfer, entry = c.entry) {
     await click(p, 'Explore', 'Authored meteors')
     const card = p.locator('article[data-event="' + entry + '"]')
     await card.getByRole('button', { name: 'Inspect', exact: true }).click()
-    await click(p, 'Jump to experiment emission peak')
+    await click(p, 'Models', 'Jump to experiment emission peak', 'Watch')
   } else if (c.authored) {
     await click(p, 'All sky')
     const report = p.getByRole('group', { name: 'All sky timeline' })
@@ -87,7 +87,8 @@ async function peak(p: Page, c: Transfer, entry = c.entry) {
     await expect(field(p, 'Flight time')).toHaveAttribute('aria-valuetext', '08:01:27.779 UTC')
     await expect(p.getByTestId('received-mag')).toHaveText('−0.77')
     await click(p, 'Back to observation', 'Local entries', 'Brightest geometric peak')
-  } else await click(p, 'Inspect flight', 'Jump to ' + c.model + ' emission peak')
+  } else
+    await click(p, 'Inspect flight', 'Models', 'Jump to ' + c.model + ' emission peak', 'Watch')
   await expect(field(p, 'Flight time')).toHaveAttribute(
     'aria-valuetext',
     c.peakUtc.slice(11, -1) + ' UTC',
@@ -356,6 +357,7 @@ async function create(p: Page, c: Transfer, path: string) {
   if (study) {
     await click(
       p,
+      'Tools',
       'After flight',
       'Study recovery',
       'Observer B',
