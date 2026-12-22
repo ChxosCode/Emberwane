@@ -44,18 +44,26 @@ const shown = computed(() =>
 <style scoped>
 label {
   display: grid;
-  align-items: baseline;
-  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  grid-template-columns: minmax(85px, 27%) minmax(45px, 1fr) auto;
   column-gap: var(--space-1);
 }
 span {
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 46px;
+  text-align: right;
+  font-family: var(--carbon-sans);
+  font-variant-numeric: tabular-nums;
   color: var(--action-hover);
   font-size: var(--size-note);
 }
 input[type='range'] {
-  grid-column: 1 / -1;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
   width: 100%;
-  height: 26px;
+  height: var(--carbon-row);
 }
 small {
   grid-column: 1 / -1;

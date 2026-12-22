@@ -1,20 +1,13 @@
 <script setup lang="ts">
 import { quantity } from '../observer/controlSemantics'
 import { useShower } from '../observer/shower'
-import { ChevronDown, Crosshair, Orbit, Search } from '@lucide/vue'
-import { ref, useId, useTemplateRef } from 'vue'
+import { Crosshair, Orbit } from '@lucide/vue'
 import { useCelestial } from '../observer/useCelestial'
-import { useShortcuts, useShortcutTitle } from '../observer/shortcuts'
 
 defineProps<{ season: boolean }>()
 const emit = defineEmits<{ identify: [] }>()
 const shower = useShower()
 const nav = useCelestial()
-const shortcut = useShortcutTitle()
-const shortcuts = useShortcuts()
-const open = ref(false)
-const section = useId()
-const opener = useTemplateRef('opener')
 const modes = [
   ['off', 'Off'],
   ['selected', 'Selected'],
@@ -37,42 +30,11 @@ function frameShower() {
   nav.frameShower()
   emit('identify')
 }
-
-function dismiss() {
-  if (!open.value) return false
-  open.value = false
-  opener.value?.focus({ preventScroll: true })
-  return true
-}
-defineExpose({ dismiss })
 </script>
 
 <template>
   <div class="navigation">
-    <div class="commands">
-      <button
-        type="button"
-        class="ui-button find"
-        aria-label="Find in sky"
-        aria-haspopup="dialog"
-        :aria-keyshortcuts="shortcuts ? 'N' : undefined"
-        :title="shortcut('Find in sky', 'N')"
-        @click="nav.findOpen = true"
-      >
-        <Search :size="16" aria-hidden="true" /> Find in sky
-      </button>
-      <button
-        type="button"
-        class="ui-button"
-        ref="opener"
-        :aria-expanded="open"
-        :aria-controls="section"
-        @click="open = !open"
-      >
-        Sky guides <ChevronDown :size="15" aria-hidden="true" />
-      </button>
-    </div>
-    <section v-show="open" :id="section" aria-label="Sky guides">
+    <section aria-label="Sky guides">
       <div class="identify">
         <span
           >Looking toward <strong>{{ nav.centerRegion }}</strong></span
@@ -145,25 +107,12 @@ defineExpose({ dismiss })
 .navigation {
   padding-bottom: var(--space-2);
 }
-.commands {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-}
-.commands button {
-  padding-inline: var(--space-1);
-}
-.commands .find,
 .identify button {
   color: var(--mint);
   background: var(--selected);
 }
-.commands button:hover,
 .identify button:hover {
   border-color: var(--selection-line);
-}
-.commands [aria-expanded='true'] svg {
-  transform: rotate(180deg);
 }
 section {
   padding-block: var(--space-2);

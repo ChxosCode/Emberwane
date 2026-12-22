@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useShower } from '../observer/shower'
-import { ChevronDown, Crosshair, Info, LocateFixed, Scan, Undo2 } from '@lucide/vue'
+import { Search, ChevronDown, Crosshair, Info, LocateFixed, Scan, Undo2 } from '@lucide/vue'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useCelestial } from '../observer/useCelestial'
 import { useNavigationSurface } from '../observer/navigationSurfaces'
 import PanelClose from './PanelClose.vue'
 
-defineProps<{ covered: boolean }>()
+defineProps<{ covered: boolean; fromFind?: boolean }>()
+const emit = defineEmits<{ results: [] }>()
 const shower = useShower()
 const nav = useCelestial()
 const expanded = ref(false)
@@ -204,6 +205,16 @@ const firstReading = computed(() => {
         <Undo2 :size="16" aria-hidden="true" /><span>{{
           state === 'back' ? 'Back to view' : 'Back'
         }}</span>
+      </button>
+      <button
+        v-if="fromFind && target"
+        type="button"
+        class="ui-icon"
+        aria-label="Back to results"
+        title="Back to results"
+        @click="emit('results')"
+      >
+        <Search aria-hidden="true" />
       </button>
       <PanelClose
         :label="state === 'back' ? 'Dismiss previous view' : 'Close identification'"

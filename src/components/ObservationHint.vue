@@ -42,7 +42,7 @@ function release() {
 <template>
   <div
     v-if="visible"
-    class="hint glass"
+    class="hint carbon-box"
     :class="{ moonlit: meteor?.id === 'moonlit' }"
     @pointerover="
       hovering = $event.pointerType === 'mouse' && !!($event.target as Element).closest('button')
@@ -78,7 +78,7 @@ function release() {
 <style scoped>
 .hint {
   position: absolute;
-  bottom: max(120px, calc(12vh + 40px), calc(94px + env(safe-area-inset-bottom)));
+  bottom: calc(max(var(--carbon-gap), var(--visible-bottom)) + 65px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -87,7 +87,7 @@ function release() {
   max-width: calc(100vw - 24px);
   width: max-content;
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-  border-radius: var(--radius-dialog);
+  background: var(--carbon-deep);
   font-size: var(--size-body);
   line-height: 1.4;
   pointer-events: auto;
@@ -99,7 +99,7 @@ function release() {
   }
 }
 .intro {
-  padding-block: var(--space-1);
+  padding-block: 2px;
 }
 .intro div {
   color: var(--secondary);
@@ -112,61 +112,75 @@ function release() {
 :global(main:has(dialog[open]) .hint) {
   display: none;
 }
-@media (max-width: 860px) {
-  .hint {
-    bottom: max(144px, calc(126px + env(safe-area-inset-bottom)));
-  }
+
+.hint :deep(.ui-icon) {
+  background: transparent;
+  border: 0;
+  width: var(--carbon-row);
+  height: var(--carbon-row);
+  flex: none;
 }
-@media (max-width: 760px), (max-height: 600px), (pointer: coarse) {
+.hint :deep(.featured button) {
+  background: var(--carbon-field);
+  color: var(--carbon-text);
+  border: 0;
+  border-radius: var(--carbon-control);
+}
+.hint :deep(.featured .replay) {
+  background: var(--carbon-main);
+  color: var(--carbon-ink);
+}
+.hint :deep(.ui-icon:hover),
+.hint :deep(.featured .inspect:hover) {
+  background: var(--carbon-hover);
+}
+@media (max-width: 559px), (max-width: 760px) and (orientation: portrait) {
   .hint {
     --control-height: var(--target);
-    padding-left: var(--space-3);
+    bottom: calc(max(var(--carbon-gap), var(--visible-bottom)) + 128px);
+    padding: 3px 3px 3px 10px;
+    font-size: 13px;
   }
 }
-@media (min-width: 560px) and (max-height: 600px) {
-  .hint {
-    bottom: max(80px, calc(68px + env(safe-area-inset-bottom)));
-  }
-}
-/* A focused or hovered cue can outlast the lead-in. The Moonlit head
-   crosses the lower part of the screen, around 63% of the viewport. */
+/* Keep the Moon and the tracked meteor visible when the user lingers on
+   the prompt. Their separation is smallest on short landscape screens. */
 @media (max-height: 630px) {
   .hint.moonlit {
-    top: calc(116px + env(safe-area-inset-top));
+    top: calc(max(var(--visible-top), var(--carbon-gap)) + 120px);
     bottom: auto;
   }
 }
-/* Leave the Moon itself visible between the cue and the meteor. Fit
-   between the date and shower handles on a short, wide display. */
 @media (min-width: 560px) and (max-height: 475px) {
   .hint.moonlit {
-    top: calc(56px + env(safe-area-inset-top));
-    left: calc(50% - var(--space-3));
-    max-width: calc(100vw - 306px);
-    padding-left: var(--space-2);
-    font-size: var(--size-note);
+    top: calc(max(var(--visible-top), 6px) + 56px);
+    padding-block: 1px;
+    font-size: 13px;
   }
 }
 @media (max-width: 559px) and (max-height: 339px) {
   .hint,
   .hint.moonlit {
-    --hint-bottom: calc(var(--short-panel-bottom) + var(--target) + var(--space-2));
+    --hint-bottom: calc(max(4px, var(--visible-bottom)) + var(--target) + 10px);
+    max-height: calc(var(--available-height) - 3 * var(--target) - 30px);
     top: auto;
     bottom: var(--hint-bottom);
-    max-height: calc(100dvh - var(--short-panel-top) - var(--hint-bottom));
+    padding-block: 0;
     overflow: auto;
     align-items: safe center;
     font-size: var(--size-note);
+  }
+  /* At extreme browser zoom the title already identifies the sky.
+     Keep the full introduction in the live region without duplicating it. */
+  .intro,
+  .hint > span {
     padding-block: 0;
   }
-  .intro {
-    padding-block: 0;
-  }
-}
-@media (max-width: 559px) and (max-height: 249px) {
-  .hint,
-  .hint.moonlit {
-    --hint-bottom: var(--short-panel-bottom);
+  .intro div {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 </style>

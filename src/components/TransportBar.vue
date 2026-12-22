@@ -13,11 +13,12 @@ defineEmits<{ skip: [delta: number] }>()
 </script>
 
 <template>
-  <div class="transport glass" role="group" aria-label="Playback">
+  <div class="transport carbon-box" role="group" aria-label="Playback">
     <template v-for="delta in [-10, 0, 10]" :key="delta">
       <button
         v-if="delta === 0"
-        class="toggle ui-primary"
+        type="button"
+        class="toggle carbon-primary"
         :aria-label="playing ? 'Pause' : 'Play'"
         :title="playing ? 'Pause (Space)' : 'Play (Space)'"
         @click="playing = !playing"
@@ -27,7 +28,8 @@ defineEmits<{ skip: [delta: number] }>()
       </button>
       <button
         v-else
-        class="skip"
+        type="button"
+        class="skip carbon-icon"
         :aria-label="delta < 0 ? 'Rewind 10 seconds' : 'Forward 10 seconds'"
         :title="
           delta < 0 ? shortcut('Rewind 10 seconds', 'J') : shortcut('Forward 10 seconds', 'L')
@@ -71,7 +73,7 @@ defineEmits<{ skip: [delta: number] }>()
       elapsedTime(seconds)
     }}</time>
     <label class="rate ui-focus" title="Playback speed">
-      {{ rate }}× <ChevronDown :size="19" :stroke-width="2" />
+      {{ rate }}× <ChevronDown :size="14" :stroke-width="2" />
       <select v-model.number="rate" aria-label="Playback speed">
         <option
           v-for="speed in utcMs !== null ? mapRates : [0.25, 0.5, 1, 2, 5, 10]"
@@ -82,136 +84,207 @@ defineEmits<{ skip: [delta: number] }>()
         </option>
       </select>
     </label>
+    <div id="activity-launcher"></div>
   </div>
 </template>
 
 <style scoped>
 .transport {
-  --size: clamp(44px, 3.46vw, 54px);
+  --size: max(36px, var(--carbon-row));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: clamp(10px, 1.34vw, 21px);
-  padding: calc(var(--size) * 0.28) calc(var(--size) * 0.54);
-  border-radius: 100px;
-  border-color: #ffffff59;
-  pointer-events: auto;
-  font-size: var(--digits);
+  gap: 6px;
+  padding: 6px 9px;
+  background: var(--carbon-deep);
+  min-width: 0;
+  max-width: 100%;
+  justify-self: center;
+  font-size: 14px;
 }
-button {
+.transport button {
   width: var(--size);
   height: var(--size);
+  flex: none;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
 }
-.toggle svg {
-  width: 45%;
-  height: 45%;
-  stroke-width: 1.5;
+.transport .toggle {
+  width: max(39px, var(--size));
 }
-.skip svg {
-  width: 76%;
+.transport .toggle svg {
+  width: 16px;
+  height: 16px;
 }
-.skip:hover {
-  background: var(--hover);
+.transport .skip svg {
+  width: 25px;
+  height: 25px;
 }
 .divider {
-  align-self: stretch;
-  margin-inline: 0.36em 0.65em;
+  height: 20px;
+  background: var(--carbon-line);
+  margin-inline: 4px 8px;
 }
 time {
-  margin-right: 0.7em;
+  display: block;
+  color: var(--carbon-text);
+  font: 530 16px/1.2 var(--carbon-mono);
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 time small {
-  margin-left: 0.45em;
-  color: #bfc3ce;
-  font: 500 var(--size-axis)/1 var(--font-ui);
+  color: var(--carbon-soft);
+  font: 500 11px/1 var(--carbon-sans);
+  margin-left: 6px;
 }
 .rate {
-  position: relative;
   display: flex;
+  position: relative;
   align-items: center;
-  gap: 0.46em;
-  font-weight: 450;
+  justify-content: center;
+  gap: 6px;
+  padding-inline: 8px;
   height: var(--size);
-  border-radius: var(--radius-control);
+  min-width: var(--size);
+  font-weight: 550;
+  letter-spacing: 0;
+  border-radius: var(--carbon-control);
+  font-variant-numeric: tabular-nums;
 }
 .rate select {
   position: absolute;
   inset: 0;
   width: 100%;
-  cursor: pointer;
   opacity: 0;
 }
 .rate:hover {
-  color: var(--accent);
+  background: var(--carbon-hover);
 }
-@media (max-width: 1000px) {
-  .transport {
-    --size: var(--target);
-    gap: 6px;
-    padding: 9px 16px;
-  }
+#activity-launcher:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-@media (max-width: 460px), (max-height: 600px) and (min-width: 560px) and (max-width: 980px) {
+#activity-launcher:not(:empty)::before {
+  content: '';
+  width: 1px;
+  height: 20px;
+  background: var(--carbon-line);
+}
+#activity-launcher:empty {
+  display: none;
+}
+@media (max-width: 1080px) {
   .transport {
-    width: min(100%, 370px);
-    justify-content: space-evenly;
-    padding-inline: 7px;
-    gap: 0;
-  }
-  .divider {
-    margin-inline: 5px 8px;
+    padding: 4px 6px;
+    gap: 3px;
   }
   time {
-    margin-right: 5px;
+    font-size: 15px;
   }
   .rate {
     gap: 2px;
-  }
-  .rate svg {
-    width: 16px;
+    padding-inline: 4px;
   }
 }
-@media (max-width: 355px) {
+@media (max-width: 920px), (max-height: 600px) {
   .transport {
-    padding-inline: 3px;
-    font-size: 14px;
-  }
-  .divider {
-    margin-inline: 0 var(--space-1);
+    gap: 1px;
   }
   time {
     font-size: 14px;
-    margin-right: 0;
+  }
+  .divider {
+    margin-inline: 2px 6px;
+  }
+  #activity-launcher:not(:empty) {
+    gap: 3px;
   }
 }
-@media (max-width: 385px), (max-height: 600px) and (min-width: 560px) and (max-width: 980px) {
+@media (max-width: 415px),
+  (max-width: 760px) and (orientation: landscape),
+  (max-height: 600px) and (orientation: landscape) {
+  .transport {
+    padding-inline: 4px;
+  }
+  .divider {
+    margin-inline: 3px 5px;
+  }
+  .rate {
+    padding-inline: 3px;
+  }
+  #activity-launcher:not(:empty)::before {
+    display: none;
+  }
   time:has(small) {
     display: grid;
-    text-align: center;
-    font-size: 14px;
+    justify-items: center;
   }
-  .rate {
-    font-size: 14px;
+  time small {
+    margin-left: 0;
   }
 }
-@media (max-height: 600px), (max-width: 760px) {
+@media (max-width: 364px), (max-height: 339px) and (max-width: 559px) {
   .transport {
-    --size: var(--target);
-    padding-block: var(--space-1);
+    gap: 0;
+    padding: 3px 2px;
+  }
+  .divider {
+    display: none;
   }
   .rate {
-    min-width: var(--target);
-    justify-content: center;
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  time {
+    font-size: 13.5px;
+    margin-inline: 2px;
+  }
+  .rate svg {
+    display: none;
   }
 }
 @media (max-width: 559px) and (max-height: 339px) {
   .transport {
-    width: min(100%, 370px);
-    gap: 0;
-    padding-inline: var(--space-2);
+    --size: var(--target);
+    --carbon-row: var(--target);
+  }
+}
+@container playback-space (max-width: 360px) {
+  .transport {
+    display: grid;
+    grid-template-rows: auto var(--size);
+    grid-auto-columns: max-content;
+    gap: 1px;
+    padding: 4px;
+  }
+  .transport > :not(time) {
+    grid-row: 2;
+  }
+  .transport time {
+    grid-column: 1 / span 4;
+    grid-row: 1;
+    display: block;
+    justify-self: center;
+  }
+  .transport:has(#activity-launcher:not(:empty)) time {
+    grid-column: 1 / span 5;
+  }
+  time small {
+    margin-left: 6px;
+  }
+  .rate {
+    padding-inline: 2px;
+  }
+  .rate svg,
+  .divider,
+  #activity-launcher:not(:empty)::before {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .rate:has(select:focus-visible) {
+    background: Highlight;
+    color: HighlightText;
   }
 }
 </style>

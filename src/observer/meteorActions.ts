@@ -43,6 +43,7 @@ type Commands = {
   sourcePresent: (event: AppliedMeteor) => boolean
 }
 type Change = { definitions: readonly AuthoredMeteor[]; id: AuthoredId }
+export type MeteorEdit = 'edit' | 'duplicate' | 'rename' | 'remove'
 type Page = 'rename' | 'edit' | 'list' | 'review' | 'remove' | 'undo' | 'applied'
 export type MeteorActions = ReturnType<typeof useMeteorActions>
 export const meteorActionsKey: InjectionKey<MeteorActions> = Symbol('authored meteor actions')
@@ -64,6 +65,9 @@ export function useMeteorActions({
   sourcePresent,
 }: Commands) {
   let pending: AbortController | undefined
+  // Only a dialog launched by the live navigator bypasses the original
+  // held list. Closing or cancelling returns to the ID that opened it.
+  let navigation: { id: AuthoredId; finish: (id: AuthoredId | null) => void } | undefined
   const state = shallowReactive({
     page: null as Page | null,
     target: null as AppliedMeteor | null,
@@ -95,13 +99,17 @@ export function useMeteorActions({
     state.id = null
     if (state.page) hold(false)
     state.page = null
+    const origin = navigation
+    navigation = undefined
+    if (origin) origin.finish(sky.value.find(origin.id) ? origin.id : null)
   }
   function reset() {
+    navigation = undefined
     close()
     state.undo = null
     state.notice = ''
   }
-  onBeforeUnmount(close)
+  onBeforeUnmount(reset)
   function review() {
     state.target = ui.applied ?? null
     state.id = state.target?.definition.id ?? newMeteorId()
@@ -168,6 +176,11 @@ export function useMeteorActions({
     show('edit')
   }
   function backToList(id = state.edit?.event.definition.id) {
+    if (navigation) {
+      if (id) navigation.id = id
+      close()
+      return
+    }
     state.focus = id ?? null
     state.edit = null
     state.target = null
@@ -208,6 +221,19 @@ export function useMeteorActions({
     state.target = event
     state.id = event.definition.id
     show('remove')
+  }
+  function fromNavigator(
+    event: AppliedMeteor,
+    command: MeteorEdit,
+    finish: (id: AuthoredId | null) => void,
+  ) {
+    if (state.page || sky.value.find(event.entry.id) !== event) return false
+    if (command === 'rename') rename(event)
+    else if (command === 'remove') remove(event)
+    else edit(event, command === 'duplicate')
+    if (!state.page) return false
+    navigation = { id: event.definition.id, finish }
+    return true
   }
   function undo() {
     if (!state.undo) return
@@ -293,6 +319,8 @@ export function useMeteorActions({
     visible,
     flights,
     sourcePresent,
+    fromNavigator,
+    cursor,
     review,
     discardsPrivateStudy: () =>
       !!state.id &&

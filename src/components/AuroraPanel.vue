@@ -1,6 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
-import { ArrowLeft, Dices, LocateFixed, MapPin, RotateCcw } from '@lucide/vue'
+import {
+  Dices,
+  LocateFixed,
+  MapPin,
+  RotateCcw,
+  Waves,
+  ChevronRight,
+  Layers,
+  Sun,
+  Palette,
+  AudioLines,
+  Wind,
+} from '@lucide/vue'
 import type { ObserverSite } from '../astronomy/earth'
 import { useAurora } from '../observer/useAurora'
 import { magnitude } from '../observer/measurements'
@@ -21,9 +33,9 @@ const reading = computed(() => aurora.targetLight ?? props.optics.zenith)
 const seedVersion = ref(0)
 const creativeButton = useTemplateRef('creative')
 const primary = [
-  ['activity', 'Activity'],
-  ['coverage', 'Coverage'],
   ['brightness', 'Brightness'],
+  ['coverage', 'Coverage'],
+  ['activity', 'Activity'],
   ['motion', 'Movement'],
 ] as const
 const structure = [
@@ -83,14 +95,6 @@ function find() {
 
 <template>
   <div class="aurora" role="group" aria-label="Aurora controls">
-    <div class="heading">
-      <button type="button" class="back" @click="emit('back')">
-        <ArrowLeft :size="16" aria-hidden="true" /> Back to sky map
-      </button>
-      <button type="button" class="ui-button" aria-label="Restore preset" @click="restorePreset">
-        <RotateCcw :size="15" aria-hidden="true" />Restore
-      </button>
-    </div>
     <button
       type="button"
       class="entries enable"
@@ -98,7 +102,7 @@ function find() {
       :aria-pressed="config.enabled"
       @click="aurora.patch({ enabled: !config.enabled })"
     >
-      Aurora
+      <Waves :size="18" aria-hidden="true" /> <span class="name">Aurora</span>
       <small>{{ config.enabled ? 'On' : 'Off' }}</small>
       <i aria-hidden="true"></i>
     </button>
@@ -137,24 +141,6 @@ function find() {
       </div>
       <div v-if="visible && config.enabled" class="notice">
         <p>{{ aurora.status }}</p>
-        <p v-if="aurora.target" class="ui-number">
-          {{ Math.round(aurora.target.azimuthDeg) % 360 }}° azimuth ·
-          {{ Math.round(aurora.target.altitudeDeg) }}° altitude
-        </p>
-        <div class="directions">
-          <button v-if="aurora.target" type="button" class="ui-button" @click="find">
-            <LocateFixed :size="16" aria-hidden="true" />Find aurora
-          </button>
-          <button
-            v-if="placement.kind === 'oval'"
-            type="button"
-            class="ui-button"
-            aria-description="Switch to Creative and place curtains toward this view."
-            @click="placeHere"
-          >
-            <MapPin :size="16" aria-hidden="true" />Place here
-          </button>
-        </div>
       </div>
       <AuroraRange
         v-if="placement.kind === 'oval'"
@@ -174,14 +160,6 @@ function find() {
         :step="0.1"
         unit="°"
         @change="relocate({ bearingDeg: $event })"
-      />
-      <AuroraRange
-        v-for="[key, name] in primary"
-        :key="key"
-        :name="name"
-        :value="config[key]"
-        :max="key === 'coverage' ? 1 : 2"
-        @change="aurora.patch({ [key]: $event })"
       />
       <div class="seed">
         <ValidatedNumber
@@ -208,8 +186,20 @@ function find() {
           <Dices aria-hidden="true" />
         </button>
       </div>
+      <div class="primary-controls">
+        <AuroraRange
+          v-for="[key, name] in primary"
+          :key="key"
+          :name="name"
+          :value="config[key]"
+          :max="key === 'coverage' ? 1 : 2"
+          @change="aurora.patch({ [key]: $event })"
+        />
+      </div>
       <details>
-        <summary>Placement details</summary>
+        <summary>
+          <MapPin aria-hidden="true" />Placement details<ChevronRight aria-hidden="true" />
+        </summary>
         <dl class="ui-readings">
           <dt>Magnetic latitude</dt>
           <dd>{{ Math.abs(latitude).toFixed(1) }}° {{ latitude < 0 ? 'S' : 'N' }}</dd>
@@ -256,7 +246,7 @@ function find() {
         </p>
       </details>
       <details>
-        <summary>Structure</summary>
+        <summary><Layers aria-hidden="true" />Structure<ChevronRight aria-hidden="true" /></summary>
         <AuroraRange
           name="Band count"
           :value="config.bands"
@@ -295,7 +285,9 @@ function find() {
         />
       </details>
       <details>
-        <summary>Movement details</summary>
+        <summary>
+          <Wind aria-hidden="true" />Movement details<ChevronRight aria-hidden="true" />
+        </summary>
         <p>Movement at 0% freezes the current display while the rest of the sky continues.</p>
         <AuroraRange
           v-for="[key, name] in movement"
@@ -306,7 +298,9 @@ function find() {
         />
       </details>
       <details>
-        <summary>Simulated emission</summary>
+        <summary>
+          <AudioLines aria-hidden="true" />Simulated emission<ChevronRight aria-hidden="true" />
+        </summary>
         <p>These contributions change the modeled background light and automatic detection.</p>
         <AuroraRange
           v-for="[key, name] in emission"
@@ -317,7 +311,9 @@ function find() {
         />
       </details>
       <details>
-        <summary>Color and appearance</summary>
+        <summary>
+          <Palette aria-hidden="true" />Color and appearance<ChevronRight aria-hidden="true" />
+        </summary>
         <p>Appearance only. These adjustments preserve scientific readings.</p>
         <div class="ui-segments" role="group" aria-label="Color source">
           <button
@@ -365,7 +361,9 @@ function find() {
         <p>Quality is local to this device.</p>
       </details>
       <details>
-        <summary>Environmental effects</summary>
+        <summary>
+          <Sun aria-hidden="true" />Environmental effects<ChevronRight aria-hidden="true" />
+        </summary>
         <template v-if="visible && config.enabled">
           <p>
             {{
@@ -373,6 +371,13 @@ function find() {
             }}
           </p>
           <dl class="ui-readings">
+            <template v-if="aurora.target">
+              <dt>Brightest visible band</dt>
+              <dd>
+                {{ Math.round(aurora.target.azimuthDeg) % 360 }}° azimuth ·
+                {{ Math.round(aurora.target.altitudeDeg) }}° altitude
+              </dd>
+            </template>
             <dt>Sky <small>mag/arcsec²</small></dt>
             <dd>{{ reading.skyMag.toFixed(2) }}</dd>
             <dt>Aurora share</dt>
@@ -391,162 +396,206 @@ function find() {
         <p>Strong displays add a soft glow to exposed ground.</p>
       </details>
     </div>
+    <div class="actions">
+      <button
+        type="button"
+        class="carbon-button reset"
+        aria-label="Restore preset"
+        @click="restorePreset"
+      >
+        <RotateCcw aria-hidden="true" />Restore
+      </button>
+      <button
+        v-if="config.enabled && visible && aurora.target"
+        type="button"
+        class="carbon-button find-aurora"
+        @click="find"
+      >
+        <LocateFixed aria-hidden="true" />Find aurora
+      </button>
+      <button
+        v-if="config.enabled && placement.kind === 'oval'"
+        type="button"
+        class="carbon-button place"
+        aria-description="Switch to Creative and place curtains toward this view."
+        @click="placeHere"
+      >
+        <MapPin aria-hidden="true" />Place here
+      </button>
+      <button type="button" class="carbon-primary" @click="emit('back')">Done</button>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .aurora {
-  border-block-start: 1px solid var(--line);
-  padding-block-end: var(--space-2);
-  font-size: var(--size-body);
+  font-size: 14px;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.heading,
 .enable,
 .seed,
 .color,
-.back {
+.actions,
+summary {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
 }
-.heading {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  padding-block: var(--space-1);
-}
-.back {
-  font-weight: 550;
-  min-height: var(--control-height);
-  color: var(--accent);
-}
-.heading .ui-button {
-  padding-inline: var(--space-1);
-  background: transparent;
-}
-.enable {
+.aurora .enable {
   width: 100%;
-  min-height: var(--target);
-  font-size: var(--size-title);
-  font-weight: 550;
-  border-radius: var(--radius-control);
+  min-height: var(--carbon-row);
+  color: var(--carbon-text);
+  font-size: 16px;
+  font-weight: 570;
+  margin-bottom: 7px;
 }
 .enable small {
-  margin-inline-start: auto;
+  margin-left: auto;
   font-weight: 400;
 }
-.enable[aria-pressed='true'] small,
-.choice small {
-  color: var(--mint);
-}
-.enable i {
-  margin-inline-start: 0;
+.aurora .enable i {
+  margin-left: 0;
 }
 .choice {
   display: grid;
   align-items: center;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  column-gap: var(--space-2);
+  column-gap: 8px;
 }
 .choice small {
   display: block;
 }
 .ui-field {
   width: 100%;
+  min-height: var(--carbon-row);
 }
 .choice,
 .seed,
 .ui-segments,
 .notice {
-  margin-block: var(--space-2);
+  margin-block: 7px;
 }
 small,
 p {
-  color: var(--secondary);
-  font-size: var(--size-note);
+  color: var(--carbon-soft);
+  font-size: 13px;
 }
 .notice {
-  border: 1px solid var(--line);
-  background: var(--rest);
-  border-radius: var(--radius-control);
-  padding: var(--space-2);
-}
-.notice .ui-number {
-  margin-block-start: var(--space-1);
-}
-.directions {
   display: flex;
-  gap: var(--space-1);
+  align-items: baseline;
   flex-wrap: wrap;
+  gap: 4px 10px;
 }
-.directions button {
-  flex: 1 1 auto;
-  padding-inline: var(--space-1);
-  margin-block-start: var(--space-2);
+.notice p {
+  margin: 0;
 }
-.directions button:first-child,
-details > .ui-button {
-  margin-block-start: var(--space-2);
-  background: var(--selected);
-  color: var(--mint);
-  border-color: var(--selection-line);
-}
-details > .ui-button {
-  width: 100%;
-}
+
 .seed {
   align-items: flex-start;
 }
 .seed button {
-  color: var(--mint);
-  background: var(--rest);
+  background: var(--carbon-field);
+  color: var(--carbon-text);
 }
 .seed :deep(.inline) {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
 }
-.editor > label,
+.primary-controls {
+  padding-block: 6px;
+  border-top: 1px solid var(--carbon-line);
+}
+details > .ui-button {
+  width: 100%;
+  margin-top: 7px;
+}
 details > label {
-  margin-block-start: var(--space-2);
+  margin-top: 5px;
 }
 .color .ui-number {
   margin-left: auto;
-  font-size: var(--size-note);
-  color: var(--secondary);
+  color: var(--carbon-soft);
+  font-size: 13px;
 }
 input[type='color'] {
-  width: var(--target);
-  padding: var(--space-1);
+  width: var(--carbon-row);
+  height: var(--carbon-row);
+  padding: 3px;
   flex: none;
   cursor: pointer;
 }
 details {
-  border-block-start: 1px solid var(--line);
-  padding-block: var(--space-1);
+  border-top: 1px solid var(--carbon-line);
 }
 details[open] {
-  padding-block-end: var(--space-3);
+  padding-bottom: 8px;
 }
 summary {
-  min-height: var(--control-height);
-  align-content: center;
-  color: var(--secondary);
+  min-height: var(--carbon-row);
+  list-style: none;
+  color: var(--carbon-text);
+  border-radius: var(--carbon-control);
 }
-details[open] summary,
+summary::-webkit-details-marker {
+  display: none;
+}
+summary svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+  color: var(--carbon-soft);
+}
+summary svg:last-child {
+  margin-left: auto;
+  width: 15px;
+  height: 15px;
+}
+details[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
 summary:hover {
-  color: var(--mint);
+  background: var(--carbon-hover);
 }
 details p + p,
 .ui-readings {
-  margin-block: var(--space-2);
+  margin-block: 7px;
 }
-@media (max-width: 360px) {
-  .choice {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
+.actions {
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  border-top: 1px solid var(--carbon-line);
+  margin: 0 -15px -10px;
+  gap: 6px;
+}
+.actions .carbon-button {
+  padding-inline: 5px;
+  font-size: 13px;
+}
+.actions .find-aurora,
+.actions .place {
+  background: var(--carbon-field);
+  padding-inline: 9px;
+}
+.actions .reset {
+  margin-right: auto;
+}
+.actions svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 360px), (max-height: 600px) and (max-width: 640px) {
+  .actions {
+    gap: 4px;
   }
-  .choice small {
-    float: right;
+  .actions button {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .actions .carbon-button svg {
+    display: none;
+  }
+  .choice {
+    grid-template-columns: minmax(80px, 1fr) minmax(0, 1.4fr);
   }
 }
 </style>

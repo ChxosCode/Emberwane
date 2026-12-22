@@ -4,15 +4,7 @@ import { solverLimit } from '../observer/calculationFailure'
 import PanelClose from './PanelClose.vue'
 import { decimal, significant, standalone } from '../observer/measurements'
 import { activityLabel, simulationSeedHint } from '../observer/activityReadings'
-import {
-  Activity,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Crosshair,
-  Search,
-  History,
-} from '@lucide/vue'
+import { Activity, ChevronLeft, ChevronRight, Crosshair, Search, History } from '@lucide/vue'
 import { computed, nextTick, ref, watch, useTemplateRef, inject, shallowRef } from 'vue'
 import type { Entry } from '../simulation/arrivals'
 import { ENTRY_KM } from '../simulation/arrivals'
@@ -221,6 +213,7 @@ watch(
     const dock = new MutationObserver(measure)
     function register() {
       surfaces = Array.from(map!.querySelectorAll('.map-panel,.map-details'))
+      if (hud) surfaces.push(...hud.querySelectorAll('.carbon-box, .observation-actions, .hint'))
       const card = hud?.querySelector('.celestial-card')
       dock.disconnect()
       if (card) {
@@ -235,13 +228,15 @@ watch(
       if (
         changes.some((change) =>
           [...change.addedNodes, ...change.removedNodes].some(
-            (el) => el instanceof Element && el.matches('.celestial-card'),
+            (el) =>
+              el instanceof Element &&
+              el.matches('.celestial-card, .hint, .map-panel, .carbon-box, .observation-actions'),
           ),
         )
       )
         register()
     })
-    if (hud) cards.observe(hud, { childList: true })
+    if (hud) cards.observe(hud, { childList: true, subtree: true })
     register()
     onCleanup(() => {
       observer.disconnect()
@@ -427,26 +422,28 @@ function inspectNearest(event: MouseEvent) {
     <i></i>
   </button>
 
+  <Teleport defer v-if="!inspection.inspecting" to="#activity-launcher">
+    <button
+      ref="handle"
+      class="carbon-icon activity-launch"
+      :title="shower.name + ' activity'"
+      :aria-label="shower.name + ' activity'"
+      aria-controls="entry-details"
+      :aria-expanded="expanded"
+      @click="expanded = !expanded"
+    >
+      <Activity :size="18" aria-hidden="true" />
+    </button>
+  </Teleport>
   <aside
+    v-show="expanded"
     ref="panel"
     class="entries-panel map-panel ui-panel ui-drawer"
     :class="{ folded: !expanded }"
     :aria-label="shower.singular + ' entry inspector'"
   >
     <div class="title-row map-head">
-      <button
-        ref="handle"
-        class="expand"
-        :title="shower.name + ' activity'"
-        :aria-label="shower.name + ' activity'"
-        aria-controls="entry-details"
-        :aria-expanded="expanded"
-        @click="expanded = !expanded"
-      >
-        <Activity :size="17" /><span
-          >{{ shower.name }}<span class="activity-label"> · Activity</span></span
-        ><ChevronDown :size="16" />
-      </button>
+      <strong id="entry-heading" tabindex="-1">{{ shower.name }} activity</strong>
       <PanelClose
         v-if="expanded"
         class="icon"
@@ -860,6 +857,84 @@ function inspectNearest(event: MouseEvent) {
 </template>
 
 <style scoped>
+.activity-launch {
+  color: var(--carbon-soft);
+  padding: 0;
+}
+.activity-launch[aria-expanded='true'] {
+  color: var(--carbon-text);
+  background: var(--carbon-selected);
+}
+.entries-panel .title-row {
+  gap: 8px;
+  min-height: var(--carbon-row);
+  padding-block: 4px;
+}
+.entries-panel .title-row strong {
+  font-weight: 550;
+  color: var(--carbon-text);
+}
+@media (min-width: 761px) and (min-height: 601px) {
+  .hud.carbon .entries-panel {
+    top: calc(max(var(--carbon-gap), var(--visible-top)) + 62px);
+    max-height: calc(var(--available-height) - var(--carbon-gap) - 160px);
+    right: max(var(--carbon-gap), env(safe-area-inset-right));
+  }
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .hud.carbon .entries-panel {
+    right: max(var(--carbon-gap), env(safe-area-inset-right));
+    width: min(
+      366px,
+      100vw - 2 * var(--carbon-gap) - env(safe-area-inset-left) - env(safe-area-inset-right)
+    );
+    top: auto;
+    bottom: calc(var(--visible-bottom) + 78px);
+    max-height: min(56dvh, calc(var(--available-height) - 154px));
+    padding: 0 var(--panel-pad);
+    overflow: auto;
+  }
+  .hud.carbon .entries-panel .title-row.map-head {
+    position: sticky;
+    max-width: none;
+    margin-inline: calc(-1 * var(--panel-pad));
+    width: calc(100% + 2 * var(--panel-pad));
+    padding-inline: var(--panel-pad) 4px;
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .hud.carbon .entries-panel .map-details {
+    position: static;
+    border: none;
+    box-shadow: none;
+    max-height: none;
+    width: 100%;
+    padding: 0;
+    overflow: visible;
+  }
+}
+@media (min-width: 560px) and (max-height: 600px) and (orientation: landscape),
+  (orientation: landscape) and (min-width: 560px) and (max-width: 760px) {
+  .hud.carbon .entries-panel {
+    left: max(var(--carbon-gap), env(safe-area-inset-left));
+    right: auto;
+    top: max(var(--carbon-gap), var(--visible-top));
+    bottom: auto;
+    width: min(
+      344px,
+      100vw - max(var(--carbon-gap), env(safe-area-inset-left)) -
+        max(var(--carbon-gap), env(safe-area-inset-right)) - 272px
+    );
+    max-height: calc(var(--available-height) - 2 * var(--carbon-gap));
+  }
+}
+@media (max-width: 559px) and (max-height: 420px) {
+  .hud.carbon .entries-panel {
+    bottom: calc(var(--visible-bottom) + 58px);
+    max-height: calc(var(--available-height) - 118px);
+  }
+}
+
 .discovery {
   display: flex;
   gap: var(--space-2);

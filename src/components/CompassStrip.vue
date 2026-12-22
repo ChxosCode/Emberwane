@@ -1,32 +1,45 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { wrap } from '../observer/view'
 
 const props = defineProps<{ azimuth: number }>()
 const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+const strip = useTemplateRef('strip')
+const width = ref(0)
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  observer = new ResizeObserver(([entry]) => {
+    if (entry) width.value = entry.contentRect.width
+  })
+  if (strip.value) observer.observe(strip.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
+
 const ticks = computed(() => {
   const center = props.azimuth / 5
   return Array.from({ length: 31 }, (_, index) => {
     const step = Math.round(center) + index - 15
     const distance = step - center
+    const x = width.value / 2 + distance * 9
     return {
+      x,
       step,
       distance,
-      // Fade only surplus ticks. Never blend a bearing label into the sky.
-      label: Math.abs(distance) <= 11 ? directions[wrap(step * 5) / 45] : undefined,
+      // Reserve space on both sides of each cardinal and ordinal label.
+      label: x >= 13 && x <= width.value - 13 ? directions[wrap(step * 5) / 45] : undefined,
       major: step % 3 === 0,
-      visible: ![5, 40].includes(wrap(step * 5) % 45),
+      visible: ![5, 10, 35, 40].includes(wrap(step * 5) % 45),
     }
   })
 })
 </script>
 
 <template>
-  <div class="compass" aria-hidden="true">
+  <div ref="strip" class="compass" aria-hidden="true">
     <span
       v-for="tick in ticks"
       :key="tick.step"
-      :style="{ left: 50 + tick.distance * 3.4 + '%' }"
+      :style="{ left: tick.x + 'px' }"
       :class="{ aligned: Math.abs(tick.distance) <= 0.5 }"
     >
       <b v-if="tick.label">{{ tick.label }}</b>
@@ -37,65 +50,52 @@ const ticks = computed(() => {
 
 <style scoped>
 .compass {
-  position: absolute;
-  left: 50%;
-  top: var(--top);
-  transform: translateX(-50%);
-  width: clamp(300px, 34vw, 530px);
-  height: var(--icon-size);
-  background: var(--sky-backing);
-  mask-image: linear-gradient(90deg, transparent, #000 7% 93%, transparent);
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  overflow: hidden;
+  color: var(--carbon-text);
 }
 .compass::before {
   content: '';
   position: absolute;
-  top: 3%;
+  top: 0;
   left: 50%;
   transform: translateX(-50%);
-  border: 5px solid transparent;
-  border-top: 7px solid var(--accent);
+  border: 4px solid transparent;
+  border-top: 5px solid currentColor;
 }
-span {
+.compass span {
+  display: block;
   position: absolute;
-  top: 52%;
+  top: 54%;
   transform: translate(-50%, -50%);
-  font-size: clamp(13px, 1.15vw, 18px);
+  font-size: 12px;
+  letter-spacing: 0;
 }
 b {
   font-weight: 500;
-  text-shadow: 0 1px 6px #000;
+}
+.aligned b {
+  font-weight: 650;
 }
 i {
   display: block;
-  height: 8px;
+  height: 6px;
   width: 1px;
-  background: currentColor;
-  opacity: 0.8;
+  background: var(--carbon-soft);
+  opacity: 0.76;
 }
 i.major {
-  height: 12px;
-}
-.aligned {
-  color: var(--accent);
-  font-size: clamp(16px, 1.35vw, 20px);
-}
-@media (max-width: 760px) {
-  .compass {
-    top: calc(var(--top) + var(--icon-size) + 10px);
-    width: min(320px, 78vw);
-  }
+  height: 11px;
 }
 @media (forced-colors: active) {
-  .compass {
-    background: Canvas;
-    mask-image: none;
-    overflow: hidden;
-  }
   .compass::before,
   .compass i {
     forced-color-adjust: none;
     color: CanvasText;
-    --accent: CanvasText;
+    --carbon-soft: CanvasText;
   }
 }
 </style>

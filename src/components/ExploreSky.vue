@@ -5,9 +5,9 @@ import { useShower } from '../observer/shower'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   ArrowRight,
+  Compass,
   NotebookText,
   ChartScatter,
-  ChevronDown,
   Crosshair,
   Flame,
   FolderOpen,
@@ -263,7 +263,7 @@ watch(
         <span :title="mode">{{ mode }}</span>
         <span v-if="example" class="example">Example</span>
       </span>
-      <span class="action">Explore <ChevronDown :size="14" /></span>
+      <span class="action"><Compass :size="17" aria-hidden="true" /> Explore</span>
     </button>
     <dialog
       ref="chooser"
