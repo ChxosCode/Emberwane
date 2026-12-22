@@ -4,6 +4,8 @@
 
 **December 21, 2026 · Milestone 9 complete on the feature branch.** [Compose a night](scenario-composition.md) from the live sky or try **Explore → Winter’s Last Light** on `codex/m9-scenarios-and-aurora`. See [9I verification](#9i-verification). The default sky starts with aurora off. Named saves remain explicit. Main and the hosted tester build are unchanged. Gold D remains deferred.
 
+**December 22, 2026 · Observation redesign.** The local [Carbon Neutral implementation](carbon-neutral.md) follows 9I. Use **Sky → View all** for the current composition and **Find** for objects, authored entries, controls and guided visits. Scenario still owns opening previews. The Milestone 9 retrospective and deployment require separate decisions.
+
 ## What success looks like
 
 Open directly into the Geminids over Open Prairie. Choose Mountain Valley and an auroral display. Watch a faint meteor cross a bright curtain, then inspect why it was difficult to see. Change its mass and breakup, apply it to the sky and add a second fireball. Set the opening a few seconds before the pair arrive.
@@ -694,7 +696,7 @@ The [comparison](aurora-study.md#results-and-recommendation) matched seed, camer
 
 ### 9G Aurora controls and environmental interaction
 
-**Implemented in one milestone.** Open **Explore → Aurora** or **Sky map → Aurora**. [The editor](aurora-controls.md) offers six editable presets, geographic or anchored creative placement, continuous motion edits, structure and independent color treatment. Quality stays local.
+**Implemented in one milestone.** Open **Explore → Aurora** or **Sky → Atmosphere → Aurora**. [The editor](aurora-controls.md) offers six editable presets, geographic or anchored creative placement, continuous motion edits, structure and independent color treatment. Quality stays local.
 
 The directional model affects stellar contrast and automatic meteor detection. A manual limit remains authoritative. Ambient light reaches exposed terrain independently of meteor flashes. A configured aurora travels in [version 3 skies and files](scenario-storage.md#aurora-in-9g) with optional authored meteors. The working sky is independently recoverable from a version 4 checkpoint.
 
