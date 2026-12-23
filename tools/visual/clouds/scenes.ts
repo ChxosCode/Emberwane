@@ -1,0 +1,180 @@
+import { guideScenario } from '../../../e2e/fixtures/guideScenario'
+import type { LandscapeId } from '../../../src/landscapes/registry'
+import { exampleObservation } from '../../../src/observer/examples'
+import { createScenario, openingAt } from '../../../src/scenarios'
+import { scenes as auroras, siteOf, studyScenario } from '../aurora/scenes'
+import { decks, type Preset, type Settings } from './weather'
+
+const reference = (id: 'AU08' | 'AU09' | 'AF02') => auroras.find((s) => s.id === id)!
+const shot = (hour: number, minute: number, azimuth: number, altitude: number, fov = 70) => ({
+  startUtcMs: Date.UTC(2026, 11, 14, hour, minute),
+  view: { azimuth, altitude, fov },
+  peakMs: 8000,
+})
+const dark = shot(8, 0, 180, 23)
+const beforeSunset = shot(22, 0, 232, 21)
+const skyList: Array<{
+  name: string
+  startUtcMs: number
+  view: ReturnType<typeof shot>['view']
+  peakMs: number
+  detail: string
+  landscape: LandscapeId
+  seed: number
+  preset: Preset
+  skyMag?: number
+  source?: 'AU08' | 'AU09' | 'AF02'
+}> = [
+  {
+    name: 'Golden hour',
+    ...beforeSunset,
+    landscape: 'open-prairie',
+    seed: 38,
+    preset: 'broken',
+    detail:
+      'Follow the illuminated edges toward sunset. Try 60× to watch the light leave the lower deck.',
+  },
+  {
+    name: 'Daylight',
+    ...shot(17, 0, 99, 27),
+    landscape: 'open-prairie',
+    seed: 153,
+    preset: 'cells',
+    detail: 'Turn toward the Sun and back. Compare the shaded undersides and bright edges.',
+  },
+  {
+    name: 'Wind shear',
+    ...shot(18, 50, 120, 29, 74),
+    landscape: 'mountain-valley',
+    seed: 12,
+    preset: 'layered',
+    detail: 'Watch the high wisps and low cells cross in different directions at 10×.',
+  },
+  {
+    name: 'Last light',
+    ...shot(22, 27, 239, 16, 55),
+    landscape: 'mountain-valley',
+    seed: 38,
+    preset: 'layered',
+    detail: 'Look for sunlight on the high layer after the low clouds enter Earth’s shadow.',
+  },
+  {
+    name: 'Blue hour',
+    ...shot(12, 42, 117, 16),
+    landscape: 'open-prairie',
+    seed: 123,
+    preset: 'veil',
+    detail: 'Compare clear twilight with high ice streaks as the Sun approaches the horizon.',
+  },
+  {
+    name: 'Moonlit Geminids',
+    ...referenceFrame('AU09'),
+    landscape: 'open-prairie',
+    seed: 2,
+    preset: 'broken',
+    source: 'AU09',
+    detail:
+      'Jump to the crossing at +7.991 s. Look below and left of the Moon. Try opening a gap over the streak.',
+  },
+  {
+    name: 'Northern curtains',
+    ...referenceFrame('AF02'),
+    landscape: 'open-prairie',
+    seed: 91,
+    preset: 'cells',
+    source: 'AF02',
+    detail:
+      'Alaska at 61° N. Compare the dark clouds and the moving curtain through clear patches.',
+  },
+  {
+    name: 'Twin fireballs',
+    ...referenceFrame('AU08'),
+    landscape: 'open-prairie',
+    seed: 426,
+    preset: 'broken',
+    source: 'AU08',
+    detail:
+      'Jump to the flash at +4.264 s. Replay at 1× and look for light on the cloud bases and meadow.',
+  },
+  {
+    name: 'Rural night',
+    ...dark,
+    landscape: 'open-prairie',
+    seed: 88,
+    preset: 'broken',
+    skyMag: 22,
+    detail: 'Compare with City glow. Only artificial light changes between these two skies.',
+  },
+  {
+    name: 'City glow',
+    ...dark,
+    landscape: 'open-prairie',
+    seed: 88,
+    preset: 'broken',
+    skyMag: 17,
+    detail: 'The same banks as Rural night. Look for artificial light on the underside.',
+  },
+  {
+    name: 'Overcast',
+    ...shot(16, 20, 140, 22),
+    landscape: 'mountain-valley',
+    seed: 148,
+    preset: 'grey',
+    detail: 'Try a clearing over the ridge, then increase wind speed and follow the opening.',
+  },
+  {
+    name: 'Clear atmosphere',
+    ...beforeSunset,
+    landscape: 'open-prairie',
+    seed: 38,
+    preset: 'clear',
+    detail:
+      'Compare Original with the study’s clear-air scattering. Adjust haze and follow the sunset at 60×.',
+  },
+]
+function referenceFrame(id: Parameters<typeof reference>[0]) {
+  const { startUtcMs, peakMs, view } = reference(id)
+  return { startUtcMs, peakMs, view }
+}
+export const scenes = skyList.map((s, i) => ({ ...s, id: 'CL' + String(i + 1).padStart(2, '0') }))
+export type CloudScene = (typeof scenes)[number]
+
+export function site(s: CloudScene) {
+  return s.source ? siteOf(reference(s.source)) : exampleObservation('watch').site
+}
+export function scenario(s: CloudScene) {
+  if (s.source) return studyScenario(reference(s.source), s.landscape)
+  const basis = guideScenario()
+  const result = createScenario({
+    sky: {
+      ...basis.sky,
+      site: site(s),
+      epochUtcMs: s.startUtcMs,
+      landscapeId: s.landscape,
+      conditions: { ...basis.sky.conditions, skyMag: s.skyMag ?? 21.7 },
+    },
+    presentation: {
+      ...basis.presentation,
+      entries: false,
+      flights: false,
+      grassMotion: false,
+      twinkling: false,
+      paths: false,
+    },
+    opening: openingAt(s.startUtcMs, s.view),
+  })
+  if (!result.ok) throw Error(result.issues.map((i) => i.message).join(' '))
+  return result.scenario
+}
+export function initialSettings(s: CloudScene, previous?: Settings): Settings {
+  return {
+    method: previous?.method ?? 'B',
+    other: previous?.other ?? 'A',
+    split: previous?.split ?? false,
+    divide: previous?.divide ?? 50,
+    quality: previous?.quality ?? 'standard',
+    seed: s.seed,
+    aerosol: 1,
+    ...decks(s.preset),
+  }
+}

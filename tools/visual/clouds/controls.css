@@ -1,0 +1,383 @@
+.wx .study-controls {
+  --edge: var(--carbon-gap);
+  --gap: 10px;
+  --pill: 44px;
+  inset-block: max(16px, var(--visible-top)) max(16px, var(--visible-bottom));
+}
+.wx .study-glass,
+.wx .study-actions,
+.wx .scene-nav {
+  background: var(--carbon-panel);
+  border: none;
+  border-radius: var(--carbon-radius);
+  box-shadow: var(--carbon-shadow);
+}
+.wx .scene-nav,
+.wx .study-actions,
+.wx .place,
+.wx .aim-row,
+.wx .deck-types,
+.wx .side {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.wx .scene-nav,
+.wx .study-actions,
+.wx .place {
+  padding: 4px;
+}
+.wx .scene-nav {
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+}
+.wx .scene-choice {
+  padding: 2px 7px;
+  gap: 0 10px;
+  line-height: 1.25;
+  width: 184px;
+  min-width: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.wx .scene-choice:focus-within {
+  box-shadow: none;
+}
+.wx .scene-choice span {
+  color: var(--secondary);
+}
+.wx .ui-focus select {
+  cursor: pointer;
+}
+.wx .study-controls button {
+  border-radius: var(--carbon-control);
+}
+.wx .study-actions button:first-child {
+  padding-inline: 10px;
+}
+.wx .study-actions button[aria-expanded='true'] {
+  background: var(--carbon-selected);
+}
+.wx .study-actions button,
+.wx .techniques button,
+.wx .study-playback button {
+  width: auto;
+  min-width: var(--carbon-row);
+  min-height: var(--carbon-row);
+  height: var(--carbon-row);
+}
+.wx .study-actions,
+.wx .study-zoom {
+  justify-self: end;
+}
+.wx .study-controls .techniques button[aria-pressed='true'],
+.wx .study-controls .play {
+  color: var(--carbon-ink);
+  background: var(--carbon-main);
+}
+.wx .techniques span {
+  width: 82px;
+  font-size: 13px;
+}
+.wx .techniques .side {
+  position: relative;
+  padding-inline: 6px;
+  justify-content: space-between;
+  min-height: var(--carbon-row);
+  gap: 3px;
+  font-size: 13px;
+  border-radius: var(--carbon-control);
+}
+.wx .side svg,
+.wx .scene-choice svg {
+  width: 16px;
+  height: 16px;
+}
+.wx .side select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.wx .study-playback .repeat {
+  width: auto;
+  padding: 0 12px;
+}
+.wx .study-playback button:not(.play) svg {
+  width: 22px;
+  height: 22px;
+}
+.wx .study-playback time {
+  font: 500 14px var(--carbon-mono);
+}
+.wx .camera-home {
+  border-radius: var(--carbon-radius);
+}
+.wx .study-zoom b,
+.wx .camera-home b {
+  font-size: 13px;
+}
+.wx .study-playback .study-time-controls button:last-child {
+  min-width: 66px;
+}
+.wx .aurora-panel {
+  border: 0;
+  box-shadow: var(--carbon-shadow);
+  width: min(348px, 100%);
+}
+.wx .aurora-heading {
+  background: var(--carbon-panel);
+}
+.wx .panel-section {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+  line-height: 1.45;
+}
+.wx .panel-section p {
+  font-size: 13px;
+  color: var(--carbon-soft);
+}
+.wx .panel-section h3 {
+  font-size: 14px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--carbon-line);
+}
+.wx .panel-section .seed-warning {
+  color: var(--error);
+}
+.wx .study-range span {
+  font: 13px var(--carbon-mono);
+}
+.wx .panel-section .ui-readings {
+  margin: 0;
+  font-size: 13px;
+}
+.wx .aim-row button,
+.wx .deck-types {
+  background: var(--carbon-field);
+}
+.wx .deck-types {
+  padding: 3px;
+  border-radius: 4px;
+}
+.wx .deck-types button,
+.wx .aim-row button:first-child {
+  flex: 1;
+}
+.wx .deck-types button[aria-pressed='true']:not(:focus-visible) {
+  background: var(--carbon-main);
+  color: var(--carbon-ink) !important;
+}
+.wx .place {
+  place-self: start center;
+  gap: 8px;
+}
+.wx .place span {
+  font-size: 13px;
+  padding-left: 6px;
+}
+.wx .place button {
+  flex: none;
+}
+.wx .study-controls .reticle {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  height: 30px;
+  width: 30px;
+  filter: drop-shadow(0 1px 2px #000);
+}
+.wx .split-marker {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #fffe;
+  box-shadow: 0 0 2px #000b;
+  pointer-events: none;
+}
+.wx .handle {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  color: var(--carbon-text);
+  cursor: ew-resize;
+  user-select: none;
+  background: var(--carbon-panel);
+  border-radius: var(--carbon-radius);
+  box-shadow: var(--carbon-shadow);
+}
+@media (hover: hover) {
+  .wx .side:hover,
+  .wx .handle:hover,
+  .wx .aim-row button:enabled:hover {
+    background: var(--carbon-hover);
+  }
+}
+@media (max-width: 1000px), (max-height: 600px) {
+  .wx .study-controls {
+    inset: max(8px, var(--visible-top)) max(10px, env(safe-area-inset-right))
+      max(8px, var(--visible-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  .wx .study-actions button:first-child {
+    padding: 0;
+  }
+  .wx .scene-choice {
+    width: 155px;
+  }
+}
+@media (max-width: 780px) {
+  .wx .study-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .wx .techniques {
+    grid-area: 2/1/3/-1;
+  }
+  .wx .techniques span {
+    display: inline-block;
+    width: 74px;
+  }
+  .wx .study-actions .expand {
+    display: none;
+  }
+  .wx .scene-choice {
+    width: 180px;
+  }
+  .wx .camera-home {
+    min-height: var(--carbon-row);
+  }
+}
+@media (max-width: 560px) {
+  .wx .study-controls {
+    --gap: 6px;
+  }
+  .wx .study-playback {
+    max-width: 100%;
+  }
+  .wx .study-playback .repeat {
+    padding: 0 7px;
+  }
+  .wx .study-playback time {
+    font-size: 12px;
+  }
+  .wx .place {
+    gap: 4px;
+  }
+  .wx .place span {
+    font-size: 12px;
+  }
+  .wx .aurora-panel {
+    width: 100%;
+    max-height: min(45dvh, 100%);
+  }
+}
+@media (max-width: 400px) {
+  .wx .camera-home {
+    display: none;
+  }
+  .wx .aurora-panel .compact-home {
+    display: flex;
+  }
+  .wx .study-bottom {
+    display: flex;
+    justify-content: center;
+  }
+  .wx .study-playback {
+    justify-self: center;
+  }
+  .wx .scene-nav > button {
+    min-width: 36px;
+  }
+  .wx .scene-choice {
+    padding-inline: 4px;
+    gap: 2px;
+  }
+  .wx .scene-choice strong {
+    font-size: 13px;
+  }
+  .wx .side {
+    max-width: 103px;
+  }
+  .wx .techniques span {
+    font-size: 12px;
+    width: 64px;
+  }
+}
+@media (max-width: 365px) {
+  .wx .study-actions button {
+    min-width: 40px;
+  }
+  .wx .techniques .side {
+    padding-inline: 1px;
+  }
+  .wx .techniques .side svg,
+  .wx .scene-choice svg {
+    display: none;
+  }
+}
+@media (max-height: 450px) and (min-width: 531px) {
+  .wx .study-top {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 5px;
+  }
+  .wx .techniques {
+    grid-area: auto;
+  }
+  .wx .techniques span,
+  .wx .scene-choice svg,
+  .wx .study-actions .expand {
+    display: none;
+  }
+  .wx .techniques .side {
+    padding-inline: 2px;
+  }
+  .wx .scene-choice {
+    padding-inline: 5px;
+    gap: 0;
+  }
+  .wx .study-controls {
+    --gap: 6px;
+  }
+  .wx .aurora-panel {
+    place-self: start end;
+    width: min(344px, 60vw);
+    max-height: 100%;
+  }
+}
+@media (max-height: 450px) and (min-width: 531px) and (max-width: 650px) {
+  .wx .side svg {
+    display: none;
+  }
+  .wx .scene-nav > button,
+  .wx .study-actions button,
+  .wx .techniques button {
+    min-width: 38px;
+  }
+  .wx .scene-choice strong {
+    display: block;
+  }
+  .wx .scene-choice span {
+    display: none;
+  }
+}
+@media (max-height: 275px) {
+  .wx .study-controls:has(.aurora-panel[data-open='false']) .study-top {
+    display: grid;
+  }
+}
+
+/* Avoid opaque scroller occlusion over a paused WebGL canvas in Chromium. */
+.wx .aurora-panel {
+  opacity: 0.995;
+}

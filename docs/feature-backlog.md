@@ -176,7 +176,9 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 ### 2.4 Clouds and atmospheric weather
 
-**Proposed · M15.** Explore a shared cloud field that can be sampled at any time, with clear, partly cloudy, overcast and custom conditions. Vary seeded shapes, cloud types and layers, altitude, coverage, density, optical depth, wind and evolution. Let thin cloud dim a star and thick cloud hide it. Consider the distance to each emitter. Only material between the viewer and the source should attenuate its direct light.
+**Phase A · Research viewer implemented.** [Compare atmospheric scattering and three cloud techniques](cloud-study.md) with independent wind, optical depth and coverage for two layers, seeded motion, a movable clearing and matched scenes. These experiments affect the local study display only. Selection and scientific integration remain open.
+
+**Proposed for the app · M15.** Explore a shared cloud field that can be sampled at any time, with clear, partly cloudy, overcast and custom conditions. Vary seeded shapes, cloud types and layers, altitude, coverage, density, optical depth, wind and evolution. Let thin cloud dim a star and thick cloud hide it. Consider the distance to each emitter. Only material between the viewer and the source should attenuate its direct light.
 
 Use the same layers for obscuration and for light scattered from the Sun, Moon, artificial sources and bright meteors. Study sunrise and sunset color and the difference between a dark rural sky and a bright city under overcast. Give later phenomena access to the same cloud state. [Prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) operate at different heights and serve different purposes. Neither supplies a general weather model.
 

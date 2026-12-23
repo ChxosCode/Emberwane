@@ -1,13 +1,6 @@
 import type { Plugin } from 'vite'
 
-// Limit study hooks to the separate review build. Refuse an ambiguous match
-// when the observer changes rather than quietly measuring a different frame.
-function inject(code: string, match: string, next: string) {
-  if (!code.includes(match) || code.indexOf(match) !== code.lastIndexOf(match))
-    throw Error('Unexpected study integration point: ' + match)
-  return code.replace(match, () => next)
-}
-
+import { inject, observeStudy } from '../studyPlugin.ts'
 export function auroraStudy(): Plugin {
   const bound = new Set<string>()
   return {
@@ -53,37 +46,13 @@ export function auroraStudy(): Plugin {
       }
       if (!id.endsWith('/src/observer/useObserver.ts')) return
       bound.add('observer')
-      const draw = 'let time = clock.seconds(now)'
-      const sample = '      renderer.setSceneTime('
-      let code = inject(
-        source,
-        'const clock = new Playback(performance.now())',
-        `const clock = new Playback(performance.now())
-        aurora.value = studyAurora()
-        let studyStop: number | null = null`,
+      const clock = 'const clock = new Playback(performance.now())'
+      const code = inject(
+        observeStudy(source),
+        clock,
+        clock + '\n        aurora.value = studyAurora()',
       )
-      code = inject(
-        code,
-        draw,
-        draw +
-          `
-        if (studyStop !== null && skyTime && skyTime.utc(time) >= studyStop) {
-          time = skyTime.seek(studyStop, now)
-          studyStop = null
-          clock.setTransport(false, rate.value, now)
-          playing.value = false
-        }`,
-      )
-      code = inject(code, sample, '      presented(skyTime.utc(time))\n' + sample)
-      code = inject(
-        code,
-        'return {\n    nav,',
-        `return {
-        invalidateStudy: invalidateView,
-        holdStudyAt(utcMs:number|null){ studyStop = utcMs },
-        nav,`,
-      )
-      return `import {presented, studyAurora} from '../../tools/visual/aurora/bridge'\n` + code
+      return "import {studyAurora} from '../../tools/visual/aurora/bridge'\n" + code
     },
     buildEnd(error) {
       if (!error && bound.size !== 2) throw Error('Missing aurora study integration')

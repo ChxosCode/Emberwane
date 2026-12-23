@@ -2,6 +2,8 @@
 
 **Working roadmap · December 21, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](milestone-9.md) is [qualified locally](scenario-qualification.md#local-qualification-results) on a separate feature branch. Milestones 10–18 are flexible proposals with no delivery dates.
 
+**Current exploration.** [Atmosphere and clouds · Phase A](cloud-study.md) brings the cloud and scattering research from [Living Environments](#15-living-environments) forward as the next feature study. The three prototypes are ready for visual review. Production integration, the choice of technique and the remaining Carbon workspace changes are pending. Existing milestone numbers remain useful references.
+
 ## Product vision
 
 > The landscape is the stage. The sky is the sandbox.
@@ -187,7 +189,7 @@ Watch Earth’s shadow cross the [mapped lunar surface](moon-and-atmosphere.md#l
 
 ## 15. Living Environments
 
-**Proposed.** Refine [Open Prairie and Mountain Valley](landscapes.md). Keep a clear, still sky available for observation and repeatable comparisons. The [environment backlog](feature-backlog.md#atmosphere-and-landscape) distinguishes extensions to existing optics and lighting from new phenomena. Ambient audio remains deferred.
+**Cloud research in progress.** [Phase A](cloud-study.md) compares matched weather in a dedicated viewer. The remaining items are proposals. Refine [Open Prairie and Mountain Valley](landscapes.md). Keep a clear, still sky available for observation and repeatable comparisons. The [environment backlog](feature-backlog.md#atmosphere-and-landscape) distinguishes extensions to existing optics and lighting from new phenomena. Ambient audio remains deferred.
 
 - **Atmosphere.** Explore a shared weather layer, localized haze and directional light pollution. Change cloud coverage and wind, then compare how the same aurora, stars and meteor appear through gaps. Explain which changes affect direct light and which brighten the background.
 - **Landscape.** Build on [prairie grass motion](prairie-motion.md) with subtle tree movement, drifting mist, depth between mountain ridges and gradual lighting changes.

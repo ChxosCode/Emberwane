@@ -1,0 +1,41 @@
+import { onBeforeUnmount, type Ref } from 'vue'
+import { useSkyStudy } from '../useSkyStudy'
+import { configure } from './bridge'
+import { initialSettings, scenes, scenario, site, type CloudScene } from './scenes'
+import { type Settings } from './weather'
+import { auroraDisplay } from '../../../src/renderer/aurora'
+import { defaults } from '../aurora/settings'
+
+export function useCloudStudy(canvas: Ref<HTMLCanvasElement | null>) {
+  const shot = scenes.find((s) => s.source === 'AF02')!
+  const curtain = auroraDisplay({
+    ...defaults,
+    revision: 1,
+    motionOriginUtcMs: shot.startUtcMs,
+    placement: { kind: 'oval' },
+    seed: 222,
+    kp: 3,
+    form: 'curtain',
+  })
+  const study = useSkyStudy<CloudScene, Settings>(canvas, {
+    initial: scenes[0]!,
+    scenes,
+    siteOf: site,
+    scenario,
+    settings: initialSettings,
+    configure(s, values) {
+      configure(s.startUtcMs, values)
+      return s.source === 'AF02' ? curtain : null
+    },
+  })
+  window.cloudStudy = study
+  onBeforeUnmount(() => {
+    Reflect.deleteProperty(window, 'cloudStudy')
+  })
+  return study
+}
+declare global {
+  interface Window {
+    cloudStudy: ReturnType<typeof useCloudStudy>
+  }
+}

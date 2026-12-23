@@ -1,0 +1,43 @@
+import type { Plugin } from 'vite'
+import { inject, observeStudy } from '../studyPlugin.ts'
+
+// Insert one isolated pass between the complete celestial frame and its
+// foreground. Nothing in the application imports the viewer or its shaders.
+export function clouds(): Plugin {
+  const bound = new Set<string>()
+  return {
+    name: 'emberwane-cloud-comparison',
+    enforce: 'pre',
+    apply: 'build',
+    transform(source, id) {
+      if (id.endsWith('/src/observer/useObserver.ts')) {
+        bound.add('observer')
+        return observeStudy(source)
+      }
+      if (!id.endsWith('/src/renderer/renderer.ts')) return
+      bound.add('sky')
+      let code = inject(
+        source,
+        'scene.add(terrain)',
+        `
+       const weather = createWeather(renderer,camera,scene,terrain,illumination.uniforms)
+       resources.push(weather)`,
+      )
+      code = inject(
+        code,
+        'renderer.render(scene, camera)',
+        'weather.draw(stellarTime,resolution,artificialLight.value)',
+      )
+      code = inject(
+        code,
+        'renderer.debug.onShaderError = () => {',
+        `renderer.debug.onShaderError = (gl,program,vs,fs) => {
+       console.error('Cloud shader',gl.getProgramInfoLog(program),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs))`,
+      )
+      return "import {createWeather} from '../../tools/visual/clouds/render'\n" + code
+    },
+    buildEnd(error) {
+      if (!error && bound.size !== 2) throw Error('Cloud study integration unavailable')
+    },
+  }
+}
