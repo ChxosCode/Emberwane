@@ -20,7 +20,7 @@ export function clouds(): Plugin {
         source,
         'scene.add(terrain)',
         `
-       const weather = createWeather(renderer,camera,scene,terrain,illumination.uniforms)
+       const weather = (phaseC ? createStudyWeather : createWeather)(renderer,camera,scene,terrain,illumination.uniforms)
        resources.push(weather)`,
       )
       code = inject(code, 'sky.air.prepare(', 'weather.prepareAir(sky.air,')
@@ -35,7 +35,12 @@ export function clouds(): Plugin {
         `renderer.debug.onShaderError = (gl,program,vs,fs) => {
        console.error('Cloud shader',gl.getProgramInfoLog(program),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs))`,
       )
-      return "import {createWeather} from '../../tools/visual/clouds/render'\n" + code
+      return (
+        `import {createWeather} from '../../tools/visual/clouds/render'
+import {createStudyWeather} from '../../tools/visual/clouds/phaseC'
+import {phaseC} from '../../tools/visual/clouds/weather'
+` + code
+      )
     },
     buildEnd(error) {
       if (!error && bound.size !== 2) throw Error('Cloud study integration unavailable')

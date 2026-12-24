@@ -1,5 +1,7 @@
 import type { View } from '../../../src/observer/view'
 
+export const phaseC =
+  typeof location !== 'undefined' && new URLSearchParams(location.search).get('phase') === 'c'
 export const methods = { off: 'Original', A: 'Layers', B: 'Hybrid', C: 'Volume' } as const
 export type Method = keyof typeof methods
 export type Deck = 'low' | 'high'
@@ -22,6 +24,8 @@ export interface Clearing {
   radius: number
 }
 export interface Settings {
+  sceneVisit: number
+  field: import('../../../src/simulation/clouds/weather').Weather | null
   airMode: boolean
   air: import('../../../src/simulation/optics/profile').AirControls
   method: Method

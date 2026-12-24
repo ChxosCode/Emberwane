@@ -127,6 +127,9 @@ export function createAirTables(renderer: WebGLRenderer, camera: PerspectiveCame
   return {
     solar,
     lunar,
+    // Borrowed only while this atmospheric profile is active.
+    columns: table,
+    indirect: diffuse.texture,
     stats,
     prepare,
     dispose() {
@@ -179,5 +182,12 @@ export function clearLight() {
         .addScalar(1 - 0.78 * mix)
     }
   }
-  return { uniforms, prepare, dispose: () => tables?.dispose() }
+  return {
+    uniforms,
+    prepare,
+    get tables() {
+      return tables
+    },
+    dispose: () => tables?.dispose(),
+  }
 }

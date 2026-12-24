@@ -49,6 +49,7 @@
     "bench:perseids:materials": "vite build --ssr tools/perseids/study.ts --outDir node_modules/.cache/emberwane-per-study && node node_modules/.cache/emberwane-per-study/study.js",
     "validate:perseids": "vite build --ssr tools/perseids/validate.ts --outDir node_modules/.cache/emberwane-per-validation && node node_modules/.cache/emberwane-per-validation/validate.js",
     "bench:flights": "vite build --ssr src/simulation/flights/flights.bench.ts --outDir node_modules/.cache/emberwane-flight-bench && node node_modules/.cache/emberwane-flight-bench/flights.bench.js",
+    "bench:clouds": "vite build --ssr tools/visual/clouds/benchmark.ts --outDir node_modules/.cache/emberwane-clouds && node node_modules/.cache/emberwane-clouds/benchmark.js",
     "bench:air": "vite build --ssr tools/optics/verify.ts --outDir node_modules/.cache/emberwane-air && node node_modules/.cache/emberwane-air/verify.js",
     "bench:visibility": "vite build --ssr src/simulation/visibility/visibility.bench.ts --outDir node_modules/.cache/emberwane-visibility-bench && node node_modules/.cache/emberwane-visibility-bench/visibility.bench.js",
     "bench:entry": "vite build --ssr src/simulation/physics/entry.bench.ts --outDir node_modules/.cache/emberwane-entry-bench && node node_modules/.cache/emberwane-entry-bench/entry.bench.js",

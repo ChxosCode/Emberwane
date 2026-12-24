@@ -1,0 +1,325 @@
+import {
+  DataTexture,
+  Data3DTexture,
+  DataUtils,
+  HalfFloatType,
+  LinearFilter,
+  Mesh,
+  PlaneGeometry,
+  RedFormat,
+  RepeatWrapping,
+  RGBAFormat,
+  Scene,
+  ShaderMaterial,
+  UnsignedByteType,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderTarget,
+  type WebGLRenderer,
+  type PerspectiveCamera,
+  type Texture,
+} from 'three'
+import { bindTarget } from '../graphics'
+import type { Illumination } from '../illumination'
+import type { clearLight } from '../clearSky'
+import type { AirProfile } from '../../simulation/optics/profile'
+import {
+  cloudFrame,
+  cloudTransmission,
+  fieldBytes,
+  type CloudFrame,
+} from '../../simulation/clouds/field'
+import { mapSize, noiseSize } from '../../simulation/clouds/noise'
+import { regionLimit, shell, type Weather } from '../../simulation/clouds/weather'
+import vertexShader from '../shaders/panorama.vert.glsl?raw'
+import atmosphere from '../shaders/atmosphere.glsl?raw'
+import illumination from '../shaders/illumination.glsl?raw'
+import airPath from '../shaders/airPath.glsl?raw'
+import field from './field.glsl?raw'
+import lighting from './light.frag.glsl?raw'
+import composite from './composite.frag.glsl?raw'
+
+const limits = { light: 420, standard: 512, fine: 1152 }
+export type CloudMode = 'clear' | 'clouds' | 'reference' | 'transmission'
+const index = { clear: 0, clouds: 1, reference: 2, transmission: 3 }
+export interface CloudView {
+  weather: Weather
+  quality: keyof typeof limits
+  left: CloudMode
+  right: CloudMode | null
+  divide: number
+}
+type Tables = ReturnType<typeof clearLight>['tables']
+type Surface = Mesh<PlaneGeometry, ShaderMaterial>
+function bindField() {
+  const uniforms = {
+    siteRadius: { value: 6371 },
+    weatherMap: { value: null as Texture | null },
+    billows: { value: null as Texture | null },
+    decks: { value: [new Vector4(), new Vector4()] },
+    form: { value: [new Vector4(), new Vector4()] },
+    offsets: { value: Array.from({ length: 10 }, () => new Vector3()) },
+    aim: { value: Array.from({ length: regionLimit }, () => new Vector4()) },
+    mods: { value: Array.from({ length: regionLimit }, () => new Vector4()) },
+    ranges: { value: new Vector2() },
+  }
+  function load(frame: CloudFrame) {
+    if (!uniforms.weatherMap.value) {
+      const { map, volume } = fieldBytes()
+      const half = (n: number) => DataUtils.toHalfFloat(n / 256)
+      const a = new DataTexture(
+        Uint16Array.from(map, half),
+        mapSize,
+        mapSize,
+        RGBAFormat,
+        HalfFloatType,
+      )
+      const b = new Data3DTexture(Uint16Array.from(volume, half), noiseSize, noiseSize, noiseSize)
+      b.format = RedFormat
+      b.type = HalfFloatType
+      b.wrapR = RepeatWrapping
+      for (const t of [a, b]) {
+        t.minFilter = t.magFilter = LinearFilter
+        t.wrapS = t.wrapT = RepeatWrapping
+        t.needsUpdate = true
+      }
+      uniforms.weatherMap.value = a
+      uniforms.billows.value = b
+    }
+    uniforms.siteRadius.value = frame.low.radius
+    let cursor = 0
+    for (const [i, k] of [frame.low, frame.high].entries()) {
+      const l = k.layer
+      uniforms.decks.value[i]!.set(0.01 * l.coverage, k.enabled ? l.depth : 0, l.base, l.thickness)
+      uniforms.form.value[i]!.set(k.family, 1 / l.scale, +l.front, k.front)
+      for (const [n, o] of k.offsets.entries()) uniforms.offsets.value[i * 5 + n]!.fromArray(o)
+      for (const region of k.regions) {
+        const { ray, radius, shift, strength, softness, clearing } = region
+        uniforms.aim.value[cursor]!.set(ray.x, ray.y, ray.z, radius)
+        uniforms.mods.value[cursor++]!.set(
+          shift.x,
+          shift.z,
+          clearing ? -strength : strength,
+          softness,
+        )
+      }
+    }
+    uniforms.ranges.value.set(frame.low.regions.length, cursor)
+  }
+  function release() {
+    uniforms.weatherMap.value?.dispose()
+    uniforms.billows.value?.dispose()
+    uniforms.weatherMap.value = uniforms.billows.value = null
+  }
+  return { uniforms, load, release }
+}
+export function cloudRenderer(
+  renderer: WebGLRenderer,
+  camera: PerspectiveCamera,
+  sky: Scene,
+  terrain: Surface,
+  light: Illumination,
+) {
+  const floating =
+    renderer.extensions.has('EXT_color_buffer_float') ||
+    renderer.extensions.has('EXT_color_buffer_half_float')
+  const data = bindField()
+  const plane = new PlaneGeometry(2, 2)
+  const original = new WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const uniforms = {
+    ...data.uniforms,
+    ...light,
+    original: { value: original.texture },
+    layerLeft: { value: null as Texture | null },
+    layerRight: { value: null as Texture | null },
+    imageSize: { value: new Vector2() },
+    divider: { value: 1 },
+    modes: { value: new Vector2() },
+    samples: { value: 20 },
+    shadows: { value: 2 },
+    transmissionOnly: { value: false },
+    urban: { value: 0 },
+    airColumns: { value: null as Texture | null },
+    indirect: { value: null as Texture | null },
+    airLit: { value: false },
+    molecular: { value: new Vector3() },
+    aerosol: { value: new Vector3() },
+    ozone: { value: new Vector3() },
+    nearAir: { value: new Vector3() },
+    groundShade: { value: 1 },
+  }
+  function pass(source: string) {
+    const mat = new ShaderMaterial({
+      uniforms,
+      vertexShader,
+      fragmentShader: source,
+      depthTest: false,
+      depthWrite: false,
+    })
+    const scene = new Scene(),
+      quad = new Mesh(plane, mat)
+    quad.frustumCulled = false
+    scene.add(quad)
+    return { scene, mat }
+  }
+  const march = pass([field, illumination, airPath, lighting].join('\n'))
+  const combine = pass([field, illumination, atmosphere, composite].join('\n'))
+  const base = 'if (terrain.a > 0.0 &&'
+  if (!terrain.material.fragmentShader.includes(base))
+    throw Error('Cloud ground response unavailable')
+  Object.assign(terrain.material.uniforms, {
+    groundShade: uniforms.groundShade,
+    modes: uniforms.modes,
+    divider: uniforms.divider,
+    imageSize: uniforms.imageSize,
+  })
+  terrain.material.fragmentShader =
+    'uniform vec2 imageSize; uniform ivec2 modes; uniform float divider,groundShade;\n' +
+    terrain.material.fragmentShader.replace(
+      base,
+      'if ((gl_FragCoord.x < divider*imageSize.x ? modes.x : modes.y) != 0) base *= groundShade;\n' +
+        base,
+    )
+  const targets: (WebGLRenderTarget | undefined)[] = []
+  let generatedOnly = false
+  let allocated = false
+  function free(i: number) {
+    targets[i]?.dispose()
+    targets[i] = undefined
+    ;(i === 0 ? uniforms.layerLeft : uniforms.layerRight).value = null
+  }
+  function release() {
+    if (!allocated) return
+    data.release()
+    free(0)
+    free(1)
+    original.dispose()
+    allocated = false
+  }
+  function render(
+    view: CloudView,
+    utcMs: number,
+    size: Vector2,
+    city: number,
+    air: AirProfile,
+    tables: Tables,
+  ) {
+    const { left, right, quality, weather } = view
+    const frame = cloudFrame(weather, utcMs)
+    const empty = !frame.low.enabled && !frame.high.enabled
+    const mode = (m: CloudMode) => (empty && m !== 'transmission' ? 0 : index[m])
+    const u = uniforms
+    u.modes.value.set(mode(left), right ? mode(right) : 0)
+    u.groundShade.value = 1
+    if (!u.modes.value.x && !u.modes.value.y) {
+      release()
+      if (terrain.parent !== sky) sky.add(terrain)
+      renderer.render(sky, camera)
+      return
+    }
+    if (terrain.parent !== combine.scene) combine.scene.add(terrain)
+    allocated = true
+    // Avoid a dynamic loop nested inside every shadow sample in unedited skies.
+    if (generatedOnly !== !weather.regions.length) {
+      generatedOnly = !weather.regions.length
+      for (const mat of [march.mat, combine.mat]) {
+        mat.defines = generatedOnly ? { GENERATED_ONLY: 1 } : {}
+        mat.needsUpdate = true
+      }
+    }
+    data.load(frame)
+    u.imageSize.value.copy(size)
+    u.divider.value = right ? view.divide / 100 : 1
+    u.urban.value = city
+    u.airLit.value = !!tables
+    u.airColumns.value = tables?.columns ?? null
+    u.indirect.value = tables?.indirect ?? null
+    u.molecular.value.fromArray(air.molecularRGB)
+    u.aerosol.value.fromArray(air.aerosolRGB)
+    u.ozone.value.fromArray(air.ozoneRGB)
+    u.nearAir.value.set(air.molecularDepth, air.aerosolDepth, air.aerosolHeight)
+    const solar = light.sun.value
+    const source = solar.y > 0 ? solar : light.moonRadius.value ? light.moon.value : null
+    const direct = source && source.y > 0 ? cloudTransmission(frame, source, Infinity, 32) : 1
+    const opacity = (['low', 'high'] as const).map((d) => {
+      const { layer: l, regions, radius } = frame[d]
+      const height = l.base + 0.5 * l.thickness
+      // A broad angular estimate for a panorama with no per-pixel depth.
+      // Direct shadow above is sampled from the actual intervening field.
+      let added = 0,
+        open = 1
+      for (const region of regions) {
+        const t = shell(radius, height, region.ray.y)
+        const distance = Math.hypot(
+          t * region.ray.x + region.shift.x,
+          t * region.ray.z + region.shift.z,
+          height,
+        )
+        const amount = region.strength * (1 - distance / Math.hypot(distance, region.radius))
+        if (region.clearing) open *= 1 - amount
+        else added += amount
+      }
+      return open * Math.min(1, 0.01 * l.coverage + added) * (1 - Math.exp(-0.65 * l.depth))
+    })
+    const amount = 1 - (1 - opacity[0]!) * (1 - opacity[1]!)
+    u.groundShade.value =
+      1 - 0.28 * (1 - direct) - amount * (solar.y > 0 ? 0.22 : 0.19 - 0.28 * city)
+    original.setSize(size.x, size.y)
+    function side(i: number, method: CloudMode, from: number, to: number) {
+      if (!mode(method)) {
+        free(i)
+        return
+      }
+      const ref = method === 'reference'
+      const cap = ref ? 1280 : method === 'transmission' ? 768 : limits[quality]
+      const scale = Math.min(1, cap / Math.max(size.x, size.y))
+      const w = Math.max(1, Math.round(size.x * scale)),
+        h = Math.max(1, Math.round(size.y * scale))
+      const buffer = (targets[i] ??= new WebGLRenderTarget(w, h, {
+        depthBuffer: false,
+        type: floating ? HalfFloatType : UnsignedByteType,
+      }))
+      buffer.setSize(w, h)
+      const x = Math.max(0, Math.floor(from * w) - 2)
+      buffer.scissorTest = true
+      buffer.scissor.set(x, 0, Math.min(w, Math.ceil(to * w) + 2) - x, h)
+      u.transmissionOnly.value = method === 'transmission'
+      u.samples.value = ref ? 80 : quality === 'light' ? 12 : quality === 'fine' ? 36 : 18
+      u.shadows.value = ref ? 5 : quality === 'fine' ? 3 : 1
+      bindTarget(renderer, buffer)
+      renderer.render(march.scene, camera)
+      ;(i === 0 ? u.layerLeft : u.layerRight).value = buffer.texture
+    }
+    try {
+      bindTarget(renderer, original)
+      renderer.render(sky, camera)
+      side(0, left, 0, u.divider.value)
+      side(1, right ?? 'clear', u.divider.value, 1)
+    } finally {
+      renderer.setRenderTarget(null)
+    }
+    renderer.render(combine.scene, camera)
+  }
+  return {
+    render,
+    get stats() {
+      return {
+        floating,
+        targets: targets.filter(Boolean).length,
+        bytes: allocated
+          ? 2 * (mapSize ** 2 * 4 + noiseSize ** 3) +
+            original.width * original.height * 4 +
+            targets.reduce((sum, t) => sum + (t ? t.width * t.height * (floating ? 8 : 4) : 0), 0)
+          : 0,
+      }
+    },
+    dispose() {
+      release()
+      march.mat.dispose()
+      combine.mat.dispose()
+      plane.dispose()
+    },
+  }
+}
+export { bindField, field as cloudShader }

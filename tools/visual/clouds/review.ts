@@ -1,4 +1,6 @@
 // Run against the dedicated server. Never boot the production application.
+import { stress } from './stress.ts'
+import { verifyClouds } from './reviewClouds.ts'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
 import { join, resolve, dirname } from 'node:path'
@@ -19,6 +21,7 @@ const { values } = parseArgs({
     engine: { type: 'string' },
     dpr: { type: 'string', default: '1' },
     air: { type: 'boolean' },
+    phase: { type: 'string' },
     byte: { type: 'boolean' },
   },
 })
@@ -27,6 +30,12 @@ const url = new URL(values.url),
   dpr = Number(values.dpr)
 const airMode = values.air || url.searchParams.has('air')
 if (airMode) url.searchParams.set('air', '')
+const modern = (values.phase ?? url.searchParams.get('phase')) === 'c'
+assert(!values.phase || modern, 'Use --phase c')
+if (modern) {
+  assert(!airMode)
+  url.searchParams.set('phase', 'c')
+}
 const engines = { chromium, webkit, firefox }
 type Engine = keyof typeof engines
 assert(
@@ -37,7 +46,9 @@ assert(
 )
 assert(!engine || (mode === 'check' && Object.hasOwn(engines, engine)))
 assert(
-  values.out && ['check', 'capture', 'timing'].includes(mode) && [1, 2].includes(dpr),
+  values.out &&
+    (['check', 'capture', 'timing'].includes(mode) || (mode === 'stress' && modern)) &&
+    [1, 2].includes(dpr),
   'Pass --out <new folder> --mode check|capture|timing',
 )
 const out = resolve(values.out)
@@ -72,14 +83,15 @@ async function timingRun(p: Page) {
   const device = await p.evaluate(() => window.emberProbe.device())
   console.log(device)
   const rows = []
-  const cases = airMode
-    ? ['CL01', 'CL03', 'CL04', 'CL06', 'CL08', 'CL11']
-    : ['CL01', 'CL03', 'CL08', 'CL11']
+  const cases =
+    airMode || modern
+      ? ['CL01', 'CL03', 'CL04', 'CL06', 'CL08', 'CL11']
+      : ['CL01', 'CL03', 'CL08', 'CL11']
   for (const scene of cases) {
     await select(p, scene)
     await p.keyboard.press('h')
     const peak = await p.evaluate(() => window.cloudStudy.scene.peakMs)
-    for (const method of ids) {
+    for (const method of modern ? (['off', 'B'] as const) : ids) {
       const start = async () => {
         await frame(p, method, peak - 1350)
         await p.evaluate(() => window.cloudStudy.toggle())
@@ -111,7 +123,8 @@ async function timingRun(p: Page) {
       // Source tables usually change only once per second at 1×. A p95
       // alone can hide the cost of those occasional updates.
       const slowestGpuMs = gpu.length ? Math.max(...gpu) : null
-      rows.push({ scene, method, idle, ...metrics, slowestGpuMs })
+      const clouds = modern ? await p.evaluate(() => window.cloudResources!()) : undefined
+      rows.push({ scene, method, idle, ...metrics, slowestGpuMs, clouds })
       console.log(
         scene,
         method,
@@ -137,7 +150,10 @@ async function capture(p: Page) {
     const hashes = new Set<string>()
     for (const method of ids) {
       await frame(p, method)
-      const hash = await shot(p, scene + '-' + method)
+      const suffix = modern
+        ? { A: 'transmission', B: 'clouds', C: 'reference', off: 'clear' }[method]
+        : method
+      const hash = await shot(p, scene + '-' + suffix)
       const state = await p.evaluate(() => {
         const { scene, settings, view, utcMs } = window.cloudStudy
         return {
@@ -153,7 +169,10 @@ async function capture(p: Page) {
     }
     console.log(scene, hashes.size, 'distinct frames')
     const expected = scene === 'CL12' ? 2 : scene === 'CL05' ? 3 : 4
-    if (!airMode)
+    if (modern) {
+      if (scene === 'CL12') assert.equal(hashes.size, 2, 'Clear sky comparison')
+      else assert(hashes.size >= 3, scene + ' needs distinct Clear, Clouds and Transmission')
+    } else if (!airMode)
       assert.equal(hashes.size, expected, 'Unexpected independent techniques for ' + scene)
     else if (['CL01', 'CL02', 'CL03', 'CL04', 'CL05', 'CL12'].includes(scene))
       assert.equal(hashes.size, 3, scene + ' lost an atmosphere')
@@ -200,7 +219,7 @@ async function run(engine: Engine) {
         if (msg.type() === 'error') errors.push(msg.text())
         if (msg.type() === 'warning') warnings.add(msg.text())
       })
-      if (mode === 'timing') await p.addInitScript(installProbe)
+      if (mode === 'timing' || mode === 'stress') await p.addInitScript(installProbe)
       if (values.byte)
         await p.addInitScript(() => {
           const api = WebGL2RenderingContext.prototype
@@ -223,11 +242,15 @@ async function run(engine: Engine) {
         const results =
           mode === 'capture'
             ? await capture(p)
-            : mode === 'timing'
-              ? await timingRun(p)
-              : airMode
-                ? await checkAir(p, engine)
-                : await check(p, engine)
+            : mode === 'stress'
+              ? await stress(p)
+              : mode === 'timing'
+                ? await timingRun(p)
+                : modern
+                  ? await verifyClouds(p, engine, !!values.byte, shot, select, frame)
+                  : airMode
+                    ? await checkAir(p, engine)
+                    : await check(p, engine)
         await expect(p.locator('vite-error-overlay')).toHaveCount(0)
         assert.equal(await p.evaluate(() => window.cloudStudy.error), '')
         assert.deepEqual(errors, [])

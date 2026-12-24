@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import CloudControls from './CloudControls.vue'
+import type { Region } from '../../../src/simulation/clouds/weather'
 import AirControls from './AirControls.vue'
 import { Crosshair, RotateCcw, Trash2 } from '@lucide/vue'
 import { minFov, maxFov } from '../../../src/observer/view'
@@ -16,7 +18,7 @@ import {
 import type { useCloudStudy } from './study'
 import TimeControls from '../aurora/TimeControls.vue'
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
-const emit = defineEmits<{ aim: [deck: Deck, radius: number] }>()
+const emit = defineEmits<{ aim: [Deck, number]; place: [Deck, Region['kind'], number?] }>()
 const settings = study.settings
 const deck = ref<Deck>('low')
 const seed = ref('')
@@ -111,13 +113,20 @@ function sizeGap(e: Event) {
 </script>
 <template>
   <TimeControls
+    v-if="!settings.field"
     :rate="study.rate"
     :replaying="study.replaying"
     @rate="study.setRate"
     @start="study.seek(0)"
     @ahead="study.seek(study.elapsedMs + 600000)"
   />
-  <AirControls v-if="settings.airMode" :study="study" />
+  <CloudControls
+    v-if="settings.field"
+    :key="settings.sceneVisit"
+    :study="study"
+    @place="(d, k, i) => emit('place', d, k, i)"
+  />
+  <AirControls v-else-if="settings.airMode" :study="study" />
   <template v-else
     ><p>{{ study.scene.detail }}</p>
     <button
@@ -227,6 +236,15 @@ function sizeGap(e: Event) {
       />
     </label>
   </template>
+  <h3 v-if="settings.field">Scene and playback</h3>
+  <TimeControls
+    v-if="settings.field"
+    :rate="study.rate"
+    :replaying="study.replaying"
+    @rate="study.setRate"
+    @start="study.seek(0)"
+    @ahead="study.seek(study.elapsedMs + 600000)"
+  />
   <label
     >Landscape<select
       class="ui-field"
@@ -240,8 +258,8 @@ function sizeGap(e: Event) {
   <label v-if="!settings.airMode"
     >Resolution<select class="ui-field" v-model="settings.quality">
       <option value="light">Light · 420 px</option>
-      <option value="standard">Standard · 768 px</option>
-      <option value="fine">Fine · 1280 px</option>
+      <option value="standard">Standard · {{ settings.field ? 512 : 768 }} px</option>
+      <option value="fine">Fine · {{ settings.field ? 1152 : 1280 }} px</option>
     </select></label
   >
   <label class="study-range compact-lens"

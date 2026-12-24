@@ -2,6 +2,8 @@
 
 New astronomical observations and guided skies share the same clear atmosphere. The existing **Sky → Atmosphere → Sky conditions** controls still set clarity, light pollution, sunlight and moonlight. The appearance of daylight, dusk, moonlight and the illuminated ground changes with the air. The original shooting-star demo remains synthetic.
 
+The [Phase C cloud study](procedural-clouds.md) reuses this atmosphere. Its Clear comparison bypasses both cloud layers at the current instant.
+
 ## Compare the three skies
 
 Run `npm run study:clouds` in the project root and open `http://127.0.0.1:5196/?air`. Use `-- --port 0` for a free port and add `?air` to the printed URL. If the cloud viewer is already open, choose **Adjust → Clear sky**. Switch back to **Clouds** to see the [Phase A cloud comparison](cloud-study.md). These are two independent comparisons. **B** in the cloud comparison means the selected hybrid cloud technique. **B** in the clear-sky comparison means the new atmosphere.

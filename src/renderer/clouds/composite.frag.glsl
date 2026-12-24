@@ -1,0 +1,68 @@
+varying vec3 ray;
+uniform mat4 projectionMatrix;
+uniform sampler2D original;
+uniform sampler2D layerLeft;
+uniform sampler2D layerRight;
+uniform vec2 imageSize;
+uniform float divider;
+uniform ivec2 modes;
+uniform vec3 nearAir; // effective vertical depths of molecules and aerosols, scale height
+
+
+vec3 adjacent(ivec2 p){
+  return texelFetch(original,clamp(p,ivec2(0),ivec2(imageSize)-1),0).rgb;
+}
+vec4 reconstruct(sampler2D tex,vec2 uv){
+  vec2 r=vec2(.73)/vec2(textureSize(tex,0));
+  return .25*(textureLod(tex,uv+r,0.)+textureLod(tex,uv-r,0.)+
+    textureLod(tex,uv+vec2(-r.x,r.y),0.)+textureLod(tex,uv+vec2(r.x,-r.y),0.));
+}
+void main(){
+  vec3 d=normalize(ray);
+  ivec2 xy=ivec2(gl_FragCoord.xy);
+  vec4 inputColor=texelFetch(original,xy,0);
+  bool first=gl_FragCoord.x<divider*imageSize.x;
+  int mode=first?modes.x:modes.y;
+  if(mode==0||d.y<0.){ gl_FragColor=inputColor; return; }
+  vec2 uv=gl_FragCoord.xy/imageSize;
+  vec4 layer=first?reconstruct(layerLeft,uv):reconstruct(layerRight,uv);
+  if(mode==3){gl_FragColor=vec4(vec3(layer.a),1.);return;}
+  if(layer.a>=1. && dot(layer.rgb,layer.rgb)==0.){gl_FragColor=inputColor;return;}
+
+  // Preserve sharp source extinction separately from the cheaper, diffuse
+  // field. Sample a local diffuse floor away from isolated disk/star cores.
+  vec3 clear=sRGBTransferEOTF(inputColor).rgb;
+  bool disk=(moonRadius>0.&&distance(d,moon)<moonRadius*1.2)||
+            (sunRadius>0.&&distance(d,sun)<sunRadius*1.2);
+  vec3 floorLight=clear;
+  // A large gradient near the setting Sun is not a star. Resolve only
+  // the actual disk and narrow sources above the surrounding sky.
+  vec3 local=inputColor.rgb;
+  if(disk){
+    int stepPx=max(4,int(max(moonRadius,sunRadius)*imageSize.y*projectionMatrix[1][1]*.8));
+    local=min(min(adjacent(xy+ivec2(stepPx,0)),adjacent(xy-ivec2(stepPx,0))),
+              min(adjacent(xy+ivec2(0,stepPx)),adjacent(xy-ivec2(0,stepPx))));
+  }else if(sun.y<-.04){
+    local=.5*(adjacent(xy+ivec2(2,2))+adjacent(xy-ivec2(2,2)));
+  }
+  float direct=layer.a;
+  if(disk||dot(inputColor.rgb-local,vec3(.213,.715,.072))>.045){
+    floorLight=min(clear,sRGBTransferEOTF(vec4(local,1.)).rgb);
+    direct=beamAt(d,1e5,64);
+  }
+  vec3 foreground=floorLight;
+  if(sun.y<-.065){
+    vec3 night=nightAir(skyAt(d),altitudeFraction(d.y),1.-exp(-.45*lossAt(d.y)));
+    foreground=mix(min(floorLight,sRGBTransferEOTF(vec4(night,1.)).rgb),floorLight,smoothstep(-.19,-.065,sun.y));
+  }
+  vec3 point=clear-floorLight;
+  // An estimate of intervening diffuse air, with an effective chord for
+  // the curvature near the horizon. No extinction is applied to the
+  // already attenuated Phase B background a second time.
+  float h=decks[0].y>0.?decks[0].z:decks[1].z;
+  float chord=distanceToLayer(h,d.y);
+  float tau=nearAir.x*(1.-exp(-h/8.))+nearAir.y*(1.-exp(-h/nearAir.z));
+  float front=1.-exp(-tau*chord/h);
+  vec3 sky=floorLight*layer.a+foreground*front*(1.-layer.a)+point*direct+layer.rgb*layer.rgb*(1.-front);
+  gl_FragColor=sRGBTransferOETF(vec4(sky,1.));
+}

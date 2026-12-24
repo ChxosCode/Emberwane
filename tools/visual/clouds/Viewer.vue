@@ -19,6 +19,7 @@ import { skyGestures } from '../../../src/observer/gestures'
 import { stepZoom, turn } from '../../../src/observer/view'
 import StudyPlayback from '../StudyPlayback.vue'
 import { LunarStatus } from '../useSkyStudy'
+import { placeRegion, type Region } from '../../../src/simulation/clouds/weather'
 import WeatherControls from './WeatherControls.vue'
 import { useCloudStudy } from './study'
 import { scenes, site } from './scenes'
@@ -34,8 +35,14 @@ import {
 const canvas = useTemplateRef('canvas')
 const study = useCloudStudy(canvas)
 const settings = study.settings
+const modern = !!settings.field
+const names = { off: 'Clear', B: 'Clouds', C: 'Reference', A: 'Transmission' } as const
 const methods = computed<Partial<Record<Method, string>>>(() =>
-  settings.airMode ? { off: 'Original', A: 'Phase A', B: 'Phase B' } : cloudMethods,
+  modern
+    ? names
+    : settings.airMode
+      ? { off: 'Original', A: 'Phase A', B: 'Phase B' }
+      : cloudMethods,
 )
 function changeMode(clear: boolean) {
   if (settings.airMode === clear) return
@@ -46,7 +53,13 @@ function changeMode(clear: boolean) {
   }
 }
 const hidden = ref(false)
-const aiming = ref<{ deck: Deck; radius: number } | null>(null)
+const aiming = ref<{ deck: Deck; radius: number; kind?: Region['kind']; id?: number } | null>(null)
+const label = (m: Method) =>
+  modern || m === 'off' ? methods.value[m] : m + ' · ' + methods.value[m]
+function placeLocal(deck: Deck, kind: Region['kind'], id?: number) {
+  aim(deck, 1)
+  aiming.value = { deck, radius: 1, kind, ...(id !== undefined && { id }) }
+}
 const invalidAim = ref(false)
 const adjust = useTemplateRef('adjust')
 const help = useTemplateRef('help')
@@ -60,8 +73,12 @@ const screenError = ref(false)
 const coords = computed(() => site(study.scene))
 const utc = computed(() => new Date(study.utcMs).toISOString().slice(0, 19).replace('T', ' '))
 const shortcuts = computed(() => [
-  settings.airMode ? ['A / B', 'Phase A or Phase B'] : ['A / B / C', 'Layers, Hybrid or Volume'],
-  ['O', 'Original sky'],
+  modern
+    ? ['B / C / T', 'Clouds, Reference or Transmission']
+    : settings.airMode
+      ? ['A / B', 'Phase A or Phase B']
+      : ['A / B / C', 'Layers, Hybrid or Volume'],
+  ['O', modern ? 'Phase B clear sky' : 'Original sky'],
   ['S', 'Compare or return to one view'],
   ['Space', 'Play or pause'],
   ['M', 'Pause at the key moment'],
@@ -104,13 +121,24 @@ function place(x = 0, y = 0) {
   if (!aiming.value || !canvas.value) return
   const { deck, radius } = aiming.value
   const { clientWidth: w, clientHeight: h } = canvas.value
-  const spot = clearingAt(
-    settings[deck],
-    deck,
-    study.elapsedMs / 1000,
-    skyRay(study.view, x, y, w / h),
-    radius,
-  )
+  const ray = skyRay(study.view, x, y, w / h)
+  if (settings.field && aiming.value.kind) {
+    if (ray.y < 0) {
+      invalidAim.value = true
+      return
+    }
+    settings.field = placeRegion(
+      settings.field,
+      deck,
+      aiming.value.kind,
+      ray,
+      study.utcMs,
+      aiming.value.id,
+    )
+    finishAim()
+    return
+  }
+  const spot = clearingAt(settings[deck], deck, study.elapsedMs / 1000, ray, radius)
   if (!spot) {
     invalidAim.value = true
     return
@@ -179,7 +207,14 @@ function key(e: KeyboardEvent) {
     step = study.view.fov / 15
   if (e.repeat && !k.startsWith('arrow') && !'+-='.includes(k)) return
   switch (k) {
+    case 't':
+      if (!modern) return
+      selectMethod(settings, 'A')
+      break
     case 'a':
+      if (modern) return
+      selectMethod(settings, 'A')
+      break
     case 'b':
     case 'c':
     case 'o':
@@ -268,7 +303,10 @@ onBeforeUnmount(() => {
 <template>
   <main
     class="aurora wx carbon-surface"
-    :aria-label="settings.airMode ? 'Clear sky study' : 'Cloud study'"
+    :class="{ 'wx-phase': modern }"
+    :aria-label="
+      modern ? 'Phase C cloud study' : settings.airMode ? 'Clear sky study' : 'Cloud study'
+    "
   >
     <LunarStatus />
     <canvas
@@ -326,6 +364,18 @@ onBeforeUnmount(() => {
         <ChevronsLeftRight :size="20" />
       </div>
     </div>
+    <div
+      v-if="
+        modern &&
+        !hidden &&
+        !aiming &&
+        !panel &&
+        (settings.method === 'A' || (settings.split && settings.other === 'A'))
+      "
+      class="beam-key"
+    >
+      0% <i></i> 100% direct
+    </div>
     <div v-show="!hidden" class="study-controls" :inert="!study.ready">
       <template v-if="aiming">
         <div class="place carbon-box">
@@ -342,7 +392,10 @@ onBeforeUnmount(() => {
       <div v-else class="study-top">
         <div class="scene-nav carbon-box">
           <label class="scene-choice ui-focus">
-            <span>{{ settings.airMode ? 'Clear sky' : 'Cloud study' }} · {{ study.scene.id }}</span>
+            <span
+              >{{ modern ? 'Phase C' : settings.airMode ? 'Clear sky' : 'Cloud study' }} ·
+              {{ study.scene.id }}</span
+            >
             <strong>{{ study.scene.name }}</strong><ChevronDown />
             <select aria-label="Scene" :value="study.scene.id" @change="scene">
               <option v-for="s in scenes" :key="s.id" :value="s.id">
@@ -362,14 +415,10 @@ onBeforeUnmount(() => {
         <div class="techniques study-glass" role="group" aria-label="Rendering method">
           <template v-if="settings.split">
             <label class="side ui-focus">
-              {{
-                settings.method === 'off'
-                  ? 'Original'
-                  : settings.method + ' · ' + methods[settings.method]
-              }}<ChevronDown />
+              {{ label(settings.method) }}<ChevronDown />
               <select aria-label="Left method" :value="settings.method" @change="changeSide">
                 <option v-for="(name, id) in methods" :key="id" :value="id">
-                  {{ id === 'off' ? name : id + ' · ' + name }}
+                  {{ modern || id === 'off' ? name : id + ' · ' + name }}
                 </option>
               </select>
             </label>
@@ -382,18 +431,14 @@ onBeforeUnmount(() => {
               <ArrowLeftRight />
             </button>
             <label class="side ui-focus">
-              {{
-                settings.other === 'off'
-                  ? 'Original'
-                  : settings.other + ' · ' + methods[settings.other]
-              }}<ChevronDown />
+              {{ label(settings.other) }}<ChevronDown />
               <select
                 aria-label="Right method"
                 :value="settings.other"
                 @change="changeSide($event, true)"
               >
                 <option v-for="(name, id) in methods" :key="id" :value="id">
-                  {{ id === 'off' ? name : id + ' · ' + name }}
+                  {{ modern || id === 'off' ? name : id + ' · ' + name }}
                 </option>
               </select>
             </label>
@@ -402,14 +447,14 @@ onBeforeUnmount(() => {
             <button
               v-for="(name, id) in methods"
               :key="id"
-              :aria-label="id === 'off' ? 'Off · Original' : id + ' · ' + name"
-              :title="id === 'off' ? 'Original sky (O)' : id + ' · ' + name"
+              :aria-label="modern ? name : id === 'off' ? 'Off · Original' : id + ' · ' + name"
+              :title="modern ? name : id === 'off' ? 'Original sky (O)' : id + ' · ' + name"
               :aria-pressed="settings.method === id"
               @click="selectMethod(settings, id)"
             >
-              {{ id === 'off' ? 'Off' : id }}
+              {{ modern ? name : id === 'off' ? 'Off' : id }}
             </button>
-            <span>{{ methods[settings.method] }}</span>
+            <span v-if="!modern">{{ methods[settings.method] }}</span>
           </template>
           <button
             ref="splitButton"
@@ -481,7 +526,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <div v-show="panel === 'adjust'" class="panel-section">
-          <div role="group" class="deck-types" aria-label="Study">
+          <div v-if="!modern" role="group" class="deck-types" aria-label="Study">
             <button
               class="carbon-button"
               :aria-pressed="!settings.airMode"
@@ -497,14 +542,34 @@ onBeforeUnmount(() => {
               Clear sky
             </button>
           </div>
-          <WeatherControls :study="study" @aim="aim" />
+          <WeatherControls :study="study" @aim="aim" @place="placeLocal" />
         </div>
         <div v-show="panel === 'help'" class="panel-section">
           <p>
             Compare one sky at one instant. Switch methods during playback or drag the divider in
             Split view. Jump to a key moment with the icon beside Scene.
           </p>
-          <p v-if="settings.airMode">
+          <template v-if="modern">
+            <p>
+              Clear keeps the Phase B sky. Clouds uses the selected quality. Reference samples the
+              same formations more densely and may play slowly. Transmission shows direct light from
+              black (0%) to white (100%).
+            </p>
+            <p>
+              In Adjust, use Regions to place a cloud or clearing. Turn with the arrows and press
+              Enter to place it. Clearings win within their layer. Presets and seeds keep your
+              edits. A different scene resets them.
+            </p>
+            <p>
+              Choose Moonlit Geminids and open Readings to measure the crossing. Ground lighting and
+              clouds lit by aurora or flashes are visual estimates.
+            </p>
+            <p>
+              Earlier studies · <a href="/" target="_blank" rel="noopener">Prototype B</a> ·
+              <a href="/?air" target="_blank" rel="noopener">Clear sky</a>
+            </p>
+          </template>
+          <p v-else-if="settings.airMode">
             Off shows the original sky. A uses the Phase A atmosphere. B uses the new model with
             indirect light. Adjust affects Phase B only. Switch back to Clouds to compare cloud
             shapes.
@@ -519,11 +584,11 @@ onBeforeUnmount(() => {
             <dt>C · Volume</dt>
             <dd>Two volumes with deeper shadows</dd>
           </dl>
-          <p v-if="!settings.airMode">
+          <p v-if="!modern && !settings.airMode">
             All three share experimental sky scattering. Select Clear air to isolate it. These are
             visual approximations. The scientific readings in the app stay unchanged.
           </p>
-          <p v-if="!settings.airMode">
+          <p v-if="!modern && !settings.airMode">
             Coverage targets the layer area. Optical depth controls direct loss. Drift and evolution
             move each layer independently. A clearing follows the selected layer’s wind. Place it
             again to move it.

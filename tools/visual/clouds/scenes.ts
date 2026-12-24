@@ -1,10 +1,11 @@
-import { normalAir } from '../../../src/simulation/optics/profile'
+import { weather, type Pattern } from '../../../src/simulation/clouds/weather'
+import { airProfile, normalAir } from '../../../src/simulation/optics/profile'
 import { guideScenario } from '../../../e2e/fixtures/guideScenario'
 import type { LandscapeId } from '../../../src/landscapes/registry'
 import { exampleObservation } from '../../../src/observer/examples'
 import { createScenario, openingAt } from '../../../src/scenarios'
 import { scenes as auroras, siteOf, studyScenario } from '../aurora/scenes'
-import { decks, type Preset, type Settings } from './weather'
+import { decks, phaseC, type Preset, type Settings } from './weather'
 
 const reference = (id: 'AU08' | 'AU09' | 'AF02') => auroras.find((s) => s.id === id)!
 const shot = (hour: number, minute: number, azimuth: number, altitude: number, fov = 70) => ({
@@ -167,14 +168,36 @@ export function scenario(s: CloudScene) {
   if (!result.ok) throw Error(result.issues.map((i) => i.message).join(' '))
   return result.scenario
 }
+const defaults: Record<Preset, Pattern> = {
+  clear: 'clear',
+  veil: 'wisps',
+  cells: 'fair',
+  broken: 'broken',
+  layered: 'layered',
+  grey: 'overcast',
+  storm: 'storm',
+}
+export const scenePattern = (s: CloudScene) => defaults[s.preset]
 export function initialSettings(s: CloudScene, previous?: Settings): Settings {
   return {
+    sceneVisit: (previous?.sceneVisit ?? 0) + 1,
+    // Frame the sunset between banks. Use an edge across the Moonlit
+    // meteor. The archive keeps its own seeds and original distribution.
+    field: phaseC
+      ? weather(
+          scenePattern(s),
+          s.id === 'CL06' ? 126 : s.id === 'CL01' || s.id === 'CL12' ? 25 : s.seed,
+          s.startUtcMs,
+          airProfile(0.2, site(s).elevationM),
+        )
+      : null,
     airMode:
-      previous?.airMode ??
-      (typeof location !== 'undefined' && new URLSearchParams(location.search).has('air')),
+      !phaseC &&
+      (previous?.airMode ??
+        (typeof location !== 'undefined' && new URLSearchParams(location.search).has('air'))),
     air: { ...normalAir },
     method: previous?.method ?? 'B',
-    other: previous?.other ?? 'A',
+    other: previous?.other ?? (phaseC ? 'off' : 'A'),
     split: previous?.split ?? false,
     divide: previous?.divide ?? 50,
     quality: previous?.quality ?? 'standard',

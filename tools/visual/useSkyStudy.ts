@@ -246,6 +246,12 @@ export function useSkyStudy<S extends Shot, T extends object>(
     setRate,
     playing: sky.playing,
     view: sky.view,
+    terrain: sky.terrain,
+    sunlight: computed(() => sky.conditions.value.sunlight),
+    moonlight: computed(() => sky.conditions.value.moonlight),
+    setSource(key: 'sunlight' | 'moonlight', on: boolean) {
+      sky.conditions.value = { ...sky.conditions.value, [key]: on }
+    },
     landscape: computed(() => sky.scenery.id),
     canvasKey: sky.canvasKey,
     ready,

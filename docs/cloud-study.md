@@ -1,6 +1,6 @@
 # Atmosphere and clouds · Phase A
 
-**Prototype B selected for cloud development.** [Phase B](clear-sky.md) adds a separate clear-sky comparison. The instructions here describe the cloud methods. The aim is to choose how the moving atmosphere should look from the ground. All three prototypes share the current app's real sky, meteor trajectories, landscapes and camera. Their weather is temporary. This phase leaves the production renderer, sighting reports, saved scenarios and tester site unchanged.
+**Prototype B selected for cloud development.** [Phase C](procedural-clouds.md) builds the new cloud simulation on this hybrid design and the Phase B atmosphere. [Phase B](clear-sky.md) adds a separate clear-sky comparison. The instructions here describe the cloud methods. The aim is to choose how the moving atmosphere should look from the ground. All three prototypes share the current app's real sky, meteor trajectories, landscapes and camera. Their weather is temporary. This phase leaves the production renderer, sighting reports, saved scenarios and tester site unchanged.
 
 ## First comparison
 
