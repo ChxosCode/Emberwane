@@ -1,5 +1,7 @@
 varying vec3 ray;
 uniform bool mapMode;
+uniform vec2 airRange;
+uniform vec3 groundLight;
 uniform vec2 bandBounds;
 uniform vec4 prairieWind;
 uniform vec3 sun;
@@ -85,6 +87,7 @@ void main() {
     vec3 daylight = mix(peaks * 1.58 + haze, forest, canopy);
     base = mix(peaks * (1.0 + ambient + twilight), daylight, day);
   }
+  if(gl_FragCoord.x>=airRange.x && gl_FragCoord.x<airRange.y)base*=groundLight;
   if (terrain.a > 0.0 && (landscapeScale > 0.0 || auroraIncident.z > 0.0))
     base = landscapeResponse(base, d, coord, terrain);
   gl_FragColor = vec4(perceivedDiffuse(base), terrain.a);

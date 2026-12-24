@@ -34,13 +34,7 @@ import type { FlightInspection } from '../observer/useFlightInspection'
 import { fireballCommand } from '../observer/flightTools'
 import { wrap, type View } from '../observer/view'
 import type { FlightObserver } from '../simulation/flights/observer'
-import {
-  defaultFlash,
-  fastScatter,
-  fieldAt,
-  sampleFlash,
-  type FlashSettings,
-} from '../simulation/illumination'
+import { fastScatter, fieldAt, sampleFlash, type FlashSettings } from '../simulation/illumination'
 import { ZERO_LUX, type Environment } from '../simulation/visibility/environment'
 
 const shortcut = useShortcutTitle()
@@ -418,6 +412,12 @@ const tryFireball = inject(fireballCommand)!
       </dl>
       <details>
         <summary>Atmospheric assumptions</summary>
+        <p v-if="optics.air" role="status">
+          Slot {{ ui.appearanceSlot }} ·
+          {{
+            settings.localAir ? 'Private atmosphere override' : 'Following observing conditions'
+          }}. Aerosol edits affect this experiment only.
+        </p>
         <p>
           Extinction is {{ k.toFixed(2) }} mag per air mass. Aerosols account for
           {{ Number((100 * settings.aerosolShare).toFixed(1)) }}% of it. Molecules account for the
@@ -444,10 +444,7 @@ const tryFireball = inject(fireballCommand)!
           />
           <strong>{{ decimal(scale * settings[key], 3) }}{{ unit }}</strong>
         </label>
-        <button
-          aria-label="Reset atmosphere"
-          @click="ui.editFlash({ ...defaultFlash, mode: settings.mode, gain: settings.gain })"
-        >
+        <button aria-label="Reset atmosphere" @click="ui.resetAtmosphere">
           <RotateCcw />Reset atmosphere
         </button>
         <p>

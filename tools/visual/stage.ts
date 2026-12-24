@@ -105,8 +105,11 @@ function stage(sky: ReturnType<typeof useObserver>, canvas: Ref<HTMLCanvasElemen
     } else {
       // Begin on a whole second as in the app, leaving room for the clip lead-in.
       const first = scene.id === 'V13' ? Date.parse(nightUtc) : epoch
+      // Gold compares this archived set of shots against the original optics.
+      // A Phase B comparison uses review:clouds --air and the same live renderer.
+      const { atmosphere: _revision, ...legacy } = sky.observationSetup()
       sky.openMap({
-        ...sky.observationSetup(),
+        ...legacy,
         observation: { site, epochUtcMs: Math.floor(first / 1000) * 1000 - 5000 },
         model: 'empirical',
         entries: false,

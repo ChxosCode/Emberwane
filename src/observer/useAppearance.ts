@@ -1,3 +1,4 @@
+import { flashForAir, type AirProfile } from '../simulation/optics/profile'
 import { sameSettings } from './workProtection'
 import { computed, ref, shallowRef } from 'vue'
 import {
@@ -23,7 +24,7 @@ export interface ComponentPoint extends SkyPoint {
 
 /** The two looks share one camera, clock, color model and meteor gain. All edits
  * replace immutable values so copying an exposure never links two sliders. */
-export function useAppearance() {
+export function useAppearance(air?: Readonly<{ value: AirProfile | null }>) {
   const skyOptics = ref<AppearanceSettings['optics']>('refined')
   const skyAppearance = computed<AppearanceSettings>(() => ({
     ...defaultAppearance,
@@ -36,7 +37,14 @@ export function useAppearance() {
     ...defaultAppearance,
     exposure: exposurePresets.instant,
   })
-  const appearance = computed(() => (slot.value === 'A' ? a.value : b.value))
+  // Store intent in the slots. Never snapshot the resolved observation
+  // values during a shutter, gain or tab edit, or while copying a slot.
+  const raw = computed(() => (slot.value === 'A' ? a.value : b.value))
+  const appearance = computed(() => {
+    const lens = raw.value
+    const illumination = flashForAir(lens.illumination, air?.value ?? null)
+    return illumination === lens.illumination ? lens : { ...lens, illumination }
+  })
   const componentPoints = shallowRef<ComponentPoint[]>([])
   const showComponents = ref(false)
   const viewportHeight = ref(0)
@@ -57,7 +65,20 @@ export function useAppearance() {
     editAppearance({ surface: { ...appearance.value.surface, ...change } })
   }
   function editFlash(change: Partial<FlashSettings>) {
-    editAppearance({ illumination: { ...appearance.value.illumination, ...change } })
+    const local =
+      air?.value &&
+      (change.aerosolShare !== undefined ||
+        change.directionality !== undefined ||
+        change.scaleHeightKm !== undefined)
+    editAppearance({
+      illumination: local
+        ? { ...appearance.value.illumination, ...change, localAir: true }
+        : { ...raw.value.illumination, ...change },
+    })
+  }
+  function resetAtmosphere() {
+    const { mode, gain } = raw.value.illumination
+    editAppearance({ illumination: { ...defaultFlash, mode, gain } })
   }
   // The optical recipes can follow the visit, but illuminating the
   // environment is an opt-in experiment for one arriving particle.
@@ -84,7 +105,7 @@ export function useAppearance() {
     // A manual glare change applies to both layers, even when the user
     // returns to the head's original numeric value. Copy the override with
     // the slot. Exposure, width and lighting edits leave inheritance alone.
-    const next = { ...appearance.value, ...edit }
+    const next = { ...raw.value, ...edit }
     if (edit.glare !== undefined && edit.trainGlare === undefined) next.trainGlare = edit.glare
     setSlot(slot.value, next)
   }
@@ -99,10 +120,10 @@ export function useAppearance() {
   const overwritesAppearance = computed(() => {
     const to = slot.value === 'A' ? 'B' : 'A'
     const target = to === 'A' ? a.value : b.value
-    return !sameSettings(target, original(to)) && !sameSettings(target, appearance.value)
+    return !sameSettings(target, original(to)) && !sameSettings(target, raw.value)
   })
   function copyAppearance() {
-    setSlot(slot.value === 'A' ? 'B' : 'A', appearance.value)
+    setSlot(slot.value === 'A' ? 'B' : 'A', raw.value)
   }
   function resetAppearance() {
     setSlot(slot.value, original(slot.value))
@@ -146,5 +167,6 @@ export function useAppearance() {
     editSurface,
     clearFlash,
     editFlash,
+    resetAtmosphere,
   }
 }

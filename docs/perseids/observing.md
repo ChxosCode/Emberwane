@@ -28,6 +28,8 @@ The [example definition](../../src/observer/examples.ts) selects an existing cro
 
 Try **Classical → Emission peak**. The clock reads 08:18:22.357 UTC. In **Overview → Observation**, **Received peak** goes to 08:18:22.364 and **Best contrast** goes to 08:18:22.363. The brightest emission, maximum light reaching the site and best chance of detection can occur at different instants.
 
+The [clear-sky update](../clear-sky.md) retains the guide’s three peak times, the reference observer’s gaze and the same seed. In particular, the Thermal crossing is still missed in that field despite being bright along its own path.
+
 At the Empirical peak the received magnitude is about −1.24. The pulse lasts 452 ms and covers about 10.68° of sky. The position of maximum light is about 48° from the mean radiant. This separation lets the observer see a long moving streak. Centering the radiant instead is useful for studying convergence.
 
 The familiar **Watch Geminids** particle weighs 110.734 mg. At its own Empirical peak it moves across the sky at 13.42°/s, compared with this Perseid's 25.74°/s. Their similar masses make a useful starting point for exploration. Geometry, range and individual light curves also differ. The **Inspect a Geminid** guide opens on Thermal, so choose the Empirical peak to compare the same model.

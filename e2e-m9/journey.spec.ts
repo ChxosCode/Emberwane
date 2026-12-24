@@ -72,7 +72,7 @@ async function compose(p: Page) {
   await nameSky(p, title)
   const saved = (await rows(p)).skies[0]!
   expect(saved.scenario).toMatchObject({
-    formatVersion: 3,
+    formatVersion: 4,
     sky: { shower: { id: 'GEM' }, seed: 837294 },
     opening: { time: opening, rate: 1, autoplay: false },
     aurora: { preset: 'creative', seed: 150, enabled: true, placement: { kind: 'creative' } },
@@ -110,7 +110,7 @@ test('Compose and share twin Geminids while preserving a private study', async (
   await expect
     .poll(async () => (await rows(p)).named[0])
     .toMatchObject({
-      version: 4,
+      version: 5,
       snapshot: {
         kind: 'flight',
         investigation: { flight: { entry: { id: separate }, trial: { massMg: 741 } } },
@@ -128,7 +128,7 @@ test('Compose and share twin Geminids while preserving a private study', async (
   const file = await pending
   expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toEqual({
     type: 'emberwane-scenario',
-    fileVersion: 3,
+    fileVersion: 4,
     title: 'A public night',
     scenario: saved.scenario,
   })

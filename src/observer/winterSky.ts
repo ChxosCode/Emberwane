@@ -56,6 +56,7 @@ export function winterSky() {
   const result = createScenario({
     sky: {
       ...observation,
+      atmosphere: 2,
       landscapeId,
       shower: { id: shower.id, version: shower.version },
       seed,

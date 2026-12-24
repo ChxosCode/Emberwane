@@ -279,6 +279,8 @@ function assemble(
     new ShaderMaterial({
       uniforms: {
         ...landscape.uniforms,
+        airRange: sky.air.uniforms.airRange,
+        groundLight: sky.air.uniforms.groundLight,
         ridgeline,
         centerBearing,
         bandBounds,
@@ -354,6 +356,19 @@ function assemble(
     // A paused camera turn must update its inverse on this very frame.
     camera.updateMatrixWorld()
     illumination.setEnvironment(environment)
+    // Use the immutable whole-second sky. The disk uniforms are normalized
+    // and interpolated for zoom between draws, including on camera turns.
+    sky.air.prepare(
+      renderer,
+      camera,
+      environment?.air ?? null,
+      environment?.conditions.sunlight
+        ? Math.sin(MathUtils.degToRad(environment.sky.sun.altitudeDeg))
+        : -1,
+      environment?.conditions.moonlight
+        ? Math.sin(MathUtils.degToRad(environment.moon.altitudeDeg))
+        : -1,
+    )
     artificialLight.value = environment
       ? MathUtils.clamp((21.7 - environment.conditions.skyMag) / 5, 0, 1)
       : 0

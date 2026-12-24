@@ -8,6 +8,8 @@ import { showerRegistry } from '../simulation/showers'
 import type { FlightSolution } from '../simulation/solutions'
 import { compileTrain, type TrainRecord } from '../simulation/trains'
 import { auroraScience } from '../simulation/aurora/config'
+import { flashForAir } from '../simulation/optics/profile'
+import { observingConditions } from '../simulation/visibility/environment'
 import { environmentAtPeak } from '../simulation/visibility/sightings'
 import { recoveryChartSteps } from './recoveryPlot'
 import { obstructionFor, type Terrain } from './terrain'
@@ -89,9 +91,15 @@ export async function prepareStudy(
   const shower = showerRegistry.get(flight.entry.showerId, flight.entry.showerVersion)
   const observer = flightObserver(site)
   const emission = snapshot.scenario.aurora && auroraScience(snapshot.scenario.aurora)
-  const observing = emission ? { ...flight.conditions, aurora: emission } : flight.conditions
+  const observing = observingConditions(
+    { ...snapshot.scenario.sky, conditions: flight.conditions },
+    emission,
+  )
   const environment = environmentAtPeak(thermal, site, observing, shower)
-  const { illumination } = flight.appearanceSlot === 'A' ? flight.appearanceA : flight.appearanceB
+  const illumination = flashForAir(
+    (flight.appearanceSlot === 'A' ? flight.appearanceA : flight.appearanceB).illumination,
+    environment.air,
+  )
   const blocked = obstructionFor(terrain)
   const start = entry - preparationMs,
     stop = end + state.windowS * 1000

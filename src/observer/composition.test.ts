@@ -155,11 +155,12 @@ it('shares only the requested site and camera, keeping even an inactive anchor u
   expect(sharedScenario(source, { ...proposal, latitudeDeg: '91' }).scenario).toBeNull()
   expect(sharedScenario(source, { ...proposal, elevationM: '' }).scenario).toBeNull()
   const stripped = sharedScenario(source, { ...proposal, omit: true }).scenario!
-  expect(stripped.formatVersion).toBe(2)
+  expect(stripped.formatVersion).toBe(4)
+  expect(stripped.sky.atmosphere).toBe(2)
   expect(stripped).not.toHaveProperty('aurora')
   expect(resolveScenario(stripped).ok).toBe(true)
   const { meteors: _drop, ...plain } = source
-  expect(sharedScenario(plain, { ...proposal, omit: true }).scenario?.formatVersion).toBe(1)
+  expect(sharedScenario(plain, { ...proposal, omit: true }).scenario?.formatVersion).toBe(4)
   expect(sharedScenario(sky, { ...proposal, omit: true }).scenario?.aurora).toEqual(sky.aurora)
   expect(
     sharedScenario(

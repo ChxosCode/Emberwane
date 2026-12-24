@@ -1,5 +1,5 @@
 import { token } from './identity'
-import { resolveTime, type Scenario } from '../scenarios'
+import { atmosphereScenarioVersion, resolveTime, type Scenario } from '../scenarios'
 import {
   checkRevision,
   failure,
@@ -170,13 +170,24 @@ function library(db: IDBDatabase) {
       return change(id, expected, { name })
     },
 
-    duplicate(id: string, expected: string, name: string) {
+    duplicate(id: string, expected: string, name: string, upgrade = false) {
       return transaction<LocalScenario>(db, ['scenarios'], 'readwrite', async (tx) => {
         const title = scenarioName(name)
         if (!title.ok) return title
         const current = atRevision(await saved(tx, id), expected)
         if (!current.ok) return current
-        return success(insert(tx, title.value, current.value.scenario))
+        const original = current.value.scenario
+        if (!upgrade) return success(insert(tx, title.value, original))
+        if (original.sky.atmosphere)
+          return failure('invalid', 'This sky already uses the new atmosphere.')
+        // Keep the reviewed opening and all other revision stamps. Only the
+        // saved record participates in this transaction, never a private draft.
+        const copy = validateSky({
+          ...original,
+          formatVersion: atmosphereScenarioVersion,
+          sky: { ...original.sky, atmosphere: 2 },
+        })
+        return copy.ok ? success(insert(tx, title.value, copy.value)) : copy
       })
     },
 

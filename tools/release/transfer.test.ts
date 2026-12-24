@@ -51,9 +51,11 @@ function setup() {
             })
           : c.authored
             ? JSON.stringify({
-                fileVersion: 2,
+                fileVersion: 4,
                 title: c.title,
                 scenario: {
+                  formatVersion: 4,
+                  sky: { atmosphere: 2 },
                   meteors: [
                     { id: 'authored:a', source: { id: c.entry }, experiment: { massMg: 316 } },
                     { id: 'authored:b' },

@@ -24,7 +24,7 @@ export function useCloudStudy(canvas: Ref<HTMLCanvasElement | null>) {
     scenario,
     settings: initialSettings,
     configure(s, values) {
-      configure(s.startUtcMs, values)
+      configure(s.startUtcMs, values, site(s).elevationM)
       return s.source === 'AF02' ? curtain : null
     },
   })

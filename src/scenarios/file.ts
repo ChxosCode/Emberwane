@@ -3,6 +3,7 @@ import {
   scenarioFormatVersion,
   authoredScenarioVersion,
   auroraScenarioVersion,
+  atmosphereScenarioVersion,
   type Scenario,
   type ScenarioIssue,
 } from './index'
@@ -14,7 +15,7 @@ export const maxTitleLength = 120
 
 export interface ScenarioFile {
   readonly type: typeof fileType
-  readonly fileVersion: 1 | 2 | 3
+  readonly fileVersion: Scenario['formatVersion']
   readonly title: string
   readonly scenario: Scenario
 }
@@ -57,7 +58,7 @@ function filename(title: string): string {
 export function reviewSavedSky(name: string, scenario: Scenario): ScenarioFile {
   return Object.freeze({
     type: fileType,
-    fileVersion: scenario.aurora ? 3 : scenario.meteors ? 2 : 1,
+    fileVersion: scenario.formatVersion,
     title: suggestedFileTitle(name),
     scenario,
   })
@@ -66,6 +67,8 @@ export function reviewSavedSky(name: string, scenario: Scenario): ScenarioFile {
 // Neither raw field paths (which can include private keys) nor revision strings
 // supplied by a file should reach the dialog.
 function explain(issue: ScenarioIssue): string {
+  if (issue.path === 'sky.atmosphere' && issue.code === 'incompatible-revision')
+    return 'This scenario requires a different atmosphere model revision.'
   if (issue.path === 'aurora.revision' && issue.code === 'incompatible-revision')
     return 'This scenario requires a different aurora model revision.'
   if (issue.path === 'aurora' && issue.code !== 'unexpected')
@@ -181,7 +184,10 @@ export async function readScenarioFile(file: Blob): Promise<Review> {
     return failure('Choose an Emberwane scenario file.')
   if (
     !('fileVersion' in input) ||
-    (input.fileVersion !== 1 && input.fileVersion !== 2 && input.fileVersion !== 3)
+    (input.fileVersion !== 1 &&
+      input.fileVersion !== 2 &&
+      input.fileVersion !== 3 &&
+      input.fileVersion !== 4)
   )
     return failure('Unsupported file version. Try a compatible version of Emberwane.')
   const plain = input.fileVersion === 1
@@ -199,11 +205,13 @@ export async function readScenarioFile(file: Blob): Promise<Review> {
   // incompatibility before applying the structural limits for this format.
   const scenario = input.scenario
   const expected =
-    input.fileVersion === 3
-      ? auroraScenarioVersion
-      : plain
-        ? scenarioFormatVersion
-        : authoredScenarioVersion
+    input.fileVersion === 4
+      ? atmosphereScenarioVersion
+      : input.fileVersion === 3
+        ? auroraScenarioVersion
+        : plain
+          ? scenarioFormatVersion
+          : authoredScenarioVersion
   if (
     scenario &&
     typeof scenario === 'object' &&

@@ -23,6 +23,8 @@ For a comparison with a naturally generated fireball in the same simulated sky, 
 
 Select **After flight → Study recovery** or press **O** for the [fixed-gaze observer](recovery.md). It uses the physical atmosphere at natural gain, including when the preceding display was Off or amplified. Its instantaneous incident light is independent of the virtual shutter. **Flight** returns to your previous appearance settings.
 
+In [Phase B skies](clear-sky.md), A and B follow the local atmosphere independently. Changing aerosol fraction, height or directionality creates a private override for the selected slot. **Reset atmosphere** restores the current profile. Editing the shutter, V offset or gain alone preserves inheritance. The original model retains the fixed mixture.
+
 ## What the controls change
 
 | Control                 | Effect                                                                                                                                                                                                                                                       |

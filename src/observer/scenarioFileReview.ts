@@ -1,3 +1,4 @@
+import { observingConditions } from '../simulation/visibility/environment'
 import type { ObserverSite } from '../astronomy/earth'
 import { observeAt } from '../astronomy/observation'
 import { landscapes } from '../landscapes/registry'
@@ -31,7 +32,7 @@ function conditionsAtOpening({ sky, presentation, aurora }: ScenarioValues, utc:
     const frame = presentation.flights || presentation.entries ? streamSky(calendar) : calendar
     const { activity } = streamMetrics(shower, frame.solarLongitudeJ2000Deg, sky.minimumMg)
     const light = aurora && auroraScience(aurora)
-    const conditions = light ? { ...sky.conditions, aurora: light } : sky.conditions
+    const conditions = observingConditions(sky, light)
     return assess(environment(frame, conditions), activity, presentation).warnings
   } catch {
     // The advisory estimate is independent of the activation checks.

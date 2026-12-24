@@ -51,7 +51,8 @@ const appearance = record<AppearanceSettings>({
     decayMs: range(5, 100),
     tracking: flag,
   }),
-  illumination: record({
+  illumination: record<AppearanceSettings['illumination']>({
+    localAir: optional(flag),
     mode: oneOf('off', 'physical', 'inspect'),
     aerosolShare: unit,
     directionality: range(0, 0.85),

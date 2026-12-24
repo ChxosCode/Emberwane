@@ -24,7 +24,7 @@ In an unusually low experiment the meteor can enter the scattering layer itself.
 
 ## Atmospheric assumptions
 
-The [site conditions](optics.md) specify extinction k in V magnitudes per air mass. The total zenith optical depth above the site is 0.4 ln(10) k. At the default k = 0.20, 45.7% of that depth goes to aerosols and the rest to molecules. Changing the share redistributes a fixed total. Changing site height adjusts geometry without applying another density correction to this local k.
+The [site conditions](optics.md) specify extinction k in V magnitudes per air mass. The total zenith optical depth above the site is 0.4 ln(10) k. At the default k = 0.20, 45.7% of that depth goes to aerosols and the rest to the effective molecular component. [New observations](clear-sky.md) derive the starting split from local clarity. Original skies keep 45.7% across clarity changes. Changing the share redistributes a fixed total. Changing site height adjusts geometry without applying another density correction to this local k.
 
 For a constituent with optical depth τ and scale height H, its extinction coefficient at height h relative to the observer is (τ/H) exp(−h/H). Molecules have an 8 km scale height and scatter all extinguished light. Aerosols default to 1.2 km and scatter 90% of extinguished light. The remaining 10% represents absorption. These profiles and fractions are illustrative clear-air settings.
 

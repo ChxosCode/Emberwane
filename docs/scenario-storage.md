@@ -6,13 +6,19 @@
 
 **Authored compatibility.** Use [`npm run check:authored`](authored-meteors.md#determinism-and-verification-in-9c6) to exercise the 9C.4 writer, a version 3 private checkpoint and the upgrade to named meteors. A saved Perseid, an updated working version and a later private trial survive independently. The [9B.4 upgrade](#persistence-qualification-in-9b6) remains part of `npm run check:persistence`.
 
+## Clear-sky compatibility
+
+[Phase B](clear-sky.md#compatibility-and-recovery) introduces scenario and file version 4 with an explicit atmosphere revision. New private checkpoints for these skies use version 5. Version 4 applies with or without an aurora and authored events. Older scenarios continue to use the preceding format rules below, including when exporting a copy with an inactive aurora omitted.
+
+To upgrade a saved sky, choose **Save a copy → Use new atmosphere**. This copies only its stored definition into a separate record. Ordinary Save a copy continues to use the working sky. The database layout and prior version readers are unchanged.
+
 ## Composing a sky in 9H
 
 [Edit the opening and preview the shared copy](scenario-composition.md). The applied opening lives alongside the working sky. Preview, framing checks and unsent export proposals stay temporary. Every download starts with a reviewed saved revision.
 
 ## Aurora in 9G
 
-A configured [aurora](aurora-controls.md) uses scenario format 3 and file version 3, with or without authored meteors. Off retains the configuration and its creative anchor. An unconfigured sky still uses the original version 1 or 2. Both versions remain readable. The private checkpoint version for an aurora sky is 4. The existing database and storage ownership policy are unchanged.
+For the original atmosphere, a configured [aurora](aurora-controls.md) uses scenario format 3 and file version 3, with or without authored meteors. Off retains the configuration and its creative anchor. An unconfigured sky still uses the original version 1 or 2. Both versions remain readable. The private checkpoint version for an aurora sky is 4. The existing database and storage ownership policy are unchanged.
 
 The file and library review show whether the aurora is enabled. Review includes exact creative anchor coordinates even when disabled. This position can reveal an earlier site. The recipient's quality setting remains local. A private seed draft, the worker, textures, illumination grids and derived histories stay outside the file. Restoring a scenario validates the whole definition before the first staged draw. Resuming a checkpoint uses its own working sky and cursor.
 
@@ -33,7 +39,7 @@ Choose **Explore → Save current sky**. The clock and any automatic turn hold a
 | Action         | Effect                                                                                                                                                                      |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Save changes   | Update the linked definition, keeping the original opening rule unless you applied a new one. Ordinary panning, zoom, speed and time changes leave the saved version clean. |
-| Save a copy    | Work on a new local record using the live settings. Keep the saved opening or choose the current instant and view as a new paused opening.                                  |
+| Save a copy    | Use live settings with the saved opening or the current paused view. **Use new atmosphere** instead copies the last saved definition.                                       |
 | Duplicate      | Make a separate copy of the stored version from its row menu. Leave the current sky and private work in place.                                                              |
 | Rename         | Update the title and revision while retaining any changes to the live sky.                                                                                                  |
 | Delete         | Confirm removal of the named record and its checkpoint. An active sky becomes unnamed and stays visible.                                                                    |

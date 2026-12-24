@@ -15,6 +15,8 @@ This is a seeded Empirical flight over the Chicago observation, using simulation
 
 The example opens at the best unobstructed contrast, about five milliseconds before peak emission. The meteor is then at azimuth 180.28°, altitude 12.44° and range 356.62 km. The observer's field is independent of the camera. Turning the camera does not reroll the detection.
 
+[Phase B](clear-sky.md) retains this contrast and obstruction comparison. A change in sky color does not move the horizon mask.
+
 ## Choose or change a landscape
 
 1. In **Observation settings**, review the thumbnail, the fraction of sky visible above the terrain and the highest obstruction. Changing **Landscape** keeps your coordinates and UTC. Starting or restarting loads the selected panorama before replacing the current observation. If loading fails, retry or return to your draft. Closing settings keeps your original sky.

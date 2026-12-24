@@ -1,3 +1,5 @@
+import { clearLight } from './clearSky'
+import clearShader from './shaders/clearSky.glsl?raw'
 import { bindTarget } from './graphics'
 import {
   AdditiveBlending,
@@ -94,11 +96,13 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
   const galaxy = createGalaxy()
   const milkyWay = { value: true }
   const detailed = { value: false }
+  const air = clearLight()
   const sky = new Mesh(
     new PlaneGeometry(2, 2),
     new ShaderMaterial({
       uniforms: {
         ...illumination,
+        ...air.uniforms,
         noiseMap: { value: noiseMap },
         worldToGalactic: { value: motion.galaxy },
         mapMode,
@@ -107,7 +111,8 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
         detailed,
       },
       vertexShader: panoramaVertex,
-      fragmentShader: [illuminationShader, atmosphere, lunar, skyFragment].join('\n'),
+      defines: { CLEAR_SKY: 1 },
+      fragmentShader: [illuminationShader, atmosphere, clearShader, lunar, skyFragment].join('\n'),
       depthTest: false,
       depthWrite: false,
     }),
@@ -227,6 +232,7 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
   }
 
   return {
+    air,
     render,
     points,
     planets,
@@ -275,6 +281,7 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
       if (motion.sample(utcMs, focalLengthPx)) dirty = true
     },
     dispose() {
+      air.dispose()
       sky.geometry.dispose()
       sky.material.dispose()
       noiseMap.dispose()

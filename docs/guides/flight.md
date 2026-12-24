@@ -95,3 +95,7 @@ When you leave an edited meteor, choose **Restore last experiment** from **Sky �
 - **Last Thermal result?** Readings belong to the previous calculation. Try **Retry Thermal** after an interruption or choose **Revert settings**.
 - **Trial failed?** Retry an interrupted calculation. If it reached a limit, simplify breakup or choose **Restore previous settings**.
 - **Nothing visible?** Check the flight time. A model may have ended, the terrain may block it or the particle may emit no light. A dash indicates an unavailable reading.
+
+## Atmospheric experiments
+
+In new skies, the A and B slots under **Illumination → Sky → Atmospheric assumptions** start with the observation’s aerosol settings. An aerosol edit affects that slot’s scattered light. Compare with the other slot or use **Reset atmosphere** to follow the observation again. Exposure and display gain leave inheritance unchanged. Resume work keeps the overrides private. Applying a meteor to the sky leaves the shared atmosphere unchanged.

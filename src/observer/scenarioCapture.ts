@@ -28,7 +28,15 @@ export type ObservationCapture =
 type Source = Pick<SkyPosition, 'observation' | 'utcMs'> &
   Pick<
     ObservationControls,
-    'landscapeId' | 'conditions' | 'entries' | 'flights' | 'paths' | 'enhanced' | 'rate' | 'view'
+    | 'atmosphere'
+    | 'landscapeId'
+    | 'conditions'
+    | 'entries'
+    | 'flights'
+    | 'paths'
+    | 'enhanced'
+    | 'rate'
+    | 'view'
   >
 type SharedDisplay = Pick<
   ScenarioPresentation,
@@ -75,6 +83,7 @@ export function captureObservation(
     ...(meteors?.length && { meteors }),
     ...(aurora && { aurora }),
     sky: {
+      ...(source.atmosphere && { atmosphere: source.atmosphere }),
       epochUtcMs: observation.epochUtcMs,
       site: observation.site,
       landscapeId,

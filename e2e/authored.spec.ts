@@ -40,7 +40,7 @@ test('a trial changes only the working sky until saved, with reversible updates 
   await expect(button(p, 'Watch in sky')).toBeEnabled()
   await expect(flight(p)).toHaveAttribute('aria-valuetext', before!)
   await expect(button(p, 'Play')).toBeVisible()
-  await expect.poll(async () => (await rows(p)).unnamed[0]?.version).toBe(3)
+  await expect.poll(async () => (await rows(p)).unnamed[0]?.version).toBe(5)
   const state = await rows(p)
   expect(state.skies).toEqual([])
   const event = state.unnamed[0]!.snapshot.scenario.meteors![0]!
@@ -61,7 +61,7 @@ test('a trial changes only the working sky until saved, with reversible updates 
   await click(p, 'Restore original meteor')
   await confirm(p, 'Restore original')
   await expect(button(p, 'Watch in sky')).toHaveCount(0)
-  await expect.poll(async () => (await rows(p)).unnamed[0]?.snapshot.scenario.formatVersion).toBe(1)
+  await expect.poll(async () => (await rows(p)).unnamed[0]?.snapshot.scenario.formatVersion).toBe(4)
   await click(p, 'Undo meteor change')
   await confirm(p, 'Undo change')
   await expect(mass(p)).toHaveValue('316')
@@ -203,7 +203,7 @@ test('a phone can add, watch and remove an independent meteor using the compact 
   await modal(p).getByRole('button', { name: 'More', exact: true }).click()
   await click(p, 'Remove')
   await confirm(p, 'Remove meteor')
-  await expect.poll(async () => (await rows(p)).unnamed[0]?.snapshot.scenario.formatVersion).toBe(1)
+  await expect.poll(async () => (await rows(p)).unnamed[0]?.snapshot.scenario.formatVersion).toBe(4)
 })
 
 test('a saved Geminid can be inspected and updated while the surrounding shower is Perseids', async ({
@@ -236,7 +236,7 @@ test('a saved Geminid can be inspected and updated while the surrounding shower 
   await expect
     .poll(async () => (await rows(p)).skies.find((s) => s.name === 'Mixed')?.scenario)
     .toMatchObject({
-      formatVersion: 2,
+      formatVersion: 4,
       sky: { shower: { id: 'PER' } },
       meteors: [{ source: { showerId: 'GEM' }, experiment: { massMg: 710 } }],
     })

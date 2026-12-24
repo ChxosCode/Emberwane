@@ -25,6 +25,7 @@ import {
   scenarioFormatVersion,
   authoredScenarioVersion,
   auroraScenarioVersion,
+  atmosphereScenarioVersion,
   type Scenario,
   type ScenarioCompatibility,
   type ScenarioOpening,
@@ -37,7 +38,7 @@ function isLandscapeId(value: unknown): value is LandscapeId {
   return typeof value === 'string' && Object.hasOwn(landscapes, value)
 }
 
-const sky = record<ScenarioSky>({
+const skyFields = {
   epochUtcMs: (v, p, issues) =>
     typeof v === 'number' && isScenarioStart(v)
       ? v
@@ -65,7 +66,17 @@ const sky = record<ScenarioSky>({
     azimuthDeg: range(0, 359, true),
     observerSeed: seed,
   }),
+} satisfies Parameters<typeof record<Omit<ScenarioSky, 'atmosphere'>>>[0]
+const originalSky = record<Omit<ScenarioSky, 'atmosphere'>>(skyFields)
+const clearSky = record<ScenarioSky>({
+  ...skyFields,
+  atmosphere: (v, p, issues) =>
+    v === 2 ? 2 : problem(issues, p, 'Unsupported atmosphere revision.', 'incompatible-revision'),
 })
+const sky: Reader<ScenarioSky> = (v, p, issues) =>
+  v && typeof v === 'object' && Object.hasOwn(v, 'atmosphere')
+    ? clearSky(v, p, issues)
+    : originalSky(v, p, issues)
 
 const presentation = record<ScenarioPresentation>({
   entries: flag,
@@ -146,6 +157,17 @@ const plainValues = record<Omit<ScenarioValues, 'meteors' | 'aurora'>>(fields)
 const authoredValues = record({ ...fields, meteors })
 const auroraValues = record({ ...fields, aurora })
 const combinedValues = record({ ...fields, meteors, aurora })
+const originalFields = { ...fields, sky: originalSky }
+const clearFields = {
+  ...fields,
+  sky: clearSky,
+  compatibility,
+  formatVersion: choice(atmosphereScenarioVersion),
+}
+const clearPlain = record(clearFields)
+const clearAuthored = record({ ...clearFields, meteors })
+const clearAurora = record({ ...clearFields, aurora })
+const clearCombined = record({ ...clearFields, meteors, aurora })
 const plainScenario = record<Omit<Scenario, 'meteors' | 'aurora'>>({
   formatVersion: (v, p, issues) =>
     v === scenarioFormatVersion
@@ -156,18 +178,18 @@ const plainScenario = record<Omit<Scenario, 'meteors' | 'aurora'>>({
           'Unsupported scenario format. Expected version ' + scenarioFormatVersion + '.',
           'unsupported-format',
         ),
-  ...fields,
+  ...originalFields,
   compatibility,
 })
 
 const authoredScenario = record({
-  ...fields,
+  ...originalFields,
   meteors,
   compatibility,
   formatVersion: choice(authoredScenarioVersion),
 })
 const auroraFields = {
-  ...fields,
+  ...originalFields,
   aurora,
   compatibility,
   formatVersion: choice(auroraScenarioVersion),
@@ -190,6 +212,16 @@ export const readScenario: Reader<Scenario> = (value, path, issues) => {
   if (value && typeof value === 'object') {
     const version = Object.getOwnPropertyDescriptor(value, 'formatVersion')?.value
     const events = Object.hasOwn(value, 'meteors')
+    if (version === atmosphereScenarioVersion) {
+      const read = Object.hasOwn(value, 'aurora')
+        ? events
+          ? clearCombined
+          : clearAurora
+        : events
+          ? clearAuthored
+          : clearPlain
+      return read(value, path, issues)
+    }
     if (version === auroraScenarioVersion)
       return (events ? combinedScenario : auroraScenario)(value, path, issues)
     if (events && version === authoredScenarioVersion) return authoredScenario(value, path, issues)

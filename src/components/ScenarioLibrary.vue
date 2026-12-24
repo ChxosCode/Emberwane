@@ -428,6 +428,7 @@ watch(
                   {{ showerName(item.sky.showerId) }} · {{ landscapes[item.sky.landscapeId].name }}
                 </p>
                 <p>Opening · {{ stamp(item.sky.openingUtcMs) }}</p>
+                <p v-if="!item.sky.atmosphere">Original atmosphere</p>
                 <p v-if="contents(item.sky, item.work)">
                   Saved sky · {{ contents(item.sky, item.work) }}
                 </p>
@@ -788,7 +789,17 @@ watch(
             The current sky will stay open as an unnamed observation.
           </p>
         </template>
-        <template v-if="saving">
+        <template v-if="library.canUpgradeAtmosphere">
+          <label class="check"
+            ><input type="checkbox" v-model="library.upgradeAtmosphere" :disabled="library.busy" />
+            Use new atmosphere</label
+          >
+          <p v-if="library.upgradeAtmosphere" role="status">
+            Save a copy of the last saved sky and its opening. Visibility and received peaks may
+            change. Your current sky, unsaved changes and private studies stay where they are.
+          </p>
+        </template>
+        <template v-if="saving && !(library.canUpgradeAtmosphere && library.upgradeAtmosphere)">
           <p
             v-if="library.page === 'update' && library.updateName && library.diverged"
             class="difference"
@@ -896,7 +907,13 @@ watch(
                 : 'ui-primary'
             "
           >
-            {{ library.busy ? 'Working…' : submitLabels[library.page] }}
+            {{
+              library.busy
+                ? 'Working…'
+                : library.canUpgradeAtmosphere && library.upgradeAtmosphere
+                  ? 'Save a copy'
+                  : submitLabels[library.page]
+            }}
           </button>
         </div>
       </form>

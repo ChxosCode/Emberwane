@@ -55,6 +55,8 @@ A fully obscured flight returns infinite received magnitude and zero probabiliti
 
 ## Calibration experiment
 
+The [Phase B comparison](clear-sky.md#matched-replay) checks the Chicago automatic case and a Perseid control event by event in both atmosphere revisions.
+
 Run `npm run bench:visibility` for the [reproducible experiment](../src/simulation/visibility/visibility.bench.ts). Each row covers 16 shower seeds from 837294 to 837309, each observed for 15 minutes. The observer faces north, with seed 1, no landscape, extinction 0.20 mag per air mass, moonless zenith brightness 21.7 mag/arcsec² and a minimum mass of 0.2 mg unless specified. The sky and activity evolve throughout each interval. Rates are per hour. The ± values are standard errors of the mean conditional rate across the 16 showers. They exclude uncertainty in the physical model and individual human variation.
 
 The first two cases start at 08:22:30 UTC on December 14, 2026, centered on the [adopted flux peak](flux-source.md). Longitude is 96.653° W at elevation 180 m. The sites at 32.256° N and 27.744° S put the radiant near 90° and 30° respectively. The remaining cases use the Chicago geometry above, starting at 08:00 UTC unless marked otherwise. Limiting magnitude (LM) is shown at zenith at the midpoint. Manual LM stays uniform across the sky. The cutoff counts reference-field meteors reaching the stellar limit. Expected and seen apply the perception model.

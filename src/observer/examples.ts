@@ -257,6 +257,7 @@ export interface ShowerConfiguration {
 
 /** The fields that are parked for both a Flight visit and a guided sky. */
 export interface ObservationControls {
+  atmosphere?: 2
   landscapeId: LandscapeId
   playing: boolean
   rate: number
@@ -297,10 +298,13 @@ export interface ObservationStart {
   readonly seed: number
   readonly view?: View
   readonly playing?: boolean
+  /** Archived research controls opt into the original sky. */
+  readonly originalAtmosphere?: boolean
 }
 
 export function newObservation(start: ObservationStart): ObservationBookmark {
-  return initialize(start, skyStart(start.observation))
+  const original = initialize(start, skyStart(start.observation))
+  return start.originalAtmosphere ? original : { ...original, atmosphere: 2 }
 }
 
 function initialize(start: ObservationStart, position: ObservationPosition): ObservationBookmark {
@@ -344,6 +348,7 @@ export function initialObservation(id: ExampleId): ObservationBookmark {
   const flights = guide.action !== 'demo' && guide.action !== 'sky'
   return {
     ...base,
+    ...(guide.action !== 'demo' && { atmosphere: 2 as const }),
     landscapeId: guide.landscapeId,
     playing: !flights || guide.action === 'watch',
     flights,

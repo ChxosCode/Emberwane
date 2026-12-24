@@ -112,6 +112,16 @@ export function useScenarioLibrary(
     problems: [],
     selected: null,
     name: '',
+    upgradeAtmosphere: false,
+    get canUpgradeAtmosphere(): boolean {
+      if (ui.page === 'duplicate') return !!ui.selected && !ui.selected.atmosphere
+      return (
+        ui.page === 'copy' &&
+        !guard &&
+        !!source?.link.record &&
+        !source.link.record.scenario.sky.atmosphere
+      )
+    },
     currentView: false,
     canUseCurrentView: false,
     error: '',
@@ -503,6 +513,7 @@ export function useScenarioLibrary(
     ui.page = action
     ui.unavailable = null
     ui.selectedWork = null
+    ui.upgradeAtmosphere = false
     ui.keepWorkingOpening = false
     ui.currentView = ui.canUseCurrentView = false
     ui.name = ''
@@ -683,6 +694,7 @@ export function useScenarioLibrary(
     fromList = true
     ui.page = action
     ui.selected = item
+    ui.upgradeAtmosphere = false
     ui.name =
       action === 'duplicate'
         ? panel!.suggestCopyName(
@@ -761,6 +773,22 @@ export function useScenarioLibrary(
     if (ui.busy || ui.conflict) return
     const target = source
     if (target) {
+      if (ui.upgradeAtmosphere && ui.canUpgradeAtmosphere) {
+        const record = target.link.record!
+        void run(async () => {
+          writing = true
+          const result = await repository!.duplicate(record.id, record.revision, ui.name, true)
+          if (!result.ok) return failure(result, record.id)
+          if (ui.count !== null) ui.count++
+          notify(
+            'Saved “' +
+              result.value.name +
+              '” with the new atmosphere. Your current sky is unchanged.',
+          )
+          dismiss(true)
+        })
+        return
+      }
       void run(() => save(target))
       return
     }
@@ -777,7 +805,7 @@ export function useScenarioLibrary(
       } else {
         const result =
           action === 'duplicate'
-            ? await db.duplicate(item.id, item.revision, ui.name)
+            ? await db.duplicate(item.id, item.revision, ui.name, ui.upgradeAtmosphere)
             : await db.rename(item.id, item.revision, ui.name)
         if (!result.ok) return failure(result, item.id)
         if (action === 'rename') links.rename(result.value, item.revision)
@@ -790,7 +818,9 @@ export function useScenarioLibrary(
           action === 'delete'
             ? 'Scenario deleted.'
             : action === 'duplicate'
-              ? 'Scenario duplicated.'
+              ? ui.upgradeAtmosphere
+                ? 'Saved a copy with the new atmosphere.'
+                : 'Scenario duplicated.'
               : 'Scenario renamed.'
     })
   }

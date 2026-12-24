@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import AirControls from './AirControls.vue'
 import { Crosshair, RotateCcw, Trash2 } from '@lucide/vue'
 import { minFov, maxFov } from '../../../src/observer/view'
 import type { LandscapeId } from '../../../src/landscapes/registry'
@@ -116,113 +117,116 @@ function sizeGap(e: Event) {
     @start="study.seek(0)"
     @ahead="study.seek(study.elapsedMs + 600000)"
   />
-  <p>{{ study.scene.detail }}</p>
-  <button
-    v-if="study.scene.source === 'AU08' || study.scene.source === 'AU09'"
-    class="ui-button"
-    @click="study.seek(study.scene.peakMs)"
-  >
-    Pause at {{ study.scene.source === 'AU08' ? 'flash' : 'crossing' }}
-  </button>
-  <label
-    >Preset
-    <select
-      class="ui-field"
-      aria-label="Cloud preset"
-      :value="preset"
-      @change="applyPreset(($event.target as HTMLSelectElement).value as Preset)"
-    >
-      <option value="" disabled>Custom</option>
-      <option v-for="(label, id) in presets" :key="id" :value="id">{{ label }}</option>
-    </select>
-  </label>
-  <div class="deck-types" role="group" aria-label="Cloud layer">
-    <button class="carbon-button" :aria-pressed="deck === 'low'" @click="deck = 'low'">
-      Low · {{ settings.low.amount }}%
-    </button>
-    <button class="carbon-button" :aria-pressed="deck === 'high'" @click="deck = 'high'">
-      High · {{ settings.high.amount }}%
-    </button>
-  </div>
-  <p v-if="settings.method === 'off' && !settings.split">
-    Original shows the unchanged sky. Choose A, B or C to see your edits.
-  </p>
-  <div class="aim-row">
+  <AirControls v-if="settings.airMode" :study="study" />
+  <template v-else
+    ><p>{{ study.scene.detail }}</p>
     <button
-      class="carbon-button"
-      :disabled="!layer.amount || !layer.depth"
-      @click="emit('aim', deck, settings.gap?.radius ?? (deck === 'low' ? 0.85 : 3))"
+      v-if="study.scene.source === 'AU08' || study.scene.source === 'AU09'"
+      class="ui-button"
+      @click="study.seek(study.scene.peakMs)"
     >
-      <Crosshair />{{ settings.gap ? 'Move' : 'Place' }} clearing · {{ deck }}
+      Pause at {{ study.scene.source === 'AU08' ? 'flash' : 'crossing' }}
     </button>
-    <button
-      v-if="settings.gap"
-      class="carbon-icon"
-      aria-label="Remove clearing"
-      title="Remove clearing"
-      @click="settings.gap = null"
-    >
-      <Trash2 />
-    </button>
-  </div>
-  <label v-if="settings.gap" class="study-range">
-    {{ settings.gap.deck === 'low' ? 'Low' : 'High' }} clearing radius
-    <span>{{ settings.gap.radius }} km</span>
-    <input
-      type="range"
-      aria-label="Clearing radius"
-      min=".1"
-      max="10"
-      step=".05"
-      :value="settings.gap.radius"
-      :style="{ '--level': (100 * (settings.gap.radius - 0.1)) / 9.9 + '%' }"
-      @input="sizeGap"
-    />
-  </label>
-  <label v-for="s in sliders" :key="s.key" class="study-range">
-    {{ s.name }}<span>{{ layer[s.key] }}{{ s.unit }}</span>
-    <input
-      type="range"
-      :aria-label="s.name"
-      :min="s.min"
-      :max="s.max"
-      :step="s.step"
-      :value="layer[s.key]"
-      :aria-valuetext="layer[s.key] + s.unit"
-      :style="{ '--level': (100 * (layer[s.key] - s.min)) / (s.max - s.min) + '%' }"
-      @input="edit(s.key, $event)"
-    />
-  </label>
-  <h3>Both layers</h3>
-  <label
-    >Seed
-    <input
-      class="ui-field"
-      type="text"
-      inputmode="numeric"
-      v-model="seed"
-      :aria-invalid="invalid"
-      :aria-describedby="invalid ? 'seed-hint' : undefined"
-      @keydown.enter.prevent="applySeed"
-      @blur="applySeed"
-      @keydown.esc="seed !== String(settings.seed) && ($event.stopPropagation(), restoreSeed())"
-    />
-  </label>
-  <p v-if="invalid" id="seed-hint" class="seed-warning">
-    Use a whole number from 0 to 999999. Applied seed {{ settings.seed }}.
-  </p>
-  <label class="study-range"
-    >Aerosol haze<span>{{ settings.aerosol }}×</span>
-    <input
-      type="range"
-      aria-label="Aerosol haze"
-      min="0"
-      max="3"
-      step=".05"
-      v-model.number="settings.aerosol"
-      :style="{ '--level': (100 * settings.aerosol) / 3 + '%' }"
-    />
-  </label>
+    <label
+      >Preset
+      <select
+        class="ui-field"
+        aria-label="Cloud preset"
+        :value="preset"
+        @change="applyPreset(($event.target as HTMLSelectElement).value as Preset)"
+      >
+        <option value="" disabled>Custom</option>
+        <option v-for="(label, id) in presets" :key="id" :value="id">{{ label }}</option>
+      </select>
+    </label>
+    <div class="deck-types" role="group" aria-label="Cloud layer">
+      <button class="carbon-button" :aria-pressed="deck === 'low'" @click="deck = 'low'">
+        Low · {{ settings.low.amount }}%
+      </button>
+      <button class="carbon-button" :aria-pressed="deck === 'high'" @click="deck = 'high'">
+        High · {{ settings.high.amount }}%
+      </button>
+    </div>
+    <p v-if="settings.method === 'off' && !settings.split">
+      Original shows the unchanged sky. Choose A, B or C to see your edits.
+    </p>
+    <div class="aim-row">
+      <button
+        class="carbon-button"
+        :disabled="!layer.amount || !layer.depth"
+        @click="emit('aim', deck, settings.gap?.radius ?? (deck === 'low' ? 0.85 : 3))"
+      >
+        <Crosshair />{{ settings.gap ? 'Move' : 'Place' }} clearing · {{ deck }}
+      </button>
+      <button
+        v-if="settings.gap"
+        class="carbon-icon"
+        aria-label="Remove clearing"
+        title="Remove clearing"
+        @click="settings.gap = null"
+      >
+        <Trash2 />
+      </button>
+    </div>
+    <label v-if="settings.gap" class="study-range">
+      {{ settings.gap.deck === 'low' ? 'Low' : 'High' }} clearing radius
+      <span>{{ settings.gap.radius }} km</span>
+      <input
+        type="range"
+        aria-label="Clearing radius"
+        min=".1"
+        max="10"
+        step=".05"
+        :value="settings.gap.radius"
+        :style="{ '--level': (100 * (settings.gap.radius - 0.1)) / 9.9 + '%' }"
+        @input="sizeGap"
+      />
+    </label>
+    <label v-for="s in sliders" :key="s.key" class="study-range">
+      {{ s.name }}<span>{{ layer[s.key] }}{{ s.unit }}</span>
+      <input
+        type="range"
+        :aria-label="s.name"
+        :min="s.min"
+        :max="s.max"
+        :step="s.step"
+        :value="layer[s.key]"
+        :aria-valuetext="layer[s.key] + s.unit"
+        :style="{ '--level': (100 * (layer[s.key] - s.min)) / (s.max - s.min) + '%' }"
+        @input="edit(s.key, $event)"
+      />
+    </label>
+    <h3>Both layers</h3>
+    <label
+      >Seed
+      <input
+        class="ui-field"
+        type="text"
+        inputmode="numeric"
+        v-model="seed"
+        :aria-invalid="invalid"
+        :aria-describedby="invalid ? 'seed-hint' : undefined"
+        @keydown.enter.prevent="applySeed"
+        @blur="applySeed"
+        @keydown.esc="seed !== String(settings.seed) && ($event.stopPropagation(), restoreSeed())"
+      />
+    </label>
+    <p v-if="invalid" id="seed-hint" class="seed-warning">
+      Use a whole number from 0 to 999999. Applied seed {{ settings.seed }}.
+    </p>
+    <label class="study-range"
+      >Aerosol haze<span>{{ settings.aerosol }}×</span>
+      <input
+        type="range"
+        aria-label="Aerosol haze"
+        min="0"
+        max="3"
+        step=".05"
+        v-model.number="settings.aerosol"
+        :style="{ '--level': (100 * settings.aerosol) / 3 + '%' }"
+      />
+    </label>
+  </template>
   <label
     >Landscape<select
       class="ui-field"
@@ -233,7 +237,7 @@ function sizeGap(e: Event) {
       <option value="mountain-valley">Mountain Valley</option>
     </select></label
   >
-  <label
+  <label v-if="!settings.airMode"
     >Resolution<select class="ui-field" v-model="settings.quality">
       <option value="light">Light · 420 px</option>
       <option value="standard">Standard · 768 px</option>

@@ -22,6 +22,8 @@ export interface Clearing {
   radius: number
 }
 export interface Settings {
+  airMode: boolean
+  air: import('../../../src/simulation/optics/profile').AirControls
   method: Method
   other: Method
   split: boolean

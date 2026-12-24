@@ -1,6 +1,6 @@
 // Run against the dedicated server. Never boot the production application.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
 import { join, resolve, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { parseArgs } from 'node:util'
@@ -18,11 +18,15 @@ const { values } = parseArgs({
     mode: { type: 'string', default: 'check' },
     engine: { type: 'string' },
     dpr: { type: 'string', default: '1' },
+    air: { type: 'boolean' },
+    byte: { type: 'boolean' },
   },
 })
 const { mode, engine } = values
 const url = new URL(values.url),
   dpr = Number(values.dpr)
+const airMode = values.air || url.searchParams.has('air')
+if (airMode) url.searchParams.set('air', '')
 const engines = { chromium, webkit, firefox }
 type Engine = keyof typeof engines
 assert(
@@ -37,7 +41,7 @@ assert(
   'Pass --out <new folder> --mode check|capture|timing',
 )
 const out = resolve(values.out)
-const ids = Object.keys(methods) as Method[]
+const ids = Object.keys(methods).filter((v) => !airMode || v !== 'C') as Method[]
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const settle = (p: Page) => p.evaluate(() => window.cloudStudy.settle())
 async function select(p: Page, id: string) {
@@ -68,7 +72,10 @@ async function timingRun(p: Page) {
   const device = await p.evaluate(() => window.emberProbe.device())
   console.log(device)
   const rows = []
-  for (const scene of ['CL01', 'CL03', 'CL08', 'CL11']) {
+  const cases = airMode
+    ? ['CL01', 'CL03', 'CL04', 'CL06', 'CL08', 'CL11']
+    : ['CL01', 'CL03', 'CL08', 'CL11']
+  for (const scene of cases) {
     await select(p, scene)
     await p.keyboard.press('h')
     const peak = await p.evaluate(() => window.cloudStudy.scene.peakMs)
@@ -101,7 +108,10 @@ async function timingRun(p: Page) {
       const gpu = await gpuSample(p)
       await p.evaluate(() => window.cloudStudy.toggle())
       const metrics = timing(sample.raw, gpu, sample.elapsed)
-      rows.push({ scene, method, idle, ...metrics })
+      // Source tables usually change only once per second at 1×. A p95
+      // alone can hide the cost of those occasional updates.
+      const slowestGpuMs = gpu.length ? Math.max(...gpu) : null
+      rows.push({ scene, method, idle, ...metrics, slowestGpuMs })
       console.log(
         scene,
         method,
@@ -143,7 +153,10 @@ async function capture(p: Page) {
     }
     console.log(scene, hashes.size, 'distinct frames')
     const expected = scene === 'CL12' ? 2 : scene === 'CL05' ? 3 : 4
-    assert.equal(hashes.size, expected, 'Unexpected independent techniques for ' + scene)
+    if (!airMode)
+      assert.equal(hashes.size, expected, 'Unexpected independent techniques for ' + scene)
+    else if (['CL01', 'CL02', 'CL03', 'CL04', 'CL05', 'CL12'].includes(scene))
+      assert.equal(hashes.size, 3, scene + ' lost an atmosphere')
     await p.keyboard.press('h')
   }
   return shots
@@ -188,6 +201,17 @@ async function run(engine: Engine) {
         if (msg.type() === 'warning') warnings.add(msg.text())
       })
       if (mode === 'timing') await p.addInitScript(installProbe)
+      if (values.byte)
+        await p.addInitScript(() => {
+          const api = WebGL2RenderingContext.prototype
+          api.getExtension = new Proxy(api.getExtension, {
+            apply(method, gl, args: [string]) {
+              return /^EXT_color_buffer_(half_)?float$/i.test(args[0])
+                ? null
+                : Reflect.apply(method, gl, args)
+            },
+          })
+        })
       try {
         await p.goto(url.href)
         console.log(engine, browser.version(), mode)
@@ -201,7 +225,9 @@ async function run(engine: Engine) {
             ? await capture(p)
             : mode === 'timing'
               ? await timingRun(p)
-              : await check(p, engine)
+              : airMode
+                ? await checkAir(p, engine)
+                : await check(p, engine)
         await expect(p.locator('vite-error-overlay')).toHaveCount(0)
         assert.equal(await p.evaluate(() => window.cloudStudy.error), '')
         assert.deepEqual(errors, [])
@@ -462,7 +488,156 @@ async function check(p: Page, engine: Engine) {
   await p.touchscreen.tap(245, 135)
   await expect(button(p, 'Help')).toBeVisible()
   await button(p, 'Help').tap()
+  await expect(p.getByText('Layers, Hybrid or Volume')).toBeVisible()
   await p.keyboard.press('Escape')
   await expect(button(p, 'Help')).toBeFocused()
   return { hud, stills, split, cleared, mobile }
+}
+
+// Read normalized linear radiance before exposure. The independent offline
+// tracer estimates the same three test bands without any LUTs.
+async function checkAir(p: Page, engine: Engine) {
+  const rows = (await readFile('tools/optics/reference.csv', 'utf8'))
+    .trim()
+    .split('\n')
+    .slice(1)
+    .map((line) => {
+      const [s, a, z, band, value, error] = line.split(',')
+      return {
+        sun: Number(s),
+        altitude: Number(a),
+        azimuth: Number(z),
+        band,
+        value: Number(value),
+        error: Number(error),
+      }
+    })
+  const points = rows.filter((_, i) => i % 3 === 0)
+  assert.equal(rows.length, 24)
+  const reference = await p.evaluate((points) => window.sampleAtmosphere!(points), points)
+  const comparisons = rows.map(({ sun, altitude, azimuth, band, value, error }, i) => {
+    const actual = reference.values[Math.floor(i / 3)]![i % 3]!
+    // This qualifies display radiance for the nominal atmosphere only.
+    // Deep twilight has high path variance. Allow three standard errors.
+    const relative = Math.abs(actual - value) / value
+    const bound = (sun < 0 ? 0.35 : 0.2) + (3 * error) / value
+    assert(
+      relative <= bound,
+      JSON.stringify({ sun, altitude, azimuth, band, actual, value, relative, bound }),
+    )
+    return { sun, altitude, azimuth, band, actual, value, error, relative, bound }
+  })
+  assert.deepEqual(reference.stats, { columns: 1, indirect: 1, solar: 6, lunar: 0 })
+  if (values.byte) assert.equal(reference.float, false)
+  const shotName = (name: string) => engine + '-' + name
+  const canvas = p.locator('canvas')
+  await button(p, 'Pause at key moment').click()
+  await settle(p)
+  const originalOpening = await shot(p, shotName('opening'))
+  await button(p, 'Help').click()
+  await expect(p.getByText('Phase A or Phase B')).toBeVisible()
+  await expect(p.getByText('Layers, Hybrid or Volume')).toHaveCount(0)
+  await p.keyboard.press('Escape')
+  // Observe actual table passes without adding counters or GPU readbacks to
+  // the application. A changed UTC is a positive control for the same probe.
+  const updates = await p.evaluate(async () => {
+    const sky = window.cloudStudy
+    const gl = document.querySelector('canvas')!.getContext('webgl2')!
+    const viewport = gl.viewport
+    let count = 0
+    gl.viewport = (x, y, w, h) => {
+      if ((w === 256 && h === 128) || (w === 32 && h === 32)) count++
+      viewport.call(gl, x, y, w, h)
+    }
+    try {
+      const previous = { ...sky.view }
+      const at = sky.elapsedMs
+      for (const azimuth of [359.9, 0.1, 180]) {
+        Object.assign(sky.view, { azimuth, fov: 30 })
+        await sky.settle()
+      }
+      Object.assign(sky.view, previous)
+      await sky.settle()
+      const turns = count
+      sky.seek(at + 60000)
+      await sky.settle()
+      const clock = count - turns
+      sky.seek(at)
+      await sky.settle()
+      return { turns, clock }
+    } finally {
+      gl.viewport = viewport
+    }
+  })
+  assert.equal(updates.turns, 0, 'Rebuilt scattering tables on a paused turn or zoom')
+  assert(updates.clock > 0, 'Expected an updated light table after advancing a minute')
+  await button(p, 'Hide controls').click()
+  const hash = async () => sha256(await p.screenshot())
+  const result = new Map<Method, string>()
+  for (const method of ids) {
+    await frame(p, method)
+    result.set(method, await hash())
+    await frame(p, method, 720000)
+    assert.notEqual(await hash(), result.get(method))
+    await frame(p, method)
+    assert.equal(await hash(), result.get(method), 'Clear-air replay ' + method)
+  }
+  assert.equal(new Set(result.values()).size, 3)
+  const left = async () =>
+    sha256(await p.screenshot({ clip: { x: 10, y: 100, width: 580, height: 600 } }))
+  const right = async () =>
+    sha256(await p.screenshot({ clip: { x: 680, y: 100, width: 580, height: 600 } }))
+  const expectedLeft = await left()
+  await frame(p, 'A')
+  const expectedRight = await right()
+  await frame(p, 'B')
+  await canvas.press('h')
+  await button(p, 'Split view').click()
+  await p.getByLabel('Right method').selectOption('A')
+  await settle(p)
+  await shot(p, shotName('split'))
+  await canvas.press('h')
+  assert.equal(await left(), expectedLeft)
+  assert.equal(await right(), expectedRight)
+  await canvas.press('h')
+  await button(p, 'Close comparison').click()
+  await button(p, 'Adjust atmosphere').click()
+  await shot(p, shotName('editor'))
+  for (const key of [
+    'Molecular scattering',
+    'Aerosol amount',
+    'Forward scattering',
+    'Aerosol height',
+    'Aerosol absorption',
+    'Ozone absorption',
+    'Ground reflectance',
+  ]) {
+    await p.getByRole('slider', { name: key, exact: true }).press('End')
+    await button(p, 'Hide controls').click()
+    await settle(p)
+    assert.notEqual(await hash(), result.get('B'), 'No response for ' + key)
+    await canvas.press('h')
+    await button(p, 'Adjust atmosphere').click()
+    await button(p, 'Restore reference air').click()
+    await button(p, 'Hide controls').click()
+    await settle(p)
+    assert.equal(await hash(), result.get('B'), 'Imperfect reset for ' + key)
+    await canvas.press('h')
+    await button(p, 'Adjust atmosphere').click()
+  }
+  await button(p, 'Close panel').click()
+  await select(p, 'CL06')
+  await frame(p, 'B')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await button(p, 'Adjust atmosphere').tap()
+  await shot(p, shotName('phone'))
+  await button(p, 'Clouds').tap()
+  await expect(p.getByLabel('Cloud preset')).toBeVisible()
+  await button(p, 'Clear sky').tap()
+  await expect(p.getByLabel('Molecular scattering')).toBeVisible()
+  await p.setViewportSize({ width: 568, height: 320 })
+  await button(p, 'Close panel').tap()
+  await button(p, 'Split view').tap()
+  await shot(p, shotName('landscape'))
+  return { floating: reference.float, comparisons, originalOpening, updates }
 }

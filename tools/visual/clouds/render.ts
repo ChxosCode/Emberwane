@@ -27,6 +27,9 @@ import air from './air.glsl?raw'
 import dome from './dome.frag.glsl?raw'
 import cloud from './cloud.frag.glsl?raw'
 import combine from './composite.frag.glsl?raw'
+import type { clearLight } from '../../../src/renderer/clearSky'
+import { airProfile } from '../../../src/simulation/optics/profile'
+import { installProbe } from './probe'
 import { current } from './bridge'
 import { airWidth, airHeight, airColumns, billows, weatherMap, mapSize, noiseSize } from './fields'
 import { motion, seedOffset, type Method, type Layer } from './weather'
@@ -69,6 +72,7 @@ export function createWeather(
   terrain: Mesh<PlaneGeometry, ShaderMaterial>,
   light: Illumination,
 ) {
+  const detach = installProbe(renderer, camera)
   const maps = textures()
   const original = target(),
     airTable = target(320, 112),
@@ -164,6 +168,27 @@ export function createWeather(
     bindTarget(renderer, buffer)
     renderer.render(weatherPass, camera)
   }
+  // In the clear comparison, Phase B draws in the regular sky material.
+  // Only Phase A uses the archived display composite.
+  function prepareAir(
+    air: ReturnType<typeof clearLight>,
+    ...args: Parameters<ReturnType<typeof clearLight>['prepare']>
+  ) {
+    const s = current?.settings
+    if (!s?.airMode) return air.prepare(...args)
+    const left = s.method === 'B',
+      right = s.split && s.other === 'B'
+    const cut = renderer.domElement.width * s.divide * 0.01
+    air.prepare(
+      renderer,
+      camera,
+      left || right ? airProfile(0.2, current!.elevationM, s.air) : null,
+      args[3],
+      args[4],
+      left ? 0 : cut,
+      left && s.split ? cut : 1e7,
+    )
+  }
   function draw(utcMs: number, resolution: Vector2, city: number) {
     if (!current) throw Error('Weather unavailable')
     const { settings: s, startUtcMs } = current
@@ -174,7 +199,7 @@ export function createWeather(
       h = Math.max(1, Math.round(resolution.y * scale))
     // Keep the standalone Off path identical to the original draw, including
     // its frame cost. A split with Off must still share a single sky texture.
-    if (!s.split && s.method === 'off') {
+    if (!s.split && (s.method === 'off' || (s.airMode && s.method === 'B'))) {
       uniforms.leftOriginal.value = uniforms.rightOriginal.value = true
       if (terrain.parent !== sky) sky.add(terrain)
       renderer.render(sky, camera)
@@ -187,11 +212,12 @@ export function createWeather(
     uniforms.imageSize.value.copy(resolution)
     uniforms.urban.value = city
     uniforms.divider.value = s.split ? s.divide * 0.01 : 1
-    uniforms.leftOriginal.value = s.method === 'off'
-    uniforms.rightOriginal.value = s.other === 'off'
-    uniforms.showAir.value = s.method !== 'off' || (s.split && s.other !== 'off')
-    uniforms.hasCloud.value = low.amount * low.depth + high.amount * high.depth > 0
-    uniforms.hazeAmount.value = s.aerosol
+    uniforms.leftOriginal.value = s.method === 'off' || (s.airMode && s.method === 'B')
+    uniforms.rightOriginal.value = s.other === 'off' || (s.airMode && s.other === 'B')
+    uniforms.showAir.value =
+      !uniforms.leftOriginal.value || (s.split && !uniforms.rightOriginal.value)
+    uniforms.hasCloud.value = !s.airMode && low.amount * low.depth + high.amount * high.depth > 0
+    uniforms.hazeAmount.value = s.airMode ? 1 : s.aerosol
     uniforms.salt.value.set(...seedOffset(s.seed))
     if (gap) {
       uniforms.clearing.value.set(
@@ -209,7 +235,9 @@ export function createWeather(
       (1 - low.amount * 0.01 * (1 - Math.exp(-low.depth))) *
         (1 - high.amount * 0.01 * (1 - Math.exp(-high.depth)))
     const day = Math.max(0, Math.min(1, (light.sun.value.y + 0.12) * 5))
-    uniforms.groundShade.value = 1 - cover * ((0.18 - 0.38 * city) * (1 - day) + 0.32 * day)
+    uniforms.groundShade.value = s.airMode
+      ? 1
+      : 1 - cover * ((0.18 - 0.38 * city) * (1 - day) + 0.32 * day)
     try {
       bindTarget(renderer, original)
       renderer.render(sky, camera)
@@ -231,8 +259,10 @@ export function createWeather(
     renderer.render(composite, camera)
   }
   return {
+    prepareAir,
     draw,
     dispose() {
+      detach()
       for (const t of [
         original,
         left,

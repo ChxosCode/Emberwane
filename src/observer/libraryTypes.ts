@@ -49,6 +49,8 @@ export interface ScenarioLibraryController {
   problems: LibraryListing['problems']
   selected: LibrarySummary | null
   name: string
+  upgradeAtmosphere: boolean
+  readonly canUpgradeAtmosphere: boolean
   currentView: boolean
   canUseCurrentView: boolean
   opening: Scenario | null

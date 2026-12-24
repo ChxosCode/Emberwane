@@ -4,6 +4,8 @@ The [optical model](optics.md) supplies atmospheric transmission and directional
 
 [9G directional aurora light](aurora-controls.md#rendering-and-landscape-response) adds a separate 180 × 61 RG16F texture only when configured. Each channel carries a fixed UTC sample. Shaders interpolate linear luminance to update contrast. The clear background below remains cached independently.
 
+New skies add [Phase B directional radiance](clear-sky.md#rendering) before the disk and Galactic layers. The original optical revision keeps the gradients and colors used by the archived visual references. Both share the calibrated V-band readings and direct-light exposure integrator.
+
 ## From observing conditions to the GPU
 
 [Illumination](../src/renderer/illumination.ts) samples the optical model at 90 azimuths and 31 elevations when the directional background changes. A half-float texture stores sky magnitude per square arcsecond and the fractions of the total radiance due to moonlight, sunlight and artificial light. The physical model adds these terms in linear units before converting the total to magnitudes. The shader interpolates the resulting display inputs across the sky, wrapping at true north. The CPU inspector samples the model directly at the requested angle.
@@ -25,7 +27,7 @@ The [optional fireball flash](illumination-rendering.md) adds a separate transie
 
 The [sky shader](../src/renderer/shaders/sky.frag.glsl) resolves both disks independently of the coarse sky texture. It uses the topocentric Moon direction and angular radius to intersect a sphere, then projects its outward normal onto the Moon-to-Sun direction. This orients the bright limb naturally as the camera moves. A [Moon-fixed color map](moon-and-atmosphere.md) follows the rotating lunar axes. The Sun uses the local direction and a radius angle based on geocentric distance and the [IAU nominal solar radius of 695,700 km](https://www.iau.org/common/Uploaded%20files/IAUGA2015-Resolution-B3-recommended-nominal-conversion.pdf#page=2).
 
-The narrow halos, night palette, warm twilight arch, daylight gradient and mountain haze are artistic approximations. Crater relief, eclipse shadows and clouds remain outside this model. The optional [landscape response](landscape-rendering.md) can illuminate the terrain during an inspected flight. The [active panorama](landscapes.md) draws with filtered alpha while scientific obstruction uses its canonical mask. The fictional demo keeps its original sky, stars and terrain colors.
+The narrow halos, night palette, deep twilight blend and mountain haze include artistic approximations. Crater relief, eclipse shadows and clouds remain outside this model. The optional [landscape response](landscape-rendering.md) can illuminate the terrain during an inspected flight. The [active panorama](landscapes.md) draws with filtered alpha while scientific obstruction uses its canonical mask. The fictional demo keeps its original sky, stars and terrain colors.
 
 ## Reproducible visual checks
 

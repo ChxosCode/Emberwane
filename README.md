@@ -4,7 +4,9 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-**[Atmosphere and cloud study](docs/cloud-study.md).** Run `npm run study:clouds` to open a separate local viewer at [127.0.0.1:5196](http://127.0.0.1:5196/). Compare A, B and C in the same sky with **S**. Choose **Adjust** to shape the layers or place a clearing. This research viewer leaves saved skies and the public testing build unchanged.
+**[Phase B · Clear skies](docs/clear-sky.md).** New observations and astronomical examples use the new atmosphere. Older scenarios keep their own optics. To try the new model without changing the original, choose **Save a copy → Use new atmosphere**. Run `npm run study:clouds` and open `http://127.0.0.1:5196/?air` to compare the original sky, Phase A and Phase B.
+
+**[Atmosphere and cloud study](docs/cloud-study.md).** Run `npm run study:clouds` to open a separate local viewer at `http://127.0.0.1:5196/`. Compare A, B and C in the same sky with **S**. Choose **Adjust** to shape the layers or place a clearing. This research viewer leaves saved skies and the public testing build unchanged.
 
 **Carbon Neutral on the M9 branch.** Use **Sky** for live controls, **Find** for objects and tools, and **Scenario** for the opening and its preview. The observation title opens **Observation settings**. [Browse the live sky](docs/guides/observation.md#browse-the-live-sky) for a quick tour.
 

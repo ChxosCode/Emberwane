@@ -1,3 +1,4 @@
+import { normalAir } from '../../../src/simulation/optics/profile'
 import { guideScenario } from '../../../e2e/fixtures/guideScenario'
 import type { LandscapeId } from '../../../src/landscapes/registry'
 import { exampleObservation } from '../../../src/observer/examples'
@@ -168,6 +169,10 @@ export function scenario(s: CloudScene) {
 }
 export function initialSettings(s: CloudScene, previous?: Settings): Settings {
   return {
+    airMode:
+      previous?.airMode ??
+      (typeof location !== 'undefined' && new URLSearchParams(location.search).has('air')),
+    air: { ...normalAir },
     method: previous?.method ?? 'B',
     other: previous?.other ?? 'A',
     split: previous?.split ?? false,

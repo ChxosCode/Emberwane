@@ -130,6 +130,8 @@ Check the saved sky and working sky counts in **My scenarios**. A private autosa
 3. To share a different site, select **Choose another location**. Enter latitude, longitude and elevation. Check **Preview shared sky** for events that now leave the view or fall below the horizon. Choose **Use in file** to keep the previewed camera for this download. Neither meteors nor the creative aurora move with you. You can omit the complete inactive creative aurora from this copy.
 4. Choose **Download file**. Share the resulting `.emberwane.json` file or keep it as a backup of this saved sky.
 
+**Original atmosphere.** Older saved skies keep their appearance and measurements. To compare one with the new atmosphere, open it and choose **Explore → Save a copy → Use new atmosphere**. This option copies the last saved opening and settings. Unsaved changes and private studies stay with the original. The copy opens separately from My scenarios. Normal Save a copy still carries your working sky.
+
 To try a file, select **Explore → My scenarios → Open scenario file**. Review the opening UTC, camera, location and any viewing warnings. **Open sky** replaces the current observation after preparation succeeds. **Cancel** keeps your sky. Choose **Explore → Save a copy** to keep an independent version in this browser. Leave **Use current time and view** unchecked to keep the original opening.
 
 ## If autosaving stops

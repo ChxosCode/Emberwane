@@ -1,3 +1,4 @@
+import { observingConditions } from '../simulation/visibility/environment'
 import { observeAt } from '../astronomy/observation'
 import { enuToHorizontal, type Horizontal } from '../astronomy/frames'
 import { resolveTime, type Scenario, type ScenarioOpening, type ScenarioTime } from '../scenarios'
@@ -105,7 +106,7 @@ export function readOpening(input: OpeningForm, original: ScenarioOpening, epoch
 
 function conditions(s: Scenario): ObservingConditions {
   const aurora = s.aurora && auroraScience(s.aurora)
-  return aurora ? { ...s.sky.conditions, aurora } : s.sky.conditions
+  return observingConditions(s.sky, aurora)
 }
 
 export function openingAurora(s: Scenario, utcMs: number, terrain: Terrain) {
@@ -165,7 +166,12 @@ export function compositionEvents(s: Scenario, authored: AuthoredSky, terrain: T
           ? 'Difficult in daylight'
           : 'Low contrast under these conditions'
       if (sky.aurora && sky.limit === null) {
-        const clear = environmentAtPeak(solution, s.sky.site, s.sky.conditions, event.shower)
+        const clear = environmentAtPeak(
+          solution,
+          s.sky.site,
+          observingConditions(s.sky),
+          event.shower,
+        )
         if (
           assessSolution(solution, observer, clear, blocked).probability >
           estimate.probability + 0.001

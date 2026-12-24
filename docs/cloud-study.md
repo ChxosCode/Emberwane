@@ -1,10 +1,10 @@
 # Atmosphere and clouds · Phase A
 
-**Local interactive study, ready for visual review.** The aim is to choose how the moving atmosphere should look from the ground. All three prototypes share the current app's real sky, meteor trajectories, landscapes and camera. Their weather is temporary. This phase leaves the production renderer, sighting reports, saved scenarios and tester site unchanged.
+**Prototype B selected for cloud development.** [Phase B](clear-sky.md) adds a separate clear-sky comparison. The instructions here describe the cloud methods. The aim is to choose how the moving atmosphere should look from the ground. All three prototypes share the current app's real sky, meteor trajectories, landscapes and camera. Their weather is temporary. This phase leaves the production renderer, sighting reports, saved scenarios and tester site unchanged.
 
 ## First comparison
 
-Run `npm run study:clouds` at the repository root. Open [the study](http://127.0.0.1:5196/) and leave the command running. Use `npm run study:clouds -- --port 0` for a free port. The server prints the actual URL. It binds to loopback and serves a compiled snapshot from memory. Restart it after changes. Ctrl+C stops it.
+Run `npm run study:clouds` at the repository root. Open `http://127.0.0.1:5196/` and leave the command running. Use `npm run study:clouds -- --port 0` for a free port. The server prints the actual URL. It binds to loopback and serves a compiled snapshot from memory. Restart it after changes. Ctrl+C stops it.
 
 1. Begin with **Golden hour**. Pause with **M**. Press **S** for split view, then use the two method menus and drag the divider. Look at the underside of the low bank and the shape of the wisps. Both sides have the same UTC, camera, seed, air and weather settings.
 2. Choose **Wind shear**. Try **B** beside **C**, then play at 10×. Look for depth in the lower formations and the apparent speed of the high streaks. Compare with **A** as the camera turns.
@@ -23,7 +23,7 @@ A new scene restores the reference opening, camera, landscape, weather, seed and
 | B · Hybrid     | March up to 22 samples through the lower volume with two expanding light probes. Keep high ice as a sheet.                                                                                                                                      | Is this enough depth for normal play and close inspection?       |
 | C · Volume     | March up to 44 samples through the low layer and 18 through the high one. Add finer erosion, up to five shadow samples, altitude-dependent incident light, high cloud attenuation of low cloud lighting and a broader scattering approximation. | Where do extra depth and shadow detail justify the cost?         |
 
-B is the initial viewing choice. The study leaves the production decision open. In **Clear atmosphere**, A, B and C should coincide. In **Blue hour**, A and B share the same high sheet. A difference is expected only where the techniques actually diverge.
+B is the initial viewing choice and the selected cloud technique. In **Clear atmosphere**, A, B and C should coincide. In **Blue hour**, A and B share the same high sheet. A difference is expected only where the techniques actually diverge.
 
 ## Controls
 
@@ -112,4 +112,4 @@ The table shows **sky submissions per second / median GPU milliseconds**. The vi
 
 **Interpretation.** B maintained about 60 submissions per second across these short cases. C showed its largest slowdown with both layers moving above the mountains. At the higher resolution, its Wind shear GPU time reached 72.35 ms at the 95th percentile. Timing varied between passes. A separate preliminary Wind shear run at the smaller buffer recorded 59.9 submissions per second for C, compared with 38.7 on the repeat. Treat these as short observations and retain slower runs. GPU timers include scheduling variation. These figures do not measure physical display cadence, sustained thermals, split-view speed, native Safari or phone performance.
 
-For review, compare **A with B** on sky coverage at low elevation and **B with C** on depth and lighting. Check motion as well as stills. A sheet may suffice for thin high cloud. The volume may justify its cost for some views. Collect impressions before choosing a production technique.
+For review, compare **A with B** on sky coverage at low elevation and **B with C** on depth and lighting. Check motion as well as stills. A sheet may suffice for thin high cloud. The volume may justify its cost for some views. These comparisons informed the choice of the hybrid technique.

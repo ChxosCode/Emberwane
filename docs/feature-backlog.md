@@ -176,7 +176,7 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 ### 2.4 Clouds and atmospheric weather
 
-**Phase A · Research viewer implemented.** [Compare atmospheric scattering and three cloud techniques](cloud-study.md) with independent wind, optical depth and coverage for two layers, seeded motion, a movable clearing and matched scenes. These experiments affect the local study display only. Selection and scientific integration remain open.
+**Phase A · Research viewer implemented.** [Compare atmospheric scattering and three cloud techniques](cloud-study.md) with independent wind, optical depth and coverage for two layers, seeded motion, a movable clearing and matched scenes. These experiments affect the local study display only. Prototype B is the selected cloud design. [Phase B](clear-sky.md) integrated the clear atmosphere. The cloud field remains experimental.
 
 **Proposed for the app · M15.** Explore a shared cloud field that can be sampled at any time, with clear, partly cloudy, overcast and custom conditions. Vary seeded shapes, cloud types and layers, altitude, coverage, density, optical depth, wind and evolution. Let thin cloud dim a star and thick cloud hide it. Consider the distance to each emitter. Only material between the viewer and the source should attenuate its direct light.
 
@@ -228,7 +228,7 @@ Use the same layers for obscuration and for light scattered from the Sun, Moon, 
 
 #### 3.17 Visibility and transparency
 
-**Partial.** Clear, Typical and Hazy presets, adjustable extinction, altitude-dependent transmission and optional [stellar twinkling](stellar-rendering.md) exist. Explore spatially varying haze, aerosol density, horizon transparency and turbulence. Keep the [density used for meteoroid entry](atmosphere.md) separate from optical clarity. Compare the same star near the horizon and near the zenith, including reduced motion.
+**Phase B · Clear-sky optics implemented.** The [shared profile](clear-sky.md) supplies the new daylight, twilight and moonlight appearance and informs the default flash mixture. Clear, Typical and Hazy presets, adjustable extinction, altitude-dependent transmission and optional [stellar twinkling](stellar-rendering.md) exist. Explore spatially varying haze, aerosol density, horizon transparency and turbulence. Keep the [density used for meteoroid entry](atmosphere.md) separate from optical clarity. Compare the same star near the horizon and near the zenith, including reduced motion.
 
 #### 3.21 Landscape enhancements
 

@@ -84,6 +84,7 @@ import type { CalculationFailure } from './calculationFailure'
 import { createSkyBuffer } from './skyBuffer'
 import { modelReason, showerKey } from '../simulation/showers'
 import { showerContext } from './shower'
+import { airProfile } from '../simulation/optics/profile'
 import type { ObservationSetup } from './observationSetup'
 import type { Model, MotionSolution } from '../simulation/solutions'
 import { useFlightInspection } from './useFlightInspection'
@@ -125,6 +126,7 @@ import { ObservationTime, skyStart, type SkyPosition } from './observationTime'
 import { initialView, minInspectionFov, wrap, type View } from './view'
 import {
   defaultConditions,
+  observingConditions,
   environment,
   type Conditions,
 } from '../simulation/visibility/environment'
@@ -168,6 +170,8 @@ export function useObserver(
   const snapshot = shallowRef<SkySnapshot | null>(null)
   // A new sky owns fresh panel drafts even if both applied seeds are unchanged.
   const observationRevision = ref(0)
+  const skyAtmosphere = ref<2>()
+  const airRevision = () => (skyAtmosphere.value ? { atmosphere: skyAtmosphere.value } : {})
   const conditions = shallowRef<Conditions>({ ...defaultConditions })
   const auroraUI: ReturnType<typeof provideAurora> = provideAurora({
     site: () => snapshot.value?.site,
@@ -185,7 +189,7 @@ export function useObserver(
   // Only modeled changes affect report provenance. Never send local rendering
   // preferences or the renderer factory to a worker.
   const observing = computed(() =>
-    auroraUI.science ? { ...conditions.value, aurora: auroraUI.science } : conditions.value,
+    observingConditions({ conditions: conditions.value, ...airRevision() }, auroraUI.science),
   )
   const optics = computed(() => snapshot.value && environment(snapshot.value, observing.value))
   const terrain = shallowRef<Terrain | null>(null)
@@ -220,7 +224,11 @@ export function useObserver(
   )
   const points = shallowRef<(SkyPoint & { entry: Entry })[]>([])
   const authored = shallowRef<AuthoredSky>(emptyAuthored)
-  const inspection = useFlightInspection(resetExperiment, shower, authored)
+  const siteHeight = computed(() => snapshot.value?.site.elevationM ?? 0)
+  const trialAir = computed(() =>
+    skyAtmosphere.value ? airProfile(conditions.value.extinction, siteHeight.value) : null,
+  )
+  const inspection = useFlightInspection(resetExperiment, shower, authored, trialAir)
   const drafts = provideWorkspaceDrafts(() => inspection.inspecting)
   // The whole-flight estimate belongs to the observation. Keep it across
   // inspector remounts without depending on the study cursor or camera.
@@ -1514,9 +1522,7 @@ export function useObserver(
     const env = environmentAtPeak(
       flight,
       location,
-      parked
-        ? { ...parked.conditions, ...(auroraUI.science && { aurora: auroraUI.science }) }
-        : observing.value,
+      parked ? observingConditions(parked, auroraUI.science) : observing.value,
       shower.value,
     )
     const assessment = assessSolution(flight, observer, env, obstruction.value)
@@ -1953,6 +1959,7 @@ export function useObserver(
 
   function observationControls(): ObservationControls {
     return {
+      ...airRevision(),
       landscapeId: scenery.id,
       playing: playing.value,
       rate: rate.value,
@@ -2159,6 +2166,7 @@ export function useObserver(
         stars.milkyWay = display.milkyWay
         stars.planets = display.planets
       }
+      skyAtmosphere.value = saved.atmosphere
       shower.value = saved.shower
       conditions.value = saved.conditions
       seed.value = saved.seed
@@ -2218,6 +2226,7 @@ export function useObserver(
     const fallback = exampleObservation('watch')
     return {
       ...configuration.value,
+      ...(!skyTime ? { atmosphere: 2 as const } : airRevision()),
       observation: skyTime?.observation ?? {
         ...fallback,
         epochUtcMs: shower.value.guide.chicagoUtcMs ?? fallback.epochUtcMs,

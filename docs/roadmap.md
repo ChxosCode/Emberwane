@@ -2,7 +2,7 @@
 
 **Working roadmap · December 21, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](milestone-9.md) is [qualified locally](scenario-qualification.md#local-qualification-results) on a separate feature branch. Milestones 10–18 are flexible proposals with no delivery dates.
 
-**Current exploration.** [Atmosphere and clouds · Phase A](cloud-study.md) brings the cloud and scattering research from [Living Environments](#15-living-environments) forward as the next feature study. The three prototypes are ready for visual review. Production integration, the choice of technique and the remaining Carbon workspace changes are pending. Existing milestone numbers remain useful references.
+**Atmosphere and clouds.** This work brings the atmospheric part of [Living Environments](#15-living-environments) forward. [Phase A](cloud-study.md) selected Prototype B, with volumetric low clouds and a high sheet. [Phase B](clear-sky.md) integrates the clear sky and shared optical profile. The next step is deterministic cloud generation. Production clouds and the remaining Carbon workspace changes are deferred.
 
 ## Product vision
 

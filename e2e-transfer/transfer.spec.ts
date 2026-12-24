@@ -259,6 +259,7 @@ async function authoredPair(p: Page, c: Transfer, path: string) {
   await click(p, 'Explore', 'Save current sky')
   await nameSky(p, localName)
   const saved = (await rows(p)).skies[0]!.scenario
+  expect(saved).toMatchObject({ formatVersion: 4, sky: { atmosphere: 2 } })
   expect(saved.meteors).toMatchObject([
     {
       version: 3,
@@ -300,7 +301,7 @@ async function authoredPair(p: Page, c: Transfer, path: string) {
   expect(readFileSync(path)).toEqual(
     Buffer.from(
       JSON.stringify(
-        { type: 'emberwane-scenario', fileVersion: 2, title: c.title, scenario: saved },
+        { type: 'emberwane-scenario', fileVersion: 4, title: c.title, scenario: saved },
         null,
         2,
       ) + '\n',
@@ -330,6 +331,7 @@ async function create(p: Page, c: Transfer, path: string) {
   await nameSky(p, localName)
   const saved = (await rows(p)).skies[0]!
   expect(saved.scenario.sky).toMatchObject({
+    atmosphere: 2,
     site: manifest.guidedObservations.site,
     seed: manifest.guidedObservations.seed,
     conditions: { observerSeed: 1 },
@@ -404,7 +406,7 @@ async function create(p: Page, c: Transfer, path: string) {
   // of a field. Expected data comes from the initial save before any trial.
   const expected = {
     type: 'emberwane-scenario',
-    fileVersion: 1,
+    fileVersion: 4,
     title: c.title,
     scenario: saved.scenario,
   }

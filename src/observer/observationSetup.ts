@@ -6,6 +6,7 @@ import type { ShowerConfiguration } from './examples'
 
 /** A complete setup can be staged independently of the playing observation. */
 export interface ObservationSetup extends ShowerConfiguration {
+  atmosphere?: 2
   observation: Observation
   landscapeId: LandscapeId
   conditions: Conditions

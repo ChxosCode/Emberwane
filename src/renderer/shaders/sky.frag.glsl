@@ -87,6 +87,12 @@ vec3 localSky(vec3 d, float h) {
   float loss = lossAt(h);
   float haze = 1.-exp(-.45*loss);
   vec3 color = nightAir(light,h,haze);
+#ifdef CLEAR_SKY
+  if(gl_FragCoord.x>=airRange.x && gl_FragCoord.x<airRange.y){
+    vec3 legacy=light.b>0. ? solarAir(d,h,haze,day) : color;
+    color=clearAirColor(d,light,color,legacy);
+  } else
+#endif
   if (light.b>0.) color = mix(color, solarAir(d,h,haze,day),light.b);
   color = sunDisk(color,d,pixel);
 

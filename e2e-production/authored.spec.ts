@@ -21,7 +21,8 @@ test('a local authored Perseid survives process restarts independently of the la
   await nameSky(source, name)
   const saved = (await rows(source)).skies[0]!
   expect(saved.scenario).toMatchObject({
-    formatVersion: 2,
+    formatVersion: 4,
+    sky: { atmosphere: 2 },
     meteors: [{ role: 'replacement', experiment: { massMg: 316 } }],
   })
   await trial(source, 710)
@@ -34,7 +35,7 @@ test('a local authored Perseid survives process restarts independently of the la
   await expect
     .poll(async () => (await rows(source)).named[0])
     .toMatchObject({
-      version: 3,
+      version: 5,
       snapshot: {
         kind: 'flight',
         scenario: {
@@ -64,7 +65,7 @@ test('a local authored Perseid survives process restarts independently of the la
   const file = await readFile(await (await pending).path(), 'utf8')
   expect(JSON.parse(file)).toEqual({
     type: 'emberwane-scenario',
-    fileVersion: 2,
+    fileVersion: 4,
     title: name,
     scenario: saved.scenario,
   })

@@ -3,6 +3,8 @@ import type { Vec3 } from '../../astronomy/vector'
 import type { RGB } from '../emission'
 
 export interface FlashSettings {
+  /** Omitted for an inherited profile. Never serialized as a meteor property. */
+  readonly localAir?: boolean
   readonly mode: 'off' | 'physical' | 'inspect'
   /** Fraction of the site's zenith optical depth due to aerosols. */
   readonly aerosolShare: number

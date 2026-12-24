@@ -35,6 +35,7 @@
     "e2e-upgrade/**/*.ts",
     "tools/release/**/*.ts",
     "tools/visual/**/*.ts",
+    "tools/optics/**/*.ts",
     "tools/perseids/**/*.ts",
     "*.config.ts"
   ]

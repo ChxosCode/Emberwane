@@ -48,7 +48,11 @@ export function sharedScenario(saved: Scenario, draft: ReturnType<typeof sharing
     draft.omit && canOmitAurora(saved)
       ? {
           ...rest,
-          formatVersion: saved.meteors ? authoredScenarioVersion : scenarioFormatVersion,
+          formatVersion: saved.sky.atmosphere
+            ? saved.formatVersion
+            : saved.meteors
+              ? authoredScenarioVersion
+              : scenarioFormatVersion,
         }
       : saved
   const result = resolveScenario({

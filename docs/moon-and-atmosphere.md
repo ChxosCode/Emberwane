@@ -1,5 +1,7 @@
 # Moon, planets and atmospheric appearance
 
+[Phase B](clear-sky.md) uses the same crossing, geometry and validated contrast readings in this guide. The diffuse lunar color follows atmospheric scattering. Older saved skies preserve their original rendering.
+
 ## Watch the same meteor twice
 
 1. In the observation view choose **Explore → Moonlit Geminids**. At 1× look just below and left of the Moon after about eight seconds. The bright point above the meteor is Jupiter.

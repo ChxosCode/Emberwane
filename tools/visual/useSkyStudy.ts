@@ -68,6 +68,7 @@ export function useSkyStudy<S extends Shot, T extends object>(
 ) {
   const { initial, scenes, siteOf } = programme
   const sky = useObserver(canvas, false, {
+    originalAtmosphere: true,
     shower: examples.watch.shower,
     seed: examples.watch.seed,
     observation: { site: siteOf(initial), epochUtcMs: initial.startUtcMs },

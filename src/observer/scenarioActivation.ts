@@ -1,3 +1,4 @@
+import { observingConditions } from '../simulation/visibility/environment'
 import { observeAt } from '../astronomy/observation'
 import type { PreviewRect, View } from './view'
 import type { MotionSolution } from '../simulation/solutions'
@@ -74,6 +75,7 @@ function openingLayers(
     minimumMg,
     profile,
     structure,
+    ...(sky.atmosphere && { atmosphere: sky.atmosphere }),
     conditions: sky.conditions,
     ...(scenario.aurora && { aurora: scenario.aurora }),
     landscapeId: sky.landscapeId,
@@ -119,7 +121,7 @@ function openingLayers(
       )
     : null
   const emission = scenario.aurora && auroraScience(scenario.aurora)
-  const conditions = emission ? { ...sky.conditions, aurora: emission } : sky.conditions
+  const conditions = observingConditions(sky, emission)
   let lastTick = tick
   let skyAt = snapshot
   let env = environment(snapshot, conditions)

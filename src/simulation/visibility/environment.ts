@@ -4,6 +4,7 @@ import type { SkySnapshot } from '../../astronomy/observation'
 import { dot, type Vec3 } from '../../astronomy/vector'
 import { auroraPair, auroralLuminance } from '../aurora/field'
 import type { AuroraSettings } from '../aurora/types'
+import { airProfile } from '../optics/profile'
 import { transmission } from './atmosphere'
 
 export interface Conditions {
@@ -34,7 +35,22 @@ export const defaultConditions: Conditions = Object.freeze({
 
 /** Derived observation inputs only. A camera, a device or a palette change
  * never changes the source of a visibility report. */
-export type ObservingConditions = Conditions & { readonly aurora?: AuroraSettings }
+export type ObservingConditions = Conditions & {
+  readonly atmosphere?: 2
+  readonly aurora?: AuroraSettings
+}
+
+export function observingConditions(
+  sky: { conditions: Conditions; atmosphere?: 2 },
+  aurora?: AuroraSettings | null,
+): ObservingConditions {
+  if (!sky.atmosphere && !aurora) return sky.conditions
+  return {
+    ...sky.conditions,
+    ...(sky.atmosphere && { atmosphere: sky.atmosphere }),
+    ...(aurora && { aurora }),
+  }
+}
 
 export interface SkyLight {
   skyMag: number
@@ -134,6 +150,7 @@ export function environment(sky: SkySnapshot, settings: ObservingConditions = de
     (limit !== null && !Number.isFinite(limit))
   )
     throw new RangeError('Invalid observing conditions')
+  const air = conditions.atmosphere === 2 ? airProfile(k, sky.site.elevationM) : null
   const moon = lunarAt(sky)
   const lunar = conditions.moonlight && moon.altitudeDeg > 0 ? moonlight(moon, k) : null
   const sun = horizontalToEnu(sky.sun)
@@ -174,6 +191,7 @@ export function environment(sky: SkySnapshot, settings: ObservingConditions = de
   }
   return {
     sky,
+    air,
     conditions,
     moon,
     altitudeOnly,

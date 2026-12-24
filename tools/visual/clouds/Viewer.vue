@@ -22,11 +22,29 @@ import { LunarStatus } from '../useSkyStudy'
 import WeatherControls from './WeatherControls.vue'
 import { useCloudStudy } from './study'
 import { scenes, site } from './scenes'
-import { methods, selectMethod, skyRay, clearingAt, type Method, type Deck } from './weather'
+import {
+  methods as cloudMethods,
+  selectMethod,
+  skyRay,
+  clearingAt,
+  type Method,
+  type Deck,
+} from './weather'
 
 const canvas = useTemplateRef('canvas')
 const study = useCloudStudy(canvas)
 const settings = study.settings
+const methods = computed<Partial<Record<Method, string>>>(() =>
+  settings.airMode ? { off: 'Original', A: 'Phase A', B: 'Phase B' } : cloudMethods,
+)
+function changeMode(clear: boolean) {
+  if (settings.airMode === clear) return
+  settings.airMode = clear
+  if (clear) {
+    settings.method = 'B'
+    settings.other = 'off'
+  }
+}
 const hidden = ref(false)
 const aiming = ref<{ deck: Deck; radius: number } | null>(null)
 const invalidAim = ref(false)
@@ -41,8 +59,8 @@ const canExpand = document.fullscreenEnabled
 const screenError = ref(false)
 const coords = computed(() => site(study.scene))
 const utc = computed(() => new Date(study.utcMs).toISOString().slice(0, 19).replace('T', ' '))
-const shortcuts = [
-  ['A / B / C', 'Layers, Hybrid or Volume'],
+const shortcuts = computed(() => [
+  settings.airMode ? ['A / B', 'Phase A or Phase B'] : ['A / B / C', 'Layers, Hybrid or Volume'],
   ['O', 'Original sky'],
   ['S', 'Compare or return to one view'],
   ['Space', 'Play or pause'],
@@ -57,7 +75,7 @@ const shortcuts = [
   ['H', 'Hide or show controls'],
   ['?', 'Help'],
   ['Esc', 'Close or cancel'],
-]
+])
 function showPanel(next: typeof panel.value, restore = true) {
   const origin = panel.value === 'adjust' ? adjust : help
   panel.value = panel.value === next ? null : next
@@ -165,6 +183,7 @@ function key(e: KeyboardEvent) {
     case 'b':
     case 'c':
     case 'o':
+      if (k === 'c' && settings.airMode) return
       selectMethod(settings, k === 'o' ? 'off' : (k.toUpperCase() as Method))
       break
     case ' ':
@@ -247,7 +266,10 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <main class="aurora wx carbon-surface" aria-label="Cloud study">
+  <main
+    class="aurora wx carbon-surface"
+    :aria-label="settings.airMode ? 'Clear sky study' : 'Cloud study'"
+  >
     <LunarStatus />
     <canvas
       ref="canvas"
@@ -320,7 +342,7 @@ onBeforeUnmount(() => {
       <div v-else class="study-top">
         <div class="scene-nav carbon-box">
           <label class="scene-choice ui-focus">
-            <span>Cloud study · {{ study.scene.id }}</span>
+            <span>{{ settings.airMode ? 'Clear sky' : 'Cloud study' }} · {{ study.scene.id }}</span>
             <strong>{{ study.scene.name }}</strong><ChevronDown />
             <select aria-label="Scene" :value="study.scene.id" @change="scene">
               <option v-for="s in scenes" :key="s.id" :value="s.id">
@@ -403,9 +425,9 @@ onBeforeUnmount(() => {
           <button
             ref="adjust"
             class="carbon-button"
-            aria-label="Adjust clouds"
+            :aria-label="settings.airMode ? 'Adjust atmosphere' : 'Adjust clouds'"
             :aria-expanded="panel === 'adjust'"
-            title="Adjust clouds"
+            :title="settings.airMode ? 'Adjust atmosphere' : 'Adjust clouds'"
             @click="showPanel('adjust')"
           >
             <SlidersHorizontal /><span>Adjust</span>
@@ -446,13 +468,35 @@ onBeforeUnmount(() => {
       >
         <div class="aurora-heading">
           <h2 ref="heading" tabindex="-1" id="panel-heading" class="ui-heading">
-            {{ panel === 'help' ? 'Cloud study' : 'Adjust clouds' }}
+            {{
+              panel === 'help'
+                ? 'Study guide'
+                : settings.airMode
+                  ? 'Clear atmosphere'
+                  : 'Adjust clouds'
+            }}
           </h2>
           <button class="carbon-icon" aria-label="Close panel" @click="showPanel(null)">
             <X />
           </button>
         </div>
         <div v-show="panel === 'adjust'" class="panel-section">
+          <div role="group" class="deck-types" aria-label="Study">
+            <button
+              class="carbon-button"
+              :aria-pressed="!settings.airMode"
+              @click="changeMode(false)"
+            >
+              Clouds
+            </button>
+            <button
+              class="carbon-button"
+              :aria-pressed="settings.airMode"
+              @click="changeMode(true)"
+            >
+              Clear sky
+            </button>
+          </div>
           <WeatherControls :study="study" @aim="aim" />
         </div>
         <div v-show="panel === 'help'" class="panel-section">
@@ -460,7 +504,12 @@ onBeforeUnmount(() => {
             Compare one sky at one instant. Switch methods during playback or drag the divider in
             Split view. Jump to a key moment with the icon beside Scene.
           </p>
-          <dl class="ui-readings">
+          <p v-if="settings.airMode">
+            Off shows the original sky. A uses the Phase A atmosphere. B uses the new model with
+            indirect light. Adjust affects Phase B only. Switch back to Clouds to compare cloud
+            shapes.
+          </p>
+          <dl v-else class="ui-readings">
             <dt>Off</dt>
             <dd>Original Emberwane sky</dd>
             <dt>A · Layers</dt>
@@ -470,11 +519,11 @@ onBeforeUnmount(() => {
             <dt>C · Volume</dt>
             <dd>Two volumes with deeper shadows</dd>
           </dl>
-          <p>
+          <p v-if="!settings.airMode">
             All three share experimental sky scattering. Select Clear air to isolate it. These are
             visual approximations. The scientific readings in the app stay unchanged.
           </p>
-          <p>
+          <p v-if="!settings.airMode">
             Coverage targets the layer area. Optical depth controls direct loss. Drift and evolution
             move each layer independently. A clearing follows the selected layer’s wind. Place it
             again to move it.

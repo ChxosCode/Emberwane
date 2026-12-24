@@ -22,6 +22,8 @@ At the Chicago coordinates on December 14 at 08:00 UTC, the default clear-sky as
 
 Disabling moonlight in the 2024 example restores 21.70 at zenith while leaving the lunar position, phase and meteor flights intact. The two years have different arrival sequences. Use one fixed UTC with overrides to study the same meteor under different skies.
 
+For the [clear-sky comparison and validation record](clear-sky.md), add `atmosphere: 2` to the observation inputs to select the new optical profile. The original observer and new model share the validated direct-light and contrast calculations below. GPU texture values never determine reported magnitudes.
+
 ## Light from a meteor
 
 [Direct transmission](../src/simulation/visibility/atmosphere.ts) uses the [Young (1994) approximation](https://doi.org/10.1364/AO.33.001108) for relative optical air mass X as a function of geometric elevation. We normalize its rounded coefficients to X = 1 at zenith. The horizon gives X ≈ 31.735. For negative elevations the horizon value bounds the approximation. Visibility checks handle the Earth separately. This approximates a full column of air for high-altitude light sources. Accuracy decreases at low elevation, particularly with variable aerosols.

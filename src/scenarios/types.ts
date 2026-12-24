@@ -18,9 +18,12 @@ import type { AuthoredMeteor } from './meteors/types'
 export const scenarioFormatVersion = 1
 export const authoredScenarioVersion = 2
 export const auroraScenarioVersion = 3
+export const atmosphereScenarioVersion = 4
 
 /** Inputs for the committed observation. Never store a registry object or an editor draft. */
 export interface ScenarioSky {
+  /** Absent in original skies. The atmosphere travels independently of appearance and shower. */
+  readonly atmosphere?: 2
   readonly epochUtcMs: number
   readonly site: ObserverSite
   readonly landscapeId: LandscapeId
@@ -77,7 +80,10 @@ export interface ScenarioCompatibility {
 
 export interface Scenario extends ScenarioValues {
   readonly formatVersion:
-    typeof scenarioFormatVersion | typeof authoredScenarioVersion | typeof auroraScenarioVersion
+    | typeof scenarioFormatVersion
+    | typeof authoredScenarioVersion
+    | typeof auroraScenarioVersion
+    | typeof atmosphereScenarioVersion
   readonly compatibility: ScenarioCompatibility
 }
 

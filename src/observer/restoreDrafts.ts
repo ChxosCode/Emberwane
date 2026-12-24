@@ -111,6 +111,7 @@ function readSetup(scenario: Scenario, rows: readonly EditorDraft[]): SetupDraft
   const { entries, flights, paths, enhanced, spectral, optics } = presentation
   const draft = setupDraft({
     ...selected.choice,
+    ...(scenario.sky.atmosphere && { atmosphere: scenario.sky.atmosphere }),
     observation: { epochUtcMs, site },
     seed: sky.seed,
     conditions: { ...sky.conditions },

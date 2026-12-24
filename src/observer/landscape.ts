@@ -1,3 +1,4 @@
+import { flashForAir } from '../simulation/optics/profile'
 import { landscapes, defaultLandscape, type LandscapeId } from '../landscapes/registry'
 import type { Horizontal } from '../astronomy/frames'
 import type { AppliedMeteor } from './authoredSky'
@@ -93,7 +94,7 @@ export function createSceneLighting() {
   }
 }
 
-const physical = { ...defaultFlash, mode: 'physical' } as const
+const normalFlash = { ...defaultFlash, mode: 'physical' } as const
 const shutter = exposurePresets.observation
 
 /** The ordinary sky only receives applied whole events. A single shutter
@@ -112,6 +113,7 @@ export function createObservationLighting() {
     const sources: (readonly FlashSource[])[] = []
     const beams: SurfaceBeam[] = []
     const k = env.conditions.extinction
+    const physical = flashForAir(normalFlash, env.air)
     for (const { solution, emission } of events) {
       if (
         !solution.light.peak ||

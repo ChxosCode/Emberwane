@@ -48,17 +48,24 @@ async function aim(p: Page, view: View) {
 
 async function pass(p: Page, afterMs: number) {
   await button(p, 'Play').click()
+  await expect(button(p, 'Pause')).toBeEnabled()
   await p.waitForFunction(
     (limit) => {
       const utc = document.querySelector<HTMLTimeElement>(
         'time[aria-label="Simulation UTC"]',
       )?.dateTime
-      return utc && Date.parse(utc) >= limit
+      if (!utc || Date.parse(utc) < limit) return false
+      // Pause on the same browser frame that observes the ninth second.
+      // A round trip to the driver can miss the ten-second rewind window.
+      const pause = document.querySelector<HTMLButtonElement>('button[aria-label="Pause"]')
+      if (!pause || pause.disabled) return false
+      pause.click()
+      return true
     },
     afterMs,
     { timeout: 30000 },
   )
-  await button(p, 'Pause').click()
+  await expect(button(p, 'Play')).toBeVisible()
   await settled(p)
   return (await time(p).getAttribute('datetime'))!
 }

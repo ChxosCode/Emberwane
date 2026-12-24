@@ -1,3 +1,4 @@
+import { observingConditions } from '../simulation/visibility/environment'
 import type { AuroraSettings } from '../simulation/aurora/types'
 import { shallowReactive } from 'vue'
 import { observeAt, type Observation } from '../astronomy/observation'
@@ -75,7 +76,7 @@ export function previewSetup({ location, current, options }: SetupDraft, aurora?
       sky.solarLongitudeJ2000Deg,
       current.minimumMg,
     )
-    const optics = environment(sky, aurora ? { ...options.conditions, aurora } : options.conditions)
+    const optics = environment(sky, observingConditions(options, aurora))
     return {
       observation,
       radiant: sky.radiant,

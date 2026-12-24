@@ -1,3 +1,4 @@
+import type { AirProfile } from '../simulation/optics/profile'
 import { sameSettings } from './workProtection'
 import type { PreviewRect } from './view'
 import { emptyAuthored, type AuthoredSky, type AppliedMeteor } from './authoredSky'
@@ -66,6 +67,7 @@ export function useFlightInspection(
   onResetTrial?: () => void,
   shower: Readonly<Ref<ShowerDefinition>> = shallowRef(geminidShower),
   authored: Readonly<Ref<AuthoredSky>> = shallowRef(emptyAuthored),
+  air?: Readonly<Ref<AirProfile | null>>,
 ) {
   const selected = shallowRef<Entry | null>(null)
   const applied = computed(() =>
@@ -182,7 +184,7 @@ export function useFlightInspection(
   watch(canCompare, (enabled) => {
     if (!enabled) compare.value = false
   })
-  const looks = useAppearance()
+  const looks = useAppearance(air)
   // Rendering and detection always retain the root. A component selection
   // only changes the diagnostics, plot and tracked point.
   const componentId = ref('')

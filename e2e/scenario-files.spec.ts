@@ -423,3 +423,41 @@ test('fast numerical autoplay is reviewed explicitly and preserves the requested
   await nameSky(p, 'Speed')
   expect((await rows(p)).skies[0]?.scenario).toEqual(target.scenario)
 })
+
+test('the atmospheric upgrade forks the stored sky, leaving the active workspace and edits alone', async ({
+  page: p,
+}) => {
+  await list(p)
+  await choose(p)
+  await activate(p)
+  await click(p, 'Explore', 'Save a copy')
+  await nameSky(p, 'Archive')
+  const old = (await rows(p)).skies[0]!
+  expect(old.scenario).toEqual(file.scenario)
+  await p.keyboard.press('t')
+  await expect
+    .poll(async () => (await rows(p)).named[0]?.snapshot.scenario.presentation.paths)
+    .toBe(!old.scenario.presentation.paths)
+  const before = await rows(p)
+  await click(p, 'Explore', 'Save a copy')
+  await p.getByRole('checkbox', { name: 'Use new atmosphere' }).check()
+  await expect(p.getByRole('dialog')).toContainText('last saved sky')
+  await nameSky(p, 'Modern')
+  const next = await rows(p)
+  expect(next.skies).toHaveLength(2)
+  expect(next.skies.find((r) => r.id === old.id)).toEqual(old)
+  expect(next.skies.find((r) => r.name === 'Modern')?.scenario).toEqual({
+    ...old.scenario,
+    formatVersion: 4,
+    sky: { ...old.scenario.sky, atmosphere: 2 },
+  })
+  expect(next.named).toEqual(before.named)
+  await click(p, 'Explore', 'Save a copy')
+  await expect(p.getByRole('checkbox', { name: 'Use new atmosphere' })).not.toBeChecked()
+  await nameSky(p, 'Live')
+  const ordinary = await rows(p)
+  expect(ordinary.skies.find((r) => r.name === 'Live')?.scenario).toMatchObject({
+    formatVersion: 1,
+    presentation: { paths: !old.scenario.presentation.paths },
+  })
+})

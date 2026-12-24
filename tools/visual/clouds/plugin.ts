@@ -23,6 +23,7 @@ export function clouds(): Plugin {
        const weather = createWeather(renderer,camera,scene,terrain,illumination.uniforms)
        resources.push(weather)`,
       )
+      code = inject(code, 'sky.air.prepare(', 'weather.prepareAir(sky.air,')
       code = inject(
         code,
         'renderer.render(scene, camera)',

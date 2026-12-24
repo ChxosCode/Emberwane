@@ -126,7 +126,9 @@ export function inspectTransfer(
       checkAuroraTransfer(c, bytes, sample)
     } else if (c.authored) {
       const file = JSON.parse(bytes.toString('utf8'))
-      assert.equal(file.fileVersion, 2)
+      assert.equal(file.fileVersion, 4)
+      assert.equal(file.scenario.formatVersion, 4)
+      assert.equal(file.scenario.sky.atmosphere, 2)
       assert.equal(file.title, c.title)
       const [primary, copy] = file.scenario.meteors
       assert.equal(file.scenario.meteors.length, 2)

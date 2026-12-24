@@ -22,10 +22,12 @@ export interface LocalScenario {
 export const checkpointVersion = 2
 export const authoredCheckpointVersion = 3
 export const auroraCheckpointVersion = 4
+export const atmosphereCheckpointVersion = 5
 
 /** Version the private envelope independently. In particular, a scenario with
  * both authorship and an aurora always needs the aurora-capable reader. */
 export function checkpointVersionFor(scenario: Scenario) {
+  if (scenario.sky.atmosphere) return atmosphereCheckpointVersion
   if (scenario.aurora) return auroraCheckpointVersion
   return scenario.meteors ? authoredCheckpointVersion : checkpointVersion
 }
@@ -58,13 +60,15 @@ export interface ResumedWorkspace extends OwnedCheckpoint {
 }
 
 interface ScenarioContents {
+  readonly atmosphere?: 2
   readonly authoredCount?: number
   readonly auroraMode?: 'off' | 'creative' | 'oval'
 }
 
 /** Neither saved nor autosaved list rows need the private location or anchor. */
-export function summarizeContents({ meteors, aurora }: Scenario): ScenarioContents {
+export function summarizeContents({ meteors, aurora, sky }: Scenario): ScenarioContents {
   return {
+    ...(sky.atmosphere && { atmosphere: sky.atmosphere }),
     ...(meteors && { authoredCount: meteors.length }),
     ...(aurora && { auroraMode: aurora.enabled ? aurora.placement.kind : 'off' }),
   }
@@ -238,7 +242,8 @@ function decodeCheckpoint(
     version !== 1 &&
     version !== checkpointVersion &&
     version !== authoredCheckpointVersion &&
-    version !== auroraCheckpointVersion
+    version !== auroraCheckpointVersion &&
+    version !== atmosphereCheckpointVersion
   )
     return failure('incompatible', 'This checkpoint version is unsupported.')
   const common = ['owner', 'version', 'revision', 'modifiedAt', 'snapshot'] as const
