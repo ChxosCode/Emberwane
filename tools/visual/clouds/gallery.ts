@@ -1,0 +1,169 @@
+interface Capture {
+  id: string
+  name: string
+  seed: number
+  utcMs: number
+  notes: string
+  images: { label: string; file: string; difference: number | null }[]
+}
+
+// Keep the comparison usable from a local folder, including when file:// fetches are blocked.
+export function gallery(cases: Capture[]): string {
+  if (!cases.length) throw Error('No cloud captures')
+  for (const item of cases) {
+    if (item.images.length < 2) throw Error('Missing comparison for ' + item.id)
+    for (const image of item.images) {
+      if (!/^(?:\.\/)?(?:[\w-]+\/)*[\w.-]+\.png$/i.test(image.file))
+        throw Error('Expected a local PNG')
+    }
+  }
+  const data = JSON.stringify(cases).replaceAll('<', '\\u003c')
+  return `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud comparisons · Emberwane C.5.1</title>
+<style>
+  * {box-sizing:border-box}
+  :root {color-scheme:dark; background:#101113; color:#f3f4f5; font:15px/1.45 system-ui,sans-serif}
+  body {max-width:1630px; margin:auto; padding:clamp(12px,2vw,30px)}
+  header,.controls,.meta,.links {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px}
+  h1,p {margin:0}
+  h1 {font-size:clamp(19px,2vw,24px); font-weight:550; letter-spacing:-.025em}
+  small,.links,.meta {color:#bfc3ca; font-size:13px; font-variant-numeric:tabular-nums}
+  .tag {font:12px ui-monospace,monospace; letter-spacing:.1em}
+  main {display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:24px; margin-top:18px}
+  button,select {background:#25272b; color:inherit; font:inherit; border:none; border-radius:4px; min-height:40px; padding:6px 12px; cursor:pointer}
+  select {max-width:100%; min-width:0; text-overflow:ellipsis}
+  button:hover,select:hover {background:#383b40}
+  button[aria-pressed=true] {background:#e5e8eb; color:#121315; font-weight:550}
+  :focus-visible,.frame:focus-within {outline:2px solid #f8f8f8; outline-offset:3px}
+  .controls {display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+  .modes {display:flex; gap:2px}
+  .frame {position:relative; aspect-ratio:8/5; margin:12px 0 8px; background:#08090b; overflow:hidden}
+  .frame img,.frame input {position:absolute; inset:0; margin:0; width:100%; height:100%}
+  .frame img:nth-child(2) {clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+  .frame i {position:absolute; inset:0 auto 0 var(--cut); width:1px; background:white; box-shadow:0 0 4px black}
+  .frame i::after {content:"↔"; position:absolute; top:50%; transform:translate(-50%,-50%); border-radius:50%; background:#151619; padding:4px 8px}
+  .frame input {opacity:0; cursor:ew-resize; touch-action:pan-y}
+  a {color:#e1e5eb; text-underline-offset:3px}
+  .meta {margin:18px 0 6px}
+  #notes {margin-bottom:8px; max-width:85ch}
+  nav {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:max-content; gap:8px; align-content:start; max-height:calc(100dvh - 115px); overflow:auto; padding:5px}
+  nav button {min-width:0; padding:3px 3px 6px; font-size:12px; line-height:1.3; text-align:left; overflow-wrap:anywhere}
+  nav img {display:block; width:100%; aspect-ratio:8/5; margin-bottom:5px}
+  nav span {display:block; margin-inline:4px}
+  nav [aria-pressed=true] span::before {content:"✓ "}
+  @media (max-width:1000px) {
+    main {grid-template-columns:minmax(0,1fr)}
+    nav {grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); max-height:none}
+  }
+  @media (max-width:590px) {
+    .controls {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .modes {grid-area:2/1/3/3}
+    .modes button {flex:1}
+    #scene {width:100%}
+    select,button {min-height:44px; font-size:16px}
+  }
+</style>
+<header>
+  <div><small class="tag">EMBERWANE / C.5.1</small><h1>Cloud comparisons</h1></div>
+  <select aria-label="Scene" id="scene"></select>
+</header>
+<main>
+  <section aria-label="Matched frames">
+    <div class="controls">
+      <select aria-label="Left image" id="left"></select>
+      <div class="modes" role="group" aria-label="View">
+        <button>Left</button><button>Split</button><button>Right</button>
+      </div>
+      <select aria-label="Right image" id="right"></select>
+    </div>
+    <div class="frame" id="frame">
+      <img id="b" alt=""><img id="a" alt=""><i></i>
+      <input type="range" id="cut" aria-label="Comparison divider" min="0" max="100" value="50">
+    </div>
+    <div class="links">
+      <a id="openA" target="_blank" rel="noopener"></a>
+      <span>1280 × 800</span>
+      <a id="openB" target="_blank" rel="noopener"></a>
+    </div>
+    <div aria-live="polite">
+      <div class="meta"><span id="time"></span><span id="diff"></span></div>
+      <p id="notes"></p>
+    </div>
+    <small>Drag the divider or focus it and use arrow keys. Mean absolute RGB differences compare
+      a fixed crop with Reference. Realism needs a separate visual review.</small>
+  </section>
+  <nav id="strip" aria-label="All scenes"></nav>
+</main>
+<script>
+  const captures = ${data}
+  const byId = id => document.getElementById(id)
+  const scene = byId('scene'), strip = byId('strip'), cut = byId('cut')
+  const sides = [byId('left'), byId('right')]
+  const modes = document.querySelectorAll('.modes button')
+  function divide() {
+    const percent = cut.valueAsNumber
+    byId('frame').style.setProperty('--cut', percent + '%')
+    byId('frame').querySelector('i').hidden = percent === 0 || percent === 100
+    cut.setAttribute('aria-valuetext', percent + '% left, ' + (100 - percent) + '% right')
+    const active = percent === 100 ? 0 : percent === 0 ? 2 : 1
+    modes.forEach((button,i) => button.setAttribute('aria-pressed', i === active))
+  }
+  modes.forEach((button,i) => button.onclick = () => {
+    cut.value = [100,50,0][i]
+    divide()
+  })
+  cut.oninput = divide
+  function compare() {
+    const shot = captures[scene.selectedIndex]
+    const differences = sides.map((select,i) => {
+      const image = shot.images[select.selectedIndex]
+      const link = byId(i ? 'openB' : 'openA'), photo = byId(i ? 'b' : 'a')
+      photo.alt = shot.name + ' · ' + image.label
+      link.textContent = (i ? 'Right' : 'Left') + ' PNG ↗'
+      link.href = photo.src = image.file
+      return image.difference === null ? '—' : image.difference.toFixed(2)
+    })
+    byId('diff').textContent = 'RGB difference · Left ' + differences[0] + ' / Right ' + differences[1]
+  }
+  function show() {
+    const shot = captures[scene.selectedIndex]
+    sides.forEach((select,i) => {
+      const previous = select.value
+      select.replaceChildren(...shot.images.map(image => new Option(image.label)))
+      select.value = shot.images.some(image => image.label === previous)
+        ? previous : i ? 'Reference' : shot.images[0].label
+      if (select.selectedIndex < 0) select.selectedIndex = i
+    })
+    if (sides[0].selectedIndex === sides[1].selectedIndex) sides[0].selectedIndex = sides[1].selectedIndex === 0 ? 1 : 0
+    Array.from(strip.children).forEach((button,i) => button.setAttribute('aria-pressed', i === scene.selectedIndex))
+    byId('notes').textContent = shot.notes
+    byId('time').textContent = 'Seed ' + shot.seed + ' · ' + new Date(shot.utcMs).toISOString().replace('T',' ').replace('Z',' UTC')
+    compare()
+  }
+  captures.forEach((shot,i) => {
+    scene.add(new Option(shot.id + ' · ' + shot.name, shot.id))
+    const button = document.createElement('button'), image = new Image(), name = document.createElement('span')
+    image.alt = ''
+    image.src = shot.images[0].file
+    name.textContent = shot.name
+    button.append(image,name)
+    button.onclick = () => {
+      scene.selectedIndex = i
+      show()
+      if (matchMedia('(max-width:1000px)').matches) {
+        scene.focus()
+        window.scrollTo(0,0)
+      }
+    }
+    strip.append(button)
+  })
+  scene.onchange = show
+  sides.forEach(select => select.onchange = compare)
+  divide()
+  show()
+</script>
+</html>`
+}

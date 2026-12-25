@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { selectMethod } from './weather'
+import { diagnostics, selectMethod } from './weather'
+import LabControls from './LabControls.vue'
 import { Cloud, Crosshair, Dices, RotateCcw, Trash2, Undo2 } from '@lucide/vue'
 import {
   applyPattern,
@@ -24,8 +25,8 @@ import Readings from './Readings.vue'
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
 const emit = defineEmits<{ place: [Deck, Region['kind'], number?] }>()
 const config = computed(() => study.settings.field!)
-const pages = ['Weather', 'Regions', 'Air', 'Readings'] as const
-const tab = ref<(typeof pages)[number]>('Weather')
+const pages = ['Weather', 'Regions', 'Air', 'Readings', 'Lab'] as const
+const tab = ref<(typeof pages)[number]>(diagnostics ? 'Lab' : 'Weather')
 const selected = ref<number>()
 const undo = shallowRef<readonly Region[]>()
 const preset = ref<Pattern | ''>(scenePattern(study.scene))
@@ -54,7 +55,7 @@ function randomize() {
 function initial() {
   preset.value = scenePattern(study.scene)
   deck.value = !config.value.low.coverage && config.value.high.coverage ? 'high' : 'low'
-  selected.value = undefined
+  selected.value = config.value.regions.at(-1)?.id
   undo.value = undefined
   revert()
 }
@@ -113,7 +114,7 @@ const count = computed(() => config.value.regions.length)
 <template>
   <div class="deck-types phase-tabs" role="group" aria-label="Study controls">
     <button
-      v-for="name in pages"
+      v-for="name in diagnostics ? pages : pages.slice(0, 4)"
       :key="name"
       class="carbon-button"
       :aria-pressed="tab === name"
@@ -300,6 +301,7 @@ const count = computed(() => config.value.regions.length)
     </template>
     <button class="ui-button" v-if="undo" @click="restore"><Undo2 />Undo reset</button>
   </template>
+  <LabControls v-else-if="tab === 'Lab'" :study="study" />
   <AirControls v-else-if="tab === 'Air'" :study="study" />
   <Readings v-else :study="study" />
 </template>

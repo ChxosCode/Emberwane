@@ -4,6 +4,8 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
+**[Phase C.5.1 · Cloud diagnostics](docs/cloud-diagnostics.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c5`. Choose **Daylight**, press **M** and compare **Adjust → Lab → Steps** with Standard. Try **Shadows** at the Moonlit Geminids crossing. The [field photograph guide](docs/cloud-references.md) covers five cloud families.
+
 **[Phase C · Procedural clouds](docs/procedural-clouds.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c`. Choose **Moonlit Geminids**, press **M**, then use **Adjust → Readings → Measure meteor**. Shape the sky in **Weather** and place clouds and clearings in **Regions**. This local study keeps its settings separate from the app and saved scenarios.
 
 **[Phase B · Clear skies](docs/clear-sky.md).** New observations and astronomical examples use the new atmosphere. Older scenarios keep their own optics. To try the new model without changing the original, choose **Save a copy → Use new atmosphere**. Run `npm run study:clouds` and open `http://127.0.0.1:5196/?air` to compare the original sky, Phase A and Phase B.

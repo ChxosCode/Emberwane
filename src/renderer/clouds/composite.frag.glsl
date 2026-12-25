@@ -4,6 +4,7 @@ uniform sampler2D original;
 uniform sampler2D layerLeft;
 uniform sampler2D layerRight;
 uniform vec2 imageSize;
+uniform vec2 filterRadius;
 uniform float divider;
 uniform ivec2 modes;
 uniform vec3 nearAir; // effective vertical depths of molecules and aerosols, scale height
@@ -12,8 +13,8 @@ uniform vec3 nearAir; // effective vertical depths of molecules and aerosols, sc
 vec3 adjacent(ivec2 p){
   return texelFetch(original,clamp(p,ivec2(0),ivec2(imageSize)-1),0).rgb;
 }
-vec4 reconstruct(sampler2D tex,vec2 uv){
-  vec2 r=vec2(.73)/vec2(textureSize(tex,0));
+vec4 reconstruct(sampler2D tex,vec2 uv,float radius){
+  vec2 r=vec2(radius)/vec2(textureSize(tex,0));
   return .25*(textureLod(tex,uv+r,0.)+textureLod(tex,uv-r,0.)+
     textureLod(tex,uv+vec2(-r.x,r.y),0.)+textureLod(tex,uv+vec2(r.x,-r.y),0.));
 }
@@ -25,7 +26,7 @@ void main(){
   int mode=first?modes.x:modes.y;
   if(mode==0||d.y<0.){ gl_FragColor=inputColor; return; }
   vec2 uv=gl_FragCoord.xy/imageSize;
-  vec4 layer=first?reconstruct(layerLeft,uv):reconstruct(layerRight,uv);
+  vec4 layer=first?reconstruct(layerLeft,uv,filterRadius.x):reconstruct(layerRight,uv,filterRadius.y);
   if(mode==3){gl_FragColor=vec4(vec3(layer.a),1.);return;}
   if(layer.a>=1. && dot(layer.rgb,layer.rgb)==0.){gl_FragColor=inputColor;return;}
 

@@ -5,7 +5,8 @@ import type { LandscapeId } from '../../../src/landscapes/registry'
 import { exampleObservation } from '../../../src/observer/examples'
 import { createScenario, openingAt } from '../../../src/scenarios'
 import { scenes as auroras, siteOf, studyScenario } from '../aurora/scenes'
-import { decks, phaseC, type Preset, type Settings } from './weather'
+import { decks, diagnostics, phaseC, type Preset, type Settings } from './weather'
+import { withRegions } from './lab'
 
 const reference = (id: 'AU08' | 'AU09' | 'AF02') => auroras.find((s) => s.id === id)!
 const shot = (hour: number, minute: number, azimuth: number, altitude: number, fov = 70) => ({
@@ -24,6 +25,8 @@ const skyList: Array<{
   landscape: LandscapeId
   seed: number
   preset: Preset
+  pattern?: Pattern
+  placed?: boolean
   skyMag?: number
   source?: 'AU08' | 'AU09' | 'AF02'
 }> = [
@@ -138,6 +141,14 @@ function referenceFrame(id: Parameters<typeof reference>[0]) {
   const { startUtcMs, peakMs, view } = reference(id)
   return { startUtcMs, peakMs, view }
 }
+if (diagnostics) {
+  const daylight = skyList[1]!
+  skyList.push(
+    { ...daylight, name: 'Rolling banks', pattern: 'banks' },
+    { ...daylight, name: 'Thin veil', pattern: 'veil' },
+    { ...daylight, name: 'Placed formation', pattern: 'clear', placed: true },
+  )
+}
 export const scenes = skyList.map((s, i) => ({ ...s, id: 'CL' + String(i + 1).padStart(2, '0') }))
 export type CloudScene = (typeof scenes)[number]
 
@@ -177,20 +188,22 @@ const defaults: Record<Preset, Pattern> = {
   grey: 'overcast',
   storm: 'storm',
 }
-export const scenePattern = (s: CloudScene) => defaults[s.preset]
+export const scenePattern = (s: CloudScene) => s.pattern ?? defaults[s.preset]
 export function initialSettings(s: CloudScene, previous?: Settings): Settings {
+  // Frame the sunset between banks. Use an edge across the Moonlit
+  // meteor. The archive keeps its own seeds and original distribution.
+  const field = phaseC
+    ? weather(
+        scenePattern(s),
+        s.id === 'CL06' ? 126 : s.id === 'CL01' || s.id === 'CL12' ? 25 : s.seed,
+        s.startUtcMs,
+        airProfile(0.2, site(s).elevationM),
+      )
+    : null
   return {
     sceneVisit: (previous?.sceneVisit ?? 0) + 1,
-    // Frame the sunset between banks. Use an edge across the Moonlit
-    // meteor. The archive keeps its own seeds and original distribution.
-    field: phaseC
-      ? weather(
-          scenePattern(s),
-          s.id === 'CL06' ? 126 : s.id === 'CL01' || s.id === 'CL12' ? 25 : s.seed,
-          s.startUtcMs,
-          airProfile(0.2, site(s).elevationM),
-        )
-      : null,
+    trial: previous?.trial ?? 'reference',
+    field: field && s.placed ? withRegions(field, s.view, s.startUtcMs + s.peakMs, 1) : field,
     airMode:
       !phaseC &&
       (previous?.airMode ??

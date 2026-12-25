@@ -3,6 +3,7 @@ uniform sampler2D indirect;
 uniform bool airLit;
 uniform int samples;
 uniform int shadows;
+uniform int lightGroup;
 uniform bool transmissionOnly;
 uniform float urban;
 
@@ -120,7 +121,7 @@ void main(){
     // Integrate extinction at every step. Only the slowly changing
     // illumination is evaluated at the optical centroid of each group.
     // Reference uses a separate light sample at every occupied step.
-    int groupSize=k==1||samples>=80?1:samples>20?3:6;
+    int groupSize=k==1?1:lightGroup;
     for(int begin=0;begin<count;begin+=groupSize){
       int stop=min(count,begin+groupSize);
       float weight=0.,moment=0.,mass=0.;

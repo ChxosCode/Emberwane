@@ -180,6 +180,8 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 **Phase C · Implemented in the dedicated viewer.** [Procedural clouds](procedural-clouds.md) adds five families, ten presets and eight local regions. Coverage and optical depth are independent. A creator can add an isolated formation to an empty layer. Clearings take precedence in their own layer. The Moonlit Geminids comparison samples the full crossing for direct light.
 
+**C.5.1 · Assessment complete.** The [diagnostics lab](cloud-diagnostics.md) compares sampling choices and GPU passes at a fixed instant. The [ground-level reference guide](cloud-references.md) identifies where cloud shape, atmospheric lighting and sampling need separate attention. The next research step is to test tapered low formations and fibrous high clouds against the original field.
+
 **Later integration.** Use the same layers for obscuration and for light scattered from the Sun, Moon, artificial sources and bright meteors. Study sunrise and sunset color and the difference between a dark rural sky and a bright city under overcast. Give later phenomena access to the same cloud state. [Prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) operate at different heights and serve different purposes. Neither supplies a general weather model.
 
 **Next comparison.** Replay [Moonlit Geminids](moon-and-atmosphere.md#watch-the-same-meteor-twice) through a moving cloud edge. Keep the crossing and emitted power fixed. Compare the rendered streak, received light and observer estimate before and after a seek. Compare simulated cloud cover with an explicitly visual treatment that leaves measurements unchanged.

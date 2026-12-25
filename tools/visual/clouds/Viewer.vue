@@ -23,7 +23,9 @@ import { placeRegion, type Region } from '../../../src/simulation/clouds/weather
 import WeatherControls from './WeatherControls.vue'
 import { useCloudStudy } from './study'
 import { scenes, site } from './scenes'
+import { trials } from './lab'
 import {
+  diagnostics,
   methods as cloudMethods,
   selectMethod,
   skyRay,
@@ -36,10 +38,14 @@ const canvas = useTemplateRef('canvas')
 const study = useCloudStudy(canvas)
 const settings = study.settings
 const modern = !!settings.field
-const names = { off: 'Clear', B: 'Clouds', C: 'Reference', A: 'Transmission' } as const
 const methods = computed<Partial<Record<Method, string>>>(() =>
   modern
-    ? names
+    ? {
+        off: 'Clear',
+        B: diagnostics ? settings.quality[0]!.toUpperCase() + settings.quality.slice(1) : 'Clouds',
+        C: trials[settings.trial].label,
+        A: 'Transmission',
+      }
     : settings.airMode
       ? { off: 'Original', A: 'Phase A', B: 'Phase B' }
       : cloudMethods,
@@ -74,7 +80,12 @@ const coords = computed(() => site(study.scene))
 const utc = computed(() => new Date(study.utcMs).toISOString().slice(0, 19).replace('T', ' '))
 const shortcuts = computed(() => [
   modern
-    ? ['B / C / T', 'Clouds, Reference or Transmission']
+    ? [
+        'B / C / T',
+        diagnostics
+          ? 'Quality, lab comparison or transmission'
+          : 'Clouds, Reference or Transmission',
+      ]
     : settings.airMode
       ? ['A / B', 'Phase A or Phase B']
       : ['A / B / C', 'Layers, Hybrid or Volume'],
@@ -305,7 +316,13 @@ onBeforeUnmount(() => {
     class="aurora wx carbon-surface"
     :class="{ 'wx-phase': modern }"
     :aria-label="
-      modern ? 'Phase C cloud study' : settings.airMode ? 'Clear sky study' : 'Cloud study'
+      diagnostics
+        ? 'Cloud diagnostics'
+        : modern
+          ? 'Phase C cloud study'
+          : settings.airMode
+            ? 'Clear sky study'
+            : 'Cloud study'
     "
   >
     <LunarStatus />
@@ -393,8 +410,16 @@ onBeforeUnmount(() => {
         <div class="scene-nav carbon-box">
           <label class="scene-choice ui-focus">
             <span
-              >{{ modern ? 'Phase C' : settings.airMode ? 'Clear sky' : 'Cloud study' }} ·
-              {{ study.scene.id }}</span
+              >{{
+                diagnostics
+                  ? 'C.5.1'
+                  : modern
+                    ? 'Phase C'
+                    : settings.airMode
+                      ? 'Clear sky'
+                      : 'Cloud study'
+              }}
+              · {{ study.scene.id }}</span
             >
             <strong>{{ study.scene.name }}</strong><ChevronDown />
             <select aria-label="Scene" :value="study.scene.id" @change="scene">
@@ -550,9 +575,18 @@ onBeforeUnmount(() => {
             Split view. Jump to a key moment with the icon beside Scene.
           </p>
           <template v-if="modern">
+            <p v-if="diagnostics">
+              Adjust → Lab sets the comparison (C). Use B for the selected quality or compare both
+              sides. Measurements use the same weather throughout.
+              <a href="/?phase=c" target="_blank" rel="noopener">Original Phase C</a>
+            </p>
+            <p v-else>
+              <a href="/?phase=c5" target="_blank" rel="noopener">Open C.5.1 diagnostics</a> to
+              isolate rendering settings.
+            </p>
             <p>
-              Clear keeps the Phase B sky. Clouds uses the selected quality. Reference samples the
-              same formations more densely and may play slowly. Transmission shows direct light from
+              Clear keeps the Phase B sky. B uses the selected quality. Reference samples the same
+              formations more densely and may play slowly. Transmission shows direct light from
               black (0%) to white (100%).
             </p>
             <p>

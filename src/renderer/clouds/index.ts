@@ -39,13 +39,15 @@ import airPath from '../shaders/airPath.glsl?raw'
 import field from './field.glsl?raw'
 import lighting from './light.frag.glsl?raw'
 import composite from './composite.frag.glsl?raw'
+import { sampling, type CloudPass, type Sampling } from './sampling'
 
-const limits = { light: 420, standard: 512, fine: 1152 }
 export type CloudMode = 'clear' | 'clouds' | 'reference' | 'transmission'
 const index = { clear: 0, clouds: 1, reference: 2, transmission: 3 }
 export interface CloudView {
   weather: Weather
-  quality: keyof typeof limits
+  quality: Exclude<keyof typeof sampling, 'reference'>
+  comparison?: Sampling
+  measure?: (pass: CloudPass, draw: () => void) => void
   left: CloudMode
   right: CloudMode | null
   divide: number
@@ -138,6 +140,8 @@ export function cloudRenderer(
     modes: { value: new Vector2() },
     samples: { value: 20 },
     shadows: { value: 2 },
+    lightGroup: { value: 6 },
+    filterRadius: { value: new Vector2() },
     transmissionOnly: { value: false },
     urban: { value: 0 },
     airColumns: { value: null as Texture | null },
@@ -271,8 +275,9 @@ export function cloudRenderer(
         free(i)
         return
       }
-      const ref = method === 'reference'
-      const cap = ref ? 1280 : method === 'transmission' ? 768 : limits[quality]
+      const config =
+        method === 'reference' ? (view.comparison ?? sampling.reference) : sampling[quality]
+      const cap = method === 'transmission' ? 768 : config.cap
       const scale = Math.min(1, cap / Math.max(size.x, size.y))
       const w = Math.max(1, Math.round(size.x * scale)),
         h = Math.max(1, Math.round(size.y * scale))
@@ -285,21 +290,28 @@ export function cloudRenderer(
       buffer.scissorTest = true
       buffer.scissor.set(x, 0, Math.min(w, Math.ceil(to * w) + 2) - x, h)
       u.transmissionOnly.value = method === 'transmission'
-      u.samples.value = ref ? 80 : quality === 'light' ? 12 : quality === 'fine' ? 36 : 18
-      u.shadows.value = ref ? 5 : quality === 'fine' ? 3 : 1
+      u.samples.value = config.steps
+      u.shadows.value = config.shadows
+      u.lightGroup.value = config.group
+      u.filterRadius.value.setComponent(i, config.radius)
       bindTarget(renderer, buffer)
       renderer.render(march.scene, camera)
       ;(i === 0 ? u.layerLeft : u.layerRight).value = buffer.texture
     }
+    const run = view.measure ?? ((_pass: CloudPass, draw: () => void) => draw())
     try {
-      bindTarget(renderer, original)
-      renderer.render(sky, camera)
-      side(0, left, 0, u.divider.value)
-      side(1, right ?? 'clear', u.divider.value, 1)
+      run('sky', () => {
+        bindTarget(renderer, original)
+        renderer.render(sky, camera)
+      })
+      run('volume', () => {
+        side(0, left, 0, u.divider.value)
+        side(1, right ?? 'clear', u.divider.value, 1)
+      })
     } finally {
       renderer.setRenderTarget(null)
     }
-    renderer.render(combine.scene, camera)
+    run('composite', () => renderer.render(combine.scene, camera))
   }
   return {
     render,

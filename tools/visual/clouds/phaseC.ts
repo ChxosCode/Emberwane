@@ -11,7 +11,9 @@ import type { clearLight } from '../../../src/renderer/clearSky'
 import type { Illumination } from '../../../src/renderer/illumination'
 import { cloudRenderer, type CloudMode } from '../../../src/renderer/clouds'
 import { airProfile } from '../../../src/simulation/optics/profile'
-import type { Method } from './weather'
+import { diagnostics, type Method } from './weather'
+import { trials } from './lab'
+import { batch, measurePasses } from './passTimer'
 import { current } from './bridge'
 import { installCloudProbe } from './probeClouds'
 
@@ -23,6 +25,7 @@ const modes: Record<Method, CloudMode> = {
 }
 declare global {
   interface Window {
+    measureCloudPasses?: typeof measurePasses
     cloudResources?: () => ReturnType<typeof cloudRenderer>['stats']
   }
 }
@@ -36,6 +39,7 @@ export function createStudyWeather(
   const clouds = cloudRenderer(renderer, camera, scene, terrain, light)
   const stats = () => clouds.stats
   window.cloudResources = stats
+  if (diagnostics) window.measureCloudPasses = measurePasses
   const detach = installCloudProbe(renderer, camera)
   let air: ReturnType<typeof clearLight> | undefined
   let profile = airProfile(0.2, 0)
@@ -47,23 +51,30 @@ export function createStudyWeather(
     },
     draw(utc: number, size: Vector2, city: number) {
       const s = current!.settings
-      clouds.render(
-        {
-          weather: s.field!,
-          quality: s.quality,
-          left: modes[s.method],
-          right: s.split ? modes[s.other] : null,
-          divide: s.divide,
-        },
-        utc,
-        size,
-        city,
-        profile,
-        air?.tables,
-      )
+      const timer = batch
+      const render = () =>
+        clouds.render(
+          {
+            comparison: trials[s.trial].config,
+            ...(timer && timer.scope !== 'combined' && { measure: timer.measure }),
+            weather: s.field!,
+            quality: s.quality,
+            left: modes[s.method],
+            right: s.split ? modes[s.other] : null,
+            divide: s.divide,
+          },
+          utc,
+          size,
+          city,
+          profile,
+          air?.tables,
+        )
+      if (timer?.scope === 'combined') timer.measure('combined', render)
+      else render()
     },
     dispose() {
       if (window.cloudResources === stats) delete window.cloudResources
+      if (diagnostics) delete window.measureCloudPasses
       detach()
       clouds.dispose()
     },

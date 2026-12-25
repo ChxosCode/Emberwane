@@ -20,6 +20,8 @@
     "preview": "vite preview",
     "baseline": "vite build --ssr tools/visual/run.ts --outDir node_modules/.cache/emberwane-baseline && node node_modules/.cache/emberwane-baseline/run.js",
     "review:clouds": "node tools/visual/clouds/review.ts",
+    "review:cloud-lab": "node tools/visual/clouds/reviewLab.ts",
+    "review:cloud-motion": "node tools/visual/clouds/motionReview.ts",
     "study:clouds": "node tools/visual/clouds/serve.ts",
     "study:aurora": "node tools/visual/aurora/serve.ts",
     "study:visual": "npm run baseline -- --study",

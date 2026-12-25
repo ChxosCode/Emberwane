@@ -4,6 +4,8 @@ In the local study, place a bank over the Moon, open a gap under it and watch th
 
 ## Open the study
 
+For the later [C.5.1 visual assessment and diagnostics](cloud-diagnostics.md), use `?phase=c5` on the same server. The original twelve scenes remain available below.
+
 Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c`. Add `-- --port 0` to the command to choose a free port. Append `?phase=c` to the printed address. The server binds to loopback and serves a snapshot. Restart it to pick up changes.
 
 The original [Phase A viewer](cloud-study.md) stays at the root. Its **B** button selects the archived hybrid with its original air. The [Phase B viewer](clear-sky.md) stays at `?air`. **Help** in Phase C links to both in separate tabs. Phase C uses the Phase B atmosphere in all four views.
