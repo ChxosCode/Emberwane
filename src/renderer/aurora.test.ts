@@ -10,7 +10,7 @@ import {
 } from 'three'
 import { expect, it, vi } from 'vitest'
 import { observeAt } from '../astronomy/observation'
-import { defaultAurora } from '../simulation/aurora/config'
+import { referenceAurora } from '../simulation/aurora/config'
 import type { AuroraSettings } from '../simulation/aurora/types'
 import { defaultConditions, environment } from '../simulation/visibility/environment'
 import { guideProjection, worldDirection } from './guidesProjection'
@@ -102,7 +102,7 @@ it('uses the atmospheric field for star and planet contrast and restores the cle
   const instant = Date.UTC(2026, 11, 14, 8, 1, 4, 196)
   const snapshot = observeAt({ site: chicago, epochUtcMs: instant }, 0)
   const bright = {
-    ...defaultAurora(),
+    ...referenceAurora(),
     enabled: true,
     kp: 9,
     seed: 61,
@@ -143,7 +143,7 @@ it('uses the atmospheric field for star and planet contrast and restores the cle
 
 it('keeps appearance and quality out of the light field and changes only the displayed ambient tint', () => {
   const { layer, draw } = rig(false)
-  const original = { ...defaultAurora(), enabled: true, quality: 'standard' } as const
+  const original = { ...referenceAurora(), enabled: true, quality: 'standard' } as const
   const prepared = layer.prepare(original, site, time, 0.2, null)!
   const { texture, response } = prepared
   const emitted = (texture.image.data as Uint16Array).slice()

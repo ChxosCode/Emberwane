@@ -1,6 +1,6 @@
 import { createMeteor, type MeteorValues } from '../scenarios/meteors'
 import { createScenario } from '../scenarios'
-import { defaultAurora } from '../simulation/aurora/config'
+import { referenceAurora } from '../simulation/aurora/config'
 import { defaultConditions } from '../simulation/visibility/environment'
 import { examples } from './examples'
 
@@ -107,7 +107,7 @@ export function winterSky() {
       ),
     ],
     aurora: {
-      ...defaultAurora('active'),
+      ...referenceAurora('active'),
       enabled: true,
       placement: { kind: 'creative', anchor: site, bearingDeg: 0, distanceKm: 145 },
     },

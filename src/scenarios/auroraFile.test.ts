@@ -1,7 +1,7 @@
 import { assert, expect, it, vi } from 'vitest'
 import { guideScenario } from '../../e2e/fixtures/guideScenario'
 import { scenarioFileReview } from '../observer/scenarioFileReview'
-import { defaultAurora, type AuroraConfig } from '../simulation/aurora/config'
+import { defaultAurora, referenceAurora, type AuroraConfig } from '../simulation/aurora/config'
 import { encodeScenarioFile, readScenarioFile, reviewSavedSky } from './file'
 import { createScenario, resolveScenario } from './index'
 
@@ -27,8 +27,8 @@ function saved(aurora: AuroraConfig) {
 }
 const read = (v: unknown) => readScenarioFile(new Blob([JSON.stringify(v)]))
 
-it.each([creative, { ...defaultAurora(), enabled: true }])(
-  'round-trips $preset settings including disabled configurations and fractional time anchors',
+it.each([creative, { ...defaultAurora(), enabled: true }, { ...referenceAurora(), enabled: true }])(
+  'round-trips $preset settings with $bands bands, preserving appearance and time anchors',
   async (config) => {
     const input = structuredClone(config)
     const scenario = saved(input)

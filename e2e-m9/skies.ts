@@ -1,7 +1,7 @@
 import { lightingPeakMs, lightingReferences } from '../e2e/fixtures/lighting'
 import { createScenario, openingAt, type ScenarioValues } from '../src/scenarios'
 import { reviewSavedSky } from '../src/scenarios/file'
-import { defaultAurora, type AuroraConfig } from '../src/simulation/aurora/config'
+import { referenceAurora, type AuroraConfig } from '../src/simulation/aurora/config'
 import { scenes, studyScenario } from '../tools/visual/aurora/scenes'
 
 export function file(title: string, values: ScenarioValues) {
@@ -19,7 +19,7 @@ export function curtains(id: 'AF02' | 'AF11' | 'AF12', changes: Partial<AuroraCo
     presentation: { ...presentation, twinkling: null, grassMotion: null },
     opening: openingAt(scene.startUtcMs + scene.peakMs, scene.view),
     aurora: {
-      ...defaultAurora(creative ? 'creative' : 'curtain'),
+      ...referenceAurora(creative ? 'creative' : 'curtain'),
       enabled: true,
       kp: scene.kp!,
       seed: scene.seed,
@@ -46,7 +46,7 @@ export function overlap(id: 'D02' | 'D08', leadMs: number, changes: Partial<Scen
     meteors: meteors!,
     opening: openingAt(lightingPeakMs - leadMs, opening.view),
     aurora: {
-      ...defaultAurora(),
+      ...referenceAurora(),
       enabled: true,
       seed: 150,
       placement: { kind: 'creative', anchor: sky.site, bearingDeg: 0, distanceKm: 122 },

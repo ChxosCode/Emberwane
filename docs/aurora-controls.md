@@ -17,11 +17,15 @@ The historical `npm run study:aurora` viewer remains a visual comparison.
 | Preset          | Simulated Kp | Sheets | Aurora seed | Intended use                                   |
 | --------------- | -----------: | -----: | ----------: | ---------------------------------------------- |
 | Quiet arc       |            1 |      1 |        1729 | Distant glow                                   |
-| Draped curtains |            3 |      3 |         222 | Overlapping folds                              |
+| Draped curtains |            3 |      2 |         222 | Overlapping folds                              |
 | Active bands    |            5 |      3 |         150 | Traveling excitation                           |
 | Overhead corona |            2 |      4 |         222 | Converging rays when looking along the field   |
 | Auroral storm   |            9 |      4 |         770 | Expanded oval                                  |
 | Creative storm  |            9 |      4 |         770 | Deliberately placed near the opening direction |
+
+The [editor defaults](../src/simulation/aurora/config.ts) apply on first use, preset selection and **Restore preset**. Each preset starts at 70% coverage, 90% brightness, 150% activity and 130% movement. The base is 133 km with 13° creative inclination. Fold depth is 70%, fold scale 130% and structural variation 150%. Drift and wave speed are 150%. Ray density and definition are 20%, saturation 115% and glow 150%.
+
+Saved skies retain their stored settings. [Winter’s Last Light](scenario-composition.md#try-winters-last-light) and the scientific comparisons use fixed Milestone 9 inputs. Choosing **Restore preset** in an older sky applies the current editor values to the working sky.
 
 The oval follows the existing geographic model. **Place here** chooses a creative anchor at the observer site with a bearing based on the current view. The anchor stays fixed through camera, site and landscape changes. **Relocate here** explicitly replaces it. Preset changes keep an existing creative placement. Restore returns to the preset parameters, retaining the anchor and bearing. When the display is absent, the editor distinguishes low emission, a distant region, terrain masking and daylight. It describes moonlight or twilight when either dominates a faint patch.
 
@@ -62,7 +66,13 @@ The terrain calculation uses cosine-weighted hemispheric light, the canonical si
 
 ## Reproduce the Geminid comparison
 
-Use the [browser fixture](../e2e/aurora-light.spec.ts) or set Chicago to 14 December 2026 at 08:01:00 UTC, dark rural conditions, Empirical Geminids, shower seed 837294, reference observer seed 9, north-facing reference field, Open Prairie and automatic limiting magnitude. Use Draped curtains with simulated Kp 9. The event is `GEM.1.v1.837294.stream.2z03k6.1.11.0`. Pause near 08:01:04.196 UTC. In **Geminids activity → All sky**, focus the timeline and press Enter. Use **Overview → Observation** for the comparison.
+Run the [AF11 browser comparison](../e2e/aurora-light.spec.ts) to reproduce these results. It loads the original three bands, full coverage and motion anchors. Changing motion sliders in the live editor preserves the current pose, so matching the visible values alone can give a different crossing.
+
+```sh
+npm run test:e2e -- e2e/aurora-light.spec.ts -g AF11 --workers=1
+```
+
+The fixture uses Chicago on 14 December 2026 at 08:01:00 UTC, dark rural conditions, Empirical Geminids, shower seed 837294, reference observer seed 9, a north-facing field, Open Prairie and automatic limiting magnitude. The event is `GEM.1.v1.837294.stream.2z03k6.1.11.0` near 08:01:04.196 UTC. Only the aurora seed changes between the two Draped curtains skies at simulated Kp 9.
 
 | Aurora seed | Background  | Peak received magnitude | Reference-field chance | Result |
 | ----------: | ----------- | ----------------------: | ---------------------: | ------ |

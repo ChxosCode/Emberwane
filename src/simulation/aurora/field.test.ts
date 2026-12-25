@@ -6,14 +6,14 @@ import { assessFlight, environmentAtPeak } from '../visibility/sightings'
 import { defaultConditions } from '../visibility/environment'
 import { extinctionMag, transmission } from '../visibility/atmosphere'
 import { buildAurora } from './curtains'
-import { defaultAurora, auroraScience } from './config'
+import { referenceAurora, auroraScience } from './config'
 import { sampleAurora } from './sampling'
 import { auroraPair, auroralLuminance, projectAurora } from './field'
 
 const alaska = { latitudeDeg: 61, longitudeDeg: -148, elevationM: 100 }
 const chicago = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
 const instant = Date.UTC(2026, 11, 14, 10) + 8000
-const config = auroraScience({ ...defaultAurora(), enabled: true })!
+const config = auroraScience({ ...referenceAurora(), enabled: true })!
 
 it.each([alaska, { latitudeDeg: -54.5, longitudeDeg: 158.95, elevationM: 20 }])(
   'matches independent ray intersections on grid nodes, including north, overlaps and the zenith ($latitudeDeg)',
@@ -86,7 +86,7 @@ it('resolves a fixed oval independent of camera and device, with a stable zero-m
     auroraPair(config, alaska, instant, 0.2)!.before.luminance,
   )
   const edited = auroraScience({
-    ...defaultAurora(),
+    ...referenceAurora(),
     enabled: true,
     palette: 'custom',
     glow: 0.2,

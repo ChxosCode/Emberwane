@@ -5,6 +5,39 @@ import { locateAurora } from './useAurora'
 import { changedSky } from './scenarioLinks'
 import { watchCheckpointEdits } from './checkpointSignals'
 
+it('uses the new editor values on first use, preset changes and reset', async () => {
+  const app = await start()
+  const editor = app.auroraUI
+  const initial = editor.config
+  expect(initial).toMatchObject({
+    enabled: false,
+    preset: 'curtain',
+    bands: 2,
+    coverage: 0.7,
+    activity: 1.5,
+    motion: 1.3,
+    inclinationDeg: 13,
+    baseKm: 133,
+    folds: 0.7,
+    foldScale: 1.3,
+    variation: 1.5,
+    drift: 1.5,
+    waves: 1.5,
+    rays: 0.2,
+    definition: 0.2,
+    saturation: 1.15,
+    glow: 1.5,
+    brightness: 0.9,
+  })
+  editor.select('active')
+  expect(editor.config).toMatchObject({ bands: 3, coverage: 0.7, motion: 1.3 })
+  editor.select('curtain')
+  editor.patch({ motion: 0, bands: 4, coverage: 1, glow: 0 })
+  editor.reset()
+  expect(editor.config).toEqual({ ...initial, enabled: true })
+  expect(editor.modified).toBe(false)
+})
+
 it('starts unconfigured, supports live placement and keeps quality local across visits', async () => {
   const app = await start()
   app.playing.value = false

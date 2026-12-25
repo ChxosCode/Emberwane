@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
-import { defaultAurora, type AuroraConfig } from '../src/simulation/aurora/config'
+import { referenceAurora, type AuroraConfig } from '../src/simulation/aurora/config'
 import { createScenario, type Scenario } from '../src/scenarios'
 import { scenes, studyScenario } from '../tools/visual/aurora/scenes'
 import { openTool, waitForSurvey } from './tools'
@@ -19,7 +19,7 @@ function sky(id: 'AF11' | 'AU08' | 'AF02', appearance: Partial<AuroraConfig> | n
     ...(meteors && { meteors }),
     ...(appearance && {
       aurora: {
-        ...defaultAurora(),
+        ...referenceAurora(),
         enabled: true,
         kp: s.kp ?? 3,
         seed: s.seed,

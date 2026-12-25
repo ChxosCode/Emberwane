@@ -48,6 +48,15 @@ const authored = solve(sky)
 const studies = compositionEvents(sky, authored, terrain)
 
 it('the winter guide contains three distinct, reproducible flights inside both framing shapes', async () => {
+  expect(sky.aurora).toMatchObject({
+    preset: 'active',
+    seed: 150,
+    bands: 3,
+    baseKm: 100,
+    coverage: 1,
+    motion: 1,
+    brightness: 1,
+  })
   expect(authored.excluded).toHaveLength(1)
   expect(studies.map((e) => e.event.entry.utcMs - epoch)).toEqual([5100, 10800, 17800])
   expect(studies.map((e) => e.event.definition.time.kind)).toEqual([

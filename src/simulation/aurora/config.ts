@@ -16,7 +16,32 @@ export type AuroraConfig = Omit<AuroraSettings, 'quality'> &
     readonly preset: AuroraPreset
     readonly motionOriginUtcMs: number
   }
-const reference = {
+
+/** Starting values for the live editor, preset selection and Restore preset. */
+export function defaultAurora(preset: AuroraPreset = 'curtain'): AuroraConfig {
+  const base = referenceAurora(preset)
+  return Object.freeze({
+    ...base,
+    bands: preset === 'curtain' ? 2 : base.bands,
+    motion: 1.3,
+    brightness: 0.9,
+    activity: 1.5,
+    coverage: 0.7,
+    baseKm: 133,
+    inclinationDeg: 13,
+    folds: 0.7,
+    foldScale: 1.3,
+    variation: 1.5,
+    drift: 1.5,
+    waves: 1.5,
+    rays: 0.2,
+    definition: 0.2,
+    saturation: 1.15,
+    glow: 1.5,
+  })
+}
+
+const referencePresets = {
   arc: [1, 1, 1729],
   curtain: [3, 3, 222],
   active: [5, 3, 150],
@@ -24,8 +49,10 @@ const reference = {
   storm: [9, 4, 770],
   creative: [9, 4, 770],
 } as const
-export function defaultAurora(preset: AuroraPreset = 'curtain'): AuroraConfig {
-  const [kp, bands, seed] = reference[preset]
+
+/** Fixed Milestone 9 inputs for guided skies and measured comparisons. */
+export function referenceAurora(preset: AuroraPreset = 'curtain'): AuroraConfig {
+  const [kp, bands, seed] = referencePresets[preset]
   return Object.freeze({
     revision: 1,
     enabled: false,
@@ -113,7 +140,8 @@ function placement(v: unknown): AuroraSettings['placement'] | null {
     distanceKm: v.distanceKm,
   })
 }
-const defaults = defaultAurora()
+// Saved skies supply every field. Use a stable key order across editor changes.
+const template = referenceAurora()
 const limits: Record<string, readonly [number, number]> = {
   seed: [0, 999999],
   kp: [0, 9],
@@ -130,8 +158,8 @@ const limits: Record<string, readonly [number, number]> = {
   wavesOffsetS: [-1e12, 1e12],
   pulsesOffsetS: [-1e12, 1e12],
 }
-const keys = Object.keys(defaults)
-const numbers = keys.filter((k) => typeof defaults[k as keyof AuroraConfig] === 'number')
+const keys = Object.keys(template)
+const numbers = keys.filter((k) => typeof template[k as keyof AuroraConfig] === 'number')
 export function parseAurora(input: unknown): AuroraConfig | null {
   if (
     !plain(input, keys) ||
@@ -160,7 +188,7 @@ export function parseAurora(input: unknown): AuroraConfig | null {
   const p = placement(input.placement)
   if (!p) return null
   // Canonical order keeps imported settings and worker provenance stable.
-  return Object.freeze({ ...defaults, ...input, placement: p })
+  return Object.freeze({ ...template, ...input, placement: p })
 }
 
 /** Only the simulation crosses a worker boundary. Contain presentation and
