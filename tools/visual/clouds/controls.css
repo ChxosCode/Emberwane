@@ -632,7 +632,7 @@
 .wx-lighting .phase-tabs:has(button:nth-child(7)) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.wx-lighting .phase-tabs button:nth-child(6) {
+.wx-lighting .phase-tabs button:nth-child(6):nth-last-child(2) {
   grid-column: span 2;
 }
 .wx-lighting .peak-list {
@@ -689,4 +689,21 @@
   .wx-lighting .phase-tabs button:last-child {
     grid-column: 1/-1;
   }
+}
+
+/* Eight sampling tabs share two rows. On narrow sheets the last two
+   actions share a third row, with space for both labels. */
+@media (max-width: 355px) {
+  .wx-lighting .phase-tabs:has(button:nth-child(8)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .wx-lighting .phase-tabs:has(button:nth-child(8)) button {
+    grid-column: span 2;
+  }
+  .wx-lighting .phase-tabs:has(button:nth-child(8)) button:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+}
+.wx .aurora-panel label.bounds-toggle {
+  grid-template-columns: 1fr auto;
 }

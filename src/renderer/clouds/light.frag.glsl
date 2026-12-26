@@ -1,9 +1,12 @@
 varying vec3 ray;
 
 uniform bool airLit;
-uniform int samples;
 uniform int shadows;
+#ifndef ADAPTIVE_STUDY
+uniform int samples;
 uniform int lightGroup;
+float localMass;
+#endif
 uniform bool transmissionOnly;
 uniform float urban;
 #ifdef RECONSTRUCTION_STUDY
@@ -17,7 +20,6 @@ float phaseGlow(float c,float g){
 
 // Unit source above this sample. Query Phase B with the local vertical.
 // The higher deck can intercept either incoming beam.
-float localMass;
 float legacyShadow;
 vec3 legacyDirect;
 vec3 diskLight(vec3 p,float h,vec3 source,int k,vec3 d,float level){
@@ -124,7 +126,20 @@ void main(){
   float jitter=fract((random.x+random.y)*random.z)-.5;
   float beam=1.;
   vec3 lit=vec3(0.);
-  for(int k=0;k<2;k++){
+#ifdef ADAPTIVE_STUDY
+  MarchStats stats;
+  beam=marchLow(d,pixel,lit,stats);
+  if(sampleView!=0){
+    if(decks[1].y>0. && beam>=.0001)beam*=exp(-depthAlong(1,d,1e5,1));
+    float v=readMarch(stats,beam,d);
+    gl_FragColor=vec4(storeLinear?vec3(v):vec3(sqrt(max(0.,v))),beam);
+    return;
+  }
+  const int firstDeck=1;
+#else
+  const int firstDeck=0;
+#endif
+  for(int k=firstDeck;k<2;k++){
     vec4 l=decks[k];
     if(l.y<=0.||beam<.0001)continue;
     vec2 range=limits(k,d.y,1e5);

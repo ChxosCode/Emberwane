@@ -13,7 +13,13 @@ import { cloudRenderer, type CloudMode } from '../../../src/renderer/clouds'
 import { airProfile } from '../../../src/simulation/optics/profile'
 import { lightingPair } from './lighting'
 import { reportStorage } from './lightingStats'
-import { diagnostics, lightingStudy, reconstructionStudy, type Method } from './weather'
+import {
+  adaptiveStudy,
+  diagnostics,
+  lightingStudy,
+  reconstructionStudy,
+  type Method,
+} from './weather'
 import { trials } from './lab'
 import { resolveField } from './morphology'
 import { batch, measurePasses } from './passTimer'
@@ -21,6 +27,7 @@ import { current } from './bridge'
 import { installCloudProbe } from './probeClouds'
 import { installAirProbe } from './airProbe'
 import { installFilterProbe } from './filterProbe'
+import { installMarchProbe } from './marchProbe'
 
 const modes: Record<Method, CloudMode> = {
   off: 'clear',
@@ -47,8 +54,13 @@ export function createStudyWeather(
     scene,
     terrain,
     light,
-    lightingStudy,
-    reconstructionStudy,
+    adaptiveStudy
+      ? 'sampling'
+      : reconstructionStudy
+        ? 'reconstruction'
+        : lightingStudy
+          ? 'lighting'
+          : 'clouds',
   )
   const stats = () => clouds.stats
   window.cloudResources = stats
@@ -56,6 +68,7 @@ export function createStudyWeather(
   const detach = installCloudProbe(renderer, camera)
   const detachAir = lightingStudy ? installAirProbe(renderer, camera) : undefined
   const detachFilter = reconstructionStudy ? installFilterProbe(renderer, camera) : undefined
+  const detachMarch = adaptiveStudy ? installMarchProbe(renderer, camera) : undefined
   let air: ReturnType<typeof clearLight> | undefined
   let profile = airProfile(0.2, 0)
   return {
@@ -73,6 +86,7 @@ export function createStudyWeather(
       const render = () =>
         clouds.render(
           {
+            ...(adaptiveStudy && { traversal: s }),
             ...(reconstructionStudy && {
               reconstruction: { filters: [s.filterLeft, s.filterRight], precision: s.precision },
             }),
@@ -113,6 +127,7 @@ export function createStudyWeather(
       detach()
       detachAir?.()
       detachFilter?.()
+      detachMarch?.()
       clouds.dispose()
     },
   }

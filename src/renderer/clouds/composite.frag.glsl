@@ -7,6 +7,9 @@ uniform vec2 imageSize;
 uniform vec2 filterRadius;
 uniform float divider;
 uniform ivec2 modes;
+#ifdef ADAPTIVE_STUDY
+uniform int sampleView;
+#endif
 #ifdef RECONSTRUCTION_STUDY
 uniform ivec2 filterModes;
 #endif
@@ -37,6 +40,12 @@ void main(){
   vec3 diffuse=layer.rgb*layer.rgb;
 #endif
   if(mode==3){gl_FragColor=vec4(vec3(layer.a),1.);return;}
+#ifdef ADAPTIVE_STUDY
+  if(sampleView!=0){
+    gl_FragColor=vec4(sampleView==5?vec3(layer.a):diffuse,1.);
+    return;
+  }
+#endif
 #ifdef LIGHT_STUDY
   int airMode=first?treatments.x:treatments.y;
   if(diagnostic>0 && (airMode!=0 || diagnostic!=4)){

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RotateCcw } from '@lucide/vue'
-import { reconstructionStudy, type Method, type Settings } from './weather'
+import { adaptiveStudy, reconstructionStudy, type Method, type Settings } from './weather'
 import {
   atmospheres,
   defaultTuning,
@@ -40,6 +40,7 @@ function setDisplay(e: Event) {
   display(s, (e.target as HTMLSelectElement).value as Method)
 }
 function setDiagnostic(e: Event) {
+  s.samplingDiagnostic = 'final'
   diagnosticView(s, (e.target as HTMLSelectElement).value as LightingSettings['diagnostic'])
 }
 function tune(key: keyof typeof adjustments, e: Event) {
@@ -47,7 +48,11 @@ function tune(key: keyof typeof adjustments, e: Event) {
 }
 </script>
 <template>
-  <p v-if="reconstructionStudy">
+  <p v-if="adaptiveStudy">
+    Lighting and air apply to both samplers. Choose a lighting diagnostic to replace the sampling
+    view.
+  </p>
+  <p v-else-if="reconstructionStudy">
     Both sides share the same light and air. Existing blends encoded light. Linear blends the light
     values after decoding any 8-bit samples.
   </p>
@@ -83,7 +88,7 @@ function tune(key: keyof typeof adjustments, e: Event) {
       <option v-for="(name, key) in lights" :key="key" :value="key">{{ name }}</option>
     </select>
   </label>
-  <label
+  <label v-if="!adaptiveStudy"
     >Cloud display
     <select aria-label="Cloud display" class="ui-field" :value="s.method" @change="setDisplay">
       <option value="B">Selected quality</option>
@@ -97,18 +102,23 @@ function tune(key: keyof typeof adjustments, e: Event) {
     <select
       aria-label="Diagnostic view"
       class="ui-field"
-      :value="s.diagnostic"
+      :value="adaptiveStudy && s.samplingDiagnostic !== 'final' ? '' : s.diagnostic"
       @change="setDiagnostic"
     >
+      <option v-if="adaptiveStudy && s.samplingDiagnostic !== 'final'" value="" disabled>
+        Sampling view
+      </option>
       <option v-for="(name, key) in outputs" :key="key" :value="key">{{ name }}</option>
     </select>
   </label>
-  <p>{{ descriptions[s.diagnostic] }}</p>
+  <p v-if="!adaptiveStudy || s.samplingDiagnostic === 'final'">{{ descriptions[s.diagnostic] }}</p>
   <h3>Lighting adjustments</h3>
   <p v-if="reconstructionStudy">
     {{
       adjustable
-        ? 'Lighting changes affect both filters. Choose Final to see the combined effect.'
+        ? adaptiveStudy
+          ? 'Choose Final to see the combined lighting adjustments.'
+          : 'Lighting changes affect both filters. Choose Final to see the combined effect.'
         : 'Existing illumination stays fixed. Choose Analytical, Spatial or Hybrid to adjust lighting.'
     }}
   </p>

@@ -44,7 +44,10 @@ export async function panResidual({
     return y
   }
   const results = []
-  for (const side of [0, 1]) {
+  const width = pairs[0]?.length ?? 0
+  if (width < 2 || pairs.length < 2 || pairs.some((p) => p.length !== width))
+    throw Error('Incomplete pan')
+  for (let side = 0; side < width; side++) {
     let previous = await decode(pairs[0]![side]!)
     const errors = []
     for (const pair of pairs.slice(1)) {
@@ -79,5 +82,9 @@ export async function panResidual({
     }
     results.push({ mean: errors.reduce((a, b) => a + b, 0) / errors.length, errors })
   }
-  return { standard: results[0]!, reference: results[1]! }
+  return {
+    standard: results[0]!,
+    reference: results[1]!,
+    ...(width > 2 && { additional: results.slice(2) }),
+  }
 }

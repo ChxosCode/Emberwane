@@ -10,6 +10,14 @@ import { installProbe } from '../../release/performance/probe.ts'
 import { gallery, type Capture } from './gallery.ts'
 import { defaultTuning, renderingLabel, type LightingView } from './lighting.ts'
 import { sequence, type Clip } from './lightingSequence.ts'
+import {
+  samplingChoice,
+  samplingScenes,
+  samplingMotion,
+  samplingState,
+  samplingViews,
+  type CaptureVariant,
+} from './reviewSampling.ts'
 import { panResidual } from './panResidual.ts'
 import {
   detailAtKey,
@@ -18,7 +26,6 @@ import {
   stillScenes,
   variants,
   viewport,
-  type Variant,
 } from './reconstructionEvidence.ts'
 
 const { values } = parseArgs({
@@ -29,6 +36,7 @@ const { values } = parseArgs({
     scenes: { type: 'string' },
     lighting: { type: 'string', default: 'analytical' },
     frames: { type: 'string', default: '12' },
+    sampling: { type: 'boolean' },
   },
 })
 const url = new URL(values.url)
@@ -39,7 +47,9 @@ assert(
     !url.password,
   'Use a loopback study URL',
 )
-url.search = '?phase=c541'
+const sampling = !!values.sampling
+const edition = sampling ? 'C.5.4.2' : 'C.5.4.1'
+url.search = sampling ? '?phase=c542' : '?phase=c541'
 const { mode, lighting } = values
 assert(
   values.out &&
@@ -49,8 +59,9 @@ assert(
 )
 const out = resolve(values.out)
 const count = Number(values.frames)
-const clips = motionCases(count)
-const ids = mode === 'motion' ? [...new Set(clips.map((c) => c.id))] : stillScenes
+const clips = sampling ? samplingMotion(count) : motionCases(count)
+const ids =
+  mode === 'motion' ? [...new Set(clips.map((c) => c.id))] : sampling ? samplingScenes : stillScenes
 const selection = values.scenes?.split(',') ?? ids
 assert(
   selection.every((id) => ids.includes(id)) && new Set(selection).size === selection.length,
@@ -67,8 +78,9 @@ const errors: string[] = [],
 
 async function select(p: Page, id: string) {
   const generator = id === 'CL03' ? 'sculpted' : 'specialized'
+  const shared = sampling ? samplingState(samplingChoice('fixed')) : {}
   const result = await p.evaluate(
-    async ({ id, generator, profile, tuning }) => {
+    async ({ id, generator, profile, tuning, shared }) => {
       const s = window.cloudStudy
       if (s.playing) s.toggle()
       await s.select(id)
@@ -78,6 +90,7 @@ async function select(p: Page, id: string) {
         method: 'B',
         precision: 'auto',
         filterLeft: 'encoded',
+        ...shared,
         left: generator,
         lightingLeft: profile,
         diagnostic: 'final',
@@ -105,15 +118,16 @@ async function select(p: Page, id: string) {
         floatSupported: window.cloudResources!().floatSupported,
       }
     },
-    { id, generator, profile, tuning: defaultTuning() },
+    { id, generator, profile, tuning: defaultTuning(), shared },
   )
-  assert.equal(typeof result.floatSupported, 'boolean', 'Expected C.5.4.1 study')
+  assert.equal(typeof result.floatSupported, 'boolean', 'Expected ' + edition + ' study')
   if (id === 'CL06' || id === 'CL22') {
     assert.equal(result.utcMs, Date.parse('2024-12-14T08:06:07.991Z'))
     assert.equal(result.field.seed, 126)
   }
   return {
     ...result,
+    ...(sampling && { samplingDefaults: shared }),
     id,
     profile,
     generator,
@@ -131,7 +145,7 @@ type Shot = Awaited<ReturnType<typeof select>>
 async function take(
   p: Page,
   s: Shot,
-  v: Variant,
+  v: CaptureVariant,
   prefix: string,
   dense = false,
   utcMs = s.utcMs,
@@ -139,11 +153,12 @@ async function take(
 ) {
   const view = { ...s.view, azimuth }
   const method = dense ? 'C' : 'B'
+  const adaptive = v.sampling ? samplingState(v.sampling) : null
   const state = await p.evaluate(
-    async ({ v, view, method, utcMs }) => {
+    async ({ v, view, method, utcMs, adaptive }) => {
       const study = window.cloudStudy
       const cfg = study.settings
-      Object.assign(cfg, { precision: v.precision, filterLeft: v.filter, method })
+      Object.assign(cfg, { precision: v.precision, filterLeft: v.filter, method }, adaptive)
       Object.assign(study.view, view)
       study.seek(utcMs - study.scene.startUtcMs)
       await study.settle()
@@ -158,8 +173,14 @@ async function take(
         document.hidden
       )
         throw Error(study.error || 'Mismatched reconstruction state')
+      if (
+        adaptive &&
+        Object.entries(adaptive).some(([k, val]) => cfg[k as keyof typeof cfg] !== val)
+      )
+        throw Error('Sampling settings changed')
       const resources = window.cloudResources!()
       if (
+        resources.diffuseFormat !== v.format ||
         resources.atlas === 'Unavailable' ||
         resources.targets !== 1 ||
         resources.floating !== (v.format === 'RGBA16F')
@@ -186,7 +207,7 @@ async function take(
         },
       }
     },
-    { v, view, method, utcMs },
+    { v, view, method, utcMs, adaptive },
   )
   assert.deepEqual(state.actual, {
     id: s.id,
@@ -205,7 +226,9 @@ async function take(
     sunlight: s.sunlight,
     moonlight: s.moonlight,
   })
-  const file = [prefix, v.format, v.filter, dense ? 'reference' : 'standard'].join('-') + '.png'
+  const suffix = v.sampling ? [v.sampling.march, v.sampling.pattern] : []
+  const file =
+    [prefix, ...suffix, v.format, v.filter, dense ? 'reference' : 'standard'].join('-') + '.png'
   const path = join(out, file)
   const png = await p.screenshot({ path })
   saved.set(source(file), path)
@@ -224,9 +247,14 @@ async function stills(p: Page, s: Shot) {
   const images = [],
     references = []
   const crop = horizons[s.id] ?? { x: 0, y: 0, width: 1280, height: 640 }
-  for (const v of variants(s.floatSupported)) {
+  const views = sampling ? samplingViews(s.id, s.floatSupported, false) : variants(s.floatSupported)
+  // C.5.4.2 holds reconstruction fixed. Use the same dense control for
+  // every sampler, independent of the proposed placement pattern.
+  const shared = sampling ? await take(p, s, views[0]!, s.id, true) : null
+  if (shared) references.push(shared)
+  for (const v of views) {
     const a = await take(p, s, v, s.id),
-      b = await take(p, s, v, s.id, true)
+      b = shared ?? (await take(p, s, v, s.id, true))
     const detail = await p.evaluate(detailAtKey, {
       source: source(a.file),
       reference: source(b.file),
@@ -244,7 +272,7 @@ async function stills(p: Page, s: Shot) {
       detail.referenceEdgeMagnitude.toFixed(3) +
       ')'
     images.push({ ...a, detail, summary })
-    references.push(b)
+    if (!shared) references.push(b)
   }
   console.log(s.id, 'mean edge error', images.map((i) => i.detail.edgeMAE.toFixed(3)).join(' / '))
   return { ...s, crop, images: [...images, ...references] }
@@ -271,9 +299,16 @@ async function peaks(p: Page) {
 async function motion(p: Page, s: Shot, c: Clip) {
   const n = s.id === 'CL02' ? 48 : count
   const targets = c.crossing ? await peaks(p) : []
+  if (sampling && c.crossing) {
+    assert.equal(
+      targets[2]!.utcMs - targets[1]!.utcMs,
+      s.id === 'CL06' ? -3.25 : -78.15625,
+      'Received peak shift changed',
+    )
+  }
   const { key, markers, positions } = sequence(c, s.utcMs, s.view.azimuth, n, targets)
   const id = s.id === 'CL22' && c.crossing ? 'CL22M' : s.id
-  const views = variants(s.floatSupported)
+  const views = sampling ? samplingViews(s.id, s.floatSupported, true) : variants(s.floatSupported)
   const frames: { utcMs: number; azimuth: number; files: string[]; hashes: string[] }[] = []
   for (const [i, { utcMs, azimuth }] of positions.entries()) {
     const files = [],
@@ -302,17 +337,15 @@ async function motion(p: Page, s: Shot, c: Clip) {
           pos.utcMs === s.utcMs && (i === 0 || pos.azimuth - positions[i - 1]!.azimuth === 0.5),
       ),
     )
-    for (let i = 0; i < views.length; i += 2) {
-      const pair = await p.evaluate(panResidual, {
-        pairs: frames.map((f) => f.files.slice(i, i + 2).map(source)),
-        altitude: s.view.altitude,
-        fov: s.view.fov,
-        step: 0.5,
-        crop,
-        lossless: true,
-      })
-      residuals.push(pair.standard, pair.reference)
-    }
+    const pair = await p.evaluate(panResidual, {
+      pairs: frames.map((f) => f.files.map(source)),
+      altitude: s.view.altitude,
+      fov: s.view.fov,
+      step: 0.5,
+      crop,
+      lossless: true,
+    })
+    residuals.push(pair.standard, pair.reference, ...(pair.additional ?? []))
   }
   const images = views.map((v, i) => {
     assert(new Set(frames.map((f) => f.hashes[i])).size > 1, 'Static clip ' + id + ' ' + v.label)
@@ -374,7 +407,9 @@ try {
   await p.goto(url.href)
   await expect(p).toHaveURL(url.href)
   await expect(p).toHaveTitle(/Cloud study/i)
-  await expect(p.getByLabel('Cloud precision', { exact: true })).toBeVisible()
+  await expect(
+    p.getByLabel(sampling ? 'Left sampler' : 'Cloud precision', { exact: true }),
+  ).toBeVisible()
   await p.waitForFunction(() => window.cloudStudy?.ready || window.cloudStudy?.error)
   await p.evaluate(() => window.cloudStudy.settle())
   await p.keyboard.press('h')
@@ -395,6 +430,7 @@ try {
   assert.deepEqual(errors, [])
   const report = {
     mode,
+    ...(sampling && { edition }),
     profile,
     device,
     chromium: browser.version(),
@@ -402,7 +438,7 @@ try {
     results,
   }
   await writeFile(join(out, 'results.json'), JSON.stringify(report, null, 2))
-  await writeFile(join(out, 'index.html'), gallery(results, { ...viewport, edition: 'C.5.4.1' }))
+  await writeFile(join(out, 'index.html'), gallery(results, { ...viewport, edition }))
 } finally {
   await browser.close()
 }

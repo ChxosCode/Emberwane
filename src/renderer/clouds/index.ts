@@ -49,6 +49,10 @@ import shadowPass from './shadow.frag.glsl?raw'
 import advanced from './advanced.glsl?raw'
 import { shadowGrid, diagnosticIds, lightIds, airIds, type LightingStudy } from './shadow'
 import { bindMorphology } from './morphology'
+import { bindBounds } from './bounds'
+import { bindTraversal, type Traversal } from './adaptive'
+import boundsShader from './bounds.glsl?raw'
+import traverseShader from './traverse.glsl?raw'
 
 export type CloudMode = 'clear' | 'clouds' | 'reference' | 'transmission'
 const index = { clear: 0, clouds: 1, reference: 2, transmission: 3 }
@@ -57,6 +61,7 @@ export interface CloudView {
   rightWeather?: Weather
   study?: LightingStudy
   reconstruction?: Reconstruction
+  traversal?: Traversal
   quality: Exclude<keyof typeof sampling, 'reference'>
   comparison?: Sampling
   measure?: (pass: CloudPass, draw: () => void) => void
@@ -137,19 +142,25 @@ export function cloudRenderer(
   sky: Scene,
   terrain: Surface,
   light: Illumination,
-  lightingStudy = false,
-  reconstructionStudy = false,
+  studyMode: 'clouds' | 'lighting' | 'reconstruction' | 'sampling' = 'clouds',
 ) {
+  const adaptiveStudy = studyMode === 'sampling'
+  const reconstructionStudy = adaptiveStudy || studyMode === 'reconstruction'
+  const lightingStudy = reconstructionStudy || studyMode === 'lighting'
   const floatSupported =
     renderer.extensions.has('EXT_color_buffer_float') ||
     renderer.extensions.has('EXT_color_buffer_half_float')
   let floating = floatSupported
   const data = bindField()
+  const bounds = bindBounds()
+  const traversal = bindTraversal()
   const grid = shadowGrid(renderer)
   const plane = new PlaneGeometry(2, 2)
   const original = new WebGLRenderTarget(1, 1, { depthBuffer: false })
   const uniforms = {
     ...data.uniforms,
+    ...bounds.uniforms,
+    ...traversal.uniforms,
     ...grid.uniforms,
     gridActive: { value: false },
     lightModel: { value: 0 },
@@ -230,6 +241,7 @@ export function cloudRenderer(
     }
   }
   const materials =
+    (adaptiveStudy ? '#define ADAPTIVE_STUDY 1\n' : '') +
     (lightingStudy ? '#define LIGHT_STUDY 1\n' : '') +
     (reconstructionStudy ? '#define RECONSTRUCTION_STUDY 1\n' : '')
   const studyShader = lightingStudy
@@ -248,6 +260,7 @@ export function cloudRenderer(
       airPath,
       segment,
       studyShader,
+      ...(adaptiveStudy ? [boundsShader, traverseShader] : []),
       lighting,
       lightingStudy ? advanced : '',
     ].join('\n'),
@@ -283,6 +296,7 @@ export function cloudRenderer(
   }
   function release() {
     if (!allocated) return
+    bounds.release()
     grid.release()
     data.release()
     free(0)
@@ -330,6 +344,18 @@ export function cloudRenderer(
     allocated = true
     const cut = Math.round((size.x * view.divide) / 100)
     data.load(frame)
+    const trial = view.traversal
+    const canSkip = (m: string) => m === 'skip' || m === 'combined'
+    if (
+      trial?.hierarchy &&
+      left === 'clouds' &&
+      frame.low.enabled &&
+      weather.low.coverage > 0 &&
+      weather.low.coverage < 90 &&
+      (canSkip(trial.marchLeft) || (right && canSkip(trial.marchRight)))
+    )
+      bounds.load()
+    else bounds.release()
     march.select(weather)
     combine.select(weather)
     u.imageSize.value.copy(size)
@@ -396,6 +422,7 @@ export function cloudRenderer(
         u.lightModel.value = lightIds[treatment.light]
         u.airModel.value = airIds[treatment.air]
       }
+      if (trial) traversal.load(trial, i === 1, method !== 'clouds')
       const config =
         method === 'reference' ? (view.comparison ?? sampling.reference) : sampling[quality]
       const cap = method === 'transmission' ? 768 : config.cap
@@ -497,6 +524,7 @@ export function cloudRenderer(
       const densityBytes = allocated ? 2 * (mapSize ** 2 * 4 + noiseSize ** 3) : 0
       return {
         ...atlas,
+        boundsBytes: bounds.bytes,
         floatSupported,
         floating,
         diffuseFormat: !active.length
@@ -508,7 +536,7 @@ export function cloudRenderer(
         skyBytes,
         densityBytes,
         targets: active.length,
-        bytes: atlas.atlasBytes + diffuseBytes + skyBytes + densityBytes,
+        bytes: bounds.bytes + atlas.atlasBytes + diffuseBytes + skyBytes + densityBytes,
       }
     },
     dispose() {

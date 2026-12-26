@@ -8,6 +8,14 @@ import { chromium, expect, type Page } from '@playwright/test'
 import { installProbe } from '../../release/performance/probe.ts'
 import { defaultTuning, type LightingView } from './lighting.ts'
 import { recordWindow, variation, verifyWindow, type Interval } from './reconstructionTiming.ts'
+import {
+  repeatSampling,
+  samplingChoice,
+  samplingState,
+  timedSamplers,
+  timingScenes,
+  type SamplingChoice,
+} from './reviewSampling.ts'
 import type { Filter, Precision } from './reconstruction.ts'
 
 const { values } = parseArgs({
@@ -19,6 +27,7 @@ const { values } = parseArgs({
     profiles: { type: 'string' },
     repeats: { type: 'string' },
     bytes: { type: 'boolean' },
+    sampling: { type: 'boolean' },
   },
 })
 const url = new URL(values.url)
@@ -29,20 +38,27 @@ assert(
     !url.password,
   'Use a loopback study URL',
 )
-url.search = '?phase=c541'
+const sampling = !!values.sampling
+const edition = sampling ? 'C.5.4.2' : 'C.5.4.1'
+url.search = sampling ? '?phase=c542' : '?phase=c541'
 const normal = ['CL02', 'CL03', 'CL04', 'CL06', 'CL11', 'CL22', 'CL24', 'CL25', 'CL27', 'CL30']
 const repeat = new Set(['CL02', 'CL04', 'CL06', 'CL22', 'CL25'])
 const byteScenes = ['CL23', 'CL29']
-const ids = values.scenes?.split(',') ?? [...normal, ...(values.bytes ? byteScenes : [])]
+const ids =
+  values.scenes?.split(',') ??
+  (sampling ? timingScenes : [...normal, ...(values.bytes ? byteScenes : [])])
 const dpr = Number(values.dpr)
 const repeats = values.repeats === undefined ? null : Number(values.repeats)
 assert(
   values.out &&
     [1, 2].includes(dpr) &&
-    ids.every((id) => /^CL(0[1-9]|[12][0-9]|30)$/.test(id) && id !== 'CL12') &&
+    ids.every(
+      (id) =>
+        /^CL(0[1-9]|[12][0-9]|3[0-5])$/.test(id) && id !== 'CL12' && (sampling || id <= 'CL30'),
+    ) &&
     new Set(ids).size === ids.length &&
     (repeats === null || (Number.isInteger(repeats) && repeats > 0 && repeats <= 9)),
-  'Use --out <new folder> [--scenes CL02,CL06] [--dpr 1|2] [--profiles analytical,distance,hybrid] [--repeats 1…9] [--bytes]',
+  'Use --out <new folder> [--scenes CL02,CL06] [--dpr 1|2] [--profiles <list>] [--repeats 1…9] [--bytes]',
 )
 const out = resolve(values.out)
 const profiles = {
@@ -51,15 +67,30 @@ const profiles = {
   hybrid: { light: 'hybrid', air: 'transport' },
 } as const satisfies Record<string, LightingView>
 type Profile = keyof typeof profiles
-const selected = values.profiles?.split(',') ?? Object.keys(profiles)
+const available = sampling ? [...timedSamplers] : Object.keys(profiles)
+const selected = values.profiles?.split(',') ?? available
 assert(
-  selected.every((x) => Object.hasOwn(profiles, x)) && new Set(selected).size === selected.length,
-  'Unknown or repeated profile',
+  selected.every((x) => available.includes(x)) && new Set(selected).size === selected.length,
+  'Choose unique profiles from ' + available.join(', '),
 )
-type Trial = { profile: Profile; filter: Filter; precision: Precision }
-const name = (t: Trial | null) => (t ? [t.profile, t.filter, t.precision].join(' · ') : 'Clear')
+type Trial = { profile: Profile; filter: Filter; precision: Precision; sampling?: SamplingChoice }
+const name = (t: Trial | null) =>
+  t?.sampling?.label ?? (t ? [t.profile, t.filter, t.precision].join(' · ') : 'Clear')
 function order(id: string, n: number) {
   const trials: (Trial | null)[] = [null]
+  if (sampling) {
+    for (const march of selected as (typeof timedSamplers)[number][]) {
+      if (n && !values.profiles && !values.repeats && march !== 'fixed' && march !== 'combined')
+        continue
+      trials.push({
+        profile: 'analytical',
+        filter: 'linear',
+        precision: values.bytes ? 'byte' : 'auto',
+        sampling: samplingChoice(march),
+      })
+    }
+    return n % 2 ? trials.reverse() : trials
+  }
   // Full suite for the first sweep. Additional rounds concentrate on
   // Analytical + Phase B in the five priority scenes unless overridden.
   for (const profile of selected as Profile[]) {
@@ -151,6 +182,7 @@ async function run(p: Page, shot: Shot, trial: Trial | null, first: boolean, gpu
         precision: trial.precision,
         lightingLeft: profiles[trial.profile],
         lightingRight: profiles[trial.profile],
+        ...(trial.sampling && samplingState(trial.sampling)),
       }
     : { method: 'off' }
   const measured = await p.evaluate(
@@ -232,7 +264,13 @@ async function run(p: Page, shot: Shot, trial: Trial | null, first: boolean, gpu
   // Cadence is always sampled without any GPU timers. On a short scan,
   // separately time cadence for Clear and the two primary reconstructions.
   const pacing =
-    !gpu || !trial || trial.profile === 'analytical' || first ? await live(false) : null
+    !gpu ||
+    !trial ||
+    (trial.sampling
+      ? ['fixed', 'combined'].includes(trial.sampling.march)
+      : trial.profile === 'analytical' || first)
+      ? await live(false)
+      : null
   const timed = gpu ? await live(true) : null
   return { trial, requested, ...measured, pacing, timed }
 }
@@ -243,7 +281,7 @@ function aggregate(rounds: Run[][]) {
     const deltas: number[] = [],
       tails: number[] = [],
       times: number[] = [],
-      againstEncoded: number[] = []
+      againstControl: number[] = []
     for (const round of rounds) {
       const r = round.find((t) => name(t.trial) === k)
       if (!r) continue
@@ -253,11 +291,13 @@ function aggregate(rounds: Run[][]) {
         times.push(measured.median)
         deltas.push(measured.median - clear.median)
         tails.push(measured.p95 - clear.p95)
-        const encoded = round.find(
-          (t) => t.trial?.profile === r.trial!.profile && t.trial?.filter === 'encoded',
-        )?.timed?.gpu
-        if (encoded && r.trial?.filter === 'linear')
-          againstEncoded.push(measured.median - encoded.median)
+        const baseline = round.find((t) =>
+          sampling
+            ? t.trial?.sampling?.march === 'fixed'
+            : t.trial?.profile === r.trial!.profile && t.trial?.filter === 'encoded',
+        )
+        if (baseline?.timed?.gpu && baseline !== r)
+          againstControl.push(measured.median - baseline.timed.gpu.median)
       }
     }
     return {
@@ -265,7 +305,8 @@ function aggregate(rounds: Run[][]) {
       whole: variation(times),
       added: variation(deltas),
       p95Difference: variation(tails),
-      linearMinusEncoded: variation(againstEncoded),
+      linearMinusEncoded: sampling ? null : variation(againstControl),
+      ...(sampling && { fixedDifference: variation(againstControl) }),
     }
   })
 }
@@ -296,16 +337,16 @@ function report(results: TimingResult[]) {
         '</td><td>' +
         fmt(c.p95Difference) +
         '</td><td>' +
-        fmt(c.linearMinusEncoded) +
+        fmt(c.fixedDifference ?? c.linearMinusEncoded) +
         '</td></tr>',
     ),
   )
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rendering diagnostics · C.5.4.1</title>
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rendering diagnostics · ${edition}</title>
  <style>:root{color-scheme:dark;background:#101113;color:#eef0f1;font:15px/1.5 system-ui}main{margin:auto;max-width:1180px}table{border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{padding:8px;text-align:right;border-bottom:1px solid #434549}a{color:inherit}div{overflow:auto}</style>
  <main><h1>Cloud rendering · ${dpr}× pixel ratio</h1><a href="results.json">Raw timings and measured UTCs</a>
  <p>GPU milliseconds per frame. Each entry shows the median paired difference [minimum, maximum]. * means fewer than three pairs or a range at least as large as the effect. A dash means unavailable or inapplicable.</p>
- <p>Added compares cloudy with Clear, including the entire sky. The p95 difference compares two whole frame percentiles. Linear minus encoded compares the two filters on the same format. Analytical and Hybrid use Phase B air. Distance uses Analytical lighting with Distance air.</p>
- <div><table><thead><tr><th>Scene</th><th>Lighting · filter · format</th><th>Added</th><th>p95 difference</th><th>Linear minus encoded</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></main></html>`
+ <p>Added compares cloudy with Clear, including the entire sky. The p95 difference compares two whole frame percentiles. ${sampling ? 'All trials use Linear reconstruction, Analytical lighting and Phase B air. The final column compares each sampler with Fixed in the same round.' : 'Linear minus encoded compares the two filters on the same format. Analytical and Hybrid use Phase B air. Distance uses Analytical lighting with Distance air.'}</p>
+ <div><table><thead><tr><th>Scene</th><th>${sampling ? 'Sampler · pattern' : 'Lighting · filter · format'}</th><th>Added</th><th>p95 difference</th><th>${sampling ? 'Difference from Fixed' : 'Linear minus encoded'}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></main></html>`
 }
 await mkdir(dirname(out), { recursive: true })
 await mkdir(out)
@@ -330,7 +371,11 @@ try {
   })
   await p.addInitScript(installProbe)
   await p.goto(url.href)
-  await expect(p.getByRole('main', { name: 'Cloud reconstruction study' })).toBeVisible()
+  await expect(
+    p.getByRole('main', {
+      name: sampling ? 'Adaptive cloud sampling study' : 'Cloud reconstruction study',
+    }),
+  ).toBeVisible()
   await p.waitForFunction(() => window.cloudStudy?.ready || window.cloudStudy?.error)
   await p.evaluate(() => window.cloudStudy.settle())
   await p.keyboard.press('h')
@@ -343,7 +388,15 @@ try {
   for (const id of ids) {
     const shot = await select(p, id)
     const rounds: Run[][] = []
-    const times = repeats ?? (repeat.has(id) || (values.bytes && byteScenes.includes(id)) ? 3 : 1)
+    const times =
+      repeats ??
+      ((
+        sampling
+          ? repeatSampling.has(id)
+          : repeat.has(id) || (values.bytes && byteScenes.includes(id))
+      )
+        ? 3
+        : 1)
     for (let n = 0; n < times; n++) {
       const runs = []
       for (const trial of order(id, n)) {
@@ -364,6 +417,7 @@ try {
       join(out, 'results.json'),
       JSON.stringify(
         {
+          ...(sampling && { edition }),
           device,
           chromium: browser.version(),
           ids,

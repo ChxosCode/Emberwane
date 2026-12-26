@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { diagnostics, lightingStudy, morphologyStudy, selectMethod } from './weather'
+import { adaptiveStudy, diagnostics, lightingStudy, morphologyStudy, selectMethod } from './weather'
+import SamplingControls from './SamplingControls.vue'
 import LightControls from './LightControls.vue'
 import ShapeControls from './ShapeControls.vue'
 import LabControls from './LabControls.vue'
@@ -28,14 +29,32 @@ import Readings from './Readings.vue'
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
 const emit = defineEmits<{ place: [Deck, Region['kind'], number?] }>()
 const config = computed(() => study.settings.field!)
-const pages = ['Light', 'Weather', 'Shape', 'Regions', 'Air', 'Readings', 'Lab'] as const
+const pages = [
+  'Sampling',
+  'Light',
+  'Weather',
+  'Shape',
+  'Regions',
+  'Air',
+  'Readings',
+  'Lab',
+] as const
 const visiblePages = pages.filter((name) => {
+  if (name === 'Sampling') return adaptiveStudy
   if (name === 'Light') return lightingStudy
   if (name === 'Shape') return morphologyStudy
   return name !== 'Lab' || diagnostics
 })
 const tab = ref<(typeof pages)[number]>(
-  lightingStudy ? 'Light' : morphologyStudy ? 'Shape' : diagnostics ? 'Lab' : 'Weather',
+  adaptiveStudy
+    ? 'Sampling'
+    : lightingStudy
+      ? 'Light'
+      : morphologyStudy
+        ? 'Shape'
+        : diagnostics
+          ? 'Lab'
+          : 'Weather',
 )
 const selected = ref<number>()
 const undo = shallowRef<readonly Region[]>()
@@ -148,6 +167,7 @@ const count = computed(() => config.value.regions.length)
     Clear hides all clouds.
     <button class="phase-link" @click="selectMethod(study.settings, 'B')">Show clouds</button>
   </p>
+  <SamplingControls v-if="tab === 'Sampling'" :settings="study.settings" />
   <LightControls v-if="tab === 'Light'" :settings="study.settings" />
   <template v-if="tab === 'Weather'">
     <label

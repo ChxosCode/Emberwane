@@ -92,6 +92,7 @@ it('reports texture precision changes even at identical memory cost and clears a
     diffuseBytes: 128,
     skyBytes: 64,
     densityBytes: 64,
+    boundsBytes: 0,
   }
   reportStorage(storage)
   reportStorage({ ...storage })

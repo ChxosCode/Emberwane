@@ -12,6 +12,7 @@ import { exampleObservation } from '../../../src/observer/examples'
 import { createScenario, openingAt } from '../../../src/scenarios'
 import { scenes as auroras, siteOf, studyScenario } from '../aurora/scenes'
 import {
+  adaptiveStudy,
   decks,
   diagnostics,
   lightingStudy,
@@ -24,6 +25,7 @@ import {
 } from './weather'
 import { comparisonSettings, passingWindow } from './morphology'
 import { lightingSettings } from './lighting'
+import { adaptiveSettings } from './adaptive'
 import { reconstructionSettings } from './reconstruction'
 import { withRegions } from './lab'
 
@@ -393,6 +395,75 @@ if (lightingStudy) {
     },
   )
 }
+if (adaptiveStudy) {
+  const day = skyList[1]!
+  const narrow = shot(17, 0, 128, 17, 23)
+  skyList.push(
+    {
+      ...day,
+      ...shot(17, 0, 95, 2, 9),
+      name: 'Grazing horizon',
+      detail:
+        'The center ray spans 18 km inside a layer just 700 m thick. Pan across the lower bank.',
+      arrange: (w) => ({
+        ...w,
+        low: { ...w.low, base: 0.5, thickness: 0.7, depth: 1.8, coverage: 11, scale: 1.6 },
+      }),
+    },
+    {
+      ...day,
+      ...shot(17, 0, 100, 24, 52),
+      name: 'Fragmented fair weather',
+      detail:
+        'Follow the small scattered crowns as they drift. Check the spaces between them for false joins.',
+      seed: 189,
+      arrange: (w) => ({
+        ...w,
+        low: { ...w.low, base: 1.8, thickness: 0.65, depth: 3.6, coverage: 23, scale: 0.75 },
+      }),
+    },
+    {
+      ...day,
+      ...shot(17, 0, 107, 10, 12),
+      name: 'Isolated wisp',
+      detail:
+        'One placed cloud, 150 m in radius, at zero generated coverage. Press M to freeze its drift at the initial camera center.',
+      pattern: 'clear',
+      seed: 189,
+      arrange(w, at) {
+        const low = { ...w.low, base: 1.7, thickness: 0.55, depth: 11, scale: 2 }
+        return lowCloud({ ...w, low }, at, 107, 10, 0.15)
+      },
+    },
+    {
+      ...day,
+      ...narrow,
+      name: 'Narrow opening',
+      detail:
+        'A clearing 100 m in radius passes through the center at +8 s. Watch its rim as it moves across the overcast.',
+      pattern: 'overcast',
+      arrange(w, at) {
+        const low = { ...w.low, base: 1.5, depth: 20, speed: 16, heading: 40, evolution: 0 }
+        const placed = placeRegion({ ...w, low }, 'low', 'clearing', skyRay(narrow.view), at)
+        return editRegion(placed, w.nextId, { radius: 0.1 }, at)
+      },
+    },
+    {
+      ...day,
+      ...shot(17, 0, 130, 30, 70),
+      name: 'Layer extremes',
+      detail:
+        'Compare a dense, 3 km thick low layer with a thin upper sheet 200 m thick. Isolate each under Shape.',
+      pattern: 'layered',
+      seed: 99,
+      arrange: (w) => ({
+        ...w,
+        low: { ...w.low, base: 0.3, thickness: 3, depth: 24, coverage: 26, scale: 3.5 },
+        high: { ...w.high, base: 12, thickness: 0.2, depth: 0.2 },
+      }),
+    },
+  )
+}
 export const scenes = skyList.map((s, i) => ({ ...s, id: 'CL' + String(i + 1).padStart(2, '0') }))
 export type CloudScene = (typeof scenes)[number]
 
@@ -447,6 +518,8 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
   return {
     ...lightingSettings(previous),
     ...reconstructionSettings(previous),
+    ...adaptiveSettings(previous),
+    ...(adaptiveStudy && { filterLeft: 'linear' as const, filterRight: 'linear' as const }),
     ...(reconstructionStudy &&
       !previous && {
         lightingLeft: { light: 'analytical', air: 'transport' } as const,

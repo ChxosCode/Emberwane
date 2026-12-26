@@ -18,12 +18,13 @@ export interface Capture {
 // Keep the comparison usable from a local folder, including when file:// fetches are blocked.
 export function gallery(
   cases: Capture[],
-  dimensions?: { width: number; height: number; edition?: 'C.5.3' | 'C.5.4.1' },
+  dimensions?: { width: number; height: number; edition?: 'C.5.3' | 'C.5.4.1' | 'C.5.4.2' },
 ): string {
   if (!cases.length) throw Error('No cloud captures')
   const motion = !!cases[0]?.clip
   const edition = dimensions?.edition ?? (dimensions ? 'C.5.2' : 'C.5.1')
-  const reconstruction = edition === 'C.5.4.1'
+  const sampling = edition === 'C.5.4.2'
+  const reconstruction = edition === 'C.5.4.1' || sampling
   const lighting = edition === 'C.5.3' || reconstruction
   const title = motion ? 'Cloud motion' : 'Cloud comparisons'
   const path =
@@ -33,7 +34,9 @@ export function gallery(
   const guidance = reconstruction
     ? motion
       ? 'Both frames use the same UTC. Pan residual measures brightness changes after aligning the sky. Check the matching stills for detail. Playback here does not measure GPU speed.'
-      : 'Compare Existing and Linear in the same format. Reference increases sampling. Where available, errors compare each Standard image with its own Reference. Values are display brightness codes out of 255.'
+      : sampling
+        ? 'Compare samplers with the same lighting and Linear reconstruction. Errors use a common dense reference. Fixed variants isolate sample placement at the same budget. Values are display brightness codes out of 255.'
+        : 'Compare Existing and Linear in the same format. Reference increases sampling. Where available, errors compare each Standard image with its own Reference. Values are display brightness codes out of 255.'
     : ''
   for (const item of cases) {
     if (item.images.length < 2) throw Error('Missing comparison for ' + item.id)

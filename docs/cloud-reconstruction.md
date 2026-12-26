@@ -1,6 +1,6 @@
 # C.5.4.1 · Rendering diagnostics and cloud reconstruction
 
-This research viewer compares how Emberwane turns a smaller cloud image into a full sky. It keeps [C.5.3](cloud-lighting.md) as the control. **The baseline for C.5.4.2 is open for joint review.** Nothing in this study changes a saved scenario, the production renderer or the meteor visibility model.
+This research viewer compares how Emberwane turns a smaller cloud image into a full sky. It keeps [C.5.3](cloud-lighting.md) as the control. **Linear is the selected baseline for [C.5.4.2](cloud-sampling.md) on both formats.** Nothing in this study changes a saved scenario, the production renderer or the meteor visibility model.
 
 ## Review the same sky
 
@@ -81,7 +81,7 @@ At 2×, the full sky capture accounts for 15.625 MiB. Analytical uses 19.375 MiB
 
 **Where to investigate next.** The trial changes the filtering order without adding ray samples. The horizon artifacts in CL18 and CL24 remain useful tests for adaptive sampling. The composite still applies four hardware taps per covered output pixel, and the improved byte path also reads up to sixteen RGB neighbors. At 2×, inspect full resolution blending and the sharp source retrace in CL06 and CL22 separately from the cost of traversing the cloud volume. Revisit repeated air integration and shadow grid updates in the lighting phase.
 
-**Recommendation for discussion.** Favor Linear for floating point because of the edge and pan results. Keep Linear as the leading byte candidate for visual comparison, with Existing available if the additional sampling proves expensive on physical devices. Keep the C.5.3 control and review the bright rim, dark gradients and both crossings together before adopting either baseline.
+**Review decision.** Adopt Linear for both floating point and 8-bit studies. Retain Existing as a control and possible compatibility fallback. Revisit the bright CL23 rim during illumination and atmospheric refinement in C.5.4.3.
 
 The [browser checks](../tools/visual/clouds/checkReconstruction.ts) exercised Chromium and Playwright WebKit on the Mac, including touch layouts, keyboard navigation, split versus solo, precision changes, direct transmission, cloud edits and seeking. They queried both framebuffer attachments and found 16 bits on Auto, 8 bits when forced, and 8 bits on Auto with both floating point extensions masked. The simulated fallback produced the expected extension warning. This does not qualify physical phones.
 

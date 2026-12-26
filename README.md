@@ -4,7 +4,9 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-**[Phase C.5.4.1 · Rendering diagnostics and reconstruction](docs/cloud-reconstruction.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c541`. Pause with **M**, then drag the divider across the bank in **Daylight**. Try **8-bit** and compare the same edges. **Adjust → Lab** reports the texture format and memory. The baseline remains open for review.
+**[Phase C.5.4.2 · Adaptive volumetric sampling](docs/cloud-sampling.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c542`. Choose **CL24 · Side-lit towers**, press **M** and compare Fixed with Combined along the horizon. Try **Adjust → Sampling → Transmission error**. This study is separate from the production sky.
+
+**[Phase C.5.4.1 · Rendering diagnostics and reconstruction](docs/cloud-reconstruction.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c541`. Pause with **M**, then drag the divider across the bank in **Daylight**. Try **8-bit** and compare the same edges. **Adjust → Lab** reports the texture format and memory. Linear is the selected reconstruction baseline.
 
 **[Phase C.5.3 · Cloud lighting and atmospheric depth](docs/cloud-lighting.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c53`. Choose **CL24 · Side-lit towers**, press **M** and drag the divider. Try **Illumination** or **Atmosphere** to isolate a change. In **CL22 · Passing window**, use **Adjust → Readings → Measure meteor → Cloudy peak**. This is a local research viewer.
 
