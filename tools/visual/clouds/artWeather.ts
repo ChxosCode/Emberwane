@@ -188,14 +188,15 @@ export function initializeArtWeather(s: ArtSettings, sceneId: string) {
     setArtWeather(s, artPresets.scattered, w.epochMs)
     s.field = { ...s.field, low: { ...s.field!.low, coverage: 48 } }
   }
-  if (sceneId === 'CL44' || sceneId === 'CL45')
+  const moonBank = sceneId === 'CL44' || sceneId === 'CL53'
+  if (moonBank || sceneId === 'CL45' || sceneId === 'CL54')
     setArtWeather(
       s,
       {
         coverage: 44,
         scale: 2.8,
         speed: 28,
-        heading: sceneId === 'CL44' ? 30 : 180,
+        heading: moonBank ? 30 : 180,
         development: 44,
       },
       w.epochMs,

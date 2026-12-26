@@ -82,7 +82,7 @@ export function interactionLighting(terrain: Mesh<PlaneGeometry, ShaderMaterial>
     curtainTint: { value: new Vector3() },
     weatherLit: { value: false },
     cloudLight: { value: new Vector4(1, 1, 0, 0) },
-    groundWeather: { value: new Vector3(1, 1, 1) },
+    terrainWeather: { value: new Vector4(0, 0, 1, 1) },
   }
   const u = uniforms
   const mat = terrain.material
@@ -112,7 +112,7 @@ export function interactionLighting(terrain: Mesh<PlaneGeometry, ShaderMaterial>
   shader = inject(
     shader,
     'material * auroraAmbient;',
-    'material * auroraAmbient * (weatherLit ? groundWeather.z : 1.);',
+    'material * auroraAmbient * (weatherLit ? terrainWeather.w : 1.);',
   )
   mat.fragmentShader = inject(
     shader,
@@ -159,7 +159,12 @@ export function interactionLighting(terrain: Mesh<PlaneGeometry, ShaderMaterial>
     const light = sample(base, integrated ? weather : null, utc, blocked)
     u.weatherLit.value = integrated
     u.cloudLight.value.set(light.sun, light.moon, light.cityReturn, light.diskFill)
-    u.groundWeather.value.set(light.direct, light.diffuseWithoutAurora, light.aurora)
+    u.terrainWeather.value.set(
+      light.sunLoss,
+      light.moonLoss,
+      light.diffuseWithoutAurora,
+      light.aurora,
+    )
     const color = mat.uniforms.auroraAmbient?.value
     if (color && aurora)
       u.curtainTint.value

@@ -226,6 +226,10 @@ export function cloudEnvironment(
 }
 
 export interface CloudLighting extends Fractions {
+  /** Fraction of each local direct beam removed by weather. An unavailable
+   * or terrain-blocked beam cannot lose any more light at the ground. */
+  sunLoss: number
+  moonLoss: number
   /** Ratios over visible directions relative to the same sky without weather. */
   direct: number
   diffuse: number
@@ -360,6 +364,8 @@ export function createCloudLighting() {
     instant = utcMs
     last = Object.freeze({
       ...f,
+      sunLoss: sun > 0 ? 1 - f.sun : 0,
+      moonLoss: moon > 0 ? 1 - f.moon : 0,
       cityReturn: src.cityReturn,
       diskFill: src.solarFill + src.lunarFill,
       direct: ratio(directLux, sun + moon),

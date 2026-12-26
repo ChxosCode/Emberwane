@@ -66,13 +66,17 @@ vec3 resolveSource(vec3 d,float pixel,float beam,float direct,vec3 diffuse,vec3 
     if(glowProfile==1){peak=.96;falloff=30.;}
     if(glowProfile==2){peak=.99;falloff=21.;}
     #endif
+    float glow=peak*solarVisibility;
     #ifdef D2_INTERACTION
     if(weatherLit) {
-      peak*=.84;
+      // Restore up to 12% of the remaining headroom at a passing edge.
+      // The extra glow vanishes at full coverage and on a clear disk.
+      float partialDisk=4.*solarVisibility*(1.-solarVisibility);
+      glow=.84*glow+.12*partialDisk;
       falloff*=1.22;
     }
     #endif
-    sky+=max(vec3(0.),1.-sky)*(peak*solarVisibility*exp(-falloff*sunRange));
+    sky+=max(vec3(0.),1.-sky)*(glow*exp(-falloff*sunRange));
   }
   sky+=(disk+extra)*direct;
   return mix(composed,sky,mask);

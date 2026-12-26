@@ -6,6 +6,7 @@ import { cloudFrame, densityAt, interval, opticalDepth, type DeckFrame } from '.
 import { altitude, type Weather } from '../clouds/weather'
 import type { FlashSource, FlashField } from './types'
 import { fieldChannel } from './field'
+import { flashPatches } from './flashPatches'
 
 // The cloud term is a bounded single-scatter estimate with a broad
 // multiple-scattering lobe. Sample the incoming path (cloud to meteor)
@@ -54,7 +55,11 @@ interface RayLight {
   g: number
   b: number
   luminance: number
-  opacity: number
+}
+
+function opacity(deck: DeckFrame, eye: Vec3, steps: number) {
+  const ray = { x: eye.x, y: eye.z, z: -eye.y }
+  return -Math.expm1(-opticalDepth(deck, ray, Infinity, steps))
 }
 
 function radiance(
@@ -62,12 +67,9 @@ function radiance(
   sources: readonly FlashSource[],
   eye: Vec3,
   k: number,
-  steps: number,
 ): RayLight {
-  const ray = { x: eye.x, y: eye.z, z: -eye.y }
   const { mid } = interval(deck, eye.z)
   const p = { x: mid * eye.x, y: mid * eye.y, z: mid * eye.z }
-  const opacity = -Math.expm1(-opticalDepth(deck, ray, Infinity, steps))
   let r = 0,
     g = 0,
     b = 0,
@@ -84,12 +86,13 @@ function radiance(
     b += value * src.color[2]
     luminance += value
   }
-  return { r, g, b, luminance, opacity }
+  return { r, g, b, luminance }
 }
 
 // A bounded fraction of the regular atmosphere lies in front of the bank.
 // The remaining clear-air contribution passes through the viewing column.
-const airFraction = (opacity: number) => 1 - 0.8 * opacity
+const rearAir = 0.8
+const airFraction = (opacity: number) => 1 - rearAir * opacity
 
 export function cloudFlashScatter(
   sources: readonly FlashSource[],
@@ -101,8 +104,10 @@ export function cloudFlashScatter(
   const deck = cloudFrame(weather, utcMs).low
   if (!deck.enabled || !sources.length || direction.altitudeDeg < 0)
     return { extraCdM2: 0, airPass: 1 }
-  const v = radiance(deck, sources, horizontalToEnu(direction), extinction, 32)
-  return { extraCdM2: v.luminance * v.opacity, airPass: airFraction(v.opacity) }
+  const eye = horizontalToEnu(direction)
+  const column = opacity(deck, eye, 32)
+  const v = radiance(deck, sources, eye, extinction)
+  return { extraCdM2: v.luminance * column, airPass: airFraction(column) }
 }
 
 const rays = Array.from({ length: 48 }, (_, i) => {
@@ -121,18 +126,27 @@ export function cloudFlashLux(
 ) {
   const deck = cloudFrame(weather, utcMs).low
   if (!deck.enabled || !sources.length) return { extraLux: 0, airPass: 1 }
+  const patches = flashPatches(deck)
   let lux = 0,
     air = 0,
     total = 0
   for (const ray of rays) {
     const incidence = dot(normal, ray)
     if (incidence <= 0) continue
-    const v = radiance(deck, sources, ray, extinction, 10)
-    lux += incidence * v.opacity * v.luminance
-    air += incidence * airFraction(v.opacity)
+    const column = opacity(patches?.background ?? deck, ray, 10)
+    if (column) lux += incidence * column * radiance(deck, sources, ray, extinction).luminance
+    air += incidence * airFraction(column)
     total += incidence
   }
-  return { extraLux: (lux * 2 * Math.PI) / rays.length, airPass: total ? air / total : 1 }
+  const weight = (2 * Math.PI) / rays.length
+  let extraLux = (lux * 2 * Math.PI) / rays.length
+  patches?.integrate((eye, _, opacitySr) => {
+    const area = opacitySr * dot(normal, eye)
+    if (area <= 0) return
+    extraLux += area * radiance(deck, sources, eye, extinction).luminance
+    air -= (rearAir * area) / weight
+  })
+  return { extraLux, airPass: total ? Math.max(airFraction(1), air / total) : 1 }
 }
 
 const width = 32,
@@ -145,8 +159,33 @@ const directions = Array.from({ length: width * height }, (_, i) => {
   return { dir, ray: horizontalToEnu(dir) }
 })
 
+// Use the same solid angles as the surface harmonics. Linear deposition
+// in sin(elevation) preserves both total flux and horizontal illuminance.
+const up = (i: number) => directions[i * width]!.ray.z
+const areas = Array.from(
+  { length: height },
+  (_, i) => (Math.PI / width) * (up(Math.min(i + 1, height - 1)) - up(Math.max(0, i - 1))),
+)
+
+function deposit(az: number, z: number, place: (index: number, weight: number) => void) {
+  const x = width * (1 + az / (2 * Math.PI))
+  const left = Math.floor(x)
+  const fx = x - left
+  let row = 0
+  while (row < height - 2 && up(row + 1) < z) row++
+  const fy = (z - up(row)) / (up(row + 1) - up(row))
+  function line(i: number, share: number) {
+    const weight = share / areas[i]!
+    place(i * width + (left % width), weight * (1 - fx))
+    place(i * width + ((left + 1) % width), weight * fx)
+  }
+  line(row, 1 - fy)
+  line(row + 1, fy)
+}
+
 export function createCloudFlashField() {
   const cloud = new Float32Array(width * height * 4)
+  const columns = new Float64Array(width * height)
   const combined = new Float32Array(width * height * 4)
   const emergent = new Float32Array(width * height * 4)
   return (
@@ -157,17 +196,37 @@ export function createCloudFlashField() {
     air: FlashField | null,
   ) => {
     const deck = cloudFrame(weather, utcMs).low
-    for (const [i, { dir, ray }] of directions.entries()) {
-      const v = radiance(deck, sources, ray, extinction, 10)
-      const airWeight = airFraction(v.opacity)
+    const patches = flashPatches(deck)
+    for (const [i, { ray }] of directions.entries()) {
+      const v = radiance(deck, sources, ray, extinction)
+      const column = opacity(patches?.background ?? deck, ray, 10)
+      columns[i] = column
       const j = 4 * i
       cloud[j] = v.r
       cloud[j + 1] = v.g
       cloud[j + 2] = v.b
       cloud[j + 3] = v.luminance
       for (let c = 0; c < 4; c++) {
-        emergent[j + c] = cloud[j + c]! * v.opacity
-        combined[j + c] = emergent[j + c]! + (air ? fieldChannel(air, dir, c) * airWeight : 0)
+        emergent[j + c] = cloud[j + c]! * column
+      }
+    }
+    patches?.integrate((eye, az, opacitySr) => {
+      const v = radiance(deck, sources, eye, extinction)
+      deposit(az, eye.z, (i, weight) => {
+        const area = weight * opacitySr
+        columns[i] = columns[i]! + area
+        const j = 4 * i
+        emergent[j] = emergent[j]! + area * v.r
+        emergent[j + 1] = emergent[j + 1]! + area * v.g
+        emergent[j + 2] = emergent[j + 2]! + area * v.b
+        emergent[j + 3] = emergent[j + 3]! + area * v.luminance
+      })
+    })
+    for (const [i, { dir }] of directions.entries()) {
+      const airWeight = airFraction(Math.min(1, columns[i]!))
+      for (let c = 0; c < 4; c++) {
+        const j = 4 * i + c
+        combined[j] = emergent[j]! + (air ? fieldChannel(air, dir, c) * airWeight : 0)
       }
     }
     return {

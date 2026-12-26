@@ -2,6 +2,7 @@ import { active } from '../../../src/simulation/clouds/weather.ts'
 import { resolveField } from './morphology.ts'
 import type { Settings } from './weather.ts'
 
+export const interactionEdition = 'D.2.5'
 export const treatments = {
   clear: 'Clear',
   direct: 'Direct',

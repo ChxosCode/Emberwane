@@ -1,5 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { observeAt } from '../../../src/astronomy/observation'
+import { maskFixture } from '../../../src/landscapes/maskFixture'
+import { obstructionFor } from '../../../src/landscapes/obstruction'
+import { createCloudLighting } from '../../../src/simulation/clouds/environment'
 import { active } from '../../../src/simulation/clouds/weather'
+import { environment } from '../../../src/simulation/visibility/environment'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -9,7 +14,7 @@ afterEach(() => {
 async function setup() {
   vi.stubGlobal('location', { search: '?phase=d2' })
   vi.resetModules()
-  const { scenes, initialSettings, scenario } = await import('./scenes')
+  const { scenes, initialSettings, scenario, site } = await import('./scenes')
   const { chooseTreatment, interactionField } = await import('./interaction')
   const { configure, withRightCandidate } = await import('./bridge')
   const bridge = await import('./bridge')
@@ -17,6 +22,7 @@ async function setup() {
     scenes,
     initialSettings,
     scenario,
+    site,
     chooseTreatment,
     interactionField,
     configure,
@@ -62,6 +68,48 @@ it('keeps the selected weather parked across a clear sky and synchronous second 
   expect(interactionField(s)).toEqual(original)
   chooseTreatment(s, 'direct')
   expect(interactionField(s)).toEqual(original)
+})
+
+it('only dims direct light available above each landscape, retaining the sky and diffuse response', async () => {
+  const { scenes, initialSettings, interactionField, scenario, site } = await setup()
+  const prairie = obstructionFor(maskFixture('open-prairie'))
+  const valley = obstructionFor(maskFixture('mountain-valley'))
+  const sample = createCloudLighting()
+  for (const [id, originalId, source] of [
+    ['CL53', 'CL44', 'moon'],
+    ['CL54', 'CL45', 'sun'],
+  ] as const) {
+    const scene = scenes.find((s) => s.id === id)!
+    const original = scenes.find((s) => s.id === originalId)!
+    const weather = interactionField(initialSettings(scene))!
+    expect(weather).toEqual(interactionField(initialSettings(original)))
+    expect(scenario(scene).sky.landscapeId).toBe('mountain-valley')
+    const utc = scene.startUtcMs + scene.peakMs
+    const sky = observeAt({ site: site(scene), epochUtcMs: utc }, 0)
+    const base = environment(sky, { ...scenario(scene).sky.conditions, atmosphere: 2 })
+    const disk = source === 'moon' ? base.moon : sky.sun
+    expect(prairie(disk)).toBe(false)
+    expect(valley(disk)).toBe(true)
+    const exposed = sample(base, weather, utc, prairie)
+    const sheltered = sample(base, weather, utc, valley)
+    const loss = source === 'moon' ? 'moonLoss' : 'sunLoss'
+    expect(exposed[source]).toBeLessThan(0.5)
+    expect(exposed[loss]).toBe(1 - exposed[source])
+    expect(sheltered[source]).toBe(exposed[source])
+    expect(sheltered[loss]).toBe(0)
+    expect(sheltered.ambientLux).toBeGreaterThan(0)
+    expect(sheltered.diffuseWithoutAurora).not.toBe(1)
+    if (source === 'sun') {
+      // The low Sun is behind the ridge while the Moon remains in the open.
+      expect(sheltered.moonLoss).toBeGreaterThan(0)
+      expect(sheltered.moonLoss).toBe(exposed.moonLoss)
+      expect(sheltered.directLux).toBeGreaterThan(0)
+    } else {
+      expect(sheltered.directLux).toBe(0)
+      expect(sheltered.baselineLux).toBe(sheltered.ambientLux)
+    }
+    expect(sample(base, weather, utc, prairie)).toEqual(exposed)
+  }
 })
 
 it('uses matched city and rural cases, ordinary Thermal playback and an independent opening', async () => {

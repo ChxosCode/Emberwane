@@ -33,7 +33,7 @@ Direct cloud transmission is `exp(−τ)` where τ is the sum of both cloud dept
 - **Extended sources.** The Milky Way, visible aurora and broad sky remain in the diffuse path. Each Sun and Moon disk pixel gets a separate ray. A 37-point projected solar mean controls the compact glare instead of a single central ray. Broad illumination retains the C.5.5 approximation. In D.1 the source coverage map marks disk rays. It excludes the separate stellar, meteor and train passes.
 - **Measurement.** The independent readings use 320 low-layer samples. Disk readings integrate 129 projected-area points, with a cosine approximation for lunar illumination. Cloud and air means use unblocked emitting rays and total transmission includes the skyline. A spread of five percentage points or more is labeled uneven cloud cover. The label does not switch off the underlying light.
 
-Sampling is finite. Very small gaps can fall between samples. The display and measurements use different integration densities and the existing model approximates high ice as a sheet. The renderer cannot provide calibrated radiance from the final image. D.2 will address scattered light, background and surface response, detection and Recovery. Phase E will bring weather into production controls and storage.
+Sampling is finite. Very small gaps can fall between samples. The display and measurements use different integration densities and the existing model approximates high ice as a sheet. The renderer cannot provide calibrated radiance from the final image. [D.2 and D.2.5](cloud-interaction.md) address scattered light, background and surface response, detection and Recovery in the study. Phase E will bring weather into production controls and storage.
 
 ## Evidence and validation
 

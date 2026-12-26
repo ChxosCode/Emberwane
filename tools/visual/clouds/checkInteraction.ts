@@ -8,6 +8,7 @@ import { sha256 } from '../../release/artifact.ts'
 import { button, scene, select, settle, hash } from './comparisonChecks.ts'
 import { chromiumOptions } from './playbackTrial.ts'
 import { checkD2Observer } from './checkD2Observer.ts'
+import { interactionEdition } from './interaction.ts'
 
 const { values } = parseArgs({
   options: {
@@ -79,9 +80,9 @@ try {
     })
   }
   await p.goto(url.href)
-  await expect(p).toHaveTitle(/D\.2/)
+  await expect(p).toHaveTitle('Emberwane · ' + interactionEdition + ' · Environment and visibility')
   await expect(p).toHaveURL(url.href)
-  await expect(p.getByRole('main', { name: /D\.2/ })).toBeVisible()
+  await expect(p.getByRole('main', { name: interactionEdition })).toBeVisible()
   await p.waitForFunction(() => window.cloudStudy?.ready || window.cloudStudy?.error)
   await expect(p.locator('vite-error-overlay')).toHaveCount(0)
   const opening = await read()
@@ -151,7 +152,7 @@ try {
   await b('Adjust clouds').click()
   await b('Readings').click()
   await b('Read environment').click()
-  const meter = p.getByLabel('Environmental lighting')
+  const meter = p.getByLabel('Environmental lighting', { exact: true })
   await expect(meter).toBeVisible()
   await b('Lab').click()
   await select(p, 'Rendering quality').selectOption('high')
@@ -184,6 +185,34 @@ try {
   assert.equal(await hash(p), photo)
   await press('h')
   const observers = await checkD2Observer(p)
+  await scene(p, 'CL51')
+  const small = await read()
+  assert(small.flash && small.flash.cloudLux > 3.5e-6 && small.flash.cloudLux < 4.9e-6)
+  const terrain = []
+  for (const [id, source] of [
+    ['CL53', 'moon'],
+    ['CL54', 'sun'],
+  ] as const) {
+    await scene(p, id)
+    const sheltered = await read()
+    const loss = source === 'moon' ? 'moonLoss' : 'sunLoss'
+    assert.equal(sheltered.light[loss], 0)
+    assert(sheltered.light.ambientLux > 0)
+    await b('Adjust clouds').click()
+    await b('Readings').click()
+    await b('Read environment').click()
+    await expect(meter).toContainText('Behind terrain')
+    await snap(id + '-terrain')
+    await b('Close panel').click()
+    await p.evaluate(() => window.cloudStudy.setLandscape('open-prairie'))
+    const open = await read()
+    assert.equal(open.utc, sheltered.utc)
+    assert.equal(open.light[source], sheltered.light[source])
+    assert(open.light[loss] > 0.5 && open.light.directLux > sheltered.light.directLux)
+    await p.evaluate(() => window.cloudStudy.setLandscape('mountain-valley'))
+    assert.deepEqual(await read(), sheltered)
+    terrain.push({ sheltered, open })
+  }
   for (const [width, height] of [
     [390, 844],
     [568, 320],
@@ -212,6 +241,8 @@ try {
     city,
     rural,
     observers,
+    small,
+    terrain,
     warnings: [...warnings],
     errors,
   }

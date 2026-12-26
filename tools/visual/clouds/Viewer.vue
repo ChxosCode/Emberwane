@@ -35,7 +35,7 @@ import LightingPair from './LightingPair.vue'
 import ArtPair from './ArtPair.vue'
 import { artNames, compareArt, selectArt, type Art } from './art'
 import InteractionPair from './InteractionPair.vue'
-import { treatments, chooseTreatment, type Treatment } from './interaction'
+import { interactionEdition, treatments, chooseTreatment, type Treatment } from './interaction'
 import { interactionStudy, artStudy, isOriginal } from './weather'
 import DirectBar from './DirectBar.vue'
 import { crossingAnchor } from './directControls'
@@ -103,7 +103,7 @@ const divide = computed({
 })
 if (artStudy) {
   document.title = interactionStudy
-    ? 'Emberwane · D.2 · Environment and visibility'
+    ? 'Emberwane · ' + interactionEdition + ' · Environment and visibility'
     : 'Emberwane · D.1.5 · Volumetric clouds'
   watch(
     () => study.playing,
@@ -153,7 +153,10 @@ const comparingModels = computed(() => morphologyStudy && settings.axis === 'sha
 // determines both the compact scene heading and the accessible page name.
 const edition = computed(() => {
   if (interactionStudy)
-    return { tag: 'D.2', name: 'D.2 · Environmental interaction and observer visibility' }
+    return {
+      tag: interactionEdition,
+      name: interactionEdition + ' · Environmental lighting refinement',
+    }
   if (artStudy) return { tag: 'D.1.5', name: 'D.1.5 · Volumetric cloud artistic redevelopment' }
   if (directStudy)
     return { tag: 'D.1', name: 'D.1 · Celestial visibility and direct light transmission' }

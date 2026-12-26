@@ -148,7 +148,12 @@ vec3 advancedLight(vec3 p,vec3 d,int k,float level){
     illuminate(p,h,d,k,level,true,direct,diffuse,shadow);
   }
   #ifdef D2_INTERACTION
+  vec3 flash=vec3(0.);
   if(weatherLit) {
+    // The flash grid describes broad incident light. Resolve shielding
+    // inside each billow with the same local probes as the steady fill.
+    // The march applies outgoing opacity once, independent of this gain.
+    flash=bankFlash*mix(.76,1.29,openness);
     // Redistribute the broad sky response. Local incident probes still
     // decide whether the illuminated side of a bank sees a disk.
     float visibility=mix(cloudLight.y,cloudLight.x,daylight);
@@ -173,12 +178,27 @@ vec3 advancedLight(vec3 p,vec3 d,int k,float level){
       // Keep deep interiors cool. Thin edges retain their incident light.
       float core=daylight*(1.-openness);
       float relief=clamp(.79+.32*openness-.25*core-.60*broad-.18*fold,.39,1.18);
+      #ifdef D2_INTERACTION
+      if(weatherLit && burstScale>0.){
+        // Sharpen only the transient component. Both octaves move with
+        // the bank, so a replay has no frame history or screen-space grain.
+        float folds=clamp(1.-.72*broad-.68*fold,.45,1.5);
+        flash*=mix(1.,folds,base);
+      }
+      #endif
       // Blend a fifth of the way back to unmodulated fill in dense
       // interiors only. Keep the wider probes, thin rims and direct beam.
       float strength=base*(1.-.20*smoothstep(.25,.85,1.-openness));
-      diffuse*=mix(vec3(1.),vec3(.98,1.,1.035)*relief,strength);
+      vec3 modulation=mix(vec3(1.),vec3(.98,1.,1.035)*relief,strength);
+      diffuse*=modulation;
+      #ifdef D2_INTERACTION
+      flash*=modulation;
+      #endif
     }
   }
+  #endif
+  #ifdef D2_INTERACTION
+  diffuse+=flash*tuning.y;
   #endif
   #ifdef OPTIMIZATION_STUDY
   blocked=shadow;

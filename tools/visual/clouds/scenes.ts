@@ -645,6 +645,27 @@ if (interactionStudy) {
         'An intact generated Geminid on a Thermal sky. Compare its light on the bank and prairie.',
     },
   )
+  // Same fields and UTC origins as CL44 and CL45. Advance the existing
+  // weather to each low disk, with the valley mask covering its limbs.
+  skyList.push(
+    {
+      ...skyList[43]!,
+      name: 'Moon behind the trees',
+      landscape: 'mountain-valley',
+      peakMs: 230 * 60000,
+      view: { azimuth: 300, altitude: 10, fov: 44 },
+      detail: 'The skyline already blocks direct moonlight. Watch the diffuse light on the valley.',
+    },
+    {
+      ...skyList[44]!,
+      name: 'Sheltered sunlight',
+      landscape: 'mountain-valley',
+      peakMs: 290 * 60000,
+      view: { azimuth: 234, altitude: 9, fov: 44 },
+      detail:
+        'Clouds still catch sunlight above the shaded valley. The Moon remains above the ridge.',
+    },
+  )
 }
 const archivedOnly = new Set([5, 14, 19, 20, 26, 28, 35])
 export const scenes = skyList

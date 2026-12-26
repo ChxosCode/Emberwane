@@ -42,6 +42,7 @@ export function gallery(
       | 'D.1'
       | 'D.1.5'
       | 'D.2'
+      | 'D.2.5'
   },
 ): string {
   if (!cases.length) throw Error('No cloud captures')
@@ -51,7 +52,7 @@ export function gallery(
   const spatial = edition === 'C.5.4.4a'
   const temporal = edition === 'C.5.4.4b'
   const direct = edition === 'D.1'
-  const interaction = edition === 'D.2'
+  const interaction = edition === 'D.2' || edition === 'D.2.5'
   const art = edition === 'D.1.5' || interaction
   const qualification = direct || edition === 'C.5.5'
   const integrated = edition === 'C.5.4.5' || qualification

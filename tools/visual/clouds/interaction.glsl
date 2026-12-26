@@ -2,7 +2,6 @@
 // The ordinary flash map represents air, the second map radiance at the bank.
 #define D2_INTERACTION 1
 uniform bool weatherLit;
-uniform vec3 groundWeather;
 uniform float burstScale;
 uniform sampler2D cloudBurst;
 uniform vec3 curtainTint;
@@ -22,8 +21,9 @@ float weatherMagnitude(vec3 d,float T) {
   return mag-.75257499*flashStops(mag,transient);
 }
 
-// Artistic transfer is distinct from the photometric observer. The
-// directional sky and terrain both receive light from the same sources.
+// Store the flash separately from steady fill. The volume can shade it
+// using its own local folds without changing the photometric direction.
+vec3 bankFlash;
 vec3 bankAmbient(vec3 d,float night,float day,float city) {
   vec4 b=skyAt(d);
   float cityLight=clamp(city*b.a*(1.+cloudLight.z),0.,3.);
@@ -39,10 +39,11 @@ vec3 bankAmbient(vec3 d,float night,float day,float city) {
     fill+=.006*curtainTint*min(4.,gain);
   }
   vec4 burst=burstAt(d);
+  bankFlash=vec3(0.);
   if(burst.a>0.){
     float stops=flashStops(auroraMagnitude(d,b.r),burst.a);
     vec3 tint=clamp(burst.rgb/burst.a,.35,1.6);
-    fill+=tint*min(.54,.048*stops);
+    bankFlash=tint*min(.54,.048*stops);
   }
   // Air between the bank and the observer remains luminous. The rear
   // part of the atmospheric flash is already behind the cloud composite.

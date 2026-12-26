@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { treatments } from './interaction'
+import { interactionEdition, treatments } from './interaction'
 import { interactionStudy, directStudy } from './weather'
 import { onTime } from '../studyTime'
 import { lightingStats as stats } from './lightingStats'
@@ -46,7 +46,7 @@ onBeforeUnmount(() => {
   <h3>
     {{
       interactionStudy
-        ? 'D.2 · ' + treatments[s.treatment]
+        ? interactionEdition + ' · ' + treatments[s.treatment]
         : directStudy && s.method === 'B'
           ? s.directMode === 'direct'
             ? 'D.1 direct'

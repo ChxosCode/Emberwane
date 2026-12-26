@@ -11,7 +11,7 @@ import { gallery, type Capture } from './gallery.ts'
 import { chromiumOptions, openStudy } from './playbackTrial.ts'
 import { framePrefix } from './qualificationGallery.ts'
 import { recordWindow, verifyWindow } from './reconstructionTiming.ts'
-import { treatments, type Treatment } from './interaction.ts'
+import { interactionEdition as edition, treatments, type Treatment } from './interaction.ts'
 
 const { values } = parseArgs({
   options: {
@@ -43,7 +43,7 @@ assert(
   'Use --out <new directory> --mode capture|motion|timing [--dpr 1|2 for timing]',
 )
 const out = resolve(values.out)
-const clips = ['CL44', 'CL46', 'CL50']
+const clips = ['CL44', 'CL46', 'CL50', 'CL51']
 const stills = [
   'CL44',
   'CL45',
@@ -54,6 +54,8 @@ const stills = [
   'CL50',
   'CL51',
   'CL52',
+  'CL53',
+  'CL54',
   'CL07',
   'CL08',
   'CL22',
@@ -68,7 +70,6 @@ assert(
   'Choose distinct scenes from ' + available.join(', '),
 )
 const methods: Treatment[] = ['integrated', 'direct', 'clear']
-const edition = 'D.2'
 
 async function select(p: Page, id: string) {
   return p.evaluate(async (id) => {
@@ -285,7 +286,7 @@ const browser = await chromium.launch(chromiumOptions)
 try {
   const reports = []
   for (const dpr of densities) {
-    const { p, device, errors, warnings } = await openStudy(browser, url, /D\.2/, dpr)
+    const { p, device, errors, warnings } = await openStudy(browser, url, edition, dpr)
     const visuals = [],
       measurements = []
     for (const id of ids) {

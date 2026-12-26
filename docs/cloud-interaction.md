@@ -1,6 +1,6 @@
-# Phase D.2 · Environmental interaction and observer visibility
+# Phase D.2.5 · Environmental lighting refinement
 
-Run `npm run study:clouds` and open [the D.2 viewer](http://127.0.0.1:5196/?phase=d2). The server builds a snapshot. Restart it after edits. For another port, run `npm run study:clouds -- --port 0` and append `?phase=d2` to the printed address.
+Run `npm run study:clouds` and open [the updated D.2 viewer](http://127.0.0.1:5196/?phase=d2). The server builds a snapshot. Restart it after edits. For another port, run `npm run study:clouds -- --port 0` and append `?phase=d2` to the printed address.
 
 **Passing moonlight** opens paused eight seconds into CL44 on Open Prairie. Choose **Replay passage** to watch the cloud bank cross the Moon. Press **M** to revisit the key moment. The study uses [Evolved with Balanced 448](cloud-art.md). Weather stays in the local viewer. The main observation interface and saved scenario format are unchanged.
 
@@ -30,8 +30,19 @@ Switch during playback to preserve the framing and clock. **S** pauses and compa
 | CL50 · Moving detection window                       | **Assess sighting**, then visit Received and Best contrast.  | The same Geminid crosses a moving opening. The best contrast and maximum received light occur at different instants.                                                                                        |
 | CL51 · Recovery under clouds                         | **Measure recovery**, then **+20 s** and **+60 s**.          | A cloud passes over HIP 98583 during recovery from the twin flash. The two observers have different response times.                                                                                         |
 | CL52 · Generated Thermal flash                       | **Replay flash** and inspect the light at the key moment.    | A generated Geminid lights the cloud and prairie without a placed meteor.                                                                                                                                   |
+| CL53 · Moon behind the trees                         | Choose **Read environment** at the opening instant.          | CL44 weather after 230 minutes. The skyline blocks the Moon. Only diffuse light reaches the ground.                                                                                                         |
+| CL54 · Sheltered sunlight                            | Check the two disks with **Read environment**.               | CL45 weather after 290 minutes. The valley blocks the Sun, while the Moon still contributes a small direct beam.                                                                                            |
 
 CL46 and CL50 intentionally use the overcast diagnostic field. Ordinary generated weather still stops at Heavy broken. No fixture edits the weather in response to a target or camera turn.
+
+## Lighting refinements
+
+D.2.5 updates Integrated in place. The **Direct** button still selects D.1.5. To compare with the original D.2 Integrated result, use the same scene, instant, profile and camera in the captures from `ef51581`.
+
+- **Terrain.** The Sun and Moon retain independent transmission through the weather above the landscape. The [terrain shader](../tools/visual/clouds/receiver.glsl) applies additional cloud darkening only for a direct source available at the observer. Readings identify a disk center hidden by terrain. The obstruction mask uses the center ray, so an individual branch crossing the limb has no fractional terrain shadow.
+- **Small clouds.** The [flash integration](../src/simulation/illumination/flashPatches.ts) follows each compact placed cloud with a 9 × 9 grid of directions and 16 depth samples. A short blend between two grids smooths a passage overhead. It counts only the additional opacity over existing formations, respects clearings and fades back to the standard grid for broad placements. The surface calculation distributes the contribution to neighboring cells while conserving horizontal illuminance. Recovery uses the same correction weighted by gaze. No extra directions are needed for ordinary unedited weather.
+- **Flash appearance.** The broad incident flash follows the existing Evolved volume's local shielding and two moving billow scales. These use the same probes and texture samples as the steady fill. The extra relief changes only the displayed flash. It cannot change the emitted power, received peak or detection calculation.
+- **Solar glow.** The compact glow receives up to 12% of the remaining highlight headroom at half disk transmission. The adjustment fades out at either extreme. The sky model, direct beam and highlight roll-off remain unchanged.
 
 ## What is calculated
 
@@ -55,15 +66,30 @@ These are comparisons of a deterministic model with denser numerical estimates, 
 - Diffuse illumination was 1.78 times the clear estimate in CL47 and 0.87 times in CL48. CL49 retained about 57% of the diffuse auroral contribution. These factors depend on the specific simulated sky.
 - In CL46 the shutter-weighted direct normal flash fell from about 22.84 mlx to 0.052 µlx. Cloud scatter still supplied about 607 µlx on a horizontal surface.
 - In CL50 the fixed-field chances were 34.54% Clear, 24.18% Direct and 28.01% Integrated. Direct and Integrated both received +2.102 mag. Their backgrounds differed. The seeded draw of 54.49% produced Missed throughout.
-- In CL51, A crossed the 0.05 mag recovery threshold about 12.69 seconds after the flash, B after 25.39 seconds. At +20 seconds the star transmitted about 0.05% through the bank. At +60 seconds it was visible to both.
-- Short Chromium windows on Apple M5 through ANGLE Metal at 1280 × 800 and 2560 × 1600 measured about 60 frame submissions/s on CL44, CL46 and CL50. The highest Integrated p95 interval was 17.0 ms. The highest Integrated whole-draw median GPU time was 12.44 ms. Half-second timing windows do not qualify sustained performance or phones.
+- In CL51 the old grid missed the small placement entirely. The refined horizontal scatter was 4.174 µlx against 4.185 µlx from denser angular sampling of the same shutter. The largest discrepancy across CL51, CL46, CL52 and CL08 was 6.83% in CL08. These comparisons isolate angular sampling within the model.
+- In CL51, A crossed the 0.05 mag recovery threshold about 12.70 seconds after the flash, B after 25.42 seconds. At +20 seconds the star transmitted about 0.05% through the bank. At +60 seconds it was visible to both. The four whole-flight assessments retained their D.2 results.
+- The CL53 and CL54 landscape checks kept the camera, instant and cloud transmission fixed while switching from Mountain Valley to Open Prairie and back. In CL54 direct horizontal illumination fell from about 186 lx on the prairie to 165 µlx in the valley. The remaining direct light came from the Moon. Diffuse sunlight still lit the ground.
+- In matched 1280 × 800 Chromium captures, the CL45 and CL23 glow changes added no fully white pixels. The texture of the cloud base was most apparent during the hidden flash in CL46. The flash response remains a visual approximation.
+
+### Short performance check
+
+The Apple M5 Chromium study used separate half-second pacing and whole-draw GPU windows at Balanced 448. The four Integrated scenes submitted about 60 frames/s at both 1280 × 800 and 2560 × 1600. The largest p95 submission gap was 17.4 ms. These short windows do not qualify sustained performance or phones.
+
+| Integrated at 2560 × 1600 | D.2 GPU median / p95 | D.2.5 GPU median / p95 |
+| ------------------------- | -------------------: | ---------------------: |
+| CL44 · Moonlight          |     12.44 / 16.45 ms |       10.70 / 13.87 ms |
+| CL46 · Hidden fireball    |      8.85 / 13.40 ms |       11.39 / 17.26 ms |
+| CL50 · Detection window   |     11.84 / 21.60 ms |        9.81 / 15.75 ms |
+| CL51 · Small placement    |    No earlier timing |        6.78 / 12.87 ms |
+
+The CL50 spike did not recur in this sample. CL46 exceeded the 16.67 ms GPU budget at p95. Recheck both during integration. A separate short CPU probe with eight small placements during the twin flash increased median map construction from about 2.7 to 4.2 ms. This stress case excludes the remaining frame work. No quality default changed.
 
 ## Reproduce
 
 With the server running, use a fresh evidence directory. Pass `--url http://127.0.0.1:<port>/` to the browser commands if needed. Run the timing sweep separately from captures.
 
 ```sh
-root=release-evidence/cloud-d2
+root=release-evidence/cloud-d25
 npm run verify:interaction -- --out "$root/science"
 npm run check:interaction -- --engine chromium --out "$root/chromium"
 npm run check:interaction -- --engine webkit --out "$root/webkit"
@@ -72,6 +98,6 @@ npm run review:interaction -- --mode motion --out "$root/motion"
 npm run review:interaction -- --mode timing --out "$root/timing"
 ```
 
-Open either gallery’s `index.html` alongside its image files. The three recordings share exact UTC bookmarks across treatments. The passage runs at 10×, the hidden flash and crossing at 1×. The crossing includes the D.1.5 received peak and clear peak for comparison. The observer’s refined search can land at a slightly different time.
+Open either gallery’s `index.html` alongside its image files. The four recordings share exact UTC bookmarks across treatments. The passage runs at 10×, the two flash cases and crossing at 1×. The crossing includes the D.1.5 received peak and clear peak for comparison. The observer’s refined search can land at a slightly different time.
 
 Phase E covers production controls and weather persistence. The [D.1.5 study](cloud-art.md) remains available for generator comparisons.

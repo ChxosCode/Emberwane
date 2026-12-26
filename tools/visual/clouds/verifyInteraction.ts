@@ -1,4 +1,4 @@
-// Deterministic D.2 checks at the same bookmarks as the interactive study.
+// Deterministic D.2.5 checks at the same bookmarks as the interactive study.
 // These measurements assume an open horizon, excluding panorama and gain.
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -17,10 +17,18 @@ Object.defineProperty(globalThis, 'location', {
 const { initialSettings, scenes, site, scenario } = await import('./scenes')
 const { interactionField } = await import('./interaction')
 const { assessMeteor, recoveryStudy, targetHip } = await import('./d2Observer')
+const { createInteractionFlash, generatedFlight, twinEvents } = await import('./d2Flash')
 const { directCrossing } = await import('./measurements')
 const { defaults } = await import('../aurora/settings')
 const { observeAt } = await import('../../../src/astronomy/observation')
+const { DEG } = await import('../../../src/astronomy/frames')
 const { parseCatalog } = await import('../../../src/renderer/catalog')
+const { exposurePresets } = await import('../../../src/simulation/appearance')
+const { flightObserver } = await import('../../../src/simulation/flights/observer')
+const { defaultFlash, sampleFlash } = await import('../../../src/simulation/illumination')
+const { cloudFlashScatter } = await import('../../../src/simulation/illumination/cloudFlash')
+const { clusters } = await import('../../../src/simulation/illumination/field')
+const { flashForAir } = await import('../../../src/simulation/optics/profile')
 const { environment } = await import('../../../src/simulation/visibility/environment')
 const { cloudEnvironment, createCloudLighting } =
   await import('../../../src/simulation/clouds/environment')
@@ -154,10 +162,58 @@ const hidden = flashStudy('CL46'),
   moving = flashStudy('CL51')
 assert(hidden.flash.diffuseLux > hidden.flash.directLux)
 assert(moving.later.pass! < 0.2 && moving.final.pass! > 0.9)
+
+// Isolate angular integration from the source and shutter models. Sample
+// the same emitted light on an independent midpoint grid, weighting each
+// cell by its projected solid angle on a horizontal surface.
+const renderFlash = createInteractionFlash()
+function flashAt(id: string) {
+  const { scene, field, conditions } = setup(id)
+  const utcMs = scene.startUtcMs + scene.peakMs
+  const observer = flightObserver(site(scene))
+  const base = environment(observeAt({ site: site(scene), epochUtcMs: utcMs }, 0), conditions)
+  const flights = id === 'CL52' ? [generatedFlight()] : twinEvents().map((e) => e.solution)
+  const frame = { utcMs, observer, flights, enhanced: false }
+  const result = renderFlash(frame, base, field)
+  assert(result, id + ' missing flash')
+  const settings = flashForAir({ ...defaultFlash, mode: 'physical' }, base.air)
+  const shutter = exposurePresets.observation
+  const k = conditions.extinction
+  const sources = flights.flatMap((f) =>
+    clusters(sampleFlash(f, utcMs, observer, settings, k, shutter).sources),
+  )
+  // At the CL51 flash there is only one placed cloud just west of north.
+  // Subdivide its entire neighborhood, including the azimuth seam.
+  const local = id === 'CL51'
+  if (local) {
+    assert.equal(field.low.coverage, 0)
+    assert.equal(field.regions.length, 1)
+  }
+  const { step, west, east, low, high } = local
+    ? { step: 0.125, west: -24, east: 8, low: 8, high: 24 }
+    : { step: 1, west: 0, east: 360, low: 0, high: 90 }
+  let referenceLux = 0
+  for (let h = low; h < high; h += step) {
+    const weight = 0.5 * step * DEG * (Math.sin((h + step) * DEG) ** 2 - Math.sin(h * DEG) ** 2)
+    for (let a = west; a < east; a += step) {
+      const dir = { azimuthDeg: (a + step / 2 + 360) % 360, altitudeDeg: h + step / 2 }
+      referenceLux += weight * cloudFlashScatter(sources, field, utcMs, dir, k).extraCdM2
+    }
+  }
+  const cloudLux = result.stats.cloudLux
+  const relativeError = Math.abs(cloudLux / referenceLux - 1)
+  assert(
+    referenceLux > 0 && relativeError < (local ? 0.15 : 0.1),
+    `${id} flash quadrature measured ${cloudLux} lx against ${referenceLux} lx`,
+  )
+  return { id, utcMs, stepDeg: step, cloudLux, referenceLux, relativeError }
+}
+const flashes = ['CL51', 'CL46', 'CL52', 'CL08'].map(flashAt)
 const summary = {
   maxPrincipalDiskError: Math.max(...persistent.map((r) => r.primary ?? 0)),
   maxAllDiskError: Math.max(...persistent.map((r) => Math.max(r.sunError, r.moonError))),
   maxHorizontalLuxRelativeError: Math.max(...persistent.map((r) => r.relativeLux)),
+  maxFlashLuxRelativeError: Math.max(...flashes.map((r) => r.relativeError)),
   cityDiffuse: city.display.diffuse,
   ruralDiffuse: rural.display.diffuse,
   auroraRetained: aurora.display.aurora,
@@ -171,7 +227,7 @@ const summary = {
 await mkdir(out, { recursive: true })
 await writeFile(
   join(out, 'results.json'),
-  JSON.stringify({ summary, persistent, sightings, hidden, moving }, null, 2),
+  JSON.stringify({ summary, persistent, sightings, hidden, moving, flashes }, null, 2),
   { flag: 'wx' },
 )
 console.log(summary)

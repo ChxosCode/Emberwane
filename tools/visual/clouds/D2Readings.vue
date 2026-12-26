@@ -43,6 +43,8 @@ function sample(s: D2Snapshot) {
     flash: s.flash,
     sun: s.base.sky.sun.altitudeDeg > 0 && study.sunlight,
     moon: s.base.moon.altitudeDeg > 0 && study.moonlight,
+    sunBlocked: study.terrain && terrainBlocks(study.terrain, s.base.sky.sun),
+    moonBlocked: study.terrain && terrainBlocks(study.terrain, s.base.moon),
     dir: d,
     sky,
     pointLimit: sky ? baselineLimit(d, env, sky, s.utc) : null,
@@ -102,11 +104,19 @@ function lux(x: number) {
       <template v-if="mode === 'integrated'">
         <template v-if="capture.sun"
           ><dt>Sun through clouds</dt>
-          <dd>{{ percent(capture.sunThrough) }}</dd></template
+          <dd>{{ percent(capture.sunThrough) }}</dd>
+          <template v-if="capture.sunBlocked"
+            ><dt>Sun center</dt>
+            <dd>Behind terrain</dd></template
+          ></template
         >
         <template v-if="capture.moon"
           ><dt>Moon through clouds</dt>
-          <dd>{{ percent(capture.moonThrough) }}</dd></template
+          <dd>{{ percent(capture.moonThrough) }}</dd>
+          <template v-if="capture.moonBlocked"
+            ><dt>Moon center</dt>
+            <dd>Behind terrain</dd></template
+          ></template
         >
         <template v-if="capture.light.auroraLux > 0"
           ><dt>Diffuse aurora</dt>

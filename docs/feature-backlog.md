@@ -206,9 +206,11 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 **D.2 · Implemented in the study.** [Environmental interaction and observer visibility](cloud-interaction.md) compares Clear, Direct and Integrated at the same time and location. The shared Evolved field affects the sky, ground, stars, meteor detection and Recovery. Eligible generated Thermal events and applied Thermal experiments light the environment. Other models retain direct visibility without environmental flashes. Production controls and saved weather remain in Phase E.
 
-**Later integration.** Use the same layers for obscuration and for light scattered from the Sun, Moon, artificial sources and bright meteors. Study sunrise and sunset color and the difference between a dark rural sky and a bright city under overcast. Give later phenomena access to the same cloud state. [Prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) operate at different heights and serve different purposes. Neither supplies a general weather model.
+**D.2.5 · Implemented in the study.** [Environmental lighting refinement](cloud-interaction.md#lighting-refinements) separates terrain obstruction from cloud transmission, resolves flash scatter from small placements, brings out underside folds during flashes and gently lifts the glow around a partly covered Sun. CL53 and CL54 repeat the prairie weather over Mountain Valley.
 
-**D.2 verification.** Replay [Moonlit Geminids](moon-and-atmosphere.md#watch-the-same-meteor-twice) through a moving cloud edge. Keep the crossing and emitted power fixed. Compare the rendered streak, received light and observer estimate before and after a seek. Compare simulated cloud cover with an explicitly visual treatment that leaves measurements unchanged.
+**Phase E · Pending.** Carry one weather field through ordinary playback, inspection, observer readings and scenario restoration. Preserve legacy clear-sky replay. Repeat the [Moonlit Geminids](moon-and-atmosphere.md#watch-the-same-meteor-twice) crossing after a seek and a reload. Keep [prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) independent of low cloud drift.
+
+**Further exploration.** Study sunrise and sunset color, and compare dark rural and city skies under full diagnostic overcast. Keep the cloud state available to later phenomena.
 
 ### 2.5 Aurora
 
