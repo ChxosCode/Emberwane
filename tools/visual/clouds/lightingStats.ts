@@ -2,7 +2,15 @@ import { shallowRef } from 'vue'
 
 type Allocation = Pick<
   ReturnType<NonNullable<Window['cloudResources']>>,
-  'bytes' | 'atlasBytes' | 'atlas'
+  | 'bytes'
+  | 'atlasBytes'
+  | 'atlas'
+  | 'diffuseFormat'
+  | 'floatSupported'
+  | 'targets'
+  | 'diffuseBytes'
+  | 'skyBytes'
+  | 'densityBytes'
 >
 
 // The viewer has one renderer. Publish its actual format after drawing and
@@ -12,6 +20,12 @@ export function reportStorage(next: Allocation | undefined) {
   const last = lightingStats.value
   if (
     last?.bytes !== next?.bytes ||
+    last?.targets !== next?.targets ||
+    last?.diffuseFormat !== next?.diffuseFormat ||
+    last?.diffuseBytes !== next?.diffuseBytes ||
+    last?.skyBytes !== next?.skyBytes ||
+    last?.densityBytes !== next?.densityBytes ||
+    last?.floatSupported !== next?.floatSupported ||
     last?.atlas !== next?.atlas ||
     last?.atlasBytes !== next?.atlasBytes
   )

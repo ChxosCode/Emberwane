@@ -4,7 +4,7 @@ import { RotateCcw } from '@lucide/vue'
 import { normalAir, airProfile, type AirControls } from '../../../src/simulation/optics/profile'
 import { site } from './scenes'
 import type { useCloudStudy } from './study'
-import { lightingStudy } from './weather'
+import { lightingStudy, reconstructionStudy } from './weather'
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
 const settings = study.settings
 const fields: readonly [keyof AirControls, string, number, number, number, string][] = [
@@ -26,7 +26,11 @@ function edit(key: keyof AirControls, event: Event) {
 }
 </script>
 <template>
-  <p v-if="lightingStudy">
+  <p v-if="reconstructionStudy">
+    Both views use the same air. Choose how it appears in front of clouds under Light. Meteor
+    readings keep 0.20 mag per air mass.
+  </p>
+  <p v-else-if="lightingStudy">
     Both views use the same clear sky. Change how the air in front of the clouds is drawn in
     Atmosphere or Combined. Meteor readings keep 0.20 mag per air mass.
   </p>

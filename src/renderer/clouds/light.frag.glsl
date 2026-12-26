@@ -6,6 +6,9 @@ uniform int shadows;
 uniform int lightGroup;
 uniform bool transmissionOnly;
 uniform float urban;
+#ifdef RECONSTRUCTION_STUDY
+uniform bool storeLinear;
+#endif
 
 float phaseGlow(float c,float g){
   float v=max(.01,1.+g*g-2.*g*c);
@@ -171,6 +174,10 @@ void main(){
     lit=opacity*(1.-exp(-lit/opacity));
   }
 #endif
-  // Linear light, stored with a square root for the RGBA8 fallback.
+  // Keep extra precision for dark tones in both byte paths.
+#ifdef RECONSTRUCTION_STUDY
+  gl_FragColor=vec4(storeLinear?lit:sqrt(lit),beam);
+#else
   gl_FragColor=vec4(sqrt(lit),beam);
+#endif
 }

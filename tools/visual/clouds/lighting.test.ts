@@ -82,12 +82,24 @@ it('keeps the shared field unchanged and carries controls across scene changes',
 })
 
 it('reports texture precision changes even at identical memory cost and clears after disposal', () => {
-  const storage = { atlas: 'RG16F', bytes: 1024, atlasBytes: 768 }
+  const storage = {
+    atlas: 'RG16F',
+    bytes: 1024,
+    atlasBytes: 768,
+    diffuseFormat: 'RGBA16F',
+    floatSupported: true,
+    targets: 1,
+    diffuseBytes: 128,
+    skyBytes: 64,
+    densityBytes: 64,
+  }
   reportStorage(storage)
   reportStorage({ ...storage })
   expect(lightingStats.value).toBe(storage)
   reportStorage({ ...storage, atlas: 'RGBA8' })
   expect(lightingStats.value?.atlas).toBe('RGBA8')
+  reportStorage({ ...storage, atlas: 'RGBA8', diffuseFormat: 'RGBA8' })
+  expect(lightingStats.value?.diffuseFormat).toBe('RGBA8')
   reportStorage(undefined)
   expect(lightingStats.value).toBeUndefined()
 })

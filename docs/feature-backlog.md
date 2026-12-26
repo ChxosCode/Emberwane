@@ -186,6 +186,8 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 **C.5.3 · Implemented for review.** The [lighting viewer](cloud-lighting.md) compares Analytical, Spatial and Hybrid with the existing renderer. Air and illumination can be isolated. Compare CL03 with Sculpted and Specialized, then step through the measured meteor peaks in CL06 and CL22. All three combinations with Phase B air exceeded their provisional time targets and remain available for C.5.4.
 
+**C.5.4.1 · Available for review.** Compare [cloud reconstruction](cloud-reconstruction.md) with floating point and 8-bit textures. Review fine detail alongside motion stability and the extra GPU time over Clear. The next decision is which filtering order to carry forward for each format. Keep Phase B optics intact when revisiting contrast later.
+
 **Later integration.** Use the same layers for obscuration and for light scattered from the Sun, Moon, artificial sources and bright meteors. Study sunrise and sunset color and the difference between a dark rural sky and a bright city under overcast. Give later phenomena access to the same cloud state. [Prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) operate at different heights and serve different purposes. Neither supplies a general weather model.
 
 **Next comparison.** Replay [Moonlit Geminids](moon-and-atmosphere.md#watch-the-same-meteor-twice) through a moving cloud edge. Keep the crossing and emitted power fixed. Compare the rendered streak, received light and observer estimate before and after a seek. Compare simulated cloud cover with an explicitly visual treatment that leaves measurements unchanged.

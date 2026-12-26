@@ -12,7 +12,15 @@ export function clouds(): Plugin {
     transform(source, id) {
       if (id.endsWith('/src/observer/useObserver.ts')) {
         bound.add('observer')
-        return observeStudy(source)
+        // Begin before setView and setSceneTime so that live GPU queries
+        // include atmospheric preparation as well as the final sky.
+        const sample = 'if (skyTime) sampleMap(time)'
+        const code = inject(
+          observeStudy(source),
+          sample,
+          'if (reconstructionStudy) window.reconstructionTrace?.begin()\n    ' + sample,
+        )
+        return "import {reconstructionStudy} from '../../tools/visual/clouds/weather'\n" + code
       }
       if (!id.endsWith('/src/renderer/renderer.ts')) return
       bound.add('sky')
@@ -27,7 +35,8 @@ export function clouds(): Plugin {
       code = inject(
         code,
         'renderer.render(scene, camera)',
-        'weather.draw(stellarTime,resolution,artificialLight.value)',
+        `weather.draw(stellarTime,resolution,artificialLight.value)
+         if (reconstructionStudy) window.reconstructionTrace?.end(stellarTime,frame?.flights)`,
       )
       code = inject(
         code,
@@ -38,7 +47,7 @@ export function clouds(): Plugin {
       return (
         `import {createWeather} from '../../tools/visual/clouds/render'
 import {createStudyWeather} from '../../tools/visual/clouds/phaseC'
-import {phaseC} from '../../tools/visual/clouds/weather'
+import {phaseC,reconstructionStudy} from '../../tools/visual/clouds/weather'
 ` + code
       )
     },

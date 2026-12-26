@@ -1,16 +1,27 @@
-// Run on the decoded Daylight clip only. Reproject each pixel onto the
-// previous view at a fixed altitude, FOV and UTC. A stationary optical field
-// should change very little after alignment. JPEG and resampling also count.
+export interface PanCrop {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+// Reproject each pixel onto the previous view at fixed altitude, FOV
+// and UTC. C.5.1 passes inline JPEGs. C.5.4.1 supplies PNGs through a
+// private Playwright route so long sequences need only two decoded frames.
 export async function panResidual({
   pairs,
   altitude,
   fov,
   step,
+  crop = { x: 100, y: 500, width: 1080, height: 110 },
+  lossless = false,
 }: {
   pairs: string[][]
   altitude: number
   fov: number
   step: number
+  crop?: PanCrop
+  lossless?: boolean
 }) {
   const rad = Math.PI / 180
   const c = Math.cos(step * rad),
@@ -21,10 +32,10 @@ export async function panResidual({
   const ctx = new OffscreenCanvas(1280, 800).getContext('2d', { willReadFrequently: true })!
   async function decode(src: string) {
     const img = new Image()
-    img.src = 'data:image/jpeg;base64,' + src
+    img.src = lossless ? src : 'data:image/jpeg;base64,' + src
     await img.decode()
     if (img.naturalWidth !== 1280 || img.naturalHeight !== 800)
-      throw Error('Daylight clip must be 1280 × 800')
+      throw Error('Pan clip must be 1280 × 800')
     ctx.drawImage(img, 0, 0)
     const bytes = ctx.getImageData(0, 0, 1280, 800).data
     const y = new Float32Array(1280 * 800)
@@ -40,11 +51,11 @@ export async function panResidual({
       const current = await decode(pair[side]!)
       let sum = 0,
         n = 0
-      for (let y = 500; y < 610; y += 2) {
+      for (let y = crop.y; y < crop.y + crop.height; y += 2) {
         const v = (399.5 - y) / focal
         const forward = ce - v * se,
           up = se + v * ce
-        for (let x = 100; x < 1180; x += 2) {
+        for (let x = crop.x; x < crop.x + crop.width; x += 2) {
           const u = (x - 639.5) / focal
           const north = c * forward - s * u
           const scale = focal / (up * se + north * ce)
@@ -62,6 +73,7 @@ export async function panResidual({
           n++
         }
       }
+      if (!n || !Number.isFinite(sum)) throw Error('Invalid pan comparison')
       errors.push(sum / n)
       previous = current
     }

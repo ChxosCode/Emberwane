@@ -13,13 +13,14 @@ import { cloudRenderer, type CloudMode } from '../../../src/renderer/clouds'
 import { airProfile } from '../../../src/simulation/optics/profile'
 import { lightingPair } from './lighting'
 import { reportStorage } from './lightingStats'
-import { diagnostics, lightingStudy, type Method } from './weather'
+import { diagnostics, lightingStudy, reconstructionStudy, type Method } from './weather'
 import { trials } from './lab'
 import { resolveField } from './morphology'
 import { batch, measurePasses } from './passTimer'
 import { current } from './bridge'
 import { installCloudProbe } from './probeClouds'
 import { installAirProbe } from './airProbe'
+import { installFilterProbe } from './filterProbe'
 
 const modes: Record<Method, CloudMode> = {
   off: 'clear',
@@ -40,12 +41,21 @@ export function createStudyWeather(
   terrain: Mesh<PlaneGeometry, ShaderMaterial>,
   light: Illumination,
 ) {
-  const clouds = cloudRenderer(renderer, camera, scene, terrain, light, lightingStudy)
+  const clouds = cloudRenderer(
+    renderer,
+    camera,
+    scene,
+    terrain,
+    light,
+    lightingStudy,
+    reconstructionStudy,
+  )
   const stats = () => clouds.stats
   window.cloudResources = stats
   if (diagnostics) window.measureCloudPasses = measurePasses
   const detach = installCloudProbe(renderer, camera)
   const detachAir = lightingStudy ? installAirProbe(renderer, camera) : undefined
+  const detachFilter = reconstructionStudy ? installFilterProbe(renderer, camera) : undefined
   let air: ReturnType<typeof clearLight> | undefined
   let profile = airProfile(0.2, 0)
   return {
@@ -63,10 +73,13 @@ export function createStudyWeather(
       const render = () =>
         clouds.render(
           {
+            ...(reconstructionStudy && {
+              reconstruction: { filters: [s.filterLeft, s.filterRight], precision: s.precision },
+            }),
             ...(lightingStudy
               ? {
                   study: {
-                    pair: lightingPair(s),
+                    pair: reconstructionStudy ? [s.lightingLeft, s.lightingLeft] : lightingPair(s),
                     diagnostic: s.diagnostic,
                     tuning: s.tuning,
                     forceRebuild: timer?.forceRebuild ?? false,
@@ -99,6 +112,7 @@ export function createStudyWeather(
       if (diagnostics) delete window.measureCloudPasses
       detach()
       detachAir?.()
+      detachFilter?.()
       clouds.dispose()
     },
   }

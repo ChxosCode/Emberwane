@@ -39,6 +39,8 @@ import airPath from '../shaders/airPath.glsl?raw'
 import field from './field.glsl?raw'
 import lighting from './light.frag.glsl?raw'
 import composite from './composite.frag.glsl?raw'
+import reconstruct from './reconstruct.glsl?raw'
+import { filterMode, type Reconstruction } from './reconstruction'
 import { sampling, type CloudPass, type Sampling } from './sampling'
 import clearSky from '../shaders/clearSky.glsl?raw'
 import segment from './segment.glsl?raw'
@@ -54,6 +56,7 @@ export interface CloudView {
   weather: Weather
   rightWeather?: Weather
   study?: LightingStudy
+  reconstruction?: Reconstruction
   quality: Exclude<keyof typeof sampling, 'reference'>
   comparison?: Sampling
   measure?: (pass: CloudPass, draw: () => void) => void
@@ -135,10 +138,12 @@ export function cloudRenderer(
   terrain: Surface,
   light: Illumination,
   lightingStudy = false,
+  reconstructionStudy = false,
 ) {
-  const floating =
+  const floatSupported =
     renderer.extensions.has('EXT_color_buffer_float') ||
     renderer.extensions.has('EXT_color_buffer_half_float')
+  let floating = floatSupported
   const data = bindField()
   const grid = shadowGrid(renderer)
   const plane = new PlaneGeometry(2, 2)
@@ -169,6 +174,8 @@ export function cloudRenderer(
     shadows: { value: 2 },
     lightGroup: { value: 6 },
     filterRadius: { value: new Vector2() },
+    filterModes: { value: new Vector2() },
+    storeLinear: { value: false },
     transmissionOnly: { value: false },
     urban: { value: 0 },
     airColumns: { value: null as Texture | null },
@@ -222,7 +229,9 @@ export function cloudRenderer(
       },
     }
   }
-  const materials = lightingStudy ? '#define LIGHT_STUDY 1\n' : ''
+  const materials =
+    (lightingStudy ? '#define LIGHT_STUDY 1\n' : '') +
+    (reconstructionStudy ? '#define RECONSTRUCTION_STUDY 1\n' : '')
   const studyShader = lightingStudy
     ? [
         atmosphere,
@@ -246,7 +255,9 @@ export function cloudRenderer(
   const shadow = lightingStudy
     ? pass([field, illumination, shadowPath, shadowPass].join('\n'))
     : null
-  const combine = pass([materials, field, illumination, atmosphere, composite].join('\n'))
+  const combine = pass(
+    [materials, field, illumination, atmosphere, reconstruct, composite].join('\n'),
+  )
   const base = 'if (terrain.a > 0.0 &&'
   if (!terrain.material.fragmentShader.includes(base))
     throw Error('Cloud ground response unavailable')
@@ -287,12 +298,26 @@ export function cloudRenderer(
     air: AirProfile,
     tables: Tables,
   ) {
-    const { left, right, quality, weather, study } = view
+    const { left, right, quality, weather, study, reconstruction } = view
     const frame = cloudFrame(weather, utcMs)
     const other = right && view.rightWeather ? cloudFrame(view.rightWeather, utcMs) : undefined
     const mode = (m: CloudMode, f: CloudFrame) =>
       !f.low.enabled && !f.high.enabled && m !== 'transmission' ? 0 : index[m]
     const u = uniforms
+    if (reconstruction) {
+      const next = floatSupported && reconstruction.precision === 'auto'
+      if (floating !== next) {
+        // Keep the celestial frame, density data and shadow grid identical
+        // while switching only the two diffuse cloud targets.
+        free(0)
+        free(1)
+        floating = next
+      }
+      u.filterModes.value.set(
+        filterMode(reconstruction.filters[0], floating),
+        filterMode(reconstruction.filters[1], floating),
+      )
+    }
     u.modes.value.set(mode(left, frame), right ? mode(right, other ?? frame) : 0)
     u.groundShade.value = 1
     if (!u.modes.value.x && !u.modes.value.y) {
@@ -386,6 +411,7 @@ export function cloudRenderer(
       buffer.scissorTest = true
       buffer.scissor.set(x, 0, Math.min(w, Math.ceil(to * w) + 2) - x, h)
       u.transmissionOnly.value = method === 'transmission'
+      u.storeLinear.value = u.filterModes.value.getComponent(i) === 1
       u.samples.value = config.steps
       u.shadows.value = config.shadows
       u.lightGroup.value = config.group
@@ -461,16 +487,28 @@ export function cloudRenderer(
   return {
     render,
     get stats() {
+      const atlas = grid.stats
+      const active = targets.filter((t) => t !== undefined)
+      const diffuseBytes = active.reduce(
+        (sum, t) => sum + t.width * t.height * (t.texture.type === HalfFloatType ? 8 : 4),
+        0,
+      )
+      const skyBytes = allocated ? original.width * original.height * 4 : 0
+      const densityBytes = allocated ? 2 * (mapSize ** 2 * 4 + noiseSize ** 3) : 0
       return {
-        ...grid.stats,
+        ...atlas,
+        floatSupported,
         floating,
-        targets: targets.filter(Boolean).length,
-        bytes: allocated
-          ? grid.stats.atlasBytes +
-            2 * (mapSize ** 2 * 4 + noiseSize ** 3) +
-            original.width * original.height * 4 +
-            targets.reduce((sum, t) => sum + (t ? t.width * t.height * (floating ? 8 : 4) : 0), 0)
-          : 0,
+        diffuseFormat: !active.length
+          ? 'Off'
+          : active[0]!.texture.type === HalfFloatType
+            ? 'RGBA16F'
+            : 'RGBA8',
+        diffuseBytes,
+        skyBytes,
+        densityBytes,
+        targets: active.length,
+        bytes: atlas.atlasBytes + diffuseBytes + skyBytes + densityBytes,
       }
     },
     dispose() {

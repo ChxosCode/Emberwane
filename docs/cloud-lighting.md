@@ -80,6 +80,8 @@ Apple M5, Chromium 160.0.8195.19, WebGL 2 on ANGLE Metal. Values are means of th
 | Spatial    |   4.54 / 5.08 |             8.44 / 9.92 |            8.08 / 19.80 |
 | Hybrid     |   4.84 / 4.53 |             9.13 / 9.72 |            8.08 / 19.80 |
 
+**Timing update.** The live GPU samples above began about 1.34 seconds after each key moment. CL06 therefore describes playback after the meteor peak. Use [C.5.4.1](cloud-reconstruction.md) for paired clear and cloudy intervals that include the crossing. The paused C.5.3 timings and captured peaks are separate measurements.
+
 **All three advanced combinations exceeded the provisional cloud pass targets** of +15% for Analytical and +25% for Spatial and Hybrid. Keep the visual candidates available. The grid met the preferred 1 MiB limit on added texture storage. A split including Hybrid used 9.33 / 21.05 MiB. Counts include the captured sky, density textures, cloud targets and shadow grid. They exclude shared Phase B tables, shader programs and driver overhead.
 
 Use **Adjust → Lab** on one paused view to compare cached and rebuilt passes. The recorded study used six interleaved queries of three draws each. Each measured Spatial and Hybrid cloud pass above includes a fresh grid on every draw. A separate grid query took 1.67–2.98 ms across the six scene and resolution combinations. Independent GPU measurements can overlap in cost. Never sum the medians. The live column samples whole rendering frames during two seconds of playback. This is a short desktop study. It cannot establish sustained performance on phones.

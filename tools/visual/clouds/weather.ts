@@ -1,10 +1,12 @@
 import type { View } from '../../../src/observer/view'
 import type { Comparison } from './morphology'
 import type { LightingSettings } from './lighting'
+import type { ReconstructionSettings } from './reconstruction'
 
 const phase =
   typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('phase')
-export const lightingStudy = phase === 'c53'
+export const reconstructionStudy = phase === 'c541'
+export const lightingStudy = phase === 'c53' || reconstructionStudy
 export const morphologyStudy = phase === 'c52' || lightingStudy
 export const diagnostics = phase === 'c5' || morphologyStudy
 export const phaseC = phase === 'c' || diagnostics
@@ -29,7 +31,7 @@ export interface Clearing {
   slope: Pair
   radius: number
 }
-export interface Settings extends Comparison, LightingSettings {
+export interface Settings extends Comparison, LightingSettings, ReconstructionSettings {
   trial: import('./lab').Trial
   sceneVisit: number
   field: import('../../../src/simulation/clouds/weather').Weather | null

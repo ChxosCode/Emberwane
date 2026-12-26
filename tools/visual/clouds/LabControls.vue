@@ -5,7 +5,9 @@ import { sampling, type Sampling } from '../../../src/renderer/clouds/sampling'
 import { trials, notes } from './lab'
 import { measurePasses } from './passTimer'
 import type { useCloudStudy } from './study'
-import { lightingStudy, morphologyStudy } from './weather'
+import { lightingStudy, morphologyStudy, reconstructionStudy } from './weather'
+import { outputs, renderingLabel } from './lighting'
+import { filters } from './reconstruction'
 import { lightingStats as stats } from './lightingStats'
 import { profileLabel, resolveField, setAxis } from './morphology'
 
@@ -80,6 +82,32 @@ async function time() {
 <template>
   <p>{{ notes[study.scene.id] ?? study.scene.detail }}</p>
   <template v-if="lightingStudy">
+    <template v-if="reconstructionStudy">
+      <h3>Reconstruction</h3>
+      <p v-if="s.method === 'off'">Clear sky · Cloud textures released</p>
+      <p v-else-if="s.method === 'A'">Transmission · Shared direct beam</p>
+      <p v-else>
+        {{ renderingLabel(s.lightingLeft) }} · {{ s.method === 'C' ? 'Reference' : baseLabel }} ·
+        {{ outputs[s.diagnostic] }}
+      </p>
+      <dl class="ui-readings">
+        <dt>Cloud precision</dt>
+        <dd>{{ s.precision === 'byte' ? 'Force 8-bit' : 'Auto' }}</dd>
+        <dt>Cloud buffer</dt>
+        <dd>{{ stats?.diffuseFormat ?? 'Off' }}</dd>
+        <dt>{{ s.split ? 'Left filter' : 'Filter' }}</dt>
+        <dd>{{ filters[s.filterLeft] }}</dd>
+        <template v-if="s.split">
+          <dt>Right filter</dt>
+          <dd>{{ filters[s.filterRight] }}</dd>
+        </template>
+      </dl>
+      <p v-if="stats?.diffuseFormat === 'RGBA8'">
+        Both filters keep faint light in the encoded 8-bit texture. Linear decodes each sample
+        before blending.
+      </p>
+      <p v-if="s.split">Close the comparison to time the left filter alone.</p>
+    </template>
     <p>
       {{ profileLabel(s, 'left') }} · Both sides use the same sampling quality.
       <a href="/?phase=c52" target="_blank" rel="noopener">Compare sampling in C.5.2</a>
@@ -87,6 +115,14 @@ async function time() {
     <dl class="ui-readings" v-if="stats">
       <dt>Cloud textures · {{ s.split ? 'split' : 'solo' }}</dt>
       <dd>{{ (stats.bytes / 1048576).toFixed(2) }} MiB</dd>
+      <template v-if="reconstructionStudy && stats.targets">
+        <dt>Captured sky</dt>
+        <dd>{{ (stats.skyBytes / 1048576).toFixed(2) }} MiB</dd>
+        <dt>Cloud density</dt>
+        <dd>{{ (stats.densityBytes / 1048576).toFixed(2) }} MiB</dd>
+        <dt>Diffuse buffers · {{ stats.targets }}</dt>
+        <dd>{{ (stats.diffuseBytes / 1048576).toFixed(2) }} MiB</dd>
+      </template>
       <dt>Shadow grid</dt>
       <dd>
         {{ stats.atlas

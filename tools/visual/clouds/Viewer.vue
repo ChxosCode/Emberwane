@@ -23,6 +23,8 @@ import { placeRegion, type Region } from '../../../src/simulation/clouds/weather
 import WeatherControls from './WeatherControls.vue'
 import GeneratorControls from './GeneratorControls.vue'
 import LightingPair from './LightingPair.vue'
+import ReconstructionPair from './ReconstructionPair.vue'
+import { filters } from './reconstruction'
 import { display, lightingPair, outputs, renderingLabel } from './lighting'
 import { lightingStats as stats } from './lightingStats'
 import { profileLabel } from './morphology'
@@ -32,6 +34,7 @@ import { trials } from './lab'
 import {
   diagnostics,
   lightingStudy,
+  reconstructionStudy,
   morphologyStudy,
   methods as cloudMethods,
   selectMethod,
@@ -47,17 +50,19 @@ const settings = study.settings
 const modern = !!settings.field
 const comparingModels = computed(() => morphologyStudy && settings.axis === 'shape')
 const phaseTitle = computed(() =>
-  lightingStudy
-    ? 'C.5.3'
-    : morphologyStudy
-      ? 'C.5.2'
-      : diagnostics
-        ? 'C.5.1'
-        : modern
-          ? 'Phase C'
-          : settings.airMode
-            ? 'Clear sky'
-            : 'Cloud study',
+  reconstructionStudy
+    ? 'C.5.4.1'
+    : lightingStudy
+      ? 'C.5.3'
+      : morphologyStudy
+        ? 'C.5.2'
+        : diagnostics
+          ? 'C.5.1'
+          : modern
+            ? 'Phase C'
+            : settings.airMode
+              ? 'Clear sky'
+              : 'Cloud study',
 )
 const methods = computed<Partial<Record<Method, string>>>(() =>
   modern
@@ -84,11 +89,13 @@ const aiming = ref<{ deck: Deck; radius: number; kind?: Region['kind']; id?: num
 const label = (m: Method) =>
   modern || m === 'off' ? methods.value[m] : m + ' · ' + methods.value[m]
 const dividerLabel = computed(() => {
-  const [left, right] = lightingStudy
-    ? lightingPair(settings).map(renderingLabel)
-    : comparingModels.value
-      ? [profileLabel(settings, 'left'), profileLabel(settings, 'right')]
-      : [methods.value[settings.method], methods.value[settings.other]]
+  const [left, right] = reconstructionStudy
+    ? [filters[settings.filterLeft], filters[settings.filterRight]]
+    : lightingStudy
+      ? lightingPair(settings).map(renderingLabel)
+      : comparingModels.value
+        ? [profileLabel(settings, 'left'), profileLabel(settings, 'right')]
+        : [methods.value[settings.method], methods.value[settings.other]]
   return (
     left +
     ' ' +
@@ -383,17 +390,19 @@ onBeforeUnmount(() => {
     class="aurora wx carbon-surface"
     :class="{ 'wx-phase': modern, 'wx-models': morphologyStudy, 'wx-lighting': lightingStudy }"
     :aria-label="
-      lightingStudy
-        ? 'Cloud illumination study'
-        : morphologyStudy
-          ? 'Cloud morphology study'
-          : diagnostics
-            ? 'Cloud diagnostics'
-            : modern
-              ? 'Phase C cloud study'
-              : settings.airMode
-                ? 'Clear sky study'
-                : 'Cloud study'
+      reconstructionStudy
+        ? 'Cloud reconstruction study'
+        : lightingStudy
+          ? 'Cloud illumination study'
+          : morphologyStudy
+            ? 'Cloud morphology study'
+            : diagnostics
+              ? 'Cloud diagnostics'
+              : modern
+                ? 'Phase C cloud study'
+                : settings.airMode
+                  ? 'Clear sky study'
+                  : 'Cloud study'
     "
   >
     <LunarStatus />
@@ -498,7 +507,8 @@ onBeforeUnmount(() => {
           role="group"
           aria-label="Rendering method"
         >
-          <LightingPair v-if="lightingStudy" :settings="settings" />
+          <ReconstructionPair v-if="reconstructionStudy" :settings="settings" />
+          <LightingPair v-else-if="lightingStudy" :settings="settings" />
           <GeneratorControls v-else-if="comparingModels" :settings="settings" :names="methods" />
           <template v-else-if="settings.split">
             <label class="side ui-focus">
@@ -591,6 +601,15 @@ onBeforeUnmount(() => {
             <Minimize v-if="expanded" /><Maximize v-else />
           </button>
         </div>
+        <p
+          v-if="
+            reconstructionStudy && stats?.diffuseFormat === 'RGBA8' && settings.precision === 'auto'
+          "
+          class="atlas-status carbon-box"
+          role="status"
+        >
+          Float unavailable · using 8-bit cloud textures
+        </p>
         <p v-if="stats?.atlas === 'Unavailable'" class="atlas-status carbon-box" role="alert">
           Shadow grid unavailable. Spatial and Hybrid use Analytical lighting.
         </p>
@@ -644,7 +663,25 @@ onBeforeUnmount(() => {
           </p>
           <template v-if="modern">
             <template v-if="lightingStudy">
-              <p>
+              <template v-if="reconstructionStudy">
+                <p>
+                  Reconstruction blends cloud samples into the full sky. Existing blends encoded
+                  light before decoding it. Linear blends the light values directly. In 8-bit mode,
+                  Linear decodes each sample before blending.
+                </p>
+                <p>
+                  Auto uses floating point when available. Choose 8-bit to test the cloud texture
+                  alone. The format beneath the selector shows what the renderer is using. Close the
+                  comparison to keep the left side.
+                </p>
+                <p>
+                  Both sides share the illumination and atmosphere in Adjust → Light. Try a slow pan
+                  in CL02 or watch the Moon pass behind a cloud in CL27.
+                  <a href="/?phase=c53" target="_blank" rel="noopener">Compare lighting in C.5.3</a
+                  >.
+                </p>
+              </template>
+              <p v-else>
                 Combined pairs lighting with air on each side. Illumination shares the air.
                 Atmosphere shares the lighting. Change the shared setting in Adjust → Light.
               </p>

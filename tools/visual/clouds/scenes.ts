@@ -15,6 +15,7 @@ import {
   decks,
   diagnostics,
   lightingStudy,
+  reconstructionStudy,
   morphologyStudy,
   phaseC,
   skyRay,
@@ -23,6 +24,7 @@ import {
 } from './weather'
 import { comparisonSettings, passingWindow } from './morphology'
 import { lightingSettings } from './lighting'
+import { reconstructionSettings } from './reconstruction'
 import { withRegions } from './lab'
 
 const reference = (id: 'AU08' | 'AU09' | 'AF02') => auroras.find((s) => s.id === id)!
@@ -444,6 +446,11 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
     : null
   return {
     ...lightingSettings(previous),
+    ...reconstructionSettings(previous),
+    ...(reconstructionStudy &&
+      !previous && {
+        lightingLeft: { light: 'analytical', air: 'transport' } as const,
+      }),
     ...comparisonSettings(morphologyStudy, previous),
     ...(lightingStudy && { axis: 'sampling' as const }),
     sceneVisit: (previous?.sceneVisit ?? 0) + 1,

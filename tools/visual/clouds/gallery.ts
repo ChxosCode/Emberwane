@@ -6,7 +6,7 @@ export interface Capture {
   seed: number
   utcMs: number
   notes: string
-  images: { label: string; file: string; difference: number | null }[]
+  images: { label: string; file: string; difference: number | null; summary?: string }[]
   clip?: {
     fps: number
     key: number
@@ -18,14 +18,23 @@ export interface Capture {
 // Keep the comparison usable from a local folder, including when file:// fetches are blocked.
 export function gallery(
   cases: Capture[],
-  dimensions?: { width: number; height: number; edition?: 'C.5.3' },
+  dimensions?: { width: number; height: number; edition?: 'C.5.3' | 'C.5.4.1' },
 ): string {
   if (!cases.length) throw Error('No cloud captures')
   const motion = !!cases[0]?.clip
   const edition = dimensions?.edition ?? (dimensions ? 'C.5.2' : 'C.5.1')
-  const lighting = edition === 'C.5.3'
+  const reconstruction = edition === 'C.5.4.1'
+  const lighting = edition === 'C.5.3' || reconstruction
   const title = motion ? 'Cloud motion' : 'Cloud comparisons'
-  const path = motion ? /^(?:[\w-]+\/)*[\w.-]+\.jpg$/i : /^(?:\.\/)?(?:[\w-]+\/)*[\w.-]+\.png$/i
+  const path =
+    motion && !reconstruction
+      ? /^(?:[\w-]+\/)*[\w.-]+\.jpg$/i
+      : /^(?:\.\/)?(?:[\w-]+\/)*[\w.-]+\.png$/i
+  const guidance = reconstruction
+    ? motion
+      ? 'Both frames use the same UTC. Pan residual measures brightness changes after aligning the sky. Check the matching stills for detail. Playback here does not measure GPU speed.'
+      : 'Compare Existing and Linear in the same format. Reference increases sampling. Where available, errors compare each Standard image with its own Reference. Values are display brightness codes out of 255.'
+    : ''
   for (const item of cases) {
     if (item.images.length < 2) throw Error('Missing comparison for ' + item.id)
     for (const image of item.images) {
@@ -121,8 +130,9 @@ export function gallery(
     <div aria-live="${motion ? 'off' : 'polite'}">
       <div class="meta"><span id="time"></span><span id="diff"></span></div>
       <p id="notes"></p>
+      ${reconstruction ? '<div id="metrics" role="status"></div>' : ''}
     </div>
-    <small>Drag the divider or focus it and use arrow keys. ${motion ? 'Matched JPEG captures replay at a fixed rate. Playback here does not measure GPU speed.' : lighting ? 'Each label names the light and air settings. Match one of them to isolate the other. Both views use the same weather and sampling quality.' : dimensions ? 'Match sampling settings to compare shapes. Reference samples the same field more densely. Transmission shows direct light from black (blocked) to white (clear).' : 'Mean absolute RGB differences compare a fixed crop with Reference. Realism needs a separate visual review.'}</small>
+    <small>Drag the divider or focus it and use arrow keys. ${reconstruction ? guidance : motion ? 'Matched JPEG captures replay at a fixed rate. Playback here does not measure GPU speed.' : lighting ? 'Each label names the light and air settings. Match one of them to isolate the other. Both views use the same weather and sampling quality.' : dimensions ? 'Match sampling settings to compare shapes. Reference samples the same field more densely. Transmission shows direct light from black (blocked) to white (clear).' : 'Mean absolute RGB differences compare a fixed crop with Reference. Realism needs a separate visual review.'}</small>
   </section>
   <nav id="strip" aria-label="All scenes"></nav>
 </main>
@@ -148,6 +158,17 @@ export function gallery(
   ${motion ? clipPlayer : ''}
   function compare() {
     const shot = captures[scene.selectedIndex]
+    ${
+      reconstruction
+        ? `byId('metrics').replaceChildren(...sides.flatMap((s, i) => {
+      const image = shot.images[s.selectedIndex]
+      if (!image.summary) return []
+      const line = document.createElement('p')
+      line.textContent = (i ? 'Right' : 'Left') + ' · ' + image.summary
+      return [line]
+    }))`
+        : ''
+    }
     ${motion ? 'return drawClip(position.valueAsNumber)' : ''}
     const differences = sides.map((select,i) => {
       const image = shot.images[select.selectedIndex]

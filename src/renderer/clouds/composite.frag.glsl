@@ -7,6 +7,9 @@ uniform vec2 imageSize;
 uniform vec2 filterRadius;
 uniform float divider;
 uniform ivec2 modes;
+#ifdef RECONSTRUCTION_STUDY
+uniform ivec2 filterModes;
+#endif
 #ifdef LIGHT_STUDY
 uniform ivec2 treatments;
 uniform int diagnostic;
@@ -17,11 +20,6 @@ uniform vec3 nearAir; // effective vertical depths of molecules and aerosols, sc
 vec3 adjacent(ivec2 p){
   return texelFetch(original,clamp(p,ivec2(0),ivec2(imageSize)-1),0).rgb;
 }
-vec4 reconstruct(sampler2D tex,vec2 uv,float radius){
-  vec2 r=vec2(radius)/vec2(textureSize(tex,0));
-  return .25*(textureLod(tex,uv+r,0.)+textureLod(tex,uv-r,0.)+
-    textureLod(tex,uv+vec2(-r.x,r.y),0.)+textureLod(tex,uv+vec2(r.x,-r.y),0.));
-}
 void main(){
   vec3 d=normalize(ray);
   ivec2 xy=ivec2(gl_FragCoord.xy);
@@ -30,12 +28,19 @@ void main(){
   int mode=first?modes.x:modes.y;
   if(mode==0||d.y<0.){ gl_FragColor=inputColor; return; }
   vec2 uv=gl_FragCoord.xy/imageSize;
+#ifdef RECONSTRUCTION_STUDY
+  vec4 layer=first?filteredLayer(layerLeft,uv,filterRadius.x,filterModes.x)
+                  :filteredLayer(layerRight,uv,filterRadius.y,filterModes.y);
+  vec3 diffuse=layer.rgb;
+#else
   vec4 layer=first?reconstruct(layerLeft,uv,filterRadius.x):reconstruct(layerRight,uv,filterRadius.y);
+  vec3 diffuse=layer.rgb*layer.rgb;
+#endif
   if(mode==3){gl_FragColor=vec4(vec3(layer.a),1.);return;}
 #ifdef LIGHT_STUDY
   int airMode=first?treatments.x:treatments.y;
   if(diagnostic>0 && (airMode!=0 || diagnostic!=4)){
-    gl_FragColor=sRGBTransferOETF(vec4(layer.rgb*layer.rgb,1.));
+    gl_FragColor=sRGBTransferOETF(vec4(diffuse,1.));
     return;
   }
   if(diagnostic==4 && layer.a>=1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
@@ -76,9 +81,9 @@ void main(){
   float chord=distanceToLayer(h,d.y);
   float tau=nearAir.x*(1.-exp(-h/8.))+nearAir.y*(1.-exp(-h/nearAir.z));
   float front=1.-exp(-tau*chord/h);
-  vec3 sky=floorLight*layer.a+foreground*front*(1.-layer.a)+point*direct+layer.rgb*layer.rgb*(1.-front);
+  vec3 sky=floorLight*layer.a+foreground*front*(1.-layer.a)+point*direct+diffuse*(1.-front);
 #ifdef LIGHT_STUDY
-  if(airMode!=0)sky=floorLight*layer.a+point*direct+layer.rgb*layer.rgb;
+  if(airMode!=0)sky=floorLight*layer.a+point*direct+diffuse;
   else if(diagnostic==4)sky=foreground*front*(1.-layer.a);
 #endif
   gl_FragColor=sRGBTransferOETF(vec4(sky,1.));

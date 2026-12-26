@@ -44,10 +44,13 @@ export const clipPlayer = `
         byId(image.id).replaceWith(image)
         const link=byId(i?'openB':'openA')
         link.href=image.src
-        link.textContent=(i?'Right':'Left')+' JPEG ↗'
+        link.textContent=(i?'Right':'Left')+(frame.files[i].endsWith('.png')?' PNG ↗':' JPEG ↗')
       })
       byId('counter').textContent=(n+1)+' / '+frames.length
-      byId('time').textContent='Seed '+shot.seed+' · '+new Date(frame.utcMs).toISOString().replace('T',' ').replace('Z',' UTC')
+      const ticks = Math.round(frame.utcMs*100)
+      const precise = frame.files[0].endsWith('.png')
+      const fraction = precise ? String(ticks%100).padStart(2,'0') : ''
+      byId('time').textContent='Seed '+shot.seed+' · '+new Date(precise?Math.floor(ticks/100):frame.utcMs).toISOString().replace('T',' ').replace('Z',fraction+' UTC')
       byId('diff').textContent='Az '+frame.azimuth.toFixed(1)+'° · '+fps+' fps'
     } catch {
       if(id===request){stop();byId('counter').textContent='Frame unavailable'}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RotateCcw } from '@lucide/vue'
-import type { Method, Settings } from './weather'
+import { reconstructionStudy, type Method, type Settings } from './weather'
 import {
   atmospheres,
   defaultTuning,
@@ -30,9 +30,11 @@ const adjustments = {
   penetration: 'Light penetration',
 }
 const adjustable = computed(() =>
-  lightingPair(s)
-    .slice(0, s.split ? 2 : 1)
-    .some((v) => v.light !== 'existing'),
+  reconstructionStudy
+    ? s.lightingLeft.light !== 'existing'
+    : lightingPair(s)
+        .slice(0, s.split ? 2 : 1)
+        .some((v) => v.light !== 'existing'),
 )
 function setDisplay(e: Event) {
   display(s, (e.target as HTMLSelectElement).value as Method)
@@ -45,7 +47,11 @@ function tune(key: keyof typeof adjustments, e: Event) {
 }
 </script>
 <template>
-  <label v-if="s.compare === 'illumination'">
+  <p v-if="reconstructionStudy">
+    Both sides share the same light and air. Existing blends encoded light. Linear blends the light
+    values after decoding any 8-bit samples.
+  </p>
+  <label v-if="reconstructionStudy || s.compare === 'illumination'">
     Shared atmosphere
     <select
       class="ui-field"
@@ -61,7 +67,7 @@ function tune(key: keyof typeof adjustments, e: Event) {
       <option v-for="(name, key) in atmospheres" :key="key" :value="key">{{ name }}</option>
     </select>
   </label>
-  <label v-else-if="s.compare === 'atmosphere'">
+  <label v-if="reconstructionStudy || s.compare === 'atmosphere'">
     Shared illumination
     <select
       class="ui-field"
@@ -99,7 +105,14 @@ function tune(key: keyof typeof adjustments, e: Event) {
   </label>
   <p>{{ descriptions[s.diagnostic] }}</p>
   <h3>Lighting adjustments</h3>
-  <p v-if="!adjustable">
+  <p v-if="reconstructionStudy">
+    {{
+      adjustable
+        ? 'Lighting changes affect both filters. Choose Final to see the combined effect.'
+        : 'Existing illumination stays fixed. Choose Analytical, Spatial or Hybrid to adjust lighting.'
+    }}
+  </p>
+  <p v-else-if="!adjustable">
     Choose Analytical, Spatial or Hybrid to adjust lighting. Existing keeps its original values.
   </p>
   <p v-else>
