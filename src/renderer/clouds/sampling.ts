@@ -14,4 +14,4 @@ export const sampling = {
   reference: { cap: 1280, steps: 80, shadows: 5, group: 1, radius: 0.73 },
 } as const satisfies Record<string, Sampling>
 
-export type CloudPass = 'sky' | 'volume' | 'composite'
+export type CloudPass = 'sky' | 'volume' | 'composite' | 'field'

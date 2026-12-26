@@ -5,11 +5,13 @@ import { sampling, type Sampling } from '../../../src/renderer/clouds/sampling'
 import { trials, notes } from './lab'
 import { measurePasses } from './passTimer'
 import type { useCloudStudy } from './study'
-import { morphologyStudy } from './weather'
+import { lightingStudy, morphologyStudy } from './weather'
+import { lightingStats as stats } from './lightingStats'
 import { profileLabel, resolveField, setAxis } from './morphology'
 
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
 const s = study.settings
+const rebuild = ref(true)
 const trial = computed(() => trials[s.trial])
 const base = computed(() => sampling[s.quality])
 const baseLabel = computed(() => s.quality[0]!.toUpperCase() + s.quality.slice(1))
@@ -34,7 +36,12 @@ const labels = {
   combined: 'Combined draw',
 }
 const allowed = computed(
-  () => cloudy.value && !s.split && (s.method === 'B' || s.method === 'C') && !study.playing,
+  () =>
+    cloudy.value &&
+    !s.split &&
+    (s.method === 'B' || s.method === 'C') &&
+    !study.playing &&
+    stats.value?.atlas !== 'Unavailable',
 )
 function compare() {
   Object.assign(s, { quality: 'standard', method: 'B', other: 'C', split: true, divide: 50 })
@@ -49,6 +56,7 @@ function clearReport() {
 watch(
   [
     s,
+    rebuild,
     study.view,
     () => [study.utcMs, study.landscape, study.moonlight, study.sunlight, study.playing],
   ],
@@ -61,7 +69,7 @@ async function time() {
   report.value = undefined
   error.value = ''
   try {
-    report.value = await measurePasses(study)
+    report.value = await measurePasses(study, 24, lightingStudy && rebuild.value)
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'GPU timing unavailable.'
   } finally {
@@ -71,7 +79,22 @@ async function time() {
 </script>
 <template>
   <p>{{ notes[study.scene.id] ?? study.scene.detail }}</p>
-  <template v-if="morphologyStudy">
+  <template v-if="lightingStudy">
+    <p>
+      {{ profileLabel(s, 'left') }} · Both sides use the same sampling quality.
+      <a href="/?phase=c52" target="_blank" rel="noopener">Compare sampling in C.5.2</a>
+    </p>
+    <dl class="ui-readings" v-if="stats">
+      <dt>Cloud textures · {{ s.split ? 'split' : 'solo' }}</dt>
+      <dd>{{ (stats.bytes / 1048576).toFixed(2) }} MiB</dd>
+      <dt>Shadow grid</dt>
+      <dd>
+        {{ stats.atlas
+        }}<template v-if="stats.atlasBytes"> · {{ stats.atlasBytes / 1024 }} KiB</template>
+      </dd>
+    </dl>
+  </template>
+  <template v-else-if="morphologyStudy">
     <template v-if="s.axis === 'shape'">
       <button class="ui-button" @click="setAxis(s, 'sampling')">Compare sampling</button>
       <p>Use {{ profileLabel(s, 'left') }} for both views to isolate rendering quality.</p>
@@ -81,7 +104,7 @@ async function time() {
       <p>Sampling {{ profileLabel(s, 'left') }}. Change the generator under Shape.</p>
     </template>
   </template>
-  <template v-if="s.axis === 'sampling'">
+  <template v-if="!lightingStudy && s.axis === 'sampling'">
     <label
       >Comparison<select
         class="ui-field"
@@ -122,13 +145,19 @@ async function time() {
   </template>
   <h3>GPU time</h3>
   <p v-if="!cloudy">No cloud passes. Choose a cloudy scene to measure.</p>
+  <p v-else-if="stats?.atlas === 'Unavailable'">
+    The requested grid cannot be measured here. Select Analytical or Existing.
+  </p>
   <p v-else-if="!allowed">
     {{
-      s.axis === 'shape'
+      s.axis === 'shape' || lightingStudy
         ? 'Pause on a single cloudy view or Reference to measure.'
         : 'Pause and choose a single B or C view to measure.'
     }}
   </p>
+  <label v-if="stats?.atlasBytes"
+    >Rebuild grid for each draw<input type="checkbox" v-model="rebuild" :disabled="busy"
+  /></label>
   <button class="ui-button" :disabled="busy || !allowed" @click="time">
     {{ busy ? 'Measuring…' : 'Measure passes' }}
   </button>
@@ -144,6 +173,11 @@ async function time() {
           </tr>
         </thead>
         <tbody>
+          <tr v-if="report.field">
+            <th>Shadow grid</th>
+            <td>{{ report.field.median.toFixed(2) }}</td>
+            <td>{{ report.field.p95.toFixed(2) }}</td>
+          </tr>
           <tr v-for="(name, key) in labels" :key="key">
             <th>{{ name }}</th>
             <td>{{ report[key].median.toFixed(2) }}</td>
@@ -151,6 +185,13 @@ async function time() {
           </tr>
         </tbody>
       </table>
+      <p v-if="stats?.atlasBytes">
+        {{
+          report.field
+            ? 'Combined includes a fresh shadow grid for each draw.'
+            : 'Combined reuses the paused shadow grid.'
+        }}
+      </p>
       <p>
         24 samples of three draws each, in ms per draw. Combined is timed separately. Excludes
         atmosphere preparation and display refresh.

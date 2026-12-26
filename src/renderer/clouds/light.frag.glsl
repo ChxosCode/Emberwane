@@ -1,5 +1,5 @@
 varying vec3 ray;
-uniform sampler2D indirect;
+
 uniform bool airLit;
 uniform int samples;
 uniform int shadows;
@@ -15,6 +15,8 @@ float phaseGlow(float c,float g){
 // Unit source above this sample. Query Phase B with the local vertical.
 // The higher deck can intercept either incoming beam.
 float localMass;
+float legacyShadow;
+vec3 legacyDirect;
 vec3 diskLight(vec3 p,float h,vec3 source,int k,vec3 d,float level){
   float up=(siteRadius*source.y+dot(source,p))/(siteRadius+h);
   vec3 incident=incidentLight(h,up);
@@ -43,13 +45,10 @@ vec3 diskLight(vec3 p,float h,vec3 source,int k,vec3 d,float level){
   if(k==0)shade=mix(shade,localMass*l.y*max(.03,.82-level),.36);
   float c=dot(d,source);
   float forward=.045*phaseGlow(c,.76)+.12*phaseGlow(c,.41)+.24*phaseGlow(c,-.25);
+  legacyShadow=max(legacyShadow,1.-exp(-shade));
+  legacyDirect=incident*(forward+.19)*exp(-shade);
   // Approximate broad multiple scattering and the forward rim separately.
   return incident*((forward+.19)*exp(-shade)+.24*exp(-.38*shade)+.10*exp(-.09*shade));
-}
-
-vec3 fillAt(float height,float up){
-  vec2 coord=texelUV(vec2(.5+.5*sign(up)*sqrt(abs(up)),sqrt(.01*height)),textureSize(indirect,0));
-  return unpackLight(textureLod(indirect,coord,0.).rgb);
 }
 
 vec3 ambient;
@@ -57,18 +56,24 @@ float daylight,lunar;
 vec3 shadeCloud(vec3 p,vec3 d,int k,float level){
   float h=decks[k].z+level*decks[k].w;
   float up=(siteRadius*sun.y+dot(sun,p))/(siteRadius+h);
+  legacyShadow=0.;
+  vec3 directional=vec3(0.);
   float fill=.3+.72*level;
   vec3 light=ambient*(.73+.45*level);
   if(airLit && sun.y>-.21){
     vec3 skylight=fillAt(h,up);
     light+=fill*(vec3(.18,.26,.41)*daylight+skylight*1.9);
+    legacyDirect=vec3(0.);
     vec3 direct=diskLight(p,h,sun,k,d,level);
     vec3 warmth=mix(vec3(1.05,.75,.60),vec3(1.05,1.,.99),smoothstep(.0,.26,up));
+    directional+=legacyDirect*warmth*1.33*smoothstep(-.19,-.03,sun.y);
     light+=direct*warmth*1.33*smoothstep(-.19,-.03,sun.y);
   }
   if(airLit && lunar>.0001){
+    legacyDirect=vec3(0.);
     light+=lunar*(vec3(.015,.025,.049)*fill+
          diskLight(p,h,moon,k,d,level)*vec3(.066,.095,.156));
+    directional+=lunar*legacyDirect*vec3(.066,.095,.156);
   }
   // Broad variations in how much of the overhead sky reaches the
   // underside. Tie these to the field's moving coordinates.
@@ -77,8 +82,14 @@ vec3 shadeCloud(vec3 p,vec3 d,int k,float level){
     float soft=pattern(q*.074+offsets[1].xy).r;
     float fine=pattern(q*.221+offsets[2].xy).b;
     float variation=.7*(soft-.5)+.4*(fine-.5);
+    directional*=1.+variation*(form[0].x>1.5?.64:.39)*(1.-level);
     light*=1.+variation*(form[0].x>1.5?.64:.39)*(1.-level);
   }
+#ifdef LIGHT_STUDY
+  if(diagnostic==3)return vec3(legacyShadow);
+  if(diagnostic==1)light=directional;
+  if(diagnostic==2)light=max(light-directional,vec3(0.));
+#endif
   return 1.-exp(-light);
 }
 
@@ -141,11 +152,25 @@ void main(){
       if(weight>.000001){
         float s=moment/weight;
         localMass=mass/weight;
+#ifdef LIGHT_STUDY
+        lit+=weight*studyGroup(d,s,k,levelAt(d.y,s,l));
+#else
         lit+=weight*shadeCloud(d*s,d,k,levelAt(d.y,s,l));
+#endif
       }
       if(beam<.0001)break;
     }
   }
+#ifdef LIGHT_STUDY
+  float opacity=max(1.e-6,1.-beam);
+  if(diagnostic==5){
+    // A thin sheet and an opaque one at the same distance should agree.
+    float km=lit.x/opacity;
+    lit=vec3(log(1.+min(200.,km))/log(201.));
+  }else if(lightModel!=0 && diagnostic<3){
+    lit=opacity*(1.-exp(-lit/opacity));
+  }
+#endif
   // Linear light, stored with a square root for the RGBA8 fallback.
   gl_FragColor=vec4(sqrt(lit),beam);
 }

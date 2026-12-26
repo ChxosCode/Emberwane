@@ -40,6 +40,12 @@ import field from './field.glsl?raw'
 import lighting from './light.frag.glsl?raw'
 import composite from './composite.frag.glsl?raw'
 import { sampling, type CloudPass, type Sampling } from './sampling'
+import clearSky from '../shaders/clearSky.glsl?raw'
+import segment from './segment.glsl?raw'
+import shadowPath from './shadow.glsl?raw'
+import shadowPass from './shadow.frag.glsl?raw'
+import advanced from './advanced.glsl?raw'
+import { shadowGrid, diagnosticIds, lightIds, airIds, type LightingStudy } from './shadow'
 import { bindMorphology } from './morphology'
 
 export type CloudMode = 'clear' | 'clouds' | 'reference' | 'transmission'
@@ -47,6 +53,7 @@ const index = { clear: 0, clouds: 1, reference: 2, transmission: 3 }
 export interface CloudView {
   weather: Weather
   rightWeather?: Weather
+  study?: LightingStudy
   quality: Exclude<keyof typeof sampling, 'reference'>
   comparison?: Sampling
   measure?: (pass: CloudPass, draw: () => void) => void
@@ -127,15 +134,30 @@ export function cloudRenderer(
   sky: Scene,
   terrain: Surface,
   light: Illumination,
+  lightingStudy = false,
 ) {
   const floating =
     renderer.extensions.has('EXT_color_buffer_float') ||
     renderer.extensions.has('EXT_color_buffer_half_float')
   const data = bindField()
+  const grid = shadowGrid(renderer)
   const plane = new PlaneGeometry(2, 2)
   const original = new WebGLRenderTarget(1, 1, { depthBuffer: false })
   const uniforms = {
     ...data.uniforms,
+    ...grid.uniforms,
+    gridActive: { value: false },
+    lightModel: { value: 0 },
+    airModel: { value: 0 },
+    diagnostic: { value: 0 },
+    tuning: { value: new Vector4(1, 1, 1, 1) },
+    treatments: { value: new Vector2() },
+    solarView: { value: null as Texture | null },
+    lunarView: { value: null as Texture | null },
+    groundRadius: { value: 0 },
+    asymmetry: { value: 0 },
+    scaleHeight: { value: 0 },
+    singleAlbedo: { value: 0 },
     ...light,
     original: { value: original.texture },
     layerLeft: { value: null as Texture | null },
@@ -200,8 +222,31 @@ export function cloudRenderer(
       },
     }
   }
-  const march = pass([field, illumination, airPath, lighting].join('\n'))
-  const combine = pass([field, illumination, atmosphere, composite].join('\n'))
+  const materials = lightingStudy ? '#define LIGHT_STUDY 1\n' : ''
+  const studyShader = lightingStudy
+    ? [
+        atmosphere,
+        clearSky,
+        shadowPath,
+        'uniform int lightModel,airModel,diagnostic; vec3 studyGroup(vec3 d,float s,int k,float level);',
+      ].join('\n')
+    : ''
+  const march = pass(
+    [
+      materials,
+      field,
+      illumination,
+      airPath,
+      segment,
+      studyShader,
+      lighting,
+      lightingStudy ? advanced : '',
+    ].join('\n'),
+  )
+  const shadow = lightingStudy
+    ? pass([field, illumination, shadowPath, shadowPass].join('\n'))
+    : null
+  const combine = pass([materials, field, illumination, atmosphere, composite].join('\n'))
   const base = 'if (terrain.a > 0.0 &&'
   if (!terrain.material.fragmentShader.includes(base))
     throw Error('Cloud ground response unavailable')
@@ -227,6 +272,7 @@ export function cloudRenderer(
   }
   function release() {
     if (!allocated) return
+    grid.release()
     data.release()
     free(0)
     free(1)
@@ -241,7 +287,7 @@ export function cloudRenderer(
     air: AirProfile,
     tables: Tables,
   ) {
-    const { left, right, quality, weather } = view
+    const { left, right, quality, weather, study } = view
     const frame = cloudFrame(weather, utcMs)
     const other = right && view.rightWeather ? cloudFrame(view.rightWeather, utcMs) : undefined
     const mode = (m: CloudMode, f: CloudFrame) =>
@@ -262,9 +308,23 @@ export function cloudRenderer(
     march.select(weather)
     combine.select(weather)
     u.imageSize.value.copy(size)
-    u.divider.value = other ? cut / size.x : right ? view.divide / 100 : 1
+    u.divider.value = right ? (other || study ? cut / size.x : view.divide / 100) : 1
     u.urban.value = city
-    u.airLit.value = !!tables
+    u.airLit.value =
+      !!tables &&
+      (light.sun.value.y > -0.21 || (light.moonRadius.value > 0 && light.moon.value.y > 0))
+    u.solarView.value = tables?.solar.texture ?? null
+    u.lunarView.value = tables?.lunar.texture ?? null
+    u.groundRadius.value = air.radius
+    u.scaleHeight.value = air.aerosolHeight
+    u.singleAlbedo.value = air.albedo
+    u.asymmetry.value = air.directionality
+    if (study) {
+      u.diagnostic.value = diagnosticIds[study.diagnostic]
+      const t = study.tuning
+      u.tuning.value.set(t.direction, t.fill, t.softness, t.penetration)
+      u.treatments.value.set(airIds[study.pair[0].air], airIds[study.pair[1].air])
+    }
     u.airColumns.value = tables?.columns ?? null
     u.indirect.value = tables?.indirect ?? null
     u.molecular.value.fromArray(air.molecularRGB)
@@ -301,10 +361,15 @@ export function cloudRenderer(
     const leftShade = shade(frame)
     u.groundShade.value = leftShade
     original.setSize(size.x, size.y)
-    function side(i: number, method: CloudMode, from: number, to: number) {
+    function side(i: 0 | 1, method: CloudMode, from: number, to: number) {
       if (!u.modes.value.getComponent(i)) {
         free(i)
         return
+      }
+      if (study) {
+        const treatment = study.pair[i]
+        u.lightModel.value = lightIds[treatment.light]
+        u.airModel.value = airIds[treatment.air]
       }
       const config =
         method === 'reference' ? (view.comparison ?? sampling.reference) : sampling[quality]
@@ -329,13 +394,35 @@ export function cloudRenderer(
       renderer.render(march.scene, camera)
       ;(i === 0 ? u.layerLeft : u.layerRight).value = buffer.texture
     }
+    const needsGrid =
+      study &&
+      shadow &&
+      frame.low.enabled &&
+      (solar.y > -0.06 || (light.moonRadius.value > 0 && light.moon.value.y > 0)) &&
+      study.pair.some(
+        (t, i) => lightIds[t.light] >= 2 && [1, 2].includes(u.modes.value.getComponent(i)),
+      )
+    if (!needsGrid) grid.release()
+    // Repeated timing draws must include the complete rebuild. The field
+    // depends only on the sky, never on the divider, zoom or camera.
+    function prepareGrid() {
+      if (!needsGrid || !shadow) return
+      const key = JSON.stringify([utcMs, weather, solar, light.moon.value, light.moonRadius.value])
+      grid.prepare(key, !!study?.forceRebuild, () => {
+        shadow.select(weather)
+        renderer.render(shadow.scene, camera)
+      })
+    }
     const run = view.measure ?? ((_pass: CloudPass, draw: () => void) => draw())
     try {
       run('sky', () => {
         bindTarget(renderer, original)
         renderer.render(sky, camera)
       })
+      if (needsGrid && view.measure && study.forceRebuild) run('field', prepareGrid)
       run('volume', () => {
+        prepareGrid()
+        u.gridActive.value = !!grid.uniforms.shadowGrid.value
         side(0, left, 0, u.divider.value)
         if (other && view.rightWeather) {
           data.load(other)
@@ -375,10 +462,12 @@ export function cloudRenderer(
     render,
     get stats() {
       return {
+        ...grid.stats,
         floating,
         targets: targets.filter(Boolean).length,
         bytes: allocated
-          ? 2 * (mapSize ** 2 * 4 + noiseSize ** 3) +
+          ? grid.stats.atlasBytes +
+            2 * (mapSize ** 2 * 4 + noiseSize ** 3) +
             original.width * original.height * 4 +
             targets.reduce((sum, t) => sum + (t ? t.width * t.height * (floating ? 8 : 4) : 0), 0)
           : 0,
@@ -386,6 +475,7 @@ export function cloudRenderer(
     },
     dispose() {
       release()
+      shadow?.dispose()
       march.dispose()
       combine.dispose()
       plane.dispose()

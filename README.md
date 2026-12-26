@@ -4,6 +4,8 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
+**[Phase C.5.3 · Cloud lighting and atmospheric depth](docs/cloud-lighting.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c53`. Choose **CL24 · Side-lit towers**, press **M** and drag the divider. Try **Illumination** or **Atmosphere** to isolate a change. In **CL22 · Passing window**, use **Adjust → Readings → Measure meteor → Cloudy peak**. This is a local research viewer.
+
 **[Phase C.5.2 · Cloud morphology and evolution](docs/cloud-morphology.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c52`. In **Daylight**, press **M**, then **S** to compare generators. Try **Adjust → Shape → Compare settings** from a single experimental view. Use **Readings** in **Moonlit Geminids** to measure both sides together. This study leaves the app and saved skies unchanged.
 
 **[Phase C.5.1 · Cloud diagnostics](docs/cloud-diagnostics.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c5`. Choose **Daylight**, press **M** and compare **Adjust → Lab → Steps** with Standard. Try **Shadows** at the Moonlit Geminids crossing. The [field photograph guide](docs/cloud-references.md) covers five cloud families.

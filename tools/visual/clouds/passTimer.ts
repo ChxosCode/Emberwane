@@ -7,6 +7,7 @@ interface TimerExtension {
   GPU_DISJOINT_EXT: number
 }
 interface Batch {
+  forceRebuild: boolean
   scope: Scope
   measure: (scope: Scope, draw: () => void) => void
 }
@@ -30,7 +31,11 @@ export function summary(raw: number[]) {
 // every draw. Multiple elapsed queries in a single Metal submission can
 // count the same work. Redraw one stage per frame with warm, frozen inputs
 // and interleave independent whole draws. Never sum these percentiles.
-export async function measurePasses(study: ReturnType<typeof useCloudStudy>, count = 24) {
+export async function measurePasses(
+  study: ReturnType<typeof useCloudStudy>,
+  count = 24,
+  forceRebuild = false,
+) {
   if (busy) throw Error('Another measurement is running.')
   const canvas = document.querySelector<HTMLCanvasElement>('canvas[aria-label="Night sky"]')
   const gl = canvas?.getContext('webgl2')
@@ -56,7 +61,13 @@ export async function measurePasses(study: ReturnType<typeof useCloudStudy>, cou
       gl.drawingBufferHeight,
     ])
   const original = signature()
-  const queries: Record<Scope, WebGLQuery[]> = { sky: [], volume: [], composite: [], combined: [] }
+  const queries: Record<Scope, WebGLQuery[]> = {
+    field: [],
+    sky: [],
+    volume: [],
+    composite: [],
+    combined: [],
+  }
   let invalid = false
   function interrupt() {
     invalid = true
@@ -75,6 +86,7 @@ export async function measurePasses(study: ReturnType<typeof useCloudStudy>, cou
   }
   let failure = ''
   const session: Batch = {
+    forceRebuild,
     scope: 'combined',
     measure(scope, draw) {
       if (scope !== session.scope) return
@@ -102,6 +114,7 @@ export async function measurePasses(study: ReturnType<typeof useCloudStudy>, cou
     check()
     gl.getParameter(timer.GPU_DISJOINT_EXT)
     const order: Scope[] = ['combined', 'sky', 'volume', 'composite']
+    if (forceRebuild && window.cloudResources?.().atlasBytes) order.push('field')
     for (let i = 0; i < count * order.length; i++) {
       session.scope = order[i % order.length]!
       batch = session
@@ -121,7 +134,7 @@ export async function measurePasses(study: ReturnType<typeof useCloudStudy>, cou
         check()
       }
     }
-    if (Object.values(queries).some((q) => q.length !== count))
+    if (order.some((scope) => queries[scope].length !== count))
       throw Error('Incomplete render sequence. Try again.')
     check()
     if (gl.getParameter(timer.GPU_DISJOINT_EXT)) throw Error('GPU timer interrupted. Try again.')
@@ -130,6 +143,7 @@ export async function measurePasses(study: ReturnType<typeof useCloudStudy>, cou
         q.map((token) => Number(gl.getQueryParameter(token, gl.QUERY_RESULT)) / 1e6 / repetitions),
       )
     return {
+      ...(queries.field.length ? { field: read(queries.field) } : {}),
       sky: read(queries.sky),
       volume: read(queries.volume),
       composite: read(queries.composite),

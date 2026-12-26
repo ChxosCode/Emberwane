@@ -5,6 +5,7 @@ import { initialSettings, scenes, scenario, site, type CloudScene } from './scen
 import { type Settings } from './weather'
 import { auroraDisplay } from '../../../src/renderer/aurora'
 import { defaults } from '../aurora/settings'
+import { lightingStudy } from './weather'
 
 export function useCloudStudy(canvas: Ref<HTMLCanvasElement | null>) {
   const shot = scenes.find((s) => s.source === 'AF02')!
@@ -18,7 +19,7 @@ export function useCloudStudy(canvas: Ref<HTMLCanvasElement | null>) {
     form: 'curtain',
   })
   const study = useSkyStudy<CloudScene, Settings>(canvas, {
-    initial: scenes[0]!,
+    initial: lightingStudy ? scenes.find((s) => s.id === 'CL02')! : scenes[0]!,
     scenes,
     siteOf: site,
     scenario,

@@ -22,12 +22,16 @@ import { LunarStatus } from '../useSkyStudy'
 import { placeRegion, type Region } from '../../../src/simulation/clouds/weather'
 import WeatherControls from './WeatherControls.vue'
 import GeneratorControls from './GeneratorControls.vue'
+import LightingPair from './LightingPair.vue'
+import { display, lightingPair, outputs, renderingLabel } from './lighting'
+import { lightingStats as stats } from './lightingStats'
 import { profileLabel } from './morphology'
 import { useCloudStudy } from './study'
 import { scenes, site } from './scenes'
 import { trials } from './lab'
 import {
   diagnostics,
+  lightingStudy,
   morphologyStudy,
   methods as cloudMethods,
   selectMethod,
@@ -43,22 +47,24 @@ const settings = study.settings
 const modern = !!settings.field
 const comparingModels = computed(() => morphologyStudy && settings.axis === 'shape')
 const phaseTitle = computed(() =>
-  morphologyStudy
-    ? 'C.5.2'
-    : diagnostics
-      ? 'C.5.1'
-      : modern
-        ? 'Phase C'
-        : settings.airMode
-          ? 'Clear sky'
-          : 'Cloud study',
+  lightingStudy
+    ? 'C.5.3'
+    : morphologyStudy
+      ? 'C.5.2'
+      : diagnostics
+        ? 'C.5.1'
+        : modern
+          ? 'Phase C'
+          : settings.airMode
+            ? 'Clear sky'
+            : 'Cloud study',
 )
 const methods = computed<Partial<Record<Method, string>>>(() =>
   modern
     ? {
         off: 'Clear',
         B: diagnostics ? settings.quality[0]!.toUpperCase() + settings.quality.slice(1) : 'Clouds',
-        C: comparingModels.value ? 'Reference' : trials[settings.trial].label,
+        C: comparingModels.value || lightingStudy ? 'Reference' : trials[settings.trial].label,
         A: 'Transmission',
       }
     : settings.airMode
@@ -77,6 +83,34 @@ const hidden = ref(false)
 const aiming = ref<{ deck: Deck; radius: number; kind?: Region['kind']; id?: number } | null>(null)
 const label = (m: Method) =>
   modern || m === 'off' ? methods.value[m] : m + ' · ' + methods.value[m]
+const dividerLabel = computed(() => {
+  const [left, right] = lightingStudy
+    ? lightingPair(settings).map(renderingLabel)
+    : comparingModels.value
+      ? [profileLabel(settings, 'left'), profileLabel(settings, 'right')]
+      : [methods.value[settings.method], methods.value[settings.other]]
+  return (
+    left +
+    ' ' +
+    Math.round(settings.divide) +
+    '%, ' +
+    right +
+    ' ' +
+    Math.round(100 - settings.divide) +
+    '%'
+  )
+})
+const diagnosticLabel = computed(() => {
+  if (!lightingStudy) return ''
+  const method = settings.method
+  if (method === 'off') return 'Clear sky'
+  const view = settings.diagnostic === 'final' || method === 'A' ? '' : outputs[settings.diagnostic]
+  return [method === 'C' ? 'Reference' : '', view].filter(Boolean).join(' · ')
+})
+function showMethod(method: Method) {
+  if (lightingStudy) display(settings, method)
+  else selectMethod(settings, method)
+}
 function placeLocal(deck: Deck, kind: Region['kind'], id?: number) {
   if (morphologyStudy && settings.isolation !== 'both' && settings.isolation !== deck)
     settings.isolation = 'both'
@@ -99,7 +133,7 @@ const shortcuts = computed(() => [
   modern
     ? [
         'B / C / T',
-        comparingModels.value
+        comparingModels.value || lightingStudy
           ? 'Quality, reference or transmission'
           : diagnostics
             ? 'Quality, lab comparison or transmission'
@@ -115,6 +149,7 @@ const shortcuts = computed(() => [
   ['R', 'Replay up to 15 seconds'],
   ['J / L', 'Move 5 seconds'],
   ['Shift + J / L', 'Move 10 minutes'],
+  ...(lightingStudy ? [['[ / ]', 'Step through CL06 or CL22 by ' + settings.stepMs + ' ms']] : []),
   ['Home', 'Start of scene'],
   ['Arrows', 'Turn the camera'],
   ['+ / −', 'Zoom'],
@@ -137,8 +172,8 @@ function toggleUI() {
   canvas.value?.focus()
 }
 function aim(deck: Deck, radius: number) {
-  if (settings.method === 'off' && (!settings.split || comparingModels.value))
-    selectMethod(settings, 'B')
+  if (settings.method === 'off' && (!settings.split || comparingModels.value || lightingStudy))
+    showMethod('B')
   invalidAim.value = false
   aiming.value = { deck, radius }
   panel.value = null
@@ -236,11 +271,23 @@ function key(e: KeyboardEvent) {
   if (e.target instanceof HTMLButtonElement && [' ', 'Enter'].includes(e.key)) return
   const k = e.key.toLowerCase(),
     step = study.view.fov / 15
-  if (e.repeat && !k.startsWith('arrow') && !'+-='.includes(k)) return
+  const crossing = lightingStudy && study.scene.source === 'AU09'
+  if (
+    e.repeat &&
+    !k.startsWith('arrow') &&
+    !'+-='.includes(k) &&
+    !(crossing && (k === '[' || k === ']'))
+  )
+    return
   switch (k) {
+    case '[':
+    case ']':
+      if (!crossing) return
+      study.seek(study.elapsedMs + (k === '[' ? -1 : 1) * settings.stepMs)
+      break
     case 't':
       if (!modern) return
-      selectMethod(settings, 'A')
+      showMethod('A')
       break
     case 'a':
       if (modern) return
@@ -250,7 +297,7 @@ function key(e: KeyboardEvent) {
     case 'c':
     case 'o':
       if (k === 'c' && settings.airMode) return
-      selectMethod(settings, k === 'o' ? 'off' : (k.toUpperCase() as Method))
+      showMethod(k === 'o' ? 'off' : (k.toUpperCase() as Method))
       break
     case ' ':
       study.toggle()
@@ -334,17 +381,19 @@ onBeforeUnmount(() => {
 <template>
   <main
     class="aurora wx carbon-surface"
-    :class="{ 'wx-phase': modern, 'wx-models': morphologyStudy }"
+    :class="{ 'wx-phase': modern, 'wx-models': morphologyStudy, 'wx-lighting': lightingStudy }"
     :aria-label="
-      morphologyStudy
-        ? 'Cloud morphology study'
-        : diagnostics
-          ? 'Cloud diagnostics'
-          : modern
-            ? 'Phase C cloud study'
-            : settings.airMode
-              ? 'Clear sky study'
-              : 'Cloud study'
+      lightingStudy
+        ? 'Cloud illumination study'
+        : morphologyStudy
+          ? 'Cloud morphology study'
+          : diagnostics
+            ? 'Cloud diagnostics'
+            : modern
+              ? 'Phase C cloud study'
+              : settings.airMode
+                ? 'Clear sky study'
+                : 'Cloud study'
     "
   >
     <LunarStatus />
@@ -386,16 +435,7 @@ onBeforeUnmount(() => {
         aria-valuemin="4"
         aria-valuemax="96"
         :aria-valuenow="Math.round(settings.divide)"
-        :aria-valuetext="
-          (comparingModels ? profileLabel(settings, 'left') : methods[settings.method]) +
-          ' ' +
-          Math.round(settings.divide) +
-          '%, ' +
-          (comparingModels ? profileLabel(settings, 'right') : methods[settings.other]) +
-          ' ' +
-          Math.round(100 - settings.divide) +
-          '%'
-        "
+        :aria-valuetext="dividerLabel"
         @keydown="slide"
         @pointerdown="drag"
         @pointermove="drag"
@@ -409,11 +449,15 @@ onBeforeUnmount(() => {
         !hidden &&
         !aiming &&
         !panel &&
-        (settings.method === 'A' || (!comparingModels && settings.split && settings.other === 'A'))
+        (settings.method === 'A' ||
+          (!comparingModels && !lightingStudy && settings.split && settings.other === 'A'))
       "
       class="beam-key"
     >
       0% <i></i> 100% direct
+    </div>
+    <div v-else-if="diagnosticLabel && !hidden && !aiming && !panel" class="beam-key">
+      {{ diagnosticLabel }}
     </div>
     <div v-show="!hidden" class="study-controls" :inert="!study.ready">
       <template v-if="aiming">
@@ -450,11 +494,12 @@ onBeforeUnmount(() => {
         </div>
         <div
           class="techniques study-glass"
-          :class="{ 'model-pair': comparingModels && settings.split }"
+          :class="{ 'model-pair': (comparingModels || lightingStudy) && settings.split }"
           role="group"
           aria-label="Rendering method"
         >
-          <GeneratorControls v-if="comparingModels" :settings="settings" :names="methods" />
+          <LightingPair v-if="lightingStudy" :settings="settings" />
+          <GeneratorControls v-else-if="comparingModels" :settings="settings" :names="methods" />
           <template v-else-if="settings.split">
             <label class="side ui-focus">
               {{ label(settings.method) }}<ChevronDown />
@@ -546,6 +591,12 @@ onBeforeUnmount(() => {
             <Minimize v-if="expanded" /><Maximize v-else />
           </button>
         </div>
+        <p v-if="stats?.atlas === 'Unavailable'" class="atlas-status carbon-box" role="alert">
+          Shadow grid unavailable. Spatial and Hybrid use Analytical lighting.
+        </p>
+        <p v-else-if="stats?.atlas === 'RGBA8'" class="atlas-status carbon-box" role="status">
+          Shadow grid · reduced precision (RGBA8)
+        </p>
       </div>
       <aside
         v-show="panel"
@@ -592,7 +643,28 @@ onBeforeUnmount(() => {
             Split view. Jump to a key moment with the icon beside Scene.
           </p>
           <template v-if="modern">
-            <template v-if="morphologyStudy">
+            <template v-if="lightingStudy">
+              <p>
+                Combined pairs lighting with air on each side. Illumination shares the air.
+                Atmosphere shares the lighting. Change the shared setting in Adjust → Light.
+              </p>
+              <p>
+                Analytical samples nearby clouds and the path toward the light. Spatial uses a
+                shadow grid. Hybrid adds local detail to that grid. Layer base puts haze in front of
+                the lowest active layer. Distance follows the visible cloud. Phase B estimates how
+                much light the air adds and transmits along the way.
+              </p>
+              <p>
+                Adjust → Light also shows individual contributions. Shape changes both sides
+                together. Lab times a single paused view. Compare generators in
+                <a href="/?phase=c52" target="_blank" rel="noopener">C.5.2</a>.
+              </p>
+              <p>
+                In CL06 or CL22, choose Readings → Measure meteor. Jump to a peak and step through
+                the crossing. The clock pauses at each measured instant.
+              </p>
+            </template>
+            <template v-else-if="morphologyStudy">
               <p>
                 Choose a generator beside the scene. Press S to compare two models against the same
                 weather at the same resolution.

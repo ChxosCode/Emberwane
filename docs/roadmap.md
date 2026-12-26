@@ -4,7 +4,7 @@
 
 **Atmosphere and clouds.** This work brings the atmospheric part of [Living Environments](#15-living-environments) forward. [Phase A](cloud-study.md) selected Prototype B, with volumetric low clouds and a high sheet. [Phase B](clear-sky.md) integrates the clear sky and shared optical profile. [Phase C](procedural-clouds.md) adds repeatable weather, cloud placement and direct transmission measurements to the dedicated viewer.
 
-**Cloud research.** [C.5.1](cloud-diagnostics.md) completed the visual assessment, photographic comparison and GPU diagnostics. [C.5.2](cloud-morphology.md) added three experimental generators, deterministic evolution, frozen comparisons and paired readings to the viewer. Review the shapes together before C.5.3 illumination, C.5.4 rendering and optimization, and C.5.5 qualification. Phase D will address celestial visibility and environmental lighting. Production controls, saved cloud scenarios and the remaining Carbon workspace changes stay deferred.
+**Cloud research.** [C.5.1](cloud-diagnostics.md) completed the visual assessment, photographic comparison and GPU diagnostics. [C.5.2](cloud-morphology.md) added three experimental generators, deterministic evolution, frozen comparisons and paired readings to the viewer. [C.5.3](cloud-lighting.md) compares three lighting prototypes and three foreground air treatments, including peak navigation and synchronized crossings. C.5.4 will investigate rendering cost and sampling before C.5.5 qualification. Phase D will address celestial visibility and environmental lighting. Production controls, saved cloud scenarios and the remaining Carbon workspace changes stay deferred.
 
 ## Product vision
 

@@ -14,6 +14,7 @@ import { scenes as auroras, siteOf, studyScenario } from '../aurora/scenes'
 import {
   decks,
   diagnostics,
+  lightingStudy,
   morphologyStudy,
   phaseC,
   skyRay,
@@ -21,6 +22,7 @@ import {
   type Settings,
 } from './weather'
 import { comparisonSettings, passingWindow } from './morphology'
+import { lightingSettings } from './lighting'
 import { withRegions } from './lab'
 
 const reference = (id: 'AU08' | 'AU09' | 'AF02') => auroras.find((s) => s.id === id)!
@@ -247,6 +249,148 @@ if (morphologyStudy) {
     },
   )
 }
+// Place a formation at the key instant, so a rewind follows its actual wind.
+function lowCloud(w: Weather, at: number, azimuth: number, altitude: number, radius: number) {
+  const aim = skyRay({ azimuth, altitude, fov: 40 })
+  return editRegion(placeRegion(w, 'low', 'cloud', aim, at), w.nextId, { radius }, at)
+}
+
+if (lightingStudy) {
+  const day = skyList[1]!
+  const gap = shot(17, 0, 115, 29, 50)
+  skyList.push(
+    {
+      ...day,
+      ...shot(17, 0, 175, 20, 48),
+      name: 'Backlit cumulus',
+      seed: 115,
+      detail:
+        'Watch the left edge of the drifting cumulus cover the Sun. Compare the rim to the shaded core.',
+      arrange(w, at) {
+        const low = {
+          ...w.low,
+          coverage: 22,
+          speed: 17,
+          heading: 79,
+          depth: 7.5,
+          thickness: 1.8,
+          evolution: 0.5,
+        }
+        return lowCloud({ ...w, low }, at, 181, 24.5, 1.4)
+      },
+    },
+    {
+      ...day,
+      ...shot(21, 0, 132, 23, 56),
+      name: 'Side-lit towers',
+      seed: 33,
+      detail:
+        'The Sun is off to the right. Compare the sunward flanks of the two towers with their shared base.',
+      arrange(w, at) {
+        const low = {
+          ...w.low,
+          coverage: 11,
+          base: 0.9,
+          thickness: 2.8,
+          scale: 4.2,
+          depth: 9.6,
+          speed: 14,
+          heading: 100,
+        }
+        const first = lowCloud({ ...w, low }, at, 123, 31, 1.2)
+        return lowCloud(first, at, 141, 27, 1.25)
+      },
+    },
+    {
+      ...skyList[2]!,
+      name: 'Cloud interior',
+      view: { azimuth: 120, altitude: 48, fov: 72 },
+      pattern: 'fair',
+      seed: 39,
+      detail:
+        'Trace soft shadow across the underside above the opening. Compare Specialized with Sculpted.',
+      arrange: (w) => ({ ...w, low: { ...w.low, coverage: 64, scale: 4.3, thickness: 1.8 } }),
+    },
+    {
+      ...day,
+      ...gap,
+      name: 'Layered distance',
+      pattern: 'layered',
+      seed: 13,
+      detail:
+        'Look through the fixed clearing at the high ice. Pause and switch between Both layers and High only to check haze at center.',
+      arrange(w, at) {
+        const low = {
+          ...w.low,
+          family: 'Stratocumulus' as const,
+          coverage: 92,
+          speed: 0,
+          evolution: 0,
+        }
+        const opened = placeRegion({ ...w, low }, 'low', 'clearing', skyRay(gap.view), at)
+        return editRegion(opened, w.nextId, { radius: 2.1, softness: 0.5, drift: false }, at)
+      },
+    },
+    {
+      ...day,
+      name: 'Lunar passage',
+      startUtcMs: Date.UTC(2024, 11, 14, 8, 6),
+      view: { azimuth: 262, altitude: 45, fov: 23 },
+      pattern: 'clear',
+      seed: 3,
+      detail:
+        'At 1× the cloud reaches the Moon at about +8 s. Follow the disk until it emerges at +18 s.',
+      arrange(w, at) {
+        const low = {
+          ...w.low,
+          base: 0.9,
+          thickness: 0.35,
+          speed: 30,
+          heading: 356,
+          depth: 6,
+          evolution: 0,
+        }
+        return lowCloud({ ...w, low }, at, 259, 45, 0.2)
+      },
+    },
+    {
+      ...day,
+      ...shot(22, 10, 240, 16, 54),
+      peakMs: 900_000,
+      name: 'Vanishing sunlight',
+      pattern: 'layered',
+      seed: 38,
+      detail:
+        'At 60× watch Earth’s shadow climb from the lower bank to the high ice. Both layers are stationary.',
+      arrange: (w) => ({
+        ...w,
+        low: { ...w.low, speed: 0, evolution: 0 },
+        high: { ...w.high, speed: 0, evolution: 0 },
+      }),
+    },
+    {
+      ...skyList[8]!,
+      name: 'Moonless overcast',
+      pattern: 'overcast',
+      detail:
+        'Both Sun and Moon are below the horizon. Compare with Clear to see the missing stars over the prairie.',
+    },
+    {
+      ...day,
+      ...shot(21, 0, 137, 23, 46),
+      name: 'Neighboring shadows',
+      pattern: 'clear',
+      seed: 66,
+      detail:
+        'At the key moment, remove Low cloud 2 on the right. Check how much more direct light reaches the left cloud.',
+      arrange(w, at) {
+        const low = { ...w.low, base: 1.1, thickness: 2, speed: 12, heading: 50, evolution: 0.45 }
+        const first = lowCloud({ ...w, low }, at, 123, 26, 0.85)
+        return lowCloud(first, at, 150, 26, 1.1)
+      },
+    },
+  )
+}
 export const scenes = skyList.map((s, i) => ({ ...s, id: 'CL' + String(i + 1).padStart(2, '0') }))
 export type CloudScene = (typeof scenes)[number]
 
@@ -299,7 +443,9 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
       )
     : null
   return {
+    ...lightingSettings(previous),
     ...comparisonSettings(morphologyStudy, previous),
+    ...(lightingStudy && { axis: 'sampling' as const }),
     sceneVisit: (previous?.sceneVisit ?? 0) + 1,
     trial: previous?.trial ?? 'reference',
     field:
@@ -315,7 +461,7 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
     air: { ...normalAir },
     method: previous?.method ?? 'B',
     other: previous?.other ?? (phaseC ? 'off' : 'A'),
-    split: previous?.split ?? false,
+    split: previous?.split ?? lightingStudy,
     divide: previous?.divide ?? 50,
     quality: previous?.quality ?? 'standard',
     seed: s.seed,

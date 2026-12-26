@@ -7,6 +7,10 @@ uniform vec2 imageSize;
 uniform vec2 filterRadius;
 uniform float divider;
 uniform ivec2 modes;
+#ifdef LIGHT_STUDY
+uniform ivec2 treatments;
+uniform int diagnostic;
+#endif
 uniform vec3 nearAir; // effective vertical depths of molecules and aerosols, scale height
 
 
@@ -28,6 +32,14 @@ void main(){
   vec2 uv=gl_FragCoord.xy/imageSize;
   vec4 layer=first?reconstruct(layerLeft,uv,filterRadius.x):reconstruct(layerRight,uv,filterRadius.y);
   if(mode==3){gl_FragColor=vec4(vec3(layer.a),1.);return;}
+#ifdef LIGHT_STUDY
+  int airMode=first?treatments.x:treatments.y;
+  if(diagnostic>0 && (airMode!=0 || diagnostic!=4)){
+    gl_FragColor=sRGBTransferOETF(vec4(layer.rgb*layer.rgb,1.));
+    return;
+  }
+  if(diagnostic==4 && layer.a>=1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+#endif
   if(layer.a>=1. && dot(layer.rgb,layer.rgb)==0.){gl_FragColor=inputColor;return;}
 
   // Preserve sharp source extinction separately from the cheaper, diffuse
@@ -65,5 +77,9 @@ void main(){
   float tau=nearAir.x*(1.-exp(-h/8.))+nearAir.y*(1.-exp(-h/nearAir.z));
   float front=1.-exp(-tau*chord/h);
   vec3 sky=floorLight*layer.a+foreground*front*(1.-layer.a)+point*direct+layer.rgb*layer.rgb*(1.-front);
+#ifdef LIGHT_STUDY
+  if(airMode!=0)sky=floorLight*layer.a+point*direct+layer.rgb*layer.rgb;
+  else if(diagnostic==4)sky=foreground*front*(1.-layer.a);
+#endif
   gl_FragColor=sRGBTransferOETF(vec4(sky,1.));
 }

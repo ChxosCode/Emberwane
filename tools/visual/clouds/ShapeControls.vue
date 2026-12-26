@@ -2,7 +2,7 @@
 import { computed, nextTick, useTemplateRef } from 'vue'
 import { Lock, RotateCcw, Unlock } from '@lucide/vue'
 import { defaultStructure, type Structure } from '../../../src/simulation/clouds/morphology'
-import type { Deck, Settings } from './weather'
+import { lightingStudy, type Deck, type Settings } from './weather'
 import { changeStructure, freeze, generators, profileLabel, setAxis } from './morphology'
 
 const { settings: s, deck } = defineProps<{ settings: Settings; deck: Deck }>()
@@ -57,7 +57,8 @@ function duplicate() {
         <option v-for="(label, id) in generators" :key="id" :value="id">{{ label }}</option>
       </select></label
     >
-    <button class="ui-button" @click="setAxis(s, 'shape')">Compare models</button>
+    <p v-if="lightingStudy">Both views use this generator and the same structural settings.</p>
+    <button v-else class="ui-button" @click="setAxis(s, 'shape')">Compare models</button>
   </template>
   <label
     >Isolate layers<select

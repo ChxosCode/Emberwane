@@ -10,15 +10,20 @@ export interface Capture {
   clip?: {
     fps: number
     key: number
+    markers?: { label: string; index: number }[]
     frames: { utcMs: number; azimuth: number; files: string[] }[]
   }
 }
 
 // Keep the comparison usable from a local folder, including when file:// fetches are blocked.
-export function gallery(cases: Capture[], morphology?: { width: number; height: number }): string {
+export function gallery(
+  cases: Capture[],
+  dimensions?: { width: number; height: number; edition?: 'C.5.3' },
+): string {
   if (!cases.length) throw Error('No cloud captures')
   const motion = !!cases[0]?.clip
-  const edition = morphology ? 'C.5.2' : 'C.5.1'
+  const edition = dimensions?.edition ?? (dimensions ? 'C.5.2' : 'C.5.1')
+  const lighting = edition === 'C.5.3'
   const title = motion ? 'Cloud motion' : 'Cloud comparisons'
   const path = motion ? /^(?:[\w-]+\/)*[\w.-]+\.jpg$/i : /^(?:\.\/)?(?:[\w-]+\/)*[\w.-]+\.png$/i
   for (const item of cases) {
@@ -29,6 +34,8 @@ export function gallery(cases: Capture[], morphology?: { width: number; height: 
     if (motion) {
       if (!item.clip?.frames[item.clip.key] || item.clip.fps <= 0)
         throw Error('Missing motion clip')
+      for (const marker of item.clip.markers ?? [])
+        if (!item.clip.frames[marker.index]) throw Error('Missing motion marker')
       for (const frame of item.clip.frames) {
         if (
           frame.files.length !== item.images.length ||
@@ -105,16 +112,17 @@ export function gallery(cases: Capture[], morphology?: { width: number; height: 
       <input type="range" id="cut" aria-label="Comparison divider" min="0" max="100" value="50">
     </div>
     ${motion ? clipControls : ''}
+    ${motion && lighting ? '<div class="links" id="markers" style="justify-content:start"></div>' : ''}
     <div class="links">
       <a id="openA" target="_blank" rel="noopener"></a>
-      <span>${morphology?.width ?? 1280} × ${morphology?.height ?? 800}</span>
+      <span>${dimensions?.width ?? 1280} × ${dimensions?.height ?? 800}</span>
       <a id="openB" target="_blank" rel="noopener"></a>
     </div>
     <div aria-live="${motion ? 'off' : 'polite'}">
       <div class="meta"><span id="time"></span><span id="diff"></span></div>
       <p id="notes"></p>
     </div>
-    <small>Drag the divider or focus it and use arrow keys. ${motion ? 'Matched JPEG captures replay at a fixed rate. Playback here does not measure GPU speed.' : morphology ? 'Match sampling settings to compare shapes. Reference samples the same field more densely. Transmission shows direct light from black (blocked) to white (clear).' : 'Mean absolute RGB differences compare a fixed crop with Reference. Realism needs a separate visual review.'}</small>
+    <small>Drag the divider or focus it and use arrow keys. ${motion ? 'Matched JPEG captures replay at a fixed rate. Playback here does not measure GPU speed.' : lighting ? 'Each label names the light and air settings. Match one of them to isolate the other. Both views use the same weather and sampling quality.' : dimensions ? 'Match sampling settings to compare shapes. Reference samples the same field more densely. Transmission shows direct light from black (blocked) to white (clear).' : 'Mean absolute RGB differences compare a fixed crop with Reference. Realism needs a separate visual review.'}</small>
   </section>
   <nav id="strip" aria-label="All scenes"></nav>
 </main>
@@ -149,7 +157,7 @@ export function gallery(cases: Capture[], morphology?: { width: number; height: 
       link.href = photo.src = image.file
       return image.difference === null ? '—' : image.difference.toFixed(2)
     })
-    if (!${!!morphology}) byId('diff').textContent = 'RGB difference · Left ' + differences[0] + ' / Right ' + differences[1]
+    if (!${!!dimensions}) byId('diff').textContent = 'RGB difference · Left ' + differences[0] + ' / Right ' + differences[1]
   }
   function show() {
     const shot = captures[scene.selectedIndex]
@@ -157,7 +165,7 @@ export function gallery(cases: Capture[], morphology?: { width: number; height: 
       const previous = select.value
       select.replaceChildren(...shot.images.map(image => new Option(image.label)))
       select.value = shot.images.some(image => image.label === previous)
-        ? previous : i ? ${morphology ? "(shot.images.find(img=>img.label==='Specialized')??shot.images[1]).label" : "'Reference'"} : shot.images[0].label
+        ? previous : i ? ${lighting ? 'shot.images[1].label' : dimensions ? "(shot.images.find(img=>img.label==='Specialized')??shot.images[1]).label" : "'Reference'"} : shot.images[0].label
       if (select.selectedIndex < 0) select.selectedIndex = i
     })
     if (sides[0].selectedIndex === sides[1].selectedIndex) sides[0].selectedIndex = sides[1].selectedIndex === 0 ? 1 : 0
@@ -165,6 +173,16 @@ export function gallery(cases: Capture[], morphology?: { width: number; height: 
     byId('notes').textContent = shot.notes
     byId('time').textContent = 'Seed ' + shot.seed + ' · ' + new Date(shot.utcMs).toISOString().replace('T',' ').replace('Z',' UTC')
     ${motion ? 'startClip(shot.clip)' : ''}
+    ${
+      motion && lighting
+        ? `byId('markers').replaceChildren(...(shot.clip.markers ?? []).map(marker => {
+      const button = document.createElement('button')
+      button.textContent = marker.label + ' · ' + (marker.index + 1)
+      button.onclick = () => seek(marker.index)
+      return button
+    }))`
+        : ''
+    }
     compare()
   }
   captures.forEach((shot,i) => {

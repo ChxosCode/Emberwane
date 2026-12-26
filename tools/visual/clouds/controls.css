@@ -600,3 +600,93 @@
     width: 12px;
   }
 }
+
+/* C.5.3 – both rendering settings stay visible at the split. */
+.wx-lighting .lighting-view {
+  min-width: 108px;
+}
+/* Keep the scene ID above the name when the chevron is hidden. */
+.wx-lighting .scene-choice strong {
+  grid-column: 1;
+}
+.wx-lighting .lighting-view b {
+  line-height: 1.22;
+}
+.wx-lighting .lighting-view small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+.wx-lighting .lighting-view:not(:focus-within) small {
+  color: var(--carbon-soft);
+}
+.wx-lighting .atlas-status {
+  grid-column: 1/-1;
+  justify-self: center;
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 13px;
+  color: var(--carbon-warning);
+  pointer-events: none;
+}
+.wx-lighting .phase-tabs:has(button:nth-child(7)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.wx-lighting .phase-tabs button:nth-child(6) {
+  grid-column: span 2;
+}
+.wx-lighting .peak-list {
+  display: grid;
+  gap: 3px;
+}
+.wx-lighting .peak-list button {
+  justify-content: space-between;
+  padding-inline: 6px;
+  background: var(--carbon-field);
+}
+.wx-lighting .peak-list button[aria-current='time'] {
+  background: var(--carbon-main);
+  color: var(--carbon-ink);
+}
+.wx-lighting .peak-list span {
+  font: 12px var(--carbon-mono);
+}
+.wx-lighting .crossing-controls {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  gap: 6px;
+}
+.wx-lighting .crossing-controls button {
+  background: var(--carbon-field);
+}
+.wx-lighting .crossing-controls select {
+  text-align: center;
+}
+.wx-lighting .crossing-clock {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 450px) {
+  .wx-lighting .techniques .lighting-view {
+    min-width: 0;
+  }
+  .wx-lighting .model-pair .side {
+    justify-content: center;
+  }
+}
+@media (max-width: 355px) {
+  .wx-lighting .model-pair .side {
+    padding-inline: 1px;
+    letter-spacing: -0.2px;
+    font-size: 12px;
+  }
+  .wx-lighting .phase-tabs:has(button:nth-child(7)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wx-lighting .phase-tabs button:nth-child(6) {
+    grid-column: auto;
+  }
+  .wx-lighting .phase-tabs button:last-child {
+    grid-column: 1/-1;
+  }
+}

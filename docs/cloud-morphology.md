@@ -104,7 +104,7 @@ All models reused the same textures. The estimated single-view allocation remain
 
 All 1,568 procedural CPU/GPU probes stayed within 0.00410 density and 0.00210 direct fraction differences, both below 0.01. Six split comparisons matched solo images on each side. The browser check also covers snapshot invalidation, worker failure and retry, an obscured column, frozen controls, swap, sampling, isolation, direct seek and pause. Touch layouts were exercised at 390 × 844, 568 × 320 and 320 × 568. The desktop sky returned to its original frame after 600× playback and a direct seek.
 
-Review **CL02, CL16 and CL21** for low-cloud growth and **CL04, CL05 and CL19** for high ice. Keep **CL06 and CL22** as visibility checks. Decide which shapes to carry forward before C.5.3 lighting. Sampling artifacts and performance tuning remain C.5.4 work. No candidate has been selected for production.
+Review **CL02, CL16 and CL21** for low-cloud growth and **CL04, CL05 and CL19** for high ice. Keep **CL06 and CL22** as visibility checks. [C.5.3 lighting](cloud-lighting.md) uses Specialized as the primary field and retains Sculpted for the continuous underside in CL03. Sampling artifacts and performance tuning remain C.5.4 work. No candidate has been selected for production.
 
 ## Reproduce
 

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch, onBeforeUnmount, toRaw } from 'vue'
-import { ScanLine, Crosshair } from '@lucide/vue'
+import { ScanLine, Crosshair, StepBack, StepForward } from '@lucide/vue'
 import { type Peak, skySamples } from './measurements'
 import type { Request, Result } from './readingWorker'
 import type { useCloudStudy } from './study'
 import { profileLabel, resolveField, type Side } from './morphology'
-import { morphologyStudy } from './weather'
+import { lightingStudy, morphologyStudy } from './weather'
 
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
 const s = study.settings
@@ -44,7 +44,31 @@ watch([key, () => study.terrain], () => {
   stop()
   snapshots.sky.value = snapshots.meteor.value = undefined
 })
-const time = (utc: number) => new Date(utc).toISOString().slice(11, -1) + ' UTC'
+function time(utc: number) {
+  if (!lightingStudy) return new Date(utc).toISOString().slice(11, -1) + ' UTC'
+  const ticks = Math.round(utc * 100)
+  return (
+    new Date(Math.floor(ticks / 100)).toISOString().slice(11, -1) +
+    String(ticks % 100).padStart(2, '0') +
+    ' UTC'
+  )
+}
+const targets = computed(() => {
+  const result = snapshots.meteor.value?.results.get(fields.value[0]!.key)
+  if (!result || !('emittedMs' in result)) return []
+  return [
+    { label: 'Emission peak', utc: result.emittedMs },
+    { label: 'Clear peak', utc: result.clear?.utc, reason: 'Behind terrain' },
+    {
+      label: 'Cloudy peak',
+      utc: result.cloudy?.utc,
+      reason: result.clear ? 'Below threshold' : 'Behind terrain',
+    },
+  ]
+})
+function jump(utc: number | undefined) {
+  if (utc !== undefined) study.seek(utc - study.scene.startUtcMs)
+}
 function pct(v: number) {
   if (v > 0 && v < 0.00005) return '<0.01%'
   if (v < 1 && v > 0.99995) return '>99.99%'
@@ -137,7 +161,10 @@ function calculate(kind: Kind, retry = false) {
 }
 </script>
 <template>
-  <p v-if="morphologyStudy && s.axis === 'sampling'">
+  <p v-if="lightingStudy">
+    Both views share one physical field. Lighting changes keep these direct measurements valid.
+  </p>
+  <p v-else-if="morphologyStudy && s.axis === 'sampling'">
     Both sampling methods use the same physical field.
   </p>
   <p v-if="morphologyStudy && s.isolation !== 'both'">
@@ -148,10 +175,58 @@ function calculate(kind: Kind, retry = false) {
       <Crosshair />{{ busy === 'sky' ? 'Reading…' : 'Read sky at center' }}
     </button>
     <template v-else>
-      <h3>Moonlit Geminids</h3>
+      <h3>{{ lightingStudy ? study.scene.name : 'Moonlit Geminids' }}</h3>
       <button class="ui-button" :disabled="!!busy" @click="calculate('meteor')">
         <ScanLine />{{ busy === 'meteor' ? 'Measuring…' : 'Measure meteor' }}
       </button>
+      <template v-if="lightingStudy">
+        <div
+          v-if="targets.length"
+          class="peak-list"
+          role="group"
+          aria-label="Pause at a measured peak"
+        >
+          <button
+            v-for="t in targets"
+            :key="t.label"
+            class="carbon-button"
+            :aria-label="t.label"
+            :aria-description="t.utc === undefined ? t.reason : time(t.utc)"
+            :data-utc="t.utc"
+            :disabled="t.utc === undefined"
+            :aria-current="!study.playing && study.utcMs === t.utc ? 'time' : undefined"
+            @click="jump(t.utc)"
+          >
+            {{ t.label }}
+            <span>{{ t.utc === undefined ? t.reason : time(t.utc) }}</span>
+          </button>
+        </div>
+        <div class="crossing-controls" role="group" aria-label="Step through crossing">
+          <button
+            class="carbon-icon"
+            :disabled="!study.playing && study.elapsedMs === 0"
+            aria-label="Step back"
+            title="Step back ([)"
+            @click="study.seek(study.elapsedMs - s.stepMs)"
+          >
+            <StepBack />
+          </button>
+          <select class="ui-field" aria-label="Step interval" v-model.number="s.stepMs">
+            <option v-for="n in [1, 10, 100]" :key="n" :value="n">{{ n }} ms</option>
+          </select>
+          <button
+            class="carbon-icon"
+            aria-label="Step forward"
+            title="Step forward (])"
+            @click="study.seek(study.elapsedMs + s.stepMs)"
+          >
+            <StepForward />
+          </button>
+        </div>
+        <p class="crossing-clock" aria-live="polite">
+          {{ study.playing ? 'Stepping pauses playback.' : 'Paused · ' + time(study.utcMs) }}
+        </p>
+      </template>
     </template>
     <div role="status" aria-atomic="true">
       <template v-if="rows.length">

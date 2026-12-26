@@ -94,7 +94,7 @@ Standard variation is large enough to rule out ranking small timing differences.
 
 ## What to tackle next
 
-The [C.5.2 morphology study](cloud-morphology.md) now implements the first step below. The original diagnostic evidence remains the control.
+The [C.5.2 morphology study](cloud-morphology.md) and [C.5.3 illumination study](cloud-lighting.md) cover the first two steps below. The original diagnostic evidence remains the control.
 
 1. **C.5.2 · Morphology and evolution.** Prioritize tapered sides, clustered crowns and filamentary high clouds. Judge candidates in CL02, CL04, CL05, CL13 and CL15 with lighting held constant. Keep the original density revision available. A change to physical density needs corresponding CPU and GPU implementations and its own crossing evidence.
 2. **C.5.3 · Illumination.** Test better light-path sample placement at modest cost before increasing all lighting frequencies. Start with Moonlit Geminids and Rolling banks. Retain the restrained night controls and warm high clouds. Compare per-ray foreground air with the existing layer-base estimate.

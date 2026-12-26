@@ -11,12 +11,15 @@ import type { clearLight } from '../../../src/renderer/clearSky'
 import type { Illumination } from '../../../src/renderer/illumination'
 import { cloudRenderer, type CloudMode } from '../../../src/renderer/clouds'
 import { airProfile } from '../../../src/simulation/optics/profile'
-import { diagnostics, type Method } from './weather'
+import { lightingPair } from './lighting'
+import { reportStorage } from './lightingStats'
+import { diagnostics, lightingStudy, type Method } from './weather'
 import { trials } from './lab'
 import { resolveField } from './morphology'
 import { batch, measurePasses } from './passTimer'
 import { current } from './bridge'
 import { installCloudProbe } from './probeClouds'
+import { installAirProbe } from './airProbe'
 
 const modes: Record<Method, CloudMode> = {
   off: 'clear',
@@ -37,11 +40,12 @@ export function createStudyWeather(
   terrain: Mesh<PlaneGeometry, ShaderMaterial>,
   light: Illumination,
 ) {
-  const clouds = cloudRenderer(renderer, camera, scene, terrain, light)
+  const clouds = cloudRenderer(renderer, camera, scene, terrain, light, lightingStudy)
   const stats = () => clouds.stats
   window.cloudResources = stats
   if (diagnostics) window.measureCloudPasses = measurePasses
   const detach = installCloudProbe(renderer, camera)
+  const detachAir = lightingStudy ? installAirProbe(renderer, camera) : undefined
   let air: ReturnType<typeof clearLight> | undefined
   let profile = airProfile(0.2, 0)
   return {
@@ -53,19 +57,28 @@ export function createStudyWeather(
     draw(utc: number, size: Vector2, city: number) {
       const s = current!.settings
       const timer = batch
-      const shapes = s.axis === 'shape'
+      const shapes = !lightingStudy && s.axis === 'shape'
       const weather = resolveField(s, 'left')
       const other = shapes && s.split ? resolveField(s, 'right') : undefined
       const render = () =>
         clouds.render(
           {
-            ...(!shapes && { comparison: trials[s.trial].config }),
+            ...(lightingStudy
+              ? {
+                  study: {
+                    pair: lightingPair(s),
+                    diagnostic: s.diagnostic,
+                    tuning: s.tuning,
+                    forceRebuild: timer?.forceRebuild ?? false,
+                  },
+                }
+              : !shapes && { comparison: trials[s.trial].config }),
             ...(timer && timer.scope !== 'combined' && { measure: timer.measure }),
             weather,
             ...(other && { rightWeather: other }),
             quality: s.quality,
             left: modes[s.method],
-            right: s.split ? modes[shapes ? s.method : s.other] : null,
+            right: s.split ? modes[shapes || lightingStudy ? s.method : s.other] : null,
             divide: s.divide,
           },
           utc,
@@ -76,11 +89,16 @@ export function createStudyWeather(
         )
       if (timer?.scope === 'combined') timer.measure('combined', render)
       else render()
+      if (lightingStudy && !timer) reportStorage(clouds.stats)
     },
     dispose() {
-      if (window.cloudResources === stats) delete window.cloudResources
+      if (window.cloudResources === stats) {
+        delete window.cloudResources
+        if (lightingStudy) reportStorage(undefined)
+      }
       if (diagnostics) delete window.measureCloudPasses
       detach()
+      detachAir?.()
       clouds.dispose()
     },
   }

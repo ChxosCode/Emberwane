@@ -184,6 +184,8 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 **C.5.2 · Implemented for review.** Compare [cloud morphology and evolution](cloud-morphology.md) for Original, Sculpted, Cellular and Specialized. The viewer shares weather and time, lets creators freeze either side’s structure and compares the direct light reaching the observer. Generator selection is open.
 
+**C.5.3 · Implemented for review.** The [lighting viewer](cloud-lighting.md) compares Analytical, Spatial and Hybrid with the existing renderer. Air and illumination can be isolated. Compare CL03 with Sculpted and Specialized, then step through the measured meteor peaks in CL06 and CL22. All three combinations with Phase B air exceeded their provisional time targets and remain available for C.5.4.
+
 **Later integration.** Use the same layers for obscuration and for light scattered from the Sun, Moon, artificial sources and bright meteors. Study sunrise and sunset color and the difference between a dark rural sky and a bright city under overcast. Give later phenomena access to the same cloud state. [Prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) operate at different heights and serve different purposes. Neither supplies a general weather model.
 
 **Next comparison.** Replay [Moonlit Geminids](moon-and-atmosphere.md#watch-the-same-meteor-twice) through a moving cloud edge. Keep the crossing and emitted power fixed. Compare the rendered streak, received light and observer estimate before and after a seek. Compare simulated cloud cover with an explicitly visual treatment that leaves measurements unchanged.
