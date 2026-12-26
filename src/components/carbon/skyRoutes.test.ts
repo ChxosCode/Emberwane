@@ -29,6 +29,29 @@ describe('Carbon navigation within an observation', () => {
   it('keeps tool names separate from live section names', () => {
     expect(skyDestination('meteors')).toBe('shower')
     expect(skyDestination('landscape')).toBe('display')
+    expect(skyDestination('clouds')).toBe('clouds')
+    expect(skyDestination('cloudWind')).toBe('clouds')
+    expect(skyDestination('cloudPlacements')).toBe('clouds')
+    expect(skyDestination('cloudQuality')).toBe('display')
     expect(skyDestination('constructor')).toBeUndefined()
+  })
+  it('retains the selected placement tab and scroll through quality, search and composition', () => {
+    const nav = useSkyPages()
+    nav.open('display')
+    nav.open('find', null, 60)
+    nav.open('clouds')
+    nav.open('display', null, 105, null, 'placements')
+    expect(nav.back()).toMatchObject({ page: 'clouds', scroll: 105, cloudTab: 'placements' })
+    expect(nav.back()?.page).toBe('find')
+    expect(nav.back()).toMatchObject({ page: 'display', scroll: 60 })
+    nav.open('overview')
+    const position = { section: 'clouds', meteorId: null } as const
+    nav.open('display', null, 189, position, 'weather')
+    expect(nav.back()).toMatchObject({
+      page: 'overview',
+      position,
+      scroll: 189,
+      cloudTab: 'weather',
+    })
   })
 })

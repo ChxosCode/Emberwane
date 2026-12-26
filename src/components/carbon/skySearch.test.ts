@@ -34,6 +34,40 @@ describe('Find in observation', () => {
     expect(findInObservation('activity', 'Geminids', 'Off', [], false)).toEqual([])
     expect(mergeResults('unknown', [], [])).toEqual([])
   })
+  it('finds the current weather independently of the meteor layers', () => {
+    for (const term of [
+      '',
+      'weather',
+      'clouds',
+      'cloud cover',
+      'cloud size',
+      'coverage',
+      'vertical growth',
+      'cloud seed',
+    ]) {
+      expect(
+        findInObservation(term, 'Geminids', 'Off', [], false, 'Scattered · 2 placements'),
+      ).toContainEqual(
+        expect.objectContaining({
+          kind: 'control',
+          destination: 'clouds',
+          subtitle: 'Scattered · 2 placements',
+        }),
+      )
+    }
+  })
+  it.each([
+    ['cloud wind', 'cloudWind'],
+    ['wind direction', 'cloudWind'],
+    ['add cloud', 'cloudPlacements'],
+    ['clear a gap', 'cloudPlacements'],
+    ['clearing', 'cloudPlacements'],
+    ['cloud quality', 'cloudQuality'],
+  ])('opens the appropriate editor for %s without applying a change', (term, destination) => {
+    expect(findInObservation(term, 'Geminids', 'Off', [], false)).toMatchObject([
+      { kind: 'control', destination },
+    ])
+  })
   it('keeps catalog identities ahead of related destinations for keyboard selection', () => {
     const radiant = {
       id: 'radiant',

@@ -12,6 +12,7 @@ type Hold =
   | 'library'
   | 'settings'
   | 'camera'
+  | 'placement'
   | 'graphZoom'
   | 'horizon'
   | 'recovery'

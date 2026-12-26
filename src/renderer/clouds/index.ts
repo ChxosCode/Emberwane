@@ -21,7 +21,9 @@ import {
   type PerspectiveCamera,
   type Texture,
 } from 'three'
-import { bindTarget } from '../graphics'
+import { bindTarget, validateUpload } from '../graphics'
+import { GraphicsError } from '../skyAssets'
+import { CloudBufferError } from './production'
 import type { Illumination } from '../illumination'
 import type { clearLight } from '../clearSky'
 import type { AirProfile } from '../../simulation/optics/profile'
@@ -733,7 +735,26 @@ export function cloudRenderer(
         i,
         choice ? spatialRadius(choice, Math.max(w, h), config.radius) : config.radius,
       )
-      bindTarget(renderer, buffer)
+      try {
+        bindTarget(renderer, buffer)
+      } catch (error) {
+        if (
+          studyMode !== 'production' ||
+          !(error instanceof GraphicsError) ||
+          error.issue !== 'allocation'
+        )
+          throw error
+        renderer.setRenderTarget(null)
+        free(i)
+        // Drain allocation errors before staging a fallback draw. A lost
+        // context or unrelated WebGL error still belongs to the sky owner.
+        try {
+          validateUpload(renderer.getContext())
+        } catch (cause) {
+          if (!(cause instanceof GraphicsError) || cause.issue !== 'allocation') throw cause
+        }
+        throw new CloudBufferError(error)
+      }
       renderer.render(march.scene, camera)
       output.value = buffer.texture
       if (lowFilter && prefilter) {

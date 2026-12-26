@@ -204,13 +204,13 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 **D.1.5 · Review complete.** [Volumetric redevelopment](cloud-art.md) selected Evolved with one low layer and Balanced 448. The study softens the indirect shading in dense interiors and offers High 640. Keep Revived for softness comparisons, Original B for artistic reference and Current for regressions. Retain independent manual placements and reserve full overcast for diagnostics.
 
-**D.2 · Implemented in the study.** [Environmental interaction and observer visibility](cloud-interaction.md) compares Clear, Direct and Integrated at the same time and location. The shared Evolved field affects the sky, ground, stars, meteor detection and Recovery. Eligible generated Thermal events and applied Thermal experiments light the environment. Other models retain direct visibility without environmental flashes. Production controls and saved weather remain in Phase E.
+**D.2 · Implemented in the study.** [Environmental interaction and observer visibility](cloud-interaction.md) compares Clear, Direct and Integrated at the same time and location. The shared Evolved field affects the sky, ground, stars, meteor detection and Recovery. Eligible generated Thermal events and applied Thermal experiments light the environment. Other models retain direct visibility without environmental flashes. See Phase E below for production controls and saved weather.
 
 **D.2.5 · Implemented in the study.** [Environmental lighting refinement](cloud-interaction.md#lighting-refinements) separates terrain obstruction from cloud transmission, resolves flash scatter from small placements, brings out underside folds during flashes and gently lifts the glow around a partly covered Sun. CL53 and CL54 repeat the prairie weather over Mountain Valley.
 
 **E.1 · Implemented.** [Production integration and persistence](cloud-integration.md) uses one weather definition for playback, inspection, observer readings, opening previews and restoration. Existing clear skies keep their original behavior. Configured clouds use version 5 scenario files and version 6 private checkpoints.
 
-**E.2 · Planned.** Finish Carbon weather controls, placement and local quality settings. Qualify the combined experience. Repeat the [Moonlit Geminids](moon-and-atmosphere.md#watch-the-same-meteor-twice) crossing after a seek and a reload. Keep [prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) independent of low cloud drift.
+**E.2 · Implemented.** [Creative controls](cloud-integration.md#creative-controls) support live adjustments, reproducible weather seeds, eight manually placed clouds or gaps, undo and four local quality choices. [Prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) remain independent of low cloud drift. Physical phones and sustained performance remain pending.
 
 **Further exploration.** Study sunrise and sunset color, and compare dark rural and city skies under full diagnostic overcast. Keep the cloud state available to later phenomena.
 

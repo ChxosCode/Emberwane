@@ -22,20 +22,22 @@ import type { createSky } from '../sky'
 import { createDisplayBeam } from './displayBeam'
 import { bindWeatherLighting } from './lighting'
 import { weatherMotions, weatherResponse, weatherStars } from './programs'
-import { resolveProfiles } from './profiles'
+import { resolveProfiles, type CloudQuality } from './profiles'
 import { cloudRenderer } from './index'
 
-const profile = resolveProfiles(
-  {
-    profileLeft: 'balanced',
-    profileRight: 'balanced',
-    profileView: 'final',
-    profileVariant: 'integrated',
-    precision: 'auto',
-    tuning: { direction: 1, fill: 1, softness: 1, penetration: 1 },
-  },
-  true,
-)
+function displayProfile(quality: CloudQuality) {
+  return resolveProfiles(
+    {
+      profileLeft: quality,
+      profileRight: quality,
+      profileView: 'final',
+      profileVariant: 'integrated',
+      precision: 'auto',
+      tuning: { direction: 1, fill: 1, softness: 1, penetration: 1 },
+    },
+    true,
+  )
+}
 
 type Sky = ReturnType<typeof createSky>
 
@@ -133,6 +135,8 @@ export function createCloudLayer(
     return surfaces && { ...surfaces, light: { ...surfaces.light, baselineLux } }
   }
 
+  let selected: CloudQuality = 'balanced'
+  let profile = displayProfile(selected)
   function draw(
     weather: Weather,
     utc: number,
@@ -140,8 +144,13 @@ export function createCloudLayer(
     city: number,
     frame?: FlightFrame,
     train?: TrainSample | null,
+    quality: CloudQuality = 'balanced',
   ) {
     if (!env.air) throw Error('Clouds require the current atmosphere')
+    if (selected !== quality) {
+      selected = quality
+      profile = displayProfile(quality)
+    }
     // The exposure integrator applies the direct loss to individual
     // components before merging. Train packets arrive already attenuated.
     if (frame?.flights.length || frame?.selected || train) volume.prepareMovingSources(weather, utc)

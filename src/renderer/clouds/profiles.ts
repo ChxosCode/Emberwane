@@ -5,6 +5,13 @@ import type { SpatialChoice } from './spatial'
 import type { OptimizationChoice } from './optimization'
 
 export type Profile = keyof typeof profileSettings
+// The archived Smooth comparison is deliberately absent in the application.
+export type CloudQuality = Exclude<Profile, 'smooth'>
+
+export interface CloudQualityPreference {
+  readonly value: CloudQuality
+  recovered(failed: CloudQuality, replacement: CloudQuality): void
+}
 export type ProfileView = 'final' | 'rendered' | 'transmission' | 'samples' | 'sources' | 'raw'
 export type ProfileVariant = 'integrated' | 'baseline' | 'prefilter'
 

@@ -24,7 +24,7 @@ import {
   type SearchResult,
 } from './carbon/skySearch'
 
-const props = defineProps<{ sky: AuthoredSky; active: boolean }>()
+const props = defineProps<{ sky: AuthoredSky; active: boolean; clouds: string }>()
 const emit = defineEmits<{
   back: []
   close: []
@@ -49,6 +49,7 @@ const actions = computed(() =>
         aurora.config.enabled ? auroraPresets[aurora.config.preset] : 'Off',
         props.sky.events,
         props.active,
+        props.clouds,
       )
     : [],
 )

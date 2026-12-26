@@ -49,13 +49,24 @@ For a sky without meteors, choose **Explore → Explore the night sky**. Open **
 
 ## Try a cloudy sky
 
-Choose **Sky → Atmosphere → Clouds** to start with Scattered. Try Sparse for wider openings, Broken for larger banks or Heavy broken for more cover. Manual only preserves any placed clouds and gaps while removing generated formations. With no placements the sky looks clear.
+Open **Sky → Atmosphere** and switch **Clouds** on to start with Scattered. Choose **Edit clouds** for the full editor. You can also reach it through **Sky → View all** or search **Find** for “clouds”. Original skies need a copy with the new atmosphere first.
 
-Pause or rewind to revisit a crossing. **Current view** reports the fraction of direct light passing through clouds at the center. The same meteor can reach its brightest received moment earlier or later through a gap. A cloud can hide the head while a fireball lights the sky.
+In **Weather**, try Sparse for wider openings, Broken for larger banks or Heavy broken for more cover. **Coverage** describes the generated pattern. The amount of open sky varies as the clouds move. Adjust **Formation size** and **Vertical growth** to shape the banks. Wind direction shows where the clouds travel. At zero wind, clouds can still grow and fade.
 
-Switch Clouds off to park the settings. Configuring clouds also enables environmental lighting from bright generated Thermal meteors. This behavior continues while clouds are off. Choose **Reset clouds** while off to remove the configuration and restore the original lighting behavior. The environmental flashes switch remains independent.
+Choose **Regenerate** to try a different weather seed while keeping your placements and meteor shower. **Undo** reverses the last weather edit. For a sky made entirely of your own placements, choose **Manual only**.
 
-Save to include weather in a scenario. Sharing a file uses the saved settings, including parked clouds. Changing sites moves the weather with you. Changing the observation start keeps the relative timing. Original skies need a copy with the new atmosphere first.
+### Make an opening for a meteor
+
+1. Pause or rewind to the moment you want to frame. In **Placements**, choose **Clear a gap**. Playback holds while you aim.
+2. Click or tap the sky to preview the opening. You can also turn the camera with the arrow keys and aim at the center. Adjust the size, then confirm or press Escape to cancel. Playback returns to its previous state.
+3. New gaps stay pinned to a local direction. The Moon and stars keep moving. Turn on **Follow wind** to let the opening drift. **Add cloud** starts with wind enabled. A gap takes priority wherever it overlaps a cloud.
+4. Select a placement and choose **Locate** to look toward it or **Move** to reposition it. Use strength to thin a bank without clearing it completely. You can have eight clouds and gaps in total.
+
+**Conditions** estimates how much of the sky above the landscape transmits at least 95% of direct light. **Current view** reports how much gets through at the center. A meteor can reach its brightest received moment earlier or later through a gap. A cloud can hide the head while a fireball lights the sky.
+
+Switch Clouds off to keep the settings while viewing a clear sky. Wind continues to follow simulation time. Bright generated Thermal meteors can still light the environment after you switch clouds off. **Reset clouds** removes the configuration and restores the original lighting behavior. The environmental flashes switch remains independent.
+
+Save the scenario to share your weather, including any settings kept while off. Changing sites moves weather with you. Changing the observation start preserves relative timing. **Sky → Stars & planets → Sky display → Cloud quality** affects this device alone. Weather, measurements and shared files stay the same.
 
 ## Watch or create an aurora
 

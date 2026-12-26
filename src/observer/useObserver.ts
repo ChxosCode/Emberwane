@@ -39,6 +39,8 @@ import type { CapturedInvestigation } from './flightCapture'
 import type { EditorDraft, ObservationState } from '../persistence/workspace'
 import type { AuroraDisplay } from '../renderer/aurora'
 import { provideAurora, withAurora } from './useAurora'
+import { cloudEnvironment } from '../simulation/clouds/environment'
+import { provideCloudQuality } from './cloudQuality'
 import { useObservationWeather, weatherLight } from './observationWeather'
 import { resolveTime, type ScenarioOpening } from '../scenarios'
 import type { WorkspaceRequest } from './useWorkspaceModules'
@@ -187,7 +189,25 @@ export function useObserver(
       view.altitude = d.altitudeDeg
     },
   })
-  const clouds = useObservationWeather({
+  const cloudQuality = provideCloudQuality((apply, undo) => {
+    stageOpening(undefined).present((renderer) => {
+      apply()
+      dirty = true
+      clock.present(draw(renderer))
+    }, undo)
+  })
+  const clouds: ReturnType<typeof useObservationWeather> = useObservationWeather({
+    view,
+    blocked: (direction) => blocked(direction),
+    environment: () => optics.value,
+    locate: (direction) => nav.centerDirection(direction),
+    holdPlacement(held) {
+      if (held) {
+        userNavigation()
+        clock.hold('placement', performance.now())
+      } else clock.release('placement', performance.now())
+      invalidateView()
+    },
     editable: () =>
       !!skyTime &&
       skyAtmosphere.value === 2 &&
@@ -634,6 +654,7 @@ export function useObserver(
       camera.finish()
       galaxy.interrupt(graphicsLost)
       if (graphicsLost) {
+        clouds.cancel()
         authoring.close()
         cancelMap()
         graphicsInterrupted()
@@ -876,7 +897,18 @@ export function useObserver(
     invalidateView()
   }
 
-  function draw(renderer: Awaited<ReturnType<typeof createRenderer>>) {
+  function draw(renderer: Awaited<ReturnType<typeof createRenderer>>): number {
+    try {
+      return drawSky(renderer)
+    } catch (cause) {
+      if (!clouds.previewing || (cause instanceof GraphicsError && cause.issue === 'lost'))
+        throw cause
+      clouds.previewFailed()
+      dirty = true
+      return drawSky(renderer)
+    }
+  }
+  function drawSky(renderer: Awaited<ReturnType<typeof createRenderer>>) {
     if (previewDraw) {
       previewDraw()
       return clock.presentedSeconds
@@ -914,7 +946,14 @@ export function useObserver(
     const previous = entryWindow.value
     if (skyTime) sampleMap(time)
     else seconds.value = Math.floor(time)
-    renderer.setWeather(skyTime ? clouds.field : null)
+    // Only the visual pass borrows uncommitted weather. Report workers,
+    // identity, observation captures and checkpoints see the applied sky.
+    const display = clouds.displayField
+    renderer.setWeather(skyTime ? display : null, cloudQuality)
+    const displayOptics =
+      clouds.previewing && optics.value
+        ? cloudEnvironment(optics.value, display, skyTime?.utc(time))
+        : optics.value
     const surveyEnabled = !!skyTime && stars.milkyWay
     // An interrupted or hidden observation may still be held for this first
     // draw. Use the intended transport to protect the resumed crossing too.
@@ -929,7 +968,13 @@ export function useObserver(
     const surveyChanged = galaxy.prepare(renderer, now, surveyEnabled, protect, reducedMotion.value)
     if (dirty) {
       const preview = relationship.active ? null : inspection.preview
-      renderer.setView(view, snapshot.value, optics.value, preview, terrain.value)
+      renderer.setView(
+        clouds.aim?.view ?? view,
+        snapshot.value,
+        displayOptics,
+        preview,
+        terrain.value,
+      )
       lunarSurface.frame(optics.value, renderer)
       const surface = canvas.value
       if (surface && inspection.inspecting) {
@@ -984,7 +1029,7 @@ export function useObserver(
         flights: composeFlights(authored.value, generated.flights, utcMs, suspended),
       }
       const illuminate = !inspection.inspecting && !suspended && environmentalFlashes.value
-      const configured = !!clouds.saved
+      const configured = !!clouds.saved || clouds.previewing
       if (illuminate && !configured && authored.value.events.length) observationUtc.value = utcMs
       const lighting = illuminate && !configured ? observationFlash.value : null
       const project = renderer.project
@@ -1054,22 +1099,24 @@ export function useObserver(
               view.fov,
             ),
           )
-        hits = viewedFlights(
-          light.flights,
-          light.observer,
-          project,
-          terrain.value!,
-          optics.value!,
-          utcMs,
-        )
-        const hit = hits[0]
-        if (
-          hit &&
-          (lastViewed.value?.flight.entry.id !== hit.flight.entry.id ||
-            lastViewed.value.mag === undefined ||
-            hit.mag < lastViewed.value.mag)
-        )
-          lastViewed.value = hit
+        if (!clouds.editing) {
+          hits = viewedFlights(
+            light.flights,
+            light.observer,
+            project,
+            terrain.value!,
+            optics.value!,
+            utcMs,
+          )
+          const hit = hits[0]
+          if (
+            hit &&
+            (lastViewed.value?.flight.entry.id !== hit.flight.entry.id ||
+              lastViewed.value.mag === undefined ||
+              hit.mag < lastViewed.value.mag)
+          )
+            lastViewed.value = hit
+        }
       }
       nav.render(
         renderer,
@@ -1099,7 +1146,7 @@ export function useObserver(
         blocked: obstruction.value,
       }
       const combined =
-        illuminate && configured && optics.value ? sampleWeather(frame, optics.value) : null
+        illuminate && configured && displayOptics ? sampleWeather(frame, displayOptics) : null
       renderer.render(
         [],
         frame,
@@ -3145,7 +3192,14 @@ export function useObserver(
   )
   watch(aurora, schedule)
   watch(() => auroraUI.display, invalidateView)
-  watch(() => clouds.field, invalidateView)
+  watch(() => clouds.displayField, invalidateView)
+  watch(() => clouds.aim?.view, invalidateView, { deep: true })
+  watch(
+    () => inspection.inspecting,
+    (active) => {
+      if (active && (clouds.editing || clouds.pending)) clouds.cancel()
+    },
+  )
   watch(view, invalidateView)
   watch(conditions, invalidateView)
   // Reuse the cached sky and projected guides when only the meteor light changes.

@@ -25,6 +25,18 @@ const destinations: ReadonlyArray<readonly [Destination, string, string]> = [
   ['meteors', 'Meteor shower', 'flights entry markers paths spectral enhancement glow'],
   ['activity', 'Meteor activity', 'sightings local all sky find a meteor'],
   ['aurora', 'Aurora settings', 'northern lights southern lights curtains sky bands'],
+  [
+    'clouds',
+    'Cloud settings',
+    'clouds weather cloud cover coverage amount size formation vertical growth development seed regenerate',
+  ],
+  ['cloudWind', 'Cloud wind', 'clouds weather speed direction travel heading drift'],
+  [
+    'cloudPlacements',
+    'Cloud placements',
+    'clouds weather add cloud place clearing clear a gap move locate pin',
+  ],
+  ['cloudQuality', 'Cloud quality', 'clouds rendering resolution performance balanced detail high'],
   ['landscape', 'Landscape', 'terrain mountain valley open prairie'],
   ['conditions', 'Sky conditions', 'light pollution extinction visibility observer'],
   ['guides', 'Sky guides', 'identify constellations labels'],
@@ -53,6 +65,7 @@ export function findInObservation(
   aurora: string,
   events: readonly ResolvedMeteor[],
   active: boolean,
+  clouds = 'Off',
 ): SearchResult[] {
   const q = normalize(query)
   const words = q.split(/\s+/u)
@@ -61,13 +74,21 @@ export function findInObservation(
     return words.every((word) => haystack.includes(word))
   }
   const entries: SearchResult[] = []
+  const subtitles: Partial<Record<Destination, string>> = {
+    meteors: shower,
+    aurora,
+    clouds,
+    cloudWind: 'Speed and direction',
+    cloudPlacements: 'Add a cloud or clear a gap',
+    cloudQuality: 'Sky display · This device',
+  }
   for (const [destination, name, aliases] of destinations) {
     if (!active && destination === 'activity') continue
-    const subtitle = destination === 'meteors' ? shower : destination === 'aurora' ? aurora : ''
+    const subtitle = subtitles[destination] ?? ''
     if (
       q
         ? !matches([name, aliases, subtitle].join(' '))
-        : !['aurora', 'overview', 'meteors'].includes(destination)
+        : !['aurora', 'overview', 'meteors', 'clouds'].includes(destination)
     )
       continue
     entries.push({

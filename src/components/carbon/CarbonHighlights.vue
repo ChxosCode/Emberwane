@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ChevronRight, ListVideo, MapPin, Orbit, Sparkles, Waves } from '@lucide/vue'
+import { ChevronRight, Cloud, ListVideo, MapPin, Orbit, Sparkles, Waves } from '@lucide/vue'
 import { auroraPresets } from '../../simulation/aurora/config'
 import { useAurora } from '../../observer/useAurora'
 import type { SkyPage } from './skyRoutes'
 import showerArt from '../../assets/highlights/shower.jpg?no-inline'
 import auroraArt from '../../assets/highlights/aurora.jpg?no-inline'
 
-const props = defineProps<{ shower: string; count: number }>()
+const props = defineProps<{ shower: string; count: number; clouds: string }>()
 const emit = defineEmits<{ open: [page: SkyPage] }>()
 const aurora = useAurora()
 const subjects = [
@@ -51,11 +51,22 @@ const subjects = [
       <button
         v-if="count"
         type="button"
-        class="carbon-button authored-link"
+        class="carbon-button summary-link"
         @click="emit('open', 'overview')"
       >
         <ListVideo :size="17" aria-hidden="true" />Authored meteors
         <small>{{ count }} {{ count === 1 ? 'entry' : 'entries' }}</small>
+        <ChevronRight :size="15" aria-hidden="true" />
+      </button>
+      <button
+        v-if="clouds"
+        type="button"
+        class="carbon-button summary-link"
+        :aria-description="clouds"
+        @click="emit('open', 'clouds')"
+      >
+        <Cloud :size="17" aria-hidden="true" />Clouds
+        <small aria-hidden="true">{{ clouds }}</small>
         <ChevronRight :size="15" aria-hidden="true" />
       </button>
     </div>

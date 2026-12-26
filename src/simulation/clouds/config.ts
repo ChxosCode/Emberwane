@@ -169,9 +169,34 @@ export function applyCloudPreset(
   elapsedMs: number,
   elevationM = 0,
 ): CloudConfig {
-  if (cloudPreset(c) === preset) return c
+  return adjustCloudControls(c, cloudPresets[preset], elapsedMs, elevationM)
+}
+
+export function adjustCloudControls(
+  c: CloudConfig,
+  patch: Partial<CloudValues>,
+  elapsedMs: number,
+  elevationM = 0,
+): CloudConfig {
+  const values = controls(c)
+  let changed = false
+  for (const key of Object.keys(cloudRanges) as CloudInput[]) {
+    if (patch[key] === undefined) continue
+    const n = bounded(key, patch[key])
+    values[key] = cloudRanges[key][3] === 1 ? Math.round(n) : n
+    if (values[key] !== c[key]) changed = true
+  }
+  if (!changed) return c
+  // Coverage alone changes the mask. Keep the exact phase, including
+  // offsets from prior edits, for reversible changes to that mask.
+  if (
+    values.scale === c.scale &&
+    values.development === c.development &&
+    values.speed === c.speed &&
+    values.heading === c.heading
+  )
+    return Object.freeze({ ...c, ...values })
   const w = cloudField(c, 0, elevationM)
-  const values = controls(cloudPresets[preset])
   const { low } = cloudParameters(w.low, values)
   const next = applyWeatherPreset(w, { low, high: w.high }, elapsedMs)
   return Object.freeze({ ...c, ...values, phase: next.low.phase, regions: next.regions })

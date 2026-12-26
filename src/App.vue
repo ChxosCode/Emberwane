@@ -86,6 +86,7 @@ import type { SkyChoice } from './observer/useCelestial'
 import EntryPanel from './components/EntryPanel.vue'
 import CarbonFooter from './components/carbon/CarbonFooter.vue'
 import { skyGestures } from './observer/gestures'
+import CloudPlacement from './components/CloudPlacement.vue'
 import { useObserver } from './observer/useObserver'
 import {
   type View,
@@ -957,7 +958,18 @@ const { reset: resetGestures, ...gestures } = skyGestures(
     userNavigation()
   },
 )
-watch([canvas, workspace, hidden, () => relationship.active], resetGestures)
+const placing = computed(() => !!observer.clouds.aim)
+watch([canvas, workspace, hidden, () => relationship.active, placing], resetGestures)
+watch(
+  () => observer.clouds.aim,
+  async (aim, before) => {
+    nav.hidden = !!aim || hidden.value
+    if (!aim && before) {
+      await nextTick()
+      if (graphics.value.stage === 'ready') skyPanelRef.value?.restoreCloudFocus(before.origin)
+    }
+  },
+)
 
 function instant() {
   if (inspection.inspecting) {
@@ -1047,6 +1059,7 @@ function suppressRepeatedEscape(event: KeyboardEvent) {
   }
 }
 function handleShortcut(event: KeyboardEvent) {
+  if (placing.value) return
   if (activation.value === 'preparing') {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -1293,7 +1306,7 @@ onBeforeUnmount(() => {
       aria-label="Night sky"
       :data-milky-way="galaxyStatus"
       :aria-busy="preparation === 'waiting' || activation === 'preparing'"
-      :inert="activation === 'preparing'"
+      :inert="placing || activation === 'preparing'"
       :tabindex="hidden ? 0 : undefined"
       :aria-description="
         hidden
@@ -1305,14 +1318,17 @@ onBeforeUnmount(() => {
     <button v-if="hidden" type="button" class="show-controls ui-button" @click="hidden = false">
       Show controls
     </button>
-    <CelestialOverlay v-if="!hidden && nav.overlay" :frame="nav.overlay" />
+    <CloudPlacement v-if="placing" :clouds="observer.clouds" />
+    <CelestialOverlay v-if="!placing && !hidden && nav.overlay" :frame="nav.overlay" />
     <div v-show="!hidden"><RadiantStudy @camera="showCamera" /></div>
     <!-- Keep inspector geometry measurable when the sky fills the screen.
          The invisible controls must not take focus, taps or accessibility navigation. -->
     <div
       v-if="ready"
-      v-show="inspection.inspecting || (!hidden && !relationship.active)"
-      :inert="hidden || relationship.active || (activation === 'preparing' && !library.host)"
+      v-show="!placing && (inspection.inspecting || (!hidden && !relationship.active))"
+      :inert="
+        placing || hidden || relationship.active || (activation === 'preparing' && !library.host)
+      "
       class="hud"
       :class="{
         carbon: !inspection.inspecting,
@@ -1626,6 +1642,7 @@ onBeforeUnmount(() => {
         >
           <template #find>
             <SkyFinder
+              :clouds="observer.clouds.label"
               :sky="inspection.authored"
               :active="entriesEnabled || inspection.flightsEnabled"
               @back="skyPanelRef?.back()"
@@ -1790,7 +1807,7 @@ onBeforeUnmount(() => {
       :issue="skyFailure"
       :timing="skyTiming"
       :navigating="navigating"
-      :hidden="hidden"
+      :hidden="hidden || placing"
       :message="saveMessage || message || galaxyNotice"
       :work-issue="library.checkpointIssue"
       :work-action="library.checkpointAction"

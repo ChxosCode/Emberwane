@@ -70,7 +70,7 @@ const paths = defineModel<boolean>('paths', { required: true })
       type="button"
       class="entries"
       :aria-pressed="flashes"
-      aria-description="Let authored meteors light the sky and landscape in this tab. Meteor images and measurements stay the same."
+      aria-description="Let authored meteors light the sky and landscape in this tab. Skies with configured clouds also include bright generated Thermal meteors, even when clouds are off. Meteor images and measurements stay the same."
       @click="flashes = !flashes"
     >
       <Sun :size="17" /> Environmental flashes <i></i>

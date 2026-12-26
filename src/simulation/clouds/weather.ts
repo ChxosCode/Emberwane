@@ -247,16 +247,11 @@ export function applyWeatherPreset(
     // kilometre offset would jump on screen when the preset changes height.
     const delta = displacement(r, after.phase)
     if (delta.x === 0 && delta.z === 0) return r
-    const t = shell(w.radius, height, r.ray.y)
-    const x = r.ray.x * t + delta.x,
-      z = r.ray.z * t + delta.z
-    const y2 = height * (2 * w.radius + height) - x * x - z * z
-    if (y2 <= 0) return r // Already past the horizon, keep its world displacement.
-    const y = y2 / (Math.sqrt(w.radius * w.radius + y2) + w.radius)
-    const d = Math.hypot(x, y, z)
+    const position = regionPosition(w.radius, height, r.ray, delta)
+    if (!position || position.ray.y === 0) return r // Keep the world displacement beyond the horizon.
     return {
       ...r,
-      ray: { x: x / d, y: y / d, z: z / d },
+      ray: position.ray,
       at,
       origin: after.phase.offset,
       pin: { x: 0, z: 0 },
@@ -307,6 +302,20 @@ export function displacement(r: Region, m: Movement): Point {
   return r.drift
     ? { x: r.pin.x + (m.offset.x - r.origin.x), z: r.pin.z + (m.offset.z - r.origin.z) }
     : r.pin
+}
+
+/** Project the moving center back onto the layer's midpoint shell. A
+ * region beyond the local horizon can reappear after a rewind. */
+export function regionPosition(radius: number, height: number, ray: Ray, delta: Point) {
+  const t = shell(radius, height, ray.y)
+  const x = ray.x * t + delta.x
+  const z = ray.z * t + delta.z
+  if (delta.x === 0 && delta.z === 0) return { x, z, distance: t, ray }
+  const y2 = height * (2 * radius + height) - x * x - z * z
+  if (y2 < 0) return null
+  const y = y2 / (Math.sqrt(radius * radius + y2) + radius)
+  const d = Math.hypot(x, y, z)
+  return { x, z, distance: d, ray: { x: x / d, y: y / d, z: z / d } }
 }
 export function editRegion(
   w: Weather,

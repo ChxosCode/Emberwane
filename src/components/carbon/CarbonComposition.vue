@@ -5,6 +5,7 @@ import {
   Check,
   ChevronRight,
   Clapperboard,
+  Cloud,
   Diamond,
   Layers,
   MapPin,
@@ -118,6 +119,12 @@ const activeItems = computed(
         title: 'Aurora',
         name: aurora.config.enabled ? auroraPresets[aurora.config.preset] : 'Off',
         icon: Waves,
+      },
+      {
+        section: 'clouds',
+        title: 'Clouds',
+        name: app.clouds.label,
+        icon: Cloud,
       },
     ] as const,
 )
@@ -234,7 +241,21 @@ watch(
   },
 )
 watch(app.observationRevision, reset)
-defineExpose({ selectMeteor, reset, dismissSelection, selectedLabel, selectedId: id })
+function editorScroll() {
+  return body.value?.scrollTop ?? 0
+}
+function restoreEditorScroll(top: number) {
+  if (body.value) body.value.scrollTop = top
+}
+defineExpose({
+  selectMeteor,
+  reset,
+  dismissSelection,
+  selectedLabel,
+  selectedId: id,
+  editorScroll,
+  restoreEditorScroll,
+})
 </script>
 
 <template>
@@ -289,12 +310,11 @@ defineExpose({ selectMeteor, reset, dismissSelection, selectedLabel, selectedId:
             type="button"
             class="carbon-button tool"
             :aria-current="section === item.section || undefined"
-            :aria-label="item.title"
             :aria-description="item.name"
             @click="openSection(item.section)"
           >
             <component :is="item.icon" :size="17" aria-hidden="true" /><span
-              >{{ item.title }}<small>{{ item.name }}</small></span
+              >{{ item.title }}<small aria-hidden="true">{{ item.name }}</small></span
             >
             <Check v-if="section === item.section" class="check" :size="15" aria-hidden="true" />
           </button>

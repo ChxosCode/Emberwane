@@ -33,6 +33,7 @@ import type { View } from '../observer/view'
 import type { AppearanceSettings } from '../simulation/appearance'
 import SkyDisplay from './SkyDisplay.vue'
 import CloudPresetControl from './CloudPresetControl.vue'
+import CloudQuality from './CloudQuality.vue'
 import SkyGuideControls from './SkyGuideControls.vue'
 import ConditionsPanel from './ConditionsPanel.vue'
 import CarbonHighlights from './carbon/CarbonHighlights.vue'
@@ -43,6 +44,7 @@ import {
   skyTitles,
   useSkyPages,
   type CarbonSection,
+  type CloudTab,
   type SkyPage,
 } from './carbon/skyRoutes'
 import '../styles/mapPanels.css'
@@ -95,39 +97,67 @@ const { page, history } = routes
 const section = ref<CarbonSection | null>(null)
 const inComposition = computed(() => page.value === 'overview')
 const live = computed(() => (inComposition.value ? section.value : page.value))
+const cloudTab = ref<CloudTab>('weather')
 const isConditions = computed(() => live.value === 'conditions' || live.value === 'display')
 const folded = ref(false)
 const body = useTemplateRef('body')
 const panel = useTemplateRef('panel')
 const shortcutBar = useTemplateRef('shortcutBar')
 const composition = useTemplateRef('composition')
-const editor = shallowRef<(typeof import('./AuroraPanel.vue'))['default']>()
-const failed = ref(false)
-const opening = ref(false)
 const visitedConditions = ref(false)
 let entryOpener: HTMLElement | null = null
 const cameFromFind = computed(() => history.value.at(-1)?.page === 'find')
+const backLabel = computed(() =>
+  cameFromFind.value
+    ? 'Back to results'
+    : history.value.at(-1)?.cloudTab
+      ? 'Back to Clouds'
+      : 'Back to sky map',
+)
 const foldLabel = computed(() =>
   inComposition.value ? composition.value?.selectedLabel || 'In this sky' : skyTitles[page.value],
 )
 
 // Editors own their drafts until the observation changes. The same instances
 // move between Highlights and the current composition, including on rotation.
-async function loadAurora() {
-  if (editor.value || opening.value) return
-  opening.value = true
-  failed.value = false
-  try {
-    editor.value = (await import('./AuroraPanel.vue')).default
-  } catch {
-    failed.value = true
-  } finally {
-    opening.value = false
+function lazyEditor<T>(read: () => Promise<{ default: T }>) {
+  const component = shallowRef<T>()
+  const failed = ref(false)
+  let request: Promise<void> | undefined
+  function load() {
+    if (component.value) return
+    if (request) return request
+    failed.value = false
+    request = read()
+      .then(
+        (module) => {
+          component.value = module.default
+        },
+        () => {
+          failed.value = true
+        },
+      )
+      .finally(() => {
+        request = undefined
+      })
+    return request
   }
+  return { component, failed, load }
 }
+const {
+  component: editor,
+  failed,
+  load: loadAurora,
+} = lazyEditor(() => import('./AuroraPanel.vue'))
+const {
+  component: cloudEditor,
+  failed: cloudFailure,
+  load: loadClouds,
+} = lazyEditor(() => import('./CloudEditor.vue'))
 
 watch(live, (target) => {
   if (target === 'aurora') void loadAurora()
+  if (target === 'clouds') void loadClouds()
   if (isConditions.value) visitedConditions.value = true
 })
 
@@ -155,10 +185,11 @@ function go(target: SkyPage) {
   routes.open(
     target,
     active instanceof HTMLElement && active !== document.body ? active : null,
-    body.value?.scrollTop,
+    inComposition.value ? composition.value?.editorScroll() : body.value?.scrollTop,
     inComposition.value
       ? { section: section.value, meteorId: composition.value?.selectedId ?? null }
       : null,
+    live.value === 'clouds' ? cloudTab.value : null,
   )
   folded.value = false
   expanded.value = true
@@ -168,9 +199,48 @@ function go(target: SkyPage) {
     focusPage()
   })
 }
-function openDestination(destination: string) {
+async function openDestination(destination: string) {
   const target = skyDestination(destination)
-  if (target) go(target)
+  if (!target) return
+  go(target)
+  if (target === 'clouds')
+    cloudTab.value = destination === 'cloudPlacements' ? 'placements' : 'weather'
+  if (destination !== 'cloudWind' && destination !== 'cloudQuality') return
+  if (destination === 'cloudWind') await loadClouds()
+  await nextTick()
+  if (
+    page.value !== target ||
+    !props.visible ||
+    !expanded.value ||
+    document.querySelector('dialog[open]')
+  )
+    return
+  const focus = panel.value?.querySelector<HTMLElement>(
+    destination === 'cloudWind' ? '[data-cloud-wind]' : '#cloud-quality',
+  )
+  if (focus && availableFocusTarget(focus)) {
+    focus.focus({ preventScroll: true })
+    focus.scrollIntoView({ block: 'nearest' })
+  }
+}
+function restoreCloudFocus(origin: HTMLElement | null) {
+  if (
+    live.value !== 'clouds' ||
+    !expanded.value ||
+    !props.visible ||
+    document.querySelector('dialog[open]')
+  )
+    return
+  if (origin && availableFocusTarget(origin)) {
+    origin.focus({ preventScroll: true })
+    origin.scrollIntoView({ block: 'nearest' })
+  } else {
+    const selected = panel.value?.querySelector<HTMLElement>(
+      '.sky-clouds [data-placement][aria-pressed="true"]',
+    )
+    if (selected && availableFocusTarget(selected)) selected.focus()
+    else focusPage()
+  }
 }
 function openMeteor(id: string) {
   go('overview')
@@ -232,11 +302,13 @@ function back() {
     }
     section.value = target
   }
+  if (previous.cloudTab) cloudTab.value = previous.cloudTab
   nav.findOpen = previous.page === 'find'
   void nextTick(() => {
     if (!expanded.value || !props.visible || page.value !== previous.page || page.value === 'find')
       return
-    if (body.value) body.value.scrollTop = previous.scroll
+    if (previous.position) composition.value?.restoreEditorScroll(previous.scroll)
+    else if (body.value) body.value.scrollTop = previous.scroll
     const external = entryOpener
     entryOpener = null
     if (external && availableFocusTarget(external)) {
@@ -285,6 +357,7 @@ useNavigationSurface(
 defineExpose({
   openAurora,
   openDestination,
+  restoreCloudFocus,
   openMeteor,
   openFind,
   openHighlights,
@@ -344,7 +417,7 @@ defineExpose({
         v-if="page !== 'highlights'"
         class="carbon-icon"
         type="button"
-        :aria-label="cameFromFind ? 'Back to results' : 'Back to sky map'"
+        :aria-label="backLabel"
         @click="back"
       >
         <ArrowLeft aria-hidden="true" />
@@ -381,6 +454,7 @@ defineExpose({
         v-show="page === 'highlights'"
         :shower="sky.shower.name"
         :count="app.authored.value.events.length"
+        :clouds="app.clouds.saved?.enabled ? app.clouds.label : ''"
         @open="go"
       />
       <div v-show="page === 'atmosphere'" class="carbon-page">
@@ -418,6 +492,17 @@ defineExpose({
           <ChevronRight :size="15" />
         </button>
         <CloudPresetControl :clouds="app.clouds" :available="optics.conditions.atmosphere === 2" />
+        <button
+          type="button"
+          class="carbon-button sky-row"
+          aria-label="Edit clouds"
+          aria-description="Weather, wind, clouds and clearings"
+          @click="go('clouds')"
+        >
+          <SlidersHorizontal :size="17" aria-hidden="true" />
+          Edit clouds
+          <ChevronRight :size="15" aria-hidden="true" />
+        </button>
         <button
           type="button"
           class="settings-link aurora-link"
@@ -604,6 +689,7 @@ defineExpose({
               @look="look"
             />
             <template v-if="live === 'display'">
+              <CloudQuality />
               <button type="button" class="carbon-button sky-row" @click="go('conditions')">
                 Sky conditions<ChevronRight aria-hidden="true" />
               </button>
@@ -621,6 +707,30 @@ defineExpose({
               </div>
             </template>
           </div>
+          <div v-show="live === 'clouds'" class="carbon-page sky-clouds">
+            <component
+              :is="cloudEditor"
+              v-if="cloudEditor"
+              v-model:tab="cloudTab"
+              :app="app"
+              :available="optics.conditions.atmosphere === 2"
+              :visible="visible && expanded && live === 'clouds'"
+              @quality="openDestination('cloudQuality')"
+              @locate="revealObject"
+            />
+            <div v-else-if="live === 'clouds'" class="editor-loading">
+              <p role="status">
+                {{
+                  cloudFailure
+                    ? 'Cloud controls could not load. Your sky is unchanged.'
+                    : 'Loading cloud controls…'
+                }}
+              </p>
+              <button type="button" class="carbon-button" v-if="cloudFailure" @click="loadClouds">
+                Retry
+              </button>
+            </div>
+          </div>
           <div v-show="live === 'aurora'" class="carbon-page sky-aurora">
             <component
               v-if="editor"
@@ -631,7 +741,7 @@ defineExpose({
               @back="leaveLive"
               @found="revealObject"
             />
-            <div v-else-if="live === 'aurora'" class="aurora-loading">
+            <div v-else-if="live === 'aurora'" class="editor-loading">
               <p role="status">
                 {{
                   failed

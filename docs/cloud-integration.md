@@ -1,4 +1,4 @@
-# Phase E.1 · Clouds in observations and scenarios
+# Phase E · Clouds in observations and scenarios
 
 Run `npm run dev` and open the local application. Choose **Sky → Atmosphere → Clouds**. The first activation starts with Scattered. For a moonlit comparison, start **Explore → Moonlit Geminids**, pause, enable clouds and replay the featured meteor. Switch them off and replay. Both views use the same meteor.
 
@@ -12,9 +12,31 @@ The [D.2.5 viewer](cloud-interaction.md) remains available separately for diagno
 - The [weather definition](../src/simulation/clouds/config.ts) stores the seed, bounded controls, motion phase, stable placement identities, shape seeds and wind anchors. Heights, optical depth and detail follow revision 1. A preset change preserves current drift and evolution before applying the new rates. Rewind evaluates the new configuration throughout. It does not replay the editing gestures.
 - Weather follows the observer's local horizon and uses time relative to the observation start. Changing sites recomputes the shell geometry. An alternative location on export can change what lines up with a gap. Authored meteors and geographically fixed aurora retain their own anchoring rules.
 
+## Creative controls
+
+**E.2.** Open **Sky → Atmosphere → Edit clouds**. The same [editor](../src/components/CloudEditor.vue) is available from Highlights when active, **View all → Clouds** and Find. Try searching for “wind speed”, “clear a gap” or “cloud quality”. Navigating to a tool leaves the sky unchanged.
+
+### Weather
+
+Coverage runs from Manual only to Heavy broken. Formation size is 1.4–4.5 km, vertical growth is 0–100%, and wind travels at 0–30 m/s toward the indicated bearing. Zero speed stops translation while formations continue to evolve. Regenerate changes the seed alone. Expand **Weather seed** to copy or apply an integer from 0 to 999999. **Undo** restores the last accepted weather edit in this visit, including a reset. Switching observations clears that one step.
+
+The [controller](../src/observer/observationWeather.ts) holds the applied configuration separately from a slider or placement preview. Input previews borrow the existing animation frame and avoid invalidating visibility reports. One finished gesture verifies the resulting frame, records one undo step and publishes a single configuration change for checkpoints. A canceled preview leaves the committed sky and camera intact.
+
+### Placements
+
+Choose **Add cloud** or **Clear a gap**. A first placement on a previously unconfigured sky uses Manual only. A parked setup reappears for the preview. A new cloud follows the wind, while a new gap stays pinned to the local direction. A pinned gap does not track a celestial object.
+
+The clock holds the displayed instant while the [placement surface](../src/components/CloudPlacement.vue) borrows its own camera. Tap to aim, drag to aim at the center, pinch or scroll to zoom. Keyboard users can aim with arrows, use Shift for larger steps and zoom with plus or minus. The ring estimates the transverse radius at mid-height. The rendered bank shows the actual variation. Place or Enter keeps the framing and selects the edit. Cancel or Escape restores the original view. Playback returns to its previous state.
+
+Manage up to eight clouds and clearings. Size uses a nonlinear slider for small radii. A clearing takes priority over additions. Locate aims at the current position and supports Back to view. Move keeps the existing shape identity. An out-of-sight placement can be moved or removed. Choose **Conditions** for a timestamped estimate and individual transmission readings. The estimate samples 384 equal-area directions, excludes terrain and counts transmission of at least 95% as open. Below 5% open sky, a warning guides the creator while preserving the composition.
+
+### Rendering quality
+
+Use **Cloud quality** or **Sky → Stars & planets → Sky display**. Performance (384), Balanced (448), Detail (512) and High (640) set the maximum cloud buffer width. [Preferences](../src/observer/cloudQuality.ts) persist in local browser storage when available. A denied write keeps the choice in this tab. An allocation failure attempts to restore a working profile and offers Retry. A change leaves observation time, weather, undo and scientific results alone.
+
 ## Production path
 
-The [observer](../src/observer/observationWeather.ts) loads the optional [rendering layer](../src/renderer/clouds/productionLayer.ts) when active weather is needed. The default is Balanced 448. The study's other profiles, comparisons and intermediate buffers are outside the production controls. Rendering quality never enters a saved sky or sighting calculation.
+The [observer](../src/observer/observationWeather.ts) loads the optional [rendering layer](../src/renderer/clouds/productionLayer.ts) when active weather is needed. The default is Balanced 448. The comparison modes and intermediate buffer views remain exclusive to the study. Rendering quality never enters a saved sky or sighting calculation.
 
 A live edit verifies a draw before accepting it. Cancel or a failed load retains the previous configuration. A saved opening, temporary preview and private resume use the same [staged activation](../src/observer/scenarioActivation.ts) as other astronomical observations. Graphics recovery reconstructs the layer for the current observer. Clear skies use the original rendering path.
 
@@ -50,4 +72,10 @@ The browser journeys verified first use, switching presets and parking the field
 
 A local CPU comparison of a Chicago Geminid minute with Scattered and a 0.2 mg cutoff returned the same report as exhaustive evaluation of all 1,529 luminous flights. Screening reduced that run from roughly 38 to 3 seconds. Large fragment sets and the quarter-second catalog refresh still warrant profiling on representative devices.
 
-Phase E.2 covers detailed weather editing, interactive placement and quality preferences. Physical phone testing and sustained performance qualification remain open.
+### E.2 verification
+
+Run `npm run test:e2e -- --workers=1 e2e/cloud-creative.spec.ts e2e/cloud-navigation.spec.ts e2e/cloud-placement-storage.spec.ts` alongside the E.1 checks. These journeys cover preview isolation, editing, undo, placement limits, compact rotation, keyboard access, quality, navigation and private versus shared placements.
+
+Short local Chromium measurements on Apple M5 at 1280 × 800 with Balanced recorded 60 stellar submissions in each roughly one-second window for broken daylight, Heavy broken, eight placements and an aurora sky. The largest p95 submission gap was 21.1 ms in the aurora window. A 45-step coverage drag recorded 45 submissions in 779 ms. Three off/on cycles returned to the same tracked 2D texture counts, 13 off and 18 on. Settled pauses recorded no submissions. The probe measures application submissions and tracked 2D resources. Physical phone testing and sustained performance qualification remain open.
+
+Two production imports reproduced their opening pixels after a ten-second seek and rewind and again after a page reload and reimport. The first framed the Moonlit Geminid through a drifting gap. The second placed two banks over the twin Thermal fireballs. Chromium and WebKit exercised the production editor, placement and compact layouts. The targeted Playwright suite also covered keyboard and touch interaction, accessibility scans and saved versus private weather. One existing Carbon Find journey timed out in grouped runs and passed with its original timeout in isolation. The cause remains unconfirmed.

@@ -81,7 +81,9 @@ function choose(e: Event) {
     </div>
     <div class="reset" v-if="clouds.error">
       <small role="alert">{{ clouds.error }}</small>
-      <button type="button" class="carbon-button" @click="clouds.retry">Retry</button>
+      <button v-if="clouds.canRetry" type="button" class="carbon-button" @click="clouds.retry">
+        Retry
+      </button>
       <button type="button" class="carbon-button" @click="clouds.cancel">Dismiss</button>
     </div>
   </section>
@@ -117,6 +119,8 @@ function choose(e: Event) {
 .choice select {
   flex: 1;
   min-width: 7em;
+  height: var(--carbon-row);
+  padding-block: 0;
   min-height: var(--carbon-row);
   width: auto;
   max-width: 100%;

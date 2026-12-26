@@ -1,6 +1,8 @@
 import { shallowRef } from 'vue'
 
-export type CarbonSection = 'conditions' | 'display' | 'shower' | 'place' | 'aurora' | 'guides'
+export type CarbonSection =
+  'conditions' | 'display' | 'shower' | 'place' | 'aurora' | 'clouds' | 'guides'
+export type CloudTab = 'weather' | 'placements'
 export type SkyPage = 'highlights' | 'find' | 'overview' | 'atmosphere' | 'stars' | CarbonSection
 
 export const skyTitles: Record<SkyPage, string> = {
@@ -15,12 +17,17 @@ export const skyTitles: Record<SkyPage, string> = {
   shower: 'Meteors',
   guides: 'Sky guides',
   aurora: 'Aurora',
+  clouds: 'Clouds',
 }
 
 // Find and the subject directory share these destinations. The same editor
 // can also appear beside the composition, without becoming a second page.
 export const skyDestinations = {
   aurora: 'aurora',
+  clouds: 'clouds',
+  cloudWind: 'clouds',
+  cloudPlacements: 'clouds',
+  cloudQuality: 'display',
   display: 'display',
   conditions: 'conditions',
   guides: 'guides',
@@ -43,6 +50,7 @@ interface CompositionPosition {
 
 interface SkyReturn {
   readonly position: CompositionPosition | null
+  readonly cloudTab: CloudTab | null
   readonly page: SkyPage
   readonly opener: HTMLElement | null
   readonly scroll: number
@@ -58,18 +66,23 @@ export function useSkyPages() {
     opener: HTMLElement | null = null,
     scroll = 0,
     position: CompositionPosition | null = null,
+    cloudTab: CloudTab | null = null,
   ) {
     if (target === page.value) return
     // A result can point to a second item in the very panel that opened
     // Find. Retain both visits until the observer returns through results.
+    // A quality shortcut should return to this editor even when Sky display
+    // also appears further back in the navigation stack.
     const earlier =
-      page.value === 'find' ? -1 : history.value.findIndex((entry) => entry.page === target)
+      page.value === 'find' || (cloudTab && target === 'display')
+        ? -1
+        : history.value.findIndex((entry) => entry.page === target)
     history.value =
       target === 'highlights'
         ? []
         : earlier >= 0
           ? history.value.slice(0, earlier)
-          : [...history.value, { page: page.value, opener, scroll, position }]
+          : [...history.value, { page: page.value, opener, scroll, position, cloudTab }]
     page.value = target
   }
   function back() {

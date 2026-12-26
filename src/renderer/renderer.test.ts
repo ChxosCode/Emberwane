@@ -6,6 +6,7 @@ import { observeAt } from '../astronomy/observation'
 import { defaultClouds, resolveClouds } from '../simulation/clouds/config'
 import { defaultConditions, environment } from '../simulation/visibility/environment'
 import { prepareCloudRenderer } from './clouds/production'
+import type { CloudQuality } from './clouds/profiles'
 
 const createGPU = vi.hoisted(() => vi.fn())
 vi.mock('three', async (original) => ({
@@ -30,6 +31,8 @@ async function setup() {
     NO_ERROR: 0,
     OUT_OF_MEMORY: 1285,
     MAX_VIEWPORT_DIMS: 1,
+    FRAMEBUFFER_COMPLETE: 36053,
+    checkFramebufferStatus: vi.fn(() => 36053),
     getParameter: (key: number) => (key === 1 ? [8192, 8192] : 8192),
     isContextLost: vi.fn(() => false),
     getError: vi.fn(() => 0),
@@ -45,7 +48,7 @@ async function setup() {
       textures.push(texture)
       texture.addEventListener('dispose', () => disposed.push(texture))
     },
-    properties: { has: () => true },
+    properties: { has: vi.fn((_target: { width: number }) => true) },
     extensions: { has: () => false },
     debug: { onShaderError() {} },
     setRenderTarget() {},
@@ -158,6 +161,78 @@ it('also rejects a failed shader on a same-landscape opening', async () => {
   gpu.debug.onShaderError()
   expect(() => renderer.verifyOpeningFrame()).toThrow('shader')
   renderer.dispose()
+})
+
+it('changes only the diffuse target, retains device quality in previews and recovers a failed allocation', async () => {
+  vi.stubGlobal('window', { devicePixelRatio: 1 })
+  const { renderer, gpu, gl } = await setup()
+  try {
+    const epochUtcMs = Date.UTC(2026, 11, 14, 8)
+    const site = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
+    const sky = observeAt({ site, epochUtcMs }, 0)
+    const weather = resolveClouds(
+      { ...defaultClouds(), enabled: true },
+      epochUtcMs,
+      site.elevationM,
+    )!
+    const env = environment(sky, { ...defaultConditions, atmosphere: 2, weather })
+    const quality = {
+      value: 'high' as CloudQuality,
+      recovered: vi.fn((_failed: CloudQuality, next: CloudQuality) => {
+        quality.value = next
+      }),
+    }
+    renderer.setWeather(null, quality)
+    await prepareCloudRenderer()
+    renderer.setWeather(weather)
+    renderer.setView({ azimuth: 0, altitude: 30, fov: 65 }, sky, env)
+    renderer.setSceneTime(
+      epochUtcMs,
+      1,
+      { appearance: 'natural', milkyWay: false, planets: true, twinkling: false },
+      false,
+    )
+    function draw() {
+      renderer.render([])
+      const scene = gpu.render.mock.lastCall![0]
+      const quad = scene.children.find((o) => o instanceof Mesh && o.material.uniforms.layerLeft)
+      if (!(quad instanceof Mesh) || !(quad.material instanceof ShaderMaterial))
+        throw Error('Missing cloud composite')
+      const { width, height } = quad.material.uniforms.layerLeft!.value.image
+      return [width, height]
+    }
+    function rejectDiffuse() {
+      // The full-size capture is shared by all qualities. Fail only the
+      // next allocation of the following cloud buffer.
+      gpu.properties.has.mockImplementation((target) => target.width !== 640)
+      gl.checkFramebufferStatus.mockReturnValueOnce(0)
+      gl.getError.mockReturnValueOnce(gl.OUT_OF_MEMORY)
+    }
+    rejectDiffuse()
+    expect(draw()).toEqual([448, 280])
+    expect(quality.recovered).toHaveBeenCalledWith('high', 'balanced')
+    for (const [profile, width] of [
+      ['linear', 384],
+      ['balanced', 448],
+      ['high', 640],
+      ['detail', 512],
+    ] as const) {
+      quality.value = profile
+      renderer.setWeather(weather, quality)
+      expect(draw()).toEqual([width, width * 0.625])
+    }
+    quality.value = 'high'
+    rejectDiffuse()
+    expect(draw()).toEqual([512, 320])
+    expect(quality.recovered).toHaveBeenLastCalledWith('high', 'detail')
+    renderer.verifyOpeningFrame()
+    renderer.setWeather(null)
+    renderer.setWeather(weather)
+    expect(draw()).toEqual([512, 320])
+  } finally {
+    renderer.dispose()
+    vi.unstubAllGlobals()
+  }
 })
 
 it('separates sharp sources, reuses the active volume and releases it after a failed draw or Off', async () => {

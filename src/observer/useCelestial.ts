@@ -140,6 +140,10 @@ function navigation(bridge: Bridge) {
     select(t.id)
     previous.value = move(to)
   }
+  function centerDirection(direction: Horizontal) {
+    clear()
+    previous.value = move(centerView(view, direction))
+  }
   function center(id: string) {
     const t = targets.value?.resolve(id)
     if (t?.canCenter && t.position) jump(t, centerView(view, t.position))
@@ -375,6 +379,7 @@ function navigation(bridge: Bridge) {
     centeredRadiant,
     select,
     center,
+    centerDirection,
     frame,
     frameShower,
     showFigure: (code: string) => select('constellation:' + code),

@@ -4,7 +4,7 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-**[Phase E.1 · Production clouds and persistence](docs/cloud-integration.md).** Run `npm run dev` and choose **Sky → Atmosphere → Clouds**. Scattered opens first. Save, share or resume the weather with your sky. Detailed placement controls are planned for E.2.
+**[Phase E.2 · Creative cloud controls](docs/cloud-integration.md#creative-controls).** Run `npm run dev`, choose **Sky → Atmosphere**, switch **Clouds** on and select **Edit clouds**. Tune the weather, regenerate the pattern or preview a drifting cloud or pinned gap in **Placements**. Save and share the result with the sky. **Cloud quality** stays local to this device.
 
 **[Phase D.2.5 · Environmental lighting refinement](docs/cloud-interaction.md).** Run `npm run study:clouds` and open [Passing moonlight](http://127.0.0.1:5196/?phase=d2). Press **1–3** for Clear, Direct and Integrated, or **S** to compare paused frames. Replay CL46 to see a hidden fireball light the cloud base. Use **Adjust → Readings** in CL51 for a small drifting cloud and CL53–54 for Mountain Valley. This is an isolated study.
 

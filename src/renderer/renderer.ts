@@ -54,7 +54,8 @@ import { sampleGrassMotion } from './grassMotion'
 import type { PerceptionPreview } from './perception'
 import perceptionShader from './shaders/perception.glsl?raw'
 import { flightLayer, type FlightFrame } from './flights'
-import { mountCloudRenderer } from './clouds/production'
+import { CloudBufferError, mountCloudRenderer } from './clouds/production'
+import type { CloudQuality, CloudQualityPreference } from './clouds/profiles'
 
 export async function createRenderer(
   canvas: HTMLCanvasElement,
@@ -309,13 +310,18 @@ function assemble(
   scene.add(terrain)
   let clouds: ReturnType<typeof mountCloudRenderer> | undefined
   let activeWeather: Weather | null = null
+  let cloudQuality: CloudQualityPreference | undefined
+  let lastQuality: CloudQuality | undefined
   function releaseClouds() {
     clouds?.dispose()
     clouds = undefined
     activeWeather = null
   }
   resources.push({ dispose: releaseClouds })
-  function setWeather(next: Weather | null) {
+  function setWeather(next: Weather | null, quality?: CloudQualityPreference) {
+    // The same renderer serves scenario openings and previews. They borrow
+    // the observer's local preference even when supplying their own sky.
+    if (quality) cloudQuality = quality
     if (next === activeWeather) return
     if (!next) return releaseClouds()
     if (disposed) throw new GraphicsError('lost')
@@ -554,8 +560,32 @@ function assemble(
         sky.render(renderer, camera, backdrop, perception, true)
         landscape.update(ground ?? null, definition.lighting.ambientLux)
         scene.background = flash.visible ? null : backdrop.texture
-        clouds.draw(activeWeather, stellarTime, clearSky, artificialLight.value, frame, train)
+        const requested = cloudQuality?.value ?? 'balanced'
+        const args = [
+          activeWeather,
+          stellarTime,
+          clearSky,
+          artificialLight.value,
+          frame,
+          train,
+        ] as const
+        let applied = requested
+        try {
+          clouds.draw(...args, requested)
+        } catch (cause) {
+          // An inactive sky may load a local preference before its first
+          // allocation. Try the last working profile or the smaller default.
+          if (shaderFailed || !(cause instanceof CloudBufferError) || !cloudQuality) throw cause
+          if (lastQuality && lastQuality !== requested) applied = lastQuality
+          else if (requested === 'high' || requested === 'detail') applied = 'balanced'
+          else if (requested === 'balanced') applied = 'linear'
+          else throw cause
+          clouds.draw(...args, applied)
+          validateUpload(renderer.getContext())
+        }
         if (shaderFailed) throw new GraphicsError('shader')
+        if (applied !== requested) cloudQuality?.recovered(requested, applied)
+        lastQuality = applied
       } catch (error) {
         // A failed optional pass cannot poison the previous sky's renderer.
         shaderFailed = false

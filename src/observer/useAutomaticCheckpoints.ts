@@ -42,7 +42,15 @@ export function useAutomaticCheckpoints(
     },
   })
   watch(app.links.current, checkpoints.selected, { flush: 'sync' })
-  watch([app.rate, () => app.inspection.navigationRevision, surface], progress, { flush: 'post' })
+  watch(
+    [app.rate, () => app.inspection.navigationRevision, surface],
+    () => {
+      // Arming placement cancels pending navigation but leaves the real
+      // observation untouched. Only confirmation publishes a weather edit.
+      if (!app.clouds.aim) progress()
+    },
+    { flush: 'post' },
+  )
 
   // An inspection mounts asynchronously. Once its editor has taken ownership
   // of the draft fields, flush the new destination and its parked return points.
