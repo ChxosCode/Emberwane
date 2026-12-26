@@ -1,11 +1,26 @@
-import { weather, type Pattern } from '../../../src/simulation/clouds/weather'
+import {
+  weather,
+  type Pattern,
+  type Weather,
+  placeRegion,
+  editRegion,
+} from '../../../src/simulation/clouds/weather'
 import { airProfile, normalAir } from '../../../src/simulation/optics/profile'
 import { guideScenario } from '../../../e2e/fixtures/guideScenario'
 import type { LandscapeId } from '../../../src/landscapes/registry'
 import { exampleObservation } from '../../../src/observer/examples'
 import { createScenario, openingAt } from '../../../src/scenarios'
 import { scenes as auroras, siteOf, studyScenario } from '../aurora/scenes'
-import { decks, diagnostics, phaseC, type Preset, type Settings } from './weather'
+import {
+  decks,
+  diagnostics,
+  morphologyStudy,
+  phaseC,
+  skyRay,
+  type Preset,
+  type Settings,
+} from './weather'
+import { comparisonSettings, passingWindow } from './morphology'
 import { withRegions } from './lab'
 
 const reference = (id: 'AU08' | 'AU09' | 'AF02') => auroras.find((s) => s.id === id)!
@@ -27,6 +42,7 @@ const skyList: Array<{
   preset: Preset
   pattern?: Pattern
   placed?: boolean
+  arrange?: (w: Weather, utc: number) => Weather
   skyMag?: number
   source?: 'AU08' | 'AU09' | 'AF02'
 }> = [
@@ -149,6 +165,88 @@ if (diagnostics) {
     { ...daylight, name: 'Placed formation', pattern: 'clear', placed: true },
   )
 }
+if (morphologyStudy) {
+  const day = skyList[1]!
+  skyList.push(
+    {
+      ...day,
+      name: 'Developing cumulus',
+      seed: 6,
+      view: { azimuth: 70, altitude: 24, fov: 54 },
+      detail: 'The wind is stopped. At 60× watch individual crowns grow and fade.',
+      arrange: (w) => ({
+        ...w,
+        low: { ...w.low, coverage: 48, thickness: 2.15, speed: 0, evolution: 2.5 },
+      }),
+    },
+    {
+      ...day,
+      name: 'Overhead cells',
+      pattern: 'banks',
+      seed: 15,
+      view: { azimuth: 70, altitude: 80, fov: 92 },
+      detail: 'Follow the broken cells across the zenith. Try a change in clustering.',
+      arrange: (w) => ({ ...w, low: { ...w.low, coverage: 56, scale: 1.45, thickness: 0.6 } }),
+    },
+    {
+      ...skyList[2]!,
+      name: 'Distant banks',
+      pattern: 'fair',
+      seed: 153,
+      view: { azimuth: 102, altitude: 9, fov: 27 },
+      detail: 'Inspect the crowns just above the ridge. Compare shape at the same quality.',
+    },
+    {
+      ...day,
+      name: 'High ice',
+      pattern: 'wisps',
+      seed: 38,
+      view: { azimuth: 70, altitude: 44, fov: 75 },
+      detail:
+        'Check the taper of the strands with low clouds absent. Try curvature and definition.',
+    },
+    {
+      ...skyList[2]!,
+      name: 'Wind shear study',
+      seed: 52,
+      detail:
+        'Compare the fast high layer with the lower cells at 10×. Isolate each layer to follow its drift.',
+      arrange: (w) => ({
+        ...w,
+        low: { ...w.low, thickness: 1.8, speed: 18, heading: 60 },
+        high: { ...w.high, speed: 48, heading: 295 },
+      }),
+    },
+    {
+      ...day,
+      name: 'Authored group',
+      pattern: 'clear',
+      view: { azimuth: 112, altitude: 24, fov: 51 },
+      detail:
+        'Three equal radii at zero generated cover. Move one and check its identity after a reseed.',
+      arrange(w, at) {
+        for (const [azimuth, altitude] of [
+          [86, 19],
+          [112, 28],
+          [139, 21],
+        ] as const) {
+          w = placeRegion(w, 'low', 'cloud', skyRay({ azimuth, altitude, fov: 51 }), at)
+          w = editRegion(w, w.nextId - 1, { radius: 0.9 }, at)
+        }
+        return w
+      },
+    },
+    {
+      ...skyList[5]!,
+      name: 'Passing window',
+      pattern: 'overcast',
+      seed: 126,
+      detail:
+        'A controlled clearing crosses the same Geminid. Wind moves the opening with evolution stopped.',
+      arrange: passingWindow,
+    },
+  )
+}
 export const scenes = skyList.map((s, i) => ({ ...s, id: 'CL' + String(i + 1).padStart(2, '0') }))
 export type CloudScene = (typeof scenes)[number]
 
@@ -201,9 +299,15 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
       )
     : null
   return {
+    ...comparisonSettings(morphologyStudy, previous),
     sceneVisit: (previous?.sceneVisit ?? 0) + 1,
     trial: previous?.trial ?? 'reference',
-    field: field && s.placed ? withRegions(field, s.view, s.startUtcMs + s.peakMs, 1) : field,
+    field:
+      field && s.placed
+        ? withRegions(field, s.view, s.startUtcMs + s.peakMs, 1)
+        : field && s.arrange
+          ? s.arrange(field, s.startUtcMs + s.peakMs)
+          : field,
     airMode:
       !phaseC &&
       (previous?.airMode ??

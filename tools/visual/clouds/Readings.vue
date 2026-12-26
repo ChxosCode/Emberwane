@@ -1,26 +1,48 @@
 <script setup lang="ts">
-import { ref, shallowRef, watch, onBeforeUnmount, toRaw } from 'vue'
+import { computed, ref, shallowRef, watch, onBeforeUnmount, toRaw } from 'vue'
 import { ScanLine, Crosshair } from '@lucide/vue'
-import { type compareCrossing, type skyReading, type Peak, skySamples } from './measurements'
+import { type Peak, skySamples } from './measurements'
 import type { Request, Result } from './readingWorker'
 import type { useCloudStudy } from './study'
+import { profileLabel, resolveField, type Side } from './morphology'
+import { morphologyStudy } from './weather'
 
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
-const reading = shallowRef<ReturnType<typeof skyReading>>()
-const report = shallowRef<ReturnType<typeof compareCrossing>>()
+const s = study.settings
+const split = computed(() => s.axis === 'shape' && s.split)
+const fields = computed(() => {
+  const sides: Side[] = split.value ? ['left', 'right'] : ['left']
+  return sides.map((side) => {
+    const field = resolveField(s, side)
+    const name = profileLabel(s, side)
+    return {
+      key: JSON.stringify(field),
+      name,
+      label: split.value ? (side === 'left' ? 'Left · ' : 'Right · ') + name : name,
+    }
+  })
+})
+// A swap simply reorders the results. Moving the divider, changing quality,
+// or letting time advance never changes the recorded snapshot.
+const key = computed(() => JSON.stringify(fields.value.map((f) => f.key).sort()))
+type Kind = 'sky' | 'meteor'
+interface Snapshot {
+  input: Request
+  results: Map<string, Result | null>
+}
+const snapshots = { sky: shallowRef<Snapshot>(), meteor: shallowRef<Snapshot>() }
+const kinds = computed<Kind[]>(() => (study.scene.source === 'AU09' ? ['sky', 'meteor'] : ['sky']))
 let worker: Worker | undefined
-const busy = ref<'meteor' | 'sky' | null>(null)
-const error = ref('')
+const busy = ref<Kind | null>(null)
 function stop() {
   worker?.terminate()
   worker = undefined
   busy.value = null
 }
 onBeforeUnmount(stop)
-watch([() => study.settings.field, () => study.terrain], () => {
+watch([key, () => study.terrain], () => {
   stop()
-  reading.value = report.value = undefined
-  error.value = ''
+  snapshots.sky.value = snapshots.meteor.value = undefined
 })
 const time = (utc: number) => new Date(utc).toISOString().slice(11, -1) + ' UTC'
 function pct(v: number) {
@@ -31,19 +53,69 @@ function pct(v: number) {
 function peak(p: Peak) {
   return (p.magnitude > 0 ? '+' : '') + p.magnitude.toFixed(2) + ' mag'
 }
-function calculate(kind: 'sky' | 'meteor') {
+function readings(result: Result | null) {
+  const values: Record<string, string> = {}
+  if (!result) return values
+  if ('utc' in result) {
+    values.Snapshot = time(result.utc)
+    values['Azimuth / altitude'] =
+      result.dir.azimuthDeg.toFixed(1) + '° / ' + result.dir.altitudeDeg.toFixed(1) + '°'
+    values['Sky covered'] = result.coverage === null ? 'No open sky' : pct(result.coverage)
+    values['Cloud transmission'] = pct(result.direct)
+    values.Terrain = result.blocked ? 'Obstructed' : 'Open'
+  } else {
+    values['Emission peak'] = time(result.emittedMs)
+    if (result.clear) {
+      values['Clear peak'] = peak(result.clear)
+      values['Clear time'] = time(result.clear.utc)
+      values['Direct at clear peak'] = pct(result.clear.fraction)
+    }
+    if (result.clear && result.cloudy) {
+      values['Cloudy peak'] = peak(result.cloudy)
+      values['Cloudy time'] = time(result.cloudy.utc)
+      values['Direct at cloudy peak'] = pct(result.cloudy.fraction)
+      values['Peak shift'] = (result.cloudy.utc - result.clear.utc).toFixed(2) + ' ms'
+    } else {
+      values['Cloudy peak'] = result.clear ? 'Below threshold' : 'Behind terrain'
+    }
+  }
+  return values
+}
+const tables = computed(() => {
+  return kinds.value.map((kind) => {
+    const snap = snapshots[kind].value
+    const columns = fields.value.map((f) => {
+      const result = snap?.results.get(f.key) ?? null
+      return { ...f, values: readings(result), failed: !!snap && !result }
+    })
+    const rows = [...new Set(columns.flatMap((c) => Object.keys(c.values)))]
+    return { kind, columns, rows, failed: columns.filter((c) => c.failed).map((c) => c.label) }
+  })
+})
+function calculate(kind: Kind, retry = false) {
+  if (busy.value) return
   const { azimuth, altitude } = study.view
   const dir = { azimuthDeg: azimuth, altitudeDeg: altitude }
+  const sample = retry ? snapshots[kind].value?.input.sample : { utc: study.utcMs, dir }
+  // These plain JSON keys capture the exact physical inputs, including the
+  // selected layer and frozen values, without crossing Vue proxy boundaries.
+  const keys = [...new Set(fields.value.map((f) => f.key))]
   const input: Request = {
-    field: toRaw(study.settings.field!),
+    fields: keys.map((k) => JSON.parse(k)),
     terrain: toRaw(study.terrain),
-    ...(kind === 'sky' && { sample: { utc: study.utcMs, dir } }),
+    ...(kind === 'sky' && sample && { sample }),
   }
+  const at = key.value
   busy.value = kind
-  error.value = ''
+  snapshots[kind].value = undefined
+  function finish(data: (Result | null)[]) {
+    busy.value = null
+    if (key.value !== at) return
+    snapshots[kind].value = { input, results: new Map(keys.map((k, i) => [k, data[i] ?? null])) }
+  }
   const failed = () => {
     stop()
-    error.value = 'Measurement unavailable. Try reading again.'
+    finish([])
   }
   try {
     const job = (worker ??= new Worker(new URL('./readingWorker.ts', import.meta.url), {
@@ -55,11 +127,8 @@ function calculate(kind: 'sky' | 'meteor') {
     job.onmessageerror = () => {
       if (worker === job) failed()
     }
-    job.onmessage = ({ data }: MessageEvent<Result>) => {
-      if (worker !== job) return
-      if ('utc' in data) reading.value = data
-      else report.value = data
-      busy.value = null
+    job.onmessage = ({ data }: MessageEvent<(Result | null)[]>) => {
+      if (worker === job) finish(data)
     }
     job.postMessage(input)
   } catch {
@@ -68,72 +137,68 @@ function calculate(kind: 'sky' | 'meteor') {
 }
 </script>
 <template>
-  <button class="ui-button" :disabled="!!busy" @click="calculate('sky')">
-    <Crosshair />{{ busy === 'sky' ? 'Reading…' : 'Read sky at center' }}
-  </button>
-  <div role="status" aria-atomic="true">
-    <dl v-if="reading" class="ui-readings">
-      <dt>Snapshot</dt>
-      <dd>{{ time(reading.utc) }}</dd>
-      <dt>Azimuth / altitude</dt>
-      <dd>{{ reading.dir.azimuthDeg.toFixed(1) }}° / {{ reading.dir.altitudeDeg.toFixed(1) }}°</dd>
-      <dt>Sky covered</dt>
-      <dd>{{ reading.coverage === null ? 'No open sky' : pct(reading.coverage) }}</dd>
-      <dt>Cloud transmission</dt>
-      <dd>{{ pct(reading.direct) }}</dd>
-      <dt>Terrain</dt>
-      <dd>{{ reading.blocked ? 'Obstructed' : 'Open' }}</dd>
-    </dl>
-  </div>
-  <p>
-    Clouds view at the sampled time. Count each visible direction once if clouds remove at least
-    9.52% of direct light. The estimate excludes terrain from {{ skySamples }} evenly spaced
-    directions. Transmission at center excludes terrain and clear air.
+  <p v-if="morphologyStudy && s.axis === 'sampling'">
+    Both sampling methods use the same physical field.
   </p>
-  <template v-if="study.scene.id === 'CL06'">
-    <h3>Moonlit Geminids</h3>
-    <button class="ui-button" :disabled="!!busy" @click="calculate('meteor')">
-      <ScanLine />{{ busy === 'meteor' ? 'Measuring…' : 'Measure meteor' }}
+  <p v-if="morphologyStudy && s.isolation !== 'both'">
+    Only the {{ s.isolation }} layer is included.
+  </p>
+  <template v-for="{ kind, columns, rows, failed } in tables" :key="kind">
+    <button v-if="kind === 'sky'" class="ui-button" :disabled="!!busy" @click="calculate('sky')">
+      <Crosshair />{{ busy === 'sky' ? 'Reading…' : 'Read sky at center' }}
     </button>
+    <template v-else>
+      <h3>Moonlit Geminids</h3>
+      <button class="ui-button" :disabled="!!busy" @click="calculate('meteor')">
+        <ScanLine />{{ busy === 'meteor' ? 'Measuring…' : 'Measure meteor' }}
+      </button>
+    </template>
     <div role="status" aria-atomic="true">
-      <p v-if="error">{{ error }}</p>
-      <template v-if="report">
-        <dl class="ui-readings">
-          <dt>Emission peak</dt>
-          <dd>{{ time(report.emittedMs) }}</dd>
-          <template v-if="report.clear">
-            <dt>Clear peak</dt>
-            <dd>{{ peak(report.clear) }}</dd>
-            <dt>Clear time</dt>
-            <dd>{{ time(report.clear.utc) }}</dd>
-            <dt>Direct fraction</dt>
-            <dd>{{ pct(report.clear.fraction) }}</dd>
-          </template>
-          <template v-if="report.cloudy && report.clear">
-            <dt>Cloudy peak</dt>
-            <dd>{{ peak(report.cloudy) }}</dd>
-            <dt>Cloudy time</dt>
-            <dd>{{ time(report.cloudy.utc) }}</dd>
-            <dt>Direct fraction</dt>
-            <dd>{{ pct(report.cloudy.fraction) }}</dd>
-            <dt>Peak shift</dt>
-            <dd>{{ (report.cloudy.utc - report.clear.utc).toFixed(2) }} ms</dd>
-          </template>
-        </dl>
-        <p v-if="!report.cloudy">
-          No measurable direct peak.
-          {{
-            report.clear
-              ? 'Cloud transmission stays below the measurement threshold.'
-              : 'Terrain hides the crossing.'
-          }}
-        </p>
+      <template v-if="rows.length">
+        <table v-if="split" class="lab-table model-table">
+          <thead>
+            <tr>
+              <th>{{ kind === 'sky' ? 'Snapshot' : 'Flight' }} · UTC</th>
+              <th v-for="(column, i) in columns" :key="i" scope="col">
+                {{ i === 0 ? 'Left' : 'Right' }}<br />{{ column.name }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in rows" :key="row">
+              <th scope="row">{{ row }}</th>
+              <td v-for="(column, i) in columns" :key="i">
+                {{ column.values[row]?.replace(' UTC', '') ?? '—' }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <template v-else>
+          <p v-if="morphologyStudy">{{ columns[0]!.name }}</p>
+          <dl class="ui-readings">
+            <template v-for="row in rows" :key="row"
+              ><dt>{{ row }}</dt>
+              <dd>{{ columns[0]!.values[row] }}</dd></template
+            >
+          </dl>
+        </template>
       </template>
+      <p v-if="failed.length" class="seed-warning">
+        {{ morphologyStudy ? failed.join(', ') + ' · ' : '' }}Measurement unavailable.
+        <button class="phase-link" :disabled="!!busy" @click="calculate(kind, true)">Retry</button>
+      </p>
     </div>
-    <p>
+    <p v-if="kind === 'sky'">
+      Count each visible direction once if clouds remove at least 9.52% of direct light. The
+      estimate excludes terrain from {{ skySamples }} evenly spaced directions. Transmission at
+      center excludes terrain and clear air.
+    </p>
+    <p v-else>
       Same flight and 0.20 mag per air mass in both cases. This compares direct light only. A
       negative shift means the peak arrived earlier.
     </p>
   </template>
-  <button v-else class="ui-button" @click="study.select('CL06')">Open Moonlit Geminids</button>
+  <button v-if="study.scene.source !== 'AU09'" class="ui-button" @click="study.select('CL06')">
+    Open Moonlit Geminids
+  </button>
 </template>

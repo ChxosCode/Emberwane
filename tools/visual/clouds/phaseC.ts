@@ -13,6 +13,7 @@ import { cloudRenderer, type CloudMode } from '../../../src/renderer/clouds'
 import { airProfile } from '../../../src/simulation/optics/profile'
 import { diagnostics, type Method } from './weather'
 import { trials } from './lab'
+import { resolveField } from './morphology'
 import { batch, measurePasses } from './passTimer'
 import { current } from './bridge'
 import { installCloudProbe } from './probeClouds'
@@ -52,15 +53,19 @@ export function createStudyWeather(
     draw(utc: number, size: Vector2, city: number) {
       const s = current!.settings
       const timer = batch
+      const shapes = s.axis === 'shape'
+      const weather = resolveField(s, 'left')
+      const other = shapes && s.split ? resolveField(s, 'right') : undefined
       const render = () =>
         clouds.render(
           {
-            comparison: trials[s.trial].config,
+            ...(!shapes && { comparison: trials[s.trial].config }),
             ...(timer && timer.scope !== 'combined' && { measure: timer.measure }),
-            weather: s.field!,
+            weather,
+            ...(other && { rightWeather: other }),
             quality: s.quality,
             left: modes[s.method],
-            right: s.split ? modes[s.other] : null,
+            right: s.split ? modes[shapes ? s.method : s.other] : null,
             divide: s.divide,
           },
           utc,

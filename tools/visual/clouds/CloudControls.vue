@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { diagnostics, selectMethod } from './weather'
+import { diagnostics, morphologyStudy, selectMethod } from './weather'
+import ShapeControls from './ShapeControls.vue'
 import LabControls from './LabControls.vue'
 import { Cloud, Crosshair, Dices, RotateCcw, Trash2, Undo2 } from '@lucide/vue'
 import {
   applyPattern,
+  applyWeatherPreset,
   editLayer,
   editRegion,
   families,
@@ -25,8 +27,11 @@ import Readings from './Readings.vue'
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
 const emit = defineEmits<{ place: [Deck, Region['kind'], number?] }>()
 const config = computed(() => study.settings.field!)
-const pages = ['Weather', 'Regions', 'Air', 'Readings', 'Lab'] as const
-const tab = ref<(typeof pages)[number]>(diagnostics ? 'Lab' : 'Weather')
+const pages = ['Weather', 'Shape', 'Regions', 'Air', 'Readings', 'Lab'] as const
+const visiblePages = pages.filter((name) =>
+  name === 'Shape' ? morphologyStudy : name !== 'Lab' || diagnostics,
+)
+const tab = ref<(typeof pages)[number]>(morphologyStudy ? 'Shape' : diagnostics ? 'Lab' : 'Weather')
 const selected = ref<number>()
 const undo = shallowRef<readonly Region[]>()
 const preset = ref<Pattern | ''>(scenePattern(study.scene))
@@ -67,7 +72,11 @@ watch(config, (w, prior) => {
 })
 function changePreset(event: Event) {
   preset.value = (event.target as HTMLSelectElement).value as Pattern
-  set(applyPattern(config.value, preset.value))
+  set(
+    morphologyStudy
+      ? applyWeatherPreset(config.value, preset.value, study.utcMs)
+      : applyPattern(config.value, preset.value),
+  )
   deck.value = config.value.high.coverage && !config.value.low.coverage ? 'high' : 'low'
 }
 function change(values: Parameters<typeof editLayer>[2]) {
@@ -114,7 +123,7 @@ const count = computed(() => config.value.regions.length)
 <template>
   <div class="deck-types phase-tabs" role="group" aria-label="Study controls">
     <button
-      v-for="name in diagnostics ? pages : pages.slice(0, 4)"
+      v-for="name in visiblePages"
       :key="name"
       class="carbon-button"
       :aria-pressed="tab === name"
@@ -124,7 +133,11 @@ const count = computed(() => config.value.regions.length)
     </button>
   </div>
   <p
-    v-if="study.settings.method === 'off' && !study.settings.split && tab !== 'Air'"
+    v-if="
+      study.settings.method === 'off' &&
+      (!study.settings.split || study.settings.axis === 'shape') &&
+      tab !== 'Air'
+    "
     class="seed-warning"
   >
     Clear hides all clouds.
@@ -175,7 +188,7 @@ const count = computed(() => config.value.regions.length)
   </template>
   <div
     class="deck-types"
-    v-if="tab === 'Weather' || tab === 'Regions'"
+    v-if="tab === 'Weather' || tab === 'Regions' || tab === 'Shape'"
     role="group"
     aria-label="Cloud layer"
   >
@@ -189,6 +202,19 @@ const count = computed(() => config.value.regions.length)
       {{ name }} · {{ config[id].coverage }}%
     </button>
   </div>
+  <ShapeControls v-if="tab === 'Shape'" :settings="study.settings" :deck="deck" />
+  <p
+    v-if="
+      morphologyStudy &&
+      (tab === 'Weather' || tab === 'Regions') &&
+      study.settings.isolation !== 'both' &&
+      study.settings.isolation !== deck
+    "
+    class="seed-warning"
+  >
+    The {{ deck }} layer is hidden.
+    <button class="phase-link" @click="study.settings.isolation = 'both'">Show both layers</button>
+  </p>
   <template v-if="tab === 'Weather'">
     <label
       >Formation<select
@@ -303,5 +329,8 @@ const count = computed(() => config.value.regions.length)
   </template>
   <LabControls v-else-if="tab === 'Lab'" :study="study" />
   <AirControls v-else-if="tab === 'Air'" :study="study" />
-  <Readings v-else :study="study" />
+  <div v-if="morphologyStudy" v-show="tab === 'Readings'" class="model-readings">
+    <Readings :study="study" />
+  </div>
+  <Readings v-else-if="tab === 'Readings'" :study="study" />
 </template>

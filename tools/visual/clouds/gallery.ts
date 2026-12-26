@@ -1,20 +1,41 @@
-interface Capture {
+import { clipControls, clipPlayer } from './morphologyClips.ts'
+
+export interface Capture {
   id: string
   name: string
   seed: number
   utcMs: number
   notes: string
   images: { label: string; file: string; difference: number | null }[]
+  clip?: {
+    fps: number
+    key: number
+    frames: { utcMs: number; azimuth: number; files: string[] }[]
+  }
 }
 
 // Keep the comparison usable from a local folder, including when file:// fetches are blocked.
-export function gallery(cases: Capture[]): string {
+export function gallery(cases: Capture[], morphology?: { width: number; height: number }): string {
   if (!cases.length) throw Error('No cloud captures')
+  const motion = !!cases[0]?.clip
+  const edition = morphology ? 'C.5.2' : 'C.5.1'
+  const title = motion ? 'Cloud motion' : 'Cloud comparisons'
+  const path = motion ? /^(?:[\w-]+\/)*[\w.-]+\.jpg$/i : /^(?:\.\/)?(?:[\w-]+\/)*[\w.-]+\.png$/i
   for (const item of cases) {
     if (item.images.length < 2) throw Error('Missing comparison for ' + item.id)
     for (const image of item.images) {
-      if (!/^(?:\.\/)?(?:[\w-]+\/)*[\w.-]+\.png$/i.test(image.file))
-        throw Error('Expected a local PNG')
+      if (!path.test(image.file)) throw Error('Expected a local image')
+    }
+    if (motion) {
+      if (!item.clip?.frames[item.clip.key] || item.clip.fps <= 0)
+        throw Error('Missing motion clip')
+      for (const frame of item.clip.frames) {
+        if (
+          frame.files.length !== item.images.length ||
+          frame.files.some((file) => !path.test(file))
+        )
+          throw Error('Incomplete motion clip')
+      }
     }
   }
   const data = JSON.stringify(cases).replaceAll('<', '\\u003c')
@@ -22,7 +43,7 @@ export function gallery(cases: Capture[]): string {
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cloud comparisons · Emberwane C.5.1</title>
+<title>${title} · Emberwane ${edition}</title>
 <style>
   * {box-sizing:border-box}
   :root {color-scheme:dark; background:#101113; color:#f3f4f5; font:15px/1.45 system-ui,sans-serif}
@@ -67,7 +88,7 @@ export function gallery(cases: Capture[]): string {
   }
 </style>
 <header>
-  <div><small class="tag">EMBERWANE / C.5.1</small><h1>Cloud comparisons</h1></div>
+  <div><small class="tag">EMBERWANE / ${edition}</small><h1>${title}</h1></div>
   <select aria-label="Scene" id="scene"></select>
 </header>
 <main>
@@ -83,17 +104,17 @@ export function gallery(cases: Capture[]): string {
       <img id="b" alt=""><img id="a" alt=""><i></i>
       <input type="range" id="cut" aria-label="Comparison divider" min="0" max="100" value="50">
     </div>
+    ${motion ? clipControls : ''}
     <div class="links">
       <a id="openA" target="_blank" rel="noopener"></a>
-      <span>1280 × 800</span>
+      <span>${morphology?.width ?? 1280} × ${morphology?.height ?? 800}</span>
       <a id="openB" target="_blank" rel="noopener"></a>
     </div>
-    <div aria-live="polite">
+    <div aria-live="${motion ? 'off' : 'polite'}">
       <div class="meta"><span id="time"></span><span id="diff"></span></div>
       <p id="notes"></p>
     </div>
-    <small>Drag the divider or focus it and use arrow keys. Mean absolute RGB differences compare
-      a fixed crop with Reference. Realism needs a separate visual review.</small>
+    <small>Drag the divider or focus it and use arrow keys. ${motion ? 'Matched JPEG captures replay at a fixed rate. Playback here does not measure GPU speed.' : morphology ? 'Match sampling settings to compare shapes. Reference samples the same field more densely. Transmission shows direct light from black (blocked) to white (clear).' : 'Mean absolute RGB differences compare a fixed crop with Reference. Realism needs a separate visual review.'}</small>
   </section>
   <nav id="strip" aria-label="All scenes"></nav>
 </main>
@@ -116,8 +137,10 @@ export function gallery(cases: Capture[]): string {
     divide()
   })
   cut.oninput = divide
+  ${motion ? clipPlayer : ''}
   function compare() {
     const shot = captures[scene.selectedIndex]
+    ${motion ? 'return drawClip(position.valueAsNumber)' : ''}
     const differences = sides.map((select,i) => {
       const image = shot.images[select.selectedIndex]
       const link = byId(i ? 'openB' : 'openA'), photo = byId(i ? 'b' : 'a')
@@ -126,7 +149,7 @@ export function gallery(cases: Capture[]): string {
       link.href = photo.src = image.file
       return image.difference === null ? '—' : image.difference.toFixed(2)
     })
-    byId('diff').textContent = 'RGB difference · Left ' + differences[0] + ' / Right ' + differences[1]
+    if (!${!!morphology}) byId('diff').textContent = 'RGB difference · Left ' + differences[0] + ' / Right ' + differences[1]
   }
   function show() {
     const shot = captures[scene.selectedIndex]
@@ -134,13 +157,14 @@ export function gallery(cases: Capture[]): string {
       const previous = select.value
       select.replaceChildren(...shot.images.map(image => new Option(image.label)))
       select.value = shot.images.some(image => image.label === previous)
-        ? previous : i ? 'Reference' : shot.images[0].label
+        ? previous : i ? ${morphology ? "(shot.images.find(img=>img.label==='Specialized')??shot.images[1]).label" : "'Reference'"} : shot.images[0].label
       if (select.selectedIndex < 0) select.selectedIndex = i
     })
     if (sides[0].selectedIndex === sides[1].selectedIndex) sides[0].selectedIndex = sides[1].selectedIndex === 0 ? 1 : 0
     Array.from(strip.children).forEach((button,i) => button.setAttribute('aria-pressed', i === scene.selectedIndex))
     byId('notes').textContent = shot.notes
     byId('time').textContent = 'Seed ' + shot.seed + ' · ' + new Date(shot.utcMs).toISOString().replace('T',' ').replace('Z',' UTC')
+    ${motion ? 'startClip(shot.clip)' : ''}
     compare()
   }
   captures.forEach((shot,i) => {

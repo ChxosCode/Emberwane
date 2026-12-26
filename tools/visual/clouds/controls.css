@@ -516,3 +516,87 @@
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* Structural comparisons share the sky controls and keep the sampling
+   profile independent of each model selector. */
+.wx-models .phase-tabs:has(button:nth-child(6)) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.wx-models .side b {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wx-models .side.generator {
+  min-width: 0;
+}
+.wx-models .side.cloud-display {
+  color: var(--carbon-soft);
+  background: var(--carbon-field);
+}
+.wx-models .shape-lock {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wx-models .shape-lock svg,
+.wx-models .study-range svg {
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 4px;
+  vertical-align: middle;
+}
+.wx-models .model-readings {
+  display: grid;
+  min-width: 0;
+  gap: 11px;
+}
+.wx-models .model-table {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+.wx-models .model-table th:first-child {
+  width: 34%;
+}
+.wx-models .model-table tbody tr:nth-child(odd) {
+  background: var(--carbon-field);
+}
+.wx-models .model-table th,
+.wx-models .model-table td {
+  padding: 4px 3px;
+}
+.wx-models .model-table td {
+  color: var(--carbon-text);
+}
+@media (min-width: 811px) and (max-width: 940px) {
+  .wx-models .study-top:has(.model-pair) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+  .wx-models .model-pair {
+    grid-area: 2/1/3/-1;
+  }
+}
+@media (max-width: 450px) {
+  .wx-models .model-pair {
+    width: 100%;
+    max-width: 380px;
+  }
+  .wx-models .model-pair .side {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 3px;
+    font-size: 12px;
+    gap: 1px;
+  }
+  .wx-models .model-pair .side svg:last-of-type {
+    display: none;
+  }
+  .wx-models .model-pair .side svg:first-of-type:not(:last-of-type) {
+    width: 12px;
+  }
+}

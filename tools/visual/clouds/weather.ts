@@ -1,8 +1,10 @@
 import type { View } from '../../../src/observer/view'
+import type { Comparison } from './morphology'
 
 const phase =
   typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('phase')
-export const diagnostics = phase === 'c5'
+export const morphologyStudy = phase === 'c52'
+export const diagnostics = phase === 'c5' || morphologyStudy
 export const phaseC = phase === 'c' || diagnostics
 export const methods = { off: 'Original', A: 'Layers', B: 'Hybrid', C: 'Volume' } as const
 export type Method = keyof typeof methods
@@ -25,7 +27,7 @@ export interface Clearing {
   slope: Pair
   radius: number
 }
-export interface Settings {
+export interface Settings extends Comparison {
   trial: import('./lab').Trial
   sceneVisit: number
   field: import('../../../src/simulation/clouds/weather').Weather | null

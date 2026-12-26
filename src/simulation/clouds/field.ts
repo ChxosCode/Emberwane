@@ -1,4 +1,6 @@
-import { billows, weatherMap, noiseSize, mapSize } from './noise.ts'
+import { fract, salt, map, mix, smooth, volume, type UVW } from './texture.ts'
+import { formation, bankDensity, placedDensity, type ShapeFrame } from './formation.ts'
+export { fieldBytes } from './texture.ts'
 import {
   active,
   altitude,
@@ -15,65 +17,6 @@ import {
   type Weather,
 } from './weather.ts'
 
-// The GPU uploads these same bytes in units of 1/256. All three axes
-// repeat and samples at the centers of texels are exact on the CPU.
-let data: { map: Uint8Array; volume: Uint8Array } | undefined
-export function fieldBytes() {
-  return (data ??= { map: weatherMap(), volume: billows() })
-}
-const mix = (a: number, b: number, f: number) => a + (b - a) * f
-function smooth(lo: number, hi: number, v: number) {
-  const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo)))
-  return t * t * (3 - 2 * t)
-}
-function map(u: number, v: number, c: number) {
-  const bytes = fieldBytes().map,
-    n = mapSize
-  const a = u * n - 0.5,
-    b = v * n - 0.5,
-    x = Math.floor(a),
-    y = Math.floor(b)
-  const i = (x & (n - 1)) * 4 + c,
-    j = ((x + 1) & (n - 1)) * 4 + c
-  const y0 = (y & (n - 1)) * n * 4,
-    y1 = ((y + 1) & (n - 1)) * n * 4
-  return (
-    mix(
-      mix(bytes[y0 + i]!, bytes[y0 + j]!, a - x),
-      mix(bytes[y1 + i]!, bytes[y1 + j]!, a - x),
-      b - y,
-    ) / 256
-  )
-}
-function volume(u: number, v: number, w: number) {
-  const bytes = fieldBytes().volume,
-    n = noiseSize
-  const a = u * n - 0.5,
-    b = v * n - 0.5,
-    c = w * n - 0.5,
-    x = Math.floor(a),
-    y = Math.floor(b),
-    z = Math.floor(c)
-  const i = x & (n - 1),
-    j = (x + 1) & (n - 1),
-    y0 = (y & (n - 1)) * n,
-    y1 = ((y + 1) & (n - 1)) * n
-  const row = (k: number) =>
-    mix(
-      mix(bytes[k + y0 + i]!, bytes[k + y0 + j]!, a - x),
-      mix(bytes[k + y1 + i]!, bytes[k + y1 + j]!, a - x),
-      b - y,
-    )
-  return mix(row((z & (n - 1)) * n * n), row(((z + 1) & (n - 1)) * n * n), c - z) / 256
-}
-
-type UVW = [number, number, number]
-const fract = (x: number) => x - Math.floor(x)
-function salt(seed: number, key: number) {
-  let h = Math.imul((seed | 0) ^ key, 0x9e3779b1)
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
-  return ((h ^ (h >>> 13)) >>> 0) / 4294967296
-}
 export interface RegionSample {
   ray: Ray
   shift: Point
@@ -81,6 +24,7 @@ export interface RegionSample {
   strength: number
   softness: number
   clearing: boolean
+  seed: number
 }
 export interface DeckFrame {
   layer: Layer
@@ -90,6 +34,7 @@ export interface DeckFrame {
   regions: RegionSample[]
   radius: number
   front: number
+  shape: ShapeFrame | undefined
 }
 
 // World positions are local. Wrap each octave's displacement in double
@@ -116,6 +61,7 @@ export function deckFrame(w: Weather, d: Deck, utcMs: number): DeckFrame {
     .filter((r) => r.deck === d)
     .map((r) => ({
       ray: r.ray,
+      seed: r.shapeSeed ?? r.id,
       shift: displacement(r, m),
       radius: r.radius,
       softness: r.softness,
@@ -123,6 +69,7 @@ export function deckFrame(w: Weather, d: Deck, utcMs: number): DeckFrame {
       clearing: r.kind === 'clearing',
     }))
   return {
+    shape: w.morphology && formation(w.morphology, d, w.seed, x, z, e),
     layer: l,
     family,
     regions,
@@ -164,6 +111,18 @@ export function densityAt(frame: DeckFrame, east: number, south: number, h: numb
     const z = (south - region.shift.z - distance * region.ray.z) / region.radius
     let radial = Math.sqrt(x * x + z * z)
     if (radial > 1.5) continue
+    if (!region.clearing && frame.shape) {
+      // An extreme shear with a hard edge can push one lobe beyond
+      // the fast rejection radius. Fade the last fringe before it.
+      const fade = 1 - smooth(1.35, 1.5, radial)
+      addition = Math.max(
+        addition,
+        fade *
+          region.strength *
+          placedDensity(frame.shape, f, region.seed, x, z, h, region.softness),
+      )
+      continue
+    }
     if (!region.clearing) {
       const mass = volume(0.27 * x + 0.14, 0.27 * z + 0.65, h * 0.42 + 0.36) - 0.5
       const tufts = volume(0.81 * x + 0.15, 0.81 * z + 0.31, h * 0.73) - 0.5
@@ -175,6 +134,27 @@ export function densityAt(frame: DeckFrame, east: number, south: number, h: numb
     else addition = Math.max(addition, strength)
   }
   if (opening <= 0 || (!addition && !l.coverage)) return 0
+  if (frame.shape) {
+    if (!l.coverage) return opening * addition
+    const { leanX, leanZ } = frame.shape
+    const level = f >= 3 ? 0 : h - 0.14
+    const footprint = generatedFootprint(
+      frame,
+      east + level * leanX * l.scale,
+      south + level * leanZ * l.scale,
+    )
+    // The common footprint is a regional target. Let high ice trail into
+    // its margins rather than stamping the silhouette of the mask.
+    if (f === 3) {
+      const amount = l.coverage * 0.01
+      const margin = smooth(0.66 - amount, 1.34 - amount, footprint.broad) * smooth(0, 0.08, amount)
+      footprint.mask = mix(footprint.mask, margin, frame.shape.model === 3 ? 0.96 : 0.6)
+    }
+    return (
+      opening *
+      Math.max(addition, footprint.mask > 0 ? bankDensity(frame.shape, f, footprint, h) : 0)
+    )
+  }
   const { x, z, broad, fine, mask } = generatedFootprint(frame, east, south)
   const high = f >= 3
   const cover = Math.max(mask, addition)

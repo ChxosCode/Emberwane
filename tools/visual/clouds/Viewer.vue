@@ -21,11 +21,14 @@ import StudyPlayback from '../StudyPlayback.vue'
 import { LunarStatus } from '../useSkyStudy'
 import { placeRegion, type Region } from '../../../src/simulation/clouds/weather'
 import WeatherControls from './WeatherControls.vue'
+import GeneratorControls from './GeneratorControls.vue'
+import { profileLabel } from './morphology'
 import { useCloudStudy } from './study'
 import { scenes, site } from './scenes'
 import { trials } from './lab'
 import {
   diagnostics,
+  morphologyStudy,
   methods as cloudMethods,
   selectMethod,
   skyRay,
@@ -38,12 +41,24 @@ const canvas = useTemplateRef('canvas')
 const study = useCloudStudy(canvas)
 const settings = study.settings
 const modern = !!settings.field
+const comparingModels = computed(() => morphologyStudy && settings.axis === 'shape')
+const phaseTitle = computed(() =>
+  morphologyStudy
+    ? 'C.5.2'
+    : diagnostics
+      ? 'C.5.1'
+      : modern
+        ? 'Phase C'
+        : settings.airMode
+          ? 'Clear sky'
+          : 'Cloud study',
+)
 const methods = computed<Partial<Record<Method, string>>>(() =>
   modern
     ? {
         off: 'Clear',
         B: diagnostics ? settings.quality[0]!.toUpperCase() + settings.quality.slice(1) : 'Clouds',
-        C: trials[settings.trial].label,
+        C: comparingModels.value ? 'Reference' : trials[settings.trial].label,
         A: 'Transmission',
       }
     : settings.airMode
@@ -63,6 +78,8 @@ const aiming = ref<{ deck: Deck; radius: number; kind?: Region['kind']; id?: num
 const label = (m: Method) =>
   modern || m === 'off' ? methods.value[m] : m + ' · ' + methods.value[m]
 function placeLocal(deck: Deck, kind: Region['kind'], id?: number) {
+  if (morphologyStudy && settings.isolation !== 'both' && settings.isolation !== deck)
+    settings.isolation = 'both'
   aim(deck, 1)
   aiming.value = { deck, radius: 1, kind, ...(id !== undefined && { id }) }
 }
@@ -82,9 +99,11 @@ const shortcuts = computed(() => [
   modern
     ? [
         'B / C / T',
-        diagnostics
-          ? 'Quality, lab comparison or transmission'
-          : 'Clouds, Reference or Transmission',
+        comparingModels.value
+          ? 'Quality, reference or transmission'
+          : diagnostics
+            ? 'Quality, lab comparison or transmission'
+            : 'Clouds, Reference or Transmission',
       ]
     : settings.airMode
       ? ['A / B', 'Phase A or Phase B']
@@ -118,7 +137,8 @@ function toggleUI() {
   canvas.value?.focus()
 }
 function aim(deck: Deck, radius: number) {
-  if (settings.method === 'off' && !settings.split) selectMethod(settings, 'B')
+  if (settings.method === 'off' && (!settings.split || comparingModels.value))
+    selectMethod(settings, 'B')
   invalidAim.value = false
   aiming.value = { deck, radius }
   panel.value = null
@@ -314,15 +334,17 @@ onBeforeUnmount(() => {
 <template>
   <main
     class="aurora wx carbon-surface"
-    :class="{ 'wx-phase': modern }"
+    :class="{ 'wx-phase': modern, 'wx-models': morphologyStudy }"
     :aria-label="
-      diagnostics
-        ? 'Cloud diagnostics'
-        : modern
-          ? 'Phase C cloud study'
-          : settings.airMode
-            ? 'Clear sky study'
-            : 'Cloud study'
+      morphologyStudy
+        ? 'Cloud morphology study'
+        : diagnostics
+          ? 'Cloud diagnostics'
+          : modern
+            ? 'Phase C cloud study'
+            : settings.airMode
+              ? 'Clear sky study'
+              : 'Cloud study'
     "
   >
     <LunarStatus />
@@ -365,11 +387,11 @@ onBeforeUnmount(() => {
         aria-valuemax="96"
         :aria-valuenow="Math.round(settings.divide)"
         :aria-valuetext="
-          methods[settings.method] +
+          (comparingModels ? profileLabel(settings, 'left') : methods[settings.method]) +
           ' ' +
           Math.round(settings.divide) +
           '%, ' +
-          methods[settings.other] +
+          (comparingModels ? profileLabel(settings, 'right') : methods[settings.other]) +
           ' ' +
           Math.round(100 - settings.divide) +
           '%'
@@ -387,7 +409,7 @@ onBeforeUnmount(() => {
         !hidden &&
         !aiming &&
         !panel &&
-        (settings.method === 'A' || (settings.split && settings.other === 'A'))
+        (settings.method === 'A' || (!comparingModels && settings.split && settings.other === 'A'))
       "
       class="beam-key"
     >
@@ -409,18 +431,7 @@ onBeforeUnmount(() => {
       <div v-else class="study-top">
         <div class="scene-nav carbon-box">
           <label class="scene-choice ui-focus">
-            <span
-              >{{
-                diagnostics
-                  ? 'C.5.1'
-                  : modern
-                    ? 'Phase C'
-                    : settings.airMode
-                      ? 'Clear sky'
-                      : 'Cloud study'
-              }}
-              · {{ study.scene.id }}</span
-            >
+            <span>{{ phaseTitle }} · {{ study.scene.id }}</span>
             <strong>{{ study.scene.name }}</strong><ChevronDown />
             <select aria-label="Scene" :value="study.scene.id" @change="scene">
               <option v-for="s in scenes" :key="s.id" :value="s.id">
@@ -437,8 +448,14 @@ onBeforeUnmount(() => {
             <ScanLine />
           </button>
         </div>
-        <div class="techniques study-glass" role="group" aria-label="Rendering method">
-          <template v-if="settings.split">
+        <div
+          class="techniques study-glass"
+          :class="{ 'model-pair': comparingModels && settings.split }"
+          role="group"
+          aria-label="Rendering method"
+        >
+          <GeneratorControls v-if="comparingModels" :settings="settings" :names="methods" />
+          <template v-else-if="settings.split">
             <label class="side ui-focus">
               {{ label(settings.method) }}<ChevronDown />
               <select aria-label="Left method" :value="settings.method" @change="changeSide">
@@ -575,7 +592,25 @@ onBeforeUnmount(() => {
             Split view. Jump to a key moment with the icon beside Scene.
           </p>
           <template v-if="modern">
-            <p v-if="diagnostics">
+            <template v-if="morphologyStudy">
+              <p>
+                Choose a generator beside the scene. Press S to compare two models against the same
+                weather at the same resolution.
+              </p>
+              <p>
+                Use Adjust → Shape to isolate layers or freeze settings on one side. Both skies keep
+                moving. In one view, Compare settings copies your model and freezes its left side.
+              </p>
+              <p>
+                Readings measures both models together. Lab → Compare sampling checks one generator
+                at different rendering settings. Compare models returns to the generator selectors.
+              </p>
+              <p>
+                <a href="/?phase=c5" target="_blank" rel="noopener">C.5.1 diagnostics</a> ·
+                <a href="/?phase=c" target="_blank" rel="noopener">Original Phase C</a>
+              </p>
+            </template>
+            <p v-else-if="diagnostics">
               Adjust → Lab sets the comparison (C). Use B for the selected quality or compare both
               sides. Measurements use the same weather throughout.
               <a href="/?phase=c" target="_blank" rel="noopener">Original Phase C</a>

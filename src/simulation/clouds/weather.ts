@@ -1,4 +1,5 @@
 import type { AirProfile } from '../optics/profile'
+import type { Morphology } from './morphology'
 
 // Coordinates follow the sky renderer: east, up, south. Distances above
 // the site are in km. Positive headings turn clockwise from north.
@@ -25,6 +26,7 @@ export type Parameter = Exclude<keyof Layer, 'family' | 'phase' | 'front'>
 export const regionLimit = 8
 export interface Region {
   id: number
+  shapeSeed?: number
   deck: Deck
   kind: 'cloud' | 'clearing'
   ray: Ray
@@ -38,6 +40,7 @@ export interface Region {
 }
 export interface Weather {
   revision: 1
+  morphology?: Morphology
   epochMs: number
   radius: number
   seed: number
@@ -220,6 +223,39 @@ export function applyPattern(w: Weather, preset: Pattern): Weather {
   }
 }
 
+// Unlike the archive, change the wind at the current instant. Carry
+// evolution through a preset swap even if the new layer is transparent.
+export function applyWeatherPreset(w: Weather, preset: Pattern, utcMs: number): Weather {
+  const next = layers(preset)
+  const at = seconds(w, utcMs)
+  for (const deck of ['low', 'high'] as const) next[deck].phase = movement(w[deck], at)
+  const regions = w.regions.map((r) => {
+    const before = w[r.deck],
+      after = next[r.deck]
+    const height = before.base + before.thickness / 2
+    if (height === after.base + after.thickness / 2) return r
+    // Re-aim a drifted center through the new shell. Otherwise the same
+    // kilometre offset would jump on screen when the preset changes height.
+    const delta = displacement(r, after.phase)
+    if (delta.x === 0 && delta.z === 0) return r
+    const t = shell(w.radius, height, r.ray.y)
+    const x = r.ray.x * t + delta.x,
+      z = r.ray.z * t + delta.z
+    const y2 = height * (2 * w.radius + height) - x * x - z * z
+    if (y2 <= 0) return r // Already past the horizon, keep its world displacement.
+    const y = y2 / (Math.sqrt(w.radius * w.radius + y2) + w.radius)
+    const d = Math.hypot(x, y, z)
+    return {
+      ...r,
+      ray: { x: x / d, y: y / d, z: z / d },
+      at,
+      origin: after.phase.offset,
+      pin: { x: 0, z: 0 },
+    }
+  })
+  return { ...w, ...next, regions }
+}
+
 export function placeRegion(
   w: Weather,
   deck: Deck,
@@ -241,6 +277,7 @@ export function placeRegion(
   if (w.regions.length >= regionLimit) return w
   const region: Region = {
     id: w.nextId,
+    shapeSeed: (w.seed ^ Math.imul(w.nextId, 0x9e3779b1)) >>> 0,
     deck,
     kind,
     ray,

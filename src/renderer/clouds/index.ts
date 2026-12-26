@@ -40,11 +40,13 @@ import field from './field.glsl?raw'
 import lighting from './light.frag.glsl?raw'
 import composite from './composite.frag.glsl?raw'
 import { sampling, type CloudPass, type Sampling } from './sampling'
+import { bindMorphology } from './morphology'
 
 export type CloudMode = 'clear' | 'clouds' | 'reference' | 'transmission'
 const index = { clear: 0, clouds: 1, reference: 2, transmission: 3 }
 export interface CloudView {
   weather: Weather
+  rightWeather?: Weather
   quality: Exclude<keyof typeof sampling, 'reference'>
   comparison?: Sampling
   measure?: (pass: CloudPass, draw: () => void) => void
@@ -55,7 +57,9 @@ export interface CloudView {
 type Tables = ReturnType<typeof clearLight>['tables']
 type Surface = Mesh<PlaneGeometry, ShaderMaterial>
 function bindField() {
+  const shape = bindMorphology()
   const uniforms = {
+    ...shape.uniforms,
     siteRadius: { value: 6371 },
     weatherMap: { value: null as Texture | null },
     billows: { value: null as Texture | null },
@@ -67,6 +71,7 @@ function bindField() {
     ranges: { value: new Vector2() },
   }
   function load(frame: CloudFrame) {
+    shape.load(frame)
     if (!uniforms.weatherMap.value) {
       const { map, volume } = fieldBytes()
       const half = (n: number) => DataUtils.toHalfFloat(n / 256)
@@ -165,7 +170,35 @@ export function cloudRenderer(
       quad = new Mesh(plane, mat)
     quad.frustumCulled = false
     scene.add(quad)
-    return { scene, mat }
+    // Keep the original programs available during comparisons. Swapping
+    // the same material's defines on every draw would churn shader programs.
+    const variants = new Map<number, ShaderMaterial>([[0, mat]])
+    function select(w: Weather) {
+      const key = (w.regions.length ? 0 : 1) + (w.morphology ? 2 : 0)
+      let variant = variants.get(key)
+      if (!variant) {
+        variant = new ShaderMaterial({
+          uniforms,
+          vertexShader,
+          fragmentShader: source,
+          depthTest: false,
+          depthWrite: false,
+          defines: {
+            ...(!w.regions.length && { GENERATED_ONLY: 1 }),
+            ...(w.morphology && { MORPHOLOGY: 1 }),
+          },
+        })
+        variants.set(key, variant)
+      }
+      quad.material = variant
+    }
+    return {
+      scene,
+      select,
+      dispose() {
+        for (const v of variants.values()) v.dispose()
+      },
+    }
   }
   const march = pass([field, illumination, airPath, lighting].join('\n'))
   const combine = pass([field, illumination, atmosphere, composite].join('\n'))
@@ -186,7 +219,6 @@ export function cloudRenderer(
         base,
     )
   const targets: (WebGLRenderTarget | undefined)[] = []
-  let generatedOnly = false
   let allocated = false
   function free(i: number) {
     targets[i]?.dispose()
@@ -211,10 +243,11 @@ export function cloudRenderer(
   ) {
     const { left, right, quality, weather } = view
     const frame = cloudFrame(weather, utcMs)
-    const empty = !frame.low.enabled && !frame.high.enabled
-    const mode = (m: CloudMode) => (empty && m !== 'transmission' ? 0 : index[m])
+    const other = right && view.rightWeather ? cloudFrame(view.rightWeather, utcMs) : undefined
+    const mode = (m: CloudMode, f: CloudFrame) =>
+      !f.low.enabled && !f.high.enabled && m !== 'transmission' ? 0 : index[m]
     const u = uniforms
-    u.modes.value.set(mode(left), right ? mode(right) : 0)
+    u.modes.value.set(mode(left, frame), right ? mode(right, other ?? frame) : 0)
     u.groundShade.value = 1
     if (!u.modes.value.x && !u.modes.value.y) {
       release()
@@ -224,17 +257,12 @@ export function cloudRenderer(
     }
     if (terrain.parent !== combine.scene) combine.scene.add(terrain)
     allocated = true
-    // Avoid a dynamic loop nested inside every shadow sample in unedited skies.
-    if (generatedOnly !== !weather.regions.length) {
-      generatedOnly = !weather.regions.length
-      for (const mat of [march.mat, combine.mat]) {
-        mat.defines = generatedOnly ? { GENERATED_ONLY: 1 } : {}
-        mat.needsUpdate = true
-      }
-    }
+    const cut = Math.round((size.x * view.divide) / 100)
     data.load(frame)
+    march.select(weather)
+    combine.select(weather)
     u.imageSize.value.copy(size)
-    u.divider.value = right ? view.divide / 100 : 1
+    u.divider.value = other ? cut / size.x : right ? view.divide / 100 : 1
     u.urban.value = city
     u.airLit.value = !!tables
     u.airColumns.value = tables?.columns ?? null
@@ -245,33 +273,36 @@ export function cloudRenderer(
     u.nearAir.value.set(air.molecularDepth, air.aerosolDepth, air.aerosolHeight)
     const solar = light.sun.value
     const source = solar.y > 0 ? solar : light.moonRadius.value ? light.moon.value : null
-    const direct = source && source.y > 0 ? cloudTransmission(frame, source, Infinity, 32) : 1
-    const opacity = (['low', 'high'] as const).map((d) => {
-      const { layer: l, regions, radius } = frame[d]
-      const height = l.base + 0.5 * l.thickness
-      // A broad angular estimate for a panorama with no per-pixel depth.
-      // Direct shadow above is sampled from the actual intervening field.
-      let added = 0,
-        open = 1
-      for (const region of regions) {
-        const t = shell(radius, height, region.ray.y)
-        const distance = Math.hypot(
-          t * region.ray.x + region.shift.x,
-          t * region.ray.z + region.shift.z,
-          height,
-        )
-        const amount = region.strength * (1 - distance / Math.hypot(distance, region.radius))
-        if (region.clearing) open *= 1 - amount
-        else added += amount
-      }
-      return open * Math.min(1, 0.01 * l.coverage + added) * (1 - Math.exp(-0.65 * l.depth))
-    })
-    const amount = 1 - (1 - opacity[0]!) * (1 - opacity[1]!)
-    u.groundShade.value =
-      1 - 0.28 * (1 - direct) - amount * (solar.y > 0 ? 0.22 : 0.19 - 0.28 * city)
+    function shade(frame: CloudFrame) {
+      const direct = source && source.y > 0 ? cloudTransmission(frame, source, Infinity, 32) : 1
+      const opacity = (['low', 'high'] as const).map((d) => {
+        const { layer: l, regions, radius } = frame[d]
+        const height = l.base + 0.5 * l.thickness
+        // A broad angular estimate for a panorama with no per-pixel depth.
+        // Direct shadow above is sampled from the actual intervening field.
+        let added = 0,
+          open = 1
+        for (const region of regions) {
+          const t = shell(radius, height, region.ray.y)
+          const distance = Math.hypot(
+            t * region.ray.x + region.shift.x,
+            t * region.ray.z + region.shift.z,
+            height,
+          )
+          const amount = region.strength * (1 - distance / Math.hypot(distance, region.radius))
+          if (region.clearing) open *= 1 - amount
+          else added += amount
+        }
+        return open * Math.min(1, 0.01 * l.coverage + added) * (1 - Math.exp(-0.65 * l.depth))
+      })
+      const amount = 1 - (1 - opacity[0]!) * (1 - opacity[1]!)
+      return 1 - 0.28 * (1 - direct) - amount * (solar.y > 0 ? 0.22 : 0.19 - 0.28 * city)
+    }
+    const leftShade = shade(frame)
+    u.groundShade.value = leftShade
     original.setSize(size.x, size.y)
     function side(i: number, method: CloudMode, from: number, to: number) {
-      if (!mode(method)) {
+      if (!u.modes.value.getComponent(i)) {
         free(i)
         return
       }
@@ -306,12 +337,39 @@ export function cloudRenderer(
       })
       run('volume', () => {
         side(0, left, 0, u.divider.value)
+        if (other && view.rightWeather) {
+          data.load(other)
+          march.select(view.rightWeather)
+        }
         side(1, right ?? 'clear', u.divider.value, 1)
       })
     } finally {
       renderer.setRenderTarget(null)
     }
-    run('composite', () => renderer.render(combine.scene, camera))
+    // A model comparison also changes sharp-beam attenuation, foreground
+    // air and ground lighting. Rebind the full field on both sides of the
+    // cut. The scissor is in logical pixels, the shader uses buffer pixels.
+    if (!other || !view.rightWeather) {
+      run('composite', () => renderer.render(combine.scene, camera))
+      return
+    }
+    const old = renderer.getScissor(new Vector4())
+    const wasEnabled = renderer.getScissorTest()
+    const dpr = renderer.getPixelRatio()
+    try {
+      renderer.setScissorTest(true)
+      renderer.setScissor(0, 0, cut / dpr, size.y / dpr)
+      data.load(frame)
+      renderer.render(combine.scene, camera)
+      renderer.setScissor(cut / dpr, 0, (size.x - cut) / dpr, size.y / dpr)
+      data.load(other)
+      combine.select(view.rightWeather)
+      u.groundShade.value = shade(other)
+      renderer.render(combine.scene, camera)
+    } finally {
+      renderer.setScissor(old)
+      renderer.setScissorTest(wasEnabled)
+    }
   }
   return {
     render,
@@ -328,8 +386,8 @@ export function cloudRenderer(
     },
     dispose() {
       release()
-      march.mat.dispose()
-      combine.mat.dispose()
+      march.dispose()
+      combine.dispose()
       plane.dispose()
     },
   }

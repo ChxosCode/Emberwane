@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { expect, type Page } from '@playwright/test'
 import { cloudFrame, cloudTransmission, densityAt } from '../../../src/simulation/clouds/field.ts'
+import type { Morphology } from '../../../src/simulation/clouds/morphology.ts'
 import {
   weather,
   placeRegion,
@@ -23,7 +24,7 @@ function vector(a: number, h: number): Ray {
   return { x: q * Math.sin(a), y: h, z: -q * Math.cos(a) }
 }
 
-async function parity(p: Page) {
+export async function parity(p: Page, morphology?: Morphology) {
   const at = 1797285608000
   const site = { radius: 6371.18 }
   const base = weather('layered', 12343, at - 8000, site)
@@ -54,7 +55,8 @@ async function parity(p: Page) {
   let density = 0,
     transmission = 0
   const results = []
-  for (const { w, time } of checks) {
+  for (const { w: input, time } of checks) {
+    const w = morphology ? { ...input, morphology } : input
     const frame = cloudFrame(w, time)
     const rays = [
       near,
