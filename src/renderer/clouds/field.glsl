@@ -56,6 +56,48 @@ float growthPulse(float t){
   return smoothstep(.06,.90,1.-abs(2.*fract(t)-1.));
 }
 
+#ifdef ARTISTIC_STUDY
+#define ARTISTIC_BANK 1
+// D.1.5. Matches simulation/clouds/artistic.ts. Reuse the ordinary uniform
+// slots for the five wrapped octaves and the finest 3D edge pattern.
+// The original Phase A textures were normalized 8-bit (/255) instead of
+// the /256 half floats shared with the CPU observer.
+const float artisticGain=256./255.;
+float artisticBank(vec2 xy,float h,float amount,float front){
+  vec2 shift=displacementMap(xy*(.43/12.)+offsets[0].xy)*artisticGain-.5;
+  vec4 cloud=pattern(xy/12.+offsets[1].xy+.024*shift)*artisticGain;
+  float fine=pattern(xy*.225+offsets[2].xy+.0648*shift).b*artisticGain;
+  float rank=cloud.r+.115*(fine-.5)+.055*(cloud.a-.5);
+  float mask=smoothstep(1.-amount-.1364,1.-amount+.31,rank);
+  mask=mix(mask,1.,smoothstep(.88,1.,amount))*(.64+.36*cloud.b)*smoothstep(0.,.1,amount);
+  if(form[0].z>0.)mask*=1.-smoothstep(-3.,3.,front+4.*shift.x);
+  if(mask<=.001)return 0.;
+  vec3 q=vec3(xy,.56*h)*.47;
+  float body=textureLod(billows,q+offsets[3],0.).r*artisticGain-.5;
+  float tuft=textureLod(billows,q*3.81+offsets[4],0.).r*artisticGain-.5;
+  if(shapeModel==4){
+    float mass=body+.52*tuft;
+    float bottom=mass*.2,cap=.25+.86*mask+.27*mass;
+    float column=mask*smoothstep(bottom,bottom+.12,h)*(1.-smoothstep(cap-.29,cap,h));
+    float lace=textureLod(billows,q*12.5+shapeOffset[0],0.).r*artisticGain;
+    float erosion=(mass-.06)*.96+(lace-.53)*.27;
+    return max(0.,column+erosion*min(1.,column*2.15))*1.46;
+  }
+  float base=max(0.,.085-.2*body-.077*tuft+.065*(fine-.5));
+  float age=growthPulse(shapeCycle.x+cloud.r)-.5;
+  float cap=.21+(.7+.39*shapeLow.x)*mask+(.29+.23*shapeLow.z)*body+
+    .13*tuft+.13*shapeEdge.x*age;
+  float profile=smoothstep(base,base+.115,h)*(1.-smoothstep(cap-.23,cap,h))*
+    (1.-smoothstep(.91,1.,h));
+  if(profile==0.)return 0.;
+  float column=mask*profile;
+  float margin=1.-smoothstep(.14,.58,column);
+  float lace=margin>0.?margin*(textureLod(billows,q*12.5+shapeOffset[0],0.).r*artisticGain-.555):0.;
+  float detail=.77*body+.35*tuft+shapeLow.w*(.39*lace+.13*(fine-.5)-.091);
+  return max(0.,column+detail*min(1.,column*2.4))*1.54;
+}
+#endif
+
 float crown(vec2 q){
   ivec2 cell=ivec2(floor(q));
   float height=0.;
@@ -205,6 +247,10 @@ float density(int k,vec2 p,float h){
   #ifdef MORPHOLOGY
   if(l.x==0.)return opening*added;
   if(k==0)p+=(h-.14)*shapeRoll.zw/profile.y;
+  #ifdef ARTISTIC_BANK
+  if(shapeModel>=4 && k==0)
+    return opening*max(added,artisticBank(p*profile.y,h,l.x,p.x-profile.w));
+  #endif
   #endif
   vec2 xy=p*profile.y;
   if(f==3)xy=mat2(.8,.6,-.6,.8)*xy*vec2(.68,1.65);

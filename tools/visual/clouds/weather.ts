@@ -1,3 +1,4 @@
+import type { ArtSettings } from './art'
 import type { View } from '../../../src/observer/view'
 import type { Comparison } from './morphology'
 import type { LightingSettings } from './lighting'
@@ -10,7 +11,8 @@ import type { ReconstructionSettings } from './reconstruction'
 
 const phase =
   typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('phase')
-export const directStudy = phase === 'd1'
+export const artStudy = phase === 'd15'
+export const directStudy = phase === 'd1' || artStudy
 export const qualificationStudy = directStudy || phase === 'c55'
 export const integratedStudy = phase === 'c545' || qualificationStudy
 export const temporalStudy = phase === 'c544b'
@@ -45,6 +47,7 @@ export interface Clearing {
 }
 export interface Settings
   extends
+    ArtSettings,
     Comparison,
     LightingSettings,
     ReconstructionSettings,
@@ -72,6 +75,9 @@ export interface Settings
   low: Layer
   high: Layer
   gap: Clearing | null
+}
+export function isOriginal(s: Settings) {
+  return artStudy && s.art === 'original-b'
 }
 export const presets = {
   clear: 'Clear air',

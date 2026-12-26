@@ -7,13 +7,13 @@ uniform float warpSlope;
 // Bound its warp using the maximum periodic change per input texel. Since
 // the warp is bilinear, directional derivatives cannot exceed that bound
 // even between texels. Clamp the excursion to the full displacement range.
-bool emptyFootprint(vec2 center,vec2 extent,float threshold){
+bool emptyFootprint(vec2 center,vec2 extent,float threshold,vec3 rates,float gain,float margin){
   int size=textureSize(weatherMap,0).x;
   float n=float(size);
-  vec2 warp=displacementMap(center*.019+offsets[0].xy)-.5;
-  float change=min(1.,warpSlope*n*.019*(extent.x+extent.y)+.0001);
-  vec2 base=(center*.074+offsets[1].xy+warp*.029)*n-.5;
-  vec2 radius=(extent*.074+change*.029)*n+.05;
+  vec2 warp=displacementMap(center*rates.x+offsets[0].xy)*gain-.5;
+  float change=min(1.,warpSlope*gain*n*rates.x*(extent.x+extent.y)+.0001);
+  vec2 base=(center*rates.y+offsets[1].xy+warp*rates.z)*n-.5;
+  vec2 radius=(extent*rates.y+change*rates.z)*n+.05;
   // Include both neighbors of every possible broad lookup. Keep unwrapped
   // coordinates until choosing a block size, including across negative UVs.
   ivec2 lo=ivec2(floor(base-radius)),hi=ivec2(floor(base+radius))+1;
@@ -27,8 +27,7 @@ bool emptyFootprint(vec2 center,vec2 extent,float threshold){
   float peak=max(max(texelFetch(broadMax,a,mip).r,texelFetch(broadMax,b,mip).r),
                  max(texelFetch(broadMax,ivec2(a.x,b.y),mip).r,
                      texelFetch(broadMax,ivec2(b.x,a.y),mip).r));
-  // fine is at most one, so .093*(fine-.5) adds at most .0465.
-  return peak+.05<threshold;
+  return peak+margin<threshold;
 }
 
 bool emptySpan(vec3 d,float startKm,float endKm,bool hierarchy){
@@ -41,9 +40,11 @@ bool emptySpan(vec3 d,float startKm,float endKm,bool hierarchy){
   if(d.y<0.||profile.x<0.||profile.x>2.||endKm<startKm)return false;
   vec2 a=d.xz*startKm,b=d.xz*endKm;
   float h1=levelAt(d.y,endKm,l);
-  // The lowest possible base in field.glsl is .0295 for the shape
-  // generators and .0085 for Original. Placed formations start higher.
-  #ifdef MORPHOLOGY
+  // The artistic banks may occupy the very bottom of the layer.
+  // Earlier models have positive minima, including placed formations.
+  #ifdef ARTISTIC_BANK
+  if(shapeModel<4 && h1<.029)return true;
+  #elif defined(MORPHOLOGY)
   if(h1<.029)return true;
   #else
   if(h1<.008)return true;
@@ -73,8 +74,19 @@ bool emptySpan(vec3 d,float startKm,float endKm,bool hierarchy){
   #endif
   // The front is zero past +3 km with at most 2 km warp in either direction.
   if(profile.z>0. && center.x-extent.x>profile.w+5.)return true;
+  #ifdef ARTISTIC_BANK
+  if(shapeModel>=4){
+    // Phase A fills the mask past 88% and samples a /255 warp. Account for
+    // both extra channels in rank, whose maximum contribution is .085.
+    if(!hierarchy||warpSlope<0.||l.x>=.88)return false;
+    return emptyFootprint(center*profile.y,extent*profile.y,1.-l.x-.1364,
+                          vec3(.43/12.,1./12.,.024),artisticGain,.09);
+  }
+  #endif
   // Beyond 90% coverage the mask fills independently of its broad texels.
   if(!hierarchy||warpSlope<0.||l.x>=.90)return false;
   float edge=profile.x==2.?.21:profile.x==1.?.135:.105;
-  return emptyFootprint(center*profile.y,extent*profile.y,1.-l.x-edge);
+  // fine is at most one, so .093*(fine-.5) adds at most .0465.
+  return emptyFootprint(center*profile.y,extent*profile.y,1.-l.x-edge,
+                        vec3(.019,.074,.029),1.,.05);
 }

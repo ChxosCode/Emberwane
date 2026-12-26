@@ -116,6 +116,14 @@ vec3 advancedLight(vec3 p,vec3 d,int k,float level){
   if(k==0){
     float z=mix(level,1.,.31);
     vec2 w=vec2(.16,.09)*l.w;
+    #ifdef ARTISTIC_BANK
+    if(shapeModel==5){
+      // A wider view of the sky above low folds. The two existing fill
+      // probes converge toward the top and follow the shared volume.
+      w*=1.+.86*(1.-level);
+      z=mix(level,1.,.42);
+    }
+    #endif
     #if defined(OPTIMIZATION_STUDY) && LIGHT_TRIAL==2
     float detail=1.-smoothstep(5.,20.,length(p));
     if(detail>0.)mass=mix(mass,.42*mass+.29*(density(k,p.xz+w,z)+density(k,p.xz-w,z)),detail);
@@ -140,6 +148,22 @@ vec3 advancedLight(vec3 p,vec3 d,int k,float level){
     illuminate(p,h,d,k,level,true,direct,diffuse,shadow);
   }
   diffuse*=tuning.y;
+  #ifdef ARTISTIC_BANK
+  if(k==0 && shapeModel==5){
+    // Modulate bounced light only. Keep the soft underside tied to the
+    // same drifting billows as the cloud edges, even during a long seek.
+    float base=(1.-smoothstep(.12,.76,level))*(1.-smoothstep(7.,24.,length(p)));
+    if(base>0.){
+      vec3 q=vec3(p.xz*form[0].y+(level-.14)*shapeRoll.zw,.56*level)*.47;
+      float broad=textureLod(billows,q+offsets[3],0.).r*artisticGain-.5;
+      float fold=textureLod(billows,q*3.81+offsets[4],0.).r*artisticGain-.5;
+      // Keep deep interiors cool. Thin edges retain their incident light.
+      float core=daylight*(1.-openness);
+      float relief=clamp(.79+.32*openness-.25*core-.60*broad-.18*fold,.39,1.18);
+      diffuse*=mix(vec3(1.),vec3(.98,1.,1.035)*relief,base);
+    }
+  }
+  #endif
   #ifdef OPTIMIZATION_STUDY
   blocked=shadow;
   if(diagnostic==7)return available;

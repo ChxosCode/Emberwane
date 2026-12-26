@@ -40,6 +40,7 @@ watch(
     () => study.settings.field,
     () => study.settings.isolation,
     () => study.settings.left,
+    () => study.settings.art,
     () => study.settings.structure,
   ],
   reset,

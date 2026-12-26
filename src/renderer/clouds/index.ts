@@ -185,10 +185,11 @@ export function cloudRenderer(
     | 'optimization'
     | 'spatial'
     | 'integrated'
+    | 'artistic'
     | 'temporal' = 'clouds',
 ) {
   const temporalStudy = studyMode === 'temporal'
-  const integrated = studyMode === 'integrated'
+  const integrated = studyMode === 'integrated' || studyMode === 'artistic'
   const spatialStudy = integrated || temporalStudy || studyMode === 'spatial'
   const optimizationStudy = spatialStudy || studyMode === 'optimization'
   const adaptiveStudy = optimizationStudy || studyMode === 'sampling'
@@ -254,6 +255,9 @@ export function cloudRenderer(
     groundShade: { value: 1 },
   }
   function pass(source: string) {
+    // Keep the new field and its lighting out of the archived programs.
+    // In D.1.5 switching candidates changes uniforms within each variant.
+    if (studyMode === 'artistic') source = '#define ARTISTIC_STUDY 1\n' + source
     const mat = new ShaderMaterial({
       uniforms,
       vertexShader,

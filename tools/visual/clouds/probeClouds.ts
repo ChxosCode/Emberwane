@@ -40,7 +40,11 @@ export function installCloudProbe(renderer: WebGLRenderer, camera: PerspectiveCa
     const target = new WebGLRenderTarget(n, 1, { depthBuffer: false })
     const plane = new PlaneGeometry(2, 2)
     const mat = new ShaderMaterial({
-      defines: { ...(uniformSlab && { UNIFORM_SLAB: 1 }), ...(w.morphology && { MORPHOLOGY: 1 }) },
+      defines: {
+        ...(uniformSlab && { UNIFORM_SLAB: 1 }),
+        ...(w.morphology && { MORPHOLOGY: 1 }),
+        ...(w.artistic && { ARTISTIC_STUDY: 1 }),
+      },
       uniforms: {
         ...data.uniforms,
         traceRay: { value: points.map((p) => new Vector4(p.x, p.y, p.z, p.distance)) },

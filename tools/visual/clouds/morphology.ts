@@ -9,7 +9,8 @@ import {
   type Weather,
   type Deck,
 } from '../../../src/simulation/clouds/weather.ts'
-import { skyRay, type Settings } from './weather.ts'
+import { artNames } from './art.ts'
+import { artStudy, skyRay, type Settings } from './weather.ts'
 
 // Controlled alternate to CL06. Never adjust the shared weather seed to
 // force an edge onto a candidate's path.
@@ -81,6 +82,7 @@ export function setAxis(s: Settings, axis: Comparison['axis']) {
 }
 
 export function profileLabel(s: Settings, side: Side) {
+  if (artStudy) return artNames[s.art]
   return generators[s[side]] + (s.frozen?.side === side ? ' · frozen' : '')
 }
 
@@ -97,6 +99,13 @@ export function resolveField(s: Settings, side: Side): Weather {
       : s.isolation === 'low'
         ? { ...w, high: { ...w.high, depth: 0 } }
         : { ...w, low: { ...w.low, depth: 0 } }
+  if (artStudy && (s.art === 'revived' || s.art === 'evolved')) {
+    return {
+      ...field,
+      artistic: s.art,
+      morphology: { version: 1, generator: 'sculpted', ...structure },
+    }
+  }
   return generator === 'original'
     ? field
     : { ...field, morphology: { version: 1, generator, ...structure } }

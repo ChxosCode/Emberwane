@@ -41,6 +41,8 @@ export interface Region {
 export interface Weather {
   revision: 1
   morphology?: Morphology
+  /** D.1.5 study only. Uses the low structure and the Phase A billow field. */
+  artistic?: 'revived' | 'evolved'
   epochMs: number
   radius: number
   seed: number
@@ -225,8 +227,15 @@ export function applyPattern(w: Weather, preset: Pattern): Weather {
 
 // Unlike the archive, change the wind at the current instant. Carry
 // evolution through a preset swap even if the new layer is transparent.
-export function applyWeatherPreset(w: Weather, preset: Pattern, utcMs: number): Weather {
-  const next = layers(preset)
+export function applyWeatherPreset(
+  w: Weather,
+  preset: Pattern | Pick<Weather, 'low' | 'high'>,
+  utcMs: number,
+): Weather {
+  const next =
+    typeof preset === 'string'
+      ? layers(preset)
+      : { low: { ...preset.low }, high: { ...preset.high } }
   const at = seconds(w, utcMs)
   for (const deck of ['low', 'high'] as const) next[deck].phase = movement(w[deck], at)
   const regions = w.regions.map((r) => {
@@ -319,6 +328,7 @@ export function editRegion(
   }
 }
 export function active(w: Weather, d: Deck) {
+  if (d === 'high' && w.artistic) return false
   return (
     w[d].depth > 0 &&
     (w[d].coverage > 0 ||

@@ -1,5 +1,6 @@
 import { fract, salt, map, mix, smooth, volume, type UVW } from './texture.ts'
 import { formation, bankDensity, placedDensity, type ShapeFrame } from './formation.ts'
+import { artisticBank, artisticFootprint, artisticFrame } from './artistic.ts'
 export { fieldBytes } from './texture.ts'
 import {
   active,
@@ -68,14 +69,22 @@ export function deckFrame(w: Weather, d: Deck, utcMs: number): DeckFrame {
       strength: r.strength,
       clearing: r.kind === 'clearing',
     }))
-  return {
-    shape: w.morphology && formation(w.morphology, d, w.seed, x, z, e),
+  const frame = {
     layer: l,
     family,
     regions,
     radius: w.radius,
     enabled: active(w, d),
     front: l.front ? m.offset.x - 3 : 0,
+  }
+  const shape = w.morphology && formation(w.morphology, d, w.seed, x, z, e)
+  if (!high && w.artistic) {
+    if (!shape || family >= 3) throw RangeError('Artistic clouds need low morphology')
+    return { ...frame, ...artisticFrame(w.seed, x, z, e, shape, w.artistic === 'evolved') }
+  }
+  return {
+    ...frame,
+    shape,
     offsets: [
       offset(0, 0.019, 0.001, -0.001),
       offset(1, 0.074),
@@ -143,6 +152,8 @@ export function densityAt(frame: DeckFrame, east: number, south: number, h: numb
       east + level * leanX * l.scale,
       south + level * leanZ * l.scale,
     )
+    if (frame.shape.model >= 4)
+      return opening * Math.max(addition, artisticBank(frame.shape, o, footprint, h))
     // The common footprint is a regional target. Let high ice trail into
     // its margins rather than stamping the silhouette of the mask.
     if (f === 3) {
@@ -223,6 +234,7 @@ export function cloudTransmission(frame: CloudFrame, ray: Ray, distance = Infini
 // The average of this soft mask over horizontal area is the target of
 // the coverage control. Optical depth, local regions and perspective enter later.
 export function generatedFootprint(frame: DeckFrame, east: number, south: number) {
+  if (frame.shape && frame.shape.model >= 4) return artisticFootprint(frame, east, south)
   const { layer: l, offsets: o, family: f } = frame
   let x = east / l.scale,
     z = south / l.scale

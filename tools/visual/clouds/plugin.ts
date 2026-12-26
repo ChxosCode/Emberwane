@@ -32,10 +32,18 @@ export function clouds(): Plugin {
           'preview?: PerceptionPreview | null,',
           'preview?: PerceptionPreview | null, separateStars=false,',
         )
-        return inject(
+        const backdrop = inject(
           code,
-          'const flash = mapMode.value',
-          'const flash = !separateStars && mapMode.value',
+          'if (dirty || separated',
+          'if (current?.settings.artSplit || dirty || separated',
+        )
+        return (
+          "import { current } from '../../tools/visual/clouds/bridge'\n" +
+          inject(
+            backdrop,
+            'const flash = mapMode.value',
+            'const flash = !separateStars && mapMode.value',
+          )
         )
       }
       if (!id.endsWith('/src/renderer/renderer.ts')) return
@@ -44,7 +52,7 @@ export function clouds(): Plugin {
         source,
         'scene.add(terrain)',
         `
-       const weather = phaseC
+       const weather = artStudy ? createArtRenderer(renderer,camera,scene,terrain,illumination.uniforms,sky,directSources) : phaseC
          ? createStudyWeather(renderer,camera,scene,terrain,illumination.uniforms,sky,directSources)
          : createWeather(renderer,camera,scene,terrain,illumination.uniforms)
        resources.push(weather)`,
@@ -73,6 +81,11 @@ export function clouds(): Plugin {
         }
         sky.render(renderer,camera,backdrop,perception,!!separate?.active)`,
       )
+      code = inject(
+        code,
+        '    render,\n    project,',
+        '    render: artStudy ? weather.wrap(render) : render,\n    project,',
+      )
       code = inject(code, 'sky.air.prepare(', 'weather.prepareAir(sky.air,')
       code = inject(
         code,
@@ -89,7 +102,8 @@ export function clouds(): Plugin {
       return (
         `import {createWeather} from '../../tools/visual/clouds/render'
 import {createStudyWeather} from '../../tools/visual/clouds/phaseC'
-import {phaseC,reconstructionStudy,directStudy} from '../../tools/visual/clouds/weather'
+import {createArtRenderer} from '../../tools/visual/clouds/artRenderer'
+import {artStudy,phaseC,reconstructionStudy,directStudy} from '../../tools/visual/clouds/weather'
 ` + code
       )
     },

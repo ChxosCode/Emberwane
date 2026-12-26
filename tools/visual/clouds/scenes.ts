@@ -12,6 +12,7 @@ import { exampleObservation } from '../../../src/observer/examples'
 import { createScenario, openingAt } from '../../../src/scenarios'
 import { scenes as auroras, siteOf, studyScenario } from '../aurora/scenes'
 import {
+  artStudy,
   integratedStudy,
   directStudy,
   qualificationStudy,
@@ -34,6 +35,8 @@ import { temporalSettings } from './temporal'
 import { optimizationSettings } from './optimization'
 import { reconstructionSettings } from './reconstruction'
 import { withRegions } from './lab'
+import { artDefaults } from './art'
+import { initializeArtWeather } from './artWeather'
 import { directScenes } from './directFixtures'
 
 const reference = (id: 'AU08' | 'AU09' | 'AF02') => auroras.find((s) => s.id === id)!
@@ -493,7 +496,75 @@ if (directStudy) {
     ...directScenes,
   )
 }
-export const scenes = skyList.map((s, i) => ({ ...s, id: 'CL' + String(i + 1).padStart(2, '0') }))
+if (artStudy) {
+  const day = skyList[1]!
+  skyList.push(
+    {
+      ...day,
+      name: 'Drifting canopy',
+      view: { azimuth: 88, altitude: 75, fov: 94 },
+      seed: 153,
+      detail: 'Look up into the rolling underside. Try 10× to follow the bank overhead.',
+    },
+    {
+      ...day,
+      name: 'Heavy broken sky',
+      pattern: 'banks',
+      preset: 'broken',
+      seed: 56,
+      view: { azimuth: 125, altitude: 40, fov: 83 },
+      detail: 'Scan for sustained openings in the heaviest generated weather.',
+    },
+    {
+      ...dark,
+      name: 'Moonless passage',
+      landscape: 'open-prairie',
+      seed: 170,
+      preset: 'broken',
+      view: { azimuth: 180, altitude: 53, fov: 78 },
+      detail: 'Watch stars disappear behind the advancing bank.',
+    },
+    {
+      ...beforeSunset,
+      name: 'Approaching sunset',
+      landscape: 'mountain-valley',
+      seed: 38,
+      preset: 'broken',
+      startUtcMs: beforeSunset.startUtcMs - 12 * 60000,
+      view: { azimuth: 234, altitude: 16, fov: 68 },
+      detail: 'Try 60× for the long transition from warm rims to cooler shadow.',
+    },
+    {
+      ...skyList[5]!,
+      name: 'Moonlit bank',
+      detail:
+        'Phase A seed 2. Compare the original Moon with the same low bank in modern light. CL06 keeps the D.1 seed.',
+    },
+  )
+  // Keep the original scene numbers so reports and earlier viewers remain comparable.
+  skyList[2] = {
+    ...skyList[2]!,
+    name: 'Valley banks',
+    detail: 'Compare the underside of the connected mass over the ridge.',
+  }
+  skyList[3] = {
+    ...skyList[3]!,
+    detail: 'Compare the low bank at dusk. Only Original B includes the high streaks.',
+  }
+  skyList[16] = {
+    ...skyList[16]!,
+    detail: 'Follow the gaps and shadows as the cloud base passes overhead.',
+  }
+  skyList[35] = { ...skyList[35]!, detail: 'Sample Castor and Pollux through a moving low cloud.' }
+  skyList[36] = {
+    ...skyList[36]!,
+    detail: 'Check grain groups as they cross a break in the low cloud.',
+  }
+}
+const archivedOnly = new Set([5, 14, 19, 20, 26, 28, 35])
+export const scenes = skyList
+  .map((s, i) => ({ ...s, id: 'CL' + String(i + 1).padStart(2, '0') }))
+  .filter((_, i) => !artStudy || !archivedOnly.has(i + 1))
 export type CloudScene = (typeof scenes)[number]
 
 export function site(s: CloudScene) {
@@ -544,7 +615,8 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
         airProfile(0.2, site(s).elevationM),
       )
     : null
-  return {
+  const settings: Settings = {
+    ...artDefaults(previous),
     ...lightingSettings(previous),
     ...reconstructionSettings(previous),
     ...adaptiveSettings(previous),
@@ -586,4 +658,11 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
     aerosol: 1,
     ...decks(s.preset),
   }
+  if (artStudy) {
+    initializeArtWeather(settings, s.id)
+    settings.split = false
+    settings.method = 'B'
+    settings.profileView = 'final'
+  }
+  return settings
 }

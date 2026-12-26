@@ -11,6 +11,7 @@ import { active } from '../../../src/simulation/clouds/weather'
 import { createCloudOptics } from '../../../src/simulation/clouds/direct'
 import { inject } from '../studyPlugin'
 import { current } from './bridge'
+import { artStudy, isOriginal } from './weather'
 import { directFixture } from './directFixtures'
 import { createDisplayBeam } from './displayBeam'
 import { resolveField } from './morphology'
@@ -39,7 +40,11 @@ function pointLight(
         vertexShader,
         fragmentShader: original.fragmentShader,
         uniforms: { ...original.uniforms, ...uniforms },
-        defines: { ...original.defines, ...(morphology && { MORPHOLOGY: 1 }) },
+        defines: {
+          ...original.defines,
+          ...(morphology && { MORPHOLOGY: 1 }),
+          ...(artStudy && { ARTISTIC_STUDY: 1 }),
+        },
         transparent: true,
         blending: original.blending,
         depthTest: false,
@@ -76,7 +81,7 @@ export function directLayer(
   let separateDisks = false
   function prepare(utcMs: number, frame?: FlightFrame, train?: TrainSample | null) {
     const { sceneId, settings: s } = current!
-    const enabled = s.directMode === 'direct' && s.method !== 'off'
+    const enabled = !isOriginal(s) && s.directMode === 'direct' && s.method !== 'off'
     // Avoid rebuilding a weather cache for the clear comparison or an
     // unrelated profile change. The study replaces weather edits immutably.
     const before = previous?.settings
@@ -85,6 +90,7 @@ export function directLayer(
       cache === undefined ||
       !before ||
       before.field !== s.field ||
+      before.art !== s.art ||
       before.left !== s.left ||
       before.structure !== s.structure ||
       before.frozen !== s.frozen ||

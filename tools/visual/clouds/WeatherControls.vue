@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import ArtPanel from './ArtPanel.vue'
+import { artStudy } from './weather'
 import CloudControls from './CloudControls.vue'
 import type { Region } from '../../../src/simulation/clouds/weather'
 import AirControls from './AirControls.vue'
@@ -121,8 +123,14 @@ function sizeGap(e: Event) {
     @start="study.seek(0)"
     @ahead="study.seek(study.elapsedMs + 600000)"
   />
+  <ArtPanel
+    v-if="artStudy"
+    :key="settings.sceneVisit"
+    :study="study"
+    @place="(d, k, i) => emit('place', d, k, i)"
+  />
   <CloudControls
-    v-if="settings.field"
+    v-else-if="settings.field"
     :key="settings.sceneVisit"
     :study="study"
     @place="(d, k, i) => emit('place', d, k, i)"

@@ -707,3 +707,62 @@
 .wx .aurora-panel label.bounds-toggle {
   grid-template-columns: 1fr auto;
 }
+
+/* D.1.5 keeps the finished right frame out of the interaction path. */
+.wx-art canvas[data-art-frame] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.wx-art .art-tools {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  justify-self: start;
+  font-size: 13px;
+  pointer-events: auto;
+}
+.wx-art .art-tools span {
+  padding-inline: 4px 8px;
+  color: var(--carbon-soft);
+}
+.wx-art .art-tools button[aria-pressed='true'] {
+  background: var(--carbon-main);
+  color: var(--carbon-ink);
+}
+.wx-art .techniques .carbon-button {
+  font-size: 13px;
+  padding-inline: 9px;
+  white-space: nowrap;
+}
+@media (max-width: 940px) {
+  .wx-art .art-tools {
+    justify-self: center;
+  }
+}
+@media (max-width: 410px) {
+  .wx-art .techniques .carbon-button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .wx-art .techniques .carbon-button {
+    padding-inline: 2px;
+  }
+}
+@media (max-height: 450px) and (min-width: 531px) {
+  .wx-art .study-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .wx-art .study-top .techniques {
+    grid-area: 2/1/3/-1;
+  }
+  .wx-art .art-tools {
+    display: none;
+  }
+}

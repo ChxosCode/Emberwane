@@ -111,6 +111,7 @@ export function installMarchProbe(renderer: WebGLRenderer, camera: PerspectiveCa
         MEASURE_MARCH: 1,
         ...(slab && { UNIFORM_SLAB: 1 }),
         ...(weather.morphology && { MORPHOLOGY: 1 }),
+        ...(weather.artistic && { ARTISTIC_STUDY: 1 }),
         ...(!weather.regions.length && { GENERATED_ONLY: 1 }),
       },
       uniforms,

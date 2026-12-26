@@ -4,6 +4,8 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
+**[Phase D.1.5 · Volumetric cloud artistic redevelopment](docs/cloud-art.md).** Run `npm run study:clouds` and open [the four cloud candidates](http://127.0.0.1:5196/?phase=d15). CL02 opens on the original Phase A hybrid. Press **1–4** to switch, **S** to pause and compare, or **H** to hide controls. Try CL39 for the underside and CL43 for a moonlit bank. The three modern candidates use one low layer. The main application and saved skies stay unchanged.
+
 **[Phase D.1 · Celestial visibility and direct light](docs/cloud-direct.md).** Start `npm run study:clouds` and open [the D.1 viewer](http://127.0.0.1:5196/?phase=d1). Select **Replay crossing** to follow the Geminid through CL22. Switch between **D.1 direct**, **C.5.5** and **Clear** at the same moment. Try **Adjust → Readings** on CL36–38 to inspect a stellar veil, separate fragments and a drifting train.
 
 **[Phase C.5.5 · Cloud renderer qualification](docs/cloud-qualification.md).** Start `npm run study:clouds` and open [the qualification viewer](http://127.0.0.1:5196/?phase=c55). Balanced 448 opens first. Press **S** to compare Linear 384. The short desktop assessment supports continuing into Phase D with limitations. Full-duration and physical phone testing remain pending.

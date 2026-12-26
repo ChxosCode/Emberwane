@@ -114,10 +114,20 @@ int requested(vec3 d,float midpoint,float width){
 #endif
     // Ordinary hardware filtering suffices for priority. Only the
     // independent conservative bounds may remove an interval.
-    vec2 warp=pattern(xy*.019+offsets[0].xy).rg-.5;
-    float rank=pattern(xy*.074+offsets[1].xy+warp*.029).r;
-    float edge=form[0].x==2.?.21:form[0].x==1.?.135:.105;
-    float priority=smoothstep(-edge-.11,0.,rank+l.x-1.);
+    float priority;
+    #ifdef ARTISTIC_BANK
+    if(shapeModel>=4){
+      vec2 warp=pattern(xy*(.43/12.)+offsets[0].xy).rg*artisticGain-.5;
+      float rank=pattern(xy/12.+offsets[1].xy+warp*.024).r*artisticGain;
+      priority=smoothstep(-.245,0.,rank+l.x-1.);
+    }else
+    #endif
+    {
+      vec2 warp=pattern(xy*.019+offsets[0].xy).rg-.5;
+      float rank=pattern(xy*.074+offsets[1].xy+warp*.029).r;
+      float edge=form[0].x==2.?.21:form[0].x==1.?.135:.105;
+      priority=smoothstep(-edge-.11,0.,rank+l.x-1.);
+    }
     desired=rate*mix(.75,1.95,priority);
   }
 #ifndef GENERATED_ONLY

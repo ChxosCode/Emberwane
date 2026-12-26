@@ -8,6 +8,7 @@ import type { useCloudStudy } from './study'
 import { diagnostics as samplingViews, samplerLabel } from './adaptive'
 import {
   integratedStudy,
+  artStudy,
   adaptiveStudy,
   lightingStudy,
   morphologyStudy,
@@ -95,7 +96,7 @@ async function time() {
 }
 </script>
 <template>
-  <p>{{ notes[study.scene.id] ?? study.scene.detail }}</p>
+  <p>{{ artStudy ? study.scene.detail : (notes[study.scene.id] ?? study.scene.detail) }}</p>
   <template v-if="lightingStudy">
     <ProfileLab v-if="integratedStudy" :study="study" />
     <template v-else-if="temporalStudy">

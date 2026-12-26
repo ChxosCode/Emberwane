@@ -23,6 +23,7 @@ import { installTemporalTrack } from './temporalTrack'
 import { candidate as configurationB, optimizationPair } from './optimization'
 import { reportStorage } from './lightingStats'
 import {
+  artStudy,
   integratedStudy,
   directStudy,
   adaptiveStudy,
@@ -92,6 +93,7 @@ function previousSettings(
 }
 
 function studyMode() {
+  if (artStudy) return 'artistic'
   if (integratedStudy) return 'integrated'
   if (temporalStudy) return 'temporal'
   if (spatialStudy) return 'spatial'

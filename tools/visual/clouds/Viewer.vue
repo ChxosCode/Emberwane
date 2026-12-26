@@ -32,6 +32,9 @@ import { placeRegion, type Region } from '../../../src/simulation/clouds/weather
 import WeatherControls from './WeatherControls.vue'
 import GeneratorControls from './GeneratorControls.vue'
 import LightingPair from './LightingPair.vue'
+import ArtPair from './ArtPair.vue'
+import { artNames, compareArt, selectArt, type Art } from './art'
+import { artStudy, isOriginal } from './weather'
 import DirectBar from './DirectBar.vue'
 import { crossingAnchor } from './directControls'
 import ProfilePair from './ProfilePair.vue'
@@ -81,7 +84,31 @@ const canvas = useTemplateRef('canvas')
 const study = useCloudStudy(canvas)
 const settings = study.settings
 const modern = !!settings.field
-const directCrossing = computed(() => directStudy && study.scene.source === 'AU09')
+const reference = computed(() => isOriginal(settings))
+const directCrossing = computed(
+  () => directStudy && !reference.value && study.scene.source === 'AU09',
+)
+const comparing = computed(() => settings.split || settings.artSplit)
+// Keep the wipe position outside the simulation state. Dragging a paused
+// comparison changes only the clip, not the camera or either render.
+const wipe = ref(50)
+const divide = computed({
+  get: () => (settings.artSplit ? wipe.value : settings.divide),
+  set: (v: number) => {
+    if (settings.artSplit) wipe.value = v
+    else settings.divide = v
+  },
+})
+if (artStudy) {
+  document.title = 'Emberwane · D.1.5 · Volumetric clouds'
+  watch(
+    () => study.playing,
+    (playing) => {
+      if (playing) compareArt(settings, false)
+    },
+    { flush: 'sync' },
+  )
+}
 const unavailablePeak = ref(false)
 watch([settings, () => study.scene.id], () => (unavailablePeak.value = false))
 
@@ -107,6 +134,7 @@ const comparingModels = computed(() => morphologyStudy && settings.axis === 'sha
 // Later studies reuse the earlier controls, so the newest enabled edition
 // determines both the compact scene heading and the accessible page name.
 const edition = computed(() => {
+  if (artStudy) return { tag: 'D.1.5', name: 'D.1.5 · Volumetric cloud artistic redevelopment' }
   if (directStudy)
     return { tag: 'D.1', name: 'D.1 · Celestial visibility and direct light transmission' }
   if (qualificationStudy) return { tag: 'C.5.5', name: 'C.5.5 · Cloud renderer qualification' }
@@ -155,6 +183,7 @@ const aiming = ref<{ deck: Deck; radius: number; kind?: Region['kind']; id?: num
 const label = (m: Method) =>
   modern || m === 'off' ? methods.value[m] : m + ' · ' + methods.value[m]
 function profileNames() {
+  if (settings.artSplit) return [artNames[settings.art], artNames[settings.artOther]]
   if (integratedStudy) return [review.label('profileLeft'), review.label('profileRight')]
   if (temporalStudy)
     return [temporalLabels[settings.temporalLeft], temporalLabels[settings.temporalRight]]
@@ -169,16 +198,16 @@ function profileNames() {
 }
 const dividerLabel = computed(() => {
   if (spatialStudy && settings.method !== 'B')
-    return diagnosticLabel.value + ' on both sides · ' + Math.round(settings.divide) + '% left'
+    return diagnosticLabel.value + ' on both sides · ' + Math.round(divide.value) + '% left'
   const [left, right] = profileNames()
   return (
     left +
     ' ' +
-    Math.round(settings.divide) +
+    Math.round(divide.value) +
     '%, ' +
     right +
     ' ' +
-    Math.round(100 - settings.divide) +
+    Math.round(100 - divide.value) +
     '%'
   )
 })
@@ -208,6 +237,8 @@ const diagnosticLabel = computed(() => {
   return [method === 'C' ? 'Reference' : '', view].filter(Boolean).join(' · ')
 })
 function showMethod(method: Method) {
+  if (reference.value) return
+  if (artStudy) compareArt(settings, false)
   if (directStudy && method === 'B') settings.directMode = 'direct'
   if (integratedStudy) profileDisplay(settings, method)
   else if (temporalStudy) temporalDisplay(settings, method)
@@ -236,20 +267,23 @@ const screenError = ref(false)
 const coords = computed(() => site(study.scene))
 const utc = computed(() => new Date(study.utcMs).toISOString().slice(0, 19).replace('T', ' '))
 const shortcuts = computed(() => [
+  ...(artStudy ? [['1 – 4', 'Original B, Current, Revived or Evolved']] : []),
   modern
     ? [
         'B / C / T',
-        comparingModels.value || lightingStudy
-          ? 'Quality, reference or transmission'
-          : diagnostics
-            ? 'Quality, lab comparison or transmission'
-            : 'Clouds, Reference or Transmission',
+        artStudy
+          ? 'Modern candidates · quality, reference or transmission'
+          : comparingModels.value || lightingStudy
+            ? 'Quality, reference or transmission'
+            : diagnostics
+              ? 'Quality, lab comparison or transmission'
+              : 'Clouds, Reference or Transmission',
       ]
     : settings.airMode
       ? ['A / B', 'Phase A or Phase B']
       : ['A / B / C', 'Layers, Hybrid or Volume'],
-  ['O', modern ? 'Phase B clear sky' : 'Original sky'],
-  ['S', 'Compare or return to one view'],
+  ['O', artStudy ? 'Modern candidates · clear sky' : modern ? 'Phase B clear sky' : 'Original sky'],
+  ['S', artStudy ? 'Pause and compare or return to one view' : 'Compare or return to one view'],
   ['Space', 'Play or pause'],
   ['M', directCrossing.value ? 'Pause at the cloudy peak' : 'Pause at the key moment'],
   ['R', 'Replay up to 15 seconds'],
@@ -335,9 +369,12 @@ const gesture = skyGestures(study.view, (x, y) => {
   } else if (panel.value) showPanel(null, false)
 })
 function split() {
-  settings.split = !settings.split
+  if (artStudy && !settings.split) {
+    if (!settings.artSplit && study.playing) study.toggle()
+    compareArt(settings, !settings.artSplit)
+  } else settings.split = !settings.split
   void nextTick(() => {
-    const target = settings.split ? divider : splitButton
+    const target = comparing.value ? divider : splitButton
     target.value?.focus({ preventScroll: true })
   })
 }
@@ -354,7 +391,7 @@ function drag(e: PointerEvent) {
   }
   if (!divider.value?.hasPointerCapture(e.pointerId)) return
   const bounds = canvas.value!.getBoundingClientRect()
-  settings.divide = Math.min(96, Math.max(4, (100 * (e.clientX - bounds.left)) / bounds.width))
+  divide.value = Math.min(96, Math.max(4, (100 * (e.clientX - bounds.left)) / bounds.width))
 }
 function slide(e: KeyboardEvent) {
   const dx = e.shiftKey ? 10 : 1
@@ -362,14 +399,14 @@ function slide(e: KeyboardEvent) {
     {
       Home: 4,
       End: 96,
-      ArrowLeft: settings.divide - dx,
-      ArrowDown: settings.divide - dx,
-      ArrowUp: settings.divide + dx,
-      ArrowRight: settings.divide + dx,
+      ArrowLeft: divide.value - dx,
+      ArrowDown: divide.value - dx,
+      ArrowUp: divide.value + dx,
+      ArrowRight: divide.value + dx,
     } as Record<string, number>
   )[e.key]
   if (pos === undefined) return
-  settings.divide = Math.max(4, Math.min(96, pos))
+  divide.value = Math.max(4, Math.min(96, pos))
   e.preventDefault()
 }
 function key(e: KeyboardEvent) {
@@ -379,7 +416,7 @@ function key(e: KeyboardEvent) {
     if (aiming.value) finishAim()
     else if (hidden.value) toggleUI()
     else if (panel.value) showPanel(null)
-    else if (settings.split) split()
+    else if (comparing.value) split()
     return
   }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
@@ -395,6 +432,11 @@ function key(e: KeyboardEvent) {
     !(crossing && (k === '[' || k === ']'))
   )
     return
+  if (artStudy && /^[1-4]$/.test(k) && !aiming.value) {
+    selectArt(settings, (Object.keys(artNames) as Art[])[Number(k) - 1]!)
+    e.preventDefault()
+    return
+  }
   switch (k) {
     case '[':
     case ']':
@@ -497,7 +539,12 @@ onBeforeUnmount(() => {
 <template>
   <main
     class="aurora wx carbon-surface"
-    :class="{ 'wx-phase': modern, 'wx-models': morphologyStudy, 'wx-lighting': lightingStudy }"
+    :class="{
+      'wx-art': artStudy,
+      'wx-phase': modern,
+      'wx-models': morphologyStudy,
+      'wx-lighting': lightingStudy,
+    }"
     :aria-label="edition.name"
   >
     <LunarStatus />
@@ -515,6 +562,12 @@ onBeforeUnmount(() => {
       @lostpointercapture="gesture.lostpointercapture"
       @wheel="gesture.wheel"
     />
+    <canvas
+      v-if="settings.artSplit"
+      data-art-frame
+      aria-hidden="true"
+      :style="{ clipPath: 'inset(0 0 0 ' + wipe + '%)' }"
+    />
     <div v-if="study.error" class="study-message ui-panel" role="alert">
       {{ study.error }}<button class="ui-primary" @click="study.retry">Retry</button>
     </div>
@@ -525,9 +578,9 @@ onBeforeUnmount(() => {
       <Eye /> Show controls
     </button>
     <div
-      v-if="!hidden && settings.split && !aiming"
+      v-if="!hidden && comparing && !aiming"
       class="split-marker"
-      :style="{ left: settings.divide + '%' }"
+      :style="{ left: divide + '%' }"
       :inert="!study.ready"
     >
       <div
@@ -538,7 +591,7 @@ onBeforeUnmount(() => {
         aria-label="Comparison divider"
         aria-valuemin="4"
         aria-valuemax="96"
-        :aria-valuenow="Math.round(settings.divide)"
+        :aria-valuenow="Math.round(divide)"
         :aria-valuetext="dividerLabel"
         @keydown="slide"
         @pointerdown="drag"
@@ -598,11 +651,12 @@ onBeforeUnmount(() => {
         </div>
         <div
           class="techniques study-glass"
-          :class="{ 'model-pair': (comparingModels || lightingStudy) && settings.split }"
+          :class="{ 'model-pair': (comparingModels || lightingStudy) && comparing }"
           role="group"
           aria-label="Rendering method"
         >
-          <ProfilePair v-if="integratedStudy" :settings="settings" />
+          <ArtPair v-if="artStudy && !settings.split" :s="settings" />
+          <ProfilePair v-else-if="integratedStudy" :settings="settings" />
           <TemporalPair v-else-if="temporalStudy" :settings="settings" />
           <SpatialPair v-else-if="spatialStudy" :settings="settings" />
           <OptimizationPair v-else-if="optimizationStudy" :settings="settings" />
@@ -656,11 +710,19 @@ onBeforeUnmount(() => {
           <button
             ref="splitButton"
             class="carbon-icon"
-            :aria-label="settings.split ? 'Close comparison' : 'Split view'"
-            :title="settings.split ? 'Close comparison (S)' : 'Split view (S)'"
+            :aria-label="
+              comparing ? 'Close comparison' : artStudy ? 'Compare candidates' : 'Split view'
+            "
+            :title="
+              comparing
+                ? 'Close comparison (S)'
+                : artStudy
+                  ? 'Pause and compare candidates (S)'
+                  : 'Split view (S)'
+            "
             @click="split"
           >
-            <X v-if="settings.split" /><Columns2 v-else />
+            <X v-if="comparing" /><Columns2 v-else />
           </button>
         </div>
         <div class="study-actions carbon-box">
@@ -701,8 +763,26 @@ onBeforeUnmount(() => {
             <Minimize v-if="expanded" /><Maximize v-else />
           </button>
         </div>
+        <div v-if="artStudy && !panel && !reference && !comparing" class="art-tools carbon-box">
+          <button
+            class="carbon-button"
+            :aria-pressed="settings.method === 'off'"
+            @click="showMethod(settings.method === 'off' ? 'B' : 'off')"
+          >
+            Clear sky
+          </button>
+          <button
+            v-if="directCrossing || study.scene.id === 'CL37'"
+            class="carbon-button"
+            :disabled="study.replaying"
+            @click="keyMoment(true)"
+          >
+            Replay crossing
+          </button>
+          <span v-else>{{ review.label('profileLeft') }}</span>
+        </div>
         <DirectBar
-          v-if="directStudy && !panel"
+          v-if="directStudy && !artStudy && !panel"
           :s="settings"
           :crossing="directCrossing || study.scene.id === 'CL37'"
           :replaying="study.replaying"
@@ -772,11 +852,36 @@ onBeforeUnmount(() => {
           <WeatherControls :study="study" @aim="aim" @place="placeLocal" />
         </div>
         <div v-show="panel === 'help'" class="panel-section">
-          <p>
+          <p v-if="!artStudy">
             Compare one sky at one instant. Switch methods during playback or drag the divider in
             Split view. Jump to a key moment with the icon beside Scene.
           </p>
-          <template v-if="modern">
+          <template v-if="artStudy">
+            <p>
+              Choose Original B for the untouched Phase A reference. Your modern edits wait while
+              the clock and camera stay shared. Current uses D.1 without high clouds. Revived
+              restores B’s shapes in modern light. Evolved develops their bases and shadows.
+            </p>
+            <p>
+              Press S to pause and compare two complete frames. Swap candidates to change the left
+              sky. Playing again keeps the left sky. Adjust → Lab compares rendering quality live on
+              a single field.
+            </p>
+            <p>
+              Use Adjust → Weather for curated controls, or Regions to add a cloud or clearing.
+              Press Enter to place at the center. Local edits survive weather changes. Selecting a
+              scene resets them.
+            </p>
+            <p>
+              Readings follow the selected modern candidate on the left. Try CL06 or CL22 to measure
+              the same Geminid. Overcast and narrow openings are diagnostic fixtures.
+            </p>
+            <p>
+              <a href="/" target="_blank" rel="noopener">Phase A</a> ·
+              <a href="/?phase=d1" target="_blank" rel="noopener">D.1 direct light</a>
+            </p>
+          </template>
+          <template v-else-if="modern">
             <template v-if="lightingStudy">
               <template v-if="integratedStudy">
                 <template v-if="directStudy">

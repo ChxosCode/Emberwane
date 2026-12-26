@@ -11,3 +11,15 @@ export function configure(
 ) {
   current = { sceneId, startUtcMs, elevationM, settings: { ...settings } }
 }
+
+// A second paused render borrows the same scene for one synchronous draw.
+// Never mutate the reactive study settings or advance its transport.
+export function withRightCandidate(draw: () => void) {
+  const primary = current!
+  current = { ...primary, settings: { ...primary.settings, art: primary.settings.artOther } }
+  try {
+    draw()
+  } finally {
+    current = primary
+  }
+}
