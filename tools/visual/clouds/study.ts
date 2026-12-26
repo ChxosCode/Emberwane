@@ -5,7 +5,8 @@ import { initialSettings, scenes, scenario, site, type CloudScene } from './scen
 import { type Settings } from './weather'
 import { auroraDisplay } from '../../../src/renderer/aurora'
 import { defaults } from '../aurora/settings'
-import { lightingStudy } from './weather'
+import { directStudy, lightingStudy } from './weather'
+import { directOpening } from './directControls'
 
 export function useCloudStudy(canvas: Ref<HTMLCanvasElement | null>) {
   const shot = scenes.find((s) => s.source === 'AF02')!
@@ -18,14 +19,20 @@ export function useCloudStudy(canvas: Ref<HTMLCanvasElement | null>) {
     kp: 3,
     form: 'curtain',
   })
+  const initial = directStudy
+    ? scenes.find((s) => s.id === 'CL22')!
+    : lightingStudy
+      ? scenes.find((s) => s.id === 'CL02')!
+      : scenes[0]!
   const study = useSkyStudy<CloudScene, Settings>(canvas, {
-    initial: lightingStudy ? scenes.find((s) => s.id === 'CL02')! : scenes[0]!,
+    initial,
+    ...(directStudy && { openingUtc: directOpening }),
     scenes,
     siteOf: site,
     scenario,
     settings: initialSettings,
     configure(s, values) {
-      configure(s.startUtcMs, values, site(s).elevationM)
+      configure(s.startUtcMs, values, site(s).elevationM, s.id)
       return s.source === 'AF02' ? curtain : null
     },
   })

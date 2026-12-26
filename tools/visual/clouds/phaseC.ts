@@ -7,6 +7,8 @@ import type {
   Scene,
   Vector2,
 } from 'three'
+import type { createSky } from '../../../src/renderer/sky'
+import { directLayer } from './directLayer'
 import type { clearLight } from '../../../src/renderer/clearSky'
 import type { Illumination } from '../../../src/renderer/illumination'
 import { cloudRenderer, type CloudMode, type CloudView } from '../../../src/renderer/clouds'
@@ -22,6 +24,7 @@ import { candidate as configurationB, optimizationPair } from './optimization'
 import { reportStorage } from './lightingStats'
 import {
   integratedStudy,
+  directStudy,
   adaptiveStudy,
   diagnostics,
   lightingStudy,
@@ -103,8 +106,11 @@ export function createStudyWeather(
   scene: Scene,
   terrain: Mesh<PlaneGeometry, ShaderMaterial>,
   light: Illumination,
+  sky: ReturnType<typeof createSky>,
+  sourcesScene: Scene,
 ) {
   const clouds = cloudRenderer(renderer, camera, scene, terrain, light, studyMode())
+  const sharp = directStudy ? directLayer(sky, sourcesScene, clouds, light) : undefined
   const stats = () => clouds.stats
   const track = temporalStudy ? installTemporalTrack() : undefined
   window.cloudResources = stats
@@ -123,6 +129,7 @@ export function createStudyWeather(
   let air: ReturnType<typeof clearLight> | undefined
   let profile = airProfile(0.2, 0)
   return {
+    prepareSources: sharp?.prepare,
     prepareAir(shared: ReturnType<typeof clearLight>, ...args: Parameters<typeof shared.prepare>) {
       air = shared
       profile = airProfile(0.2, current!.elevationM, current!.settings.air)
@@ -143,6 +150,7 @@ export function createStudyWeather(
               : previousSettings(s, temporal, shapes, timer?.forceRebuild ?? false)),
             ...(timer && timer.scope !== 'combined' && { measure: timer.measure }),
             weather,
+            ...(sharp && { sourcePass: sharp.sourcePass }),
             ...(other && { rightWeather: other }),
             quality: integratedStudy ? 'standard' : s.quality,
             left: modes[s.method],
@@ -160,6 +168,7 @@ export function createStudyWeather(
       if (lightingStudy && !timer) reportStorage(clouds.stats)
     },
     dispose() {
+      sharp?.dispose()
       track?.dispose()
       if (window.studySources === sources) delete window.studySources
       if (window.cloudResources === stats) {

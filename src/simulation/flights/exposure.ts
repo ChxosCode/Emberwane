@@ -1,3 +1,4 @@
+import { beamFraction, type DirectBeam } from './transmission'
 import type { Vec3 } from '../../astronomy/vector'
 import { magnitude } from '../../astronomy/vector'
 import { DEG, enuToHorizontal } from '../../astronomy/frames'
@@ -53,6 +54,7 @@ export interface FlightExposure {
   readonly appearance?: AppearanceSettings | undefined
   /** Test physical source directions before tracking and optical spreading. */
   readonly blocked?: Obstruction | undefined
+  readonly directBeam?: DirectBeam | undefined
   readonly utcMs: number
 }
 
@@ -72,6 +74,7 @@ export function integrateFrame(
       : emission,
     appearance,
     blocked,
+    directBeam,
   }: FlightExposure,
   emit: LightSample,
   extinction = 0,
@@ -91,6 +94,7 @@ export function integrateFrame(
       exposure,
       undefined,
       blocked,
+      directBeam,
     )
   }
   for (const flight of flights) {
@@ -113,6 +117,7 @@ export function integrateFrame(
         background,
         undefined,
         blocked,
+        directBeam,
       )
     }
   }
@@ -155,6 +160,7 @@ export function integrateFlight(
   exposure?: ExposureSettings,
   trackingReference?: FlightSolution,
   blocked?: Obstruction,
+  directBeam?: DirectBeam,
 ) {
   const entryKmS = flight.entry.relativeKmS
   if (emission && 'entryId' in emission && emission.entryId !== flight.entry.id)
@@ -170,6 +176,7 @@ export function integrateFlight(
       exposure,
       trackingReference,
       blocked,
+      directBeam,
     )
     return
   }
@@ -190,6 +197,7 @@ export function integrateFlight(
           emission,
           branch.id,
           blocked,
+          directBeam,
         )
     }
   } else {
@@ -205,6 +213,7 @@ export function integrateFlight(
       emission,
       id,
       blocked,
+      directBeam,
     )
   }
 }
@@ -220,6 +229,7 @@ function integrateTrack(
   emission?: EmissionSource | null,
   branchId?: string,
   blocked?: Obstruction,
+  directBeam?: DirectBeam,
 ) {
   const youngest = Math.max(0, utcMs - flight.endMs)
   const oldest = Math.min(LIGHT_HISTORY_MS, utcMs - onsetMs)
@@ -255,7 +265,9 @@ function integrateTrack(
       const altitudeDeg = Math.asin(Math.max(-1, Math.min(1, enu.z / rangeKm))) / DEG
       const loss = extinction === 0 ? 0 : extinctionMag(altitudeDeg, extinction)
       const attenuation = loss === 0 ? 1 : transmission(loss)
-      const flux = receivedIntensity(intensity, rangeKm) * attenuation
+      const beam = directBeam ? beamFraction(directBeam, enu, at) : 1
+      if (beam === 0) continue
+      const flux = receivedIntensity(intensity, rangeKm) * attenuation * beam
       // Emission is shared between the head and a fainter, short-lived wake.
       // The shutter has a linear taper toward its oldest point.
       const weight =

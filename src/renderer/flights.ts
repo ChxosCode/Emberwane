@@ -32,6 +32,7 @@ import {
   type FlightExposure,
   type LightSample,
 } from '../simulation/flights/exposure'
+import { LIGHT_HISTORY_MS, leaderAt } from '../simulation/flights/shutter'
 import { opticalProfile, referenceArea } from '../simulation/appearance/optics'
 import { DISPLAY_POWER_GLSL } from './catalog'
 import type { Illumination } from './illumination'
@@ -147,7 +148,22 @@ function lightBuffer(drawable: Points | Mesh<InstancedBufferGeometry>) {
     // With culling the all-sky estimate may be thousands of times larger
     // than the batch in the camera. Grow on demand for the visible subset.
     if (!clip) reserve(exposureCapacity(frame))
-    integrateFrame(frame, emit, extinction)
+    if (frame.directBeam && clip && !frame.appearance?.exposure.tracking) {
+      // Ordinary tracks follow a straight ECEF line. Reject the *whole*
+      // live history only if both ends are outside the same padded plane.
+      // A fragmented leader can change, so keep all of those branches.
+      // This drops no sources from the physical, flash or observer queries.
+      const flights = frame.flights.filter((f) => {
+        if ('sampleMotion' in f && f.system) return true
+        const from = Math.max(f.onsetMs, frame.utcMs - LIGHT_HISTORY_MS)
+        const to = Math.min(f.endMs, frame.utcMs)
+        if (from > to) return false
+        const a = leaderAt(f, frame.observer, from)
+        const b = leaderAt(f, frame.observer, to)
+        return !a || !b || !(clip(a) & clip(b))
+      })
+      integrateFrame({ ...frame, flights }, emit, extinction)
+    } else integrateFrame(frame, emit, extinction)
     if (!count) return false
     for (const buffer of uploads) {
       buffer.clearUpdateRanges()

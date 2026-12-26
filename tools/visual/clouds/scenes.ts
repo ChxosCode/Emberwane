@@ -13,6 +13,7 @@ import { createScenario, openingAt } from '../../../src/scenarios'
 import { scenes as auroras, siteOf, studyScenario } from '../aurora/scenes'
 import {
   integratedStudy,
+  directStudy,
   qualificationStudy,
   adaptiveStudy,
   decks,
@@ -33,6 +34,7 @@ import { temporalSettings } from './temporal'
 import { optimizationSettings } from './optimization'
 import { reconstructionSettings } from './reconstruction'
 import { withRegions } from './lab'
+import { directScenes } from './directFixtures'
 
 const reference = (id: 'AU08' | 'AU09' | 'AF02') => auroras.find((s) => s.id === id)!
 const shot = (hour: number, minute: number, azimuth: number, altitude: number, fov = 70) => ({
@@ -469,6 +471,28 @@ if (adaptiveStudy) {
     },
   )
 }
+if (directStudy) {
+  skyList.push(
+    {
+      ...dark,
+      name: 'Veiled stars',
+      landscape: 'open-prairie',
+      view: { azimuth: 180, altitude: 78, fov: 22 },
+      seed: 1,
+      preset: 'veil',
+      pattern: 'veil',
+      detail:
+        'Compare Castor and Pollux at +8 and +32 seconds. A moving high cloud passes over the pair.',
+      arrange(w, at) {
+        const high = { ...w.high, coverage: 33, depth: 1.4, heading: 135 }
+        const aim = skyRay({ azimuth: 186.46, altitude: 79.895, fov: 22 })
+        const placed = placeRegion({ ...w, high }, 'high', 'cloud', aim, at)
+        return editRegion(placed, w.nextId, { radius: 0.52, softness: 0.7 }, at)
+      },
+    },
+    ...directScenes,
+  )
+}
 export const scenes = skyList.map((s, i) => ({ ...s, id: 'CL' + String(i + 1).padStart(2, '0') }))
 export type CloudScene = (typeof scenes)[number]
 
@@ -527,6 +551,7 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
     ...optimizationSettings(previous),
     ...spatialSettings(previous),
     ...temporalSettings(previous),
+    directMode: previous?.directMode ?? 'direct',
     profileLeft: previous?.profileLeft ?? (qualificationStudy ? 'balanced' : 'detail'),
     profileRight: previous?.profileRight ?? (qualificationStudy ? 'linear' : 'smooth'),
     profileView: previous?.profileView ?? 'final',

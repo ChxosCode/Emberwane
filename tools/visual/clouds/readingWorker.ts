@@ -1,9 +1,10 @@
-import { compareCrossing, skyReading } from './measurements'
+import { compareCrossing, directCrossing, skyReading } from './measurements'
 import type { Weather } from '../../../src/simulation/clouds/weather'
 import type { Terrain } from '../../../src/landscapes/obstruction'
 import type { Horizontal } from '../../../src/astronomy/frames'
 
 export interface Request {
+  extinction?: number
   fields: Weather[]
   terrain: Terrain | null
   sample?: { utc: number; dir: Horizontal }
@@ -17,7 +18,9 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     try {
       return sample
         ? skyReading(field, sample.utc, sample.dir, terrain)
-        : compareCrossing(field, terrain)
+        : data.extinction !== undefined
+          ? directCrossing(field, data.extinction, terrain)
+          : compareCrossing(field, terrain)
     } catch {
       return null
     }

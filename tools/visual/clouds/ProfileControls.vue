@@ -15,7 +15,7 @@ import {
 import { lightingStats as stats } from './lightingStats'
 import SpatialCamera from './SpatialCamera.vue'
 import type { useCloudStudy } from './study'
-import { qualificationStudy, type Method } from './weather'
+import { directStudy, qualificationStudy, type Method } from './weather'
 
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
 const s = study.settings
@@ -27,7 +27,13 @@ const tally = computed(() =>
   [...profileTotals(session.results)].map(([name, count]) => name + ' × ' + count).join(' · '),
 )
 const passage = computed(() =>
-  study.scene.id === 'CL23' ? [0, 8, 28] : study.scene.id === 'CL27' ? [0, 8, 13, 18] : [],
+  study.scene.id === 'CL23'
+    ? [0, 8, 28]
+    : study.scene.id === 'CL27'
+      ? [0, 8, 13, 18]
+      : study.scene.id === 'CL36'
+        ? [8, 32]
+        : [],
 )
 const guidance: Record<ProfileView, string> = {
   final: 'Both views share the same weather, camera and clock.',
@@ -127,6 +133,10 @@ function finish(vote: keyof typeof votes) {
     </section>
   </template>
   <h3>View</h3>
+  <p v-if="directStudy">
+    {{ s.directMode === 'direct' ? 'D.1 direct' : 'C.5.5' }} · Close Adjust to switch treatments
+    above the sky.
+  </p>
   <label>
     Cloud display
     <select
@@ -160,6 +170,10 @@ function finish(vote: keyof typeof votes) {
       >Dense Luminous reference. Press B to return to profiles.</template
     >
     <template v-else-if="s.method === 'off'">Press B to return to profiles.</template>
+    <template v-else-if="directStudy && s.profileView === 'sources' && s.directMode === 'direct'">
+      White marks disk pixels where the Sun or Moon gets a direct beam. Other sources are attenuated
+      before their light spreads.
+    </template>
     <template v-else>{{ guidance[s.profileView] }}</template>
   </p>
   <div v-if="passage.length" class="aim-row" role="group" aria-label="Source passage">

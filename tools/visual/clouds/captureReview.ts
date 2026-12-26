@@ -103,8 +103,11 @@ type SpatialLook = {
   clear?: never
   background?: never
 }
-export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C.5.4.5' | 'C.5.5') {
-  const qualification = edition === 'C.5.5'
+export function captureSession(
+  edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C.5.4.5' | 'C.5.5' | 'D.1',
+) {
+  const direct = edition === 'D.1'
+  const qualification = direct || edition === 'C.5.5'
   const integrated = edition === 'C.5.4.5' || qualification
   const temporal = edition === 'C.5.4.4b'
   const spatial = edition !== 'C.5.4.3'
@@ -142,15 +145,17 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C
       ? ['integrated', 'baseline', 'legacy', 'prefilter'].includes(variant)
       : !values.variant,
   )
-  url.search = qualification
-    ? '?phase=c55'
-    : integrated && variant !== 'legacy'
-      ? '?phase=c545'
-      : temporal || integrated
-        ? '?phase=c544b'
-        : spatial
-          ? '?phase=c544a'
-          : '?phase=c543'
+  url.search = direct
+    ? '?phase=d1'
+    : qualification
+      ? '?phase=c55'
+      : integrated && variant !== 'legacy'
+        ? '?phase=c545'
+        : temporal || integrated
+          ? '?phase=c544b'
+          : spatial
+            ? '?phase=c544a'
+            : '?phase=c543'
   const mode = values.mode === 'capture' ? 'stills' : values.mode
   assert(
     values.out && (mode === 'stills' || mode === 'motion'),
@@ -172,15 +177,17 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C
     )
     return selection
   }
-  const route = qualification
-    ? '/__c55/'
-    : integrated
-      ? '/__c545/'
-      : temporal
-        ? '/__c544b/'
-        : spatial
-          ? '/__c544a/'
-          : '/__c543/'
+  const route = direct
+    ? '/__d1/'
+    : qualification
+      ? '/__c55/'
+      : integrated
+        ? '/__c545/'
+        : temporal
+          ? '/__c544b/'
+          : spatial
+            ? '/__c544a/'
+            : '/__c543/'
   const source = (file: string) => new URL(route + file, url).href
   const saved = new Map<string, string>(),
     errors: string[] = [],
@@ -347,7 +354,8 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C
       await p.goto(url.href)
       await expect(p).toHaveURL(url.href)
       await expect(p).toHaveTitle(/Cloud study/i)
-      if (qualification) await expect(p.getByRole('main', { name: /C\.5\.5/ })).toBeVisible()
+      if (qualification)
+        await expect(p.getByRole('main', { name: direct ? /D\.1/ : /C\.5\.5/ })).toBeVisible()
       await p.waitForFunction(() => window.cloudStudy?.ready || window.cloudStudy?.error)
       await p.evaluate(() => window.cloudStudy.settle())
       await p.keyboard.press('h')

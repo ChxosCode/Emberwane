@@ -4,6 +4,11 @@ uniform bool showHistory;
 #endif
 uniform mat4 projectionMatrix;
 uniform sampler2D original;
+#ifdef INTEGRATED_STUDY
+uniform bool separateDirect;
+#else
+const bool separateDirect=false;
+#endif
 uniform sampler2D layerLeft;
 uniform sampler2D layerRight;
 uniform vec2 imageSize;
@@ -167,9 +172,9 @@ void main(){
               min(adjacent(xy+ivec2(0,stepPx)),adjacent(xy-ivec2(0,stepPx))));
   #ifdef PROFILE_SOLO
   // A nonnegative local floor cannot lift a dim pixel over the threshold.
-  }else if(sun.y<-.04 && dot(inputColor.rgb,vec3(.213,.715,.072))>.045){
+  }else if(!separateDirect && sun.y<-.04 && dot(inputColor.rgb,vec3(.213,.715,.072))>.045){
   #else
-  }else if(sun.y<-.04){
+  }else if(!separateDirect && sun.y<-.04){
   #endif
     local=.5*(adjacent(xy+ivec2(2,2))+adjacent(xy-ivec2(2,2)));
   }
@@ -184,7 +189,9 @@ void main(){
     // Keep the detector observable without tracing the beam.
     direct=1.;
     #else
-    direct=beamAt(d,1e5,64);
+    // D.1 receives only diffuse sky and extended disks here. Stars,
+    // planets, meteor samples and trains are already handled at source.
+    direct=beamAt(d,1e5,separateDirect?96:64);
     #endif
   }
   #ifdef OPTIMIZATION_STUDY

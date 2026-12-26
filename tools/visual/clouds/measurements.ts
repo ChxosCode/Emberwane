@@ -5,6 +5,7 @@ import { flightObserver, type FlightObserver } from '../../../src/simulation/fli
 import type { Flight } from '../../../src/simulation/flights/model'
 import { createFlightQuery } from '../../../src/simulation/flights/region'
 import { extinctionMag } from '../../../src/simulation/visibility/atmosphere'
+import { cloudExtinctionMag, createCloudOptics } from '../../../src/simulation/clouds/direct'
 import { cloudFrame, cloudTransmission } from '../../../src/simulation/clouds/field'
 import type { Ray, Weather } from '../../../src/simulation/clouds/weather'
 
@@ -66,7 +67,7 @@ export function measureCrossing(beam: Beam, stepMs = 0.5, terrain?: Terrain | nu
 export function measureFlightCrossing(
   flight: Flight,
   observer: FlightObserver,
-  beam: Beam,
+  beam: Beam | { depth: Beam; extinction: number },
   stepMs = 0.5,
   terrain?: Terrain | null,
 ) {
@@ -76,12 +77,15 @@ export function measureFlightCrossing(
     const p = observer.measure(flight, utc)
     if (!Number.isFinite(p.apparentMag) || p.occluded || (terrain && terrainBlocks(terrain, p)))
       return
-    const magnitude = p.apparentMag + extinctionMag(p.altitudeDeg, 0.2)
-    const fraction = beam(rayAt(p), utc, p.rangeKm)
+    const column = typeof beam !== 'function'
+    const magnitude = p.apparentMag + extinctionMag(p.altitudeDeg, column ? beam.extinction : 0.2)
+    const value = (column ? beam.depth : beam)(rayAt(p), utc, p.rangeKm)
+    const fraction = column ? Math.exp(-value) : value
     if (!clear || magnitude < clear.magnitude) clear = { utc, magnitude, fraction }
-    // A 1e-8 direct fraction is 20 mag of additional attenuation.
-    if (fraction < 1e-8) return
-    const dimmed = magnitude - 2.5 * Math.log10(fraction)
+    // Preserve the legacy diagnostic floor. D.1 keeps finite optical
+    // depths in magnitude space, including when the fraction underflows.
+    if (!column && fraction < 1e-8) return
+    const dimmed = magnitude + (column ? cloudExtinctionMag(value) : -2.5 * Math.log10(fraction))
     if (!cloudy || dimmed < cloudy.magnitude) cloudy = { utc, magnitude: dimmed, fraction }
   }
   if (!Number.isFinite(stepMs) || stepMs <= 0) throw RangeError('Invalid time step')
@@ -110,6 +114,17 @@ export function compareCrossing(w: Weather, terrain?: Terrain | null, step = 0.5
   return measureCrossing(
     (ray, utc, distance) => cloudTransmission(cloudFrame(w, utc), ray, distance, steps),
     step,
+    terrain,
+  )
+}
+
+export function directCrossing(w: Weather, extinction: number, terrain?: Terrain | null) {
+  const { depth } = createCloudOptics(w)
+  return measureFlightCrossing(
+    (cached ??= crossing()),
+    observer,
+    { depth, extinction },
+    0.5,
     terrain,
   )
 }

@@ -3,6 +3,7 @@ import { enuToHorizontal, type Horizontal } from '../../astronomy/frames'
 import { add, magnitude, subtract } from '../../astronomy/vector'
 import { elements } from '../composition'
 import { redden } from '../emission'
+import { beamFraction, type DirectBeam } from '../flights/transmission'
 import { receivedIntensity, type FlightObserver } from '../flights/observer'
 import { scale } from '../physics/path'
 import { extinctionMag, transmission } from '../visibility/atmosphere'
@@ -21,6 +22,7 @@ export function sampleTrain(
   observer: FlightObserver,
   extinction: number,
   blocked?: (dir: Horizontal) => boolean,
+  directBeam?: DirectBeam,
 ): TrainSample {
   checkSettings(settings)
   if (!Number.isFinite(utcMs) || !Number.isFinite(extinction) || extinction < 0)
@@ -86,7 +88,10 @@ export function sampleTrain(
     const dir = enuToHorizontal(enu)
     if (blocked?.(dir)) continue
     const loss = extinctionMag(dir.altitudeDeg, extinction)
-    const factor = receivedIntensity(transmission(loss), range)
+    // The weather acts on this packet after transport, at the observation
+    // instant. Its deposition time and original position still govern drift.
+    const beam = directBeam ? beamFraction(directBeam, enu, utcMs) : 1
+    const factor = receivedIntensity(transmission(loss), range) * beam
     const flux = light * factor
     if (!flux) continue
     afterglow += emission.afterglow * factor

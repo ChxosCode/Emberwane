@@ -54,6 +54,8 @@ interface Shot {
 interface Programme<S extends Shot, T extends object> {
   scenes: readonly S[]
   initial: S
+  /** A study can open on a measured instant, independent of ordinary replay. */
+  openingUtc?: (scene: S, settings: T) => number | undefined
   siteOf: (shot: S) => ObserverSite
   scenario: (shot: S) => Parameters<ReturnType<typeof useObserver>['activateScenario']>[0]
   settings: (shot: S, previous?: T) => T
@@ -144,8 +146,15 @@ export function useSkyStudy<S extends Shot, T extends object>(
     sky.rate.value = rate
   }
   function replay() {
+    startReplay(elapsedMs.value, sky.playing.value)
+  }
+  function replayWindow(fromMs: number, toMs: number) {
+    if (Number.isFinite(fromMs) && Number.isFinite(toMs) && fromMs >= 0 && toMs > fromMs)
+      startReplay(toMs, false, fromMs)
+  }
+  function startReplay(endMs: number, resume: boolean, fromMs?: number) {
     if (!ready.value) return
-    const interval = playback.start(elapsedMs.value, sky.playing.value, sky.rate.value)
+    const interval = playback.start(endMs, resume, sky.rate.value)
     if (!interval) return
     replaying.value = true
     sky.rate.value = 1
@@ -154,7 +163,7 @@ export function useSkyStudy<S extends Shot, T extends object>(
     // seekFlight's autoplay path needs an inspected solution. Pause the
     // observation for the seek, then resume after the transport watcher
     // has seen that pause, including a replay requested while already live.
-    sky.seekFlight(start + interval.fromMs)
+    sky.seekFlight(start + (fromMs ?? interval.fromMs))
     void nextTick(() => {
       if (!disposed && playback.active) sky.playing.value = true
     })
@@ -208,7 +217,14 @@ export function useSkyStudy<S extends Shot, T extends object>(
       // Keep controls locked until the new scene is fully lit. Otherwise
       // a viewer's first pause can be undone by the pending autoplay.
       await waitForSky(true)
-      if (play && !disposed) sky.playing.value = true
+      const target = programme.openingUtc?.(next, settings)
+      if (target !== undefined && !disposed) {
+        // Seek after activation so neither its saved camera nor autoplay
+        // can replace this first paused frame before the controls appear.
+        sky.seekFlight(target)
+        utcMs.value = target
+        await waitForSky(true)
+      } else if (play && !disposed) sky.playing.value = true
     } catch (cause) {
       if (!error.value)
         failed.value = cause instanceof Error ? cause.message : 'The selected sky could not load.'
@@ -241,6 +257,8 @@ export function useSkyStudy<S extends Shot, T extends object>(
 
   const study = reactive({
     scene,
+    starCatalog: () => sky.recovery.catalog,
+    conditions: () => sky.conditions.value,
     settings,
     rate: computed(() => sky.rate.value),
     setRate,
@@ -264,6 +282,7 @@ export function useSkyStudy<S extends Shot, T extends object>(
     setLandscape,
     toggle,
     replay,
+    replayWindow,
     seek,
     resetView,
     reset: () => select(scene.value.id),

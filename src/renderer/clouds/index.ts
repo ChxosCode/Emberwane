@@ -96,6 +96,7 @@ export interface CloudView {
   spatial?: SpatialStudy
   temporal?: TemporalStudy
   integration?: Integration
+  sourcePass?: { separated: boolean; solar: number | undefined }
   quality: Exclude<keyof typeof sampling, 'reference'>
   comparison?: Sampling
   measure?: (pass: CloudPass, draw: () => void) => void
@@ -220,6 +221,7 @@ export function cloudRenderer(
     treatments: { value: new Vector2() },
     highlights: { value: new Vector2() },
     solarVisibility: { value: 1 },
+    separateDirect: { value: false },
     solarView: { value: null as Texture | null },
     lunarView: { value: null as Texture | null },
     groundRadius: { value: 0 },
@@ -617,6 +619,10 @@ export function cloudRenderer(
       return 1 - 0.28 * (1 - direct) - amount * (solar.y > 0 ? 0.22 : 0.19 - 0.28 * city)
     }
     const leftShade = shade(frame)
+    // Disk-averaged glare only. Leave the existing environmental light
+    // estimate alone until the scattering and receiver study.
+    u.separateDirect.value = !!view.sourcePass?.separated
+    if (view.sourcePass?.solar !== undefined) u.solarVisibility.value = view.sourcePass.solar
     u.groundShade.value = leftShade
     original.setSize(size.x, size.y)
     function side(i: 0 | 1, method: CloudMode, from: number, to: number) {
@@ -818,6 +824,11 @@ export function cloudRenderer(
   }
   return {
     render,
+    fieldUniforms: data.uniforms,
+    routeSources(sources: Scene, separate: boolean) {
+      const target = separate ? combine.scene : sky
+      if (sources.parent !== target) target.add(sources)
+    },
     get stats() {
       const atlas = grid.stats
       const active = targets.filter((t) => t !== undefined)

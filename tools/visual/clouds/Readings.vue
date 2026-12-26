@@ -5,7 +5,8 @@ import { type Peak, skySamples } from './measurements'
 import type { Request, Result } from './readingWorker'
 import type { useCloudStudy } from './study'
 import { profileLabel, resolveField, type Side } from './morphology'
-import { lightingStudy, morphologyStudy } from './weather'
+import DirectReadings from './DirectReadings.vue'
+import { directStudy, lightingStudy, morphologyStudy } from './weather'
 
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
 const s = study.settings
@@ -125,6 +126,7 @@ function calculate(kind: Kind, retry = false) {
   // selected layer and frozen values, without crossing Vue proxy boundaries.
   const keys = [...new Set(fields.value.map((f) => f.key))]
   const input: Request = {
+    ...(directStudy && { extinction: study.conditions().extinction }),
     fields: keys.map((k) => JSON.parse(k)),
     terrain: toRaw(study.terrain),
     ...(kind === 'sky' && sample && { sample }),
@@ -161,7 +163,8 @@ function calculate(kind: Kind, retry = false) {
 }
 </script>
 <template>
-  <p v-if="lightingStudy">
+  <DirectReadings v-if="directStudy" :study="study" />
+  <p v-else-if="lightingStudy">
     Both views share one physical field. Lighting changes keep these direct measurements valid.
   </p>
   <p v-else-if="morphologyStudy && s.axis === 'sampling'">
@@ -170,6 +173,7 @@ function calculate(kind: Kind, retry = false) {
   <p v-if="morphologyStudy && s.isolation !== 'both'">
     Only the {{ s.isolation }} layer is included.
   </p>
+  <h3 v-if="directStudy">Sky coverage</h3>
   <template v-for="{ kind, columns, rows, failed } in tables" :key="kind">
     <button v-if="kind === 'sky'" class="ui-button" :disabled="!!busy" @click="calculate('sky')">
       <Crosshair />{{ busy === 'sky' ? 'Reading…' : 'Read sky at center' }}

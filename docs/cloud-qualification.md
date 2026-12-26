@@ -2,6 +2,8 @@
 
 **Short desktop assessment complete with limitations.** Continue to Phase D research with Balanced 448 as the provisional default. Linear 384 remains the performance challenger. Keep Detail 512 as a visual reference. The [earlier four-profile viewer](cloud-profiles.md) retains Smooth 384. This assessment covers the local cloud study only. No production rendering preference, scenario format or deployment changed.
 
+The [D.1 study](cloud-direct.md) preserves this renderer as its comparison control.
+
 ## Review the finalists
 
 Run `npm run study:clouds` and open [the qualification viewer](http://127.0.0.1:5196/?phase=c55). For a different port use `npm run study:clouds -- --port 0` and add `?phase=c55` to the printed address. Restart after editing the viewer. It serves a compiled snapshot on loopback.

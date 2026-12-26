@@ -7,6 +7,7 @@ import type { FlightSolution, MotionSample } from '../solutions'
 import { previousUtc } from '../solutions/interpolation'
 import { extinctionMag, transmission } from '../visibility/atmosphere'
 import type { Obstruction } from '../visibility/sightings'
+import { beamFraction, type DirectBeam } from './transmission'
 import type { LightSample, SkyFlight } from './exposure'
 import { intensityAt, positionAt, type Flight } from './model'
 import { receivedIntensity, type FlightObserver } from './observer'
@@ -27,6 +28,7 @@ interface Ray {
   intensity: number
   velocity: Vec3 | undefined
   visible: boolean
+  beam?: number
 }
 
 /** A branch that transfers its material has an exclusive end. When clipping
@@ -174,6 +176,7 @@ export function integrateShutter(
   settings: ExposureSettings,
   trackingReference?: FlightSolution,
   blocked?: Obstruction,
+  directBeam?: DirectBeam,
 ) {
   validate(settings)
   const { shutterMs, taper, wake, decayMs, tracking } = settings
@@ -184,6 +187,13 @@ export function integrateShutter(
   const normalization = wake ? wake / -Math.expm1(-LIGHT_HISTORY_MS / decayMs) : 0
   const entryKmS = source.entry.relativeKmS
 
+  // Adjacent slices reuse endpoint rays. Test the untracked direction at
+  // the actual time of each contribution, including the fading wake.
+  function fraction(ray: Ray) {
+    if (!directBeam || !ray.visible) return 1
+    return (ray.beam ??= beamFraction(directBeam, ray.enu, ray.at))
+  }
+
   function contribute(mid: Ray, head: number, tail: number, id?: string, first?: Ray, last?: Ray) {
     if (!mid.visible || !mid.intensity) return
     const range = magnitude(mid.enu)
@@ -192,7 +202,10 @@ export function integrateShutter(
       extinction === 0
         ? 0
         : extinctionMag(Math.asin(Math.min(1, mid.enu.z / range)) / DEG, extinction)
-    const flux = receivedIntensity(mid.intensity, range) * (loss === 0 ? 1 : transmission(loss))
+    const flux =
+      receivedIntensity(mid.intensity, range) *
+      (loss === 0 ? 1 : transmission(loss)) *
+      fraction(mid)
     if (!flux) return
     const color = emission
       ? redden(
@@ -225,8 +238,15 @@ export function integrateShutter(
     const clip = terrainSliceEnd(track, observer, utcMs, youngest, oldest, blocked)
     const sample = (age: number) =>
       rayAt(track, observer, Math.min(track.endMs, Math.max(onset, utcMs - age)), true, blocked)
-    // Endpoint reuse bounds sampling cost. The intrinsic variation controls
-    // subdivision, so changing spectral settings cannot alter scalar light.
+    // Keep intrinsic subdivision independent of emission color. Refine
+    // steep cloud edges too, before spreading a single flux over the slice.
+    function changingBeam(recent: Ray, mid: Ray, old: Ray) {
+      if (!directBeam) return false
+      const x = fraction(recent),
+        y = fraction(mid),
+        z = fraction(old)
+      return Math.abs(x - z) > 0.06 || Math.abs(x - 2 * y + z) > 0.01
+    }
     function slice(a: number, b: number, recent: Ray, old: Ray, depth: number) {
       const half = (a + b) / 2
       const mid = sample(half)
@@ -243,7 +263,8 @@ export function integrateShutter(
         (recent.visible !== old.visible ||
           mid.visible !== old.visible ||
           Math.abs(x - z) > 0.15 * max ||
-          Math.abs(x - 2 * y + z) > 0.005 * max)
+          Math.abs(x - 2 * y + z) > 0.005 * max ||
+          changingBeam(recent, mid, old))
       ) {
         slice(a, half, recent, mid, depth + 1)
         slice(half, b, mid, old, depth + 1)

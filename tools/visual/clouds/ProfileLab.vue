@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
+import { directStudy } from './weather'
 import { onTime } from '../studyTime'
 import { lightingStats as stats } from './lightingStats'
 import { sides, profileViews } from './profileReview'
@@ -41,7 +42,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <h3>Integrated renderer</h3>
+  <h3>
+    {{
+      directStudy && s.method === 'B'
+        ? s.directMode === 'direct'
+          ? 'D.1 direct'
+          : 'C.5.5 comparison'
+        : 'Integrated renderer'
+    }}
+  </h3>
   <p v-if="s.method === 'off'">Clear sky · Cloud textures released</p>
   <p v-else-if="s.method === 'A'">Transmission · Shared direct beam</p>
   <p v-else-if="s.method === 'C'">Dense reference · Luminous</p>

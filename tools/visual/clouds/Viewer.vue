@@ -32,6 +32,8 @@ import { placeRegion, type Region } from '../../../src/simulation/clouds/weather
 import WeatherControls from './WeatherControls.vue'
 import GeneratorControls from './GeneratorControls.vue'
 import LightingPair from './LightingPair.vue'
+import DirectBar from './DirectBar.vue'
+import { crossingAnchor } from './directControls'
 import ProfilePair from './ProfilePair.vue'
 import {
   createProfileReview,
@@ -59,6 +61,7 @@ import {
   adaptiveStudy,
   diagnostics,
   integratedStudy,
+  directStudy,
   qualificationStudy,
   lightingStudy,
   reconstructionStudy,
@@ -78,6 +81,18 @@ const canvas = useTemplateRef('canvas')
 const study = useCloudStudy(canvas)
 const settings = study.settings
 const modern = !!settings.field
+const directCrossing = computed(() => directStudy && study.scene.source === 'AU09')
+const unavailablePeak = ref(false)
+watch([settings, () => study.scene.id], () => (unavailablePeak.value = false))
+
+function keyMoment(replay = false) {
+  const peak = directCrossing.value ? crossingAnchor(settings, study.conditions().extinction) : null
+  unavailablePeak.value = directCrossing.value && peak === null
+  const offset = peak === null ? study.scene.peakMs : peak - study.scene.startUtcMs
+  if (replay) study.replayWindow(Math.max(0, offset - 1000), offset + 1000)
+  else study.seek(offset)
+}
+
 const review = createProfileReview(settings)
 if (integratedStudy) {
   provide(profileReviewKey, review)
@@ -92,6 +107,8 @@ const comparingModels = computed(() => morphologyStudy && settings.axis === 'sha
 // Later studies reuse the earlier controls, so the newest enabled edition
 // determines both the compact scene heading and the accessible page name.
 const edition = computed(() => {
+  if (directStudy)
+    return { tag: 'D.1', name: 'D.1 · Celestial visibility and direct light transmission' }
   if (qualificationStudy) return { tag: 'C.5.5', name: 'C.5.5 · Cloud renderer qualification' }
   if (integratedStudy)
     return { tag: 'C.5.4.5', name: 'C.5.4.5 · Integrated cloud renderer and quality profiles' }
@@ -191,6 +208,7 @@ const diagnosticLabel = computed(() => {
   return [method === 'C' ? 'Reference' : '', view].filter(Boolean).join(' · ')
 })
 function showMethod(method: Method) {
+  if (directStudy && method === 'B') settings.directMode = 'direct'
   if (integratedStudy) profileDisplay(settings, method)
   else if (temporalStudy) temporalDisplay(settings, method)
   else if (spatialStudy) spatialDisplay(settings, method)
@@ -233,11 +251,20 @@ const shortcuts = computed(() => [
   ['O', modern ? 'Phase B clear sky' : 'Original sky'],
   ['S', 'Compare or return to one view'],
   ['Space', 'Play or pause'],
-  ['M', 'Pause at the key moment'],
+  ['M', directCrossing.value ? 'Pause at the cloudy peak' : 'Pause at the key moment'],
   ['R', 'Replay up to 15 seconds'],
   ['J / L', 'Move 5 seconds'],
   ['Shift + J / L', 'Move 10 minutes'],
-  ...(lightingStudy ? [['[ / ]', 'Step through CL06 or CL22 by ' + settings.stepMs + ' ms']] : []),
+  ...(lightingStudy
+    ? [
+        [
+          '[ / ]',
+          (directStudy ? 'Step through CL06, CL22 or CL37 by ' : 'Step through CL06 or CL22 by ') +
+            settings.stepMs +
+            ' ms',
+        ],
+      ]
+    : []),
   ['Home', 'Start of scene'],
   ['Arrows', 'Turn the camera'],
   ['+ / −', 'Zoom'],
@@ -359,7 +386,8 @@ function key(e: KeyboardEvent) {
   if (e.target instanceof HTMLButtonElement && [' ', 'Enter'].includes(e.key)) return
   const k = e.key.toLowerCase(),
     step = study.view.fov / 15
-  const crossing = lightingStudy && study.scene.source === 'AU09'
+  const crossing =
+    lightingStudy && (study.scene.source === 'AU09' || (directStudy && study.scene.id === 'CL37'))
   if (
     e.repeat &&
     !k.startsWith('arrow') &&
@@ -394,7 +422,7 @@ function key(e: KeyboardEvent) {
       study.replay()
       break
     case 'm':
-      study.seek(study.scene.peakMs)
+      keyMoment()
       break
     case 'j':
     case 'l':
@@ -561,9 +589,9 @@ onBeforeUnmount(() => {
           </label>
           <button
             class="carbon-icon"
-            title="Pause at key moment (M)"
-            aria-label="Pause at key moment"
-            @click="study.seek(study.scene.peakMs)"
+            :title="directCrossing ? 'Pause at cloudy peak (M)' : 'Pause at key moment (M)'"
+            :aria-label="directCrossing ? 'Pause at cloudy peak' : 'Pause at key moment'"
+            @click="keyMoment()"
           >
             <ScanLine />
           </button>
@@ -673,6 +701,20 @@ onBeforeUnmount(() => {
             <Minimize v-if="expanded" /><Maximize v-else />
           </button>
         </div>
+        <DirectBar
+          v-if="directStudy && !panel"
+          :s="settings"
+          :crossing="directCrossing || study.scene.id === 'CL37'"
+          :replaying="study.replaying"
+          @replay="keyMoment(true)"
+        />
+        <p
+          v-if="directCrossing && unavailablePeak && !panel"
+          class="atlas-status carbon-box"
+          role="status"
+        >
+          No measured cloudy peak. Showing the scene's key moment.
+        </p>
         <p
           v-if="
             reconstructionStudy && stats?.diffuseFormat === 'RGBA8' && settings.precision === 'auto'
@@ -737,6 +779,27 @@ onBeforeUnmount(() => {
           <template v-if="modern">
             <template v-if="lightingStudy">
               <template v-if="integratedStudy">
+                <template v-if="directStudy">
+                  <p>
+                    D.1 direct follows individual sources through clouds. C.5.5 compares the
+                    previous renderer. Clear removes the clouds. Switching views preserves weather,
+                    time and framing.
+                  </p>
+                  <p>
+                    CL22 opens paused at the measured cloudy peak. Replay crossing plays one second
+                    on each side. In CL06 and CL22, M returns to the cloudy peak for the current
+                    weather. Press the button next to Scene for the same action.
+                  </p>
+                  <p>
+                    Choose Adjust → Readings to sample an object at the current time. Try Castor and
+                    Pollux in CL36, the Sun in CL23, or the Moon in CL27. Readings measure direct
+                    light. They do not predict whether an observer will notice it.
+                  </p>
+                </template>
+                <p v-if="directStudy">
+                  CL36, CL37 and CL38 open paused. Try Replay crossing in CL37 to watch fragments,
+                  or press Play in CL38 to follow the drifting train. M returns to the scene key.
+                </p>
                 <p>
                   Choose a profile above the sky. Use Split view to try a second one. Close the
                   split to keep the left view. Under Adjust → Compare, pin a profile to hold its
@@ -754,7 +817,14 @@ onBeforeUnmount(() => {
                   the shared dense Luminous reference and T isolates direct transmission.
                 </p>
                 <p>
-                  <a v-if="qualificationStudy" href="/?phase=c545" target="_blank" rel="noopener"
+                  <a v-if="directStudy" href="/?phase=c55" target="_blank" rel="noopener"
+                    >Open the C.5.5 qualification viewer</a
+                  >
+                  <a
+                    v-else-if="qualificationStudy"
+                    href="/?phase=c545"
+                    target="_blank"
+                    rel="noopener"
                     >Compare the four profiles in C.5.4.5</a
                   >
                   <a v-else href="/?phase=c544b" target="_blank" rel="noopener"

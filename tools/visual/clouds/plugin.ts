@@ -23,14 +23,55 @@ export function clouds(): Plugin {
         )
         return "import {reconstructionStudy} from '../../tools/visual/clouds/weather'\n" + code
       }
+      if (id.endsWith('/src/renderer/sky.ts')) {
+        bound.add('backdrop')
+        // During a flash the ordinary renderer bakes stars into the cached
+        // backdrop. Keep them out of the diffuse capture on the direct path.
+        const code = inject(
+          source,
+          'preview?: PerceptionPreview | null,',
+          'preview?: PerceptionPreview | null, separateStars=false,',
+        )
+        return inject(
+          code,
+          'const flash = mapMode.value',
+          'const flash = !separateStars && mapMode.value',
+        )
+      }
       if (!id.endsWith('/src/renderer/renderer.ts')) return
       bound.add('sky')
       let code = inject(
         source,
         'scene.add(terrain)',
         `
-       const weather = (phaseC ? createStudyWeather : createWeather)(renderer,camera,scene,terrain,illumination.uniforms)
+       const weather = phaseC
+         ? createStudyWeather(renderer,camera,scene,terrain,illumination.uniforms,sky,directSources)
+         : createWeather(renderer,camera,scene,terrain,illumination.uniforms)
        resources.push(weather)`,
+      )
+      code = inject(
+        code,
+        'scene.add(flash, sky.points, sky.planets)',
+        `
+        const directSources=directStudy?new Scene():scene
+        scene.add(flash)
+        directSources.add(sky.points,sky.planets)`,
+      )
+      code = inject(
+        code,
+        'const flights = flightLayer(\n    renderer,\n    scene,',
+        'const flights = flightLayer(renderer,directSources,',
+      )
+      code = inject(
+        code,
+        'sky.render(renderer, camera, backdrop, perception)',
+        `
+        const separate = directStudy && weather.prepareSources(stellarTime,frame,train)
+        if (separate) {
+          frame=separate.frame
+          train=separate.train
+        }
+        sky.render(renderer,camera,backdrop,perception,!!separate?.active)`,
       )
       code = inject(code, 'sky.air.prepare(', 'weather.prepareAir(sky.air,')
       code = inject(
@@ -48,12 +89,12 @@ export function clouds(): Plugin {
       return (
         `import {createWeather} from '../../tools/visual/clouds/render'
 import {createStudyWeather} from '../../tools/visual/clouds/phaseC'
-import {phaseC,reconstructionStudy} from '../../tools/visual/clouds/weather'
+import {phaseC,reconstructionStudy,directStudy} from '../../tools/visual/clouds/weather'
 ` + code
       )
     },
     buildEnd(error) {
-      if (!error && bound.size !== 2) throw Error('Cloud study integration unavailable')
+      if (!error && bound.size !== 3) throw Error('Cloud study integration unavailable')
     },
   }
 }
