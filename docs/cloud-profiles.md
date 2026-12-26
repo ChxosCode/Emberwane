@@ -1,6 +1,6 @@
 # C.5.4.5 · Integrated cloud renderer and quality profiles
 
-**Ready for joint review in the local viewer.** Compare Balanced 448 and Detail 512 first, then try Smooth 384 and Linear 384 on the same sky. The viewer opens in Detail with Smooth as its initial comparison. No production default has been chosen. C.5.5 remains the qualification step.
+**Review decision.** [C.5.5](cloud-qualification.md) advances Balanced 448 as the provisional default and Linear 384 as the performance challenger. Keep Detail 512 as a visual reference and Smooth 384 in reserve. This archived viewer still opens in Detail with Smooth as its initial comparison.
 
 ## Try the study
 

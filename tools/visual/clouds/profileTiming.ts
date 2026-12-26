@@ -80,6 +80,7 @@ export function aggregate(rounds: Run[][], reference: Candidate) {
   return compareRounds<Candidate>(rounds, reference)
 }
 export type ProfileTimingResult = Shot & {
+  motionRepeats?: number
   motion: boolean
   profiles: Candidate[]
   precision: Precision
@@ -210,7 +211,7 @@ export interface ProfileSweep {
 
 export function verifyProfileSweep(data: ProfileSweep) {
   const { device, ids, pans, results, repeats } = data
-  assert.equal(data.edition, 'C.5.4.5')
+  assert(['C.5.4.5', 'C.5.5'].includes(data.edition))
   assert.equal(data.quality, 'standard')
   assert.equal(device.width, 1280 * device.dpr)
   assert.equal(device.height, 800 * device.dpr)
@@ -225,7 +226,8 @@ export function verifyProfileSweep(data: ProfileSweep) {
   let total = 0
   for (const [i, scene] of results.entries()) {
     assert.equal(scene.motion, i >= ids.length)
-    assert.equal(scene.rounds.length, scene.motion ? 1 : repeats)
+    assert.equal(scene.motionRepeats, data.edition === 'C.5.5' ? repeats : undefined)
+    assert.equal(scene.rounds.length, scene.motion ? (scene.motionRepeats ?? 1) : repeats)
     assert.equal(scene.timer, device.gpuTimer)
     assert.equal(scene.dpr, device.dpr)
     assert.deepEqual(scene.profiles, data.profiles)

@@ -1,7 +1,8 @@
 import { horizontalToEnu, type Horizontal } from '../../../src/astronomy/frames'
 import { examples } from '../../../src/observer/examples'
 import { terrainBlocks, type Terrain } from '../../../src/landscapes/obstruction'
-import { flightObserver } from '../../../src/simulation/flights/observer'
+import { flightObserver, type FlightObserver } from '../../../src/simulation/flights/observer'
+import type { Flight } from '../../../src/simulation/flights/model'
 import { createFlightQuery } from '../../../src/simulation/flights/region'
 import { extinctionMag } from '../../../src/simulation/visibility/atmosphere'
 import { cloudFrame, cloudTransmission } from '../../../src/simulation/clouds/field'
@@ -57,7 +58,18 @@ export interface Peak {
   fraction: number
 }
 export function measureCrossing(beam: Beam, stepMs = 0.5, terrain?: Terrain | null) {
-  const flight = (cached ??= crossing())
+  return measureFlightCrossing((cached ??= crossing()), observer, beam, stepMs, terrain)
+}
+
+// Keep the same full-pulse search for the interactive Moonlit Geminid and
+// qualification flights from other dates and showers.
+export function measureFlightCrossing(
+  flight: Flight,
+  observer: FlightObserver,
+  beam: Beam,
+  stepMs = 0.5,
+  terrain?: Terrain | null,
+) {
   let clear: Peak | null = null,
     cloudy: Peak | null = null
   function sample(utc: number) {

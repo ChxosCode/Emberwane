@@ -33,6 +33,7 @@ const { values } = parseArgs({
     bytes: { type: 'boolean' },
     motion: { type: 'boolean' },
     fixed: { type: 'boolean' },
+    qualification: { type: 'boolean' },
     'pace-all': { type: 'boolean' },
   },
 })
@@ -44,11 +45,15 @@ assert(
     !url.username,
   'Use a loopback study URL',
 )
-url.search = '?phase=c545'
+const qualification = values.qualification ?? false
+const edition = qualification ? 'C.5.5' : 'C.5.4.5'
+url.search = qualification ? '?phase=c55' : '?phase=c545'
 const dpr = Number(values.dpr)
 const repeats = Number(values.repeats)
 const ids = values.scenes?.split(',') ?? primaryScenes
-const profiles = (values.profiles?.split(',') as Candidate[] | undefined) ?? [...mainProfiles]
+const profiles =
+  (values.profiles?.split(',') as Candidate[] | undefined) ??
+  (qualification ? (['balanced', 'linear'] as Candidate[]) : [...mainProfiles])
 assert(
   values.out &&
     [1, 2].includes(dpr) &&
@@ -69,6 +74,7 @@ assert(
 const out = resolve(values.out)
 const precision = values.bytes ? 'byte' : 'auto'
 const paceAll = !!values['pace-all']
+// Qualification repeats both fixed and panning runs with the same profiles.
 // The default adds two exploratory live pans after the fixed shots. A custom
 // experiment is stationary unless explicitly requested. Motion is reported
 // separately so a one-round pan never dilutes the primary paired comparison.
@@ -85,14 +91,19 @@ await mkdir(dirname(out), { recursive: true })
 await mkdir(out)
 const browser = await chromium.launch(chromiumOptions)
 try {
-  const { p, device, errors, warnings } = await openStudy(browser, url, /C\.5\.4\.5/i, dpr)
+  const { p, device, errors, warnings } = await openStudy(
+    browser,
+    url,
+    edition === 'C.5.5' ? /C\.5\.5/i : /C\.5\.4\.5/i,
+    dpr,
+  )
   const results: ProfileTimingResult[] = []
   let windows = 0
   for (const { id, motion } of shots) {
     const base = await select(p, id)
     const shot = motion ? panShot(base) : base
     const rounds: Run[][] = []
-    for (let n = 0; n < (motion ? 1 : repeats); n++) {
+    for (let n = 0; n < (motion && !qualification ? 1 : repeats); n++) {
       const runs: Run[] = []
       for (const trial of trialOrder(profiles, n)) {
         const row = await measureTrial(
@@ -116,6 +127,7 @@ try {
       rounds.push(runs)
     }
     const result: ProfileTimingResult = {
+      ...(qualification && { motionRepeats: repeats }),
       ...shot,
       motion,
       profiles,
@@ -129,7 +141,7 @@ try {
     windows += verifyProfiles(result)
     results.push(result)
     const data = {
-      edition: 'C.5.4.5',
+      edition,
       device,
       chromium: browser.version(),
       quality: 'standard',
@@ -146,7 +158,7 @@ try {
     } as const
     if (results.length === shots.length) verifyProfileSweep(data)
     await writeFile(join(out, 'results.json'), JSON.stringify(data, null, 2))
-    await writeFile(join(out, 'index.html'), timingReport(results))
+    await writeFile(join(out, 'index.html'), timingReport(results, edition))
   }
   console.log('Verified', windows, 'playback windows')
 } finally {

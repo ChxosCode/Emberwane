@@ -1,7 +1,11 @@
 import { inject, reactive, type InjectionKey } from 'vue'
 import { profileLabels, type Profile, type ProfileView } from './profiles'
 import { spatialDisplay } from './spatial'
-import type { Settings, Method } from './weather'
+import { qualificationStudy, type Settings, type Method } from './weather'
+
+export const viewerProfiles = qualificationStudy
+  ? { balanced: profileLabels.balanced, linear: profileLabels.linear, detail: profileLabels.detail }
+  : profileLabels
 
 export const profileViews = {
   final: 'Final',

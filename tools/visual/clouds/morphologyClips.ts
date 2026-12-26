@@ -11,7 +11,7 @@ export const clipControls = `
 </div>`
 
 export const clipPlayer = `
-  const play=byId('play'), position=byId('position')
+  const play=byId('play'), position=byId('position'), speed=byId('speed')
   let pending=false, request=0, raf=0, start=0
   const current=()=>captures[scene.selectedIndex].clip
   function stop(){
@@ -62,16 +62,30 @@ export const clipPlayer = `
       if(id===request){stop();byId('counter').textContent='Frame unavailable'}
     } finally { if(id===request)pending=false }
   }
+  // Extra peak bookmarks have exact, irregular timestamps. Never lengthen
+  // the crossing to give them a whole frame each. Older galleries use fps.
+  const rate=()=>speed?Number(speed.value):1
+  function align(){
+    const {frames,fps}=current(),i=position.valueAsNumber
+    start=performance.now()-(frames[i].atMs??i*1000/fps)/rate()
+  }
+  if(speed)speed.onchange=align
   function tick(now){
-    const {frames,fps}=current()
-    const next=Math.floor(Math.max(0,now-start)*fps/1000)%frames.length
+    const {frames,fps,durationMs}=current()
+    const elapsed=Math.max(0,now-start)*rate()
+    let next=Math.floor(elapsed*fps/1000)%frames.length
+    if(durationMs){
+      const t=elapsed%durationMs
+      next=0
+      while(next+1<frames.length && frames[next+1].atMs<=t)next++
+    }
     if(!pending&&next!==position.valueAsNumber)drawClip(next)
     raf=requestAnimationFrame(tick)
   }
   play.onclick=()=>{
     if(raf)return stop()
     play.textContent='Pause'
-    start=performance.now()-position.valueAsNumber*1000/current().fps
+    align()
     raf=requestAnimationFrame(tick)
   }
   function seek(n){stop();drawClip(n)}

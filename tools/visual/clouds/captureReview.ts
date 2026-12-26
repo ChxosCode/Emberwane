@@ -103,18 +103,20 @@ type SpatialLook = {
   clear?: never
   background?: never
 }
-export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C.5.4.5') {
-  const integrated = edition === 'C.5.4.5'
+export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C.5.4.5' | 'C.5.5') {
+  const qualification = edition === 'C.5.5'
+  const integrated = edition === 'C.5.4.5' || qualification
   const temporal = edition === 'C.5.4.4b'
   const spatial = edition !== 'C.5.4.3'
   const { values } = parseArgs({
-    args: process.argv.slice(integrated ? 3 : 2),
+    args: process.argv.slice(edition === 'C.5.4.5' ? 3 : 2),
     options: {
       url: { type: 'string', default: 'http://127.0.0.1:5196/' },
       out: { type: 'string' },
-      mode: { type: 'string', default: temporal ? 'motion' : 'stills' },
+      mode: { type: 'string', default: temporal || qualification ? 'motion' : 'stills' },
+      quick: { type: 'boolean' },
       scenes: { type: 'string' },
-      frames: { type: 'string', default: temporal ? '10' : '12' },
+      frames: { type: 'string' },
       profiles: { type: 'string' },
       tracks: { type: 'string' },
       variant: { type: 'string' },
@@ -129,13 +131,20 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C
     'Use a loopback study URL',
   )
   const variant = values.variant ?? 'integrated'
+  if (qualification)
+    assert(
+      values.mode === 'motion' && !values.frames && !values.variant,
+      'Use --out <new directory> [--quick] [--scenes CL24,CL06]',
+    )
+  else assert(!values.quick, 'Quick capture is available in C.5.5')
   assert(
     integrated
       ? ['integrated', 'baseline', 'legacy', 'prefilter'].includes(variant)
       : !values.variant,
   )
-  url.search =
-    integrated && variant !== 'legacy'
+  url.search = qualification
+    ? '?phase=c55'
+    : integrated && variant !== 'legacy'
       ? '?phase=c545'
       : temporal || integrated
         ? '?phase=c544b'
@@ -153,7 +162,7 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C
   if (temporal) assert.equal(mode, 'motion', 'Temporal studies record ordered clips')
   else assert(!values.profiles && !values.tracks, 'Use profiles and tracks with review:temporal')
 
-  const count = Number(values.frames)
+  const count = Number(values.frames ?? (temporal ? '10' : '12'))
   function scenes(stillIds: string[], clips: { id: string }[]) {
     const ids = mode === 'stills' ? stillIds : [...new Set(clips.map((c) => c.id))]
     const selection = values.scenes?.split(',') ?? ids
@@ -163,13 +172,15 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C
     )
     return selection
   }
-  const route = integrated
-    ? '/__c545/'
-    : temporal
-      ? '/__c544b/'
-      : spatial
-        ? '/__c544a/'
-        : '/__c543/'
+  const route = qualification
+    ? '/__c55/'
+    : integrated
+      ? '/__c545/'
+      : temporal
+        ? '/__c544b/'
+        : spatial
+          ? '/__c544a/'
+          : '/__c543/'
   const source = (file: string) => new URL(route + file, url).href
   const saved = new Map<string, string>(),
     errors: string[] = [],
@@ -336,6 +347,7 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C
       await p.goto(url.href)
       await expect(p).toHaveURL(url.href)
       await expect(p).toHaveTitle(/Cloud study/i)
+      if (qualification) await expect(p.getByRole('main', { name: /C\.5\.5/ })).toBeVisible()
       await p.waitForFunction(() => window.cloudStudy?.ready || window.cloudStudy?.error)
       await p.evaluate(() => window.cloudStudy.settle())
       await p.keyboard.press('h')
@@ -357,6 +369,7 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C
         mode,
         edition,
         ...(integrated && { variant }),
+        ...(qualification && { quick: !!values.quick }),
         quality: 'standard',
         filter: spatial ? 'varied' : 'linear',
         maxSamples: 64,
@@ -373,6 +386,8 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C
     }
   }
   return {
+    out,
+    quick: !!values.quick,
     mode,
     count,
     variant,

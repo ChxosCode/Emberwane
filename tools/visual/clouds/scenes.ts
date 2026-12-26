@@ -13,6 +13,7 @@ import { createScenario, openingAt } from '../../../src/scenarios'
 import { scenes as auroras, siteOf, studyScenario } from '../aurora/scenes'
 import {
   integratedStudy,
+  qualificationStudy,
   adaptiveStudy,
   decks,
   diagnostics,
@@ -526,8 +527,8 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
     ...optimizationSettings(previous),
     ...spatialSettings(previous),
     ...temporalSettings(previous),
-    profileLeft: previous?.profileLeft ?? 'detail',
-    profileRight: previous?.profileRight ?? 'smooth',
+    profileLeft: previous?.profileLeft ?? (qualificationStudy ? 'balanced' : 'detail'),
+    profileRight: previous?.profileRight ?? (qualificationStudy ? 'linear' : 'smooth'),
     profileView: previous?.profileView ?? 'final',
     profileVariant: previous?.profileVariant ?? 'integrated',
     ...(adaptiveStudy && { filterLeft: 'linear' as const, filterRight: 'linear' as const }),

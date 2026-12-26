@@ -10,7 +10,8 @@ import type { ReconstructionSettings } from './reconstruction'
 
 const phase =
   typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('phase')
-export const integratedStudy = phase === 'c545'
+export const qualificationStudy = phase === 'c55'
+export const integratedStudy = phase === 'c545' || qualificationStudy
 export const temporalStudy = phase === 'c544b'
 export const spatialStudy = phase === 'c544a' || temporalStudy || integratedStudy
 export const optimizationStudy = phase === 'c543' || spatialStudy

@@ -196,7 +196,9 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 **C.5.4.4b · Review complete.** Keep the [temporal viewer](cloud-temporal.md) for research. Defer C.5.4.4c until the volume pass limits a measured workload and fewer fresh rays offer a credible advantage.
 
-**C.5.4.5 · Ready for joint review.** Use the [integrated profile study](cloud-profiles.md) to compare Linear 384, Smooth 384, Balanced 448 and Detail 512. Review the pinned and anonymous pairs under shared weather. Keep profile preferences separate from scenarios. The speed targets remain open. Select finalists together before C.5.5.
+**C.5.4.5 · Review complete.** The [four-profile viewer](cloud-profiles.md) retains Detail 512 as the sharpness reference and Smooth 384 in reserve.
+
+**C.5.5 · Short desktop assessment complete.** The [qualification viewer](cloud-qualification.md) opens on Balanced 448 and compares Linear 384. Keep Linear as a challenger until representative devices show a repeatable benefit. Follow up on first manual placement and Firefox replay pacing. The 1× GPU goal remains open. Full-duration playback, 20 edit cycles, real tab and lock transitions and physical phone testing remain pending before production qualification.
 
 **Later integration.** Use the same layers for obscuration and for light scattered from the Sun, Moon, artificial sources and bright meteors. Study sunrise and sunset color and the difference between a dark rural sky and a bright city under overcast. Give later phenomena access to the same cloud state. [Prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) operate at different heights and serve different purposes. Neither supplies a general weather model.
 

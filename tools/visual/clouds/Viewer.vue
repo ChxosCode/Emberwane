@@ -59,6 +59,7 @@ import {
   adaptiveStudy,
   diagnostics,
   integratedStudy,
+  qualificationStudy,
   lightingStudy,
   reconstructionStudy,
   morphologyStudy,
@@ -91,6 +92,7 @@ const comparingModels = computed(() => morphologyStudy && settings.axis === 'sha
 // Later studies reuse the earlier controls, so the newest enabled edition
 // determines both the compact scene heading and the accessible page name.
 const edition = computed(() => {
+  if (qualificationStudy) return { tag: 'C.5.5', name: 'C.5.5 · Cloud renderer qualification' }
   if (integratedStudy)
     return { tag: 'C.5.4.5', name: 'C.5.4.5 · Integrated cloud renderer and quality profiles' }
   if (temporalStudy)
@@ -752,7 +754,10 @@ onBeforeUnmount(() => {
                   the shared dense Luminous reference and T isolates direct transmission.
                 </p>
                 <p>
-                  <a href="/?phase=c544b" target="_blank" rel="noopener"
+                  <a v-if="qualificationStudy" href="/?phase=c545" target="_blank" rel="noopener"
+                    >Compare the four profiles in C.5.4.5</a
+                  >
+                  <a v-else href="/?phase=c544b" target="_blank" rel="noopener"
                     >Review temporal rendering in C.5.4.4b</a
                   >.
                 </p>

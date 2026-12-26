@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeftRight, ChevronDown, Pin } from '@lucide/vue'
-import { profileLabels, profileSettings } from './profiles'
-import { sides, useProfileReview } from './profileReview'
+import { profileSettings } from './profiles'
+import { sides, useProfileReview, viewerProfiles } from './profileReview'
 import type { Settings } from './weather'
 
 const { settings: s } = defineProps<{ settings: Settings }>()
@@ -30,7 +30,7 @@ const { session, label, swap } = useProfileReview()
         :disabled="session.pinned === side"
         v-model="s[side]"
       >
-        <option v-for="(name, id) in profileLabels" :key="id" :value="id">{{ name }}</option>
+        <option v-for="(name, id) in viewerProfiles" :key="id" :value="id">{{ name }}</option>
       </select>
     </label>
   </template>

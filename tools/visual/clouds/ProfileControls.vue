@@ -6,6 +6,7 @@ import {
   profileDisplay,
   profileDiagnostic,
   profileTotals,
+  viewerProfiles,
   profileViews,
   sides,
   useProfileReview,
@@ -14,7 +15,7 @@ import {
 import { lightingStats as stats } from './lightingStats'
 import SpatialCamera from './SpatialCamera.vue'
 import type { useCloudStudy } from './study'
-import type { Method } from './weather'
+import { qualificationStudy, type Method } from './weather'
 
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
 const s = study.settings
@@ -76,7 +77,7 @@ function finish(vote: keyof typeof votes) {
           class="ui-field"
           :aria-label="s.split ? (i ? 'Right profile' : 'Left profile') : 'Solo profile'"
         >
-          <option v-for="(name, key) in profileLabels" :key="key" :value="key">{{ name }}</option>
+          <option v-for="(name, key) in viewerProfiles" :key="key" :value="key">{{ name }}</option>
         </select>
       </label>
       <button
@@ -184,7 +185,11 @@ function finish(vote: keyof typeof votes) {
         <option value="byte">Force 8-bit</option>
       </select>
     </label>
-    <p>
+    <p v-if="qualificationStudy">
+      Balanced 448 is the provisional default. Compare Linear 384 for speed or use Detail 512 to
+      check fine structure. The weather and scientific readings stay the same.
+    </p>
+    <p v-else>
       Detail and Linear use a linear filter. Smooth and Balanced use adaptive filtering. All four
       use 75% blue noise, up to 64 samples and Luminous solar glow.
     </p>

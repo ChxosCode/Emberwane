@@ -26,7 +26,10 @@ const table = (title: string, cols: string, rows: string[][]) =>
     .join('')}</tr></thead>
   <tbody>${rows.map(([first, ...rest]) => '<tr><th scope="row">' + escape(first!) + '</th>' + rest.map((v) => '<td>' + escape(v) + '</td>').join('') + '</tr>').join('')}</tbody></table></div>`
 
-export function timingReport(results: ProfileTimingResult[]) {
+export function timingReport(
+  results: ProfileTimingResult[],
+  edition: 'C.5.4.5' | 'C.5.5' = 'C.5.4.5',
+) {
   const { profiles, timer, dpr } = results[0]!
   const fixed: string[][] = [],
     moving: string[][] = [],
@@ -76,9 +79,9 @@ export function timingReport(results: ProfileTimingResult[]) {
     labels[profiles[0]!] +
     '|P95 above Clear|Gap (ms)'
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>C.5.4.5 · Cloud profiles · ${dpr}×</title>
+<title>${edition} · Cloud profiles · ${dpr}×</title>
 <style>:root{color-scheme:dark;background:#101113;color:#eef0f1;font:15px/1.5 system-ui}main{margin:auto;max-width:1250px;padding:12px}p{max-width:85ch}div{overflow:auto;margin-block:18px}table{border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:6px 10px;border-bottom:1px solid #434549}caption,th:first-child,td:nth-child(2){text-align:left}caption{font-weight:600;font-size:18px}a{color:#b3e3ff}</style>
-<main><h1>C.5.4.5 · Cloud profiles · ${dpr}×</h1>
+<main><h1>${edition} · Cloud profiles · ${dpr}×</h1>
 <a href="results.json">Raw draws, GPU queries, profiles and memory</a>
 <p>Each round plays the same half second or two seconds around a Geminid crossing. GPU times are milliseconds per draw. Entries show median [minimum, maximum] over matched rounds. Negative differences favor the trial. * flags fewer than three runs or a range at least as large as the effect.</p>
 ${timer ? '' : '<p>GPU timing unavailable. Only pacing and storage are reported.</p>'}
