@@ -136,12 +136,13 @@ const reading = computed(
       exposure.value,
       obstructionFor(props.terrain),
       ui.active ?? undefined,
+      props.optics.clouds?.optics.beam,
     ),
 )
 const background = computed(() => {
   const head = ui.reading
   if (!head) return 21.6
-  const base = props.optics.sample(head).skyMag
+  const base = props.optics.sample(head, ui.utcMs).skyMag
   return ui.flashField
     ? skyIncrease(base, fieldAt(ui.flashField, head) * ui.flashField.gain).totalMag
     : base

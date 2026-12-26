@@ -108,6 +108,10 @@ it('projects an exact fractional target for a pick before enabling guides and re
   const x = (1 + p.x) * 640,
     y = (1 - p.y) * 400
   expect(layer.pickStars(x, y, 0.02, blocked)[0]?.hip).toBe(36850)
+  layer.update(1280, 800, false, () => -Infinity)
+  expect(layer.pickStars(x, y, 0.02, blocked)).toEqual([])
+  layer.update(1280, 800, false)
+  expect(layer.pickStars(x, y, 0.02, blocked)[0]?.hip).toBe(36850)
   expect(scene.children).toHaveLength(0)
   expect(layer.pickStars(x, y, 12, () => true)).toEqual([])
   light.setEnvironment(environment(instant, { ...defaultConditions, limit: -5, sensitivity: -3 }))

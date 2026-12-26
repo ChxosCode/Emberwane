@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { weatherLabel } from '../observer/observationWeather'
 import {
   computed,
   nextTick,
@@ -354,6 +355,7 @@ defineExpose({ cancel, stop: preview.stop })
             >
             <ChevronRight :size="16" />
           </button>
+          <p v-if="sky.clouds">Clouds · {{ weatherLabel(sky.clouds) }}</p>
           <button class="destination" @click="go(() => $emit('aurora'))">
             <Waves :size="18" aria-hidden="true" /><span
               >Aurora · {{ sky.aurora?.enabled ? auroraPresets[sky.aurora.preset] : 'Off' }}</span

@@ -296,7 +296,13 @@ it.each(['D02', 'D05', 'D08'] as const)(
             ground.update(surfaces ?? null)
           },
         )
-        const renderer = { setView() {}, setSceneTime() {}, setGuides: () => null, render }
+        const renderer = {
+          setWeather() {},
+          setView() {},
+          setSceneTime() {},
+          setGuides: () => null,
+          render,
+        }
         const view = { ...scenario.opening.view }
         const rect = { left: 12, top: 36, width: 800, height: 480 }
         function draw(instant: number, flashes = true, playing = false) {
@@ -331,13 +337,13 @@ it.each(['D02', 'D05', 'D08'] as const)(
         const turned = draw(peak)
         expect(turned[3]).toBe(field)
         expect(turned[4]).toBe(surfaces)
-        expect(draw(peak, false).slice(3)).toEqual([null, null])
-        expect(draw(peak, true, true).slice(3)).toEqual([null, null])
+        expect(draw(peak, false).slice(3)).toEqual([null, null, null, null])
+        expect(draw(peak, true, true).slice(3)).toEqual([null, null, null, null])
         expect(draw(peak)[3]!.rgba).toEqual(pixels)
         const later = draw(peak + 0.25)
         expect(later[3]!.rgba).not.toEqual(pixels)
         expect(later[4]).not.toBe(surfaces)
-        expect(draw(peak + 10000).slice(3)).toEqual([null, null])
+        expect(draw(peak + 10000).slice(3)).toEqual([null, null, null, null])
         expect(draw(peak)[3]!.rgba).toEqual(pixels)
         sky.dispose()
       },

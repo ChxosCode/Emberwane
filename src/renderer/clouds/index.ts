@@ -186,6 +186,7 @@ export function cloudRenderer(
     | 'spatial'
     | 'integrated'
     | 'artistic'
+    | 'production'
     | 'temporal' = 'clouds',
   interaction?: {
     uniforms: Record<string, { value: unknown }> & { weatherLit: { value: boolean } }
@@ -193,7 +194,8 @@ export function cloudRenderer(
   },
 ) {
   const temporalStudy = studyMode === 'temporal'
-  const integrated = studyMode === 'integrated' || studyMode === 'artistic'
+  const artistic = studyMode === 'artistic' || studyMode === 'production'
+  const integrated = studyMode === 'integrated' || artistic
   const spatialStudy = integrated || temporalStudy || studyMode === 'spatial'
   const optimizationStudy = spatialStudy || studyMode === 'optimization'
   const adaptiveStudy = optimizationStudy || studyMode === 'sampling'
@@ -262,7 +264,7 @@ export function cloudRenderer(
   function pass(source: string) {
     // Keep the new field and its lighting out of the archived programs.
     // In D.1.5 switching candidates changes uniforms within each variant.
-    if (studyMode === 'artistic') source = '#define ARTISTIC_STUDY 1\n' + source
+    if (artistic) source = '#define ARTISTIC_STUDY 1\n' + source
     const mat = new ShaderMaterial({
       uniforms,
       vertexShader,
@@ -376,38 +378,32 @@ export function cloudRenderer(
       composite,
     ].join('\n'),
   )
-  const prefilter = integrated
-    ? pass(
-        [
-          '#define RECONSTRUCTION_STUDY 1\n#define PROFILE_FILTER 1',
-          reconstruct,
-          spatialFilter,
-          prefilterFragment,
-        ].join('\n'),
-      )
-    : null
+  const prefilter =
+    integrated && studyMode !== 'production'
+      ? pass(
+          [
+            '#define RECONSTRUCTION_STUDY 1\n#define PROFILE_FILTER 1',
+            reconstruct,
+            spatialFilter,
+            prefilterFragment,
+          ].join('\n'),
+        )
+      : null
   let filtered: WebGLRenderTarget | undefined
   function releaseFilter() {
     filtered?.dispose()
     filtered = undefined
     uniforms.unfiltered.value = null
   }
-  const base = 'if (terrain.a > 0.0 &&'
-  if (!terrain.material.fragmentShader.includes(base))
-    throw Error('Cloud ground response unavailable')
-  Object.assign(terrain.material.uniforms, {
-    groundShade: uniforms.groundShade,
-    modes: uniforms.modes,
-    divider: uniforms.divider,
-    imageSize: uniforms.imageSize,
-  })
-  terrain.material.fragmentShader =
-    'uniform vec2 imageSize; uniform ivec2 modes; uniform float divider,groundShade;\n' +
-    terrain.material.fragmentShader.replace(
-      base,
-      'if ((gl_FragCoord.x < divider*imageSize.x ? modes.x : modes.y) != 0) base *= groundShade;\n' +
-        base,
-    )
+  if (studyMode !== 'production') {
+    terrain.material.defines.CLOUD_COMPARISON = 1
+    Object.assign(terrain.material.uniforms, {
+      groundShade: uniforms.groundShade,
+      modes: uniforms.modes,
+      divider: uniforms.divider,
+      imageSize: uniforms.imageSize,
+    })
+  }
   const targets: (WebGLRenderTarget | undefined)[] = []
   const spares: (WebGLRenderTarget | undefined)[] = []
   const maps: (WebGLRenderTarget | undefined)[] = []

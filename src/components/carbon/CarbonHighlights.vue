@@ -12,7 +12,7 @@ const aurora = useAurora()
 const subjects = [
   { page: 'place', icon: MapPin, title: 'Observation', hint: 'Time, location & landscape' },
   { page: 'shower', icon: Orbit, title: 'Meteors', hint: 'Shower, sightings & authored meteors' },
-  { page: 'atmosphere', icon: Waves, title: 'Atmosphere', hint: 'Aurora & sky conditions' },
+  { page: 'atmosphere', icon: Waves, title: 'Atmosphere', hint: 'Clouds, aurora & sky conditions' },
   {
     page: 'stars',
     icon: Sparkles,
@@ -72,10 +72,7 @@ const subjects = [
       >
         <component :is="icon" :size="18" aria-hidden="true" />
         <span
-          >{{ title
-          }}<small>{{
-            page === 'atmosphere' && !aurora.config.enabled ? 'Aurora off · Sky conditions' : hint
-          }}</small></span
+          >{{ title }}<small>{{ hint }}</small></span
         >
         <ChevronRight :size="15" aria-hidden="true" />
       </button>

@@ -6,6 +6,10 @@
 
 **Authored compatibility.** Use [`npm run check:authored`](authored-meteors.md#determinism-and-verification-in-9c6) to exercise the 9C.4 writer, a version 3 private checkpoint and the upgrade to named meteors. A saved Perseid, an updated working version and a later private trial survive independently. The [9B.4 upgrade](#persistence-qualification-in-9b6) remains part of `npm run check:persistence`.
 
+## Weather compatibility
+
+[Phase E.1](cloud-integration.md) uses scenario and file version 5 and checkpoint version 6 for skies with configured clouds, including parked weather. Opening older skies preserves their existing versions. Only Phase B skies support the new configuration. A local quality preference never travels in a scenario.
+
 ## Clear-sky compatibility
 
 [Phase B](clear-sky.md#compatibility-and-recovery) introduces scenario and file version 4 with an explicit atmosphere revision. New private checkpoints for these skies use version 5. Version 4 applies with or without an aurora and authored events. Older scenarios continue to use the preceding format rules below, including when exporting a copy with an inactive aurora omitted.

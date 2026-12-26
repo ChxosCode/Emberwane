@@ -882,6 +882,7 @@ export function useScenarioLibrary(
           first.sky.meteors &&
             'Your authored meteors carry over. Relative times follow the new start.',
           first.sky.aurora && 'Your aurora settings carry over.',
+          first.sky.clouds && 'Your cloud settings carry over.',
         ]
           .filter(Boolean)
           .join(' ')

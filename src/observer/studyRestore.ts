@@ -1,6 +1,7 @@
 import type { TrainState } from '../persistence/studies'
 import type { Investigation, WorkingSnapshot } from '../persistence/workspace'
 import { compileComposition } from '../simulation/composition'
+import { resolveClouds } from '../simulation/clouds/config'
 import { flightObserver } from '../simulation/flights/observer'
 import type { PerceptionSettings, Star } from '../simulation/perception'
 import { perceptionSteps } from '../simulation/perception/history'
@@ -94,6 +95,7 @@ export async function prepareStudy(
   const observing = observingConditions(
     { ...snapshot.scenario.sky, conditions: flight.conditions },
     emission,
+    resolveClouds(snapshot.scenario.clouds, snapshot.scenario.sky.epochUtcMs, site.elevationM),
   )
   const environment = environmentAtPeak(thermal, site, observing, shower)
   const illumination = flashForAir(

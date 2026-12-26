@@ -25,6 +25,9 @@ import { createEntryView, streamSky } from './entries'
 import type { ObservationBookmark } from './examples'
 import { prepareAuthored, composeFlights, type AuthoredSky } from './authoredSky'
 import { createObservationLighting } from './landscape'
+import { prepareWeather, weatherLight } from './observationWeather'
+import { resolveClouds } from '../simulation/clouds/config'
+import type { Weather } from '../simulation/clouds/weather'
 import { createFlightView } from './flights'
 import { prepareScenarioCoverage, type PreparedCoverage } from './scenarioCoverage'
 import type { Configuration } from './skyProtocol'
@@ -47,7 +50,7 @@ export type ActivationResult =
 export type Destination = Extract<ScenarioResult, { ok: true }>
 type Renderer = Pick<
   Awaited<ReturnType<typeof createRenderer>>,
-  'setView' | 'setSceneTime' | 'setGuides' | 'render'
+  'setView' | 'setWeather' | 'setSceneTime' | 'setGuides' | 'render'
 >
 
 /** Compute the opening from the resolved inputs without changing the active
@@ -56,6 +59,7 @@ function openingLayers(
   { scenario, resolved }: Destination,
   terrain: Terrain,
   authored: AuthoredSky,
+  weather: Weather | null,
   coverage?: PreparedCoverage,
 ) {
   const { sky, presentation, opening } = scenario
@@ -78,6 +82,7 @@ function openingLayers(
     ...(sky.atmosphere && { atmosphere: sky.atmosphere }),
     conditions: sky.conditions,
     ...(scenario.aurora && { aurora: scenario.aurora }),
+    ...(scenario.clouds && { clouds: scenario.clouds }),
     landscapeId: sky.landscapeId,
     entries,
     flights,
@@ -106,11 +111,12 @@ function openingLayers(
     null
   const flightView = flights ? createFlightView(site, seed, shower) : null
   const lightingAt = createObservationLighting()
+  const combined = weatherLight()
   // Site, terrain, events and conditions are fixed for this opening. A paused
   // preview can reuse the same world-space light when only the camera moves.
   // The integrator lends its grid until the next sample, so keep just one.
   let lightingUtcMs: number | undefined
-  let lighting: ReturnType<typeof lightingAt> = null
+  let lighting: ReturnType<typeof lightingAt> | ReturnType<typeof combined> = null
   const blocked = obstructionFor(terrain)
   const spectra = spectral
     ? new Map(
@@ -121,10 +127,10 @@ function openingLayers(
       )
     : null
   const emission = scenario.aurora && auroraScience(scenario.aurora)
-  const conditions = observingConditions(sky, emission)
+  const conditions = observingConditions(sky, emission, weather)
   let lastTick = tick
   let skyAt = snapshot
-  let env = environment(snapshot, conditions)
+  let env = environment(snapshot, conditions, utcMs)
   return {
     controls,
     sampleEntries,
@@ -156,7 +162,7 @@ function openingLayers(
       if (lastTick !== second) {
         const next = observeAt(observation, second, shower)
         skyAt = sampleEntries ? streamSky(next, shower) : next
-        env = environment(skyAt, conditions)
+        env = environment(skyAt, conditions, at)
         lastTick = second
       }
       const suspended = playing && rate > 1
@@ -181,17 +187,28 @@ function openingLayers(
             emissionFor: (id: string) => spectra?.get(id),
           }
         : undefined
-      if (!flashes || !frame || suspended || !authored.events.length) {
+      if (!flashes || !frame || suspended || (!scenario.clouds && !authored.events.length)) {
         lightingUtcMs = undefined
         lighting = null
       } else if (lightingUtcMs !== at) {
-        lighting = lightingAt(authored.events, at, frame.observer, env, blocked)
+        lighting = scenario.clouds
+          ? combined(frame, env)
+          : lightingAt(authored.events, at, frame.observer, env, blocked)
         lightingUtcMs = at
       }
+      renderer.setWeather(weather)
       renderer.setView(preview?.view ?? opening.view, skyAt, env, preview?.rect ?? null, terrain)
       renderer.setSceneTime(at, rate, { ...presentation, twinkling }, grassMotion, aurora, playing)
       renderer.setGuides(null)
-      renderer.render([], frame, null, lighting?.field ?? null, lighting?.landscape ?? null)
+      renderer.render(
+        [],
+        frame,
+        null,
+        lighting?.field ?? null,
+        lighting?.landscape ?? null,
+        null,
+        lighting && 'cloud' in lighting ? lighting.cloud : null,
+      )
       return env
     },
   }
@@ -241,6 +258,11 @@ export async function prepareOpening(destination: Destination, request: Preparat
   }
   let staged: InstalledLandscape | undefined
   try {
+    const weather = resolveClouds(destination.scenario.clouds, sky.epochUtcMs, site.elevationM)
+    if (destination.scenario.clouds) {
+      await prepareWeather(weather)
+      signal.throwIfAborted()
+    }
     if (request.landscapeId !== id) staged = await load(quality, request.loadTerrain)
     signal.throwIfAborted()
     const terrain = staged ? staged.mask : request.terrain
@@ -276,7 +298,11 @@ export async function prepareOpening(destination: Destination, request: Preparat
     signal.throwIfAborted()
     if (coverage && (at === null || !coverage.matches(config, at, minimumMg)))
       throw Error('Opening coverage does not match the scenario.')
-    const layers = { ...openingLayers(destination, terrain, authored, coverage), coverage, config }
+    const layers = {
+      ...openingLayers(destination, terrain, authored, weather, coverage),
+      coverage,
+      config,
+    }
     try {
       await request.present(layers, staged)
     } catch (error) {

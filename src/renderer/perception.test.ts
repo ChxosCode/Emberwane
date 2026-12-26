@@ -118,9 +118,17 @@ describe('Perception preview', () => {
     sky.render(renderer, camera, backdrop)
     expect(sky.points.visible).toBe(true)
     expect(passes[8]).toEqual({ target: backdrop, count: 0 })
+    // Cloud rendering owns both stellar draws even during Recovery.
+    // Leave only diffuse light in its input texture.
+    illumination.uniforms.flashScale.value = 1
+    sky.render(renderer, camera, backdrop, preview, true)
+    expect(sky.points.visible).toBe(true)
+    expect(passes[10]).toEqual({ target: backdrop, count: 0 })
+    sky.render(renderer, camera, backdrop, preview, false)
+    expect(passes[11]).toEqual({ target: backdrop, count: 2 })
     sky.setOrientation(null)
     sky.render(renderer, camera, backdrop, preview)
-    expect(passes[9]).toEqual({ target: backdrop, count: 82000 })
+    expect(passes[12]).toEqual({ target: backdrop, count: 82000 })
     expect(target).toBeNull()
     sky.dispose()
     backdrop.dispose()

@@ -1,5 +1,6 @@
 import type { FlightObserver } from '../simulation/flights/observer'
 import { visibleSources } from '../simulation/flights/observer'
+import type { DirectBeam } from '../simulation/flights/transmission'
 import { enuToHorizontal, type Horizontal } from '../astronomy/frames'
 import { previousUtc } from '../simulation/solutions/interpolation'
 import type { FlightSolution } from '../simulation/solutions'
@@ -40,6 +41,7 @@ export function systemTarget(
   ms: number,
   k: number,
   blocked?: (d: Horizontal) => boolean,
+  directBeam?: DirectBeam,
 ) {
   if (target === 'remnant') {
     for (const track of system.branches) {
@@ -49,7 +51,7 @@ export function systemTarget(
     }
     return null
   }
-  const sources = visibleSources(observer, system, ms, k, blocked)
+  const sources = visibleSources(observer, system, ms, k, blocked, directBeam)
   const direction = { x: 0, y: 0, z: 0 }
   for (const s of sources) {
     direction.x += (s.enu.x * s.flux) / s.range

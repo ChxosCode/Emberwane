@@ -1,6 +1,6 @@
 import type { ObserverSite } from '../astronomy/earth'
 import { flightObserver } from '../simulation/flights/observer'
-import type { Conditions } from '../simulation/visibility/environment'
+import type { ObservingConditions as Conditions } from '../simulation/visibility/environment'
 import { assessSolution, environmentAtPeak } from '../simulation/visibility/sightings'
 import type { AppliedMeteor, AuthoredSky } from './authoredSky'
 import { MINUTE_MS } from './entries'

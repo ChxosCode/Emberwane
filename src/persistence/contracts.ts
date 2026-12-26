@@ -23,10 +23,12 @@ export const checkpointVersion = 2
 export const authoredCheckpointVersion = 3
 export const auroraCheckpointVersion = 4
 export const atmosphereCheckpointVersion = 5
+export const cloudCheckpointVersion = 6
 
-/** Version the private envelope independently. In particular, a scenario with
- * both authorship and an aurora always needs the aurora-capable reader. */
+/** The private envelope follows its own working sky, including parked clouds,
+ * independently of the latest named opening and the current editor. */
 export function checkpointVersionFor(scenario: Scenario) {
+  if (scenario.clouds) return cloudCheckpointVersion
   if (scenario.sky.atmosphere) return atmosphereCheckpointVersion
   if (scenario.aurora) return auroraCheckpointVersion
   return scenario.meteors ? authoredCheckpointVersion : checkpointVersion
@@ -63,14 +65,16 @@ interface ScenarioContents {
   readonly atmosphere?: 2
   readonly authoredCount?: number
   readonly auroraMode?: 'off' | 'creative' | 'oval'
+  readonly cloudsEnabled?: boolean
 }
 
 /** Neither saved nor autosaved list rows need the private location or anchor. */
-export function summarizeContents({ meteors, aurora, sky }: Scenario): ScenarioContents {
+export function summarizeContents({ meteors, aurora, clouds, sky }: Scenario): ScenarioContents {
   return {
     ...(sky.atmosphere && { atmosphere: sky.atmosphere }),
     ...(meteors && { authoredCount: meteors.length }),
     ...(aurora && { auroraMode: aurora.enabled ? aurora.placement.kind : 'off' }),
+    ...(clouds && { cloudsEnabled: clouds.enabled }),
   }
 }
 
@@ -243,7 +247,8 @@ function decodeCheckpoint(
     version !== checkpointVersion &&
     version !== authoredCheckpointVersion &&
     version !== auroraCheckpointVersion &&
-    version !== atmosphereCheckpointVersion
+    version !== atmosphereCheckpointVersion &&
+    version !== cloudCheckpointVersion
   )
     return failure('incompatible', 'This checkpoint version is unsupported.')
   const common = ['owner', 'version', 'revision', 'modifiedAt', 'snapshot'] as const

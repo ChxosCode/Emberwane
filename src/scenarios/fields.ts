@@ -3,6 +3,7 @@ import type { ScenarioIssue } from './types'
 
 export type Reader<T> = (value: unknown, path: string, issues: ScenarioIssue[]) => T | undefined
 type Fields<T> = { [K in keyof T]-?: Reader<T[K]> }
+type OptionalKey<T> = { [K in keyof T]-?: {} extends Pick<T, K> ? K : never }[keyof T]
 
 export function problem(
   issues: ScenarioIssue[],
@@ -27,7 +28,10 @@ export function keys<T extends object>(table: T) {
 
 // Copy only the declared fields. Validate before any JSON conversion could
 // discard a private field, coerce a nonfinite number or execute a getter.
-export function record<T extends object>(fields: Fields<T>): Reader<T> {
+export function record<T extends object>(
+  fields: Fields<T>,
+  optional: readonly OptionalKey<T>[] = [],
+): Reader<T> {
   return (value, path, issues) => {
     if (!plain(value)) return problem(issues, path, 'Expected a plain object.')
     const prefix = path ? path + '.' : ''
@@ -46,6 +50,9 @@ export function record<T extends object>(fields: Fields<T>): Reader<T> {
       const name = prefix + key
       const field = Object.getOwnPropertyDescriptor(value, key)
       if (!field) {
+        // Only absence is optional. An explicit undefined, accessor or
+        // unsupported field is still invalid at the persistence boundary.
+        if (optional.some((k) => k === key)) continue
         problem(issues, name, 'Required field is missing.', 'missing')
       } else if (!field.enumerable || !('value' in field)) {
         problem(issues, name, 'Expected a plain data field.')

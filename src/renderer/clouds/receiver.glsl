@@ -1,4 +1,4 @@
-// D.2 only. Receiver normals are ENU, celestial uniforms east/up/south.
+// Receiver normals are ENU, celestial uniforms east/up/south.
 uniform bool weatherLit;
 // Local direct losses (Sun, Moon), diffuse ratio, auroral ratio.
 // The sky above a sheltered valley still sees the unmasked disk fractions.

@@ -3,6 +3,7 @@ import { maxFov, minFov } from '../observer/view'
 import { parseAurora, type AuroraConfig } from '../simulation/aurora/config'
 import { structureLabels } from '../simulation/fragmentation/settings'
 import { materialProfiles } from '../simulation/materials'
+import { readClouds } from './clouds'
 import { readMeteor } from './meteors/validation'
 import type { AuthoredMeteor } from './meteors/types'
 import type { Reader } from './fields'
@@ -26,6 +27,7 @@ import {
   authoredScenarioVersion,
   auroraScenarioVersion,
   atmosphereScenarioVersion,
+  cloudScenarioVersion,
   type Scenario,
   type ScenarioCompatibility,
   type ScenarioOpening,
@@ -153,22 +155,42 @@ const aurora: Reader<AuroraConfig> = (input, path, issues) => {
   return parseAurora(input) ?? problem(issues, path, 'Invalid aurora configuration.')
 }
 
-const plainValues = record<Omit<ScenarioValues, 'meteors' | 'aurora'>>(fields)
-const authoredValues = record({ ...fields, meteors })
-const auroraValues = record({ ...fields, aurora })
-const combinedValues = record({ ...fields, meteors, aurora })
-const originalFields = { ...fields, sky: originalSky }
-const clearFields = {
-  ...fields,
-  sky: clearSky,
-  compatibility,
-  formatVersion: choice(atmosphereScenarioVersion),
+// Each format has a closed set of required and optional fields. A reader
+// accepts every combination of the latter without duplicating schemas.
+const values = record<ScenarioValues>({ ...fields, meteors, aurora, clouds: readClouds }, [
+  'meteors',
+  'aurora',
+  'clouds',
+])
+export const readValues: Reader<ScenarioValues> = (v, p, issues) => {
+  const result = values(v, p, issues)
+  if (result?.clouds && !result.sky.atmosphere)
+    return problem(
+      issues,
+      'sky.atmosphere',
+      'Clouds require atmosphere revision 2.',
+      'incompatible-revision',
+    )
+  return result
 }
-const clearPlain = record(clearFields)
-const clearAuthored = record({ ...clearFields, meteors })
-const clearAurora = record({ ...clearFields, aurora })
-const clearCombined = record({ ...clearFields, meteors, aurora })
-const plainScenario = record<Omit<Scenario, 'meteors' | 'aurora'>>({
+
+const originalFields = { ...fields, sky: originalSky }
+const clearFields = { ...fields, sky: clearSky, compatibility }
+const clearScenario = record<Omit<Scenario, 'clouds'>>(
+  { ...clearFields, formatVersion: choice(atmosphereScenarioVersion), meteors, aurora },
+  ['meteors', 'aurora'],
+)
+const cloudScenario = record<Scenario>(
+  {
+    ...clearFields,
+    formatVersion: choice(cloudScenarioVersion),
+    meteors,
+    aurora,
+    clouds: readClouds,
+  },
+  ['meteors', 'aurora'],
+)
+const plainScenario = record<Omit<Scenario, 'meteors' | 'aurora' | 'clouds'>>({
   formatVersion: (v, p, issues) =>
     v === scenarioFormatVersion
       ? v
@@ -188,43 +210,25 @@ const authoredScenario = record({
   compatibility,
   formatVersion: choice(authoredScenarioVersion),
 })
-const auroraFields = {
-  ...originalFields,
-  aurora,
-  compatibility,
-  formatVersion: choice(auroraScenarioVersion),
-}
-const auroraScenario = record(auroraFields)
-const combinedScenario = record({ ...auroraFields, meteors })
+const auroraScenario = record<Omit<Scenario, 'clouds'>>(
+  {
+    ...originalFields,
+    aurora,
+    compatibility,
+    formatVersion: choice(auroraScenarioVersion),
+    meteors,
+  },
+  ['meteors'],
+)
 
-// Select a closed reader for each supported shape. In v3 an omitted collection
-// is valid, but an empty, undefined or malformed one still invalidates the sky.
-export const readValues: Reader<ScenarioValues> = (value, path, issues) => {
-  if (value && typeof value === 'object') {
-    const events = Object.hasOwn(value, 'meteors')
-    if (Object.hasOwn(value, 'aurora'))
-      return (events ? combinedValues : auroraValues)(value, path, issues)
-    if (events) return authoredValues(value, path, issues)
-  }
-  return plainValues(value, path, issues)
-}
 export const readScenario: Reader<Scenario> = (value, path, issues) => {
   if (value && typeof value === 'object') {
     const version = Object.getOwnPropertyDescriptor(value, 'formatVersion')?.value
-    const events = Object.hasOwn(value, 'meteors')
-    if (version === atmosphereScenarioVersion) {
-      const read = Object.hasOwn(value, 'aurora')
-        ? events
-          ? clearCombined
-          : clearAurora
-        : events
-          ? clearAuthored
-          : clearPlain
-      return read(value, path, issues)
-    }
-    if (version === auroraScenarioVersion)
-      return (events ? combinedScenario : auroraScenario)(value, path, issues)
-    if (events && version === authoredScenarioVersion) return authoredScenario(value, path, issues)
+    if (version === cloudScenarioVersion) return cloudScenario(value, path, issues)
+    if (version === atmosphereScenarioVersion) return clearScenario(value, path, issues)
+    if (version === auroraScenarioVersion) return auroraScenario(value, path, issues)
+    if (version === authoredScenarioVersion && Object.hasOwn(value, 'meteors'))
+      return authoredScenario(value, path, issues)
   }
   return plainScenario(value, path, issues)
 }

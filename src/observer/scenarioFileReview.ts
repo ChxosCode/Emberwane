@@ -1,4 +1,5 @@
 import { observingConditions } from '../simulation/visibility/environment'
+import { resolveClouds } from '../simulation/clouds/config'
 import type { ObserverSite } from '../astronomy/earth'
 import { observeAt } from '../astronomy/observation'
 import { landscapes } from '../landscapes/registry'
@@ -22,7 +23,7 @@ function stamp(utc: number) {
 // The opening can be on another day, even just outside the editor's years.
 // Match the opening frame's sampling grid. Reviewing a file never requests
 // trajectories, changes the live observer or allocates a new landscape.
-function conditionsAtOpening({ sky, presentation, aurora }: ScenarioValues, utc: number) {
+function conditionsAtOpening({ sky, presentation, aurora, clouds }: ScenarioValues, utc: number) {
   const unavailable = ['Viewing conditions unavailable for this date']
   if (!isScenarioStart(Math.floor(utc))) return unavailable
   try {
@@ -32,8 +33,12 @@ function conditionsAtOpening({ sky, presentation, aurora }: ScenarioValues, utc:
     const frame = presentation.flights || presentation.entries ? streamSky(calendar) : calendar
     const { activity } = streamMetrics(shower, frame.solarLongitudeJ2000Deg, sky.minimumMg)
     const light = aurora && auroraScience(aurora)
-    const conditions = observingConditions(sky, light)
-    return assess(environment(frame, conditions), activity, presentation).warnings
+    const conditions = observingConditions(
+      sky,
+      light,
+      resolveClouds(clouds, sky.epochUtcMs, sky.site.elevationM),
+    )
+    return assess(environment(frame, conditions, utc), activity, presentation).warnings
   } catch {
     // The advisory estimate is independent of the activation checks.
     return unavailable

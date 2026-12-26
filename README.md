@@ -4,6 +4,8 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
+**[Phase E.1 · Production clouds and persistence](docs/cloud-integration.md).** Run `npm run dev` and choose **Sky → Atmosphere → Clouds**. Scattered opens first. Save, share or resume the weather with your sky. Detailed placement controls are planned for E.2.
+
 **[Phase D.2.5 · Environmental lighting refinement](docs/cloud-interaction.md).** Run `npm run study:clouds` and open [Passing moonlight](http://127.0.0.1:5196/?phase=d2). Press **1–3** for Clear, Direct and Integrated, or **S** to compare paused frames. Replay CL46 to see a hidden fireball light the cloud base. Use **Adjust → Readings** in CL51 for a small drifting cloud and CL53–54 for Mountain Valley. This is an isolated study.
 
 **[Phase D.1.5 · Volumetric cloud artistic redevelopment](docs/cloud-art.md).** Run `npm run study:clouds` and open [the four cloud candidates](http://127.0.0.1:5196/?phase=d15). CL02 opens on Evolved at Balanced 448. Choose **Adjust → Lab → Rendering → High 640** for a finer cloud buffer. Press **1–4** to switch, **S** to pause and compare, or **H** to hide controls. Try CL39 for the underside and CL43 for a moonlit bank. The three modern candidates use one low layer. The main application and saved skies stay unchanged.
@@ -12,7 +14,7 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 **[Phase C.5.5 · Cloud renderer qualification](docs/cloud-qualification.md).** Start `npm run study:clouds` and open [the qualification viewer](http://127.0.0.1:5196/?phase=c55). Balanced 448 opens first. Press **S** to compare Linear 384. The short desktop assessment supports continuing into Phase D with limitations. Full-duration and physical phone testing remain pending.
 
-**[Phase C.5.4.5 · Integrated cloud renderer and quality profiles](docs/cloud-profiles.md).** Start `npm run study:clouds` and open [the profile viewer](http://127.0.0.1:5196/?phase=c545). Press **S** for a split view. In **Adjust → Compare**, pin a profile or start a blind comparison. Both views share the same sky. Votes last until reload. The main app and scenario files are unchanged.
+**[Phase C.5.4.5 · Integrated cloud renderer and quality profiles](docs/cloud-profiles.md).** Start `npm run study:clouds` and open [the profile viewer](http://127.0.0.1:5196/?phase=c545). Press **S** for a split view. In **Adjust → Compare**, pin a profile or start a blind comparison. Both views share the same sky. Votes last until reload. The main app uses the selected generator through E.1.
 
 **[Phase C.5.4.4b · Temporal reconstruction and motion compensation](docs/cloud-temporal.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c544b`. Select **CL24 · Side-lit towers**, then **Adjust → Compare → Play camera pan**. Compare Linear with Camera, then try Detail or Smooth. Pause or seek to return to an independent frame. This experiment is confined to the research viewer.
 

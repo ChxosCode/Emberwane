@@ -4,7 +4,8 @@ import type { SkySnapshot } from '../../astronomy/observation'
 import { dot, type Vec3 } from '../../astronomy/vector'
 import { auroraPair, auroralLuminance } from '../aurora/field'
 import type { AuroraSettings } from '../aurora/types'
-import type { CloudContext } from '../clouds/environment'
+import { cloudEnvironment, type CloudContext } from '../clouds/environment'
+import type { Weather } from '../clouds/weather'
 import { airProfile } from '../optics/profile'
 import { transmission } from './atmosphere'
 
@@ -39,17 +40,20 @@ export const defaultConditions: Conditions = Object.freeze({
 export type ObservingConditions = Conditions & {
   readonly atmosphere?: 2
   readonly aurora?: AuroraSettings
+  readonly weather?: Weather
 }
 
 export function observingConditions(
   sky: { conditions: Conditions; atmosphere?: 2 },
   aurora?: AuroraSettings | null,
+  weather?: Weather | null,
 ): ObservingConditions {
-  if (!sky.atmosphere && !aurora) return sky.conditions
+  if (!sky.atmosphere && !aurora && !weather) return sky.conditions
   return {
     ...sky.conditions,
     ...(sky.atmosphere && { atmosphere: sky.atmosphere }),
     ...(aurora && { aurora }),
+    ...(weather && { weather }),
   }
 }
 
@@ -140,7 +144,7 @@ function solarGlow(cosAngle: number) {
 
 /** One immutable set of direction-dependent observing conditions. Compute
  * the Moon and zenith terms once per snapshot, outside the ray sampler. */
-export function environment(sky: SkySnapshot, settings: ObservingConditions = defaultConditions) {
+function clearEnvironment(sky: SkySnapshot, settings: ObservingConditions) {
   const conditions = Object.freeze({ ...settings })
   const { skyMag, extinction: k, limit, sensitivity } = conditions
   if (
@@ -205,6 +209,17 @@ export function environment(sky: SkySnapshot, settings: ObservingConditions = de
   }
 }
 
-// Only an explicitly weather-aware study snapshot carries cloud paths.
-// Keep the clear-sky application's runtime independent of the cloud study.
-export type Environment = ReturnType<typeof environment> & { readonly clouds?: CloudContext }
+export type Environment = ReturnType<typeof clearEnvironment> & { readonly clouds?: CloudContext }
+
+/** Sky positions may share a whole-second snapshot while every weather
+ * query follows its own fractional UTC. Keep the clear reference separate
+ * for callers that already apply weather along the path to a source. */
+export function environment(
+  sky: SkySnapshot,
+  settings: ObservingConditions = defaultConditions,
+  utcMs = sky.utcMs,
+): Environment {
+  if (!settings.weather) return clearEnvironment(sky, settings)
+  const { weather, ...rest } = settings
+  return cloudEnvironment(clearEnvironment(sky, rest), weather, utcMs)
+}

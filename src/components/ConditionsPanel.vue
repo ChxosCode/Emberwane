@@ -20,6 +20,7 @@ import {
 import { FIELD_ALTITUDE_DEG } from '../simulation/visibility/sightings'
 import { fieldDirection, observerSeedHint } from '../observer/activityReadings'
 import { moonPhaseName } from '../astronomy/moonPhase'
+import { chanceLabel } from '../observer/flightVisibility'
 
 const props = defineProps<{ optics: Environment | null; staged?: boolean; map?: boolean }>()
 const settings = defineModel<Conditions>({ required: true })
@@ -147,10 +148,19 @@ const track = (value: number, min: number, max: number) => ({
         <dt>Aurora at zenith</dt>
         <dd>{{ (100 * optics.zenith.auroraFraction).toFixed(1) }}% of sky light</dd>
       </template>
+      <template v-if="optics.clouds">
+        <dt>Through clouds at zenith</dt>
+        <dd>
+          {{ chanceLabel(optics.clouds.optics.ray({ x: 0, y: 1, z: 0 }, optics.clouds.utcMs)) }}
+        </dd>
+      </template>
       <dt>Stellar limit {{ manual ? '· manual' : '' }}</dt>
       <dd data-testid="zenith-limit">{{ decimal(optics.zenith.limit, 2, true) }}</dd>
     </dl>
     <small v-else>Enter a valid location and UTC start to see sky readings.</small>
+    <small v-if="optics?.clouds"
+      >Clouds reduce direct light even with a manual stellar limit.</small
+    >
     <small v-if="optics?.conditions.aurora"
       >Auroral brightness varies across the sky.
       {{

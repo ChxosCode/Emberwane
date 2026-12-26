@@ -36,7 +36,9 @@ const hist = computed(() => s.history!)
       <dt>Effective</dt>
       <dd data-testid="eye-limit">{{ signed(v.effectiveLimitMag) }}</dd>
     </dl>
-    <div class="label study-label">Catalog · 52.5° radius</div>
+    <div class="label study-label">
+      Catalog · 52.5° radius{{ s.environment?.clouds ? ' · 250 ms weather estimate' : '' }}
+    </div>
     <dl class="ui-readings">
       <dt>Above threshold</dt>
       <dd data-testid="eye-count">

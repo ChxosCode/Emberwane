@@ -3,8 +3,9 @@ import { flightObserver } from '../simulation/flights/observer'
 import { geminidShower, prepareShower, showerKey } from '../simulation/showers'
 import {
   assessSolution,
-  createSightings,
+  createSightingSteps,
   environmentAtPeak,
+  weatherReportFilter,
 } from '../simulation/visibility/sightings'
 import { MINUTE_MS } from './entries'
 import { summarize, type ReportSighting } from './skyReport'
@@ -39,7 +40,7 @@ export function createSkyTasks(
       ? null
       : createNumericalSky(site, seed, model, undefined, profile, 0, structure, shower, excluded)
   const sightings = () =>
-    model === 'empirical' ? createSightings(site, seed, blocked, shower) : null
+    model === 'empirical' ? createSightingSteps(site, seed, blocked, shower) : null
   let empirical = sightings()
   const reports = new Map<string, ComputedReport>()
   function* run(job: Job): Generator<number, Response> {
@@ -62,9 +63,11 @@ export function createSkyTasks(
       if (cached) return { kind: 'report', report: cached }
       const endMs = startMs + MINUTE_MS
       const events: ReportSighting[] = []
+      const filter = conditions.weather ? weatherReportFilter(observer, conditions) : undefined
       if (numerical) {
         const environments = new Map<number, ReturnType<typeof environmentAtPeak>>()
         yield* numerical.peaks({ startMs: fromMs, endMs, minimumMg }, (motion) => {
+          if (filter && !filter.include(motion)) return
           const { entry, peakMs } = motion
           const second = Math.floor(peakMs / 1000)
           let env = environments.get(second)
@@ -72,9 +75,11 @@ export function createSkyTasks(
             env = environmentAtPeak(motion, site, conditions, shower)
             environments.set(second, env)
           }
+          const assessment = assessSolution(motion, observer, env, blocked)
+          filter?.record(assessment.receivedMag)
           events.push({
             flight: { entry, peakMs, onsetMs: motion.onsetMs, endMs: motion.endMs },
-            ...assessSolution(motion, observer, env, blocked),
+            ...assessment,
           })
         })
         events.sort(
@@ -83,12 +88,24 @@ export function createSkyTasks(
         )
       } else if (empirical) {
         // Bound the work between cancellation points even when many new
-        // aurora fields are needed for a minute. Use half-open peak bins.
-        const span = conditions.aurora && conditions.limit === null ? 1000 : MINUTE_MS
+        // directional fields are needed. A manual threshold still needs
+        // every meteor's direct transmission through the moving bank.
+        const span =
+          conditions.weather || (conditions.aurora && conditions.limit === null) ? 1000 : MINUTE_MS
         for (let from = fromMs; from < endMs; from += span) {
           if (from > fromMs) yield (from - startMs) / MINUTE_MS
-          for (const event of empirical(from, Math.min(endMs, from + span), conditions, minimumMg))
+          for (const event of empirical(
+            from,
+            Math.min(endMs, from + span),
+            conditions,
+            minimumMg,
+            filter?.include,
+          )) {
+            if (excluded.includes(event.flight.entry.id)) continue
+            filter?.record(event.receivedMag)
             events.push(event)
+            if (filter) yield (event.flight.peakMs - startMs) / MINUTE_MS
+          }
         }
       }
       const report = {

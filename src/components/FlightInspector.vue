@@ -200,8 +200,14 @@ function graphFlash(key: FlashMetric | null) {
   if (key === 'scattered' && !ui.flashProbe) ui.graphProbe = viewDirection(props.view)
   ui.flashMetric = key
 }
+// A paused cursor refreshes the instantaneous weather sample. Retain
+// whole-flight graphs until the actual optical inputs change.
+const graphConditions = computed<Environment['conditions']>((previous) => {
+  const next = props.optics.conditions
+  return previous && sameSettings(previous, next) ? previous : next
+})
 const peakEnvironment = computed(
-  () => ui.thermal && environmentAtPeak(ui.thermal, site.value, props.optics.conditions, ui.shower),
+  () => ui.thermal && environmentAtPeak(ui.thermal, site.value, graphConditions.value, ui.shower),
 )
 const flashGraph = computed(() =>
   ui.thermal && ui.flashMetric
@@ -217,6 +223,7 @@ const flashGraph = computed(() =>
         Object.hasOwn(surfaceMetrics, ui.flashMetric) && peakEnvironment.value
           ? { settings: ui.appearance.surface, env: peakEnvironment.value }
           : undefined,
+        peakEnvironment.value?.clouds,
       )
     : null,
 )
@@ -282,8 +289,13 @@ const phase = computed(() => {
 })
 const receivedMag = computed(() =>
   active.value
-    ? receivedMagnitude(observer.value, active.value, ui.utcMs, conditions.value.extinction, (d) =>
-        terrainBlocks(props.terrain, d),
+    ? receivedMagnitude(
+        observer.value,
+        active.value,
+        ui.utcMs,
+        conditions.value.extinction,
+        (d) => terrainBlocks(props.terrain, d),
+        props.optics.clouds?.optics,
       )
     : null,
 )
@@ -337,7 +349,15 @@ const cards = computed(() =>
           : model === 'thermal' && ui.thermalUnapplied
             ? 'Last result'
             : s
-              ? formatMetric(quantity.value.metric, s, observer.value, props.optics, props.terrain)
+              ? formatMetric(
+                  quantity.value.metric,
+                  s,
+                  observer.value,
+                  props.optics,
+                  props.terrain,
+                  'comparison',
+                  ui.utcMs,
+                )
               : solution
                 ? model === ui.current && ui.selectedBranch && ui.utcMs < ui.selectedBranch.startMs
                   ? 'Not started'

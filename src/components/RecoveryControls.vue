@@ -428,6 +428,10 @@ function resetWithFeedback() {
         <dl class="ui-readings">
           <dt>From gaze</dt>
           <dd>{{ target.separationDeg.toFixed(1) }}°</dd>
+          <template v-if="target.cloudTransmission !== undefined">
+            <dt>Through clouds</dt>
+            <dd>{{ chanceLabel(target.cloudTransmission) }}</dd>
+          </template>
           <dt>Baseline margin</dt>
           <dd>{{ target.blocked ? '—' : signed(target.baselineLimitMag - target.magnitude) }}</dd>
           <dt>Effective limit</dt>
@@ -439,6 +443,16 @@ function resetWithFeedback() {
         </dl>
         <p v-if="target.blocked">
           The target is obscured at this time. Try a different star or time.
+        </p>
+        <p
+          v-else-if="
+            target.cloudTransmission !== undefined &&
+            target.baselineLimitMag < target.magnitude &&
+            target.cloudTransmission < 0.95
+          "
+        >
+          The target is below threshold even without the flash. Clouds reduce the light reaching
+          you.
         </p>
         <div class="row group">
           <button :disabled="target.blocked" @click="s.aim(target.direction)">

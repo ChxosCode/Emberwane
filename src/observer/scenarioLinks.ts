@@ -28,12 +28,14 @@ export type SkyLink = ReturnType<typeof skyLink>
 
 export function changedSky(link: SkyLink, sky: Scenario) {
   if (!link.record && (link.custom || link.openingEdited)) return true
-  if (!link.record && link.temporary && !link.baseline) return !!sky.meteors || !!sky.aurora
+  if (!link.record && link.temporary && !link.baseline)
+    return !!sky.meteors || !!sky.aurora || !!sky.clouds
   const baseline = link.record?.scenario ?? link.baseline
   return (
     !!baseline &&
     (!sameSettings(sky.meteors, baseline.meteors) ||
       !sameSettings(sky.aurora, baseline.aurora) ||
+      !sameSettings(sky.clouds, baseline.clouds) ||
       !sameSettings(sky.sky, baseline.sky) ||
       !sameSettings(sky.presentation, baseline.presentation) ||
       ((link.diverged || link.openingEdited) && !sameSettings(sky.opening, baseline.opening)))

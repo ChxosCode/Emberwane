@@ -350,8 +350,9 @@ const workspace = computed(() =>
 // Only the active inspector is mounted. Pull its existing readings on demand
 // without loading another workspace or subscribing Help to the frame clock.
 function currentView(): ViewSnapshot {
+  const reading = observer.currentOptics()
   const { stamp, context } = describeView({
-    sky: snapshot.value,
+    sky: reading?.clouds ? { ...reading.sky, utcMs: reading.clouds.utcMs } : snapshot.value,
     landscapeName: landscapes[scenery.id].name,
     camera: view,
     playing: playing.value,
@@ -368,6 +369,7 @@ function currentView(): ViewSnapshot {
     recovery,
   })
   if (snapshot.value) context.push(['Center of view', nav.centerRegion])
+  if (snapshot.value && observer.clouds.saved) context.push(['Clouds', observer.clouds.label])
   const aurora = observer.auroraUI
   if (snapshot.value && aurora.config.enabled) {
     const { target, status } = aurora.read()
@@ -421,7 +423,7 @@ function currentView(): ViewSnapshot {
           center: nav.centerRegion,
           selected: nav.selected,
           sky: snapshot.value,
-          optics: optics.value,
+          optics: reading,
           flights: inspection.flightsEnabled,
           entries: entriesEnabled.value,
         }),
@@ -1588,7 +1590,12 @@ onBeforeUnmount(() => {
           v-if="snapshot && optics"
           :mixed="!!inspection.authored.events.length"
           :composed="
-            !!(inspection.authored.events.length || observer.auroraUI.saved || scenarioOpening)
+            !!(
+              inspection.authored.events.length ||
+              observer.auroraUI.saved ||
+              observer.clouds.saved ||
+              scenarioOpening
+            )
           "
           @compose="compose()"
           :visible="!inspection.inspecting && !hidden"
@@ -1811,6 +1818,7 @@ onBeforeUnmount(() => {
     <ObservationDialog
       ref="settings"
       :has-observation="!!snapshot"
+      :clouds="observer.clouds.saved"
       :current-utc-ms="snapshot?.utcMs"
       :example="!!example"
       :has-saved-work="setupDiscardsWork"

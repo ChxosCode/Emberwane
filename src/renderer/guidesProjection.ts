@@ -72,10 +72,12 @@ export function guideProjection(camera: PerspectiveCamera, light: Illumination) 
   let width = 0,
     height = 0,
     detailed = false
-  function update(w: number, h: number, detail: boolean) {
+  let weatherThreshold: ((d: Vector3) => number) | undefined
+  function update(w: number, h: number, detail: boolean, threshold?: (d: Vector3) => number) {
     width = w
     height = h
     detailed = detail
+    weatherThreshold = threshold
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
   }
   function project(d: Vector3) {
@@ -106,6 +108,8 @@ export function guideProjection(camera: PerspectiveCamera, light: Illumination) 
     const air = light.airLoss.value.image
     const elevation = (Math.asin(Math.min(1, d.y)) * 2) / Math.PI
     const t = Math.sqrt(elevation) * (air.width - 1)
+    const loss = linear(air.data as Uint16Array, Math.floor(t), Math.ceil(t), t)
+    if (weatherThreshold) return weatherThreshold(d) - mag - loss + (detailed ? 0.52 : 0)
     const azimuth = Math.atan2(d.x, -d.z) / (2 * Math.PI)
     let threshold = sample(light.starLimit.value, azimuth, elevation, 1)
     const field = light.auroraField.value
@@ -127,12 +131,7 @@ export function guideProjection(camera: PerspectiveCamera, light: Illumination) 
         threshold += Math.min(0, limit(combined) - limit(clear))
       }
     }
-    return (
-      threshold -
-      mag -
-      linear(air.data as Uint16Array, Math.floor(t), Math.ceil(t), t) +
-      (detailed ? 0.52 : 0)
-    )
+    return threshold - mag - loss + (detailed ? 0.52 : 0)
   }
   return { update, project, segment, clear, margin }
 }

@@ -7,6 +7,7 @@ export { downloadBlob } from '../observer/download'
 </script>
 
 <script setup lang="ts">
+import { weatherLabel } from '../observer/observationWeather'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { ArrowLeft, Check, Ellipsis, FileUp, FolderOpen, Save, TriangleAlert } from '@lucide/vue'
 import { landscapes } from '../landscapes/registry'
@@ -126,12 +127,20 @@ function auroraLabel(mode: LibrarySummary['auroraMode']) {
       return 'No aurora'
   }
 }
-type Contents = Pick<LibrarySummary, 'authoredCount' | 'auroraMode'>
+type Contents = Pick<LibrarySummary, 'authoredCount' | 'auroraMode' | 'cloudsEnabled'>
 // Include both sides of a difference (including zero or absent layers)
 // while keeping the saved and working summaries to one line each.
 function contents(current: Contents, other: Contents | null) {
   const parts = []
   if (current.authoredCount || other?.authoredCount) parts.push(meteorCount(current.authoredCount))
+  if (current.cloudsEnabled !== undefined || other?.cloudsEnabled !== undefined)
+    parts.push(
+      current.cloudsEnabled
+        ? 'Clouds on'
+        : current.cloudsEnabled === false
+          ? 'Clouds off'
+          : 'No clouds',
+    )
   if (current.auroraMode || other?.auroraMode) parts.push(auroraLabel(current.auroraMode))
   return parts.join(' · ')
 }
@@ -831,6 +840,7 @@ watch(
               {{ showerName(library.opening.sky.shower.id) }} ·
               {{ landscapes[library.opening.sky.landscapeId].name }}
             </p>
+            <p v-if="library.opening.clouds">Clouds · {{ weatherLabel(library.opening.clouds) }}</p>
             <p v-if="library.opening.aurora">
               {{
                 auroraLabel(

@@ -68,6 +68,24 @@ void main() {
   float skyMag=auroraMagnitude(local,clearMag);
   if (skyMag<clearMag)
     margin+=min(0.,thresholdAt(skyMag)-thresholdAt(clearMag));
+#ifdef D2_INTERACTION
+  // A neighboring shadow can increase contrast along a clear sightline.
+  // Sample before the display cutoff and before spreading point light.
+  vec3 sightline=normalize(local);
+  float depth=depthAlong(0,sightline,1e5,96);
+  magnitude+=1.08573620475813*depth;
+  if (weatherLit) {
+    #ifdef PLANET_LAYER
+    skyMag=weatherMagnitude(sightline,exp(-depth));
+    #else
+    // Recovery's catalog response already includes flash contrast. Apply
+    // it relative to the steady cloudy background exactly once.
+    skyMag=previewActive ? cloudSkyMag(sightline,exp(-depth))
+                         : weatherMagnitude(sightline,exp(-depth));
+    #endif
+    margin=cloudStellarLimit(skyMag)+.2-magnitude;
+  } else margin-=1.08573620475813*depth;
+#endif
 #ifdef PLANET_LAYER
   // Recovery preview only. Planets have no HIP-indexed scientific history.
   margin -= planetDeficit;

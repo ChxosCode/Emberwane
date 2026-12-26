@@ -19,7 +19,7 @@ The original [Phase A viewer](cloud-study.md) stays at the root. Its **B** butto
 
 Press **S** to compare two views. Drag the divider or focus it and press the arrow keys. Shift increases the step. Changing sides preserves the camera and time. **M** pauses at the reference moment. **R** replays up to 15 seconds and restores the previous playback state. **H** hides the controls. Tap the sky or press H to show them. Press **?** for help.
 
-The study keeps edits in memory. Choosing a different reference scene or resetting the scene replaces the current weather. No study settings are written to the scenario library, files or private workspace. The main application continues to use its existing clear skies.
+The study keeps edits in memory. Choosing a different reference scene or resetting the scene replaces the current weather. No study settings are written to the scenario library, files or private workspace. For the production implementation see [Phase E.1](cloud-integration.md).
 
 ## Three experiments
 

@@ -47,6 +47,16 @@ For a sky without meteors, choose **Explore → Explore the night sky**. Open **
 
 **Explore → Fictional demo** shows frequent streaks in a synthetic sky with an elapsed clock. Practice turning and rewinding here. Choose a real shower in Explore for dated observations and Flight measurements. If you opened the demo directly with `?demo` and started an astronomical observation, **Sky → Observation → Return to demo** restores that demo session.
 
+## Try a cloudy sky
+
+Choose **Sky → Atmosphere → Clouds** to start with Scattered. Try Sparse for wider openings, Broken for larger banks or Heavy broken for more cover. Manual only preserves any placed clouds and gaps while removing generated formations. With no placements the sky looks clear.
+
+Pause or rewind to revisit a crossing. **Current view** reports the fraction of direct light passing through clouds at the center. The same meteor can reach its brightest received moment earlier or later through a gap. A cloud can hide the head while a fireball lights the sky.
+
+Switch Clouds off to park the settings. Configuring clouds also enables environmental lighting from bright generated Thermal meteors. This behavior continues while clouds are off. Choose **Reset clouds** while off to remove the configuration and restore the original lighting behavior. The environmental flashes switch remains independent.
+
+Save to include weather in a scenario. Sharing a file uses the saved settings, including parked clouds. Changing sites moves the weather with you. Changing the observation start keeps the relative timing. Original skies need a copy with the new atmosphere first.
+
 ## Watch or create an aurora
 
 1. Open **Explore → Aurora** or **Sky → Atmosphere → Aurora**. Turn it on. The sky keeps its position, time and playback. Meteor flights can be off.

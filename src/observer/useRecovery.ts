@@ -15,7 +15,10 @@ import {
   type StarTarget,
 } from '../simulation/perception'
 import { environmentAtPeak, FIELD_RADIUS_DEG } from '../simulation/visibility/sightings'
-import type { Conditions, Environment } from '../simulation/visibility/environment'
+import type {
+  ObservingConditions as Conditions,
+  Environment,
+} from '../simulation/visibility/environment'
 import type { FlightInspection } from './useFlightInspection'
 import type { SkyPoint } from './flights'
 import { recoveryChartSteps, type EyeMetric } from './recoveryPlot'

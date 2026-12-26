@@ -3,6 +3,7 @@ import { magnitudeFromIntensity } from '../simulation/flights/model'
 import type { FlightSample, FlightSolution, Model } from '../simulation/solutions'
 import { previousUtc } from '../simulation/solutions/interpolation'
 import type { Environment } from '../simulation/visibility/environment'
+import type { CloudOptics } from '../simulation/clouds/direct'
 import { terrainBlocks, type Terrain } from './terrain'
 import { canScale, decimal, magnitude, standalone } from './measurements'
 
@@ -57,6 +58,7 @@ export function metricValue(
   observer: FlightObserver,
   extinction: number,
   terrain: Terrain,
+  weather?: { optics: CloudOptics; utcMs: number },
 ): number | null {
   switch (metric) {
     case 'power':
@@ -65,7 +67,13 @@ export function metricValue(
       return p.intensity > 0 ? magnitudeFromIntensity(p.intensity) : null
     case 'received': {
       if (p.intensity <= 0) return null
-      const mag = sampleMagnitude(observer, p, extinction, (dir) => terrainBlocks(terrain, dir))
+      const mag = sampleMagnitude(
+        observer,
+        p,
+        extinction,
+        (dir) => terrainBlocks(terrain, dir),
+        weather,
+      )
       return Number.isFinite(mag) ? mag : null
     }
     case 'efficiency':
@@ -114,8 +122,16 @@ export function formatMetric(
   env: Environment,
   terrain: Terrain,
   context: 'comparison' | 'standalone' = 'comparison',
+  utcMs = env.clouds?.utcMs ?? env.sky.utcMs,
 ) {
-  const v = metricValue(metric, sample, observer, env.conditions.extinction, terrain)
+  const v = metricValue(
+    metric,
+    sample,
+    observer,
+    env.conditions.extinction,
+    terrain,
+    env.clouds && { optics: env.clouds.optics, utcMs },
+  )
   if (v === null) {
     if (metric === 'absolute' || metric === 'received')
       return sample.intensity > 0 ? 'Obscured' : 'No light'
@@ -189,10 +205,13 @@ export function plotSeries(
   observer: FlightObserver,
   extinction: number,
   terrain: Terrain,
+  optics?: CloudOptics,
 ): PlotSeries {
   const points = plotTimes(solution, fromMs, toMs, columns).map((utcMs) => {
     const sample = solution.sample(utcMs)
-    const value = sample && metricValue(metric, sample, observer, extinction, terrain)
+    const value =
+      sample &&
+      metricValue(metric, sample, observer, extinction, terrain, optics && { optics, utcMs })
     return { utcMs, value }
   })
   return { model: solution.model, points }

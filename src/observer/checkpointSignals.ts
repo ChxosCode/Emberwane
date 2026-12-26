@@ -8,6 +8,7 @@ type Observer = Pick<
   | 'activation'
   | 'authored'
   | 'auroraUI'
+  | 'clouds'
   | 'allSky'
   | 'conditions'
   | 'entriesEnabled'
@@ -48,6 +49,7 @@ function controls(app: Observer) {
     edits: {
       seed: app.seed.value,
       aurora: app.auroraUI?.saved,
+      clouds: app.clouds?.saved,
       minimumMg: app.minimumMg.value,
       model: ui.skyModel,
       profile: ui.profile,

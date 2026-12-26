@@ -186,6 +186,7 @@ export function flightLayer(
   pixelScale: { value: number },
   illumination: Illumination,
   faintGain = { value: 1 },
+  sourceShader = illuminationShader,
 ) {
   const floating =
     renderer.extensions.has('EXT_color_buffer_float') ||
@@ -214,7 +215,7 @@ export function flightLayer(
       ...settings,
       uniforms: { ...illumination, pixelScale },
       defines: floating ? {} : { DIRECT_LIGHT: 1 },
-      vertexShader: illuminationShader + '\n' + flightVertex,
+      vertexShader: sourceShader + '\n' + flightVertex,
       fragmentShader: response + flightFragment,
     }),
   )
@@ -237,14 +238,14 @@ export function flightLayer(
         resolution: { value: resolution },
       },
       defines: floating ? {} : { DIRECT_LIGHT: 1 },
-      vertexShader: illuminationShader + '\n' + sweepVertex,
+      vertexShader: sourceShader + '\n' + sweepVertex,
       fragmentShader: response + gaussian + '\n' + sweepFragment,
     }),
   )
   sweeps.frustumCulled = false
   const referenceBuffer = lightBuffer(points)
   const refinedBuffer = lightBuffer(sweeps)
-  const trains = trainLayer(renderer, resolution, illumination, settings, floating)
+  const trains = trainLayer(renderer, resolution, illumination, settings, floating, sourceShader)
   const hasMeteor = { value: false }
   const trainFactor = { value: 0 }
   const accumulated = { value: null as Texture | null }
@@ -420,6 +421,14 @@ export function flightLayer(
   }
   return {
     update,
+    // A cloud-aware batch temporarily owns the shutter. Release the
+    // full-size offscreen targets instead of retaining two sets.
+    park() {
+      composite.visible = points.visible = sweeps.visible = false
+      for (const slot of extra) slot.drawable.visible = false
+      target.setSize(1, 1)
+      trains.target.setSize(1, 1)
+    },
     dispose() {
       for (const slot of extra) slot.dispose()
       points.geometry.dispose()

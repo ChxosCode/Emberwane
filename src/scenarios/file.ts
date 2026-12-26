@@ -4,6 +4,7 @@ import {
   authoredScenarioVersion,
   auroraScenarioVersion,
   atmosphereScenarioVersion,
+  cloudScenarioVersion,
   type Scenario,
   type ScenarioIssue,
 } from './index'
@@ -69,6 +70,10 @@ export function reviewSavedSky(name: string, scenario: Scenario): ScenarioFile {
 function explain(issue: ScenarioIssue): string {
   if (issue.path === 'sky.atmosphere' && issue.code === 'incompatible-revision')
     return 'This scenario requires a different atmosphere model revision.'
+  if (issue.path === 'clouds.revision' && issue.code === 'incompatible-revision')
+    return 'This scenario requires a different cloud model revision.'
+  if (issue.path === 'clouds' || issue.path.startsWith('clouds.'))
+    return 'The cloud configuration is missing or invalid.'
   if (issue.path === 'aurora.revision' && issue.code === 'incompatible-revision')
     return 'This scenario requires a different aurora model revision.'
   if (issue.path === 'aurora' && issue.code !== 'unexpected')
@@ -184,10 +189,11 @@ export async function readScenarioFile(file: Blob): Promise<Review> {
     return failure('Choose an Emberwane scenario file.')
   if (
     !('fileVersion' in input) ||
-    (input.fileVersion !== 1 &&
-      input.fileVersion !== 2 &&
-      input.fileVersion !== 3 &&
-      input.fileVersion !== 4)
+    (input.fileVersion !== scenarioFormatVersion &&
+      input.fileVersion !== authoredScenarioVersion &&
+      input.fileVersion !== auroraScenarioVersion &&
+      input.fileVersion !== atmosphereScenarioVersion &&
+      input.fileVersion !== cloudScenarioVersion)
   )
     return failure('Unsupported file version. Try a compatible version of Emberwane.')
   const plain = input.fileVersion === 1
@@ -204,19 +210,11 @@ export async function readScenarioFile(file: Blob): Promise<Review> {
   // A newer scenario may have new fields or deeper nesting. Name the actual
   // incompatibility before applying the structural limits for this format.
   const scenario = input.scenario
-  const expected =
-    input.fileVersion === 4
-      ? atmosphereScenarioVersion
-      : input.fileVersion === 3
-        ? auroraScenarioVersion
-        : plain
-          ? scenarioFormatVersion
-          : authoredScenarioVersion
   if (
     scenario &&
     typeof scenario === 'object' &&
     'formatVersion' in scenario &&
-    scenario.formatVersion !== expected
+    scenario.formatVersion !== input.fileVersion
   )
     return failure(unsupported)
   const problem = checkKeys(text, plain ? 4 : 7)

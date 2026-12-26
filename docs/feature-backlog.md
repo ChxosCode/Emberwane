@@ -208,7 +208,9 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 **D.2.5 · Implemented in the study.** [Environmental lighting refinement](cloud-interaction.md#lighting-refinements) separates terrain obstruction from cloud transmission, resolves flash scatter from small placements, brings out underside folds during flashes and gently lifts the glow around a partly covered Sun. CL53 and CL54 repeat the prairie weather over Mountain Valley.
 
-**Phase E · Pending.** Carry one weather field through ordinary playback, inspection, observer readings and scenario restoration. Preserve legacy clear-sky replay. Repeat the [Moonlit Geminids](moon-and-atmosphere.md#watch-the-same-meteor-twice) crossing after a seek and a reload. Keep [prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) independent of low cloud drift.
+**E.1 · Implemented.** [Production integration and persistence](cloud-integration.md) uses one weather definition for playback, inspection, observer readings, opening previews and restoration. Existing clear skies keep their original behavior. Configured clouds use version 5 scenario files and version 6 private checkpoints.
+
+**E.2 · Planned.** Finish Carbon weather controls, placement and local quality settings. Qualify the combined experience. Repeat the [Moonlit Geminids](moon-and-atmosphere.md#watch-the-same-meteor-twice) crossing after a seek and a reload. Keep [prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) independent of low cloud drift.
 
 **Further exploration.** Study sunrise and sunset color, and compare dark rural and city skies under full diagnostic overcast. Keep the cloud state available to later phenomena.
 

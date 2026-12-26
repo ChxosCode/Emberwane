@@ -1,11 +1,11 @@
-// Time-resolved study optics. No camera, field of view, exposure, display
+// Time-resolved optics. No camera, field of view, exposure, display
 // resolution or random draw belongs in a weather measurement.
 import { DEG, horizontalToEnu, type Horizontal } from '../../astronomy/frames'
 import { magnitude } from '../../astronomy/vector'
 import { cloudFlashLux, cloudFlashScatter } from '../illumination/cloudFlash'
 import { surfaceDisks } from '../surfaces/lighting'
 import { luminance, stellarLimit, type Environment, type SkyLight } from '../visibility/environment'
-import { cloudDirection, createCloudOptics, type CloudOptics } from './direct'
+import { cloudDirection, cloudExtinctionMag, createCloudOptics, type CloudOptics } from './direct'
 import { active, type Ray, type Weather } from './weather'
 
 interface Fractions {
@@ -20,6 +20,10 @@ export interface CloudContext extends Fractions {
   readonly mode: 'direct' | 'integrated'
   readonly weather: Weather
   readonly optics: CloudOptics
+  /** Reuse the 32-step sky column for broad directional searches and
+   * catalog estimates. Selected objects keep the full direct solution. */
+  readonly skyOptics: CloudOptics
+  readonly catalog: (direction: Horizontal, utcMs: number) => { sky: SkyLight; lossMag: number }
   readonly scatter: typeof cloudFlashScatter
   readonly flashLux: typeof cloudFlashLux
 }
@@ -144,7 +148,6 @@ function sum(c: Components) {
 }
 
 const zenith = { azimuthDeg: 0, altitudeDeg: 90 }
-const zero = luminance(0)
 
 function occupied(weather: Weather | null): weather is Weather {
   return !!weather && (active(weather, 'low') || active(weather, 'high'))
@@ -163,6 +166,7 @@ export function cloudEnvironment(
   base = base.clouds?.base ?? base
   if (!occupied(weather)) return base
   if (!Number.isFinite(utcMs)) throw RangeError('Invalid environmental instant')
+  const zero = luminance(0)
   const optics = createCloudOptics(weather)
   const src = sources(base, weather)
   const skyOptics = createCloudOptics(weather, 32)
@@ -177,18 +181,16 @@ export function cloudEnvironment(
     }
     return f
   }
-  function sample(direction: Horizontal, time = utcMs): SkyLight {
+  function through(direction: Horizontal, time: number, up: number, T: number): SkyLight {
     const b = base.sample(direction, time)
     if (mode === 'direct' || direction.altitudeDeg < 0) return b
-    const ray = cloudDirection(horizontalToEnu(direction))
-    const T = skyOptics.ray(ray, time)
     const t = Math.floor(time / 250) * 250
     const a = at(t),
       d = at(t + 250),
       k = (time - t) / 250
     const visible = { sun: a.sun + (d.sun - a.sun) * k, moon: a.moon + (d.moon - a.moon) * k }
     if (T === 1 && visible.sun === 1 && visible.moon === 1) return b
-    const c = skyComponents(b, src, visible, ray.y, T)
+    const c = skyComponents(b, src, visible, up, T)
     const total = sum(c)
     const { limit, extinction, sensitivity } = base.conditions
     return {
@@ -200,8 +202,23 @@ export function cloudEnvironment(
       auroraFraction: c.aurora / total,
     }
   }
+  function sample(direction: Horizontal, time = utcMs) {
+    if (mode === 'direct' || direction.altitudeDeg < 0) return base.sample(direction, time)
+    const ray = cloudDirection(horizontalToEnu(direction))
+    return through(direction, time, ray.y, skyOptics.ray(ray, time))
+  }
+  function catalog(direction: Horizontal, time: number) {
+    const ray = cloudDirection(horizontalToEnu(direction))
+    const depth = skyOptics.depth(ray, time)
+    return {
+      sky: through(direction, time, ray.y, Math.exp(-depth)),
+      lossMag: cloudExtinctionMag(depth),
+    }
+  }
   return {
     ...base,
+    conditions:
+      mode === 'integrated' ? Object.freeze({ ...base.conditions, weather }) : base.conditions,
     altitudeOnly: false,
     sample,
     get zenith() {
@@ -213,6 +230,8 @@ export function cloudEnvironment(
       utcMs,
       mode,
       optics,
+      skyOptics,
+      catalog,
       scatter: cloudFlashScatter,
       flashLux: cloudFlashLux,
       get sun() {

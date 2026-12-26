@@ -61,6 +61,7 @@ export function captureObservation(
   opening?: ScenarioOpening,
   meteors?: Scenario['meteors'],
   aurora?: Scenario['aurora'],
+  clouds?: Scenario['clouds'],
 ): ObservationCapture {
   const { shower, seed, model, profile, structure, minimumMg } = config
   const { id, version } = shower
@@ -82,6 +83,7 @@ export function captureObservation(
   const result = createScenario({
     ...(meteors?.length && { meteors }),
     ...(aurora && { aurora }),
+    ...(clouds && { clouds }),
     sky: {
       ...(source.atmosphere && { atmosphere: source.atmosphere }),
       epochUtcMs: observation.epochUtcMs,

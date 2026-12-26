@@ -8,6 +8,7 @@ import { environment, type Environment } from '../simulation/visibility/environm
 import { streamSky } from './entries'
 import type { VisitOrigin } from './navigation'
 import type { ObservationSetup } from './observationSetup'
+import { resolveClouds, type CloudConfig } from '../simulation/clouds/config'
 
 export function locationFields({ epochUtcMs, site }: Observation) {
   const iso = new Date(epochUtcMs).toISOString()
@@ -57,7 +58,11 @@ export function snapshotSetup(draft: SetupDraft, observation: Observation): Obse
   }
 }
 
-export function previewSetup({ location, current, options }: SetupDraft, aurora?: AuroraSettings) {
+export function previewSetup(
+  { location, current, options }: SetupDraft,
+  aurora?: AuroraSettings,
+  clouds?: CloudConfig,
+) {
   const { date, time, ...site } = location
   if (
     date < '1900-01-01' ||
@@ -76,7 +81,14 @@ export function previewSetup({ location, current, options }: SetupDraft, aurora?
       sky.solarLongitudeJ2000Deg,
       current.minimumMg,
     )
-    const optics = environment(sky, observingConditions(options, aurora))
+    const optics = environment(
+      sky,
+      observingConditions(
+        options,
+        aurora,
+        resolveClouds(clouds, observation.epochUtcMs, site.elevationM),
+      ),
+    )
     return {
       observation,
       radiant: sky.radiant,

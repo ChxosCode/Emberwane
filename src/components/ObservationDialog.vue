@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { ScenarioOpening } from '../scenarios'
+import type { ScenarioOpening, Scenario } from '../scenarios'
+import { weatherLabel } from '../observer/observationWeather'
 import { resolveOpeningTime } from '../scenarios/time'
 import { setupDrafts, useStagedSetup, useWorkspaceDrafts } from '../observer/workspaceDrafts'
 import { computed, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue'
@@ -37,7 +38,11 @@ import SkyDisplay from './SkyDisplay.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
 
 const props = defineProps<
-  SetupContext & { preparation: { error: string; progress?: string } | null; meteorCount: number }
+  SetupContext & {
+    clouds?: Scenario['clouds']
+    preparation: { error: string; progress?: string } | null
+    meteorCount: number
+  }
 >()
 const emit = defineEmits<{
   apply: [setup: ObservationSetup, keepOpening: boolean]
@@ -97,7 +102,9 @@ watch([fields, start], ([root, group], _, cleanup) => {
 })
 
 const aurora = useAurora()
-const preview = computed(() => (draft.value ? previewSetup(draft.value, aurora.science) : null))
+const preview = computed(() =>
+  draft.value ? previewSetup(draft.value, aurora.science, props.clouds) : null,
+)
 const guide = computed(() => shower.value.guide)
 const year = computed(() => Number(draft.value?.location.date.slice(0, 4)))
 const peakDate = computed(() =>
@@ -400,6 +407,10 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
           <span>Show entry markers<small>Diagnostic crossings at 120 km altitude.</small></span>
         </label>
         <LandscapeSelect v-model="draft.options.landscapeId" />
+        <p v-if="clouds">
+          Clouds · {{ weatherLabel(clouds) }}. Weather follows the new site and keeps its timing
+          relative to the start.
+        </p>
         <p v-if="aurora.saved">
           Aurora · {{ auroraPresets[aurora.config.preset]
           }}{{ aurora.config.enabled ? '' : ' (off)' }}.

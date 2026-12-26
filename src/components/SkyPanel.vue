@@ -32,6 +32,7 @@ import type { SkySnapshot } from '../astronomy/observation'
 import type { View } from '../observer/view'
 import type { AppearanceSettings } from '../simulation/appearance'
 import SkyDisplay from './SkyDisplay.vue'
+import CloudPresetControl from './CloudPresetControl.vue'
 import SkyGuideControls from './SkyGuideControls.vue'
 import ConditionsPanel from './ConditionsPanel.vue'
 import CarbonHighlights from './carbon/CarbonHighlights.vue'
@@ -416,6 +417,7 @@ defineExpose({
           </span>
           <ChevronRight :size="15" />
         </button>
+        <CloudPresetControl :clouds="app.clouds" :available="optics.conditions.atmosphere === 2" />
         <button
           type="button"
           class="settings-link aurora-link"

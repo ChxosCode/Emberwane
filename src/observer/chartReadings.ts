@@ -236,9 +236,18 @@ export function flightReadings(context: FlightSeries, utcMs: number): FlightRead
           : modelLabels[model] + (model === active && componentLabel ? ' · ' + componentLabel : ''),
       color: model === 'total' ? '#d5dce7' : modelColors[model],
       dash: model === 'total' ? '3 3' : modelDashes[model],
-      value: sample && metricValue(metric, sample, observer, optics.conditions.extinction, terrain),
+      value:
+        sample &&
+        metricValue(
+          metric,
+          sample,
+          observer,
+          optics.conditions.extinction,
+          terrain,
+          optics.clouds && { optics: optics.clouds.optics, utcMs },
+        ),
       label: sample
-        ? formatMetric(metric, sample, observer, optics, terrain)
+        ? formatMetric(metric, sample, observer, optics, terrain, 'comparison', utcMs)
         : absent(solution, utcMs),
     }
   })

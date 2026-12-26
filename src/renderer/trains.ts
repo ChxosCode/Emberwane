@@ -109,6 +109,7 @@ export function trainLayer(
   illumination: Illumination,
   blending: ShaderMaterialParameters,
   floating: boolean,
+  sourceShader = illuminationShader,
 ) {
   const target = new WebGLRenderTarget(1, 1, {
     type: floating ? HalfFloatType : UnsignedByteType,
@@ -125,7 +126,7 @@ export function trainLayer(
       ...blending,
       defines: floating ? {} : { BYTE_TRAIN: 1 },
       uniforms: { ...illumination, resolution: { value: resolution }, sigma, weight, storeScale },
-      vertexShader: illuminationShader + '\n' + trainVertex,
+      vertexShader: sourceShader + '\n' + trainVertex,
       fragmentShader: gaussian + '\n' + trainFragment,
     }),
   )

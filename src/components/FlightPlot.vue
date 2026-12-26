@@ -26,6 +26,7 @@ import { standalone } from '../observer/measurements'
 import { flightObserver } from '../simulation/flights/observer'
 import type { FlightSolution, Model } from '../simulation/solutions'
 import type { Environment } from '../simulation/visibility/environment'
+import { createCloudOptics } from '../simulation/clouds/direct'
 import type { Terrain } from '../observer/terrain'
 import {
   flashMetrics,
@@ -274,6 +275,10 @@ const formatElapsed = (ms: number) => '+' + ((ms - entryMs.value) / 1000).toFixe
 const site = computed(() => props.optics.sky.site)
 const observer = computed(() => flightObserver(site.value))
 const extinction = computed(() => props.optics.conditions.extinction)
+// The graph owns one field sampler across cursor changes. Each point
+// still queries its own time, independent of the currently drawn frame.
+const weather = computed(() => props.optics.conditions.weather)
+const column = computed(() => weather.value && createCloudOptics(weather.value))
 const trial = computed(() => props.solutions.find((s) => s.model === 'experiment'))
 // Match the experiment summary. A re-edit compares against the exact
 // version in the sky. Compare, fragment and specialized plots keep their
@@ -321,6 +326,7 @@ const series = computed<PlotSeries<Model | Metal>[]>(() =>
             observer.value,
             extinction.value,
             props.terrain,
+            metric.value === 'received' ? column.value : undefined,
           )
           // Both the applied and edited versions are experiment solutions.
           // Reuse the otherwise free Thermal paint key for the baseline only.
@@ -338,6 +344,7 @@ const totalSeries = computed(() =>
         observer.value,
         extinction.value,
         props.terrain,
+        metric.value === 'received' ? column.value : undefined,
       )
     : null,
 )

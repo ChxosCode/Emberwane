@@ -8,6 +8,7 @@ import {
   apertureFlux,
   flightObserver,
   receivedIntensity,
+  relativeCloudFlux,
   visibleSources,
   type FlightObserver,
 } from '../flights/observer'
@@ -15,9 +16,11 @@ import { createFlightQuery } from '../flights/region'
 import { cloudDirection, cloudExtinctionMag } from '../clouds/direct'
 import { previousUtc } from '../solutions/interpolation'
 import type { FlightSolution, MotionSolution } from '../solutions'
-import { extinctionMag } from './atmosphere'
+import { extinctionMag, transmission } from './atmosphere'
 import {
   environment,
+  luminance,
+  stellarLimit,
   type ObservingConditions as Conditions,
   type Environment,
 } from './environment'
@@ -53,6 +56,8 @@ export interface Sighting {
   readonly referenceMs: number
   readonly referenceProbability: number
   readonly seen: boolean
+  /** Every sampled luminous path transmitted at most one part in 100 million. */
+  readonly cloudObscured?: true
 }
 
 function peakSecond(flight: Pick<Flight, 'peakMs'>) {
@@ -66,7 +71,70 @@ export function environmentAtPeak(
   conditions: Conditions,
   shower: ShowerDefinition = geminidShower,
 ) {
-  return environment(observeAt({ site, epochUtcMs: peakSecond(flight) }, 0, shower), conditions)
+  return environment(
+    observeAt({ site, epochUtcMs: peakSecond(flight) }, 0, shower),
+    conditions,
+    flight.peakMs,
+  )
+}
+
+/** A report retains all positive probabilities and one brightest path.
+ * Cloud integration is expensive enough to warrant a conservative rejection
+ * test. This never shortens the search on a retained flight. */
+export function weatherReportFilter(observer: FlightObserver, conditions: Conditions) {
+  const { extinction: k, sensitivity, limit, skyMag } = conditions
+  // The minimum natural glow over scattering masses [1,5] occurs at an
+  // endpoint. Even opaque clouds retain 45% of this floor. Ignore every
+  // other positive contribution to give each event its best possible sky.
+  const floor = 0.45 * luminance(Math.max(22, skyMag)) * Math.min(1, 5 * transmission(4 * k))
+  const maximumLimit = limit === null ? stellarLimit(floor) + 0.2 + sensitivity : limit + k
+  let winner = Infinity
+  return {
+    include(flight: Flight | MotionSolution) {
+      if (!Number.isFinite(winner)) return true
+      // All components share the entry line. For a multi-component system
+      // use the brightest and closest possible endpoints of every branch.
+      const numerical = 'sampleMotion' in flight
+      let flux = 0
+      for (const part of numerical ? (flight.system?.branches ?? [flight]) : [flight]) {
+        let start: Vec3, end: Vec3
+        if ('sampleMotion' in part) {
+          const last =
+            part.termination === 'split' || part.termination === 'release'
+              ? previousUtc(part.endMs)
+              : part.endMs
+          const a = part.sampleMotion('startMs' in part ? part.startMs : part.onsetMs)
+          const b = part.sampleMotion(last)
+          if (!a || !b) return true
+          start = a.position
+          end = b.position
+        } else {
+          start = positionAt(part, part.onsetMs)
+          end = positionAt(part, part.endMs)
+        }
+        const a = observer.direction(start).enu,
+          b = observer.direction(end).enu
+        const up = Math.max(a.z, b.z)
+        if (up < 0) continue
+        const delta = subtract(b, a),
+          length2 = dot(delta, delta)
+        const t = length2 ? Math.max(0, Math.min(1, -dot(a, delta) / length2)) : 0
+        const distance = Math.hypot(a.x + t * delta.x, a.y + t * delta.y, a.z + t * delta.z)
+        if (!distance) return true
+        const altitude = Math.asin(Math.min(1, up / distance)) / DEG
+        const intensity =
+          'peakIntensity' in part ? part.peakIntensity : part.sampleMotion(part.peakMs)?.intensity
+        if (intensity === undefined) return true
+        flux += receivedIntensity(intensity, distance) * transmission(extinctionMag(altitude, k))
+      }
+      // Include the fade-out bin of the visual probability curve and a
+      // rounding guard. A tie for brightest must preserve chronological order.
+      return magnitudeFromIntensity(flux) <= Math.max(winner, maximumLimit + 0.6) + 1e-6
+    },
+    record(receivedMag: number) {
+      winner = Math.min(winner, receivedMag)
+    },
+  }
 }
 
 /** Score an entire luminous flight once. Display gain, exposure and camera
@@ -102,6 +170,7 @@ export function assessSolution(
   let bestDelta = -Infinity
   let referenceMs = peakMs
   let referenceDelta = -Infinity
+  let minimumCloudLoss = Infinity
 
   // Each component follows a straight ECEF line, so up is monotone along
   // its own path. Switching leaders can make the aggregate direction reverse.
@@ -137,16 +206,8 @@ export function assessSolution(
     if (system) {
       const sources = visibleSources(observer, system, utcMs, extinction, blocked)
       if (!sources.length) return
-      // Apply the finite column per component before summing apertures.
-      // Factor out the smallest depth so a dense deck still gives a finite
-      // received magnitude even when the absolute transmission underflows.
-      let commonLoss = 0
-      if (optics) {
-        const columns = sources.map((s) => depth(s.enu, s.range, utcMs))
-        const minimum = Math.min(...columns)
-        for (const [i, source] of sources.entries()) source.flux *= Math.exp(minimum - columns[i]!)
-        commonLoss = cloudExtinctionMag(minimum)
-      }
+      const commonLoss = optics ? relativeCloudFlux(sources, optics, utcMs) : 0
+      minimumCloudLoss = Math.min(minimumCloudLoss, commonLoss)
       if (search === 'light') {
         let sum = 0
         for (const s of sources) sum += s.flux
@@ -202,6 +263,7 @@ export function assessSolution(
     if (blocked?.(dir)) return
     const geometric = receivedIntensity(intrinsic, range)
     const loss = optics ? cloudExtinctionMag(depth(enu, range, utcMs)) : 0
+    minimumCloudLoss = Math.min(minimumCloudLoss, loss)
     const mag =
       magnitudeFromIntensity(geometric) + extinctionMag(dir.altitudeDeg, extinction) + loss
     // The stellar limit is on the catalog scale. Translate to the eye's
@@ -347,6 +409,9 @@ export function assessSolution(
   const seen =
     referenceProbability > 0 && observerDraw(flight.entry, observerSeed) < referenceProbability
   return {
+    ...(probability === 0 &&
+      Number.isFinite(minimumCloudLoss) &&
+      minimumCloudLoss >= 20 && { cloudObscured: true }),
     receivedMs,
     receivedMag,
     bestMs,
@@ -366,20 +431,40 @@ export function createSightings(
   blocked?: Obstruction,
   definition: ShowerDefinition = geminidShower,
 ) {
+  const steps = createSightingSteps(site, seed, blocked, definition)
+  return (fromMs: number, toMs: number, conditions: Conditions, minimumMg = 0): Sighting[] =>
+    Array.from(steps(fromMs, toMs, conditions, minimumMg))
+}
+
+/** Let the report worker yield between expensive clouded paths. Callers
+ * that need the full population should use createSightings above. */
+export function createSightingSteps(
+  site: ObserverSite,
+  seed: number,
+  blocked?: Obstruction,
+  definition: ShowerDefinition = geminidShower,
+) {
   const shower = prepareShower(definition)
   const query = createFlightQuery(site, seed, shower)
   const observer = flightObserver(site)
-  return (fromMs: number, toMs: number, conditions: Conditions, minimumMg = 0): Sighting[] => {
+  return function* (
+    fromMs: number,
+    toMs: number,
+    conditions: Conditions,
+    minimumMg = 0,
+    include?: (flight: Flight) => boolean,
+  ): Generator<Sighting> {
     if (!(minimumMg >= 0 && Number.isFinite(minimumMg)))
       throw new RangeError('Invalid mass threshold')
     const events = query(fromMs, toMs)
       .filter((f) => f.peakMs >= fromMs && f.peakMs < toMs && f.entry.massMg >= minimumMg)
       .sort((a, b) => a.peakMs - b.peakMs || (a.entry.id < b.entry.id ? -1 : 1))
     let env: Environment | undefined
-    return events.map((flight) => {
+    for (const flight of events) {
+      if (include && !include(flight)) continue
       if (!env || env.sky.utcMs !== peakSecond(flight))
         env = environmentAtPeak(flight, site, conditions, shower)
-      return assessFlight(flight, observer, env, blocked)
-    })
+      yield assessFlight(flight, observer, env, blocked)
+    }
   }
 }

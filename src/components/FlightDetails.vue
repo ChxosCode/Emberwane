@@ -2,6 +2,7 @@
 import { useRadiantStudy } from '../observer/useRadiantStudy'
 import { decimal, magnitude as mag, standalone } from '../observer/measurements'
 import { computed } from 'vue'
+import { sameSettings } from '../observer/sameSettings'
 import { lastHead } from '../observer/breakup'
 import FlightDetection from './FlightDetection.vue'
 import { flightSource, flightSubject } from '../observer/flightReadings'
@@ -11,6 +12,9 @@ import { formatMetric, metrics, modelColors, modelLabels, type Metric } from '..
 import { obstructionFor, terrainBlocks, type Terrain } from '../observer/terrain'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import { flightObserver, receivedMagnitude } from '../simulation/flights/observer'
+import { horizontalToEnu } from '../astronomy/frames'
+import { cloudDirection, cloudExtinctionMag } from '../simulation/clouds/direct'
+import { baselineLimit } from '../simulation/perception/stimulus'
 import type { FlightSolution } from '../simulation/solutions'
 import { airMass, extinctionMag, transmission } from '../simulation/visibility/atmosphere'
 import type { Environment } from '../simulation/visibility/environment'
@@ -73,9 +77,13 @@ const observer = computed(() => flightObserver(site.value))
 const background = computed(
   () => reading.value && props.optics.sample(reading.value, props.inspection.utcMs),
 )
+const assessmentConditions = computed<Environment['conditions']>((previous) => {
+  const next = props.optics.conditions
+  return previous && sameSettings(previous, next) ? previous : next
+})
 const withoutAurora = computed(() => {
   const solution = props.inspection.active
-  const { aurora, ...settings } = props.optics.conditions
+  const { aurora, ...settings } = assessmentConditions.value
   if (!solution || !aurora || settings.limit !== null) return null
   const env = environmentAtPeak(solution, site.value, settings, props.inspection.shower)
   return assessSolution(solution, observer.value, env, obstructionFor(props.terrain))
@@ -83,8 +91,18 @@ const withoutAurora = computed(() => {
 const hidden = computed(
   () => reading.value && (reading.value.occluded || terrainBlocks(props.terrain, reading.value)),
 )
+const cloudLoss = computed(() => {
+  const { clouds } = props.optics
+  const p = reading.value
+  if (!clouds || !p || p.altitudeDeg < 0) return 0
+  return cloudExtinctionMag(
+    clouds.optics.depth(cloudDirection(horizontalToEnu(p)), props.inspection.utcMs, p.rangeKm),
+  )
+})
 const loss = computed(() =>
-  reading.value ? extinctionMag(reading.value.altitudeDeg, props.optics.conditions.extinction) : 0,
+  reading.value
+    ? extinctionMag(reading.value.altitudeDeg, props.optics.conditions.extinction) + cloudLoss.value
+    : 0,
 )
 const last = computed(() => active.value?.sample(lastHead(active.value)))
 const first = computed(() =>
@@ -105,7 +123,15 @@ const stamp = (t: number) => new Date(t).toISOString().slice(11, 23)
 const seconds = (v: number | null) => (v === null ? '—' : v.toFixed(3) + ' s')
 function metric(key: Metric, point = sample.value) {
   if (!point) return '—'
-  const text = formatMetric(key, point, observer.value, props.optics, props.terrain, 'standalone')
+  const text = formatMetric(
+    key,
+    point,
+    observer.value,
+    props.optics,
+    props.terrain,
+    'standalone',
+    props.inspection.utcMs,
+  )
   return text === 'Unavailable' ? '—' : text
 }
 function viewFlight() {
@@ -278,6 +304,7 @@ function toggle(option: 'shell' | 'camo') {
                     inspection.utcMs,
                     optics.conditions.extinction,
                     (d) => terrainBlocks(terrain, d),
+                    optics.clouds?.optics,
                   ),
                 )
               }}
@@ -285,7 +312,17 @@ function toggle(option: 'shell' | 'camo') {
             <dt>Air mass</dt>
             <dd>{{ airMass(reading.altitudeDeg).toFixed(2) }}</dd>
             <dt>Transmission</dt>
-            <dd>{{ (transmission(loss) * 100).toFixed(1) }}%</dd>
+            <dd>
+              {{
+                optics.clouds
+                  ? chanceLabel(transmission(loss))
+                  : (transmission(loss) * 100).toFixed(1) + '%'
+              }}
+            </dd>
+            <template v-if="optics.clouds && !hidden">
+              <dt>{{ active.system ? 'Leader through clouds' : 'Through clouds' }}</dt>
+              <dd>{{ chanceLabel(transmission(cloudLoss)) }}</dd>
+            </template>
             <dt>Sky <small>mag/arcsec²</small></dt>
             <dd>{{ hidden ? '—' : decimal(background.skyMag, 2, true) }}</dd>
             <template v-if="optics.conditions.aurora && !hidden">
@@ -294,7 +331,7 @@ function toggle(option: 'shell' | 'camo') {
             </template>
             <dt>Local stellar limit</dt>
             <dd>
-              {{ hidden ? '—' : mag(background.limit + optics.conditions.extinction - loss) }}
+              {{ hidden ? '—' : mag(baselineLimit(reading, optics, background, inspection.utcMs)) }}
             </dd>
           </dl>
         </template>

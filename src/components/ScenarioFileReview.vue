@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { weatherLabel } from '../observer/observationWeather'
 import { computed, inject, ref, useTemplateRef, watch } from 'vue'
 import { composeKey } from '../observer/compositionAccess'
 import { sharingDraft, sharedScenario, siteFields, canOmitAurora } from '../observer/sharedScenario'
@@ -61,6 +62,7 @@ const location = useTemplateRef('location')
 const disclosure = computed(() =>
   [
     exporting.value && 'file-coordinates',
+    scenario.value?.clouds && 'cloud-disclosure',
     review.value?.aurora && 'aurora-disclosure',
     review.value?.aurora?.anchor && 'aurora-anchor',
     !exporting.value && review.value?.authored && 'included-meteors',
@@ -185,6 +187,10 @@ const camera = computed(() => {
               {{ scenario.opening.autoplay ? 'Plays' : 'Paused' }} at {{ scenario.opening.rate }}×
             </p>
             <p>{{ camera }}</p>
+            <p v-if="scenario.clouds" id="cloud-disclosure">
+              Clouds · {{ weatherLabel(scenario.clouds) }} · Seed {{ scenario.clouds.seed }}.
+              Weather follows the observer location.
+            </p>
           </div>
           <div
             ref="location"

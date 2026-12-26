@@ -1,6 +1,7 @@
 import { DEG, enuToHorizontal, horizontalToEnu, type Horizontal } from '../astronomy/frames'
 import { add, dot, magnitude, subtract, type Vec3 } from '../astronomy/vector'
 import { LIGHT_HISTORY_MS } from '../simulation/flights/exposure'
+import { cloudDirection, cloudExtinctionMag } from '../simulation/clouds/direct'
 import type { SkyFlight } from '../simulation/flights/exposure'
 import { magnitudeFromIntensity } from '../simulation/flights/model'
 import { apertureFlux, receivedIntensity, visibleSources } from '../simulation/flights/observer'
@@ -239,8 +240,13 @@ export function viewedFlights(
         const k = env.conditions.extinction
         // A bright neighbor just outside the viewport must not make an
         // otherwise invisible grain eligible for selection at the edge.
-        const sources = visibleSources(observer, system, instant, k, (dir) =>
-          terrainBlocks(mask, dir),
+        const sources = visibleSources(
+          observer,
+          system,
+          instant,
+          k,
+          (dir) => terrainBlocks(mask, dir),
+          env.clouds?.optics.beam,
         ).flatMap((source) => {
           const point = project(source.dir)
           return point ? [{ ...source, point }] : []
@@ -253,25 +259,32 @@ export function viewedFlights(
         continue
       }
       let r: ReturnType<typeof enuToHorizontal>
-      let apparentMag: number
+      let apparentMag: number, range: number
       if ('sampleMotion' in flight) {
         const motion = flight.sampleMotion(instant)
         if (!motion?.intensity) continue
         const { enu, occluded } = observer.direction(motion.position)
         if (occluded) continue
         r = enuToHorizontal(enu)
-        apparentMag = magnitudeFromIntensity(receivedIntensity(motion.intensity, magnitude(enu)))
+        range = magnitude(enu)
+        apparentMag = magnitudeFromIntensity(receivedIntensity(motion.intensity, range))
       } else {
         const measurement = observer.measure(flight, instant)
         if (!measurement.received) continue
         r = measurement
+        range = measurement.rangeKm
         apparentMag = measurement.apparentMag
       }
-      if (terrainBlocks(mask, r)) continue
+      if (r.altitudeDeg < 0 || terrainBlocks(mask, r)) continue
       const point = project(r)
       if (!point) continue
       const k = env.conditions.extinction
-      const mag = apparentMag + extinctionMag(r.altitudeDeg, k)
+      const loss = env.clouds
+        ? cloudExtinctionMag(
+            env.clouds.optics.depth(cloudDirection(horizontalToEnu(r)), instant, range),
+          )
+        : 0
+      const mag = apparentMag + extinctionMag(r.altitudeDeg, k) + loss
       if (mag > env.sample(r, instant).limit + k + 0.6) continue
       hits.push({ ...point, flight, instant, mag })
     }

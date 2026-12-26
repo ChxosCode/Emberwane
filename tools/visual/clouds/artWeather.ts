@@ -3,55 +3,24 @@ import {
   editLayer,
   type Weather,
 } from '../../../src/simulation/clouds/weather.ts'
-import { defaultStructure } from '../../../src/simulation/clouds/morphology.ts'
+import {
+  cloudParameters,
+  cloudPreset,
+  cloudPresets,
+  cloudRanges,
+  coverSlope,
+  type CloudInput,
+  type CloudValues,
+  type CloudPreset,
+} from '../../../src/simulation/clouds/config.ts'
 import type { Settings } from './weather.ts'
 
-// One continuous set of controls. Presets are points in this space, not
-// different noise algorithms. Keep 37 / 2.9 / 50 at Phase A's CL02 defaults.
-export const artRanges = {
-  coverage: ['Coverage', 0, 70, 1, ''],
-  scale: ['Formation size', 1.4, 4.5, 0.1, ' km'],
-  development: ['Development', 0, 100, 1, '%'],
-  speed: ['Wind speed', 0, 30, 1, ' m/s'],
-  heading: ['Wind direction', 0, 359, 1, '°'],
-} as const
-export type ArtInput = keyof typeof artRanges
-export type ArtValues = Record<ArtInput, number>
+export type ArtInput = CloudInput
+export type ArtValues = CloudValues
+export type ArtPreset = CloudPreset
+export const artRanges = cloudRanges
+export const artPresets = { ...cloudPresets, clear: { ...cloudPresets.clear, name: 'Clear' } }
 type ArtSettings = Pick<Settings, 'field' | 'structure'>
-
-export const artPresets = {
-  clear: { name: 'Clear', coverage: 0, scale: 2.9, development: 50, speed: 12, heading: 74 },
-  sparse: { name: 'Sparse', coverage: 16, scale: 2.4, development: 35, speed: 9, heading: 74 },
-  scattered: {
-    name: 'Scattered',
-    coverage: 37,
-    scale: 2.9,
-    development: 50,
-    speed: 12,
-    heading: 74,
-  },
-  broken: { name: 'Broken', coverage: 48, scale: 3.5, development: 58, speed: 15, heading: 95 },
-  heavy: {
-    name: 'Heavy broken',
-    coverage: artRanges.coverage[2],
-    scale: 4.1,
-    development: 62,
-    speed: 18,
-    heading: 108,
-  },
-} satisfies Record<string, ArtValues & { name: string }>
-export type ArtPreset = keyof typeof artPresets
-
-// Small, tall clouds overlap strongly along oblique lines of sight.
-// Use the upper part of the artist's slider to approach a gentler density
-// limit for those combinations. The lower range keeps the B reference
-// unchanged. This estimates typical openings, never changes the sky
-// based on viewing direction or checks for a particular meteor.
-function coverSlope(size: number, d: number) {
-  const cap = 73 + 0.55 * (size - 2.9) - d ** 1.65 * (12 + 5 * Math.max(0, 2.9 - size))
-  const pivot = artPresets.scattered.coverage
-  return (cap - pivot) / (artRanges.coverage[2] - pivot)
-}
 
 export function artValues(s: ArtSettings): ArtValues {
   const { coverage, scale, speed, heading } = s.field!.low
@@ -61,53 +30,17 @@ export function artValues(s: ArtSettings): ArtValues {
   return { coverage: Math.round(nominal), scale, speed, heading, development: Math.round(d * 100) }
 }
 
-function bounded(key: ArtInput, value: number) {
-  const [, min, max] = artRanges[key]
-  if (!Number.isFinite(value)) throw RangeError('Invalid weather input')
-  return Math.max(min, Math.min(value, max))
-}
-
 export function setArtWeather(s: ArtSettings, patch: Partial<ArtValues>, utcMs: number) {
   const w = s.field!
-  const { coverage, scale, speed, heading, development } = { ...artValues(s), ...patch }
-  const wind = { speed: bounded('speed', speed), heading: bounded('heading', heading) }
+  const { low, shape } = cloudParameters(w.low, { ...artValues(s), ...patch })
   // Wind alone must retain every physical property of an analytical fixture.
   if (
     patch.coverage === undefined &&
     patch.scale === undefined &&
     patch.development === undefined
   ) {
-    s.field = editLayer(w, 'low', wind, utcMs)
+    s.field = editLayer(w, 'low', { speed: low.speed, heading: low.heading }, utcMs)
     return
-  }
-  const size = bounded('scale', scale)
-  const d = bounded('development', development) / 100
-  const delta = size - 2.9
-  const pivot = artPresets.scattered.coverage
-  const nominal = bounded('coverage', coverage)
-  const amount = nominal <= pivot ? nominal : pivot + (nominal - pivot) * coverSlope(size, d)
-  const low = {
-    ...w.low,
-    ...wind,
-    family: 'Cumulus' as const,
-    front: false,
-    coverage: amount,
-    scale: size,
-    // Larger formations grow more slowly. Development adds height, some
-    // optical thickness, and a little relief beneath a shared cloud base.
-    base: 1.6 - 0.3 * (d - 0.5) - 0.09 * delta,
-    thickness: (0.45 + 0.39 * d + 0.82 * d * d) * (1 + 0.11 * delta),
-    depth: 5.2 + 0.4 * delta + 3.6 * (d - 0.5),
-    evolution: 1 - 0.125 * delta + 0.32 * (d - 0.5),
-  }
-  const shape = {
-    ...defaultStructure(),
-    development: d,
-    clustering: 0.5 + 0.13 * delta,
-    billow: 0.5 + 0.08 * delta,
-    variation: 0.34 + 0.32 * d,
-    erosion: 0.5 + 0.055 * delta,
-    lifecycle: 0.35 + 0.3 * d,
   }
   s.structure = { ...s.structure, low: shape }
   s.field = applyWeatherPreset(w, { low, high: w.high }, utcMs)
@@ -119,13 +52,7 @@ export function regenerateArtWeather(s: ArtSettings) {
 }
 
 export function artPreset(s: ArtSettings): ArtPreset | '' {
-  const v = artValues(s)
-  return (
-    (Object.keys(artPresets) as ArtPreset[]).find((key) => {
-      const p = artPresets[key]
-      return (Object.keys(v) as ArtInput[]).every((k) => v[k] === p[k])
-    }) ?? ''
-  )
+  return cloudPreset(artValues(s))
 }
 
 // Retain the diagnostic geometry of close-ups. Their weather can be

@@ -11,6 +11,8 @@ import {
 import { planetsAt } from '../astronomy/planets'
 import { type Environment, luminance, stellarLimit } from '../simulation/visibility/environment'
 import { extinctionMag } from '../simulation/visibility/atmosphere'
+import { cloudDirection, cloudExtinctionMag } from '../simulation/clouds/direct'
+import { chanceLabel } from './flightVisibility'
 import { moonPhaseName } from '../astronomy/moonPhase'
 import { magnitude as mag, decimal } from './measurements'
 import type { StarPreferences } from './useStars'
@@ -72,12 +74,18 @@ export function appearanceMargin(
   p: Horizontal,
   magnitude: number,
   detailed: boolean,
+  cloudLoss = env.clouds && p.altitudeDeg >= 0
+    ? cloudExtinctionMag(
+        env.clouds.optics.depth(cloudDirection(horizontalToEnu(p)), env.clouds.utcMs),
+      )
+    : 0,
 ) {
   const limit = stellarLimit(luminance(env.sample(p).skyMag)) + 0.2
   return (
     limit -
     magnitude -
-    extinctionMag(p.altitudeDeg, env.conditions.extinction) +
+    extinctionMag(p.altitudeDeg, env.conditions.extinction) -
+    cloudLoss +
     (detailed ? 0.52 : 0)
   )
 }
@@ -195,6 +203,23 @@ export function skyTargets(context: SkyContext) {
       canFrame = false
     if (position) {
       const { altitudeDeg: alt } = position
+      const clouds = env.clouds
+      const loss =
+        clouds && alt >= 0 && magnitude !== undefined
+          ? cloudExtinctionMag(
+              clouds.optics.depth(cloudDirection(horizontalToEnu(position)), clouds.utcMs),
+            )
+          : 0
+      let pass: number | undefined
+      if (
+        clouds &&
+        alt >= 0 &&
+        !hidden &&
+        (kind === 'sun' || kind === 'moon' || magnitude !== undefined)
+      ) {
+        pass = kind === 'sun' ? clouds.sun : kind === 'moon' ? clouds.moon : 10 ** (-0.4 * loss)
+        details.push(['Through clouds', chanceLabel(pass)])
+      }
       const screen = skyProjection(view, position, aspect)
       const inside = !!screen && Math.abs(screen.x) <= 1 && Math.abs(screen.y) <= 1
       canCenter = alt >= 0
@@ -206,17 +231,29 @@ export function skyTargets(context: SkyContext) {
         status = 'Behind landscape'
         visible = false
       } else if (magnitude !== undefined) {
-        const margin = appearanceMargin(env, position, magnitude, display.appearance === 'detailed')
+        const margin = appearanceMargin(
+          env,
+          position,
+          magnitude,
+          display.appearance === 'detailed',
+          loss,
+        )
         if (conditions.moonlight && separation(position, moon) < moon.diameterDeg / 2) {
           status = 'Behind Moon'
           visible = false
         } else if (conditions.sunlight && separation(position, sky.sun) < 0.27) {
           status = 'Behind Sun'
           visible = false
+        } else if (margin <= -0.72 && loss > 0 && margin + loss > -0.72) {
+          status = 'Hidden by clouds'
+          visible = false
         } else if (margin < 0.3) {
           status = 'Difficult to see'
           visible = margin > -0.72
         }
+      } else if (pass !== undefined && pass < 0.95) {
+        visible = pass > 1e-8
+        status = visible ? 'Partly obscured by clouds' : 'Hidden by clouds'
       }
       if (kind === 'constellation') {
         const above = vertices.filter((p) => p.altitudeDeg >= 0)
@@ -229,12 +266,12 @@ export function skyTargets(context: SkyContext) {
         visible = clear.length > 0
       }
       if (magnitude !== undefined && alt >= 0) {
-        const loss = extinctionMag(alt, conditions.extinction)
+        const totalLoss = extinctionMag(alt, conditions.extinction) + loss
         details.splice(
           1,
           0,
-          ['Received V', mag(magnitude + loss)],
-          ['Extinction', decimal(loss, 2) + ' mag'],
+          ['Received V', mag(magnitude + totalLoss)],
+          ['Extinction', decimal(totalLoss, 2) + ' mag'],
         )
       }
       if (radiant && kind !== 'radiant')

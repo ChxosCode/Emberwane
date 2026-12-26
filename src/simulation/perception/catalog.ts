@@ -10,6 +10,7 @@ import { equatorialToHorizontal } from '../../astronomy/observation'
 import { dot, magnitude, type Vec3 } from '../../astronomy/vector'
 import { fieldAt, type FlashField, type SurfaceBeam } from '../illumination'
 import { luminance, type Environment } from '../visibility/environment'
+import { extinctionMag, transmission } from '../visibility/atmosphere'
 import { FIELD_RADIUS_DEG } from '../visibility/sightings'
 import { baselineLimit, contrastLossMag, veilingLuminance } from './stimulus'
 import type { PerceptionSettings, PerceptionState, StarTarget } from './types'
@@ -33,6 +34,7 @@ export interface StarReading {
   readonly marginMag: number
   readonly blocked: boolean
   readonly inField: boolean
+  readonly cloudTransmission?: number
 }
 
 export interface StarStudy {
@@ -92,6 +94,9 @@ export function readStar(
   const added = scatterCdM2 + (settings.glare ? veilingLuminance(beams, enu) : 0)
   const contrast = base - contrastLossMag(luminance(sky.skyMag), added)
   const effective = contrast - state.deficitMag
+  const airLimit =
+    sky.limit -
+    (extinctionMag(direction.altitudeDeg, env.conditions.extinction) - env.conditions.extinction)
   return {
     hip: star?.hip ?? null,
     direction,
@@ -103,6 +108,7 @@ export function readStar(
     marginMag: hidden ? -Infinity : effective - magnitude,
     blocked: hidden,
     inField: cosine >= minimumCos,
+    ...(env.clouds && !hidden && { cloudTransmission: transmission(Math.max(0, airLimit - base)) }),
   }
 }
 
@@ -119,7 +125,7 @@ interface Projected {
  * Reusing a result at a later UTC cannot modify an earlier margins array. */
 export function createStarStudy(catalog: readonly Star[]) {
   const vectors = catalog.map(equatorialToEci)
-  const lookup = new Map(catalog.map((star) => [star.hip, star]))
+  const lookup = new Map(catalog.map((star, index) => [star.hip, index]))
   let previous: Environment | undefined
   let sampledAt: number | undefined
   let mask: Obstruction | undefined
@@ -134,8 +140,12 @@ export function createStarStudy(catalog: readonly Star[]) {
       if (enu.z <= 0) continue
       const direction = enuToHorizontal(enu)
       if (hidden(enu, direction)) continue
-      const sky = env.sample(direction, utcMs)
-      const margin = baselineLimit(direction, env, sky, utcMs) - catalog[i]!.magnitude
+      const broad = utcMs !== undefined && env.clouds ? env.clouds.catalog(direction, utcMs) : null
+      const sky = broad?.sky ?? env.sample(direction, utcMs)
+      const margin =
+        baselineLimit(direction, env.clouds?.base ?? env, sky, utcMs) -
+        (broad?.lossMag ?? 0) -
+        catalog[i]!.magnitude
       baselineMargins[i] = margin
       projected.push({ index: i, enu, direction, background: luminance(sky.skyMag), margin })
     }
@@ -153,7 +163,10 @@ export function createStarStudy(catalog: readonly Star[]) {
     target: StarTarget,
     blocked?: Obstruction,
   ): StarStudy => {
-    const utc = env.clouds ? state.utcMs : undefined
+    // The full catalog is a broad estimate anchored to the same 250 ms
+    // UTC intervals as the cloud background. Individual target, glare and
+    // delayed response measurements below always use the exact instant.
+    const utc = env.clouds ? Math.floor(state.utcMs / 250) * 250 : undefined
     if (previous !== env || mask !== blocked || utc !== sampledAt) project(env, blocked, utc)
     const gaze = horizontalToEnu(settings.gaze)
     const glare = settings.glare && beams.length > 0
@@ -174,7 +187,8 @@ export function createStarStudy(catalog: readonly Star[]) {
       if (contrast >= 0) contrastCount++
       if (effective >= 0) visibleCount++
     }
-    const star = target.hip === null ? null : lookup.get(target.hip)
+    const index = target.hip === null ? undefined : lookup.get(target.hip)
+    const star = target.hip === null ? null : index === undefined ? undefined : catalog[index]
     const reading =
       star === undefined
         ? null
@@ -188,8 +202,16 @@ export function createStarStudy(catalog: readonly Star[]) {
             beams,
             blocked,
           )
+    // Refine just the tracked source for the preview. Aggregate counts
+    // use the same sampling for every target and never depend on selection.
+    let baseline = baselineMargins
+    if (env.clouds && index !== undefined && reading && !reading.blocked) {
+      baseline = baselineMargins.slice()
+      baseline[index] = reading.baselineLimitMag - reading.magnitude
+      margins[index] = reading.marginMag
+    }
     return {
-      baselineMargins,
+      baselineMargins: baseline,
       margins,
       inFieldCount,
       baselineCount,

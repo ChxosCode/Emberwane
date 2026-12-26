@@ -25,6 +25,7 @@ import {
   flashMetrics,
   separation,
   skyIncrease,
+  scatterAt,
   viewDirection,
   type FlashGraph,
   type FlashMetric,
@@ -34,7 +35,7 @@ import type { FlightInspection } from '../observer/useFlightInspection'
 import { fireballCommand } from '../observer/flightTools'
 import { wrap, type View } from '../observer/view'
 import type { FlightObserver } from '../simulation/flights/observer'
-import { fastScatter, fieldAt, sampleFlash, type FlashSettings } from '../simulation/illumination'
+import { fieldAt, sampleFlash, type FlashSettings } from '../simulation/illumination'
 import { ZERO_LUX, type Environment } from '../simulation/visibility/environment'
 
 const shortcut = useShortcutTitle()
@@ -77,6 +78,8 @@ const instant = computed(
       undefined,
       null,
       (d) => terrainBlocks(props.terrain, d),
+      undefined,
+      props.optics.clouds?.optics.beam,
     ),
 )
 const peakDirection = computed(
@@ -90,14 +93,16 @@ const blocked = computed(() => terrainBlocks(props.terrain, probe.value))
 const sky = computed(() => {
   if (blocked.value || !instant.value) return null
   const d = probe.value
-  const added = fastScatter(
+  const added = scatterAt(
     instant.value.sources,
     d,
     settings.value,
     k.value,
     props.optics.sky.site.elevationM,
+    ui.utcMs,
+    props.optics.clouds,
   )
-  const base = props.optics.sample(d).skyMag
+  const base = props.optics.sample(d, ui.utcMs).skyMag
   return { added, base, ...skyIncrease(base, added) }
 })
 const separationDeg = computed(() =>

@@ -20,6 +20,7 @@ import type { StarPreferences } from '../observer/useStars'
 import type { PreviewRect, View } from '../observer/view'
 import type { MeteorSample } from '../simulation'
 import type { TrainSample } from '../simulation/trains/types'
+import type { Weather } from '../simulation/clouds/weather'
 import type { FlashField } from '../simulation/illumination/types'
 import { luminance, type Environment } from '../simulation/visibility/environment'
 import panoramaVertex from './shaders/panorama.vert.glsl?raw'
@@ -53,6 +54,7 @@ import { sampleGrassMotion } from './grassMotion'
 import type { PerceptionPreview } from './perception'
 import perceptionShader from './shaders/perception.glsl?raw'
 import { flightLayer, type FlightFrame } from './flights'
+import { mountCloudRenderer } from './clouds/production'
 
 export async function createRenderer(
   canvas: HTMLCanvasElement,
@@ -305,8 +307,46 @@ function assemble(
   terrain.renderOrder = 1
   terrain.frustumCulled = false
   scene.add(terrain)
+  let clouds: ReturnType<typeof mountCloudRenderer> | undefined
+  let activeWeather: Weather | null = null
+  function releaseClouds() {
+    clouds?.dispose()
+    clouds = undefined
+    activeWeather = null
+  }
+  resources.push({ dispose: releaseClouds })
+  function setWeather(next: Weather | null) {
+    if (next === activeWeather) return
+    if (!next) return releaseClouds()
+    if (disposed) throw new GraphicsError('lost')
+    try {
+      if (!clouds) {
+        // A pending opening and the live sky borrow the same renderer.
+        // Hide any residual clear-sky shutter before the first cloud capture.
+        flights.park()
+        clouds = mountCloudRenderer(
+          renderer,
+          camera,
+          scene,
+          terrain,
+          illumination.uniforms,
+          sky,
+          resolution,
+        )
+      }
+      clouds.configure(next)
+      activeWeather = next
+    } catch (error) {
+      releaseClouds()
+      throw new GraphicsError('draw', error)
+    }
+  }
   const strips: ReturnType<typeof meteorStrip>[] = []
 
+  let observedSky: Environment | null = null
+  function pointThreshold(direction: Vector3) {
+    return clouds!.threshold(observedSky!, stellarTime, direction)
+  }
   function setView(
     view: Readonly<View>,
     snapshot: SkySnapshot | null,
@@ -355,6 +395,10 @@ function assemble(
     // Guides and hit tests project before render() draws the cached sky.
     // A paused camera turn must update its inverse on this very frame.
     camera.updateMatrixWorld()
+    // The cloud pass owns the extra optical path. Cache only clear air
+    // here so moving weather never enters the background table twice.
+    observedSky = environment
+    environment = environment?.clouds?.base ?? environment
     illumination.setEnvironment(environment)
     // Use the immutable whole-second sky. The disk uniforms are normalized
     // and interpolated for zoom between draws, including on camera turns.
@@ -452,7 +496,7 @@ function assemble(
       guides.hide()
       return null
     }
-    guides.update(cssWidth, cssHeight, detailed)
+    guides.update(cssWidth, cssHeight, detailed, clouds && observedSky ? pointThreshold : undefined)
     return guides.frame(settings, cssWidth, cssHeight, stellarTime)
   }
 
@@ -463,7 +507,7 @@ function assemble(
     blocked: (direction: Horizontal) => boolean,
   ) {
     if (!mapMode.value || !cssWidth || !cssHeight) return []
-    guides.update(cssWidth, cssHeight, detailed)
+    guides.update(cssWidth, cssHeight, detailed, clouds && observedSky ? pointThreshold : undefined)
     return guides.pickStars(x, y, radius, blocked)
   }
 
@@ -484,6 +528,7 @@ function assemble(
     field?: FlashField | null,
     surfaces?: LandscapeLight | null,
     perception?: PerceptionPreview | null,
+    cloudFlash?: FlashField | null,
   ) {
     flash.visible = illumination.setFlash(mapMode.value && field ? field : null)
     flash.material = flashOnly
@@ -492,6 +537,34 @@ function assemble(
         flash.material = curtains.composite
         flash.visible = true
       }
+    }
+    if (clouds && activeWeather) {
+      try {
+        if (!clearSky) throw new GraphicsError('draw')
+        for (const strip of strips) strip.update(undefined)
+        const ground = clouds.prepare(
+          activeWeather,
+          stellarTime,
+          clearSky,
+          horizon,
+          !!aurora,
+          surfaces,
+          cloudFlash,
+        )
+        sky.render(renderer, camera, backdrop, perception, true)
+        landscape.update(ground ?? null, definition.lighting.ambientLux)
+        scene.background = flash.visible ? null : backdrop.texture
+        clouds.draw(activeWeather, stellarTime, clearSky, artificialLight.value, frame, train)
+        if (shaderFailed) throw new GraphicsError('shader')
+      } catch (error) {
+        // A failed optional pass cannot poison the previous sky's renderer.
+        shaderFailed = false
+        releaseClouds()
+        if (renderer.getContext().isContextLost()) throw new GraphicsError('lost', error)
+        renderer.setRenderTarget(null)
+        throw new GraphicsError('draw', error)
+      }
+      return
     }
     sky.render(renderer, camera, backdrop, perception)
     landscape.update(mapMode.value && surfaces ? surfaces : null, definition.lighting.ambientLux)
@@ -509,6 +582,7 @@ function assemble(
   }
 
   return {
+    setWeather,
     setView,
     setSceneTime,
     setGuides,

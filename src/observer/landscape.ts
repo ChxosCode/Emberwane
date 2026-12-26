@@ -1,3 +1,5 @@
+import { createCloudFlashField } from '../simulation/illumination/cloudFlash'
+import { clusters } from '../simulation/illumination/field'
 import { flashForAir } from '../simulation/optics/profile'
 import { landscapes, defaultLandscape, type LandscapeId } from '../landscapes/registry'
 import type { Horizontal } from '../astronomy/frames'
@@ -52,6 +54,7 @@ export function toggleLandscapeView(
  * camera projection. Keep beam and sky transmission independent. */
 export function createSceneLighting() {
   let grid: ReturnType<typeof createFlashField> | undefined
+  let bank: ReturnType<typeof createCloudFlashField> | undefined
   let surfaces: ReturnType<typeof createSurfaceModel> | undefined
   return (
     solution: FlightSolution,
@@ -68,7 +71,7 @@ export function createSceneLighting() {
     const k = env.conditions.extinction
     if (
       settings.mode === 'off' ||
-      (!k && !landscape && !collectBeams) ||
+      (!k && !landscape && !collectBeams && !env.clouds) ||
       utcMs < solution.onsetMs ||
       utcMs > solution.endMs + exposure.shutterMs
     )
@@ -84,13 +87,29 @@ export function createSceneLighting() {
       emission,
       blocked,
       landscape || collectBeams ? (beam) => beams.push(beam) : undefined,
+      env.clouds?.optics.beam,
     )
     if (!sample.sources.length) return null
     grid ??= createFlashField()
     const field = grid(sample.sources, settings, k, env.sky.site.elevationM)
-    if (!landscape) return { field, beams, light: null }
-    surfaces ??= createSurfaceModel()
-    return { field, beams, light: surfaces.lighting(beams, field, env, blocked) }
+    // The sky renders air behind the bank. Instruments and the ground read
+    // the emergent light, with cloud opacity applied exactly once.
+    const scatter =
+      env.clouds &&
+      (bank ??= createCloudFlashField())(
+        clusters(sample.sources),
+        env.clouds.weather,
+        utcMs,
+        k,
+        field,
+      )
+    const gain = settings.mode === 'inspect' ? settings.gain : 1
+    const cloud = scatter ? { ...scatter.cloud, gain } : null
+    const combined = scatter ? { ...scatter.combined, gain } : field
+    const light = landscape
+      ? (surfaces ??= createSurfaceModel()).lighting(beams, combined, env, blocked)
+      : null
+    return { field, beams, light, cloud, combined }
   }
 }
 

@@ -17,8 +17,7 @@ import { createDisplayBeam } from './displayBeam'
 import { resolveField } from './morphology'
 import field from '../../../src/renderer/clouds/field.glsl?raw'
 import type { InteractionUniforms } from './d2Lighting'
-import skyResponse from '../../../src/renderer/clouds/environment.glsl?raw'
-import weatherShader from './interaction.glsl?raw'
+import { weatherStars } from '../../../src/renderer/clouds/programs'
 import stellar from './stellarTransmission.glsl?raw'
 
 // Use the same catalog geometry, projection, stellar threshold, twinkle,
@@ -32,33 +31,9 @@ function pointLight(
   const original = points.material
   const variants = new Map<boolean, ShaderMaterial>()
   const anchor = 'float gain = contrastGain(skyMag);'
-  // With weather, recompute the sky limit before the clear-sky cull. A
-  // shadow can improve contrast through a neighboring gap.
-  const source = interaction
-    ? inject(
-        original.vertexShader,
-        'void main() {',
-        skyResponse + '\n' + weatherShader + '\nvoid main() {',
-      )
-    : original.vertexShader
-  const vertexShader =
-    field +
-    '\n' +
-    (interaction
-      ? inject(
-          source,
-          '  float visible = smoothstep',
-          `
-      vec3 sightline=normalize(local);
-      float depth=depthAlong(0,sightline,1e5,96);
-      magnitude+=1.08573620475813*depth;
-      if (weatherLit) {
-        skyMag=weatherMagnitude(sightline,exp(-depth));
-        margin=cloudStellarLimit(skyMag)+.2-magnitude;
-      } else margin-=1.08573620475813*depth;
-      float visible = smoothstep`,
-        )
-      : inject(source, anchor, stellar + '\n' + anchor))
+  const vertexShader = interaction
+    ? weatherStars
+    : field + '\n' + inject(original.vertexShader, anchor, stellar + '\n' + anchor)
   function use(enabled: boolean, morphology: boolean) {
     if (!enabled) {
       points.material = original

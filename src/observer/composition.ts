@@ -4,6 +4,7 @@ import { enuToHorizontal, type Horizontal } from '../astronomy/frames'
 import { resolveTime, type Scenario, type ScenarioOpening, type ScenarioTime } from '../scenarios'
 import { resolveOpeningTime } from '../scenarios/time'
 import { auroraScience } from '../simulation/aurora/config'
+import { resolveClouds } from '../simulation/clouds/config'
 import { flightObserver } from '../simulation/flights/observer'
 import { showerRegistry } from '../simulation/showers'
 import { environment, type ObservingConditions } from '../simulation/visibility/environment'
@@ -106,7 +107,11 @@ export function readOpening(input: OpeningForm, original: ScenarioOpening, epoch
 
 function conditions(s: Scenario): ObservingConditions {
   const aurora = s.aurora && auroraScience(s.aurora)
-  return observingConditions(s.sky, aurora)
+  return observingConditions(
+    s.sky,
+    aurora,
+    resolveClouds(s.clouds, s.sky.epochUtcMs, s.sky.site.elevationM),
+  )
 }
 
 export function openingAurora(s: Scenario, utcMs: number, terrain: Terrain) {
@@ -130,11 +135,13 @@ export function compositionEvents(s: Scenario, authored: AuthoredSky, terrain: T
     const estimate = assessSolution(solution, observer, env, blocked)
     const hidden = !solution.light.peak
       ? 'No emitted light'
-      : Number.isFinite(estimate.receivedMag)
-        ? ''
-        : Number.isFinite(assessSolution(solution, observer, env).receivedMag)
-          ? 'Hidden by terrain'
-          : 'Below the horizon'
+      : estimate.cloudObscured
+        ? 'Hidden by clouds'
+        : Number.isFinite(estimate.receivedMag)
+          ? ''
+          : Number.isFinite(assessSolution(solution, observer, env).receivedMag)
+            ? 'Hidden by terrain'
+            : 'Below the horizon'
     const points: Horizontal[] = []
     let obstructed = false
     const intervals = solution.light.intervals
@@ -169,7 +176,7 @@ export function compositionEvents(s: Scenario, authored: AuthoredSky, terrain: T
         const clear = environmentAtPeak(
           solution,
           s.sky.site,
-          observingConditions(s.sky),
+          observingConditions(s.sky, null, sky.weather),
           event.shower,
         )
         if (

@@ -1,7 +1,13 @@
 import { DEG, horizontalToEnu, type Horizontal } from '../astronomy/frames'
 import { dot } from '../astronomy/vector'
 import type { FlightObserver } from '../simulation/flights/observer'
-import { fastScatter, sampleFlash, type FlashSettings } from '../simulation/illumination'
+import {
+  fastScatter,
+  sampleFlash,
+  type FlashSettings,
+  type FlashSource,
+} from '../simulation/illumination'
+import type { CloudContext } from '../simulation/clouds/environment'
 import type { FlightSolution } from '../simulation/solutions'
 import { luminance } from '../simulation/visibility/environment'
 import { plotTimes, type PlotSeries } from './plot'
@@ -51,6 +57,22 @@ export function skyIncrease(baseMag: number, added: number) {
   return { percent: 100 * ratio, totalMag: baseMag - 2.5 * Math.log10(1 + ratio) }
 }
 
+/** Weather affects the incoming beam and diffuse sky on independent paths. */
+export function scatterAt(
+  sources: readonly FlashSource[],
+  direction: Horizontal,
+  settings: FlashSettings,
+  extinction: number,
+  elevationM: number,
+  utcMs: number,
+  clouds?: CloudContext,
+) {
+  const clear = fastScatter(sources, direction, settings, extinction, elevationM)
+  if (!sources.length || clouds?.mode !== 'integrated') return clear
+  const bank = clouds.scatter(sources, clouds.weather, utcMs, direction, extinction)
+  return clear * bank.airPass + bank.extraCdM2
+}
+
 // Resolve maxima from the whole event regardless of plot zoom. Include exact
 // transfer times and refine the strongest sampled interval in fractional UTC.
 function maximum(times: number[], value: (utcMs: number) => number | null, baseline = 0) {
@@ -98,6 +120,7 @@ export function createFlashGraph(
   metric: FlashMetric,
   probe: Horizontal | null,
   reference?: SurfaceReference,
+  clouds = reference?.env.clouds,
 ) {
   const blocked = (d: Horizontal) => terrainBlocks(terrain, d)
   const masked = metric === 'scattered' && (!probe || blocked(probe))
@@ -117,10 +140,12 @@ export function createFlashGraph(
       undefined,
       null,
       blocked,
+      undefined,
+      clouds?.optics.beam,
     )
     const light =
       metric === 'scattered'
-        ? fastScatter(sample.sources, probe!, settings, extinction, elevationM)
+        ? scatterAt(sample.sources, probe!, settings, extinction, elevationM, utcMs, clouds)
         : sample[metric]
     return light * 1e6
   }

@@ -2,7 +2,7 @@
 
 Run `npm run study:clouds` and open [the updated D.2 viewer](http://127.0.0.1:5196/?phase=d2). The server builds a snapshot. Restart it after edits. For another port, run `npm run study:clouds -- --port 0` and append `?phase=d2` to the printed address.
 
-**Passing moonlight** opens paused eight seconds into CL44 on Open Prairie. Choose **Replay passage** to watch the cloud bank cross the Moon. Press **M** to revisit the key moment. The study uses [Evolved with Balanced 448](cloud-art.md). Weather stays in the local viewer. The main observation interface and saved scenario format are unchanged.
+**Passing moonlight** opens paused eight seconds into CL44 on Open Prairie. Choose **Replay passage** to watch the cloud bank cross the Moon. Press **M** to revisit the key moment. The study uses [Evolved with Balanced 448](cloud-art.md). Study edits stay local. The [E.1 implementation](cloud-integration.md) uses Integrated in the ordinary application.
 
 ## Compare treatments
 
@@ -39,7 +39,7 @@ CL46 and CL50 intentionally use the overcast diagnostic field. Ordinary generate
 
 D.2.5 updates Integrated in place. The **Direct** button still selects D.1.5. To compare with the original D.2 Integrated result, use the same scene, instant, profile and camera in the captures from `ef51581`.
 
-- **Terrain.** The Sun and Moon retain independent transmission through the weather above the landscape. The [terrain shader](../tools/visual/clouds/receiver.glsl) applies additional cloud darkening only for a direct source available at the observer. Readings identify a disk center hidden by terrain. The obstruction mask uses the center ray, so an individual branch crossing the limb has no fractional terrain shadow.
+- **Terrain.** The Sun and Moon retain independent transmission through the weather above the landscape. The [terrain shader](../src/renderer/clouds/receiver.glsl) applies additional cloud darkening only for a direct source available at the observer. Readings identify a disk center hidden by terrain. The obstruction mask uses the center ray, so an individual branch crossing the limb has no fractional terrain shadow.
 - **Small clouds.** The [flash integration](../src/simulation/illumination/flashPatches.ts) follows each compact placed cloud with a 9 × 9 grid of directions and 16 depth samples. A short blend between two grids smooths a passage overhead. It counts only the additional opacity over existing formations, respects clearings and fades back to the standard grid for broad placements. The surface calculation distributes the contribution to neighboring cells while conserving horizontal illuminance. Recovery uses the same correction weighted by gaze. No extra directions are needed for ordinary unedited weather.
 - **Flash appearance.** The broad incident flash follows the existing Evolved volume's local shielding and two moving billow scales. These use the same probes and texture samples as the steady fill. The extra relief changes only the displayed flash. It cannot change the emitted power, received peak or detection calculation.
 - **Solar glow.** The compact glow receives up to 12% of the remaining highlight headroom at half disk transmission. The adjustment fades out at either extreme. The sky model, direct beam and highlight roll-off remain unchanged.
@@ -50,7 +50,7 @@ D.2.5 updates Integrated in place. The **Direct** button still selects D.1.5. To
 
 **Ground.** Disk means use projected area and the sunlit lunar face. The renderer samples 37 directions with 32 steps on ordinary paths. Below about 4.6° it uses 129 directions and 160 steps for the long slant path. On-demand disk estimates use 129 directions and 320 steps. Diffuse ground lighting interpolates 96 cosine-weighted directions at half-second UTC intervals. The sky contrast calculation uses a separate 250 ms interval for broad disk effects and traces each target at its requested instant. The terrain shader uses existing material normals and sky access, with separate illumination from the aurora. The panorama has no depth for geographically exact moving shadows.
 
-**Flashes.** [Thermal illumination](../tools/visual/clouds/d2Flash.ts) uses complete applied Thermal experiments and generated whole Thermal events whose peak reaches about −2.5 mag at 100 km. The ordinary playback list has already removed replaced entries. Other models participate in direct visibility and background contrast without generating environmental flashes. The threshold limits work on faint sources and has no effect on the meteor population.
+**Flashes.** [Thermal illumination](../src/renderer/clouds/flashes.ts) uses complete applied Thermal experiments and generated whole Thermal events whose peak reaches about −2.5 mag at 100 km. The ordinary playback list has already removed replaced entries. Other models participate in direct visibility and background contrast without generating environmental flashes. The threshold limits work on faint sources and has no effect on the meteor population.
 
 The [cloud scatter approximation](../src/simulation/illumination/cloudFlash.ts) traces the path from a representative point in the bank to each contributing source independently of the observer beam. It estimates incoming loss with four intermediate samples and combines a forward scattering lobe with a broader residual. The 32 × 17 cloud map is a contribution per unit opacity. The volume weights it by the outgoing opacity once. Incident light at the ground includes transmitted atmospheric scatter and the emergent cloud contribution. The flash response on screen uses an exposure approximation.
 
@@ -100,4 +100,4 @@ npm run review:interaction -- --mode timing --out "$root/timing"
 
 Open either gallery’s `index.html` alongside its image files. The four recordings share exact UTC bookmarks across treatments. The passage runs at 10×, the two flash cases and crossing at 1×. The crossing includes the D.1.5 received peak and clear peak for comparison. The observer’s refined search can land at a slightly different time.
 
-Phase E covers production controls and weather persistence. The [D.1.5 study](cloud-art.md) remains available for generator comparisons.
+[E.1](cloud-integration.md) covers production controls and weather persistence. The [D.1.5 study](cloud-art.md) remains available for generator comparisons.

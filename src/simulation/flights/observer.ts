@@ -8,6 +8,8 @@ import {
 import { DEG, enuToHorizontal, type Horizontal } from '../../astronomy/frames'
 import { dot, magnitude, subtract, type Vec3 } from '../../astronomy/vector'
 import type { FlightSystem } from '../fragmentation/types'
+import { cloudDirection, cloudExtinctionMag, type CloudOptics } from '../clouds/direct'
+import { beamFraction, type DirectBeam } from './transmission'
 import type { FlightSample, FlightSolution, MotionSample, MotionSolution } from '../solutions'
 import { extinctionMag, transmission } from '../visibility/atmosphere'
 import { intensityAt, magnitudeFromIntensity, positionAt, type Flight } from './model'
@@ -139,17 +141,46 @@ function attenuate(observer: FlightObserver, motion: MotionSample, k: number, bl
   return flux > 0 ? { dir, enu, range, flux } : null
 }
 
+/** Resolve each source before grouping. Factor out the smallest optical
+ * depth so a dense deck still gives finite magnitudes after underflow. */
+export function relativeCloudFlux(sources: VisibleSource[], optics: CloudOptics, utcMs: number) {
+  if (!sources.length) return 0
+  const columns = sources.map(({ enu, range }) =>
+    optics.depth(
+      cloudDirection({ x: enu.x / range, y: enu.y / range, z: enu.z / range }),
+      utcMs,
+      range,
+    ),
+  )
+  const minimum = Math.min(...columns)
+  for (const [i, source] of sources.entries()) source.flux *= Math.exp(minimum - columns[i]!)
+  return cloudExtinctionMag(minimum)
+}
+
+function totalMagnitude(sources: VisibleSource[], optics: CloudOptics, utcMs: number) {
+  const loss = relativeCloudFlux(sources, optics, utcMs)
+  return magnitudeFromIntensity(sources.reduce((sum, s) => sum + s.flux, 0)) + loss
+}
+
 /** Photometry of a resolved diagnostic sample, for the plot. */
 export function sampleMagnitude(
   observer: FlightObserver,
   sample: FlightSample,
   k: number,
   blocked?: Mask,
+  weather?: { optics: CloudOptics; utcMs: number },
 ) {
   let sum = 0
-  for (const motion of sample.components ?? [sample])
-    sum += attenuate(observer, motion, k, blocked)?.flux ?? 0
-  return magnitudeFromIntensity(sum)
+  const sources: VisibleSource[] | null = weather ? [] : null
+  for (const motion of sample.components ?? [sample]) {
+    const s = attenuate(observer, motion, k, blocked)
+    if (!s) continue
+    if (sources) sources.push(s)
+    else sum += s.flux
+  }
+  return sources && weather
+    ? totalMagnitude(sources, weather.optics, weather.utcMs)
+    : magnitudeFromIntensity(sum)
 }
 
 export type VisibleSource = NonNullable<ReturnType<typeof attenuate>>
@@ -162,13 +193,18 @@ export function receivedMagnitude(
   utcMs: number,
   extinction: number,
   blocked?: Mask,
+  optics?: CloudOptics,
 ) {
   let sum = 0
+  const sources: VisibleSource[] | null = optics ? [] : null
   for (const track of solution.system?.branches ?? [solution]) {
     const motion = track.sampleMotion(utcMs)
-    if (motion) sum += attenuate(observer, motion, extinction, blocked)?.flux ?? 0
+    const s = motion && attenuate(observer, motion, extinction, blocked)
+    if (!s) continue
+    if (sources) sources.push(s)
+    else sum += s.flux
   }
-  return magnitudeFromIntensity(sum)
+  return sources && optics ? totalMagnitude(sources, optics, utcMs) : magnitudeFromIntensity(sum)
 }
 
 export function visibleSources(
@@ -177,6 +213,7 @@ export function visibleSources(
   utcMs: number,
   extinction: number,
   blocked?: Mask,
+  directBeam?: DirectBeam,
 ) {
   const result: VisibleSource[] = []
   for (const track of system.branches) {
@@ -184,7 +221,9 @@ export function visibleSources(
     const motion = track.sampleMotion(utcMs)
     if (!motion) continue
     const source = attenuate(observer, motion, extinction, blocked)
-    if (source) result.push(source)
+    if (!source) continue
+    if (directBeam) source.flux *= beamFraction(directBeam, source.enu, utcMs)
+    if (source.flux > 0) result.push(source)
   }
   return result
 }

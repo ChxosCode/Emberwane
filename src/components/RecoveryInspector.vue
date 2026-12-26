@@ -261,7 +261,10 @@ watch(
       <div class="compact" v-if="s.state && s.readings && !open && !context">
         <span>Illustrative · Fixed gaze</span>
         <span class="loss">{{ s.settings.mode }} · {{ compactLoss }} mag loss</span>
-        <span>{{ decimal(s.readings.visibleCount) }} stars above limit</span>
+        <span
+          >{{ optics.clouds ? '≈ ' : '' }}{{ decimal(s.readings.visibleCount) }} stars above
+          limit</span
+        >
         <span v-if="diagnostic" class="gain">3× displayed loss</span>
       </div>
       <div v-if="s.state && diagnostic && !s.notice" class="notice">

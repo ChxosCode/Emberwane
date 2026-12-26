@@ -409,6 +409,14 @@
     left: max(var(--carbon-gap), env(safe-area-inset-left));
     transform: none;
   }
+  /* Leave room for Atmosphere between the four 44 px touch targets. */
+  .carbon-sky .sky-head {
+    gap: 0;
+    padding-inline: 3px;
+  }
+  .carbon-sky .sky-head h2 {
+    font-size: 15px;
+  }
   .carbon-sky .subject-list {
     grid-template-columns: 1fr 1fr;
     gap: 4px;

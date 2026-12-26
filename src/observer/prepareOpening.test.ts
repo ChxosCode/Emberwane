@@ -121,6 +121,7 @@ it('keeps the mask and calculated frame through a single Compact retry', async (
   layers.paint(
     {
       setView: vi.fn(),
+      setWeather: vi.fn(),
       setSceneTime: vi.fn(),
       setGuides: vi.fn(),
       render,

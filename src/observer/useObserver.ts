@@ -39,6 +39,7 @@ import type { CapturedInvestigation } from './flightCapture'
 import type { EditorDraft, ObservationState } from '../persistence/workspace'
 import type { AuroraDisplay } from '../renderer/aurora'
 import { provideAurora, withAurora } from './useAurora'
+import { useObservationWeather, weatherLight } from './observationWeather'
 import { resolveTime, type ScenarioOpening } from '../scenarios'
 import type { WorkspaceRequest } from './useWorkspaceModules'
 import { provideStars } from './useStars'
@@ -186,12 +187,55 @@ export function useObserver(
       view.altitude = d.altitudeDeg
     },
   })
+  const clouds = useObservationWeather({
+    editable: () =>
+      !!skyTime &&
+      skyAtmosphere.value === 2 &&
+      !inspection.inspecting &&
+      activation.value === 'idle' &&
+      !installing &&
+      !previewDraw &&
+      !mapRequest &&
+      exampleStatus.value !== 'loading' &&
+      !!activeRenderer(),
+    elapsedMs: () => (skyTime ? skyTime.bookmark().utcMs - skyTime.observation.epochUtcMs : 0),
+    paint(apply, undo) {
+      const previous = lastViewed.value
+      const previousHits = hits
+      stageOpening(undefined).present(
+        (renderer) => {
+          apply()
+          sampleWeather.reset()
+          hits = []
+          lastViewed.value = null
+          dirty = true
+          clock.present(draw(renderer))
+        },
+        () => {
+          undo()
+          hits = previousHits
+          lastViewed.value = previous
+        },
+      )
+    },
+  })
   // Only modeled changes affect report provenance. Never send local rendering
   // preferences or the renderer factory to a worker.
   const observing = computed(() =>
-    observingConditions({ conditions: conditions.value, ...airRevision() }, auroraUI.science),
+    observingConditions(
+      { conditions: conditions.value, ...airRevision() },
+      auroraUI.science,
+      clouds.field,
+    ),
   )
-  const optics = computed(() => snapshot.value && environment(snapshot.value, observing.value))
+  // Astronomy keeps its one-second cadence. A paused seek needs the exact
+  // weather instant. Moving source and observer probes pass their own UTC.
+  const stillUtc = ref<number>()
+  const optics = computed(
+    () =>
+      snapshot.value &&
+      environment(snapshot.value, observing.value, clouds.field ? stillUtc.value : undefined),
+  )
   const terrain = shallowRef<Terrain | null>(null)
   // Identity changes on each committed mask, including at a paused UTC.
   const obstruction = computed(() => (terrain.value ? obstructionFor(terrain.value) : () => false))
@@ -355,6 +399,7 @@ export function useObserver(
   // become part of a saved sky, workspace, or the inspector's A/B settings.
   const environmentalFlashes = ref(true)
   const sampleObservation = createObservationLighting()
+  const sampleWeather = weatherLight()
   const observationUtc = ref(0)
   // Camera turns and display edits reuse the paused world-space sample.
   const observationFlash = computed(() =>
@@ -415,6 +460,7 @@ export function useObserver(
           flightView.observer,
           conditions.value.extinction,
           blocked,
+          optics.value?.clouds?.optics.beam,
         )
       : null
   })
@@ -732,6 +778,7 @@ export function useObserver(
   function sampleMap(time: number, force = false) {
     if (!skyTime) return
     const utcMs = skyTime.utc(time)
+    stillUtc.value = clock.running ? undefined : utcMs
     const tick = Math.floor((utcMs - skyTime.observation.epochUtcMs) / 1000)
     if (force || tick !== seconds.value || !snapshot.value) {
       seconds.value = tick
@@ -763,7 +810,7 @@ export function useObserver(
         : null
       inspection.reading = reading
       inspection.trainSample = train.value
-      inspection.flashField = flash.value?.field ?? null
+      inspection.flashField = flash.value?.combined ?? flash.value?.field ?? null
       inspection.flashActive = !!flash.value
       if (inspection.recoveryMode) recovery.beams = flash.value?.beams ?? noBeams
       if (heldDirectionAt !== utcMs) heldDirectionAt = null
@@ -867,6 +914,7 @@ export function useObserver(
     const previous = entryWindow.value
     if (skyTime) sampleMap(time)
     else seconds.value = Math.floor(time)
+    renderer.setWeather(skyTime ? clouds.field : null)
     const surveyEnabled = !!skyTime && stars.milkyWay
     // An interrupted or hidden observation may still be held for this first
     // draw. Use the intended transport to protect the resumed crossing too.
@@ -935,13 +983,10 @@ export function useObserver(
         ...generated,
         flights: composeFlights(authored.value, generated.flights, utcMs, suspended),
       }
-      const illuminate =
-        !inspection.inspecting &&
-        !suspended &&
-        environmentalFlashes.value &&
-        authored.value.events.length > 0
-      if (illuminate) observationUtc.value = utcMs
-      const lighting = illuminate ? observationFlash.value : null
+      const illuminate = !inspection.inspecting && !suspended && environmentalFlashes.value
+      const configured = !!clouds.saved
+      if (illuminate && !configured && authored.value.events.length) observationUtc.value = utcMs
+      const lighting = illuminate && !configured ? observationFlash.value : null
       const project = renderer.project
       const selected = inspection.active
       if (inspection.inspecting) {
@@ -1036,29 +1081,37 @@ export function useObserver(
             })),
         relationship.trace,
       )
+      const frame = {
+        ...light,
+        // A pending or failed trial has no valid foreground. Suppress the
+        // corresponding original as well, so it cannot pass for that trial.
+        flights:
+          inspection.inspecting && !selected
+            ? light.flights.filter((flight) => flight.entry.id !== inspection.selected?.id)
+            : light.flights,
+        selected,
+        emission: inspection.skyEmission,
+        emissionFor: inspection.skyEmissionFor,
+        eventEmission: (id: string) => authored.value.find(id)?.emission,
+        eventOptics: (id: string) => authored.value.find(id)?.definition.appearance,
+        selectedEmission: inspection.selectedEmission,
+        appearance: inspection.inspecting ? inspection.appearance : inspection.skyAppearance,
+        blocked: obstruction.value,
+      }
+      const combined =
+        illuminate && configured && optics.value ? sampleWeather(frame, optics.value) : null
       renderer.render(
         [],
-        {
-          ...light,
-          // A pending or failed trial has no valid foreground. Suppress the
-          // corresponding original as well, so it cannot pass for that trial.
-          flights:
-            inspection.inspecting && !selected
-              ? light.flights.filter((flight) => flight.entry.id !== inspection.selected?.id)
-              : light.flights,
-          selected,
-          emission: inspection.skyEmission,
-          emissionFor: inspection.skyEmissionFor,
-          eventEmission: (id) => authored.value.find(id)?.emission,
-          eventOptics: (id) => authored.value.find(id)?.definition.appearance,
-          selectedEmission: inspection.selectedEmission,
-          appearance: inspection.inspecting ? inspection.appearance : inspection.skyAppearance,
-          blocked: obstruction.value,
-        },
+        frame,
         inspection.trainSample,
-        inspection.inspecting ? inspection.flashField : (lighting?.field ?? null),
-        inspection.inspecting ? landscape.value : (lighting?.landscape ?? null),
+        inspection.inspecting
+          ? (flash.value?.field ?? null)
+          : (combined?.field ?? lighting?.field ?? null),
+        inspection.inspecting
+          ? landscape.value
+          : (combined?.landscape ?? lighting?.landscape ?? null),
         recovery.preview,
+        inspection.inspecting ? (flash.value?.cloud ?? null) : (combined?.cloud ?? null),
       )
     } else if (!skyTime || dirty || clock.running || surveyChanged) {
       nav.render(renderer, [], null)
@@ -1522,10 +1575,12 @@ export function useObserver(
     const env = environmentAtPeak(
       flight,
       location,
-      parked ? observingConditions(parked, auroraUI.science) : observing.value,
+      parked ? observingConditions(parked, auroraUI.science, clouds.field) : observing.value,
       shower.value,
     )
     const assessment = assessSolution(flight, observer, env, obstruction.value)
+    if (assessment.cloudObscured)
+      return { reason: 'Clouds hide this meteor.', warning: '', mag: null }
     if (!Number.isFinite(assessment.receivedMag)) {
       const clear = assessSolution(flight, observer, env)
       return {
@@ -1730,6 +1785,7 @@ export function useObserver(
       inspection.utcMs,
       conditions.value.extinction,
       mask ? (p) => terrainBlocks(mask, p) : undefined,
+      optics.value?.clouds?.optics.beam,
     )
   }
 
@@ -2052,6 +2108,7 @@ export function useObserver(
     if (
       activation.value !== 'idle' ||
       installing ||
+      clouds.pending ||
       deferred.status.value !== 'idle' ||
       ((scenery.pending || scenery.failure) && !scenery.qualityChange) ||
       exampleStatus.value === 'loading' ||
@@ -2102,6 +2159,7 @@ export function useObserver(
       (chosenOpening === undefined ? scenarioOpening.value : chosenOpening) ?? undefined,
       authored.value.definitions,
       auroraUI.saved,
+      clouds.saved,
     )
   }
 
@@ -2114,6 +2172,7 @@ export function useObserver(
       allSky: allSky.value,
       authored: authored.value,
       ...(auroraUI.saved && { aurora: auroraUI.saved }),
+      ...(clouds.saved && { clouds: clouds.saved }),
       featured: pinned.value,
       recent: lastViewed.value,
       spectral: inspection.skySpectral,
@@ -2157,6 +2216,9 @@ export function useObserver(
       authoring.reset()
       authored.value = saved.authored ?? emptyAuthored
       auroraUI.install(saved.aurora)
+      sampleWeather.reset()
+      clouds.install(saved.clouds, saved.observation)
+      stillUtc.value = saved.observation && !saved.playing ? saved.utcMs : undefined
       scenarioOpening.value = saved.scenario?.opening ?? null
       const display = saved.scenario?.display
       stars.setTwinklingSuggestion(display?.twinkling)
@@ -2625,6 +2687,7 @@ export function useObserver(
           installObservation({
             ...settings,
             ...(auroraUI.saved && { aurora: auroraUI.saved }),
+            ...(clouds.saved && settings.atmosphere && { clouds: clouds.saved }),
             ...skyStart(settings.observation),
             authored: events,
             rate: 1,
@@ -3082,6 +3145,7 @@ export function useObserver(
   )
   watch(aurora, schedule)
   watch(() => auroraUI.display, invalidateView)
+  watch(() => clouds.field, invalidateView)
   watch(view, invalidateView)
   watch(conditions, invalidateView)
   // Reuse the cached sky and projected guides when only the meteor light changes.
@@ -3204,7 +3268,16 @@ export function useObserver(
     nav,
     aurora,
     auroraUI,
+    clouds,
     observing,
+    // Read once at the last presented instant. Never subscribe the Help
+    // overlay or visibility workers to every frame of the playing sky.
+    currentOptics() {
+      const sky = snapshot.value
+      return sky && skyTime && clouds.field
+        ? environment(sky, observing.value, skyTime.bookmark().utcMs)
+        : optics.value
+    },
     stars,
     relationship,
     view,

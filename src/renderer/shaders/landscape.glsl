@@ -57,7 +57,8 @@ float relief(vec2 uv, float center) {
   return mix(center, tap.g, visible);
 }
 
-vec3 landscapeResponse(vec3 base, vec3 rayDir, vec2 uv, vec4 texel) {
+vec3 landscapeResponse(vec3 base, vec3 rayDir, vec2 uv, vec4 texel,
+                       vec3 solar, vec3 lunar, float phase, float city) {
   vec4 broad = textureLod(ridgeline, uv, 3.3);
   // Soft layers for this particular panorama. The near-black canopy
   // samples the light visible locally. Pale ridges see the open sky.
@@ -93,6 +94,9 @@ vec3 landscapeResponse(vec3 base, vec3 rayDir, vec2 uv, vec4 texel) {
   }
   // Preserve the original evaluation order on clear nights. A dark patch
   // can still receive diffuse auroral light with the meteor layer off.
+  #ifdef CLOUD_RECEIVER
+  if (weatherLit) base = weatherSurface(base, n, skyAccess, solar, lunar, phase, city);
+  #endif
   vec4 light = vec4(0.);
   if (landscapeScale > 0.) {
     light = addDirectLight(skyIlluminance(n) * skyAccess, n, hills);
@@ -123,6 +127,9 @@ vec3 landscapeResponse(vec3 base, vec3 rayDir, vec2 uv, vec4 texel) {
   if (auroraIncident.z>0.) {
     float facingLight = max(0.,.25+.75*n.z+.55*dot(n.xy,auroraIncident.xy));
     vec3 reflected = rho * facingLight * skyAccess * access * material * auroraAmbient;
+    #ifdef CLOUD_RECEIVER
+    if (weatherLit) reflected *= terrainWeather.w;
+    #endif
     vec3 linear = sRGBTransferEOTF(vec4(base,1.)).rgb;
     vec3 glow = .040*(1.-exp(-3.*reflected));
     base = sRGBTransferOETF(vec4(linear+(1.-linear)*glow,1.)).rgb;

@@ -13,6 +13,7 @@ import {
   authoredScenarioVersion,
   auroraScenarioVersion,
   atmosphereScenarioVersion,
+  cloudScenarioVersion,
   type ScenarioCompatibility,
   type ScenarioIssue,
   type ScenarioOpening,
@@ -91,13 +92,15 @@ function resolve(
     scenario: Object.freeze({
       ...values,
       ...(ordered && { meteors: ordered }),
-      formatVersion: sky.atmosphere
-        ? atmosphereScenarioVersion
-        : values.aurora
-          ? auroraScenarioVersion
-          : values.meteors
-            ? authoredScenarioVersion
-            : scenarioFormatVersion,
+      formatVersion: values.clouds
+        ? cloudScenarioVersion
+        : sky.atmosphere
+          ? atmosphereScenarioVersion
+          : values.aurora
+            ? auroraScenarioVersion
+            : values.meteors
+              ? authoredScenarioVersion
+              : scenarioFormatVersion,
       compatibility,
     }),
     resolved: Object.freeze({ shower, landscape, openingUtcMs }),

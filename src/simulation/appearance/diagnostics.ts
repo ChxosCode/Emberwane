@@ -3,6 +3,7 @@ import type { Obstruction } from '../visibility/sightings'
 import { dot, magnitude, type Vec3 } from '../../astronomy/vector'
 import { integrateFlight } from '../flights/exposure'
 import type { FlightObserver } from '../flights/observer'
+import type { DirectBeam } from '../flights/transmission'
 import { leaderAt } from '../flights/shutter'
 import type { FlightSolution } from '../solutions'
 import { exposurePresets, type ExposureSettings } from './index'
@@ -81,6 +82,7 @@ export function appearanceReading(
   exposure: ExposureSettings,
   blocked?: Obstruction,
   trackingReference?: FlightSolution,
+  directBeam?: DirectBeam,
 ) {
   const reference = trackingReference ?? solution
   const anchor = leaderAt(reference, observer, utcMs)
@@ -111,6 +113,7 @@ export function appearanceReading(
       settings,
       reference,
       blocked,
+      directBeam,
     )
     return { samples, flux, span: span(samples, flux), wake, offset }
   }

@@ -116,4 +116,4 @@ npm run review:art -- --mode timing --out "$root/playback"
 
 Open `stills/index.html` or `motion/index.html` with the images alongside. The 21 comparisons include three consecutive uncurated daylight seeds. The synchronized recordings include a frozen weather pan, a canopy drifting at 60× and a 1× Geminid crossing with additional precise peak frames. The gallery offers scrubbing and quarter speed.
 
-The study selection is complete. [D.2](cloud-interaction.md) combines environmental illumination, background brightness, detection and Recovery in the study. Production controls and persistence remain in Phase E. This study does not publish a build.
+The study selection is complete. [D.2](cloud-interaction.md) combines environmental illumination, background brightness, detection and Recovery in the study. [E.1](cloud-integration.md) integrates presets and persistence into observations. This study does not publish a build.

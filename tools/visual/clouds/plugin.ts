@@ -25,36 +25,14 @@ export function clouds(): Plugin {
       }
       if (id.endsWith('/src/renderer/sky.ts')) {
         bound.add('backdrop')
-        // During a flash the ordinary renderer bakes stars into the cached
-        // backdrop. Keep them out of the diffuse capture on the direct path.
-        const code = inject(
-          source,
-          'preview?: PerceptionPreview | null,',
-          'preview?: PerceptionPreview | null, separateStars=false,',
-        )
+        // A paused comparison replaces only the study's air uniforms.
+        // Refresh the backdrop even with a stationary camera and clock.
         const backdrop = inject(
-          code,
+          source,
           'if (dirty || separated',
           'if (current?.settings.artSplit || dirty || separated',
         )
-        return (
-          "import { current } from '../../tools/visual/clouds/bridge'\n" +
-          inject(
-            backdrop,
-            'const flash = mapMode.value',
-            'const flash = !separateStars && mapMode.value',
-          )
-        )
-      }
-      if (id.endsWith('/src/renderer/flights.ts') || id.endsWith('/src/renderer/trains.ts')) {
-        const code = inject(
-          source,
-          "import illuminationShader from './shaders/illumination.glsl?raw'",
-          `import clearIllumination from './shaders/illumination.glsl?raw'
-          import { movingLight } from '../../tools/visual/clouds/movingLight'
-          const illuminationShader=movingLight(clearIllumination)`,
-        )
-        return code
+        return "import { current } from '../../tools/visual/clouds/bridge'\n" + backdrop
       }
       if (!id.endsWith('/src/renderer/renderer.ts')) return
       bound.add('sky')
@@ -92,7 +70,11 @@ export function clouds(): Plugin {
         'resources.push(weather)',
         'resources.push(weather)\n' +
           inject(
-            batch,
+            inject(
+              batch,
+              'sky.faintGain,',
+              'sky.faintGain, interactionStudy ? weatherMotions : undefined,',
+            ),
             'illumination.uniforms,',
             '{...illumination.uniforms,...weather.motionUniforms},',
           ),
@@ -140,6 +122,7 @@ export function clouds(): Plugin {
       )
       return (
         `import {createWeather} from '../../tools/visual/clouds/render'
+import {weatherMotions} from './clouds/programs'
 import {createStudyWeather} from '../../tools/visual/clouds/phaseC'
 import {createArtRenderer} from '../../tools/visual/clouds/artRenderer'
 import {interactionStudy,artStudy,phaseC,reconstructionStudy,directStudy} from '../../tools/visual/clouds/weather'

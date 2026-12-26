@@ -1,7 +1,8 @@
 import { observeAt } from '../astronomy/observation'
 import { environment, type Environment } from '../simulation/visibility/environment'
 import type { FlightObserver } from '../simulation/flights/observer'
-import { fastScatter, sampleFlash, type SurfaceBeam } from '../simulation/illumination'
+import { sampleFlash, type SurfaceBeam } from '../simulation/illumination'
+import { scatterAt } from './flashPlot'
 import {
   readStar,
   starDirection,
@@ -100,15 +101,18 @@ function marginSampler(ui: PlotFlight, study: PlotStudy, blocked: Blocked) {
             null,
             blocked,
             (b) => beams.push(b),
+            env.clouds?.optics.beam,
           ).sources
         : []
     const scatter = star
-      ? fastScatter(
+      ? scatterAt(
           sources,
           starDirection(star, env),
           flash,
           conditions.extinction,
           site.elevationM,
+          v.utcMs,
+          env.clouds,
         )
       : v.scatterCdM2
     const r = readStar(star, target, env, setting, v, scatter, beams, blocked)

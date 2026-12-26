@@ -1,7 +1,11 @@
-import { Mesh, ShaderMaterial, type Scene, type Texture } from 'three'
+import { Mesh, Points, ShaderMaterial, type Scene, type Texture, type Vector2 } from 'three'
 import { expect, it, vi } from 'vitest'
 import { createRenderer } from './renderer'
 import { LandscapeAllocationError, type InstalledLandscape } from './skyAssets'
+import { observeAt } from '../astronomy/observation'
+import { defaultClouds, resolveClouds } from '../simulation/clouds/config'
+import { defaultConditions, environment } from '../simulation/visibility/environment'
+import { prepareCloudRenderer } from './clouds/production'
 
 const createGPU = vi.hoisted(() => vi.fn())
 vi.mock('three', async (original) => ({
@@ -34,6 +38,8 @@ async function setup() {
   const textures: Texture[] = []
   const gpu = {
     getContext: () => gl,
+    getPixelRatio: () => 1,
+    getDrawingBufferSize: (size: Vector2) => size.set(800, 500),
     capabilities: { maxTextureSize: 8192 },
     initTexture(texture: Texture) {
       textures.push(texture)
@@ -49,7 +55,13 @@ async function setup() {
   createGPU.mockImplementationOnce(function () {
     return gpu
   })
-  const canvas = { getContext: () => gl } as unknown as HTMLCanvasElement
+  const canvas = {
+    getContext: () => gl,
+    clientWidth: 800,
+    clientHeight: 500,
+    width: 800,
+    height: 500,
+  } as unknown as HTMLCanvasElement
   const source = panorama('open-prairie')
   const target = panorama('mountain-valley')
   const renderer = await createRenderer(canvas, new AbortController().signal, vi.fn(), null, {
@@ -146,4 +158,62 @@ it('also rejects a failed shader on a same-landscape opening', async () => {
   gpu.debug.onShaderError()
   expect(() => renderer.verifyOpeningFrame()).toThrow('shader')
   renderer.dispose()
+})
+
+it('separates sharp sources, reuses the active volume and releases it after a failed draw or Off', async () => {
+  vi.stubGlobal('window', { devicePixelRatio: 1 })
+  const { renderer, gpu, terrain } = await setup()
+  try {
+    const before = terrain()
+    const epochUtcMs = Date.UTC(2026, 11, 14, 8)
+    const site = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
+    const sky = observeAt({ site, epochUtcMs }, 0)
+    const weather = resolveClouds(
+      { ...defaultClouds(), enabled: true },
+      epochUtcMs,
+      site.elevationM,
+    )!
+    const env = environment(sky, { ...defaultConditions, atmosphere: 2, weather })
+    await prepareCloudRenderer()
+    renderer.setWeather(weather)
+    renderer.setView({ azimuth: 0, altitude: 30, fov: 65 }, sky, env)
+    renderer.setSceneTime(
+      epochUtcMs,
+      1,
+      { appearance: 'natural', milkyWay: false, planets: true, twinkling: false },
+      false,
+    )
+    renderer.render([])
+    const composite = gpu.render.mock.lastCall![0]
+    const sharp: Points[] = []
+    composite.traverseVisible((o) => {
+      if (o instanceof Points) sharp.push(o)
+    })
+    expect(sharp).toHaveLength(2)
+    const mat = sharp[0]!.material as ShaderMaterial
+    expect(mat.uniforms.weatherLit!.value).toBe(true)
+    const quad = composite.children.find((o) => o instanceof Mesh && o.material.uniforms.layerLeft)
+    if (!(quad instanceof Mesh) || !(quad.material instanceof ShaderMaterial))
+      throw Error('Missing cloud composite')
+    const volume = quad.material
+    expect(volume.uniforms.layerLeft!.value.image.width).toBe(448)
+    const released = vi.fn()
+    mat.uniforms.weatherMap!.value.addEventListener('dispose', released)
+    renderer.setWeather(weather)
+    renderer.render([])
+    expect(gpu.render.mock.lastCall![0]).toBe(composite)
+    expect(released).not.toHaveBeenCalled()
+    renderer.setWeather(null)
+    expect(released).toHaveBeenCalledOnce()
+    expect(terrain()).toEqual(before)
+    renderer.setWeather(weather)
+    gpu.debug.onShaderError()
+    expect(() => renderer.render([])).toThrow('draw')
+    renderer.setWeather(null)
+    expect(terrain()).toEqual(before)
+    renderer.verifyOpeningFrame()
+  } finally {
+    renderer.dispose()
+    vi.unstubAllGlobals()
+  }
 })

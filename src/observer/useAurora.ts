@@ -1,5 +1,6 @@
 import { computed, inject, provide, ref, shallowRef, type InjectionKey } from 'vue'
-import type { Horizontal } from '../astronomy/frames'
+import { horizontalToEnu, type Horizontal } from '../astronomy/frames'
+import { cloudDirection } from '../simulation/clouds/direct'
 import type { ObserverSite } from '../astronomy/earth'
 import type { Environment } from '../simulation/visibility/environment'
 import { auroraDisplay } from '../renderer/aurora'
@@ -35,7 +36,8 @@ export function locateAurora(env: Environment, utcMs: number, blocked: Hooks['bl
     return absent('No emission. Check brightness, coverage and emission.')
   const { before, after, mix } = field
   let peak = 1e-7,
-    hidden = false
+    hidden = false,
+    clouded = false
   let target: Horizontal | null = null
   for (let j = 1; j < auroraRows; j++) {
     for (let i = 0; i < auroraColumns; i++) {
@@ -50,17 +52,33 @@ export function locateAurora(env: Environment, utcMs: number, blocked: Hooks['bl
         hidden = true
         continue
       }
-      peak = light
+      if (env.clouds) {
+        const ray = cloudDirection(horizontalToEnu(direction))
+        // Compare direct ribbon light. The broad glow can still illuminate
+        // an intervening bank without revealing the curtain itself.
+        if (light * env.clouds.skyOptics.ray(ray, utcMs) <= peak) {
+          clouded = true
+          continue
+        }
+        const observed = light * env.clouds.optics.ray(ray, utcMs)
+        if (observed <= peak) {
+          clouded = true
+          continue
+        }
+        peak = observed
+      } else peak = light
       target = direction
     }
   }
   if (!target)
     return absent(
-      hidden
-        ? 'The landscape hides the display.'
-        : cfg.placement.kind === 'oval'
-          ? 'The active oval is out of sight. Raise Kp or place curtains here.'
-          : 'The display is out of sight. Relocate it or check the emission settings.',
+      clouded
+        ? 'Clouds hide the display.'
+        : hidden
+          ? 'The landscape hides the display.'
+          : cfg.placement.kind === 'oval'
+            ? 'The active oval is out of sight. Raise Kp or place curtains here.'
+            : 'The display is out of sight. Relocate it or check the emission settings.',
     )
   const light = env.sample(target, utcMs)
   if (light.skyMag < 13.5 && light.sunFraction > 0.5)

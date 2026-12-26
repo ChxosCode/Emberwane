@@ -10,8 +10,7 @@ import type {
 import type { createSky } from '../../../src/renderer/sky'
 import { interactionStudy } from './weather'
 import { interactionLighting } from './d2Lighting'
-import skyResponse from '../../../src/renderer/clouds/environment.glsl?raw'
-import weatherShader from './interaction.glsl?raw'
+import { weatherResponse } from '../../../src/renderer/clouds/programs'
 import { directLayer } from './directLayer'
 import type { clearLight } from '../../../src/renderer/clearSky'
 import type { Illumination } from '../../../src/renderer/illumination'
@@ -123,9 +122,7 @@ export function createStudyWeather(
     terrain,
     light,
     studyMode(),
-    weatherLight
-      ? { uniforms: weatherLight.uniforms, shader: skyResponse + '\n' + weatherShader }
-      : undefined,
+    weatherLight ? { uniforms: weatherLight.uniforms, shader: weatherResponse } : undefined,
   )
   const sharp = directStudy
     ? directLayer(sky, sourcesScene, clouds, light, weatherLight?.uniforms)

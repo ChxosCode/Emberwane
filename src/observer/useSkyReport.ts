@@ -179,7 +179,7 @@ export function useSkyReport(
         })
       // Cancel immediately. Only delay the replacement minute while editing
       // a directional sky. Searches always use the current committed inputs.
-      if (options.conditions.aurora) {
+      if (options.conditions.aurora || options.conditions.weather) {
         timing.begin()
         debounce = setTimeout(start, 150)
       } else start()

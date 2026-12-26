@@ -4,6 +4,8 @@ import { changedSky, skyLink } from '../observer/scenarioLinks'
 import { scenarioFileReview } from '../observer/scenarioFileReview'
 import { readPlacement, placementDraft, reschedule } from '../observer/meteorSchedule'
 import { defaultAurora } from '../simulation/aurora/config'
+import { cloudField, defaultClouds } from '../simulation/clouds/config'
+import { placeRegion, regionLimit } from '../simulation/clouds/weather'
 import { createScenario, resolveScenario } from './index'
 import { encodeScenarioFile, readScenarioFile, reviewSavedSky } from './file'
 import { createMeteor, resolveMeteor, resolveMeteorSet, type AuthoredMeteor } from './meteors'
@@ -208,6 +210,38 @@ it('round-trips 32 full recipes at high precision, including Unicode and the v2 
   const decoded = await readScenarioFile(mixed.blob)
   assert(decoded.ok)
   expect(decoded.value.scenario).toStrictEqual(withAurora.scenario)
+  // The same byte budget must accommodate a full weather definition,
+  // including independent identities and wind anchors for all placements.
+  const clouds = { ...defaultClouds('heavy'), enabled: true }
+  let field = cloudField(clouds, epoch, site.elevationM)
+  for (let i = 0; i < regionLimit; i++) {
+    field = placeRegion(
+      field,
+      'low',
+      i % 2 ? 'clearing' : 'cloud',
+      {
+        x: Math.sin(i * 0.73) * 0.8,
+        y: 0.6,
+        z: Math.cos(i * 0.73) * 0.8,
+      },
+      epoch + i * 12345.6789,
+    )
+  }
+  const combined = createScenario({
+    sky: { ...sky.sky, atmosphere: 2 },
+    presentation,
+    opening,
+    meteors: events,
+    aurora: withAurora.scenario.aurora!,
+    clouds: { ...clouds, regions: field.regions, nextId: field.nextId },
+  })
+  assert(combined.ok)
+  const full = encodeScenarioFile('星'.repeat(120), combined.scenario)
+  assert(full.ok)
+  expect(full.blob.size).toBeLessThanOrEqual(131072)
+  const restored = await readScenarioFile(full.blob)
+  assert(restored.ok)
+  expect(restored.value.scenario).toStrictEqual(combined.scenario)
   expect((await readScenarioFile(new Blob([atLimit, ' ']))).ok).toBe(false)
   expect((await read({ ...file, scenario: { ...sky, meteors: [...events, named] } })).ok).toBe(
     false,

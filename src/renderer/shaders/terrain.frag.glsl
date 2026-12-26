@@ -9,6 +9,11 @@ uniform vec3 moon;
 uniform float moonPhase;
 uniform float moonRadius;
 uniform float artificialLight;
+#ifdef CLOUD_COMPARISON
+uniform vec2 imageSize;
+uniform ivec2 modes;
+uniform float divider, groundShade;
+#endif
 
 // A displaced inspection viewport can expose steep downward rays when
 // the controls fold away. Roll off the final, ground-only portion smoothly.
@@ -88,7 +93,14 @@ void main() {
     base = mix(peaks * (1.0 + ambient + twilight), daylight, day);
   }
   if(gl_FragCoord.x>=airRange.x && gl_FragCoord.x<airRange.y)base*=groundLight;
-  if (terrain.a > 0.0 && (landscapeScale > 0.0 || auroraIncident.z > 0.0))
-    base = landscapeResponse(base, d, coord, terrain);
+  #ifdef CLOUD_COMPARISON
+  if ((gl_FragCoord.x < divider * imageSize.x ? modes.x : modes.y) != 0) base *= groundShade;
+  #endif
+  bool lit = landscapeScale > 0.0 || auroraIncident.z > 0.0;
+  #ifdef CLOUD_RECEIVER
+  lit = lit || weatherLit;
+  #endif
+  if (terrain.a > 0.0 && lit)
+    base = landscapeResponse(base, d, coord, terrain, sun, moon, moonPhase, artificialLight);
   gl_FragColor = vec4(perceivedDiffuse(base), terrain.a);
 }

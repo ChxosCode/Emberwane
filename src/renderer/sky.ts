@@ -188,7 +188,8 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
   )
   diffuse.frustumCulled = false
   const previewPlanets = planets.clone()
-  previewScene.add(diffuse, points.clone(), previewPlanets)
+  const previewPoints = points.clone()
+  previewScene.add(diffuse, previewPoints, previewPlanets)
 
   let dirty = true
   let separated = false
@@ -197,16 +198,20 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
     camera: PerspectiveCamera,
     backdrop: WebGLRenderTarget,
     preview?: PerceptionPreview | null,
+    separateStars = false,
   ) {
     const active = observer.update(mapMode.value ? preview : null)
-    const flash = mapMode.value && illumination.flashScale.value > 0 && !active
+    const flash = !separateStars && mapMode.value && illumination.flashScale.value > 0 && !active
     const wasExposed = exposed.visible
     controls.previewActive.value = active
-    points.visible = mapMode.value && !active && !flash
+    // With clouds, stellar magnitudes and the Recovery response are drawn
+    // together after the volume. Never also include them in the diffuse sky.
+    points.visible = mapMode.value && (!active || separateStars) && !flash
     exposed.visible = flash
     planets.visible = planetsEnabled && points.visible
     exposedPlanets.visible = planetsEnabled && flash
-    previewPlanets.visible = planetsEnabled && active
+    previewPoints.visible = active && !separateStars
+    previewPlanets.visible = planetsEnabled && previewPoints.visible
     planetDeficit.value = active && preview ? preview.deficitMag * (preview.diagnostic ? 3 : 1) : 0
     if (!mapMode.value && !demo) {
       demo = demoStars(random, pixelScale)

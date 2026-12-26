@@ -9,13 +9,16 @@ import type { Environment } from '../simulation/visibility/environment'
 import type { SkyChoice } from './celestialTargets'
 import type { ReadingRow, ReadingSection } from './readingSummary'
 import { decimal, magnitude } from './measurements'
+import { horizontalToEnu } from '../astronomy/frames'
+import { cloudDirection } from '../simulation/clouds/direct'
+import { chanceLabel } from './flightVisibility'
 
 type SkyContext = {
   camera: Readonly<View>
   center: string
   selected: Pick<SkyChoice, 'name' | 'kind' | 'azimuthDeg' | 'altitudeDeg' | 'status'> | null
   sky: Pick<SkySnapshot, 'shower' | 'radiant' | 'sun'> | null
-  optics: Pick<Environment, 'zenith' | 'moon' | 'conditions'> | null
+  optics: Pick<Environment, 'zenith' | 'moon' | 'conditions' | 'clouds'> | null
   flights: boolean
   entries: boolean
 }
@@ -73,6 +76,13 @@ export function describeSky({
     ])
   if (optics) {
     const { zenith, moon, conditions } = optics
+    if (optics.clouds && camera.altitude >= 0) {
+      const ray = cloudDirection(
+        horizontalToEnu({ azimuthDeg: camera.azimuth, altitudeDeg: camera.altitude }),
+      )
+      const pass = optics.clouds.optics.ray(ray, optics.clouds.utcMs)
+      rows.push(['Cloud transmission at center', chanceLabel(pass) + ' of direct light'])
+    }
     rows.push(
       ['Sky at zenith', decimal(zenith.skyMag, 1, true) + ' mag/arcsec²'],
       [

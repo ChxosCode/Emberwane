@@ -2,7 +2,7 @@ import type { Sighting } from '../simulation/visibility/sightings'
 
 type VisibilityEstimate = Pick<
   Sighting,
-  'receivedMag' | 'probability' | 'referenceProbability' | 'inField' | 'seen'
+  'receivedMag' | 'probability' | 'referenceProbability' | 'inField' | 'seen' | 'cloudObscured'
 >
 
 /** Keep endpoints distinct from values rounded toward them, even on a phone. */
@@ -29,6 +29,14 @@ export function flightVisibility(peakIntensity: number, assessment: VisibilityEs
       reference: 'No light',
       summary: 'Dark flight',
       description: 'The model predicts no emitted light during this flight.',
+    }
+  }
+  if (assessment.cloudObscured) {
+    return {
+      ...chances,
+      reference: 'Obscured',
+      summary: 'Hidden by clouds',
+      description: 'Clouds block the luminous path. Scattered light can still illuminate the sky.',
     }
   }
   if (!Number.isFinite(assessment.receivedMag)) {

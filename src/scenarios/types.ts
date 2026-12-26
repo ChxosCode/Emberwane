@@ -3,6 +3,7 @@ import type { LandscapeDefinition, LandscapeId } from '../landscapes/registry'
 import type { View } from '../observer/view'
 import type { AppearanceSettings } from '../simulation/appearance'
 import type { AuroraConfig } from '../simulation/aurora/config'
+import type { CloudConfig } from '../simulation/clouds/config'
 import type {
   ProfileChoice,
   ShowerDefinition,
@@ -19,6 +20,7 @@ export const scenarioFormatVersion = 1
 export const authoredScenarioVersion = 2
 export const auroraScenarioVersion = 3
 export const atmosphereScenarioVersion = 4
+export const cloudScenarioVersion = 5
 
 /** Inputs for the committed observation. Never store a registry object or an editor draft. */
 export interface ScenarioSky {
@@ -61,6 +63,7 @@ export interface ScenarioOpening {
 export interface ScenarioValues {
   readonly meteors?: readonly AuthoredMeteor[]
   readonly aurora?: AuroraConfig
+  readonly clouds?: CloudConfig
   readonly sky: ScenarioSky
   readonly presentation: ScenarioPresentation
   readonly opening: ScenarioOpening
@@ -84,6 +87,7 @@ export interface Scenario extends ScenarioValues {
     | typeof authoredScenarioVersion
     | typeof auroraScenarioVersion
     | typeof atmosphereScenarioVersion
+    | typeof cloudScenarioVersion
   readonly compatibility: ScenarioCompatibility
 }
 
