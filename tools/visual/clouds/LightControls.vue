@@ -5,6 +5,7 @@ import {
   adaptiveStudy,
   optimizationStudy,
   spatialStudy,
+  temporalStudy,
   reconstructionStudy,
   type Method,
   type Settings,
@@ -124,7 +125,11 @@ function tune(key: keyof typeof adjustments, e: Event) {
     </p>
   </template>
   <h3>Lighting adjustments</h3>
-  <p v-if="spatialStudy">
+  <p v-if="temporalStudy">
+    Both views use Optimized lighting, Contrast air and Luminous solar glow. Lighting edits start a
+    fresh comparison.
+  </p>
+  <p v-else-if="spatialStudy">
     These adjustments apply to both sides with Optimized lighting. Use Compare to choose the solar
     glow.
   </p>

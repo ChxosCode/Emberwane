@@ -4,6 +4,7 @@ import {
   DataUtils,
   HalfFloatType,
   LinearFilter,
+  Matrix4,
   Mesh,
   PlaneGeometry,
   RedFormat,
@@ -42,6 +43,16 @@ import composite from './composite.frag.glsl?raw'
 import reconstruct from './reconstruct.glsl?raw'
 import spatialFilter from './spatial.glsl?raw'
 import { bindSpatial, spatialRadius, type SpatialStudy } from './spatial'
+import {
+  temporalUniforms,
+  temporalProfile,
+  historyDecision,
+  bindHistory,
+  temporalMaps,
+  type TemporalStudy,
+  type Sample,
+} from './temporal'
+import temporalShader from './temporal.glsl?raw'
 import { filterMode, type Reconstruction } from './reconstruction'
 import { sampling, type CloudPass, type Sampling } from './sampling'
 import clearSky from '../shaders/clearSky.glsl?raw'
@@ -81,6 +92,7 @@ export interface CloudView {
   traversal?: Traversal
   optimization?: OptimizationStudy
   spatial?: SpatialStudy
+  temporal?: TemporalStudy
   quality: Exclude<keyof typeof sampling, 'reference'>
   comparison?: Sampling
   measure?: (pass: CloudPass, draw: () => void) => void
@@ -162,9 +174,16 @@ export function cloudRenderer(
   terrain: Surface,
   light: Illumination,
   studyMode:
-    'clouds' | 'lighting' | 'reconstruction' | 'sampling' | 'optimization' | 'spatial' = 'clouds',
+    | 'clouds'
+    | 'lighting'
+    | 'reconstruction'
+    | 'sampling'
+    | 'optimization'
+    | 'spatial'
+    | 'temporal' = 'clouds',
 ) {
-  const spatialStudy = studyMode === 'spatial'
+  const temporalStudy = studyMode === 'temporal'
+  const spatialStudy = temporalStudy || studyMode === 'spatial'
   const optimizationStudy = spatialStudy || studyMode === 'optimization'
   const adaptiveStudy = optimizationStudy || studyMode === 'sampling'
   const reconstructionStudy = adaptiveStudy || studyMode === 'reconstruction'
@@ -177,6 +196,7 @@ export function cloudRenderer(
   const bounds = bindBounds()
   const traversal = bindTraversal()
   const spatial = bindSpatial()
+  const history = temporalUniforms()
   const grid = shadowGrid(renderer)
   const plane = new PlaneGeometry(2, 2)
   const original = new WebGLRenderTarget(1, 1, { depthBuffer: false })
@@ -185,6 +205,7 @@ export function cloudRenderer(
     ...bounds.uniforms,
     ...traversal.uniforms,
     ...spatial.uniforms,
+    ...history,
     ...grid.uniforms,
     gridActive: { value: false },
     lightModel: { value: 0 },
@@ -274,6 +295,7 @@ export function cloudRenderer(
     }
   }
   const materials =
+    (temporalStudy ? '#define TEMPORAL_STUDY 1\n' : '') +
     (spatialStudy ? '#define SPATIAL_STUDY 1\n' : '') +
     (optimizationStudy ? '#define OPTIMIZATION_STUDY 1\n' : '') +
     (adaptiveStudy ? '#define ADAPTIVE_STUDY 1\n' : '') +
@@ -297,7 +319,9 @@ export function cloudRenderer(
       studyShader,
       ...(optimizationStudy ? [transferShader, optimizeShader] : []),
       ...(adaptiveStudy ? [boundsShader, traverseShader] : []),
+      ...(temporalStudy ? ['vec4 resolveCloud(vec3 d,float lowBeam,vec4 fresh);'] : []),
       lighting,
+      ...(temporalStudy ? [temporalShader] : []),
       lightingStudy ? advanced : '',
     ].join('\n'),
   )
@@ -333,8 +357,26 @@ export function cloudRenderer(
         base,
     )
   const targets: (WebGLRenderTarget | undefined)[] = []
+  const spares: (WebGLRenderTarget | undefined)[] = []
+  const maps: (WebGLRenderTarget | undefined)[] = []
+  const previous: (Sample | undefined)[] = []
+  const historyStatus: string[] = [],
+    historyUsed: boolean[] = []
+  function forget(i: number, keepOverlay = false) {
+    previous[i] = undefined
+    spares[i]?.dispose()
+    spares[i] = undefined
+    if (!keepOverlay) {
+      maps[i]?.dispose()
+      maps[i] = undefined
+    }
+    history.previousCloud.value = null
+    historyStatus[i] = 'Clear'
+    historyUsed[i] = false
+  }
   let allocated = false
   function free(i: number) {
+    if (temporalStudy) forget(i)
     targets[i]?.dispose()
     targets[i] = undefined
     ;(i === 0 ? uniforms.layerLeft : uniforms.layerRight).value = null
@@ -359,6 +401,9 @@ export function cloudRenderer(
     tables: Tables,
   ) {
     const { left, right, quality, weather, reconstruction, optimization } = view
+    const temporal = left === 'clouds' ? view.temporal : undefined
+    const map = temporal ? temporalMaps[temporal.view] : 0
+    history.showHistory.value = map !== 0
     // The dense comparison in this edition needs Configuration B light
     // and air, with an independent fixed 80-step, full-size traversal.
     const pair =
@@ -400,7 +445,31 @@ export function cloudRenderer(
     if (terrain.parent !== combine.scene) combine.scene.add(terrain)
     allocated = true
     const cut = Math.round((size.x * view.divide) / 100)
+    const key = temporal
+      ? JSON.stringify([
+          temporal.revision,
+          temporal.pair,
+          temporal.view,
+          size.x,
+          size.y,
+          cut,
+          right,
+          quality,
+          floating,
+          weather,
+          air,
+          city,
+          study?.tuning,
+          view.traversal?.maxSamples,
+          view.traversal?.spacingM,
+          light.sunRadius.value > 0,
+          light.moonRadius.value > 0,
+        ])
+      : ''
     if (spatialStudy) spatial.prepare(experiment, !!right)
+    // The shared dense comparison retains the approved solar response
+    // without changing its independent fixed traversal.
+    if (temporalStudy && left === 'reference') u.solarProfiles.value.set(1, 1)
     data.load(frame)
     const trial = view.traversal
     const canSkip = (m: string) => m === 'skip' || m === 'combined'
@@ -506,16 +575,75 @@ export function cloudRenderer(
       const scale = Math.min(1, cap / Math.max(size.x, size.y))
       const w = Math.max(1, Math.round(size.x * scale)),
         h = Math.max(1, Math.round(size.y * scale))
-      const buffer = (targets[i] ??= new WebGLRenderTarget(w, h, {
-        depthBuffer: false,
-        type: floating ? HalfFloatType : UnsignedByteType,
-      }))
+      const allocate = () =>
+        new WebGLRenderTarget(w, h, {
+          depthBuffer: false,
+          type: floating ? HalfFloatType : UnsignedByteType,
+        })
+      let buffer = (targets[i] ??= allocate())
       buffer.setSize(w, h)
       // Include the outer adaptive taps and their bilinear neighbors.
       const guard = spatialStudy ? 3 : 2
       const x = Math.max(0, Math.floor(from * w) - guard)
+      const end = Math.min(w, Math.ceil(to * w) + guard)
+      const output = i === 0 ? u.layerLeft : u.layerRight
+      if (temporalStudy) {
+        history.temporalWeight.value = 0
+        history.temporalOffset.value.set(0, 0)
+        history.previousCloud.value = null
+        if (temporal && temporalProfile(temporal.pair[i])) {
+          const spare = (spares[i] ??= allocate())
+          spare.setSize(w, h)
+          const stamp: Sample = {
+            key,
+            step: temporal.step,
+            mode: temporal.mode,
+            profile: temporal.pair[i],
+            strength: temporal.strength,
+            utc: utcMs,
+            // A display-only curtain can move without an emitted light field.
+            transient:
+              temporal.aurora ||
+              light.flashScale.value > 0 ||
+              light.auroraWeights.value.lengthSq() > 0,
+            fov: camera.fov,
+            rotation: camera.quaternion.clone(),
+            projection: new Matrix4().multiplyMatrices(
+              camera.projectionMatrix,
+              camera.matrixWorldInverse,
+            ),
+          }
+          const prev = renderer.properties.has(buffer) ? previous[i] : undefined
+          const decision = historyDecision(prev, stamp)
+          if (decision.duplicate) {
+            output.value = maps[i]?.texture ?? buffer.texture
+            return
+          }
+          bindHistory(history, prev, stamp, decision, buffer.texture, weather, x, end)
+          historyStatus[i] = decision.reason
+          historyUsed[i] = decision.weight > 0
+          // Never sample an attached texture. Retain exactly one previous
+          // result and write the new resolved pixel during the volume pass.
+          if (decision.weight > 0) {
+            spares[i] = buffer
+            buffer = targets[i] = spare
+          }
+          previous[i] = stamp
+        } else {
+          forget(i, map !== 0)
+          historyStatus[i] = temporal
+            ? 'Independent'
+            : method === 'reference'
+              ? 'Dense'
+              : 'Transmission'
+        }
+        if (!map && maps[i]) {
+          maps[i]?.dispose()
+          maps[i] = undefined
+        }
+      }
       buffer.scissorTest = true
-      buffer.scissor.set(x, 0, Math.min(w, Math.ceil(to * w) + guard) - x, h)
+      buffer.scissor.set(x, 0, end - x, h)
       u.transmissionOnly.value = method === 'transmission'
       u.storeLinear.value = u.filterModes.value.getComponent(i) === 1
       u.samples.value = config.steps
@@ -527,7 +655,27 @@ export function cloudRenderer(
       )
       bindTarget(renderer, buffer)
       renderer.render(march.scene, camera)
-      ;(i === 0 ? u.layerLeft : u.layerRight).value = buffer.texture
+      output.value = buffer.texture
+      if (map) {
+        // A diagnostic is a second draw with identical input. Never write
+        // false colors to either frame used for reprojection.
+        const overlay = (maps[i] ??= new WebGLRenderTarget(w, h, {
+          depthBuffer: false,
+          format: RedFormat,
+          type: UnsignedByteType,
+        }))
+        overlay.setSize(w, h)
+        overlay.scissorTest = true
+        overlay.scissor.copy(buffer.scissor)
+        u.temporalMap.value = map
+        try {
+          bindTarget(renderer, overlay)
+          renderer.render(march.scene, camera)
+          output.value = overlay.texture
+        } finally {
+          u.temporalMap.value = 0
+        }
+      }
     }
     const needsGrid =
       study &&
@@ -603,9 +751,18 @@ export function cloudRenderer(
         0,
       )
       const skyBytes = allocated ? original.width * original.height * 4 : 0
+      const historyBytes = spares.reduce(
+        (n, b) => n + (b ? b.width * b.height * (b.texture.type === HalfFloatType ? 8 : 4) : 0),
+        0,
+      )
+      const mapBytes = maps.reduce((n, b) => n + (b ? b.width * b.height : 0), 0)
       const densityBytes = allocated ? 2 * (mapSize ** 2 * 4 + noiseSize ** 3) : 0
       return {
         ...atlas,
+        historyBytes,
+        mapBytes,
+        historyStatus: historyStatus.slice(0, active.length),
+        historyUsed: historyUsed.slice(0, active.length),
         boundsBytes: bounds.bytes,
         noiseBytes: spatial.bytes,
         widths: active.map((t) => Math.max(t.width, t.height)),
@@ -621,7 +778,14 @@ export function cloudRenderer(
         densityBytes,
         targets: active.length,
         bytes:
-          spatial.bytes + bounds.bytes + atlas.atlasBytes + diffuseBytes + skyBytes + densityBytes,
+          historyBytes +
+          mapBytes +
+          spatial.bytes +
+          bounds.bytes +
+          atlas.atlasBytes +
+          diffuseBytes +
+          skyBytes +
+          densityBytes,
       }
     },
     dispose() {

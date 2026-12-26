@@ -14,6 +14,9 @@ type Allocation = Pick<
   | 'boundsBytes'
   | 'widths'
   | 'noiseBytes'
+  | 'historyBytes'
+  | 'historyStatus'
+  | 'historyUsed'
 >
 
 // The viewer has one renderer. Publish its actual format after drawing and
@@ -30,6 +33,11 @@ export function reportStorage(next: Allocation | undefined) {
     last?.densityBytes !== next?.densityBytes ||
     last?.boundsBytes !== next?.boundsBytes ||
     last?.noiseBytes !== next?.noiseBytes ||
+    last?.historyBytes !== next?.historyBytes ||
+    last?.historyStatus[0] !== next?.historyStatus[0] ||
+    last?.historyStatus[1] !== next?.historyStatus[1] ||
+    last?.historyUsed[0] !== next?.historyUsed[0] ||
+    last?.historyUsed[1] !== next?.historyUsed[1] ||
     last?.widths[0] !== next?.widths[0] ||
     last?.widths[1] !== next?.widths[1] ||
     last?.floatSupported !== next?.floatSupported ||

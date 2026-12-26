@@ -27,6 +27,7 @@ import { comparisonSettings, passingWindow } from './morphology'
 import { lightingSettings } from './lighting'
 import { adaptiveSettings } from './adaptive'
 import { spatialSettings } from './spatial'
+import { temporalSettings } from './temporal'
 import { optimizationSettings } from './optimization'
 import { reconstructionSettings } from './reconstruction'
 import { withRegions } from './lab'
@@ -523,6 +524,7 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
     ...adaptiveSettings(previous),
     ...optimizationSettings(previous),
     ...spatialSettings(previous),
+    ...temporalSettings(previous),
     ...(adaptiveStudy && { filterLeft: 'linear' as const, filterRight: 'linear' as const }),
     ...(reconstructionStudy &&
       !previous && {

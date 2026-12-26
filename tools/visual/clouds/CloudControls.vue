@@ -7,9 +7,11 @@ import {
   morphologyStudy,
   optimizationStudy,
   spatialStudy,
+  temporalStudy,
   selectMethod,
 } from './weather'
 import SpatialControls from './SpatialControls.vue'
+import TemporalControls from './TemporalControls.vue'
 import OptimizationControls from './OptimizationControls.vue'
 import SamplingControls from './SamplingControls.vue'
 import LightControls from './LightControls.vue'
@@ -181,7 +183,10 @@ const count = computed(() => config.value.regions.length)
     Clear hides all clouds.
     <button class="phase-link" @click="selectMethod(study.settings, 'B')">Show clouds</button>
   </p>
-  <KeepAlive v-if="spatialStudy">
+  <template v-if="temporalStudy">
+    <TemporalControls v-if="tab === 'Compare'" :study="study" />
+  </template>
+  <KeepAlive v-else-if="spatialStudy">
     <SpatialControls v-if="tab === 'Compare'" :study="study" />
   </KeepAlive>
   <OptimizationControls v-else-if="tab === 'Compare'" :study="study" />

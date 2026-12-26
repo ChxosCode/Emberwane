@@ -7,11 +7,18 @@ export interface Capture {
   utcMs: number
   notes: string
   images: { label: string; file: string; difference: number | null; summary?: string }[]
+  reference?: { file: string }
   clip?: {
     fps: number
     key: number
     markers?: { label: string; index: number }[]
-    frames: { utcMs: number; azimuth: number; files: string[] }[]
+    frames: {
+      utcMs: number
+      azimuth: number
+      files: string[]
+      used?: boolean[]
+      status?: string[]
+    }[]
   }
 }
 
@@ -21,7 +28,7 @@ export function gallery(
   dimensions?: {
     width: number
     height: number
-    edition?: 'C.5.3' | 'C.5.4.1' | 'C.5.4.2' | 'C.5.4.3' | 'C.5.4.4a'
+    edition?: 'C.5.3' | 'C.5.4.1' | 'C.5.4.2' | 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b'
   },
 ): string {
   if (!cases.length) throw Error('No cloud captures')
@@ -29,7 +36,8 @@ export function gallery(
   const edition = dimensions?.edition ?? (dimensions ? 'C.5.2' : 'C.5.1')
   const sampling = edition === 'C.5.4.2'
   const spatial = edition === 'C.5.4.4a'
-  const optimization = edition === 'C.5.4.3' || spatial
+  const temporal = edition === 'C.5.4.4b'
+  const optimization = edition === 'C.5.4.3' || spatial || temporal
   const reconstruction = edition === 'C.5.4.1' || sampling || optimization
   const lighting = edition === 'C.5.3' || reconstruction
   const title = motion ? 'Cloud motion' : 'Cloud comparisons'
@@ -37,24 +45,28 @@ export function gallery(
     motion && !reconstruction
       ? /^(?:[\w-]+\/)*[\w.-]+\.jpg$/i
       : /^(?:\.\/)?(?:[\w-]+\/)*[\w.-]+\.png$/i
-  const guidance = spatial
-    ? motion
-      ? 'Each side uses the same camera and UTC. Aligned change measures motion after reprojection across all pixel phases. Look for bands and lost detail as well as noise. Replay speed is independent of GPU cost.'
-      : 'Configuration B is the control. All error metrics compare against the dense view in display codes. Row change measures the variation in mean signed error between neighboring rows. Luminous and Radiant change only the control’s solar glow.'
-    : reconstruction
+  const guidance = temporal
+    ? 'Each method starts fresh and advances through the same ordered poses. History eligibility is per draw. Individual pixels can still reject it. Looping the recording restarts at the first captured frame. Playback speed does not measure GPU cost.'
+    : spatial
       ? motion
-        ? 'Both frames use the same UTC. Pan residual measures brightness changes after aligning the sky. Check the matching stills for detail. Playback here does not measure GPU speed.'
-        : optimization
-          ? 'Named trials change one setting from Control unless indicated. Candidate combines optimized light, contrast air and source handling. White counts use all three channels at 255 in the top 640 rows. Display values do not predict visibility.'
-          : sampling
-            ? 'Compare samplers with the same lighting and Linear reconstruction. Errors use a common dense reference. Fixed variants isolate sample placement at the same budget. Values are display brightness codes out of 255.'
-            : 'Compare Existing and Linear in the same format. Reference increases sampling. Where available, errors compare each Standard image with its own Reference. Values are display brightness codes out of 255.'
-      : ''
+        ? 'Each side uses the same camera and UTC. Aligned change measures motion after reprojection across all pixel phases. Look for bands and lost detail as well as noise. Replay speed is independent of GPU cost.'
+        : 'Configuration B is the control. All error metrics compare against the dense view in display codes. Row change measures the variation in mean signed error between neighboring rows. Luminous and Radiant change only the control’s solar glow.'
+      : reconstruction
+        ? motion
+          ? 'Both frames use the same UTC. Pan residual measures brightness changes after aligning the sky. Check the matching stills for detail. Playback here does not measure GPU speed.'
+          : optimization
+            ? 'Named trials change one setting from Control unless indicated. Candidate combines optimized light, contrast air and source handling. White counts use all three channels at 255 in the top 640 rows. Display values do not predict visibility.'
+            : sampling
+              ? 'Compare samplers with the same lighting and Linear reconstruction. Errors use a common dense reference. Fixed variants isolate sample placement at the same budget. Values are display brightness codes out of 255.'
+              : 'Compare Existing and Linear in the same format. Reference increases sampling. Where available, errors compare each Standard image with its own Reference. Values are display brightness codes out of 255.'
+        : ''
   for (const item of cases) {
     if (item.images.length < 2) throw Error('Missing comparison for ' + item.id)
     for (const image of item.images) {
       if (!path.test(image.file)) throw Error('Expected a local image')
     }
+    if (temporal && (!motion || !item.reference || !path.test(item.reference.file)))
+      throw Error('Expected a local dense reference')
     if (motion) {
       if (!item.clip?.frames[item.clip.key] || item.clip.fps <= 0)
         throw Error('Missing motion clip')
@@ -63,6 +75,9 @@ export function gallery(
       for (const frame of item.clip.frames) {
         if (
           frame.files.length !== item.images.length ||
+          (temporal &&
+            (frame.used?.length !== item.images.length ||
+              frame.status?.length !== item.images.length)) ||
           frame.files.some((file) => !path.test(file))
         )
           throw Error('Incomplete motion clip')
@@ -136,6 +151,7 @@ export function gallery(
       <input type="range" id="cut" aria-label="Comparison divider" min="0" max="100" value="50">
     </div>
     ${motion ? clipControls : ''}
+    ${temporal ? '<div class="links" id="history"></div><a id="reference" target="_blank" rel="noopener">Dense key frame ↗</a>' : ''}
     ${motion && lighting ? '<div class="links" id="markers" style="justify-content:start"></div>' : ''}
     <div class="links">
       <a id="openA" target="_blank" rel="noopener"></a>
@@ -211,6 +227,7 @@ export function gallery(
     byId('notes').textContent = shot.notes
     byId('time').textContent = 'Seed ' + shot.seed + ' · ' + new Date(shot.utcMs).toISOString().replace('T',' ').replace('Z',' UTC')
     ${motion ? 'startClip(shot.clip)' : ''}
+    ${temporal ? "byId('reference').href = shot.reference.file" : ''}
     ${
       motion && lighting
         ? `byId('markers').replaceChildren(...(shot.clip.markers ?? []).map(marker => {
@@ -245,7 +262,7 @@ export function gallery(
   ${
     optimization
       ? `// Let the review open directly on a measured passage or pan, offline.
-  const startScene = location.hash.slice(1) || '${spatial ? 'CL24' : 'CL23'}'
+  const startScene = location.hash.slice(1) || '${spatial || temporal ? 'CL24' : 'CL23'}'
   if (captures.some(c => c.id === startScene)) scene.value = startScene
   window.addEventListener('hashchange', () => {
     const id = location.hash.slice(1)

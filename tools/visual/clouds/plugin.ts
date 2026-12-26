@@ -35,7 +35,7 @@ export function clouds(): Plugin {
       code = inject(
         code,
         'renderer.render(scene, camera)',
-        `weather.draw(stellarTime,resolution,artificialLight.value)
+        `weather.draw(stellarTime,resolution,artificialLight.value,!!aurora)
          if (reconstructionStudy) window.reconstructionTrace?.end(stellarTime,frame?.flights)`,
       )
       code = inject(

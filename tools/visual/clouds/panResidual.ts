@@ -16,6 +16,7 @@ export async function panResidual({
   crop = { x: 100, y: 500, width: 1080, height: 110 },
   lossless = false,
   poses,
+  reference,
 }: {
   pairs: string[][]
   altitude: number
@@ -24,10 +25,13 @@ export async function panResidual({
   crop?: PanCrop
   lossless?: boolean
   poses?: { azimuth: number; altitude: number; fov: number; utcMs: number }[]
+  reference?: string[]
 }) {
   const rad = Math.PI / 180
   if (poses && (poses.length !== pairs.length || poses.some((p) => p.utcMs !== poses[0]!.utcMs)))
     throw Error('Expected one frozen camera track')
+  if (reference && (!poses || reference.length !== pairs.length))
+    throw Error('Expected one dense reference per frozen pose')
   const stride = poses ? 1 : 2
   const ctx = new OffscreenCanvas(1280, 800).getContext('2d', { willReadFrequently: true })!
   async function decode(src: string) {
@@ -43,12 +47,22 @@ export async function panResidual({
       y[i] = 0.2126 * bytes[4 * i]! + 0.7152 * bytes[4 * i + 1]! + 0.0722 * bytes[4 * i + 2]!
     return y
   }
+  // With a matched dense sequence, reproject the signed rendering error.
+  // This removes changes shared with the denser image before taking |Δ|.
+  async function signal(src: string, index: number) {
+    const pixels = await decode(src)
+    if (reference) {
+      const dense = await decode(reference[index]!)
+      for (let i = 0; i < pixels.length; i++) pixels[i] = pixels[i]! - dense[i]!
+    }
+    return pixels
+  }
   const results = []
   const width = pairs[0]?.length ?? 0
   if (width < 2 || pairs.length < 2 || pairs.some((p) => p.length !== width))
     throw Error('Incomplete pan')
   for (let side = 0; side < width; side++) {
-    let previous = await decode(pairs[0]![side]!)
+    let previous = await signal(pairs[0]![side]!, 0)
     const errors = []
     for (const [i, pair] of pairs.slice(1).entries()) {
       const before = poses?.[i],
@@ -64,7 +78,7 @@ export async function panResidual({
         sp = Math.sin(previousPitch)
       const focal = 400 / Math.tan(0.5 * (after?.fov ?? fov) * rad)
       const previousFocal = 400 / Math.tan(0.5 * (before?.fov ?? fov) * rad)
-      const current = await decode(pair[side]!)
+      const current = await signal(pair[side]!, i + 1)
       let sum = 0,
         n = 0
       for (let y = crop.y; y < crop.y + crop.height; y += stride) {

@@ -26,6 +26,10 @@ float screenOffset(vec2 pixel){
 uniform int placementId,spatialView;
 uniform float jitterScale;
 uniform sampler2D blueRanks;
+#ifdef TEMPORAL_STUDY
+uniform vec2 temporalOffset;
+float complementary=0.;
+#endif
 // A continuous 3D field on the unit direction. Fixed angular frequency,
 // independent of viewport width, with no azimuth wrap or zenith singularity.
 float phaseAt(ivec3 p){
@@ -38,6 +42,12 @@ float spatialOffset(vec3 d,vec2 pixel){
   if(jitterScale==0.)return 0.;
   if(placementId==2){
     float rank=texelFetch(blueRanks,ivec2(pixel)&63,0).r;
+    #ifdef TEMPORAL_STUDY
+    if(any(notEqual(temporalOffset,vec2(0.)))){
+      float angle=6.2831853*rank;
+      complementary=.06*(1.+dot(temporalOffset,vec2(cos(angle),sin(angle))));
+    }
+    #endif
     return (rank*255.+.5)/256.-.5;
   }
   if(placementId==3){
@@ -60,7 +70,13 @@ float offsetAlong(vec3 d,float center,int index,float jitter){
   // at a fixed direction. Zero amplitude is exactly the midpoint.
   if(placementId==3)
     return .94*jitterScale*(abs(2.*fract(jitter+.25+float(index)*.382)-1.)-.5);
-  return jitterScale*(.94*(fract(jitter+.5+float(index)*.382)-.5));
+  float locationInCell=fract(jitter+.5+float(index)*.382)-.5;
+  #ifdef TEMPORAL_STUDY
+  // Interpolate *inside* the bin. Changing ranks outright made slow
+  // weather flicker. A half-interval partner bounds movement to 6%.
+  locationInCell+=complementary*(locationInCell<0.?.5:-.5);
+  #endif
+  return jitterScale*(.94*locationInCell);
   #else
   if(phasePattern==0)return .94*(fract(jitter+.5+float(index)*.382)-.5);
   if(phasePattern==1)return 0.;

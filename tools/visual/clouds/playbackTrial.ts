@@ -119,6 +119,7 @@ export async function measureTrial(
   first: boolean,
   gpu: boolean,
   pace: boolean,
+  traceHistory = false,
 ) {
   const { interval } = shot
   const measured = await p.evaluate(
@@ -194,7 +195,7 @@ export async function measureTrial(
   for (const [k, v] of Object.entries(requested))
     assert.deepEqual(measured.actual[k as keyof typeof measured.actual], v, k)
   const live = async (timer: boolean) => {
-    const run = await p.evaluate(recordWindow, { ...interval, timer })
+    const run = await p.evaluate(recordWindow, { ...interval, timer, traceHistory })
     return { ...run, ...verifyWindow(interval, run.draws, timer) }
   }
   // Keep cadence separate from WebGL queries.

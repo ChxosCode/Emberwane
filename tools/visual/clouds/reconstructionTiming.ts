@@ -18,12 +18,24 @@ export type Interval = {
   peaks?: Peaks
   target?: string
 }
-type Draw = { utc: number; wall: number; flight: boolean; gpuMs: number | null }
+export type HistorySample = {
+  used: boolean
+  reason: string
+  bytes: number
+  historyBytes: number
+}
+type Draw = {
+  utc: number
+  wall: number
+  flight: boolean
+  gpuMs: number | null
+  history?: HistorySample
+}
 
 // Sent to the page by Playwright. Warm the renderer before entering this
 // function. Rewind *before* arming and start timing *before* playback.
 // The guard frames bracket the requested interval even at low frame rates.
-export async function recordWindow(input: Interval & { timer: boolean }) {
+export async function recordWindow(input: Interval & { timer: boolean; traceHistory?: boolean }) {
   const s = window.cloudStudy
   const gl = document
     .querySelector<HTMLCanvasElement>('canvas[aria-label="Night sky"]')
@@ -100,12 +112,24 @@ export async function recordWindow(input: Interval & { timer: boolean }) {
         }
         if (ext) gl.endQuery(ext.TIME_ELAPSED_EXT)
         active = false
-        draws.push({
+        const draw: Draw = {
           utc,
           wall,
           flight: !!input.target && !!flights?.some((f) => f.entry.id === input.target),
           gpuMs: null,
-        })
+        }
+        // Record the just-rendered live frame, after closing its GPU query.
+        // Allocated history and eligible history are distinct observations.
+        if (input.traceHistory) {
+          const r = window.cloudResources!()
+          draw.history = {
+            used: r.historyUsed[0] ?? false,
+            reason: r.historyStatus[0] ?? (r.targets ? '' : 'Clear'),
+            bytes: r.bytes,
+            historyBytes: r.historyBytes,
+          }
+        }
+        draws.push(draw)
       },
     }
     const deadline = performance.now() + input.end - input.start + 4000
@@ -232,7 +256,10 @@ interface TimedTrial<Name extends string> {
 
 // Compare medians within each same-UTC round. A profile measured once
 // must never inherit repeats from another profile in the same scene.
-export function compareRounds<Name extends string>(rounds: TimedTrial<Name>[][]) {
+export function compareRounds<Name extends string>(
+  rounds: TimedTrial<Name>[][],
+  reference: Name | 'control' = 'control',
+) {
   const comparisons = []
   for (const { trial } of rounds[0]!) {
     if (trial === 'clear') continue
@@ -246,12 +273,12 @@ export function compareRounds<Name extends string>(rounds: TimedTrial<Name>[][])
       const current = gpu(trial)
       if (!current) continue
       const clear = gpu('clear'),
-        baseline = gpu('control')
+        baseline = gpu(reference)
       if (!clear || !baseline) throw Error('Missing matched Clear or control')
       whole.push(current.median)
       added.push(current.median - clear.median)
       p95Difference.push(current.p95 - clear.p95)
-      if (trial !== 'control') controlDifference.push(current.median - baseline.median)
+      if (trial !== reference) controlDifference.push(current.median - baseline.median)
     }
     comparisons.push({
       name: trial,

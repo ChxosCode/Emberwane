@@ -47,6 +47,11 @@ export const clipPlayer = `
         link.textContent=(i?'Right':'Left')+(frame.files[i].endsWith('.png')?' PNG ↗':' JPEG ↗')
       })
       byId('counter').textContent=(n+1)+' / '+frames.length
+      if(frame.status)byId('history').replaceChildren(...sides.map((select,i)=>{
+        const entry=document.createElement('span'), k=select.selectedIndex
+        entry.textContent=(i?'Right':'Left')+' · '+(frame.used[k]?'Eligible · ':'')+frame.status[k]
+        return entry
+      }))
       const ticks = Math.round(frame.utcMs*100)
       const precise = frame.files[0].endsWith('.png')
       const fraction = precise ? String(ticks%100).padStart(2,'0') : ''

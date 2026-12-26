@@ -2,6 +2,8 @@
 
 The study compares complete independent frames. The cloud renderer does not accumulate previous draws, move samples with a frame counter or wait for a paused view to converge. Production observations, scenario files, the meteor worker and earlier viewer routes retain their existing behavior.
 
+**Review decision.** Carry the 512 px Blue noise 75% Linear trial forward with Luminous glow as Detail. Retain the 384 px Adaptive option as Smooth and the matched 384 px Linear option to isolate the contribution of history. The [temporal study](cloud-temporal.md) compares these choices without replacing this viewer's original control.
+
 ## Try it
 
 Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c544a`. For a free port use `npm run study:clouds -- --port 0` and append `?phase=c544a` to the printed address. Restart after edits because the viewer serves a snapshot.

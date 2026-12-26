@@ -23,6 +23,8 @@ import { placeRegion, type Region } from '../../../src/simulation/clouds/weather
 import WeatherControls from './WeatherControls.vue'
 import GeneratorControls from './GeneratorControls.vue'
 import LightingPair from './LightingPair.vue'
+import TemporalPair from './TemporalPair.vue'
+import { labels as temporalLabels, temporalDisplay, views as temporalViews } from './temporal'
 import SpatialPair from './SpatialPair.vue'
 import { spatialDisplay, spatialLabel, spatialPair, views as spatialViews } from './spatial'
 import OptimizationPair from './OptimizationPair.vue'
@@ -45,6 +47,7 @@ import {
   morphologyStudy,
   optimizationStudy,
   spatialStudy,
+  temporalStudy,
   methods as cloudMethods,
   selectMethod,
   skyRay,
@@ -59,25 +62,27 @@ const settings = study.settings
 const modern = !!settings.field
 const comparingModels = computed(() => morphologyStudy && settings.axis === 'shape')
 const phaseTitle = computed(() =>
-  spatialStudy
-    ? 'C.5.4.4a'
-    : optimizationStudy
-      ? 'C.5.4.3'
-      : adaptiveStudy
-        ? 'C.5.4.2'
-        : reconstructionStudy
-          ? 'C.5.4.1'
-          : lightingStudy
-            ? 'C.5.3'
-            : morphologyStudy
-              ? 'C.5.2'
-              : diagnostics
-                ? 'C.5.1'
-                : modern
-                  ? 'Phase C'
-                  : settings.airMode
-                    ? 'Clear sky'
-                    : 'Cloud study',
+  temporalStudy
+    ? 'C.5.4.4b'
+    : spatialStudy
+      ? 'C.5.4.4a'
+      : optimizationStudy
+        ? 'C.5.4.3'
+        : adaptiveStudy
+          ? 'C.5.4.2'
+          : reconstructionStudy
+            ? 'C.5.4.1'
+            : lightingStudy
+              ? 'C.5.3'
+              : morphologyStudy
+                ? 'C.5.2'
+                : diagnostics
+                  ? 'C.5.1'
+                  : modern
+                    ? 'Phase C'
+                    : settings.airMode
+                      ? 'Clear sky'
+                      : 'Cloud study',
 )
 const methods = computed<Partial<Record<Method, string>>>(() =>
   modern
@@ -106,19 +111,21 @@ const label = (m: Method) =>
 const dividerLabel = computed(() => {
   if (spatialStudy && settings.method !== 'B')
     return diagnosticLabel.value + ' on both sides · ' + Math.round(settings.divide) + '% left'
-  const [left, right] = spatialStudy
-    ? spatialPair(settings).map(spatialLabel)
-    : optimizationStudy
-      ? optimizationPair(settings).map(optimizationLabel)
-      : adaptiveStudy
-        ? [samplerLabel(settings), samplerLabel(settings, true)]
-        : reconstructionStudy
-          ? [filters[settings.filterLeft], filters[settings.filterRight]]
-          : lightingStudy
-            ? lightingPair(settings).map(renderingLabel)
-            : comparingModels.value
-              ? [profileLabel(settings, 'left'), profileLabel(settings, 'right')]
-              : [methods.value[settings.method], methods.value[settings.other]]
+  const [left, right] = temporalStudy
+    ? [temporalLabels[settings.temporalLeft], temporalLabels[settings.temporalRight]]
+    : spatialStudy
+      ? spatialPair(settings).map(spatialLabel)
+      : optimizationStudy
+        ? optimizationPair(settings).map(optimizationLabel)
+        : adaptiveStudy
+          ? [samplerLabel(settings), samplerLabel(settings, true)]
+          : reconstructionStudy
+            ? [filters[settings.filterLeft], filters[settings.filterRight]]
+            : lightingStudy
+              ? lightingPair(settings).map(renderingLabel)
+              : comparingModels.value
+                ? [profileLabel(settings, 'left'), profileLabel(settings, 'right')]
+                : [methods.value[settings.method], methods.value[settings.other]]
   return (
     left +
     ' ' +
@@ -134,6 +141,10 @@ const diagnosticLabel = computed(() => {
   if (!lightingStudy) return ''
   const method = settings.method
   if (method === 'off') return 'Clear sky'
+  if (temporalStudy) {
+    if (method === 'C') return 'Dense reference · Luminous'
+    return settings.temporalView === 'final' ? '' : temporalViews[settings.temporalView]
+  }
   if (spatialStudy) {
     if (method === 'C') return 'Dense reference · Configuration B'
     return settings.spatialView === 'final' ? '' : spatialViews[settings.spatialView]
@@ -148,7 +159,8 @@ const diagnosticLabel = computed(() => {
   return [method === 'C' ? 'Reference' : '', view].filter(Boolean).join(' · ')
 })
 function showMethod(method: Method) {
-  if (spatialStudy) spatialDisplay(settings, method)
+  if (temporalStudy) temporalDisplay(settings, method)
+  else if (spatialStudy) spatialDisplay(settings, method)
   else if (optimizationStudy) optimizationDisplay(settings, method)
   else if (adaptiveStudy) showDisplay(settings, method)
   else if (lightingStudy) display(settings, method)
@@ -426,25 +438,27 @@ onBeforeUnmount(() => {
     class="aurora wx carbon-surface"
     :class="{ 'wx-phase': modern, 'wx-models': morphologyStudy, 'wx-lighting': lightingStudy }"
     :aria-label="
-      spatialStudy
-        ? 'Deterministic cloud sampling and spatial reconstruction study'
-        : optimizationStudy
-          ? 'Cloud illumination and atmospheric optimization study'
-          : adaptiveStudy
-            ? 'Adaptive cloud sampling study'
-            : reconstructionStudy
-              ? 'Cloud reconstruction study'
-              : lightingStudy
-                ? 'Cloud illumination study'
-                : morphologyStudy
-                  ? 'Cloud morphology study'
-                  : diagnostics
-                    ? 'Cloud diagnostics'
-                    : modern
-                      ? 'Phase C cloud study'
-                      : settings.airMode
-                        ? 'Clear sky study'
-                        : 'Cloud study'
+      temporalStudy
+        ? 'Temporal cloud reconstruction and motion compensation study'
+        : spatialStudy
+          ? 'Deterministic cloud sampling and spatial reconstruction study'
+          : optimizationStudy
+            ? 'Cloud illumination and atmospheric optimization study'
+            : adaptiveStudy
+              ? 'Adaptive cloud sampling study'
+              : reconstructionStudy
+                ? 'Cloud reconstruction study'
+                : lightingStudy
+                  ? 'Cloud illumination study'
+                  : morphologyStudy
+                    ? 'Cloud morphology study'
+                    : diagnostics
+                      ? 'Cloud diagnostics'
+                      : modern
+                        ? 'Phase C cloud study'
+                        : settings.airMode
+                          ? 'Clear sky study'
+                          : 'Cloud study'
     "
   >
     <LunarStatus />
@@ -549,7 +563,8 @@ onBeforeUnmount(() => {
           role="group"
           aria-label="Rendering method"
         >
-          <SpatialPair v-if="spatialStudy" :settings="settings" />
+          <TemporalPair v-if="temporalStudy" :settings="settings" />
+          <SpatialPair v-else-if="spatialStudy" :settings="settings" />
           <OptimizationPair v-else-if="optimizationStudy" :settings="settings" />
           <SamplingPair v-else-if="adaptiveStudy" :settings="settings" />
           <ReconstructionPair v-else-if="reconstructionStudy" :settings="settings" />
@@ -709,7 +724,32 @@ onBeforeUnmount(() => {
           </p>
           <template v-if="modern">
             <template v-if="lightingStudy">
-              <template v-if="spatialStudy">
+              <template v-if="temporalStudy">
+                <p>
+                  Start with Linear and Camera in CL24. Open Adjust → Compare and play the camera
+                  pan. It turns and returns while the weather stays still. Follow the smaller tower,
+                  then try the bands near the horizon in CL31.
+                </p>
+                <p>
+                  Detail, Smooth and Linear draw each frame independently. Camera reprojects a
+                  previous cloud image. Sequence also varies sample positions with sky time. Wind
+                  adds a drift correction where the motion is clear. Try CL03 for overlapping
+                  layers.
+                </p>
+                <p>
+                  Weight shows where the previous image contributes. Pause or seek to see a fresh
+                  frame. Each temporal profile then matches Linear. Reset history keeps the camera,
+                  sky and clock. Close the split to keep the left view.
+                </p>
+                <p>
+                  B shows the selected renderings. C shows the same dense Luminous reference on both
+                  sides. T shows the independent direct beam.
+                  <a href="/?phase=c544a" target="_blank" rel="noopener"
+                    >Review spatial reconstruction in C.5.4.4a</a
+                  >.
+                </p>
+              </template>
+              <template v-else-if="spatialStudy">
                 <p>
                   Control uses Configuration B at 512 px with Screen placement and Linear
                   reconstruction. Candidate tests 384 px with Blue noise, 75% jitter and Adaptive
@@ -803,7 +843,11 @@ onBeforeUnmount(() => {
                 the lowest active layer. Distance follows the visible cloud. Phase B estimates how
                 much light the air adds and transmits along the way.
               </p>
-              <p v-if="spatialStudy">
+              <p v-if="temporalStudy">
+                Shape and Light affect both sides. Lab measures a fresh paused frame. Check live
+                history in Compare.
+              </p>
+              <p v-else-if="spatialStudy">
                 Shape and Light affect both sides. Use Lab to time a single paused rendering.
               </p>
               <p v-else>

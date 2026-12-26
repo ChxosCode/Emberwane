@@ -1,5 +1,4 @@
-// Shared C.5.4.3 and C.5.4.4a evidence harness. Render each side alone,
-// at a frozen pose. Expose only the captured local PNGs for comparison.
+// Shared cloud evidence harness. Expose only saved local PNGs for comparison.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
@@ -104,15 +103,18 @@ type SpatialLook = {
   clear?: never
   background?: never
 }
-export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a') {
-  const spatial = edition === 'C.5.4.4a'
+export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b') {
+  const temporal = edition === 'C.5.4.4b'
+  const spatial = edition !== 'C.5.4.3'
   const { values } = parseArgs({
     options: {
       url: { type: 'string', default: 'http://127.0.0.1:5196/' },
       out: { type: 'string' },
-      mode: { type: 'string', default: 'stills' },
+      mode: { type: 'string', default: temporal ? 'motion' : 'stills' },
       scenes: { type: 'string' },
-      frames: { type: 'string', default: '12' },
+      frames: { type: 'string', default: temporal ? '10' : '12' },
+      profiles: { type: 'string' },
+      tracks: { type: 'string' },
     },
   })
   const url = new URL(values.url)
@@ -123,13 +125,17 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a') {
       !url.password,
     'Use a loopback study URL',
   )
-  url.search = spatial ? '?phase=c544a' : '?phase=c543'
+  url.search = temporal ? '?phase=c544b' : spatial ? '?phase=c544a' : '?phase=c543'
   const mode = values.mode === 'capture' ? 'stills' : values.mode
   assert(
     values.out && (mode === 'stills' || mode === 'motion'),
-    'Use --out <new folder> [--mode stills|motion] [--scenes CL23,CL27] [--frames 8…48 even]',
+    temporal
+      ? 'Use --out <new folder> [--profiles linear,camera] [--tracks pan] [--scenes CL24,CL31] [--frames 6…48 even]'
+      : 'Use --out <new folder> [--mode stills|motion] [--scenes CL23,CL27] [--frames 8…48 even]',
   )
   const out = resolve(values.out)
+  if (temporal) assert.equal(mode, 'motion', 'Temporal studies record ordered clips')
+  else assert(!values.profiles && !values.tracks, 'Use profiles and tracks with review:temporal')
 
   const count = Number(values.frames)
   function scenes(stillIds: string[], clips: { id: string }[]) {
@@ -141,11 +147,21 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a') {
     )
     return selection
   }
-  const route = spatial ? '/__c544a/' : '/__c543/'
+  const route = temporal ? '/__c544b/' : spatial ? '/__c544a/' : '/__c543/'
   const source = (file: string) => new URL(route + file, url).href
   const saved = new Map<string, string>(),
     errors: string[] = [],
     warnings = new Set<string>()
+
+  async function save(p: Page, file: string) {
+    assert(/^(frames\/)?[\w-]+\.png$/.test(file), 'Unexpected PNG name')
+    const path = join(out, file)
+    assert(!saved.has(source(file)), 'Duplicate capture name')
+    const png = await p.screenshot({ path })
+    saved.set(source(file), path)
+    assert.deepEqual(errors, [])
+    return { file, hash: sha256(png) }
+  }
 
   async function take<V extends Look | SpatialLook>(
     p: Page,
@@ -244,13 +260,8 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a') {
       optView,
       method,
     })
-    const file = prefix + '-' + v.key + '.png'
-    const path = join(out, file)
-    assert(!saved.has(source(file)), 'Duplicate capture name')
-    const png = await p.screenshot({ path })
-    saved.set(source(file), path)
-    assert.deepEqual(errors, [])
-    return { ...v, resources, sources, file, hash: sha256(png), difference: null }
+    const image = await save(p, prefix + '-' + v.key + '.png')
+    return { ...v, resources, sources, ...image, difference: null }
   }
 
   async function run(capture: (page: Page, id: string) => Promise<Capture[]>, selection: string[]) {
@@ -316,5 +327,15 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a') {
       await browser.close()
     }
   }
-  return { mode, count, scenes, source, take, run }
+  return {
+    mode,
+    count,
+    scenes,
+    source,
+    take,
+    save,
+    run,
+    profiles: values.profiles,
+    tracks: values.tracks,
+  }
 }

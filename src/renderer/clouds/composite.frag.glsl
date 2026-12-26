@@ -1,4 +1,7 @@
 varying vec3 ray;
+#ifdef TEMPORAL_STUDY
+uniform bool showHistory;
+#endif
 uniform mat4 projectionMatrix;
 uniform sampler2D original;
 uniform sampler2D layerLeft;
@@ -39,6 +42,13 @@ void main(){
   if(diagnostic==15){gl_FragColor=vec4(diskGlow(d,pixel),1.);return;}
   #endif
   vec2 uv=gl_FragCoord.xy/imageSize;
+  #ifdef TEMPORAL_STUDY
+  if(showHistory){
+    float map=first?textureLod(layerLeft,uv,0.).r:textureLod(layerRight,uv,0.).r;
+    gl_FragColor=vec4(vec3(map),1.);
+    return;
+  }
+  #endif
 #ifdef RECONSTRUCTION_STUDY
   #ifdef SPATIAL_STUDY
   glowProfile=first?solarProfiles.x:solarProfiles.y;

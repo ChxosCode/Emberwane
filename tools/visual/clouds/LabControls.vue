@@ -12,9 +12,12 @@ import {
   morphologyStudy,
   optimizationStudy,
   spatialStudy,
+  temporalStudy,
   reconstructionStudy,
 } from './weather'
 import { spatialLabel, spatialPair, views as spatialViews } from './spatial'
+import { views as temporalViews } from './temporal'
+import TemporalStatus from './TemporalStatus.vue'
 import { optimizationLabel, optimizationPair, views } from './optimization'
 import { outputs, renderingLabel } from './lighting'
 import { filters } from './reconstruction'
@@ -92,7 +95,20 @@ async function time() {
 <template>
   <p>{{ notes[study.scene.id] ?? study.scene.detail }}</p>
   <template v-if="lightingStudy">
-    <template v-if="spatialStudy">
+    <template v-if="temporalStudy">
+      <h3>Temporal reconstruction</h3>
+      <p v-if="s.method === 'off'">Clear sky · Cloud textures released</p>
+      <p v-else-if="s.method === 'A'">Transmission · Shared direct beam</p>
+      <p v-else-if="s.method === 'C'">Dense reference · Luminous</p>
+      <template v-else>
+        <p>
+          {{ temporalViews[s.temporalView] }} · {{ stats?.diffuseFormat ?? 'Off' }} ·
+          {{ s.historyStrength }}% maximum history
+        </p>
+        <TemporalStatus :settings="s" />
+      </template>
+    </template>
+    <template v-else-if="spatialStudy">
       <h3>Spatial reconstruction</h3>
       <p v-if="s.method === 'off'">Clear sky · Cloud textures released</p>
       <p v-else-if="s.method === 'A'">Transmission · Shared direct beam</p>
@@ -168,7 +184,11 @@ async function time() {
         Close the comparison to time the left {{ adaptiveStudy ? 'sampler' : 'filter' }} alone.
       </p>
     </template>
-    <p v-if="spatialStudy">
+    <p v-if="temporalStudy">
+      {{ profileLabel(s, 'left') }} · Blue noise 75% · Luminous.
+      <a href="/?phase=c544a" target="_blank" rel="noopener">Compare spatial methods in C.5.4.4a</a>
+    </p>
+    <p v-else-if="spatialStudy">
       {{ profileLabel(s, 'left') }} · One weather field and camera.
       <a href="/?phase=c543" target="_blank" rel="noopener">Compare lighting in C.5.4.3</a>
     </p>
@@ -264,6 +284,7 @@ async function time() {
     </div>
   </template>
   <h3>GPU time</h3>
+  <p v-if="temporalStudy">Paused measurements draw fresh frames and exclude live history reuse.</p>
   <p v-if="!cloudy">No cloud passes. Choose a cloudy scene to measure.</p>
   <p v-else-if="stats?.atlas === 'Unavailable'">
     The requested grid cannot be measured here. Select

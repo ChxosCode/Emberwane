@@ -137,6 +137,9 @@ void main(){
 #ifdef ADAPTIVE_STUDY
   MarchStats stats;
   beam=marchLow(d,pixel,lit,stats);
+  #ifdef TEMPORAL_STUDY
+    float lowBeam=beam;
+  #endif
   if(sampleView!=0){
     if(decks[1].y>0. && beam>=.0001)beam*=exp(-depthAlong(1,d,1e5,1));
     float v=readMarch(stats,beam,d);
@@ -205,7 +208,9 @@ void main(){
   }
 #endif
   // Keep extra precision for dark tones in both byte paths.
-#ifdef RECONSTRUCTION_STUDY
+#ifdef TEMPORAL_STUDY
+  gl_FragColor=resolveCloud(d,lowBeam,vec4(lit,beam));
+#elif defined(RECONSTRUCTION_STUDY)
   gl_FragColor=vec4(storeLinear?lit:sqrt(lit),beam);
 #else
   gl_FragColor=vec4(sqrt(lit),beam);

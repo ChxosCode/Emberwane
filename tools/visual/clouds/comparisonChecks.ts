@@ -39,7 +39,7 @@ export async function change(p: Page, settings: Partial<Settings>) {
 export async function crossingsAndTouch(
   p: Page,
   snap: (p: Page, file: string) => Promise<unknown>,
-  spatial: boolean,
+  spatial: boolean | 'temporal',
 ) {
   const b = (name: string) => button(p, name),
     field = (name: string) => select(p, name)
@@ -69,7 +69,8 @@ export async function crossingsAndTouch(
     peaks.push({ id, times })
     await b('Swap sides').click()
     await b('Compare').click()
-    await field(spatial ? 'Left pattern' : 'Left placement').selectOption('midpoint')
+    if (spatial === 'temporal') await field('Left profile').selectOption('wind')
+    else await field(spatial ? 'Left pattern' : 'Left placement').selectOption('midpoint')
     await b('Readings').click()
     await expect(b('Cloudy peak')).toHaveAttribute('data-utc', String(times[2]))
     await b('Step forward').tap()
@@ -80,6 +81,7 @@ export async function crossingsAndTouch(
     await b('Close panel').click()
   }
   await scene(p, 'CL32')
+  if (spatial === 'temporal') await change(p, { temporalLeft: 'linear', temporalRight: 'wind' })
   for (const [width, height] of [
     [390, 844],
     [568, 320],
@@ -93,8 +95,9 @@ export async function crossingsAndTouch(
     await snap(p, 'view-' + width)
     await b('Adjust clouds').tap()
     await b('Compare').tap()
-    await field('Diagnostic view').selectOption('saturation')
-    await expect(field('Diagnostic view')).toHaveValue('saturation')
+    const map = spatial === 'temporal' ? 'rendered' : 'saturation'
+    await field('Diagnostic view').selectOption(map)
+    await expect(field('Diagnostic view')).toHaveValue(map)
     await snap(p, 'panel-' + width)
     assert(await p.locator('aside').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
     await field('Cloud precision').selectOption('byte')
@@ -104,7 +107,7 @@ export async function crossingsAndTouch(
 
   return peaks
 }
-export async function comparisonChecks(phase: 'c543' | 'c544a') {
+export async function comparisonChecks(phase: 'c543' | 'c544a' | 'c544b') {
   const { values } = parseArgs({
     options: {
       url: { type: 'string', default: 'http://127.0.0.1:5196/' },
@@ -165,9 +168,11 @@ export async function comparisonChecks(phase: 'c543' | 'c544a') {
     await expect(
       p.getByRole('main', {
         name:
-          phase === 'c544a'
-            ? 'Deterministic cloud sampling and spatial reconstruction study'
-            : 'Cloud illumination and atmospheric optimization study',
+          phase === 'c544b'
+            ? 'Temporal cloud reconstruction and motion compensation study'
+            : phase === 'c544a'
+              ? 'Deterministic cloud sampling and spatial reconstruction study'
+              : 'Cloud illumination and atmospheric optimization study',
       }),
     ).toBeVisible()
     await p.waitForFunction(() => window.cloudStudy?.ready || window.cloudStudy?.error)
@@ -175,9 +180,11 @@ export async function comparisonChecks(phase: 'c543' | 'c544a') {
     await settle(p)
     await expect(select(p, 'Scene')).toHaveValue('CL02')
     await expect(select(p, 'Scene').locator('option')).toHaveCount(35)
-    await expect(select(p, 'Left rendering')).toHaveValue('control')
-    await expect(select(p, 'Right rendering')).toHaveValue('candidate')
-    await expect(select(p, 'Comparison mode')).toHaveValue('combined')
+    await expect(select(p, 'Left rendering')).toHaveValue(phase === 'c544b' ? 'linear' : 'control')
+    await expect(select(p, 'Right rendering')).toHaveValue(
+      phase === 'c544b' ? 'camera' : 'candidate',
+    )
+    if (phase !== 'c544b') await expect(select(p, 'Comparison mode')).toHaveValue('combined')
     assert.deepEqual(errors, [])
     return p
   }

@@ -13,6 +13,8 @@ import { cloudRenderer, type CloudMode } from '../../../src/renderer/clouds'
 import { airProfile } from '../../../src/simulation/optics/profile'
 import { lightingPair } from './lighting'
 import { spatialPair } from './spatial'
+import { spatialFor } from './temporal'
+import { installTemporalTrack } from './temporalTrack'
 import { candidate as configurationB, optimizationPair } from './optimization'
 import { reportStorage } from './lightingStats'
 import {
@@ -21,6 +23,7 @@ import {
   lightingStudy,
   optimizationStudy,
   spatialStudy,
+  temporalStudy,
   reconstructionStudy,
   type Method,
 } from './weather'
@@ -59,19 +62,22 @@ export function createStudyWeather(
     scene,
     terrain,
     light,
-    spatialStudy
-      ? 'spatial'
-      : optimizationStudy
-        ? 'optimization'
-        : adaptiveStudy
-          ? 'sampling'
-          : reconstructionStudy
-            ? 'reconstruction'
-            : lightingStudy
-              ? 'lighting'
-              : 'clouds',
+    temporalStudy
+      ? 'temporal'
+      : spatialStudy
+        ? 'spatial'
+        : optimizationStudy
+          ? 'optimization'
+          : adaptiveStudy
+            ? 'sampling'
+            : reconstructionStudy
+              ? 'reconstruction'
+              : lightingStudy
+                ? 'lighting'
+                : 'clouds',
   )
   const stats = () => clouds.stats
+  const track = temporalStudy ? installTemporalTrack() : undefined
   window.cloudResources = stats
   // Use the actual sky directions and angular radii to mask the source disks
   // in offline highlight measurements. Never expose mutable renderer vectors.
@@ -93,18 +99,25 @@ export function createStudyWeather(
       profile = airProfile(0.2, current!.elevationM, current!.settings.air)
       shared.prepare(renderer, camera, profile, args[3], args[4])
     },
-    draw(utc: number, size: Vector2, city: number) {
+    draw(utc: number, size: Vector2, city: number, aurora = false) {
       const s = current!.settings
       const timer = batch
       const shapes = !lightingStudy && s.axis === 'shape'
       const weather = resolveField(s, 'left')
       const other = shapes && s.split ? resolveField(s, 'right') : undefined
+      const temporal = track?.sample(s, utc, !!timer, aurora)
       const render = () =>
         clouds.render(
           {
             ...(spatialStudy
               ? {
-                  spatial: { pair: spatialPair(s), view: s.spatialView },
+                  ...(temporal && { temporal }),
+                  spatial: temporal
+                    ? {
+                        pair: [spatialFor(temporal.pair[0]), spatialFor(temporal.pair[1])],
+                        view: temporal.view === 'rendered' ? 'rendered' : 'final',
+                      }
+                    : { pair: spatialPair(s), view: s.spatialView },
                   optimization: {
                     pair: [configurationB, configurationB] as const,
                     view: 'final' as const,
@@ -146,6 +159,7 @@ export function createStudyWeather(
       if (lightingStudy && !timer) reportStorage(clouds.stats)
     },
     dispose() {
+      track?.dispose()
       if (window.studySources === sources) delete window.studySources
       if (window.cloudResources === stats) {
         delete window.cloudResources
