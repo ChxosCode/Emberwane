@@ -28,7 +28,7 @@ export function gallery(
   dimensions?: {
     width: number
     height: number
-    edition?: 'C.5.3' | 'C.5.4.1' | 'C.5.4.2' | 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b'
+    edition?: 'C.5.3' | 'C.5.4.1' | 'C.5.4.2' | 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C.5.4.5'
   },
 ): string {
   if (!cases.length) throw Error('No cloud captures')
@@ -37,7 +37,8 @@ export function gallery(
   const sampling = edition === 'C.5.4.2'
   const spatial = edition === 'C.5.4.4a'
   const temporal = edition === 'C.5.4.4b'
-  const optimization = edition === 'C.5.4.3' || spatial || temporal
+  const integrated = edition === 'C.5.4.5'
+  const optimization = integrated || edition === 'C.5.4.3' || spatial || temporal
   const reconstruction = edition === 'C.5.4.1' || sampling || optimization
   const lighting = edition === 'C.5.3' || reconstruction
   const title = motion ? 'Cloud motion' : 'Cloud comparisons'
@@ -45,21 +46,23 @@ export function gallery(
     motion && !reconstruction
       ? /^(?:[\w-]+\/)*[\w.-]+\.jpg$/i
       : /^(?:\.\/)?(?:[\w-]+\/)*[\w.-]+\.png$/i
-  const guidance = temporal
-    ? 'Each method starts fresh and advances through the same ordered poses. History eligibility is per draw. Individual pixels can still reject it. Looping the recording restarts at the first captured frame. Playback speed does not measure GPU cost.'
-    : spatial
-      ? motion
-        ? 'Each side uses the same camera and UTC. Aligned change measures motion after reprojection across all pixel phases. Look for bands and lost detail as well as noise. Replay speed is independent of GPU cost.'
-        : 'Configuration B is the control. All error metrics compare against the dense view in display codes. Row change measures the variation in mean signed error between neighboring rows. Luminous and Radiant change only the control’s solar glow.'
-      : reconstruction
+  const guidance = integrated
+    ? 'Compare the same weather, time and framing. The dense Luminous image uses more frequent lighting and density samples. Motion clips are synchronized for inspection. Use live timings to compare rendering cost.'
+    : temporal
+      ? 'Each method starts fresh and advances through the same ordered poses. History eligibility is per draw. Individual pixels can still reject it. Looping the recording restarts at the first captured frame. Playback speed does not measure GPU cost.'
+      : spatial
         ? motion
-          ? 'Both frames use the same UTC. Pan residual measures brightness changes after aligning the sky. Check the matching stills for detail. Playback here does not measure GPU speed.'
-          : optimization
-            ? 'Named trials change one setting from Control unless indicated. Candidate combines optimized light, contrast air and source handling. White counts use all three channels at 255 in the top 640 rows. Display values do not predict visibility.'
-            : sampling
-              ? 'Compare samplers with the same lighting and Linear reconstruction. Errors use a common dense reference. Fixed variants isolate sample placement at the same budget. Values are display brightness codes out of 255.'
-              : 'Compare Existing and Linear in the same format. Reference increases sampling. Where available, errors compare each Standard image with its own Reference. Values are display brightness codes out of 255.'
-        : ''
+          ? 'Each side uses the same camera and UTC. Aligned change measures motion after reprojection across all pixel phases. Look for bands and lost detail as well as noise. Replay speed is independent of GPU cost.'
+          : 'Configuration B is the control. All error metrics compare against the dense view in display codes. Row change measures the variation in mean signed error between neighboring rows. Luminous and Radiant change only the control’s solar glow.'
+        : reconstruction
+          ? motion
+            ? 'Both frames use the same UTC. Pan residual measures brightness changes after aligning the sky. Check the matching stills for detail. Playback here does not measure GPU speed.'
+            : optimization
+              ? 'Named trials change one setting from Control unless indicated. Candidate combines optimized light, contrast air and source handling. White counts use all three channels at 255 in the top 640 rows. Display values do not predict visibility.'
+              : sampling
+                ? 'Compare samplers with the same lighting and Linear reconstruction. Errors use a common dense reference. Fixed variants isolate sample placement at the same budget. Values are display brightness codes out of 255.'
+                : 'Compare Existing and Linear in the same format. Reference increases sampling. Where available, errors compare each Standard image with its own Reference. Values are display brightness codes out of 255.'
+          : ''
   for (const item of cases) {
     if (item.images.length < 2) throw Error('Missing comparison for ' + item.id)
     for (const image of item.images) {
@@ -262,7 +265,7 @@ export function gallery(
   ${
     optimization
       ? `// Let the review open directly on a measured passage or pan, offline.
-  const startScene = location.hash.slice(1) || '${spatial || temporal ? 'CL24' : 'CL23'}'
+  const startScene = location.hash.slice(1) || '${integrated || spatial || temporal ? 'CL24' : 'CL23'}'
   if (captures.some(c => c.id === startScene)) scene.value = startScene
   window.addEventListener('hashchange', () => {
     const id = location.hash.slice(1)

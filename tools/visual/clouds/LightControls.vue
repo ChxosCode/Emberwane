@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RotateCcw } from '@lucide/vue'
 import {
+  integratedStudy,
   adaptiveStudy,
   optimizationStudy,
   spatialStudy,
@@ -125,7 +126,11 @@ function tune(key: keyof typeof adjustments, e: Event) {
     </p>
   </template>
   <h3>Lighting adjustments</h3>
-  <p v-if="temporalStudy">
+  <p v-if="integratedStudy">
+    Lighting changes affect all profiles together. Each uses Optimized lighting, Contrast air and
+    Luminous solar glow.
+  </p>
+  <p v-else-if="temporalStudy">
     Both views use Optimized lighting, Contrast air and Luminous solar glow. Lighting edits start a
     fresh comparison.
   </p>

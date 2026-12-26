@@ -9,15 +9,19 @@ import type {
 } from 'three'
 import type { clearLight } from '../../../src/renderer/clearSky'
 import type { Illumination } from '../../../src/renderer/illumination'
-import { cloudRenderer, type CloudMode } from '../../../src/renderer/clouds'
+import { cloudRenderer, type CloudMode, type CloudView } from '../../../src/renderer/clouds'
 import { airProfile } from '../../../src/simulation/optics/profile'
 import { lightingPair } from './lighting'
 import { spatialPair } from './spatial'
+import type { CompositeStage } from '../../../src/renderer/clouds/profiles'
+import type { TemporalStudy } from '../../../src/renderer/clouds/temporal'
+import { profileView } from './profiles'
 import { spatialFor } from './temporal'
 import { installTemporalTrack } from './temporalTrack'
 import { candidate as configurationB, optimizationPair } from './optimization'
 import { reportStorage } from './lightingStats'
 import {
+  integratedStudy,
   adaptiveStudy,
   diagnostics,
   lightingStudy,
@@ -26,6 +30,7 @@ import {
   temporalStudy,
   reconstructionStudy,
   type Method,
+  type Settings,
 } from './weather'
 import { trials } from './lab'
 import { resolveField } from './morphology'
@@ -44,10 +49,53 @@ const modes: Record<Method, CloudMode> = {
 }
 declare global {
   interface Window {
+    cloudProbeStage?: CompositeStage
     measureCloudPasses?: typeof measurePasses
     cloudResources?: () => ReturnType<typeof cloudRenderer>['stats']
     studySources?: () => Record<'sun' | 'moon', [number, number, number, number]>
   }
+}
+// Historical comparisons own their individual inputs. The integrated view
+// resolves a single profile contract, independent of all of these choices.
+function previousSettings(
+  s: Settings,
+  temporal: TemporalStudy | undefined,
+  shapes: boolean,
+  forceRebuild: boolean,
+): Partial<CloudView> {
+  const result: Partial<CloudView> = {}
+  if (spatialStudy) {
+    if (temporal) result.temporal = temporal
+    result.spatial = temporal
+      ? {
+          pair: [spatialFor(temporal.pair[0]), spatialFor(temporal.pair[1])],
+          view: temporal.view === 'rendered' ? 'rendered' : 'final',
+        }
+      : { pair: spatialPair(s), view: s.spatialView }
+    result.optimization = { pair: [configurationB, configurationB], view: 'final' }
+  } else if (optimizationStudy) result.optimization = { pair: optimizationPair(s), view: s.optView }
+  if (adaptiveStudy) result.traversal = s
+  if (reconstructionStudy)
+    result.reconstruction = { filters: [s.filterLeft, s.filterRight], precision: s.precision }
+  if (lightingStudy)
+    result.study = {
+      pair: reconstructionStudy ? [s.lightingLeft, s.lightingLeft] : lightingPair(s),
+      diagnostic: s.diagnostic,
+      tuning: s.tuning,
+      forceRebuild,
+    }
+  else if (!shapes) result.comparison = trials[s.trial].config
+  return result
+}
+
+function studyMode() {
+  if (integratedStudy) return 'integrated'
+  if (temporalStudy) return 'temporal'
+  if (spatialStudy) return 'spatial'
+  if (optimizationStudy) return 'optimization'
+  if (adaptiveStudy) return 'sampling'
+  if (reconstructionStudy) return 'reconstruction'
+  return lightingStudy ? 'lighting' : 'clouds'
 }
 export function createStudyWeather(
   renderer: WebGLRenderer,
@@ -56,26 +104,7 @@ export function createStudyWeather(
   terrain: Mesh<PlaneGeometry, ShaderMaterial>,
   light: Illumination,
 ) {
-  const clouds = cloudRenderer(
-    renderer,
-    camera,
-    scene,
-    terrain,
-    light,
-    temporalStudy
-      ? 'temporal'
-      : spatialStudy
-        ? 'spatial'
-        : optimizationStudy
-          ? 'optimization'
-          : adaptiveStudy
-            ? 'sampling'
-            : reconstructionStudy
-              ? 'reconstruction'
-              : lightingStudy
-                ? 'lighting'
-                : 'clouds',
-  )
+  const clouds = cloudRenderer(renderer, camera, scene, terrain, light, studyMode())
   const stats = () => clouds.stats
   const track = temporalStudy ? installTemporalTrack() : undefined
   window.cloudResources = stats
@@ -109,41 +138,13 @@ export function createStudyWeather(
       const render = () =>
         clouds.render(
           {
-            ...(spatialStudy
-              ? {
-                  ...(temporal && { temporal }),
-                  spatial: temporal
-                    ? {
-                        pair: [spatialFor(temporal.pair[0]), spatialFor(temporal.pair[1])],
-                        view: temporal.view === 'rendered' ? 'rendered' : 'final',
-                      }
-                    : { pair: spatialPair(s), view: s.spatialView },
-                  optimization: {
-                    pair: [configurationB, configurationB] as const,
-                    view: 'final' as const,
-                  },
-                }
-              : optimizationStudy && {
-                  optimization: { pair: optimizationPair(s), view: s.optView },
-                }),
-            ...(adaptiveStudy && { traversal: s }),
-            ...(reconstructionStudy && {
-              reconstruction: { filters: [s.filterLeft, s.filterRight], precision: s.precision },
-            }),
-            ...(lightingStudy
-              ? {
-                  study: {
-                    pair: reconstructionStudy ? [s.lightingLeft, s.lightingLeft] : lightingPair(s),
-                    diagnostic: s.diagnostic,
-                    tuning: s.tuning,
-                    forceRebuild: timer?.forceRebuild ?? false,
-                  },
-                }
-              : !shapes && { comparison: trials[s.trial].config }),
+            ...(integratedStudy
+              ? profileView(s, timer ? window.cloudProbeStage : undefined)
+              : previousSettings(s, temporal, shapes, timer?.forceRebuild ?? false)),
             ...(timer && timer.scope !== 'combined' && { measure: timer.measure }),
             weather,
             ...(other && { rightWeather: other }),
-            quality: s.quality,
+            quality: integratedStudy ? 'standard' : s.quality,
             left: modes[s.method],
             right: s.split ? modes[shapes || lightingStudy ? s.method : s.other] : null,
             divide: s.divide,

@@ -1,9 +1,17 @@
 // Shared by the diffuse low-cloud pass and the numerical readback. Neither
 // the high sheet nor the full-resolution direct beam uses this sampler.
+#ifdef PROFILE_VOLUME
+// Fixed profile contract. Discard all other marchers and diagnostics at
+// compile time while retaining the established allocation and positions.
+const int marcher=4,marchCap=64,sampleView=0,phasePattern=0;
+const int samples=18,lightGroup=6;
+const float targetKm=.35;
+#else
 uniform int marcher,phasePattern,marchCap,sampleView;
 uniform int samples,lightGroup;
-float localMass;
 uniform float targetKm;
+#endif
+float localMass;
 uniform bool useHierarchy;
 
 struct MarchStats {
@@ -23,8 +31,13 @@ float screenOffset(vec2 pixel){
   return fract((random.x+random.y)*random.z)-.5;
 }
 #ifdef SPATIAL_STUDY
+#ifdef PROFILE_VOLUME
+const int placementId=2,spatialView=0;
+const float jitterScale=.75;
+#else
 uniform int placementId,spatialView;
 uniform float jitterScale;
+#endif
 uniform sampler2D blueRanks;
 #ifdef TEMPORAL_STUDY
 uniform vec2 temporalOffset;
@@ -238,7 +251,11 @@ float marchLow(vec3 d,vec2 pixel,inout vec3 lit,out MarchStats stats){
 }
 
 float readMarch(MarchStats s,float beam,vec3 d){
+  #ifdef INTEGRATED_STUDY
+  if(sampleView==1)return float(s.count)/float(marchCap);
+  #else
   if(sampleView==1)return float(s.count)/96.;
+  #endif
   if(sampleView==2)return min(1.,s.largest*.5);
   if(sampleView==3)return s.occupied;
   if(sampleView==4)return s.skipped;

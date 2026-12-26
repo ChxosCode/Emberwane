@@ -194,7 +194,9 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 **C.5.4.4a · Deterministic reference selected.** Carry forward [512 px Blue noise at 75% with Linear and Luminous](cloud-spatial.md). Retain 384 px Adaptive and Linear as independent alternatives.
 
-**C.5.4.4b · Implemented for review.** The [temporal viewer](cloud-temporal.md) compares camera reprojection, complementary sampling and dominant-layer wind correction. It records ordered tracks, fresh-frame recovery and matched live GPU windows. Production adoption remains open. More extensive upscaling stays deferred.
+**C.5.4.4b · Review complete.** Keep the [temporal viewer](cloud-temporal.md) for research. Defer C.5.4.4c until the volume pass limits a measured workload and fewer fresh rays offer a credible advantage.
+
+**C.5.4.5 · Ready for joint review.** Use the [integrated profile study](cloud-profiles.md) to compare Linear 384, Smooth 384, Balanced 448 and Detail 512. Review the pinned and anonymous pairs under shared weather. Keep profile preferences separate from scenarios. The speed targets remain open. Select finalists together before C.5.5.
 
 **Later integration.** Use the same layers for obscuration and for light scattered from the Sun, Moon, artificial sources and bright meteors. Study sunrise and sunset color and the difference between a dark rural sky and a bright city under overcast. Give later phenomena access to the same cloud state. [Prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) operate at different heights and serve different purposes. Neither supplies a general weather model.
 

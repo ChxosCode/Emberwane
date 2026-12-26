@@ -18,7 +18,8 @@ export function clouds(): Plugin {
         const code = inject(
           observeStudy(source),
           sample,
-          'if (reconstructionStudy) window.reconstructionTrace?.begin()\n    ' + sample,
+          'if (reconstructionStudy && window.reconstructionTrace?.begin(skyTime?.utc(time))) dirty = true\n    ' +
+            sample,
         )
         return "import {reconstructionStudy} from '../../tools/visual/clouds/weather'\n" + code
       }

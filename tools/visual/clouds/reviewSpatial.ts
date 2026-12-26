@@ -19,7 +19,30 @@ import {
   type SpatialClip,
 } from './spatialGallery.ts'
 
-const { mode, count, scenes, source, take, run } = captureSession('C.5.4.4a')
+import { profileLabels, profileSettings, profileScenes, type Profile } from './profiles.ts'
+const integrated = process.argv[2] === '--integrated'
+const { mode, count, scenes, source, take, run, variant } = captureSession(
+  integrated ? 'C.5.4.5' : 'C.5.4.4a',
+)
+const options = (Object.keys(profileLabels) as Profile[])
+  .filter((k) => k !== 'balanced' || variant !== 'legacy')
+  .map((key) => ({ key, choice: profileSettings[key], label: profileLabels[key] }))
+const referenceLook = integrated
+  ? { ...dense, choice: { ...dense.choice, glow: 'luminous' as const }, label: 'Dense · Luminous' }
+  : dense
+const clips: SpatialClip[] = integrated
+  ? [
+      ...spatialClips
+        .filter((c) => profileScenes.includes(c.id) && c.track !== 'subpixel')
+        .map((c) => (c.id === 'CL23' ? { ...c, cue: 'Sun · Luminous' } : c)),
+      ...Object.entries({
+        CL04: 'Twilight drift',
+        CL07: 'Northern curtains',
+        CL08: 'Twin fireballs',
+        CL34: 'Narrow clearing',
+      }).map(([id, cue]) => ({ id, cue, track: 'weather' as const, suffix: '' })),
+    ]
+  : spatialClips
 assert(
   Number.isInteger(count) && count >= 8 && count <= 48 && count % 2 === 0,
   'Use 8–48 even frames',
@@ -33,7 +56,7 @@ async function stills(p: Page, s: Shot) {
   for (const { label, utcMs, id, view } of stillMoments(s.id, s.utcMs, s.view)) {
     const crop = cropFor(s.id)
     const images = []
-    const reference = await take(p, s, dense, id, utcMs, view)
+    const reference = await take(p, s, referenceLook, id, utcMs, view)
     async function metrics(file: string, area: PanCrop) {
       const q = await p.evaluate(detailAtKey, {
         source: source(file),
@@ -44,15 +67,16 @@ async function stills(p: Page, s: Shot) {
       assert(q.rowDelta !== undefined && Object.values(q).every(Number.isFinite))
       return { ...q, rowDelta: q.rowDelta }
     }
-    for (const trial of [...stillLooks(s.id), dense]) {
-      const a = trial === dense ? reference : await take(p, s, trial, id, utcMs, view)
+    for (const trial of [...(integrated ? options : stillLooks(s.id)), referenceLook]) {
+      const a = trial === referenceLook ? reference : await take(p, s, trial, id, utcMs, view)
       const stats = await p.evaluate(imageStats, {
         url: source(a.file),
         view,
         source: s.id === 'CL23' ? a.sources.sun : s.id === 'CL27' ? a.sources.moon : null,
       })
-      const detail = trial === dense ? null : await metrics(a.file, crop)
-      const tower = trial !== dense && s.id === 'CL24' ? await metrics(a.file, towerCrop) : null
+      const detail = trial === referenceLook ? null : await metrics(a.file, crop)
+      const tower =
+        trial !== referenceLook && s.id === 'CL24' ? await metrics(a.file, towerCrop) : null
       const line = (r: NonNullable<typeof detail>) =>
         'Luma ' +
         fixed(r.lumaMAE) +
@@ -79,7 +103,9 @@ async function stills(p: Page, s: Shot) {
     console.log(
       id,
       images.length,
-      'stills · control and candidate luma error',
+      integrated
+        ? 'stills · Detail and Smooth luma error'
+        : 'stills · control and candidate luma error',
       ...images.slice(0, 2).map((i) => fixed(i.detail!.lumaMAE)),
     )
     results.push({
@@ -96,6 +122,8 @@ async function stills(p: Page, s: Shot) {
   return results
 }
 
+export type ProfileStills = Awaited<ReturnType<typeof stills>>
+export type ProfileMotion = Awaited<ReturnType<typeof motion>>
 async function motion(p: Page, s: Shot, c: SpatialClip) {
   const targets = c.track === 'crossing' ? await peaks(p) : []
   if (targets.length)
@@ -104,13 +132,23 @@ async function motion(p: Page, s: Shot, c: SpatialClip) {
       s.id === 'CL06' ? -3.25 : -78.15625,
       'Received peak shift changed',
     )
-  const { id, key, markers, timeline, shots, fps, frozen, texelSteps } = clipPlan(
-    c,
-    s.utcMs,
-    s.view,
-    count,
-    targets,
-  )
+  const {
+    id,
+    key,
+    markers: points,
+    timeline,
+    shots: spatialShots,
+    fps,
+    frozen,
+    texelSteps,
+  } = clipPlan(c, s.utcMs, s.view, count, targets)
+  const markers = [...points]
+  if (integrated && c.id === 'CL08') {
+    // Show the flash and its recovery instead of sampling every few seconds.
+    for (const [i, t] of timeline.entries()) t.utcMs = s.utcMs + ((i - key) * 1000) / 24
+    markers.push({ index: key, label: 'Flash' })
+  }
+  const shots = integrated ? options : spatialShots
   const frames: (Pose & { files: string[]; hashes: string[] })[] = []
   for (const [i, pose] of timeline.entries()) {
     const { utcMs, ...view } = pose
@@ -196,9 +234,8 @@ await run(
     const shot = await selectShot(p, id, true)
     if (mode === 'stills') return stills(p, shot)
     const results = []
-    for (const clip of spatialClips.filter((c) => c.id === id))
-      results.push(await motion(p, shot, clip))
+    for (const clip of clips.filter((c) => c.id === id)) results.push(await motion(p, shot, clip))
     return results
   },
-  scenes(stillIds, spatialClips),
+  scenes(integrated ? profileScenes : stillIds, clips),
 )

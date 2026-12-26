@@ -97,6 +97,7 @@ it('reports texture precision changes even at identical memory cost and clears a
     historyBytes: 0,
     historyStatus: [] as string[],
     historyUsed: [] as boolean[],
+    dimensions: [[512, 320] as const],
     widths: [512],
   }
   reportStorage(storage)
@@ -129,6 +130,8 @@ it('reports texture precision changes even at identical memory cost and clears a
   expect(lightingStats.value?.historyStatus[1]).toBe('Reprojecting')
   reportStorage({ ...lightingStats.value!, historyUsed: [false, true] })
   expect(lightingStats.value?.historyUsed[1]).toBe(true)
+  reportStorage({ ...storage, dimensions: [[320, 512]] })
+  expect(lightingStats.value?.dimensions).toEqual([[320, 512]])
   reportStorage(undefined)
   expect(lightingStats.value).toBeUndefined()
 })

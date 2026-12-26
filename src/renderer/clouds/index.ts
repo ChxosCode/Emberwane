@@ -39,6 +39,8 @@ import illumination from '../shaders/illumination.glsl?raw'
 import airPath from '../shaders/airPath.glsl?raw'
 import field from './field.glsl?raw'
 import lighting from './light.frag.glsl?raw'
+import { compositeStages, type Integration } from './profiles'
+import prefilterFragment from './prefilter.frag.glsl?raw'
 import composite from './composite.frag.glsl?raw'
 import reconstruct from './reconstruct.glsl?raw'
 import spatialFilter from './spatial.glsl?raw'
@@ -93,6 +95,7 @@ export interface CloudView {
   optimization?: OptimizationStudy
   spatial?: SpatialStudy
   temporal?: TemporalStudy
+  integration?: Integration
   quality: Exclude<keyof typeof sampling, 'reference'>
   comparison?: Sampling
   measure?: (pass: CloudPass, draw: () => void) => void
@@ -180,10 +183,12 @@ export function cloudRenderer(
     | 'sampling'
     | 'optimization'
     | 'spatial'
+    | 'integrated'
     | 'temporal' = 'clouds',
 ) {
   const temporalStudy = studyMode === 'temporal'
-  const spatialStudy = temporalStudy || studyMode === 'spatial'
+  const integrated = studyMode === 'integrated'
+  const spatialStudy = integrated || temporalStudy || studyMode === 'spatial'
   const optimizationStudy = spatialStudy || studyMode === 'optimization'
   const adaptiveStudy = optimizationStudy || studyMode === 'sampling'
   const reconstructionStudy = adaptiveStudy || studyMode === 'reconstruction'
@@ -223,6 +228,7 @@ export function cloudRenderer(
     singleAlbedo: { value: 0 },
     ...light,
     original: { value: original.texture },
+    unfiltered: { value: null as Texture | null },
     layerLeft: { value: null as Texture | null },
     layerRight: { value: null as Texture | null },
     imageSize: { value: new Vector2() },
@@ -259,12 +265,15 @@ export function cloudRenderer(
     scene.add(quad)
     // Keep the original programs available during comparisons. Swapping
     // the same material's defines on every draw would churn shader programs.
+    // Two weather bits plus at most 25 light/air permutations per program.
+    const kernelStride = 128
     const variants = new Map<number, ShaderMaterial>([[0, mat]])
-    function select(w: Weather, choice?: OptimizationChoice) {
+    function select(w: Weather, choice?: OptimizationChoice, kernel = 0) {
       // Specialize the two inner loops, so an inexpensive candidate does
       // not carry the grid or both atmospheric integrators in its hot path.
       const trial = choice ? 1 + lightingTrials[choice.light] + 5 * airTrials[choice.air] : 0
-      const key = (w.regions.length ? 0 : 1) + (w.morphology ? 2 : 0) + 4 * trial
+      const key =
+        (w.regions.length ? 0 : 1) + (w.morphology ? 2 : 0) + 4 * trial + kernelStride * kernel
       let variant = variants.get(key)
       if (!variant) {
         variant = new ShaderMaterial({
@@ -274,6 +283,13 @@ export function cloudRenderer(
           depthTest: false,
           depthWrite: false,
           defines: {
+            // The solo program has a single output path. Keep debug and
+            // split draws on their respective general programs.
+            ...(kernel && choice
+              ? { PROFILE_VOLUME: 1 }
+              : kernel
+                ? { PROFILE_SOLO: kernel, ...(kernel === 6 && { PROFILE_PREFILTER: 1 }) }
+                : {}),
             ...(!w.regions.length && { GENERATED_ONLY: 1 }),
             ...(w.morphology && { MORPHOLOGY: 1 }),
             ...(choice && {
@@ -295,6 +311,7 @@ export function cloudRenderer(
     }
   }
   const materials =
+    (integrated ? '#define INTEGRATED_STUDY 1\n' : '') +
     (temporalStudy ? '#define TEMPORAL_STUDY 1\n' : '') +
     (spatialStudy ? '#define SPATIAL_STUDY 1\n' : '') +
     (optimizationStudy ? '#define OPTIMIZATION_STUDY 1\n' : '') +
@@ -306,7 +323,12 @@ export function cloudRenderer(
         atmosphere,
         clearSky,
         shadowPath,
-        'uniform int lightModel,airModel,diagnostic; vec3 studyGroup(vec3 d,float s,int k,float level);',
+        `#ifdef PROFILE_VOLUME
+        const int lightModel=1,airModel=2,diagnostic=0;
+        #else
+        uniform int lightModel,airModel,diagnostic;
+        #endif
+        vec3 studyGroup(vec3 d,float s,int k,float level);`,
       ].join('\n')
     : ''
   const march = pass(
@@ -325,9 +347,10 @@ export function cloudRenderer(
       lightingStudy ? advanced : '',
     ].join('\n'),
   )
-  const shadow = lightingStudy
-    ? pass([field, illumination, shadowPath, shadowPass].join('\n'))
-    : null
+  const shadow =
+    lightingStudy && !integrated
+      ? pass([field, illumination, shadowPath, shadowPass].join('\n'))
+      : null
   const combine = pass(
     [
       materials,
@@ -340,6 +363,22 @@ export function cloudRenderer(
       composite,
     ].join('\n'),
   )
+  const prefilter = integrated
+    ? pass(
+        [
+          '#define RECONSTRUCTION_STUDY 1\n#define PROFILE_FILTER 1',
+          reconstruct,
+          spatialFilter,
+          prefilterFragment,
+        ].join('\n'),
+      )
+    : null
+  let filtered: WebGLRenderTarget | undefined
+  function releaseFilter() {
+    filtered?.dispose()
+    filtered = undefined
+    uniforms.unfiltered.value = null
+  }
   const base = 'if (terrain.a > 0.0 &&'
   if (!terrain.material.fragmentShader.includes(base))
     throw Error('Cloud ground response unavailable')
@@ -377,6 +416,7 @@ export function cloudRenderer(
   let allocated = false
   function free(i: number) {
     if (temporalStudy) forget(i)
+    if (i === 0 && filtered) releaseFilter()
     targets[i]?.dispose()
     targets[i] = undefined
     ;(i === 0 ? uniforms.layerLeft : uniforms.layerRight).value = null
@@ -417,8 +457,16 @@ export function cloudRenderer(
       throw Error('Missing optimization settings')
     const frame = cloudFrame(weather, utcMs)
     const other = right && view.rightWeather ? cloudFrame(view.rightWeather, utcMs) : undefined
+    // With both decks empty, ordinary views can go directly to the sky.
+    // Maps still need to show zero sampling or full transmission.
+    const mapActive =
+      integrated &&
+      left === 'clouds' &&
+      (view.integration?.sources ||
+        experiment?.view !== 'final' ||
+        view.traversal?.samplingDiagnostic === 'count')
     const mode = (m: CloudMode, f: CloudFrame) =>
-      !f.low.enabled && !f.high.enabled && m !== 'transmission' ? 0 : index[m]
+      !mapActive && !f.low.enabled && !f.high.enabled && m !== 'transmission' ? 0 : index[m]
     const u = uniforms
     if (reconstruction) {
       const next = floatSupported && reconstruction.precision === 'auto'
@@ -469,7 +517,7 @@ export function cloudRenderer(
     if (spatialStudy) spatial.prepare(experiment, !!right)
     // The shared dense comparison retains the approved solar response
     // without changing its independent fixed traversal.
-    if (temporalStudy && left === 'reference') u.solarProfiles.value.set(1, 1)
+    if ((integrated || temporalStudy) && left === 'reference') u.solarProfiles.value.set(1, 1)
     data.load(frame)
     const trial = view.traversal
     const canSkip = (m: string) => m === 'skip' || m === 'combined'
@@ -484,8 +532,24 @@ export function cloudRenderer(
     )
       bounds.load()
     else bounds.release()
+    const fast =
+      integrated &&
+      view.integration &&
+      view.integration.variant !== 'baseline' &&
+      left === 'clouds' &&
+      experiment?.view === 'final' &&
+      trial?.samplingDiagnostic === 'final' &&
+      !view.integration.sources
+    const solo = fast && right === null
+    const lowFilter =
+      solo && view.integration?.variant === 'prefilter' && experiment?.pair[0].filter === 'adaptive'
+    if (!lowFilter && filtered) releaseFilter()
     if (!pair) march.select(weather)
-    combine.select(weather)
+    combine.select(
+      weather,
+      undefined,
+      solo ? (lowFilter ? 6 : compositeStages[view.integration?.stage ?? 'complete']) : 0,
+    )
     u.imageSize.value.copy(size)
     u.divider.value = right ? (other || study ? cut / size.x : view.divide / 100) : 1
     u.urban.value = city
@@ -508,6 +572,7 @@ export function cloudRenderer(
             ? optViews[optimization.view]
             : 0
           : diagnosticIds[study.diagnostic]
+      if (view.integration?.sources) u.diagnostic.value = 16
       if (pair)
         u.highlights.value.set(
           highlightTrials[pair[0].highlight],
@@ -564,11 +629,13 @@ export function cloudRenderer(
         u.lightModel.value = lightIds[model.light]
         u.airModel.value = airIds[model.air]
       }
-      if (pair) march.select(weather, pair[i])
+      if (pair) march.select(weather, pair[i], fast ? 1 : 0)
       const choice = experiment?.pair[i]
       if (spatialStudy) spatial.select(choice)
       if (trial)
         traversal.load(pair ? traversalFor(trial, pair[i]) : trial, i === 1, method !== 'clouds')
+      if (view.integration && method === 'clouds' && trial?.samplingDiagnostic === 'count')
+        u.sampleView.value = 1
       const config =
         method === 'reference' ? (view.comparison ?? sampling.reference) : sampling[quality]
       const cap = method === 'transmission' ? 768 : (choice?.width ?? config.cap)
@@ -656,6 +723,14 @@ export function cloudRenderer(
       bindTarget(renderer, buffer)
       renderer.render(march.scene, camera)
       output.value = buffer.texture
+      if (lowFilter && prefilter) {
+        filtered ??= allocate()
+        filtered.setSize(w, h)
+        uniforms.unfiltered.value = buffer.texture
+        bindTarget(renderer, filtered)
+        renderer.render(prefilter.scene, camera)
+        output.value = filtered.texture
+      }
       if (map) {
         // A diagnostic is a second draw with identical input. Never write
         // false colors to either frame used for reprojection.
@@ -750,6 +825,7 @@ export function cloudRenderer(
         (sum, t) => sum + t.width * t.height * (t.texture.type === HalfFloatType ? 8 : 4),
         0,
       )
+      const prefilterBytes = filtered ? filtered.width * filtered.height * (floating ? 8 : 4) : 0
       const skyBytes = allocated ? original.width * original.height * 4 : 0
       const historyBytes = spares.reduce(
         (n, b) => n + (b ? b.width * b.height * (b.texture.type === HalfFloatType ? 8 : 4) : 0),
@@ -759,6 +835,8 @@ export function cloudRenderer(
       const densityBytes = allocated ? 2 * (mapSize ** 2 * 4 + noiseSize ** 3) : 0
       return {
         ...atlas,
+        dimensions: active.map((t) => [t.width, t.height] as const),
+        prefilterBytes,
         historyBytes,
         mapBytes,
         historyStatus: historyStatus.slice(0, active.length),
@@ -778,6 +856,7 @@ export function cloudRenderer(
         densityBytes,
         targets: active.length,
         bytes:
+          prefilterBytes +
           historyBytes +
           mapBytes +
           spatial.bytes +
@@ -790,6 +869,7 @@ export function cloudRenderer(
     },
     dispose() {
       release()
+      prefilter?.dispose()
       shadow?.dispose()
       march.dispose()
       combine.dispose()

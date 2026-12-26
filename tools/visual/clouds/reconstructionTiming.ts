@@ -6,7 +6,8 @@ import { summary } from './passTimer.ts'
 declare global {
   interface Window {
     reconstructionTrace?: {
-      begin(): void
+      // Return true to update the observer projection in this same draw.
+      begin(utc?: number): boolean | void
       end(utc: number, flights?: readonly { entry: { id: string } }[]): void
     }
   }
@@ -17,6 +18,7 @@ export type Interval = {
   end: number
   peaks?: Peaks
   target?: string
+  pan?: { center: number; span: number }
 }
 export type HistorySample = {
   used: boolean
@@ -30,6 +32,7 @@ type Draw = {
   flight: boolean
   gpuMs: number | null
   history?: HistorySample
+  azimuth?: number
 }
 
 // Sent to the page by Playwright. Warm the renderer before entering this
@@ -66,6 +69,8 @@ export async function recordWindow(input: Interval & { timer: boolean; traceHist
       gl.drawingBufferHeight,
     ])
   const expected = signature()
+  const pan = input.pan
+  if (pan && s.view.azimuth !== pan.center) throw Error('Wrong starting camera')
   const queries: WebGLQuery[] = []
   const draws: Draw[] = []
   let active = false,
@@ -88,10 +93,20 @@ export async function recordWindow(input: Interval & { timer: boolean; traceHist
   try {
     let wall = 0
     window.reconstructionTrace = {
-      begin() {
+      begin(utc) {
         if (active) {
           failed = 'Missing end of sky draw'
           return
+        }
+        // Use simulation time rather than draw count. Each profile sees the
+        // same pan even when the GPU submits a different number of frames.
+        if (pan) {
+          if (utc === undefined) {
+            failed = 'Missing camera time'
+            return
+          }
+          const t = Math.max(0, Math.min(1, (utc - input.start) / (input.end - input.start)))
+          s.view.azimuth = (360 + pan.center + (t - 0.5) * pan.span) % 360
         }
         wall = performance.now()
         if (ext) {
@@ -104,6 +119,7 @@ export async function recordWindow(input: Interval & { timer: boolean; traceHist
           gl.beginQuery(ext.TIME_ELAPSED_EXT, q)
         }
         active = true
+        return !!pan
       },
       end(utc, flights) {
         if (!active) {
@@ -117,6 +133,7 @@ export async function recordWindow(input: Interval & { timer: boolean; traceHist
           wall,
           flight: !!input.target && !!flights?.some((f) => f.entry.id === input.target),
           gpuMs: null,
+          ...(pan && { azimuth: s.view.azimuth }),
         }
         // Record the just-rendered live frame, after closing its GPU query.
         // Allocated history and eligible history are distinct observations.
@@ -142,6 +159,7 @@ export async function recordWindow(input: Interval & { timer: boolean; traceHist
     delete window.reconstructionTrace
     const raw = window.emberProbe.sample()
     const rebuilds = window.cloudResources!().rebuilds - before
+    if (pan) s.view.azimuth = pan.center
     if (raw.contextLost || raw.hidden || signature() !== expected || active)
       throw Error('Invalid sky or settings')
     s.seek(seek)
@@ -162,6 +180,7 @@ export async function recordWindow(input: Interval & { timer: boolean; traceHist
     return { draws, rebuilds, waits: raw.waits }
   } finally {
     delete window.reconstructionTrace
+    if (pan) s.view.azimuth = pan.center
     document.removeEventListener('visibilitychange', interrupt)
     if (ext && active && !gl.isContextLost()) gl.endQuery(ext.TIME_ELAPSED_EXT)
     for (const q of queries) gl.deleteQuery(q)
@@ -191,6 +210,13 @@ export function verifyWindow(input: Interval, draws: Draw[], timer: boolean) {
       (timer && !(d.gpuMs !== null && Number.isFinite(d.gpuMs) && d.gpuMs > 0))
     )
       throw Error('Invalid frame measurement')
+    if (input.pan) {
+      const { center, span } = input.pan
+      const t = Math.max(0, Math.min(1, (d.utc - input.start) / (input.end - input.start)))
+      const expected = (360 + center + (t - 0.5) * span) % 360
+      if (!(span > 0 && d.azimuth !== undefined && Math.abs(d.azimuth - expected) < 1e-6))
+        throw Error('Wrong pan position for live draw')
+    } else if (d.azimuth !== undefined) throw Error('Unexpected camera path')
     if (!i) continue
     const prev = draws[i - 1]!
     if (d.wall <= prev.wall || d.utc <= prev.utc) throw Error('Interrupted study clock')

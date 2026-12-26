@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import {
   ArrowLeftRight,
   ChevronDown,
@@ -23,6 +32,13 @@ import { placeRegion, type Region } from '../../../src/simulation/clouds/weather
 import WeatherControls from './WeatherControls.vue'
 import GeneratorControls from './GeneratorControls.vue'
 import LightingPair from './LightingPair.vue'
+import ProfilePair from './ProfilePair.vue'
+import {
+  createProfileReview,
+  profileDisplay,
+  profileReviewKey,
+  profileViews,
+} from './profileReview'
 import TemporalPair from './TemporalPair.vue'
 import { labels as temporalLabels, temporalDisplay, views as temporalViews } from './temporal'
 import SpatialPair from './SpatialPair.vue'
@@ -42,6 +58,7 @@ import { trials } from './lab'
 import {
   adaptiveStudy,
   diagnostics,
+  integratedStudy,
   lightingStudy,
   reconstructionStudy,
   morphologyStudy,
@@ -60,30 +77,40 @@ const canvas = useTemplateRef('canvas')
 const study = useCloudStudy(canvas)
 const settings = study.settings
 const modern = !!settings.field
+const review = createProfileReview(settings)
+if (integratedStudy) {
+  provide(profileReviewKey, review)
+  watch(
+    () => settings.sceneVisit,
+    () => {
+      if (review.session.blind) review.start(study.scene.id)
+    },
+  )
+}
 const comparingModels = computed(() => morphologyStudy && settings.axis === 'shape')
-const phaseTitle = computed(() =>
-  temporalStudy
-    ? 'C.5.4.4b'
-    : spatialStudy
-      ? 'C.5.4.4a'
-      : optimizationStudy
-        ? 'C.5.4.3'
-        : adaptiveStudy
-          ? 'C.5.4.2'
-          : reconstructionStudy
-            ? 'C.5.4.1'
-            : lightingStudy
-              ? 'C.5.3'
-              : morphologyStudy
-                ? 'C.5.2'
-                : diagnostics
-                  ? 'C.5.1'
-                  : modern
-                    ? 'Phase C'
-                    : settings.airMode
-                      ? 'Clear sky'
-                      : 'Cloud study',
-)
+// Later studies reuse the earlier controls, so the newest enabled edition
+// determines both the compact scene heading and the accessible page name.
+const edition = computed(() => {
+  if (integratedStudy)
+    return { tag: 'C.5.4.5', name: 'C.5.4.5 · Integrated cloud renderer and quality profiles' }
+  if (temporalStudy)
+    return { tag: 'C.5.4.4b', name: 'Temporal cloud reconstruction and motion compensation study' }
+  if (spatialStudy)
+    return {
+      tag: 'C.5.4.4a',
+      name: 'Deterministic cloud sampling and spatial reconstruction study',
+    }
+  if (optimizationStudy)
+    return { tag: 'C.5.4.3', name: 'Cloud illumination and atmospheric optimization study' }
+  if (adaptiveStudy) return { tag: 'C.5.4.2', name: 'Adaptive cloud sampling study' }
+  if (reconstructionStudy) return { tag: 'C.5.4.1', name: 'Cloud reconstruction study' }
+  if (lightingStudy) return { tag: 'C.5.3', name: 'Cloud illumination study' }
+  if (morphologyStudy) return { tag: 'C.5.2', name: 'Cloud morphology study' }
+  if (diagnostics) return { tag: 'C.5.1', name: 'Cloud diagnostics' }
+  if (modern) return { tag: 'Phase C', name: 'Phase C cloud study' }
+  if (settings.airMode) return { tag: 'Clear sky', name: 'Clear sky study' }
+  return { tag: 'Cloud study', name: 'Cloud study' }
+})
 const methods = computed<Partial<Record<Method, string>>>(() =>
   modern
     ? {
@@ -108,24 +135,23 @@ const hidden = ref(false)
 const aiming = ref<{ deck: Deck; radius: number; kind?: Region['kind']; id?: number } | null>(null)
 const label = (m: Method) =>
   modern || m === 'off' ? methods.value[m] : m + ' · ' + methods.value[m]
+function profileNames() {
+  if (integratedStudy) return [review.label('profileLeft'), review.label('profileRight')]
+  if (temporalStudy)
+    return [temporalLabels[settings.temporalLeft], temporalLabels[settings.temporalRight]]
+  if (spatialStudy) return spatialPair(settings).map(spatialLabel)
+  if (optimizationStudy) return optimizationPair(settings).map(optimizationLabel)
+  if (adaptiveStudy) return [samplerLabel(settings), samplerLabel(settings, true)]
+  if (reconstructionStudy) return [filters[settings.filterLeft], filters[settings.filterRight]]
+  if (lightingStudy) return lightingPair(settings).map(renderingLabel)
+  if (comparingModels.value)
+    return [profileLabel(settings, 'left'), profileLabel(settings, 'right')]
+  return [methods.value[settings.method], methods.value[settings.other]]
+}
 const dividerLabel = computed(() => {
   if (spatialStudy && settings.method !== 'B')
     return diagnosticLabel.value + ' on both sides · ' + Math.round(settings.divide) + '% left'
-  const [left, right] = temporalStudy
-    ? [temporalLabels[settings.temporalLeft], temporalLabels[settings.temporalRight]]
-    : spatialStudy
-      ? spatialPair(settings).map(spatialLabel)
-      : optimizationStudy
-        ? optimizationPair(settings).map(optimizationLabel)
-        : adaptiveStudy
-          ? [samplerLabel(settings), samplerLabel(settings, true)]
-          : reconstructionStudy
-            ? [filters[settings.filterLeft], filters[settings.filterRight]]
-            : lightingStudy
-              ? lightingPair(settings).map(renderingLabel)
-              : comparingModels.value
-                ? [profileLabel(settings, 'left'), profileLabel(settings, 'right')]
-                : [methods.value[settings.method], methods.value[settings.other]]
+  const [left, right] = profileNames()
   return (
     left +
     ' ' +
@@ -141,6 +167,10 @@ const diagnosticLabel = computed(() => {
   if (!lightingStudy) return ''
   const method = settings.method
   if (method === 'off') return 'Clear sky'
+  if (integratedStudy) {
+    if (method === 'C') return 'Dense reference · Luminous'
+    return settings.profileView === 'final' ? '' : profileViews[settings.profileView]
+  }
   if (temporalStudy) {
     if (method === 'C') return 'Dense reference · Luminous'
     return settings.temporalView === 'final' ? '' : temporalViews[settings.temporalView]
@@ -159,7 +189,8 @@ const diagnosticLabel = computed(() => {
   return [method === 'C' ? 'Reference' : '', view].filter(Boolean).join(' · ')
 })
 function showMethod(method: Method) {
-  if (temporalStudy) temporalDisplay(settings, method)
+  if (integratedStudy) profileDisplay(settings, method)
+  else if (temporalStudy) temporalDisplay(settings, method)
   else if (spatialStudy) spatialDisplay(settings, method)
   else if (optimizationStudy) optimizationDisplay(settings, method)
   else if (adaptiveStudy) showDisplay(settings, method)
@@ -437,29 +468,7 @@ onBeforeUnmount(() => {
   <main
     class="aurora wx carbon-surface"
     :class="{ 'wx-phase': modern, 'wx-models': morphologyStudy, 'wx-lighting': lightingStudy }"
-    :aria-label="
-      temporalStudy
-        ? 'Temporal cloud reconstruction and motion compensation study'
-        : spatialStudy
-          ? 'Deterministic cloud sampling and spatial reconstruction study'
-          : optimizationStudy
-            ? 'Cloud illumination and atmospheric optimization study'
-            : adaptiveStudy
-              ? 'Adaptive cloud sampling study'
-              : reconstructionStudy
-                ? 'Cloud reconstruction study'
-                : lightingStudy
-                  ? 'Cloud illumination study'
-                  : morphologyStudy
-                    ? 'Cloud morphology study'
-                    : diagnostics
-                      ? 'Cloud diagnostics'
-                      : modern
-                        ? 'Phase C cloud study'
-                        : settings.airMode
-                          ? 'Clear sky study'
-                          : 'Cloud study'
-    "
+    :aria-label="edition.name"
   >
     <LunarStatus />
     <canvas
@@ -540,7 +549,7 @@ onBeforeUnmount(() => {
       <div v-else class="study-top">
         <div class="scene-nav carbon-box">
           <label class="scene-choice ui-focus">
-            <span>{{ phaseTitle }} · {{ study.scene.id }}</span>
+            <span>{{ edition.tag }} · {{ study.scene.id }}</span>
             <strong>{{ study.scene.name }}</strong><ChevronDown />
             <select aria-label="Scene" :value="study.scene.id" @change="scene">
               <option v-for="s in scenes" :key="s.id" :value="s.id">
@@ -563,7 +572,8 @@ onBeforeUnmount(() => {
           role="group"
           aria-label="Rendering method"
         >
-          <TemporalPair v-if="temporalStudy" :settings="settings" />
+          <ProfilePair v-if="integratedStudy" :settings="settings" />
+          <TemporalPair v-else-if="temporalStudy" :settings="settings" />
           <SpatialPair v-else-if="spatialStudy" :settings="settings" />
           <OptimizationPair v-else-if="optimizationStudy" :settings="settings" />
           <SamplingPair v-else-if="adaptiveStudy" :settings="settings" />
@@ -724,7 +734,30 @@ onBeforeUnmount(() => {
           </p>
           <template v-if="modern">
             <template v-if="lightingStudy">
-              <template v-if="temporalStudy">
+              <template v-if="integratedStudy">
+                <p>
+                  Choose a profile above the sky. Use Split view to try a second one. Close the
+                  split to keep the left view. Under Adjust → Compare, pin a profile to hold its
+                  rendering settings while changing the other. Both share the same camera, clock,
+                  weather and local edits.
+                </p>
+                <p>
+                  Start a blind comparison to hide the names. A and B follow their profiles when you
+                  swap sides, close the split or replay. Changing scenes starts a new trial. Vote or
+                  reveal without voting under Compare. Results last until reload.
+                </p>
+                <p>
+                  Try the slow pan on CL24, compare the banks in CL31, then follow sunlight or
+                  moonlight through an opening in CL23 or CL27. B shows the chosen profiles, C shows
+                  the shared dense Luminous reference and T isolates direct transmission.
+                </p>
+                <p>
+                  <a href="/?phase=c544b" target="_blank" rel="noopener"
+                    >Review temporal rendering in C.5.4.4b</a
+                  >.
+                </p>
+              </template>
+              <template v-else-if="temporalStudy">
                 <p>
                   Start with Linear and Camera in CL24. Open Adjust → Compare and play the camera
                   pan. It turns and returns while the weather stays still. Follow the smaller tower,

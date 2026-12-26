@@ -12,6 +12,7 @@ type Allocation = Pick<
   | 'skyBytes'
   | 'densityBytes'
   | 'boundsBytes'
+  | 'dimensions'
   | 'widths'
   | 'noiseBytes'
   | 'historyBytes'
@@ -38,6 +39,10 @@ export function reportStorage(next: Allocation | undefined) {
     last?.historyStatus[1] !== next?.historyStatus[1] ||
     last?.historyUsed[0] !== next?.historyUsed[0] ||
     last?.historyUsed[1] !== next?.historyUsed[1] ||
+    last?.dimensions[0]?.[0] !== next?.dimensions[0]?.[0] ||
+    last?.dimensions[0]?.[1] !== next?.dimensions[0]?.[1] ||
+    last?.dimensions[1]?.[0] !== next?.dimensions[1]?.[0] ||
+    last?.dimensions[1]?.[1] !== next?.dimensions[1]?.[1] ||
     last?.widths[0] !== next?.widths[0] ||
     last?.widths[1] !== next?.widths[1] ||
     last?.floatSupported !== next?.floatSupported ||

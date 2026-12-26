@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, shallowRef, watch } from 'vue'
+import { ref, shallowRef, watch, onDeactivated, onBeforeUnmount, useTemplateRef } from 'vue'
 import { ArrowLeft, ArrowRight } from '@lucide/vue'
 import type { View } from '../../../src/observer/view'
 import { cameraPose, paths, type CameraPath } from './spatial'
+import { integratedStudy } from './weather'
 import type { useCloudStudy } from './study'
 
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
@@ -10,6 +11,49 @@ const path = ref<CameraPath>('pan')
 const step = ref(0.25)
 const frame = ref(0)
 const anchor = shallowRef<View>()
+const moving = ref(false)
+const playButton = useTemplateRef('playButton')
+let cancel: (() => void) | undefined
+function playPath() {
+  if (moving.value) {
+    cancel?.()
+    return
+  }
+  const session = new AbortController()
+  moving.value = true
+  move(0)
+  let previous = performance.now()
+  function tick(now: number) {
+    if (now - previous >= 80) {
+      previous = now
+      move(frame.value + 1)
+    }
+    if (frame.value === 16) stop()
+    else scheduled = requestAnimationFrame(tick)
+  }
+  let scheduled = requestAnimationFrame(tick)
+  function stop() {
+    session.abort()
+    cancelAnimationFrame(scheduled)
+    moving.value = false
+    cancel = undefined
+  }
+  cancel = stop
+  function interrupted(e: Event) {
+    if (
+      e.target instanceof Node &&
+      playButton.value?.contains(e.target) &&
+      (e.type === 'pointerdown' || (e instanceof KeyboardEvent && [' ', 'Enter'].includes(e.key)))
+    )
+      return
+    stop()
+  }
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'input', 'resize', 'visibilitychange']) {
+    window.addEventListener(type, interrupted, { capture: true, signal: session.signal })
+  }
+}
+onBeforeUnmount(() => cancel?.())
+onDeactivated(() => cancel?.())
 function move(n: number) {
   const canvas = document.querySelector<HTMLCanvasElement>('canvas[aria-label="Night sky"]')
   if (!canvas?.width || !canvas.height) return
@@ -23,6 +67,7 @@ function move(n: number) {
   Object.assign(study.view, cameraPose(anchor.value, path.value, n, step.value, height))
 }
 function reset() {
+  cancel?.()
   anchor.value = undefined
   frame.value = 0
 }
@@ -49,6 +94,9 @@ watch(() => study.settings.sceneVisit, reset)
       </option>
     </select>
   </label>
+  <button v-if="integratedStudy" ref="playButton" class="ui-button" @click="playPath">
+    {{ moving ? 'Stop camera path' : 'Play camera path' }}
+  </button>
   <label class="study-range"
     >Camera step<span>{{ frame }} / 16</span>
     <input
@@ -84,8 +132,8 @@ watch(() => study.settings.sceneVisit, reset)
     </button>
   </div>
   <p v-if="['pan', 'diagonal', 'vertical'].includes(path)">
-    Step size uses the 512 px control grid at the center of the view. The diagonal path reverses at
-    step 8.
+    Step size uses the {{ integratedStudy ? 'shared' : '512 px' }} control grid at the center of the
+    view. The diagonal path reverses at step 8.
   </p>
 </template>
 <style scoped>

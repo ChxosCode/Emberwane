@@ -7,6 +7,7 @@ import { measurePasses } from './passTimer'
 import type { useCloudStudy } from './study'
 import { diagnostics as samplingViews, samplerLabel } from './adaptive'
 import {
+  integratedStudy,
   adaptiveStudy,
   lightingStudy,
   morphologyStudy,
@@ -17,6 +18,7 @@ import {
 } from './weather'
 import { spatialLabel, spatialPair, views as spatialViews } from './spatial'
 import { views as temporalViews } from './temporal'
+import ProfileLab from './ProfileLab.vue'
 import TemporalStatus from './TemporalStatus.vue'
 import { optimizationLabel, optimizationPair, views } from './optimization'
 import { outputs, renderingLabel } from './lighting'
@@ -95,7 +97,8 @@ async function time() {
 <template>
   <p>{{ notes[study.scene.id] ?? study.scene.detail }}</p>
   <template v-if="lightingStudy">
-    <template v-if="temporalStudy">
+    <ProfileLab v-if="integratedStudy" :study="study" />
+    <template v-else-if="temporalStudy">
       <h3>Temporal reconstruction</h3>
       <p v-if="s.method === 'off'">Clear sky · Cloud textures released</p>
       <p v-else-if="s.method === 'A'">Transmission · Shared direct beam</p>
@@ -184,7 +187,8 @@ async function time() {
         Close the comparison to time the left {{ adaptiveStudy ? 'sampler' : 'filter' }} alone.
       </p>
     </template>
-    <p v-if="temporalStudy">
+    <p v-if="integratedStudy">{{ profileLabel(s, 'left') }} · Blue noise 75% · Luminous</p>
+    <p v-else-if="temporalStudy">
       {{ profileLabel(s, 'left') }} · Blue noise 75% · Luminous.
       <a href="/?phase=c544a" target="_blank" rel="noopener">Compare spatial methods in C.5.4.4a</a>
     </p>
@@ -215,8 +219,10 @@ async function time() {
           </dd></template
         >
         <template v-if="spatialStudy">
-          <dt>Cloud caps in use</dt>
-          <dd>{{ stats.widths.join(' / ') }} px</dd>
+          <template v-if="!integratedStudy">
+            <dt>Cloud caps in use</dt>
+            <dd>{{ stats.widths.join(' / ') }} px</dd>
+          </template>
           <dt>Noise tile</dt>
           <dd>{{ (stats.noiseBytes / 1024).toFixed(1) }} KiB</dd>
         </template>

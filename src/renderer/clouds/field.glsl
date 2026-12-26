@@ -102,6 +102,11 @@ float bankDensity(int f,vec2 xy,float h,float mask,float broad,float fine){
     float plumes=iceCloud(f,xy*vec2(shapeIce.w,.36)+shapeOffset[2].xy,xy*vec2(.039,.011)+shapeOffset[3].xy,fine);
     return f==3?mask*max(0.,plumes-.61*(1.-mask)):mask*plumes;
   }
+  #ifdef PROFILE_VOLUME
+  // A vanishing envelope cannot contribute. Placed formations have
+  // already been evaluated separately before this generated-bank call.
+  if(h<=.029 || h>=1.)return 0.;
+  #endif
   float body=textureLod(billows,vec3(xy*.325,h*.295)+shapeOffset[0],0.).r-.5;
   float small=textureLod(billows,vec3(xy*shapeEdge.z,h*.79)+shapeOffset[1],0.).r-.5;
   float edge=.58*small+.42*(fine-.5);
@@ -110,6 +115,9 @@ float bankDensity(int f,vec2 xy,float h,float mask,float broad,float fine){
   float rough=f==2?.15:f==1?.65:1.;
   float base=.062+rough*(.04*body+.025*small);
   float floorMass=smoothstep(base,base+.078,h);
+  #ifdef PROFILE_VOLUME
+  if(floorMass==0.)return 0.;
+  #endif
   float erosion=shapeLow.w*rough*(.23*edge-.046);
   float knead=(.22+.52*shapeLow.y)*variation+.055*edge;
   float taper=smoothstep(.01,1.,mask+erosion);

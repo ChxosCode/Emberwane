@@ -1,7 +1,11 @@
 // C.5.4.4a only. RGB already carries opacity. Alpha stores remaining
 // transmission. Every operation below uses the same convex weights for
 // all four channels. Never filter the sky, a sharp source or a prior frame.
+#if defined(PROFILE_SOLO) || defined(PROFILE_FILTER)
+const int spatialView=0;
+#else
 uniform int spatialView;
+#endif
 uniform vec4 spatialLeft,spatialRight; // method, strength, sensitivity, reserved
 
 vec4 cloudTap(sampler2D tex,vec2 uv,int encoding){
@@ -58,6 +62,9 @@ vec4 spatialLayer(sampler2D tex,vec2 uv,float radius,int encoding,vec4 settings,
     float varied=smoothstep(0.,.04,change);
     return mix(base,wide,settings.y*varied*mix(.68,.22,edge));
   }
+  #if defined(PROFILE_FILTER) || defined(PROFILE_SOLO)
+  return base;
+  #else
   vec4 center=cloudTap(tex,uv,encoding);
   low=min(low,center.a);
   high=max(high,center.a);
@@ -76,4 +83,5 @@ vec4 spatialLayer(sampler2D tex,vec2 uv,float radius,int encoding,vec4 settings,
               affinity(c,center,t,scale),affinity(e,center,t,scale));
   vec4 filtered=(wc*center+w.x*a+w.y*b+w.z*c+w.w*e)/(wc+dot(w,vec4(1.)));
   return mix(base,filtered,settings.y*edge);
+  #endif
 }

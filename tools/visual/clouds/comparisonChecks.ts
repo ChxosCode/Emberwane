@@ -107,7 +107,7 @@ export async function crossingsAndTouch(
 
   return peaks
 }
-export async function comparisonChecks(phase: 'c543' | 'c544a' | 'c544b') {
+export async function comparisonChecks(phase: 'c543' | 'c544a' | 'c544b' | 'c545') {
   const { values } = parseArgs({
     options: {
       url: { type: 'string', default: 'http://127.0.0.1:5196/' },
@@ -168,11 +168,13 @@ export async function comparisonChecks(phase: 'c543' | 'c544a' | 'c544b') {
     await expect(
       p.getByRole('main', {
         name:
-          phase === 'c544b'
-            ? 'Temporal cloud reconstruction and motion compensation study'
-            : phase === 'c544a'
-              ? 'Deterministic cloud sampling and spatial reconstruction study'
-              : 'Cloud illumination and atmospheric optimization study',
+          phase === 'c545'
+            ? /C\.5\.4\.5/
+            : phase === 'c544b'
+              ? 'Temporal cloud reconstruction and motion compensation study'
+              : phase === 'c544a'
+                ? 'Deterministic cloud sampling and spatial reconstruction study'
+                : 'Cloud illumination and atmospheric optimization study',
       }),
     ).toBeVisible()
     await p.waitForFunction(() => window.cloudStudy?.ready || window.cloudStudy?.error)
@@ -180,11 +182,18 @@ export async function comparisonChecks(phase: 'c543' | 'c544a' | 'c544b') {
     await settle(p)
     await expect(select(p, 'Scene')).toHaveValue('CL02')
     await expect(select(p, 'Scene').locator('option')).toHaveCount(35)
-    await expect(select(p, 'Left rendering')).toHaveValue(phase === 'c544b' ? 'linear' : 'control')
-    await expect(select(p, 'Right rendering')).toHaveValue(
-      phase === 'c544b' ? 'camera' : 'candidate',
-    )
-    if (phase !== 'c544b') await expect(select(p, 'Comparison mode')).toHaveValue('combined')
+    if (phase === 'c545') {
+      await expect(select(p, 'Rendering')).toHaveValue('detail')
+      await expect(button(p, 'Split view')).toBeVisible()
+    } else {
+      await expect(select(p, 'Left rendering')).toHaveValue(
+        phase === 'c544b' ? 'linear' : 'control',
+      )
+      await expect(select(p, 'Right rendering')).toHaveValue(
+        phase === 'c544b' ? 'camera' : 'candidate',
+      )
+      if (phase !== 'c544b') await expect(select(p, 'Comparison mode')).toHaveValue('combined')
+    }
     assert.deepEqual(errors, [])
     return p
   }

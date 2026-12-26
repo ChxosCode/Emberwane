@@ -103,10 +103,12 @@ type SpatialLook = {
   clear?: never
   background?: never
 }
-export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b') {
+export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b' | 'C.5.4.5') {
+  const integrated = edition === 'C.5.4.5'
   const temporal = edition === 'C.5.4.4b'
   const spatial = edition !== 'C.5.4.3'
   const { values } = parseArgs({
+    args: process.argv.slice(integrated ? 3 : 2),
     options: {
       url: { type: 'string', default: 'http://127.0.0.1:5196/' },
       out: { type: 'string' },
@@ -115,6 +117,7 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b') {
       frames: { type: 'string', default: temporal ? '10' : '12' },
       profiles: { type: 'string' },
       tracks: { type: 'string' },
+      variant: { type: 'string' },
     },
   })
   const url = new URL(values.url)
@@ -125,7 +128,20 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b') {
       !url.password,
     'Use a loopback study URL',
   )
-  url.search = temporal ? '?phase=c544b' : spatial ? '?phase=c544a' : '?phase=c543'
+  const variant = values.variant ?? 'integrated'
+  assert(
+    integrated
+      ? ['integrated', 'baseline', 'legacy', 'prefilter'].includes(variant)
+      : !values.variant,
+  )
+  url.search =
+    integrated && variant !== 'legacy'
+      ? '?phase=c545'
+      : temporal || integrated
+        ? '?phase=c544b'
+        : spatial
+          ? '?phase=c544a'
+          : '?phase=c543'
   const mode = values.mode === 'capture' ? 'stills' : values.mode
   assert(
     values.out && (mode === 'stills' || mode === 'motion'),
@@ -147,7 +163,13 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b') {
     )
     return selection
   }
-  const route = temporal ? '/__c544b/' : spatial ? '/__c544a/' : '/__c543/'
+  const route = integrated
+    ? '/__c545/'
+    : temporal
+      ? '/__c544b/'
+      : spatial
+        ? '/__c544a/'
+        : '/__c543/'
   const source = (file: string) => new URL(route + file, url).href
   const saved = new Map<string, string>(),
     errors: string[] = [],
@@ -175,10 +197,24 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b') {
     const method = v.clear ? 'off' : v.dense ? 'C' : 'B'
     const optView = v.background ? 'background' : 'final'
     const { resources, actual, sources } = await p.evaluate(
-      async ({ choice, method, optView, utcMs, view }) => {
+      async ({ choice, method, optView, utcMs, view, variant, integrated, key }) => {
         const study = window.cloudStudy,
           cfg = study.settings
         const isSpatial = 'width' in choice
+        if (integrated) {
+          const profile = key === 'dense' ? 'detail' : key
+          Object.assign(
+            cfg,
+            variant === 'legacy'
+              ? { temporalLeft: profile, temporalRight: profile, temporalView: 'final' }
+              : {
+                  profileLeft: profile,
+                  profileRight: profile,
+                  profileView: 'final',
+                  profileVariant: variant,
+                },
+          )
+        }
         if (isSpatial) {
           Object.assign(cfg, {
             method,
@@ -209,6 +245,14 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b') {
           cfg.spacingM !== 350
         )
           throw Error(study.error || 'Unmatched cloud capture')
+        if (
+          integrated &&
+          method === 'B' &&
+          (variant === 'legacy'
+            ? cfg.temporalLeft !== key
+            : cfg.profileLeft !== key || cfg.profileVariant !== variant)
+        )
+          throw Error('Wrong quality profile')
         const resources = window.cloudResources!()
         if (
           resources.targets !== (method === 'off' ? 0 : 1) ||
@@ -237,7 +281,7 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b') {
           },
         }
       },
-      { choice: v.choice, method, optView, utcMs, view },
+      { choice: v.choice, method, optView, utcMs, view, variant, integrated, key: v.key },
     )
     const { id, landscape, field, structure, tuning, air, sunlight, moonlight, generator } = s
     if ('width' in v.choice) {
@@ -312,6 +356,7 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b') {
       const report = {
         mode,
         edition,
+        ...(integrated && { variant }),
         quality: 'standard',
         filter: spatial ? 'varied' : 'linear',
         maxSamples: 64,
@@ -330,6 +375,7 @@ export function captureSession(edition: 'C.5.4.3' | 'C.5.4.4a' | 'C.5.4.4b') {
   return {
     mode,
     count,
+    variant,
     scenes,
     source,
     take,

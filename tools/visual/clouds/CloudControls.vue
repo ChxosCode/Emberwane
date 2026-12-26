@@ -3,6 +3,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import {
   adaptiveStudy,
   diagnostics,
+  integratedStudy,
   lightingStudy,
   morphologyStudy,
   optimizationStudy,
@@ -10,6 +11,8 @@ import {
   temporalStudy,
   selectMethod,
 } from './weather'
+import { useProfileReview } from './profileReview'
+import ProfileControls from './ProfileControls.vue'
 import SpatialControls from './SpatialControls.vue'
 import TemporalControls from './TemporalControls.vue'
 import OptimizationControls from './OptimizationControls.vue'
@@ -40,6 +43,7 @@ import Readings from './Readings.vue'
 
 const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
 const emit = defineEmits<{ place: [Deck, Region['kind'], number?] }>()
+const review = integratedStudy ? useProfileReview() : undefined
 const config = computed(() => study.settings.field!)
 const pages = [
   'Compare',
@@ -167,6 +171,7 @@ const count = computed(() => config.value.regions.length)
       :key="name"
       class="carbon-button"
       :aria-pressed="tab === name"
+      :disabled="name === 'Lab' && !!review?.session.blind"
       @click="tab = name"
     >
       {{ name }}
@@ -183,7 +188,10 @@ const count = computed(() => config.value.regions.length)
     Clear hides all clouds.
     <button class="phase-link" @click="selectMethod(study.settings, 'B')">Show clouds</button>
   </p>
-  <template v-if="temporalStudy">
+  <KeepAlive v-if="integratedStudy">
+    <ProfileControls v-if="tab === 'Compare'" :study="study" />
+  </KeepAlive>
+  <template v-else-if="temporalStudy">
     <TemporalControls v-if="tab === 'Compare'" :study="study" />
   </template>
   <KeepAlive v-else-if="spatialStudy">
@@ -376,7 +384,7 @@ const count = computed(() => config.value.regions.length)
     </template>
     <button class="ui-button" v-if="undo" @click="restore"><Undo2 />Undo reset</button>
   </template>
-  <LabControls v-else-if="tab === 'Lab'" :study="study" />
+  <LabControls v-else-if="tab === 'Lab' && !review?.session.blind" :study="study" />
   <AirControls v-else-if="tab === 'Air'" :study="study" />
   <div v-if="morphologyStudy" v-show="tab === 'Readings'" class="model-readings">
     <Readings :study="study" />

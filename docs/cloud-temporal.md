@@ -60,7 +60,7 @@ The 384 px half-float history adds 0.703 MiB per temporal side. At 2×, the high
 
 **Recovery.** All recorded starts and stops for the temporal methods matched the corresponding independent frames. Both browsers tested scripted 30, 60 and 120 Hz paths followed by a pause at the same UTC and pose. Within each browser and precision configuration the paused images agreed with an independent seek. All ten CL08 flash poses rejected history and matched Linear. The checks also cover the first frame after the flash and the display-only aurora. CL06 and CL22 retained the measured cloudy peak shifts of −3.25 and −78.15625 ms. The largest offset of a measured peak to its nearest live draw was below 6.55 ms.
 
-**For joint review.** The study did not demonstrate the desired 20% stability improvement over the strongest independent option across multiple scenes or a reliable performance gain. Keep Detail as the primary independent choice, with Smooth and Linear available for quality-profile work. Leave temporal upscaling deferred. This is a research recommendation, not a production selection.
+**Review decision.** Defer C.5.4.4c. [C.5.4.5](cloud-profiles.md) compares independent frames in the integrated renderer. The study did not demonstrate the desired 20% stability improvement over the strongest independent option across multiple scenes or a reliable performance gain. Keep Detail as the primary independent choice, with Smooth and Linear available for quality-profile work. Leave temporal upscaling deferred. This is a research recommendation, not a production selection.
 
 ## Reproduce locally
 

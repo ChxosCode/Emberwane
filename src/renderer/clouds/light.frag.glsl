@@ -1,7 +1,11 @@
 varying vec3 ray;
 
 uniform bool airLit;
+#ifdef PROFILE_VOLUME
+const int shadows=1;
+#else
 uniform int shadows;
+#endif
 #ifndef ADAPTIVE_STUDY
 uniform int samples;
 uniform int lightGroup;

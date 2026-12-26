@@ -12,6 +12,7 @@ import { exampleObservation } from '../../../src/observer/examples'
 import { createScenario, openingAt } from '../../../src/scenarios'
 import { scenes as auroras, siteOf, studyScenario } from '../aurora/scenes'
 import {
+  integratedStudy,
   adaptiveStudy,
   decks,
   diagnostics,
@@ -525,12 +526,17 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
     ...optimizationSettings(previous),
     ...spatialSettings(previous),
     ...temporalSettings(previous),
+    profileLeft: previous?.profileLeft ?? 'detail',
+    profileRight: previous?.profileRight ?? 'smooth',
+    profileView: previous?.profileView ?? 'final',
+    profileVariant: previous?.profileVariant ?? 'integrated',
     ...(adaptiveStudy && { filterLeft: 'linear' as const, filterRight: 'linear' as const }),
     ...(reconstructionStudy &&
       !previous && {
         lightingLeft: { light: 'analytical', air: 'transport' } as const,
       }),
-    ...comparisonSettings(morphologyStudy, previous),
+    ...comparisonSettings(morphologyStudy, integratedStudy ? undefined : previous),
+    ...(integratedStudy && s.id === 'CL03' && { left: 'sculpted' as const }),
     ...(lightingStudy && { axis: 'sampling' as const }),
     sceneVisit: (previous?.sceneVisit ?? 0) + 1,
     trial: previous?.trial ?? 'reference',
@@ -547,7 +553,7 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
     air: { ...normalAir },
     method: previous?.method ?? 'B',
     other: previous?.other ?? (phaseC ? 'off' : 'A'),
-    split: previous?.split ?? lightingStudy,
+    split: previous?.split ?? (lightingStudy && !integratedStudy),
     divide: previous?.divide ?? 50,
     quality: previous?.quality ?? 'standard',
     seed: s.seed,

@@ -4,6 +4,8 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
+**[Phase C.5.4.5 · Integrated cloud renderer and quality profiles](docs/cloud-profiles.md).** Start `npm run study:clouds` and open [the profile viewer](http://127.0.0.1:5196/?phase=c545). Press **S** for a split view. In **Adjust → Compare**, pin a profile or start a blind comparison. Both views share the same sky. Votes last until reload. The main app and scenario files are unchanged.
+
 **[Phase C.5.4.4b · Temporal reconstruction and motion compensation](docs/cloud-temporal.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c544b`. Select **CL24 · Side-lit towers**, then **Adjust → Compare → Play camera pan**. Compare Linear with Camera, then try Detail or Smooth. Pause or seek to return to an independent frame. This experiment is confined to the research viewer.
 
 **[Phase C.5.4.4a · Deterministic sampling and spatial reconstruction](docs/cloud-spatial.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c544a`. Choose **CL24 · Side-lit towers**, press **M** and use **Adjust → Compare → Camera motion**. Compare Configuration B with a smaller cloud buffer, then try **Solar glow** in CL23. This is a local research viewer.
