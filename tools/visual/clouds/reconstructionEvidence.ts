@@ -71,10 +71,12 @@ export async function detailAtKey({
   source,
   reference,
   crop,
+  rows = false,
 }: {
   source: string
   reference: string
   crop: PanCrop
+  rows?: boolean
 }) {
   const { x, y, width, height } = crop
   const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
@@ -114,7 +116,25 @@ export async function detailAtKey({
     if (i >= width) edge(i, i - width)
   }
   const edges = 2 * width * height - width - height
+  // Coherent horizontal bands can follow the same sky across a pan.
+  // Compare adjacent row means of signed error, so alternating bright
+  // and dark stripes count even when their overall mean bias is zero.
+  let rowDelta = 0
+  if (rows && height > 1) {
+    let previous = 0
+    for (let y = 0; y < height; y++) {
+      let sum = 0
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x
+        sum += a[i]! - b[i]!
+      }
+      if (y) rowDelta += Math.abs(sum - previous)
+      previous = sum
+    }
+    rowDelta /= width * (height - 1)
+  }
   return {
+    ...(rows && { rowDelta }),
     lumaMAE: delta / a.length,
     lumaBias: brightness / a.length,
     edgeMAE: gradientError / edges,

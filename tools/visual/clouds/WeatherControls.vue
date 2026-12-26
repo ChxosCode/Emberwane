@@ -14,6 +14,7 @@ import {
   decks,
   editLayer,
   selectMethod,
+  spatialStudy,
 } from './weather'
 import type { useCloudStudy } from './study'
 import TimeControls from '../aurora/TimeControls.vue'
@@ -255,7 +256,7 @@ function sizeGap(e: Event) {
       <option value="mountain-valley">Mountain Valley</option>
     </select></label
   >
-  <label v-if="!settings.airMode"
+  <label v-if="!settings.airMode && !spatialStudy"
     >Resolution<select class="ui-field" v-model="settings.quality">
       <option value="light">Light · 420 px</option>
       <option value="standard">Standard · {{ settings.field ? 512 : 768 }} px</option>

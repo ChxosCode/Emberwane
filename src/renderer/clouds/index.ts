@@ -40,6 +40,8 @@ import field from './field.glsl?raw'
 import lighting from './light.frag.glsl?raw'
 import composite from './composite.frag.glsl?raw'
 import reconstruct from './reconstruct.glsl?raw'
+import spatialFilter from './spatial.glsl?raw'
+import { bindSpatial, spatialRadius, type SpatialStudy } from './spatial'
 import { filterMode, type Reconstruction } from './reconstruction'
 import { sampling, type CloudPass, type Sampling } from './sampling'
 import clearSky from '../shaders/clearSky.glsl?raw'
@@ -78,6 +80,7 @@ export interface CloudView {
   reconstruction?: Reconstruction
   traversal?: Traversal
   optimization?: OptimizationStudy
+  spatial?: SpatialStudy
   quality: Exclude<keyof typeof sampling, 'reference'>
   comparison?: Sampling
   measure?: (pass: CloudPass, draw: () => void) => void
@@ -158,9 +161,11 @@ export function cloudRenderer(
   sky: Scene,
   terrain: Surface,
   light: Illumination,
-  studyMode: 'clouds' | 'lighting' | 'reconstruction' | 'sampling' | 'optimization' = 'clouds',
+  studyMode:
+    'clouds' | 'lighting' | 'reconstruction' | 'sampling' | 'optimization' | 'spatial' = 'clouds',
 ) {
-  const optimizationStudy = studyMode === 'optimization'
+  const spatialStudy = studyMode === 'spatial'
+  const optimizationStudy = spatialStudy || studyMode === 'optimization'
   const adaptiveStudy = optimizationStudy || studyMode === 'sampling'
   const reconstructionStudy = adaptiveStudy || studyMode === 'reconstruction'
   const lightingStudy = reconstructionStudy || studyMode === 'lighting'
@@ -171,6 +176,7 @@ export function cloudRenderer(
   const data = bindField()
   const bounds = bindBounds()
   const traversal = bindTraversal()
+  const spatial = bindSpatial()
   const grid = shadowGrid(renderer)
   const plane = new PlaneGeometry(2, 2)
   const original = new WebGLRenderTarget(1, 1, { depthBuffer: false })
@@ -178,6 +184,7 @@ export function cloudRenderer(
     ...data.uniforms,
     ...bounds.uniforms,
     ...traversal.uniforms,
+    ...spatial.uniforms,
     ...grid.uniforms,
     gridActive: { value: false },
     lightModel: { value: 0 },
@@ -267,6 +274,7 @@ export function cloudRenderer(
     }
   }
   const materials =
+    (spatialStudy ? '#define SPATIAL_STUDY 1\n' : '') +
     (optimizationStudy ? '#define OPTIMIZATION_STUDY 1\n' : '') +
     (adaptiveStudy ? '#define ADAPTIVE_STUDY 1\n' : '') +
     (lightingStudy ? '#define LIGHT_STUDY 1\n' : '') +
@@ -303,6 +311,7 @@ export function cloudRenderer(
       illumination,
       atmosphere,
       reconstruct,
+      spatialStudy ? spatialFilter : '',
       ...(optimizationStudy ? [clearSky, lunar, highlightShader] : []),
       composite,
     ].join('\n'),
@@ -333,6 +342,7 @@ export function cloudRenderer(
   function release() {
     if (!allocated) return
     bounds.release()
+    spatial.release()
     grid.release()
     data.release()
     free(0)
@@ -349,8 +359,13 @@ export function cloudRenderer(
     tables: Tables,
   ) {
     const { left, right, quality, weather, reconstruction, optimization } = view
+    // The dense comparison in this edition needs Configuration B light
+    // and air, with an independent fixed 80-step, full-size traversal.
     const pair =
-      optimization && (left === 'clouds' ? optimization.pair : ([baseline, baseline] as const))
+      optimization &&
+      (left === 'clouds' || spatialStudy ? optimization.pair : ([baseline, baseline] as const))
+    const experiment = left === 'clouds' ? view.spatial : undefined
+    if (spatialStudy && !view.spatial) throw Error('Missing spatial settings')
     const study = view.study
     const treatments = pair ? [treatment(pair[0]), treatment(pair[1])] : study?.pair
     if (optimizationStudy && (!pair || !study || !view.traversal))
@@ -385,6 +400,7 @@ export function cloudRenderer(
     if (terrain.parent !== combine.scene) combine.scene.add(terrain)
     allocated = true
     const cut = Math.round((size.x * view.divide) / 100)
+    if (spatialStudy) spatial.prepare(experiment, !!right)
     data.load(frame)
     const trial = view.traversal
     const canSkip = (m: string) => m === 'skip' || m === 'combined'
@@ -414,11 +430,15 @@ export function cloudRenderer(
     u.singleAlbedo.value = air.albedo
     u.asymmetry.value = air.directionality
     if (study && treatments) {
-      u.diagnostic.value = optimization
-        ? left === 'clouds'
-          ? optViews[optimization.view]
+      u.diagnostic.value = spatialStudy
+        ? experiment?.view === 'saturation'
+          ? 10
           : 0
-        : diagnosticIds[study.diagnostic]
+        : optimization
+          ? left === 'clouds'
+            ? optViews[optimization.view]
+            : 0
+          : diagnosticIds[study.diagnostic]
       if (pair)
         u.highlights.value.set(
           highlightTrials[pair[0].highlight],
@@ -476,11 +496,13 @@ export function cloudRenderer(
         u.airModel.value = airIds[model.air]
       }
       if (pair) march.select(weather, pair[i])
+      const choice = experiment?.pair[i]
+      if (spatialStudy) spatial.select(choice)
       if (trial)
         traversal.load(pair ? traversalFor(trial, pair[i]) : trial, i === 1, method !== 'clouds')
       const config =
         method === 'reference' ? (view.comparison ?? sampling.reference) : sampling[quality]
-      const cap = method === 'transmission' ? 768 : config.cap
+      const cap = method === 'transmission' ? 768 : (choice?.width ?? config.cap)
       const scale = Math.min(1, cap / Math.max(size.x, size.y))
       const w = Math.max(1, Math.round(size.x * scale)),
         h = Math.max(1, Math.round(size.y * scale))
@@ -489,15 +511,20 @@ export function cloudRenderer(
         type: floating ? HalfFloatType : UnsignedByteType,
       }))
       buffer.setSize(w, h)
-      const x = Math.max(0, Math.floor(from * w) - 2)
+      // Include the outer adaptive taps and their bilinear neighbors.
+      const guard = spatialStudy ? 3 : 2
+      const x = Math.max(0, Math.floor(from * w) - guard)
       buffer.scissorTest = true
-      buffer.scissor.set(x, 0, Math.min(w, Math.ceil(to * w) + 2) - x, h)
+      buffer.scissor.set(x, 0, Math.min(w, Math.ceil(to * w) + guard) - x, h)
       u.transmissionOnly.value = method === 'transmission'
       u.storeLinear.value = u.filterModes.value.getComponent(i) === 1
       u.samples.value = config.steps
       u.shadows.value = config.shadows
       u.lightGroup.value = config.group
-      u.filterRadius.value.setComponent(i, config.radius)
+      u.filterRadius.value.setComponent(
+        i,
+        choice ? spatialRadius(choice, Math.max(w, h), config.radius) : config.radius,
+      )
       bindTarget(renderer, buffer)
       renderer.render(march.scene, camera)
       ;(i === 0 ? u.layerLeft : u.layerRight).value = buffer.texture
@@ -580,6 +607,8 @@ export function cloudRenderer(
       return {
         ...atlas,
         boundsBytes: bounds.bytes,
+        noiseBytes: spatial.bytes,
+        widths: active.map((t) => Math.max(t.width, t.height)),
         floatSupported,
         floating,
         diffuseFormat: !active.length
@@ -591,7 +620,8 @@ export function cloudRenderer(
         skyBytes,
         densityBytes,
         targets: active.length,
-        bytes: bounds.bytes + atlas.atlasBytes + diffuseBytes + skyBytes + densityBytes,
+        bytes:
+          spatial.bytes + bounds.bytes + atlas.atlasBytes + diffuseBytes + skyBytes + densityBytes,
       }
     },
     dispose() {

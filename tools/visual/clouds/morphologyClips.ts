@@ -51,7 +51,8 @@ export const clipPlayer = `
       const precise = frame.files[0].endsWith('.png')
       const fraction = precise ? String(ticks%100).padStart(2,'0') : ''
       byId('time').textContent='Seed '+shot.seed+' · '+new Date(precise?Math.floor(ticks/100):frame.utcMs).toISOString().replace('T',' ').replace('Z',fraction+' UTC')
-      byId('diff').textContent='Az '+frame.azimuth.toFixed(1)+'° · '+fps+' fps'
+      const angles=frame.altitude===undefined?'':'Alt '+frame.altitude.toFixed(2)+'° · FOV '+frame.fov.toFixed(2)+'° · '
+      byId('diff').textContent='Az '+frame.azimuth.toFixed(frame.altitude===undefined?1:3)+'° · '+angles+fps+' fps'
     } catch {
       if(id===request){stop();byId('counter').textContent='Frame unavailable'}
     } finally { if(id===request)pending=false }

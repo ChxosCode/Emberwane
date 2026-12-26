@@ -93,6 +93,8 @@ it('reports texture precision changes even at identical memory cost and clears a
     skyBytes: 64,
     densityBytes: 64,
     boundsBytes: 0,
+    noiseBytes: 0,
+    widths: [512],
   }
   reportStorage(storage)
   reportStorage({ ...storage })
@@ -101,6 +103,12 @@ it('reports texture precision changes even at identical memory cost and clears a
   expect(lightingStats.value?.atlas).toBe('RGBA8')
   reportStorage({ ...storage, atlas: 'RGBA8', diffuseFormat: 'RGBA8' })
   expect(lightingStats.value?.diffuseFormat).toBe('RGBA8')
+  const split = { ...storage, targets: 2, widths: [512, 384], noiseBytes: 4096 }
+  reportStorage(split)
+  reportStorage({ ...split, widths: [...split.widths] })
+  expect(lightingStats.value).toBe(split)
+  reportStorage({ ...split, widths: [384, 512] })
+  expect(lightingStats.value?.widths).toEqual([384, 512])
   reportStorage(undefined)
   expect(lightingStats.value).toBeUndefined()
 })

@@ -1,6 +1,6 @@
 import type { OptimizationChoice } from '../../../src/renderer/clouds/optimization.ts'
 import { candidate, control } from './optimization.ts'
-import { variation } from './reconstructionTiming.ts'
+import { compareRounds } from './reconstructionTiming.ts'
 
 // Keep the same isolated axes as the stills gallery. Only candidate and
 // optimizedShared deliberately change more than one axis of the control.
@@ -71,40 +71,4 @@ export function trialOrder(id: string, round: number, selected?: Trial[], repeat
   return round % 2 ? trials.reverse() : trials
 }
 
-interface TimedTrial {
-  trial: Trial
-  timed: { gpu: { median: number; p95: number } | null } | null
-}
-
-// Compare medians within each same-UTC round. A profile measured once
-// must never inherit repeats from another profile in the same scene.
-export function aggregate(rounds: TimedTrial[][]) {
-  const comparisons = []
-  for (const { trial } of rounds[0]!) {
-    if (trial === 'clear') continue
-    const whole: number[] = [],
-      added: number[] = [],
-      p95Difference: number[] = [],
-      controlDifference: number[] = []
-    for (const round of rounds) {
-      const gpu = (name: Trial) => round.find((t) => t.trial === name)?.timed?.gpu
-      const current = gpu(trial)
-      if (!current) continue
-      const clear = gpu('clear'),
-        baseline = gpu('control')
-      if (!clear || !baseline) throw Error('Missing matched Clear or control')
-      whole.push(current.median)
-      added.push(current.median - clear.median)
-      p95Difference.push(current.p95 - clear.p95)
-      if (trial !== 'control') controlDifference.push(current.median - baseline.median)
-    }
-    comparisons.push({
-      name: trial,
-      whole: variation(whole),
-      added: variation(added),
-      p95Difference: variation(p95Difference),
-      controlDifference: variation(controlDifference),
-    })
-  }
-  return comparisons
-}
+export const aggregate = compareRounds<keyof typeof profiles>

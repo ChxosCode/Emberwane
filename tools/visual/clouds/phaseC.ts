@@ -12,13 +12,15 @@ import type { Illumination } from '../../../src/renderer/illumination'
 import { cloudRenderer, type CloudMode } from '../../../src/renderer/clouds'
 import { airProfile } from '../../../src/simulation/optics/profile'
 import { lightingPair } from './lighting'
-import { optimizationPair } from './optimization'
+import { spatialPair } from './spatial'
+import { candidate as configurationB, optimizationPair } from './optimization'
 import { reportStorage } from './lightingStats'
 import {
   adaptiveStudy,
   diagnostics,
   lightingStudy,
   optimizationStudy,
+  spatialStudy,
   reconstructionStudy,
   type Method,
 } from './weather'
@@ -57,15 +59,17 @@ export function createStudyWeather(
     scene,
     terrain,
     light,
-    optimizationStudy
-      ? 'optimization'
-      : adaptiveStudy
-        ? 'sampling'
-        : reconstructionStudy
-          ? 'reconstruction'
-          : lightingStudy
-            ? 'lighting'
-            : 'clouds',
+    spatialStudy
+      ? 'spatial'
+      : optimizationStudy
+        ? 'optimization'
+        : adaptiveStudy
+          ? 'sampling'
+          : reconstructionStudy
+            ? 'reconstruction'
+            : lightingStudy
+              ? 'lighting'
+              : 'clouds',
   )
   const stats = () => clouds.stats
   window.cloudResources = stats
@@ -98,9 +102,17 @@ export function createStudyWeather(
       const render = () =>
         clouds.render(
           {
-            ...(optimizationStudy && {
-              optimization: { pair: optimizationPair(s), view: s.optView },
-            }),
+            ...(spatialStudy
+              ? {
+                  spatial: { pair: spatialPair(s), view: s.spatialView },
+                  optimization: {
+                    pair: [configurationB, configurationB] as const,
+                    view: 'final' as const,
+                  },
+                }
+              : optimizationStudy && {
+                  optimization: { pair: optimizationPair(s), view: s.optView },
+                }),
             ...(adaptiveStudy && { traversal: s }),
             ...(reconstructionStudy && {
               reconstruction: { filters: [s.filterLeft, s.filterRight], precision: s.precision },

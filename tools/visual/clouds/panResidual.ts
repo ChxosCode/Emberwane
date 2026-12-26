@@ -5,9 +5,9 @@ export interface PanCrop {
   height: number
 }
 
-// Reproject each pixel onto the previous view at fixed altitude, FOV
-// and UTC. C.5.1 passes inline JPEGs. C.5.4.1 supplies PNGs through a
-// private Playwright route so long sequences need only two decoded frames.
+// Reproject over frozen UTC. Older horizontal tracks keep the historical
+// even-pixel sampling. Supplied camera poses measure every pixel, allowing
+// changes in pitch, yaw and zoom with only two decoded frames per side.
 export async function panResidual({
   pairs,
   altitude,
@@ -15,6 +15,7 @@ export async function panResidual({
   step,
   crop = { x: 100, y: 500, width: 1080, height: 110 },
   lossless = false,
+  poses,
 }: {
   pairs: string[][]
   altitude: number
@@ -22,13 +23,12 @@ export async function panResidual({
   step: number
   crop?: PanCrop
   lossless?: boolean
+  poses?: { azimuth: number; altitude: number; fov: number; utcMs: number }[]
 }) {
   const rad = Math.PI / 180
-  const c = Math.cos(step * rad),
-    s = Math.sin(step * rad)
-  const ce = Math.cos(altitude * rad),
-    se = Math.sin(altitude * rad)
-  const focal = 400 / Math.tan(0.5 * fov * rad)
+  if (poses && (poses.length !== pairs.length || poses.some((p) => p.utcMs !== poses[0]!.utcMs)))
+    throw Error('Expected one frozen camera track')
+  const stride = poses ? 1 : 2
   const ctx = new OffscreenCanvas(1280, 800).getContext('2d', { willReadFrequently: true })!
   async function decode(src: string) {
     const img = new Image()
@@ -50,20 +50,35 @@ export async function panResidual({
   for (let side = 0; side < width; side++) {
     let previous = await decode(pairs[0]![side]!)
     const errors = []
-    for (const pair of pairs.slice(1)) {
+    for (const [i, pair] of pairs.slice(1).entries()) {
+      const before = poses?.[i],
+        after = poses?.[i + 1]
+      const delta = (before && after ? after.azimuth - before.azimuth : step) * rad
+      const c = Math.cos(delta),
+        s = Math.sin(delta)
+      const currentPitch = (after?.altitude ?? altitude) * rad
+      const previousPitch = (before?.altitude ?? altitude) * rad
+      const ce = Math.cos(currentPitch),
+        se = Math.sin(currentPitch)
+      const cp = Math.cos(previousPitch),
+        sp = Math.sin(previousPitch)
+      const focal = 400 / Math.tan(0.5 * (after?.fov ?? fov) * rad)
+      const previousFocal = 400 / Math.tan(0.5 * (before?.fov ?? fov) * rad)
       const current = await decode(pair[side]!)
       let sum = 0,
         n = 0
-      for (let y = crop.y; y < crop.y + crop.height; y += 2) {
+      for (let y = crop.y; y < crop.y + crop.height; y += stride) {
         const v = (399.5 - y) / focal
         const forward = ce - v * se,
           up = se + v * ce
-        for (let x = crop.x; x < crop.x + crop.width; x += 2) {
+        for (let x = crop.x; x < crop.x + crop.width; x += stride) {
           const u = (x - 639.5) / focal
           const north = c * forward - s * u
-          const scale = focal / (up * se + north * ce)
+          const z = up * sp + north * cp
+          if (z <= 0) continue
+          const scale = previousFocal / z
           const px = 639.5 + scale * (c * u + s * forward),
-            py = 399.5 - scale * (up * ce - north * se)
+            py = 399.5 - scale * (up * cp - north * sp)
           if (px < 0 || px >= 1279 || py < 0 || py >= 799) continue
           const col = Math.floor(px),
             row = Math.floor(py),

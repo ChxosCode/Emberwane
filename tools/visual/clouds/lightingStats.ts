@@ -12,6 +12,8 @@ type Allocation = Pick<
   | 'skyBytes'
   | 'densityBytes'
   | 'boundsBytes'
+  | 'widths'
+  | 'noiseBytes'
 >
 
 // The viewer has one renderer. Publish its actual format after drawing and
@@ -27,6 +29,9 @@ export function reportStorage(next: Allocation | undefined) {
     last?.skyBytes !== next?.skyBytes ||
     last?.densityBytes !== next?.densityBytes ||
     last?.boundsBytes !== next?.boundsBytes ||
+    last?.noiseBytes !== next?.noiseBytes ||
+    last?.widths[0] !== next?.widths[0] ||
+    last?.widths[1] !== next?.widths[1] ||
     last?.floatSupported !== next?.floatSupported ||
     last?.atlas !== next?.atlas ||
     last?.atlasBytes !== next?.atlasBytes

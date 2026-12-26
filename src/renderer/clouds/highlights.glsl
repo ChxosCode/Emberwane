@@ -3,6 +3,10 @@
 // Phase B dome and lunar mosaic as the sky pass. No HDR screen allocation.
 uniform ivec2 highlights;
 uniform float solarVisibility;
+#ifdef SPATIAL_STUDY
+uniform ivec2 solarProfiles;
+int glowProfile;
+#endif
 vec3 shoulder(vec3 value){
   vec3 excess=max(value-.68,vec3(0.));
   return min(value,vec3(.68))+.32*excess/(.32+excess);
@@ -54,7 +58,12 @@ vec3 resolveSource(vec3 d,float pixel,float beam,float direct,vec3 diffuse,vec3 
     sky=shoulder(sky);
     // A compact aureole keeps the disk luminous without lifting the
     // entire bright bank. It fades with the visible central beam.
-    sky+=max(vec3(0.),1.-sky)*(.90*solarVisibility*exp(-38.*sunRange));
+    float peak=.90,falloff=38.;
+    #ifdef SPATIAL_STUDY
+    if(glowProfile==1){peak=.96;falloff=30.;}
+    if(glowProfile==2){peak=.99;falloff=21.;}
+    #endif
+    sky+=max(vec3(0.),1.-sky)*(peak*solarVisibility*exp(-falloff*sunRange));
   }
   sky+=(disk+extra)*direct;
   return mix(composed,sky,mask);

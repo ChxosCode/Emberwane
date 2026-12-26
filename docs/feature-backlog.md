@@ -190,7 +190,9 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 **C.5.4.2 · Sampling selected for research.** [Combined](cloud-sampling.md) reduced distant transmission errors and pan variation at higher GPU cost. The baseline uses a ceiling of 64, a 350 m spacing target and Screen placement.
 
-**C.5.4.3 · Implemented for review.** Compare [illumination, foreground air and highlights](cloud-optimization.md) on the same weather and clock. Review the Sun and Moon passages, the two meteor crossings, Midpoint placement and the cost of skipping. Final production selection remains open.
+**C.5.4.3 · Configuration B selected for research.** [Optimized lighting, Contrast air and Source highlights](cloud-optimization.md) preserve the independent meteor readings. Keep Screen placement to avoid visible Midpoint bands.
+
+**C.5.4.4a · Implemented for review.** The [deterministic spatial study](cloud-spatial.md) compares reduced jitter, blue noise, directional anchoring, reconstruction methods and lower resolutions with matched lighting. It also isolates two brighter solar glow alternatives. Review the stability, detail and cost evidence before deciding how far to pursue temporal reuse.
 
 **Later integration.** Use the same layers for obscuration and for light scattered from the Sun, Moon, artificial sources and bright meteors. Study sunrise and sunset color and the difference between a dark rural sky and a bright city under overcast. Give later phenomena access to the same cloud state. [Prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) operate at different heights and serve different purposes. Neither supplies a general weather model.
 

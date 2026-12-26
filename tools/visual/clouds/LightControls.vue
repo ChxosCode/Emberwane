@@ -4,6 +4,7 @@ import { RotateCcw } from '@lucide/vue'
 import {
   adaptiveStudy,
   optimizationStudy,
+  spatialStudy,
   reconstructionStudy,
   type Method,
   type Settings,
@@ -123,7 +124,11 @@ function tune(key: keyof typeof adjustments, e: Event) {
     </p>
   </template>
   <h3>Lighting adjustments</h3>
-  <p v-if="optimizationStudy">
+  <p v-if="spatialStudy">
+    These adjustments apply to both sides with Optimized lighting. Use Compare to choose the solar
+    glow.
+  </p>
+  <p v-else-if="optimizationStudy">
     These adjustments affect both sides. Use Compare to change the lighting model or inspect direct
     light, diffuse light and shadows separately.
   </p>

@@ -22,13 +22,53 @@ float screenOffset(vec2 pixel){
   random+=dot(random,random.yzx+33.33);
   return fract((random.x+random.y)*random.z)-.5;
 }
+#ifdef SPATIAL_STUDY
+uniform int placementId,spatialView;
+uniform float jitterScale;
+uniform sampler2D blueRanks;
+// A continuous 3D field on the unit direction. Fixed angular frequency,
+// independent of viewport width, with no azimuth wrap or zenith singularity.
+float phaseAt(ivec3 p){
+  uvec3 q=uvec3(p)*uvec3(1664525u,1013904223u,22695477u);
+  uint v=q.x^q.y^q.z;
+  v=(v^(v>>16u))*2246822519u;
+  return float(v^(v>>13u))/4294967296.;
+}
+float spatialOffset(vec3 d,vec2 pixel){
+  if(jitterScale==0.)return 0.;
+  if(placementId==2){
+    float rank=texelFetch(blueRanks,ivec2(pixel)&63,0).r;
+    return (rank*255.+.5)/256.-.5;
+  }
+  if(placementId==3){
+    vec3 p=d*400., f=smoothstep(vec3(0.),vec3(1.),fract(p));
+    ivec3 origin=ivec3(floor(p));
+    float sum=0.;
+    for(int i=0;i<8;i++){
+      ivec3 corner=ivec3(i&1,(i>>1)&1,i>>2);
+      vec3 w=mix(1.-f,f,vec3(corner));
+      sum+=w.x*w.y*w.z*phaseAt(origin+corner);
+    }
+    return sum-.5;
+  }
+  return screenOffset(pixel);
+}
+#endif
 float offsetAlong(vec3 d,float center,int index,float jitter){
+  #ifdef SPATIAL_STUDY
+  // Fold the angular phase continuously instead of wrapping a sawtooth
+  // at a fixed direction. Zero amplitude is exactly the midpoint.
+  if(placementId==3)
+    return .94*jitterScale*(abs(2.*fract(jitter+.25+float(index)*.382)-1.)-.5);
+  return jitterScale*(.94*(fract(jitter+.5+float(index)*.382)-.5));
+  #else
   if(phasePattern==0)return .94*(fract(jitter+.5+float(index)*.382)-.5);
   if(phasePattern==1)return 0.;
   vec3 v=phasePattern==2?d*450.:d*center*7.;
   // Bounded away from both ends even where the two waves coincide.
   return .235*(sin(dot(v,vec3(1.13,-.93,.73))+float(index)*2.4)+
                sin(dot(v,vec3(-.55,1.41,.94))-float(index)*1.77));
+  #endif
 }
 
 // A cheap column estimate steers subdivision. It can never authorize a
@@ -72,7 +112,12 @@ float marchLow(vec3 d,vec2 pixel,inout vec3 lit,out MarchStats stats){
   float lengthKm=range.y-range.x;
   int count=int(mix(float(samples),float(samples)*.7,smoothstep(40.,180.,range.x)));
   float stepKm=lengthKm/float(count);
-  float beam=1.,jitter=screenOffset(pixel);
+  #ifdef SPATIAL_STUDY
+  float jitter=spatialOffset(d,pixel);
+  #else
+  float jitter=screenOffset(pixel);
+  #endif
+  float beam=1.;
   bool distanceOnly=marcher==1;
   bool refine=marcher==2||marcher==4;
   bool skip=marcher>=3;

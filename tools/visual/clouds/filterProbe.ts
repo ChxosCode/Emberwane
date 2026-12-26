@@ -18,6 +18,8 @@ import {
 } from 'three'
 import { bindTarget } from '../../../src/renderer/graphics'
 import shader from '../../../src/renderer/clouds/reconstruct.glsl?raw'
+import spatialShader from '../../../src/renderer/clouds/spatial.glsl?raw'
+import { spatialFilters } from '../../../src/renderer/clouds/spatial'
 import { filterMode, type CloudFilter } from '../../../src/renderer/clouds/reconstruction'
 import { sampling } from '../../../src/renderer/clouds/sampling'
 
@@ -56,6 +58,7 @@ function probe(
   camera: PerspectiveCamera,
   filter: CloudFilter,
   floating: boolean,
+  spatial?: keyof typeof spatialFilters,
 ) {
   const method = filterMode(filter, floating)
   const texture = fixture(method, floating)
@@ -66,19 +69,30 @@ function probe(
     vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:
       shader +
+      (spatial
+        ? // The boundary fixture has a known guide value. This isolates the
+          // spatial weights from the cost and variation of the physical trace.
+          '\nfloat beamAt(vec3 d,float km,int n){return .25;}\n' + spatialShader
+        : '') +
       `
   uniform sampler2D fixture;
   uniform int method;
   uniform vec3 at[${probes.length}];
   void main(){
     vec3 q=at[int(gl_FragCoord.y)];
-    vec4 result=filteredLayer(fixture,q.xy,q.z,method);
+    ${
+      spatial
+        ? `vec2 guide;
+    vec4 result=spatialLayer(fixture,q.xy,q.z,method,vec4(${spatialFilters[spatial]}.,.7,.5,0.),vec3(0.,1.,0.),guide);`
+        : 'vec4 result=filteredLayer(fixture,q.xy,q.z,method);'
+    }
     uint bits=floatBitsToUint(result[int(gl_FragCoord.x)]);
     gl_FragColor=vec4((uvec4(bits)>>uvec4(0,8,16,24))&uvec4(255))/255.;
   }`,
     uniforms: {
       fixture: { value: texture },
       method: { value: method },
+      spatialView: { value: 0 },
       at: { value: probes.map(([, u, v, r]) => new Vector3(u, v, r)) },
     },
     depthTest: false,
@@ -114,6 +128,11 @@ declare global {
       encoded: ReturnType<typeof probe>
       linear: ReturnType<typeof probe>
     }
+    probeSpatialFilter?: () => {
+      filter: keyof typeof spatialFilters
+      floating: boolean
+      values: ReturnType<typeof probe>
+    }[]
   }
 }
 export function installFilterProbe(renderer: WebGLRenderer, camera: PerspectiveCamera) {
@@ -126,7 +145,14 @@ export function installFilterProbe(renderer: WebGLRenderer, camera: PerspectiveC
     }
   }
   window.probeReconstruction = run
+  const testSpatial = () =>
+    (Object.keys(spatialFilters) as (keyof typeof spatialFilters)[]).map((filter) => {
+      const floating = window.cloudResources!().floating
+      return { filter, floating, values: probe(renderer, camera, 'linear', floating, filter) }
+    })
+  window.probeSpatialFilter = testSpatial
   return () => {
     if (window.probeReconstruction === run) delete window.probeReconstruction
+    if (window.probeSpatialFilter === testSpatial) delete window.probeSpatialFilter
   }
 }

@@ -2,12 +2,14 @@ import type { View } from '../../../src/observer/view'
 import type { Comparison } from './morphology'
 import type { LightingSettings } from './lighting'
 import type { AdaptiveSettings } from './adaptive'
+import type { SpatialSettings } from './spatial'
 import type { OptimizationSettings } from './optimization'
 import type { ReconstructionSettings } from './reconstruction'
 
 const phase =
   typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('phase')
-export const optimizationStudy = phase === 'c543'
+export const spatialStudy = phase === 'c544a'
+export const optimizationStudy = phase === 'c543' || spatialStudy
 export const adaptiveStudy = phase === 'c542' || optimizationStudy
 export const reconstructionStudy = phase === 'c541' || adaptiveStudy
 export const lightingStudy = phase === 'c53' || reconstructionStudy
@@ -41,7 +43,8 @@ export interface Settings
     LightingSettings,
     ReconstructionSettings,
     AdaptiveSettings,
-    OptimizationSettings {
+    OptimizationSettings,
+    SpatialSettings {
   trial: import('./lab').Trial
   sceneVisit: number
   field: import('../../../src/simulation/clouds/weather').Weather | null

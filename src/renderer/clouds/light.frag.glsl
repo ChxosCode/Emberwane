@@ -102,6 +102,14 @@ void main(){
   vec3 d=normalize(ray);
   if(d.y<0.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
   if(transmissionOnly){gl_FragColor=vec4(0.,0.,0.,beamAt(d,1e5,64));return;}
+  #ifdef SPATIAL_STUDY
+  if(spatialView==5){
+    float phase=spatialOffset(d,floor(gl_FragCoord.xy));
+    float value=.5+offsetAlong(d,0.,0,phase);
+    gl_FragColor=vec4(vec3(storeLinear?value:sqrt(value)),1.);
+    return;
+  }
+  #endif
   daylight=smoothstep(-.06,.32,sun.y);
   float night=1.-smoothstep(-.15,-.04,sun.y);
   lunar=moonRadius>0.?smoothstep(.0,.23,moon.y)*moonPhase*moonPhase*(1.-smoothstep(-.11,.04,sun.y)):0.;

@@ -40,8 +40,26 @@ void main(){
   #endif
   vec2 uv=gl_FragCoord.xy/imageSize;
 #ifdef RECONSTRUCTION_STUDY
+  #ifdef SPATIAL_STUDY
+  glowProfile=first?solarProfiles.x:solarProfiles.y;
+  vec2 guide;
+  vec4 layer;
+  if(first)layer=spatialLayer(layerLeft,uv,filterRadius.x,filterModes.x,spatialLeft,d,guide);
+  else layer=spatialLayer(layerRight,uv,filterRadius.y,filterModes.y,spatialRight,d,guide);
+  if(spatialView==1){gl_FragColor=sRGBTransferOETF(vec4(layer.rgb,1.));return;}
+  if(spatialView>1 && spatialView<=6){
+    float value=layer.a;
+    if(spatialView==3)value=min(1.,4.*abs(value-beamAt(d,1e5,256)));
+    if(spatialView==4)value=guide.x;
+    if(spatialView==5)value=layer.r;
+    if(spatialView==6)value=guide.y;
+    gl_FragColor=vec4(vec3(value),1.);
+    return;
+  }
+  #else
   vec4 layer=first?filteredLayer(layerLeft,uv,filterRadius.x,filterModes.x)
                   :filteredLayer(layerRight,uv,filterRadius.y,filterModes.y);
+  #endif
   vec3 diffuse=layer.rgb;
 #else
   vec4 layer=first?reconstruct(layerLeft,uv,filterRadius.x):reconstruct(layerRight,uv,filterRadius.y);

@@ -11,8 +11,10 @@ import {
   lightingStudy,
   morphologyStudy,
   optimizationStudy,
+  spatialStudy,
   reconstructionStudy,
 } from './weather'
+import { spatialLabel, spatialPair, views as spatialViews } from './spatial'
 import { optimizationLabel, optimizationPair, views } from './optimization'
 import { outputs, renderingLabel } from './lighting'
 import { filters } from './reconstruction'
@@ -90,7 +92,23 @@ async function time() {
 <template>
   <p>{{ notes[study.scene.id] ?? study.scene.detail }}</p>
   <template v-if="lightingStudy">
-    <template v-if="optimizationStudy">
+    <template v-if="spatialStudy">
+      <h3>Spatial reconstruction</h3>
+      <p v-if="s.method === 'off'">Clear sky · Cloud textures released</p>
+      <p v-else-if="s.method === 'A'">Transmission · Shared direct beam</p>
+      <p v-else-if="s.method === 'C'">Dense reference · Configuration B</p>
+      <template v-else>
+        <p>
+          {{ spatialViews[s.spatialView] }} · {{ stats?.diffuseFormat ?? 'Off' }} · Configuration B
+          lighting
+        </p>
+        <p v-for="(view, i) in spatialPair(s).slice(0, s.split ? 2 : 1)" :key="i">
+          <strong v-if="s.split">{{ i === 0 ? 'Left' : 'Right' }} · </strong
+          >{{ spatialLabel(view) }}
+        </p>
+      </template>
+    </template>
+    <template v-else-if="optimizationStudy">
       <h3>Illumination and atmosphere</h3>
       <p v-if="s.method === 'off'">Clear sky · Cloud textures released</p>
       <p v-else-if="s.method === 'A'">Transmission · Shared direct beam</p>
@@ -150,7 +168,11 @@ async function time() {
         Close the comparison to time the left {{ adaptiveStudy ? 'sampler' : 'filter' }} alone.
       </p>
     </template>
-    <p v-if="optimizationStudy">
+    <p v-if="spatialStudy">
+      {{ profileLabel(s, 'left') }} · One weather field and camera.
+      <a href="/?phase=c543" target="_blank" rel="noopener">Compare lighting in C.5.4.3</a>
+    </p>
+    <p v-else-if="optimizationStudy">
       {{ profileLabel(s, 'left') }} · Both sides share the weather, time and resolution.
       <a href="/?phase=c542" target="_blank" rel="noopener">Compare sampling in C.5.4.2</a>
     </p>
@@ -172,6 +194,12 @@ async function time() {
             {{ stats.boundsBytes ? (stats.boundsBytes / 1024).toFixed(2) + ' KiB' : 'Off' }}
           </dd></template
         >
+        <template v-if="spatialStudy">
+          <dt>Cloud caps in use</dt>
+          <dd>{{ stats.widths.join(' / ') }} px</dd>
+          <dt>Noise tile</dt>
+          <dd>{{ (stats.noiseBytes / 1024).toFixed(1) }} KiB</dd>
+        </template>
         <dt>Captured sky</dt>
         <dd>{{ (stats.skyBytes / 1048576).toFixed(2) }} MiB</dd>
         <dt>Cloud density</dt>

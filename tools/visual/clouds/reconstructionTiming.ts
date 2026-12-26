@@ -224,3 +224,42 @@ export function variation(deltas: number[]) {
     inconclusive: deltas.length < 3 || high - low >= Math.abs(mid),
   }
 }
+
+interface TimedTrial<Name extends string> {
+  trial: Name | 'clear'
+  timed: { gpu: { median: number; p95: number } | null } | null
+}
+
+// Compare medians within each same-UTC round. A profile measured once
+// must never inherit repeats from another profile in the same scene.
+export function compareRounds<Name extends string>(rounds: TimedTrial<Name>[][]) {
+  const comparisons = []
+  for (const { trial } of rounds[0]!) {
+    if (trial === 'clear') continue
+    const whole: number[] = [],
+      added: number[] = [],
+      p95Difference: number[] = [],
+      controlDifference: number[] = []
+    for (const round of rounds) {
+      const gpu = (name: Name | 'clear' | 'control') =>
+        round.find((t) => t.trial === name)?.timed?.gpu
+      const current = gpu(trial)
+      if (!current) continue
+      const clear = gpu('clear'),
+        baseline = gpu('control')
+      if (!clear || !baseline) throw Error('Missing matched Clear or control')
+      whole.push(current.median)
+      added.push(current.median - clear.median)
+      p95Difference.push(current.p95 - clear.p95)
+      if (trial !== 'control') controlDifference.push(current.median - baseline.median)
+    }
+    comparisons.push({
+      name: trial,
+      whole: variation(whole),
+      added: variation(added),
+      p95Difference: variation(p95Difference),
+      controlDifference: variation(controlDifference),
+    })
+  }
+  return comparisons
+}

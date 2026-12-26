@@ -1,6 +1,8 @@
 # C.5.4.3 · Illumination and atmospheric optimization
 
-This local study compares how light reaches a cloud, how air between the cloud and the observer changes its appearance, and how the display handles very bright sources. The viewer can isolate each decision while holding weather, astronomical time, sky sources and camera fixed. Nothing enters the production renderer, library, files or observer model. Candidates remain open for review.
+This local study compares how light reaches a cloud, how air between the cloud and the observer changes its appearance, and how the display handles very bright sources. The viewer can isolate each decision while holding weather, astronomical time, sky sources and camera fixed. Nothing enters the production renderer, library, files or observer model.
+
+**Review decision.** The Candidate in this viewer became Configuration B, the control for [C.5.4.4a](cloud-spatial.md). Keep Optimized lighting, Contrast on Shared Phase B transport, Source highlights, Screen placement, Combined at 64 samples maximum with a 350 m target and Linear reconstruction. Revisit a slightly brighter solar glow independently. Refined remains a visual reference in this study. Production selection is still open.
 
 ## Start with the moving Sun
 
