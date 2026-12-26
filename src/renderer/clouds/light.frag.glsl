@@ -181,6 +181,13 @@ void main(){
   }
 #ifdef LIGHT_STUDY
   float opacity=max(1.e-6,1.-beam);
+  #ifdef OPTIMIZATION_STUDY
+  if(diagnostic==7||diagnostic==8||diagnostic==9)lit=clamp(lit/opacity,0.,1.);
+  if(diagnostic==11)lit=clamp(log2(1.+max(lit/opacity,vec3(0.)))*.25,0.,1.);
+  if(diagnostic==12)lit=vec3(min(1.,lightWork/4.));
+  if(diagnostic==13)lit=vec3(min(1.,airWork/56.));
+  if(diagnostic==10)lit=opacity*(1.-exp(-lit/opacity));
+  #endif
   if(diagnostic==5){
     // A thin sheet and an opaque one at the same distance should agree.
     float km=lit.x/opacity;

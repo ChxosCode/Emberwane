@@ -113,7 +113,7 @@ Apple M5, Chromium on ANGLE Metal. Mean of nine scene medians for Standard using
 
 The timing sweep alternates matched runs for Fixed and Combined in CL18, CL24 and CL33. Other cases are exploratory. Pacing runs and paused pass timings are separate. CL06 and CL22 retain 1× playback windows around the measured crossing and exact captures at the three peaks. Direct peak shifts remained −3.25 and −78.15625 ms. Phone viewport checks on the Mac do not qualify physical phone performance.
 
-**Review decision.** Retain Fixed as the cost control and Combined as a quality candidate. Compare it with Adaptive alone to judge where the hierarchy pays for itself. Keep Linear and the existing meteor calculations. Selection for production remains open. Revisit CL23 brightness and the cost of illumination and atmospheric integration in C.5.4.3.
+**Review decision.** Adopt Combined with 64 samples maximum, 350 m spacing, Screen placement and Linear reconstruction as the [C.5.4.3](cloud-optimization.md) baseline. Keep Fixed as a cost control. Compare Midpoint with Screen in motion and evaluate the hierarchy against geometry alone and Adaptive. Keep the existing direct meteor calculations. Selection for production remains open.
 
 ## Reproduce the evidence
 

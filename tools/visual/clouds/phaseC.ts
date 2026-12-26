@@ -12,11 +12,13 @@ import type { Illumination } from '../../../src/renderer/illumination'
 import { cloudRenderer, type CloudMode } from '../../../src/renderer/clouds'
 import { airProfile } from '../../../src/simulation/optics/profile'
 import { lightingPair } from './lighting'
+import { optimizationPair } from './optimization'
 import { reportStorage } from './lightingStats'
 import {
   adaptiveStudy,
   diagnostics,
   lightingStudy,
+  optimizationStudy,
   reconstructionStudy,
   type Method,
 } from './weather'
@@ -39,6 +41,7 @@ declare global {
   interface Window {
     measureCloudPasses?: typeof measurePasses
     cloudResources?: () => ReturnType<typeof cloudRenderer>['stats']
+    studySources?: () => Record<'sun' | 'moon', [number, number, number, number]>
   }
 }
 export function createStudyWeather(
@@ -54,16 +57,25 @@ export function createStudyWeather(
     scene,
     terrain,
     light,
-    adaptiveStudy
-      ? 'sampling'
-      : reconstructionStudy
-        ? 'reconstruction'
-        : lightingStudy
-          ? 'lighting'
-          : 'clouds',
+    optimizationStudy
+      ? 'optimization'
+      : adaptiveStudy
+        ? 'sampling'
+        : reconstructionStudy
+          ? 'reconstruction'
+          : lightingStudy
+            ? 'lighting'
+            : 'clouds',
   )
   const stats = () => clouds.stats
   window.cloudResources = stats
+  // Use the actual sky directions and angular radii to mask the source disks
+  // in offline highlight measurements. Never expose mutable renderer vectors.
+  const sources: NonNullable<Window['studySources']> = () => ({
+    sun: [...light.sun.value.toArray(), light.sunRadius.value],
+    moon: [...light.moon.value.toArray(), light.moonRadius.value],
+  })
+  if (optimizationStudy) window.studySources = sources
   if (diagnostics) window.measureCloudPasses = measurePasses
   const detach = installCloudProbe(renderer, camera)
   const detachAir = lightingStudy ? installAirProbe(renderer, camera) : undefined
@@ -86,6 +98,9 @@ export function createStudyWeather(
       const render = () =>
         clouds.render(
           {
+            ...(optimizationStudy && {
+              optimization: { pair: optimizationPair(s), view: s.optView },
+            }),
             ...(adaptiveStudy && { traversal: s }),
             ...(reconstructionStudy && {
               reconstruction: { filters: [s.filterLeft, s.filterRight], precision: s.precision },
@@ -119,6 +134,7 @@ export function createStudyWeather(
       if (lightingStudy && !timer) reportStorage(clouds.stats)
     },
     dispose() {
+      if (window.studySources === sources) delete window.studySources
       if (window.cloudResources === stats) {
         delete window.cloudResources
         if (lightingStudy) reportStorage(undefined)

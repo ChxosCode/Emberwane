@@ -23,6 +23,8 @@ import { placeRegion, type Region } from '../../../src/simulation/clouds/weather
 import WeatherControls from './WeatherControls.vue'
 import GeneratorControls from './GeneratorControls.vue'
 import LightingPair from './LightingPair.vue'
+import OptimizationPair from './OptimizationPair.vue'
+import { optimizationDisplay, optimizationLabel, optimizationPair, views } from './optimization'
 import SamplingPair from './SamplingPair.vue'
 import { legend, samplerLabel, showDisplay } from './adaptive'
 import ReconstructionPair from './ReconstructionPair.vue'
@@ -39,6 +41,7 @@ import {
   lightingStudy,
   reconstructionStudy,
   morphologyStudy,
+  optimizationStudy,
   methods as cloudMethods,
   selectMethod,
   skyRay,
@@ -53,21 +56,23 @@ const settings = study.settings
 const modern = !!settings.field
 const comparingModels = computed(() => morphologyStudy && settings.axis === 'shape')
 const phaseTitle = computed(() =>
-  adaptiveStudy
-    ? 'C.5.4.2'
-    : reconstructionStudy
-      ? 'C.5.4.1'
-      : lightingStudy
-        ? 'C.5.3'
-        : morphologyStudy
-          ? 'C.5.2'
-          : diagnostics
-            ? 'C.5.1'
-            : modern
-              ? 'Phase C'
-              : settings.airMode
-                ? 'Clear sky'
-                : 'Cloud study',
+  optimizationStudy
+    ? 'C.5.4.3'
+    : adaptiveStudy
+      ? 'C.5.4.2'
+      : reconstructionStudy
+        ? 'C.5.4.1'
+        : lightingStudy
+          ? 'C.5.3'
+          : morphologyStudy
+            ? 'C.5.2'
+            : diagnostics
+              ? 'C.5.1'
+              : modern
+                ? 'Phase C'
+                : settings.airMode
+                  ? 'Clear sky'
+                  : 'Cloud study',
 )
 const methods = computed<Partial<Record<Method, string>>>(() =>
   modern
@@ -94,15 +99,17 @@ const aiming = ref<{ deck: Deck; radius: number; kind?: Region['kind']; id?: num
 const label = (m: Method) =>
   modern || m === 'off' ? methods.value[m] : m + ' · ' + methods.value[m]
 const dividerLabel = computed(() => {
-  const [left, right] = adaptiveStudy
-    ? [samplerLabel(settings), samplerLabel(settings, true)]
-    : reconstructionStudy
-      ? [filters[settings.filterLeft], filters[settings.filterRight]]
-      : lightingStudy
-        ? lightingPair(settings).map(renderingLabel)
-        : comparingModels.value
-          ? [profileLabel(settings, 'left'), profileLabel(settings, 'right')]
-          : [methods.value[settings.method], methods.value[settings.other]]
+  const [left, right] = optimizationStudy
+    ? optimizationPair(settings).map(optimizationLabel)
+    : adaptiveStudy
+      ? [samplerLabel(settings), samplerLabel(settings, true)]
+      : reconstructionStudy
+        ? [filters[settings.filterLeft], filters[settings.filterRight]]
+        : lightingStudy
+          ? lightingPair(settings).map(renderingLabel)
+          : comparingModels.value
+            ? [profileLabel(settings, 'left'), profileLabel(settings, 'right')]
+            : [methods.value[settings.method], methods.value[settings.other]]
   return (
     left +
     ' ' +
@@ -118,13 +125,18 @@ const diagnosticLabel = computed(() => {
   if (!lightingStudy) return ''
   const method = settings.method
   if (method === 'off') return 'Clear sky'
+  if (optimizationStudy) {
+    if (method === 'C') return 'Dense reference · Analytical · Phase B'
+    return settings.optView === 'final' ? '' : views[settings.optView]
+  }
   if (adaptiveStudy && settings.samplingDiagnostic !== 'final')
     return legend[settings.samplingDiagnostic]
   const view = settings.diagnostic === 'final' || method === 'A' ? '' : outputs[settings.diagnostic]
   return [method === 'C' ? 'Reference' : '', view].filter(Boolean).join(' · ')
 })
 function showMethod(method: Method) {
-  if (adaptiveStudy) showDisplay(settings, method)
+  if (optimizationStudy) optimizationDisplay(settings, method)
+  else if (adaptiveStudy) showDisplay(settings, method)
   else if (lightingStudy) display(settings, method)
   else selectMethod(settings, method)
 }
@@ -400,21 +412,23 @@ onBeforeUnmount(() => {
     class="aurora wx carbon-surface"
     :class="{ 'wx-phase': modern, 'wx-models': morphologyStudy, 'wx-lighting': lightingStudy }"
     :aria-label="
-      adaptiveStudy
-        ? 'Adaptive cloud sampling study'
-        : reconstructionStudy
-          ? 'Cloud reconstruction study'
-          : lightingStudy
-            ? 'Cloud illumination study'
-            : morphologyStudy
-              ? 'Cloud morphology study'
-              : diagnostics
-                ? 'Cloud diagnostics'
-                : modern
-                  ? 'Phase C cloud study'
-                  : settings.airMode
-                    ? 'Clear sky study'
-                    : 'Cloud study'
+      optimizationStudy
+        ? 'Cloud illumination and atmospheric optimization study'
+        : adaptiveStudy
+          ? 'Adaptive cloud sampling study'
+          : reconstructionStudy
+            ? 'Cloud reconstruction study'
+            : lightingStudy
+              ? 'Cloud illumination study'
+              : morphologyStudy
+                ? 'Cloud morphology study'
+                : diagnostics
+                  ? 'Cloud diagnostics'
+                  : modern
+                    ? 'Phase C cloud study'
+                    : settings.airMode
+                      ? 'Clear sky study'
+                      : 'Cloud study'
     "
   >
     <LunarStatus />
@@ -519,7 +533,8 @@ onBeforeUnmount(() => {
           role="group"
           aria-label="Rendering method"
         >
-          <SamplingPair v-if="adaptiveStudy" :settings="settings" />
+          <OptimizationPair v-if="optimizationStudy" :settings="settings" />
+          <SamplingPair v-else-if="adaptiveStudy" :settings="settings" />
           <ReconstructionPair v-else-if="reconstructionStudy" :settings="settings" />
           <LightingPair v-else-if="lightingStudy" :settings="settings" />
           <GeneratorControls v-else-if="comparingModels" :settings="settings" :names="methods" />
@@ -624,7 +639,8 @@ onBeforeUnmount(() => {
           Float unavailable · using 8-bit cloud textures
         </p>
         <p v-if="stats?.atlas === 'Unavailable'" class="atlas-status carbon-box" role="alert">
-          Shadow grid unavailable. Spatial and Hybrid use Analytical lighting.
+          Shadow grid unavailable. {{ optimizationStudy ? 'Refined' : 'Spatial' }} and Hybrid use
+          Analytical lighting.
         </p>
         <p v-else-if="stats?.atlas === 'RGBA8'" class="atlas-status carbon-box" role="status">
           Shadow grid · reduced precision (RGBA8)
@@ -676,7 +692,29 @@ onBeforeUnmount(() => {
           </p>
           <template v-if="modern">
             <template v-if="lightingStudy">
-              <template v-if="adaptiveStudy">
+              <template v-if="optimizationStudy">
+                <p>
+                  Combined starts with the C.5.4.2 control and a candidate using Optimized lighting,
+                  Contrast air and Source highlights. Both use Linear reconstruction and Combined
+                  sampling at up to 64 samples. Close the split to keep the left side.
+                </p>
+                <p>
+                  Choose Illumination, Atmosphere, Highlights or Sampling to compare just that
+                  setting. The rest follow the left side. Return to Combined for independent
+                  choices. Adjust → Compare lets you edit each setting, show diagnostics or restore
+                  a clean comparison.
+                </p>
+                <p>
+                  Compare the Sun in CL23 and the Moon in CL27 as they pass behind a cloud. For
+                  distant cloud edges, choose Sampling and compare Combined with Screen and Midpoint
+                  in CL18. B returns to the selected quality. C shows the same dense reference on
+                  both sides.
+                  <a href="/?phase=c542" target="_blank" rel="noopener"
+                    >Review sampling in C.5.4.2</a
+                  >.
+                </p>
+              </template>
+              <template v-else-if="adaptiveStudy">
                 <p>
                   Choose a sampler above the sky. Both sides share one cloud field, Linear
                   reconstruction, light and air. Swap sides to move each sampler with its pattern.
@@ -718,15 +756,16 @@ onBeforeUnmount(() => {
                 Combined pairs lighting with air on each side. Illumination shares the air.
                 Atmosphere shares the lighting. Change the shared setting in Adjust → Light.
               </p>
-              <p>
+              <p v-if="!optimizationStudy">
                 Analytical samples nearby clouds and the path toward the light. Spatial uses a
                 shadow grid. Hybrid adds local detail to that grid. Layer base puts haze in front of
                 the lowest active layer. Distance follows the visible cloud. Phase B estimates how
                 much light the air adds and transmits along the way.
               </p>
               <p>
-                Adjust → Light also shows individual contributions. Shape changes both sides
-                together. Lab times a single paused view. Compare generators in
+                Adjust → {{ optimizationStudy ? 'Compare' : 'Light' }} also shows individual
+                contributions. Shape changes both sides together. Lab times a single paused view.
+                Compare generators in
                 <a href="/?phase=c52" target="_blank" rel="noopener">C.5.2</a>.
               </p>
               <p>

@@ -10,6 +10,19 @@ vec2 sliceDepth(vec2 uv,float slice){
 }
 
 float lowShadow(vec3 p,float level,vec3 src,float up,bool isMoon){
+  float contact=localMass*decks[0].y*min(.55,(1.-level)/max(.15,up));
+  #if defined(OPTIMIZATION_STUDY) && LIGHT_TRIAL == 1
+  return mix(pathDepth(p.xz,level,src,up,shadows+3,12.),contact,.12);
+  #elif defined(OPTIMIZATION_STUDY) && LIGHT_TRIAL == 2
+  // Move continuously toward local extinction for distant, opaque
+  // material. Protect thin edges and forward-scattering directions.
+  float rim=smoothstep(.84,.98,dot(normalize(p),src));
+  float farBank=smoothstep(6.,23.,length(p));
+  float reduced=smoothstep(1.4,4.8,contact+1.6*farBank)*(1.-rim);
+  if(reduced>=1.)return contact;
+  float estimate=pathDepth(p.xz,level,src,up,shadows+3,12.);
+  return mix(mix(estimate,contact,.12),contact,reduced);
+  #else
   vec2 uv=p.xz*(.5/gridRadius)+.5;
   float radius=2.*max(abs(uv.x-.5),abs(uv.y-.5));
   float blend=gridActive && lightModel>=2 ? 1.-smoothstep(.76,.98,radius):0.;
@@ -25,10 +38,21 @@ float lowShadow(vec3 p,float level,vec3 src,float up,bool isMoon){
   // around the sample. Both fade to the same local estimate at long range.
   if(lightModel==2 && blend>=1.)return broad;
   int count=shadows+3;
+  #if defined(OPTIMIZATION_STUDY) && LIGHT_TRIAL == 4
+  // Use the atlas for the long path and two close taps for relief. In
+  // the small border band, fade to the regular path without a hard seam.
+  if(blend>0.){
+    float nearDepth=pathDepth(p.xz,level,src,up,2,min(1.25,decks[0].w));
+    float local=mix(nearDepth,contact,.18);
+    float estimate=mix(broad,local,.36);
+    if(blend>=1.)return estimate;
+    return mix(mix(pathDepth(p.xz,level,src,up,count,12.),contact,.12),estimate,blend);
+  }
+  #endif
   float path=pathDepth(p.xz,level,src,up,count,12.);
-  float contact=localMass*decks[0].y*min(.55,(1.-level)/max(.15,up));
   float detail=mix(path,contact,.12);
   return mix(detail,broad,blend*(lightModel==3?.46:1.));
+  #endif
 }
 
 // Scattering within the ice sheet and interception by ice above a lower
@@ -51,17 +75,28 @@ void illuminate(vec3 p,float h,vec3 d,int k,float level,bool isMoon,
   float up=(siteRadius*src.y+dot(src,p))/(siteRadius+h);
   vec3 incoming=incidentLight(h,up);
   if(max(incoming.r,incoming.b)<.0001)return;
+  #ifdef OPTIMIZATION_STUDY
+  available+=incoming*(isMoon?lunar:1.);
+  #endif
   float depth=iceDepth(p,h,src,up,k);
   if(k==0)depth+=lowShadow(p,level,src,up,isMoon);
   float tau=depth*mix(1.48,.52,tuning.z*.5);
+  #ifdef OPTIMIZATION_STUDY
+  maxDepth=max(maxDepth,tau);
+  #endif
   float open=exp(-tau);
   shadow=max(shadow,1.-open);
   // Thin edges scatter strongly forward. Deeper contributions are
   // broader. Reduce angular contrast as light penetrates the interior.
-  float c=clamp(dot(d,src),-1.,1.);
   float thin=exp(-.65*localMass*decks[k].y);
+  #if defined(OPTIMIZATION_STUDY) && (LIGHT_TRIAL==1 || LIGHT_TRIAL==2 || LIGHT_TRIAL==4)
+  vec2 phase=cachedPhase(d,isMoon);
+  float forward=phase.x,back=phase.y;
+  #else
+  float c=clamp(dot(d,src),-1.,1.);
   float forward=.054*phaseGlow(c,.79)+.13*phaseGlow(c,.48);
   float back=.26*phaseGlow(c,-.27);
+  #endif
   float angular=mix(.32,back,.88)+.11+forward*tuning.x*(.65+.48*thin);
   float spread=exp(-.37*tau);
   float bounce=.40*spread+.17*exp(-.155*tau);
@@ -81,7 +116,12 @@ vec3 advancedLight(vec3 p,vec3 d,int k,float level){
   if(k==0){
     float z=mix(level,1.,.31);
     vec2 w=vec2(.16,.09)*l.w;
+    #if defined(OPTIMIZATION_STUDY) && LIGHT_TRIAL==2
+    float detail=1.-smoothstep(5.,20.,length(p));
+    if(detail>0.)mass=mix(mass,.42*mass+.29*(density(k,p.xz+w,z)+density(k,p.xz-w,z)),detail);
+    #else
     mass=.42*mass+.29*(density(k,p.xz+w,z)+density(k,p.xz-w,z));
+    #endif
   }
   float openness=exp(-mass*l.y*(1.-level)*.23);
   float skyFill=.12+.34*level+.62*openness;
@@ -100,6 +140,11 @@ vec3 advancedLight(vec3 p,vec3 d,int k,float level){
     illuminate(p,h,d,k,level,true,direct,diffuse,shadow);
   }
   diffuse*=tuning.y;
+  #ifdef OPTIMIZATION_STUDY
+  blocked=shadow;
+  if(diagnostic==7)return available;
+  if(diagnostic==8)return vec3(min(1.,maxDepth/8.));
+  #endif
   if(diagnostic==3)return vec3(shadow);
   return diagnostic==1?direct:diagnostic==2?diffuse:direct+diffuse;
 }
@@ -126,6 +171,9 @@ vec3 interveningAir(vec3 d,float s,float h,vec3 source){
     bool moonlit=airLit && lunar>.0001 && sky.g>0.;
     vec3 added;
     int steps=shadows>=5?18:7;
+    #ifdef OPTIMIZATION_STUDY
+    airWork+=float(steps)*(moonlit?2.:1.);
+    #endif
     // Contributions overlap at dusk. Cross-fade with the sky fractions
     // instead of switching the dominant source at a single time.
     airSegment(d.y,s,sun.y,dot(d,sun),steps,solar,true,pass,added);
@@ -145,6 +193,9 @@ vec3 interveningAir(vec3 d,float s,float h,vec3 source){
     }
     veil=air*clamp(fraction,0.,1.);
   }
+  #ifdef OPTIMIZATION_STUDY
+  if(diagnostic==9)return pass;
+  #endif
   if(diagnostic==4)return veil;
   if(lightModel==0)return source*pass+veil;
   // Transfer the empirical air colour to the same exposure domain as the
@@ -154,8 +205,19 @@ vec3 interveningAir(vec3 d,float s,float h,vec3 source){
 
 vec3 studyGroup(vec3 d,float s,int k,float level){
   if(diagnostic==5)return vec3(s);
+  #ifdef OPTIMIZATION_STUDY
+  lightWork+=1.;
+  available=vec3(0.);
+  maxDepth=0.;
+  #endif
   vec3 source=lightModel==0?shadeCloud(d*s,d,k,level):advancedLight(d*s,d,k,level);
   // Inspect illumination at the cloud, before any foreground air.
   if((diagnostic>=1&&diagnostic<=3)||airModel==0)return source;
+  #ifdef OPTIMIZATION_STUDY
+  if(diagnostic==7||diagnostic==8)return source;
+  #if AIR_TRIAL>=1 && AIR_TRIAL<=3
+  return sharedAir(d,s,source,lunar,airLit,shadows>=5?18:7);
+  #endif
+  #endif
   return interveningAir(d,s,decks[k].z+level*decks[k].w,source);
 }

@@ -53,6 +53,21 @@ import { bindBounds } from './bounds'
 import { bindTraversal, type Traversal } from './adaptive'
 import boundsShader from './bounds.glsl?raw'
 import traverseShader from './traverse.glsl?raw'
+import transferShader from './transfer.glsl?raw'
+import optimizeShader from './optimized.glsl?raw'
+import highlightShader from './highlights.glsl?raw'
+import lunar from '../shaders/lunar.glsl?raw'
+import {
+  airTrials,
+  lightingTrials,
+  highlightTrials,
+  baseline,
+  optViews,
+  treatment,
+  traversalFor,
+  type OptimizationStudy,
+  type OptimizationChoice,
+} from './optimization'
 
 export type CloudMode = 'clear' | 'clouds' | 'reference' | 'transmission'
 const index = { clear: 0, clouds: 1, reference: 2, transmission: 3 }
@@ -62,6 +77,7 @@ export interface CloudView {
   study?: LightingStudy
   reconstruction?: Reconstruction
   traversal?: Traversal
+  optimization?: OptimizationStudy
   quality: Exclude<keyof typeof sampling, 'reference'>
   comparison?: Sampling
   measure?: (pass: CloudPass, draw: () => void) => void
@@ -142,9 +158,10 @@ export function cloudRenderer(
   sky: Scene,
   terrain: Surface,
   light: Illumination,
-  studyMode: 'clouds' | 'lighting' | 'reconstruction' | 'sampling' = 'clouds',
+  studyMode: 'clouds' | 'lighting' | 'reconstruction' | 'sampling' | 'optimization' = 'clouds',
 ) {
-  const adaptiveStudy = studyMode === 'sampling'
+  const optimizationStudy = studyMode === 'optimization'
+  const adaptiveStudy = optimizationStudy || studyMode === 'sampling'
   const reconstructionStudy = adaptiveStudy || studyMode === 'reconstruction'
   const lightingStudy = reconstructionStudy || studyMode === 'lighting'
   const floatSupported =
@@ -168,6 +185,8 @@ export function cloudRenderer(
     diagnostic: { value: 0 },
     tuning: { value: new Vector4(1, 1, 1, 1) },
     treatments: { value: new Vector2() },
+    highlights: { value: new Vector2() },
+    solarVisibility: { value: 1 },
     solarView: { value: null as Texture | null },
     lunarView: { value: null as Texture | null },
     groundRadius: { value: 0 },
@@ -213,8 +232,11 @@ export function cloudRenderer(
     // Keep the original programs available during comparisons. Swapping
     // the same material's defines on every draw would churn shader programs.
     const variants = new Map<number, ShaderMaterial>([[0, mat]])
-    function select(w: Weather) {
-      const key = (w.regions.length ? 0 : 1) + (w.morphology ? 2 : 0)
+    function select(w: Weather, choice?: OptimizationChoice) {
+      // Specialize the two inner loops, so an inexpensive candidate does
+      // not carry the grid or both atmospheric integrators in its hot path.
+      const trial = choice ? 1 + lightingTrials[choice.light] + 5 * airTrials[choice.air] : 0
+      const key = (w.regions.length ? 0 : 1) + (w.morphology ? 2 : 0) + 4 * trial
       let variant = variants.get(key)
       if (!variant) {
         variant = new ShaderMaterial({
@@ -226,6 +248,10 @@ export function cloudRenderer(
           defines: {
             ...(!w.regions.length && { GENERATED_ONLY: 1 }),
             ...(w.morphology && { MORPHOLOGY: 1 }),
+            ...(choice && {
+              LIGHT_TRIAL: lightingTrials[choice.light],
+              AIR_TRIAL: airTrials[choice.air],
+            }),
           },
         })
         variants.set(key, variant)
@@ -241,6 +267,7 @@ export function cloudRenderer(
     }
   }
   const materials =
+    (optimizationStudy ? '#define OPTIMIZATION_STUDY 1\n' : '') +
     (adaptiveStudy ? '#define ADAPTIVE_STUDY 1\n' : '') +
     (lightingStudy ? '#define LIGHT_STUDY 1\n' : '') +
     (reconstructionStudy ? '#define RECONSTRUCTION_STUDY 1\n' : '')
@@ -260,6 +287,7 @@ export function cloudRenderer(
       airPath,
       segment,
       studyShader,
+      ...(optimizationStudy ? [transferShader, optimizeShader] : []),
       ...(adaptiveStudy ? [boundsShader, traverseShader] : []),
       lighting,
       lightingStudy ? advanced : '',
@@ -269,7 +297,15 @@ export function cloudRenderer(
     ? pass([field, illumination, shadowPath, shadowPass].join('\n'))
     : null
   const combine = pass(
-    [materials, field, illumination, atmosphere, reconstruct, composite].join('\n'),
+    [
+      materials,
+      field,
+      illumination,
+      atmosphere,
+      reconstruct,
+      ...(optimizationStudy ? [clearSky, lunar, highlightShader] : []),
+      composite,
+    ].join('\n'),
   )
   const base = 'if (terrain.a > 0.0 &&'
   if (!terrain.material.fragmentShader.includes(base))
@@ -312,7 +348,13 @@ export function cloudRenderer(
     air: AirProfile,
     tables: Tables,
   ) {
-    const { left, right, quality, weather, study, reconstruction } = view
+    const { left, right, quality, weather, reconstruction, optimization } = view
+    const pair =
+      optimization && (left === 'clouds' ? optimization.pair : ([baseline, baseline] as const))
+    const study = view.study
+    const treatments = pair ? [treatment(pair[0]), treatment(pair[1])] : study?.pair
+    if (optimizationStudy && (!pair || !study || !view.traversal))
+      throw Error('Missing optimization settings')
     const frame = cloudFrame(weather, utcMs)
     const other = right && view.rightWeather ? cloudFrame(view.rightWeather, utcMs) : undefined
     const mode = (m: CloudMode, f: CloudFrame) =>
@@ -347,16 +389,17 @@ export function cloudRenderer(
     const trial = view.traversal
     const canSkip = (m: string) => m === 'skip' || m === 'combined'
     if (
-      trial?.hierarchy &&
+      (pair
+        ? pair[0].sampler === 'combined' || (right && pair[1].sampler === 'combined')
+        : trial?.hierarchy && (canSkip(trial.marchLeft) || (right && canSkip(trial.marchRight)))) &&
       left === 'clouds' &&
       frame.low.enabled &&
       weather.low.coverage > 0 &&
-      weather.low.coverage < 90 &&
-      (canSkip(trial.marchLeft) || (right && canSkip(trial.marchRight)))
+      weather.low.coverage < 90
     )
       bounds.load()
     else bounds.release()
-    march.select(weather)
+    if (!pair) march.select(weather)
     combine.select(weather)
     u.imageSize.value.copy(size)
     u.divider.value = right ? (other || study ? cut / size.x : view.divide / 100) : 1
@@ -370,11 +413,20 @@ export function cloudRenderer(
     u.scaleHeight.value = air.aerosolHeight
     u.singleAlbedo.value = air.albedo
     u.asymmetry.value = air.directionality
-    if (study) {
-      u.diagnostic.value = diagnosticIds[study.diagnostic]
+    if (study && treatments) {
+      u.diagnostic.value = optimization
+        ? left === 'clouds'
+          ? optViews[optimization.view]
+          : 0
+        : diagnosticIds[study.diagnostic]
+      if (pair)
+        u.highlights.value.set(
+          highlightTrials[pair[0].highlight],
+          highlightTrials[pair[1].highlight],
+        )
       const t = study.tuning
       u.tuning.value.set(t.direction, t.fill, t.softness, t.penetration)
-      u.treatments.value.set(airIds[study.pair[0].air], airIds[study.pair[1].air])
+      u.treatments.value.set(airIds[treatments[0]!.air], airIds[treatments[1]!.air])
     }
     u.airColumns.value = tables?.columns ?? null
     u.indirect.value = tables?.indirect ?? null
@@ -386,6 +438,7 @@ export function cloudRenderer(
     const source = solar.y > 0 ? solar : light.moonRadius.value ? light.moon.value : null
     function shade(frame: CloudFrame) {
       const direct = source && source.y > 0 ? cloudTransmission(frame, source, Infinity, 32) : 1
+      u.solarVisibility.value = solar.y > 0 ? direct : 1
       const opacity = (['low', 'high'] as const).map((d) => {
         const { layer: l, regions, radius } = frame[d]
         const height = l.base + 0.5 * l.thickness
@@ -417,12 +470,14 @@ export function cloudRenderer(
         free(i)
         return
       }
-      if (study) {
-        const treatment = study.pair[i]
-        u.lightModel.value = lightIds[treatment.light]
-        u.airModel.value = airIds[treatment.air]
+      if (treatments) {
+        const model = treatments[i]!
+        u.lightModel.value = lightIds[model.light]
+        u.airModel.value = airIds[model.air]
       }
-      if (trial) traversal.load(trial, i === 1, method !== 'clouds')
+      if (pair) march.select(weather, pair[i])
+      if (trial)
+        traversal.load(pair ? traversalFor(trial, pair[i]) : trial, i === 1, method !== 'clouds')
       const config =
         method === 'reference' ? (view.comparison ?? sampling.reference) : sampling[quality]
       const cap = method === 'transmission' ? 768 : config.cap
@@ -452,7 +507,7 @@ export function cloudRenderer(
       shadow &&
       frame.low.enabled &&
       (solar.y > -0.06 || (light.moonRadius.value > 0 && light.moon.value.y > 0)) &&
-      study.pair.some(
+      treatments?.some(
         (t, i) => lightIds[t.light] >= 2 && [1, 2].includes(u.modes.value.getComponent(i)),
       )
     if (!needsGrid) grid.release()

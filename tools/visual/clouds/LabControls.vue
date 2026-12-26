@@ -6,7 +6,14 @@ import { trials, notes } from './lab'
 import { measurePasses } from './passTimer'
 import type { useCloudStudy } from './study'
 import { diagnostics as samplingViews, samplerLabel } from './adaptive'
-import { adaptiveStudy, lightingStudy, morphologyStudy, reconstructionStudy } from './weather'
+import {
+  adaptiveStudy,
+  lightingStudy,
+  morphologyStudy,
+  optimizationStudy,
+  reconstructionStudy,
+} from './weather'
+import { optimizationLabel, optimizationPair, views } from './optimization'
 import { outputs, renderingLabel } from './lighting'
 import { filters } from './reconstruction'
 import { lightingStats as stats } from './lightingStats'
@@ -83,7 +90,23 @@ async function time() {
 <template>
   <p>{{ notes[study.scene.id] ?? study.scene.detail }}</p>
   <template v-if="lightingStudy">
-    <template v-if="reconstructionStudy">
+    <template v-if="optimizationStudy">
+      <h3>Illumination and atmosphere</h3>
+      <p v-if="s.method === 'off'">Clear sky · Cloud textures released</p>
+      <p v-else-if="s.method === 'A'">Transmission · Shared direct beam</p>
+      <p v-else-if="s.method === 'C'">Dense reference · Analytical · Phase B</p>
+      <template v-else>
+        <p>
+          {{ baseLabel }} · {{ views[s.optView] }} · Linear · {{ stats?.diffuseFormat ?? 'Off' }}
+        </p>
+        <p v-for="(view, i) in optimizationPair(s).slice(0, s.split ? 2 : 1)" :key="i">
+          <strong v-if="s.split">{{ i === 0 ? 'Left' : 'Right' }} · </strong
+          >{{ optimizationLabel(view) }}
+        </p>
+        <p v-if="s.split">Close the comparison to time the left rendering alone.</p>
+      </template>
+    </template>
+    <template v-else-if="reconstructionStudy">
       <h3>{{ adaptiveStudy ? 'Sampling' : 'Reconstruction' }}</h3>
       <p v-if="s.method === 'off'">Clear sky · Cloud textures released</p>
       <p v-else-if="s.method === 'A'">Transmission · Shared direct beam</p>
@@ -127,7 +150,11 @@ async function time() {
         Close the comparison to time the left {{ adaptiveStudy ? 'sampler' : 'filter' }} alone.
       </p>
     </template>
-    <p v-if="adaptiveStudy">
+    <p v-if="optimizationStudy">
+      {{ profileLabel(s, 'left') }} · Both sides share the weather, time and resolution.
+      <a href="/?phase=c542" target="_blank" rel="noopener">Compare sampling in C.5.4.2</a>
+    </p>
+    <p v-else-if="adaptiveStudy">
       {{ profileLabel(s, 'left') }} · Both sides share the same resolution.
       <a href="/?phase=c541" target="_blank" rel="noopener">Compare reconstruction in C.5.4.1</a>
     </p>
@@ -211,7 +238,8 @@ async function time() {
   <h3>GPU time</h3>
   <p v-if="!cloudy">No cloud passes. Choose a cloudy scene to measure.</p>
   <p v-else-if="stats?.atlas === 'Unavailable'">
-    The requested grid cannot be measured here. Select Analytical or Existing.
+    The requested grid cannot be measured here. Select
+    {{ optimizationStudy ? 'Analytical' : 'Analytical or Existing' }}.
   </p>
   <p v-else-if="!allowed">
     {{

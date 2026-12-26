@@ -1,0 +1,68 @@
+// The sky capture already contains display-referred disks. Only rebuild
+// the immediate neighborhood of a known source, from the same astronomy,
+// Phase B dome and lunar mosaic as the sky pass. No HDR screen allocation.
+uniform ivec2 highlights;
+uniform float solarVisibility;
+vec3 shoulder(vec3 value){
+  vec3 excess=max(value-.68,vec3(0.));
+  return min(value,vec3(.68))+.32*excess/(.32+excess);
+}
+vec3 diskGlow(vec3 d,float pixel){
+  vec3 sunPart=sunDisk(vec3(0.),d,pixel);
+  return lunarDisk(sunPart,d,pixel,smoothstep(-.095,.148,sun.y),skyAt(d).r);
+}
+// Separate the reconstructed soft background from the sharp disk. The
+// latter uses the independent high-resolution cloud beam exactly once.
+vec3 resolveSource(vec3 d,float pixel,float beam,float direct,vec3 diffuse,vec3 composed,vec3 captured,
+                   float sunRange,float moonRange){
+  bool solar=sunRadius>0. && sun.y>0. && sunRange<.38;
+  bool lunarHere=moonRadius>0. && moon.y>=-moonRadius && moonRange<moonRadius+pixel;
+  if(!solar&&!lunarHere)return composed;
+  vec4 light=skyAt(d);
+  float day=smoothstep(-.095,.148,sun.y);
+  float haze=1.-exp(-.45*lossAt(d.y));
+  vec3 base=clearAirColor(d,light,nightAir(light,d.y,haze),solarAir(d,d.y,haze,day));
+  float mask=0.;
+  vec3 disk=vec3(0.),extra=vec3(0.);
+  if(solar){
+    float edge=1.-smoothstep(sunRadius-.5*pixel,sunRadius+.5*pixel,sunRange);
+    vec3 tint=redden(lossAt(sun.y));
+    vec3 sunPart=sunDisk(vec3(0.),d,pixel);
+    vec3 halo=max(vec3(0.),sunPart-2.*edge*tint);
+    // Preserve visible contributions above the modeled sky and disk,
+    // e.g. a bright flash. Saturated channels have no recoverable excess.
+    vec3 expected=sRGBTransferEOTF(vec4(min(vec3(1.),base+sunPart),1.)).rgb;
+    extra=max(captured-expected,vec3(0.));
+    // The narrow optical glare follows disk visibility. Keep the broad
+    // atmospheric tint and roll off its brightest values gradually.
+    float glare=mix(.12,.82,solarVisibility);
+    base+=halo*glare;
+    disk=edge*2.*tint;
+    // At sunset the central ray crosses the horizon before the limb.
+    // Hand the last few degrees back to Phase B without flashing the
+    // glare when the terrestrial shadow probe switches to the Moon.
+    mask=(1.-smoothstep(.16,.38,sunRange))*smoothstep(0.,.045,sun.y);
+  }
+  if(lunarHere){
+    vec3 full=lunarDisk(base,d,pixel,day,light.r);
+    disk+=max(vec3(0.),sRGBTransferEOTF(vec4(full,1.)).rgb-
+                           sRGBTransferEOTF(vec4(base,1.)).rgb);
+    mask=1.-smoothstep(moonRadius,moonRadius+pixel,moonRange);
+  }
+  vec3 sky=sRGBTransferEOTF(vec4(base,1.)).rgb*beam+diffuse;
+  if(solar){
+    sky=shoulder(sky);
+    // A compact aureole keeps the disk luminous without lifting the
+    // entire bright bank. It fades with the visible central beam.
+    sky+=max(vec3(0.),1.-sky)*(.90*solarVisibility*exp(-38.*sunRange));
+  }
+  sky+=(disk+extra)*direct;
+  return mix(composed,sky,mask);
+}
+vec4 saturated(vec4 value){
+  // Match rounding in the final 8-bit attachment.
+  bvec3 clipped=greaterThanEqual(value.rgb,vec3(254.5/255.));
+  vec3 tint=all(clipped)?vec3(1.,.08,.03):any(clipped)?vec3(1.,.68,.10):
+    vec3(dot(value.rgb,vec3(.213,.715,.072))*.34);
+  return vec4(tint,1.);
+}

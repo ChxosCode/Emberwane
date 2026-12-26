@@ -25,11 +25,19 @@ vec3 adjacent(ivec2 p){
 }
 void main(){
   vec3 d=normalize(ray);
+  #ifdef OPTIMIZATION_STUDY
+  float pixel=max(length(dFdx(d)),length(dFdy(d)));
+  #endif
   ivec2 xy=ivec2(gl_FragCoord.xy);
   vec4 inputColor=texelFetch(original,xy,0);
   bool first=gl_FragCoord.x<divider*imageSize.x;
   int mode=first?modes.x:modes.y;
   if(mode==0||d.y<0.){ gl_FragColor=inputColor; return; }
+  #ifdef OPTIMIZATION_STUDY
+  int highlight=first?highlights.x:highlights.y;
+  if(diagnostic==14){gl_FragColor=inputColor;return;}
+  if(diagnostic==15){gl_FragColor=vec4(diskGlow(d,pixel),1.);return;}
+  #endif
   vec2 uv=gl_FragCoord.xy/imageSize;
 #ifdef RECONSTRUCTION_STUDY
   vec4 layer=first?filteredLayer(layerLeft,uv,filterRadius.x,filterModes.x)
@@ -48,19 +56,37 @@ void main(){
 #endif
 #ifdef LIGHT_STUDY
   int airMode=first?treatments.x:treatments.y;
-  if(diagnostic>0 && (airMode!=0 || diagnostic!=4)){
+  if(diagnostic>0 && diagnostic!=10 && (airMode!=0 || diagnostic!=4)){
+    #ifdef OPTIMIZATION_STUDY
+    if(diagnostic>=8){gl_FragColor=vec4(diffuse,1.);return;}
+    #endif
     gl_FragColor=sRGBTransferOETF(vec4(diffuse,1.));
     return;
   }
   if(diagnostic==4 && layer.a>=1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
 #endif
+  #ifdef OPTIMIZATION_STUDY
+  float sunRange=distance(d,sun),moonRange=distance(d,moon);
+  bool resolveDisk=highlight==2 && ((sunRadius>0. && sunRange<.38)||
+                  (moonRadius>0. && moonRange<moonRadius+pixel));
+  bool rolloff=highlight==1 && sunRadius>0. && sunRange<.38;
+  if(layer.a>=1. && dot(layer.rgb,layer.rgb)==0. && !resolveDisk && !rolloff){
+    gl_FragColor=diagnostic==10?saturated(inputColor):inputColor;
+    return;
+  }
+  #else
   if(layer.a>=1. && dot(layer.rgb,layer.rgb)==0.){gl_FragColor=inputColor;return;}
+  #endif
 
   // Preserve sharp source extinction separately from the cheaper, diffuse
   // field. Sample a local diffuse floor away from isolated disk/star cores.
   vec3 clear=sRGBTransferEOTF(inputColor).rgb;
   bool disk=(moonRadius>0.&&distance(d,moon)<moonRadius*1.2)||
             (sunRadius>0.&&distance(d,sun)<sunRadius*1.2);
+  #ifdef OPTIMIZATION_STUDY
+  if(resolveDisk)disk=(moonRadius>0.&&moonRange<moonRadius+pixel)||
+                       (sunRadius>0.&&sunRange<sunRadius+.5*pixel);
+  #endif
   vec3 floorLight=clear;
   // A large gradient near the setting Sun is not a star. Resolve only
   // the actual disk and narrow sources above the surrounding sky.
@@ -77,6 +103,16 @@ void main(){
     floorLight=min(clear,sRGBTransferEOTF(vec4(local,1.)).rgb);
     direct=beamAt(d,1e5,64);
   }
+  #ifdef OPTIMIZATION_STUDY
+  // All optimization variants already integrated air at the occupied
+  // distances. No layer-base estimate is needed in this composite.
+  vec3 sky=floorLight*layer.a+(clear-floorLight)*direct+diffuse;
+  if(rolloff){
+    float amount=(1.-smoothstep(.16,.38,sunRange))*smoothstep(sunRadius,sunRadius*2.,sunRange);
+    sky=mix(sky,shoulder(sky),amount);
+  }
+  if(resolveDisk)sky=resolveSource(d,pixel,layer.a,direct,diffuse,sky,clear,sunRange,moonRange);
+  #else
   vec3 foreground=floorLight;
   if(sun.y<-.065){
     vec3 night=nightAir(skyAt(d),altitudeFraction(d.y),1.-exp(-.45*lossAt(d.y)));
@@ -95,5 +131,9 @@ void main(){
   if(airMode!=0)sky=floorLight*layer.a+point*direct+diffuse;
   else if(diagnostic==4)sky=foreground*front*(1.-layer.a);
 #endif
+  #endif
   gl_FragColor=sRGBTransferOETF(vec4(sky,1.));
+  #ifdef OPTIMIZATION_STUDY
+  if(diagnostic==10)gl_FragColor=saturated(gl_FragColor);
+  #endif
 }

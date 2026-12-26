@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RotateCcw } from '@lucide/vue'
-import { adaptiveStudy, reconstructionStudy, type Method, type Settings } from './weather'
+import {
+  adaptiveStudy,
+  optimizationStudy,
+  reconstructionStudy,
+  type Method,
+  type Settings,
+} from './weather'
 import {
   atmospheres,
   defaultTuning,
@@ -48,72 +54,80 @@ function tune(key: keyof typeof adjustments, e: Event) {
 }
 </script>
 <template>
-  <p v-if="adaptiveStudy">
-    Lighting and air apply to both samplers. Choose a lighting diagnostic to replace the sampling
-    view.
+  <template v-if="!optimizationStudy">
+    <p v-if="adaptiveStudy">
+      Lighting and air apply to both samplers. Choose a lighting diagnostic to replace the sampling
+      view.
+    </p>
+    <p v-else-if="reconstructionStudy">
+      Both sides share the same light and air. Existing blends encoded light. Linear blends the
+      light values after decoding any 8-bit samples.
+    </p>
+    <label v-if="reconstructionStudy || s.compare === 'illumination'">
+      Shared atmosphere
+      <select
+        class="ui-field"
+        aria-label="Shared atmosphere"
+        :value="s.lightingLeft.air"
+        @change="
+          s.lightingLeft = {
+            ...s.lightingLeft,
+            air: ($event.target as HTMLSelectElement).value as keyof typeof atmospheres,
+          }
+        "
+      >
+        <option v-for="(name, key) in atmospheres" :key="key" :value="key">{{ name }}</option>
+      </select>
+    </label>
+    <label v-if="reconstructionStudy || s.compare === 'atmosphere'">
+      Shared illumination
+      <select
+        class="ui-field"
+        aria-label="Shared illumination"
+        :value="s.lightingLeft.light"
+        @change="
+          s.lightingLeft = {
+            ...s.lightingLeft,
+            light: ($event.target as HTMLSelectElement).value as keyof typeof lights,
+          }
+        "
+      >
+        <option v-for="(name, key) in lights" :key="key" :value="key">{{ name }}</option>
+      </select>
+    </label>
+    <label v-if="!adaptiveStudy"
+      >Cloud display
+      <select aria-label="Cloud display" class="ui-field" :value="s.method" @change="setDisplay">
+        <option value="B">Selected quality</option>
+        <option value="C">Reference</option>
+        <option value="A">Transmission</option>
+        <option value="off">Clear</option>
+      </select>
+    </label>
+    <label
+      >Diagnostic view
+      <select
+        aria-label="Diagnostic view"
+        class="ui-field"
+        :value="adaptiveStudy && s.samplingDiagnostic !== 'final' ? '' : s.diagnostic"
+        @change="setDiagnostic"
+      >
+        <option v-if="adaptiveStudy && s.samplingDiagnostic !== 'final'" value="" disabled>
+          Sampling view
+        </option>
+        <option v-for="(name, key) in outputs" :key="key" :value="key">{{ name }}</option>
+      </select>
+    </label>
+    <p v-if="!adaptiveStudy || s.samplingDiagnostic === 'final'">
+      {{ descriptions[s.diagnostic] }}
+    </p>
+  </template>
+  <h3>Lighting adjustments</h3>
+  <p v-if="optimizationStudy">
+    These adjustments affect both sides. Use Compare to change the lighting model or inspect direct
+    light, diffuse light and shadows separately.
   </p>
   <p v-else-if="reconstructionStudy">
-    Both sides share the same light and air. Existing blends encoded light. Linear blends the light
-    values after decoding any 8-bit samples.
-  </p>
-  <label v-if="reconstructionStudy || s.compare === 'illumination'">
-    Shared atmosphere
-    <select
-      class="ui-field"
-      aria-label="Shared atmosphere"
-      :value="s.lightingLeft.air"
-      @change="
-        s.lightingLeft = {
-          ...s.lightingLeft,
-          air: ($event.target as HTMLSelectElement).value as keyof typeof atmospheres,
-        }
-      "
-    >
-      <option v-for="(name, key) in atmospheres" :key="key" :value="key">{{ name }}</option>
-    </select>
-  </label>
-  <label v-if="reconstructionStudy || s.compare === 'atmosphere'">
-    Shared illumination
-    <select
-      class="ui-field"
-      aria-label="Shared illumination"
-      :value="s.lightingLeft.light"
-      @change="
-        s.lightingLeft = {
-          ...s.lightingLeft,
-          light: ($event.target as HTMLSelectElement).value as keyof typeof lights,
-        }
-      "
-    >
-      <option v-for="(name, key) in lights" :key="key" :value="key">{{ name }}</option>
-    </select>
-  </label>
-  <label v-if="!adaptiveStudy"
-    >Cloud display
-    <select aria-label="Cloud display" class="ui-field" :value="s.method" @change="setDisplay">
-      <option value="B">Selected quality</option>
-      <option value="C">Reference</option>
-      <option value="A">Transmission</option>
-      <option value="off">Clear</option>
-    </select>
-  </label>
-  <label
-    >Diagnostic view
-    <select
-      aria-label="Diagnostic view"
-      class="ui-field"
-      :value="adaptiveStudy && s.samplingDiagnostic !== 'final' ? '' : s.diagnostic"
-      @change="setDiagnostic"
-    >
-      <option v-if="adaptiveStudy && s.samplingDiagnostic !== 'final'" value="" disabled>
-        Sampling view
-      </option>
-      <option v-for="(name, key) in outputs" :key="key" :value="key">{{ name }}</option>
-    </select>
-  </label>
-  <p v-if="!adaptiveStudy || s.samplingDiagnostic === 'final'">{{ descriptions[s.diagnostic] }}</p>
-  <h3>Lighting adjustments</h3>
-  <p v-if="reconstructionStudy">
     {{
       adjustable
         ? adaptiveStudy

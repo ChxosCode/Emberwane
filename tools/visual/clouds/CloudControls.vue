@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { adaptiveStudy, diagnostics, lightingStudy, morphologyStudy, selectMethod } from './weather'
+import {
+  adaptiveStudy,
+  diagnostics,
+  lightingStudy,
+  morphologyStudy,
+  optimizationStudy,
+  selectMethod,
+} from './weather'
+import OptimizationControls from './OptimizationControls.vue'
 import SamplingControls from './SamplingControls.vue'
 import LightControls from './LightControls.vue'
 import ShapeControls from './ShapeControls.vue'
@@ -30,6 +38,7 @@ const { study } = defineProps<{ study: ReturnType<typeof useCloudStudy> }>()
 const emit = defineEmits<{ place: [Deck, Region['kind'], number?] }>()
 const config = computed(() => study.settings.field!)
 const pages = [
+  'Compare',
   'Sampling',
   'Light',
   'Weather',
@@ -40,21 +49,24 @@ const pages = [
   'Lab',
 ] as const
 const visiblePages = pages.filter((name) => {
-  if (name === 'Sampling') return adaptiveStudy
+  if (name === 'Compare') return optimizationStudy
+  if (name === 'Sampling') return adaptiveStudy && !optimizationStudy
   if (name === 'Light') return lightingStudy
   if (name === 'Shape') return morphologyStudy
   return name !== 'Lab' || diagnostics
 })
 const tab = ref<(typeof pages)[number]>(
-  adaptiveStudy
-    ? 'Sampling'
-    : lightingStudy
-      ? 'Light'
-      : morphologyStudy
-        ? 'Shape'
-        : diagnostics
-          ? 'Lab'
-          : 'Weather',
+  optimizationStudy
+    ? 'Compare'
+    : adaptiveStudy
+      ? 'Sampling'
+      : lightingStudy
+        ? 'Light'
+        : morphologyStudy
+          ? 'Shape'
+          : diagnostics
+            ? 'Lab'
+            : 'Weather',
 )
 const selected = ref<number>()
 const undo = shallowRef<readonly Region[]>()
@@ -167,6 +179,7 @@ const count = computed(() => config.value.regions.length)
     Clear hides all clouds.
     <button class="phase-link" @click="selectMethod(study.settings, 'B')">Show clouds</button>
   </p>
+  <OptimizationControls v-if="tab === 'Compare'" :study="study" />
   <SamplingControls v-if="tab === 'Sampling'" :settings="study.settings" />
   <LightControls v-if="tab === 'Light'" :settings="study.settings" />
   <template v-if="tab === 'Weather'">

@@ -4,6 +4,8 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
+**[Phase C.5.4.3 · Illumination and atmospheric optimization](docs/cloud-optimization.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c543`. Choose **CL23 · Backlit cumulus**, pause with **M** and drag the divider. Use **Adjust → Compare** to revisit the open, edge and covered Sun. The study does not change production skies or saved observations.
+
 **[Phase C.5.4.2 · Adaptive volumetric sampling](docs/cloud-sampling.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c542`. Choose **CL24 · Side-lit towers**, press **M** and compare Fixed with Combined along the horizon. Try **Adjust → Sampling → Transmission error**. This study is separate from the production sky.
 
 **[Phase C.5.4.1 · Rendering diagnostics and reconstruction](docs/cloud-reconstruction.md).** Run `npm run study:clouds` and open `http://127.0.0.1:5196/?phase=c541`. Pause with **M**, then drag the divider across the bank in **Daylight**. Try **8-bit** and compare the same edges. **Adjust → Lab** reports the texture format and memory. Linear is the selected reconstruction baseline.
