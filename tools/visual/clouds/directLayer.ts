@@ -16,6 +16,9 @@ import { directFixture } from './directFixtures'
 import { createDisplayBeam } from './displayBeam'
 import { resolveField } from './morphology'
 import field from '../../../src/renderer/clouds/field.glsl?raw'
+import type { InteractionUniforms } from './d2Lighting'
+import skyResponse from '../../../src/renderer/clouds/environment.glsl?raw'
+import weatherShader from './interaction.glsl?raw'
 import stellar from './stellarTransmission.glsl?raw'
 
 // Use the same catalog geometry, projection, stellar threshold, twinkle,
@@ -24,11 +27,38 @@ import stellar from './stellarTransmission.glsl?raw'
 function pointLight(
   points: ReturnType<typeof createSky>['points'] | ReturnType<typeof createSky>['planets'],
   uniforms: ReturnType<typeof cloudRenderer>['fieldUniforms'],
+  interaction?: InteractionUniforms,
 ) {
   const original = points.material
   const variants = new Map<boolean, ShaderMaterial>()
   const anchor = 'float gain = contrastGain(skyMag);'
-  const vertexShader = field + '\n' + inject(original.vertexShader, anchor, stellar + '\n' + anchor)
+  // With weather, recompute the sky limit before the clear-sky cull. A
+  // shadow can improve contrast through a neighboring gap.
+  const source = interaction
+    ? inject(
+        original.vertexShader,
+        'void main() {',
+        skyResponse + '\n' + weatherShader + '\nvoid main() {',
+      )
+    : original.vertexShader
+  const vertexShader =
+    field +
+    '\n' +
+    (interaction
+      ? inject(
+          source,
+          '  float visible = smoothstep',
+          `
+      vec3 sightline=normalize(local);
+      float depth=depthAlong(0,sightline,1e5,96);
+      magnitude+=1.08573620475813*depth;
+      if (weatherLit) {
+        skyMag=weatherMagnitude(sightline,exp(-depth));
+        margin=cloudStellarLimit(skyMag)+.2-magnitude;
+      } else margin-=1.08573620475813*depth;
+      float visible = smoothstep`,
+        )
+      : inject(source, anchor, stellar + '\n' + anchor))
   function use(enabled: boolean, morphology: boolean) {
     if (!enabled) {
       points.material = original
@@ -39,7 +69,7 @@ function pointLight(
       material = new ShaderMaterial({
         vertexShader,
         fragmentShader: original.fragmentShader,
-        uniforms: { ...original.uniforms, ...uniforms },
+        uniforms: { ...original.uniforms, ...uniforms, ...interaction },
         defines: {
           ...original.defines,
           ...(morphology && { MORPHOLOGY: 1 }),
@@ -68,8 +98,11 @@ export function directLayer(
   sources: Scene,
   clouds: ReturnType<typeof cloudRenderer>,
   light: Illumination,
+  interaction?: InteractionUniforms,
 ) {
-  const points = [sky.points, sky.planets].map((p) => pointLight(p, clouds.fieldUniforms))
+  const points = [sky.points, sky.planets].map((p) =>
+    pointLight(p, clouds.fieldUniforms, interaction),
+  )
   let previous: typeof current
   function resolve() {
     const w = resolveField(current!.settings, 'left')
@@ -90,6 +123,7 @@ export function directLayer(
       cache === undefined ||
       !before ||
       before.field !== s.field ||
+      before.treatment !== s.treatment ||
       before.art !== s.art ||
       before.left !== s.left ||
       before.structure !== s.structure ||
@@ -110,9 +144,18 @@ export function directLayer(
     const sun = light.sun.value,
       radius = light.sunRadius.value
     if (separated && cache && radius > 0 && sun.y > 0) {
-      solar = cache.glare.disk(sun, utcMs, radius, { samples: 37 }).receivedFraction
+      solar = interaction?.weatherLit.value
+        ? interaction.cloudLight.value.x
+        : cache.glare.disk(sun, utcMs, radius, { samples: 37 }).receivedFraction
     }
     const beam = separated ? cache?.beam : undefined
+    if (
+      interaction?.weatherLit.value &&
+      cache &&
+      (frame?.flights.length || sceneId === 'CL37' || sceneId === 'CL38')
+    ) {
+      clouds.prepareMovingSources(cache.weather, utcMs)
+    }
     const fixture = directFixture(sceneId, utcMs, beam)
     if (fixture) return { ...fixture, active: separated }
     return {

@@ -40,3 +40,15 @@ it.each([
     expect(scenes.length).toBe(35)
   },
 )
+
+it('opens D.1.5 on Evolved at Balanced 448 and carries High 640 between scenes', async () => {
+  vi.stubGlobal('location', { search: '?phase=d15' })
+  vi.resetModules()
+  const { scenes, initialSettings } = await import('./scenes')
+  const { viewerProfiles } = await import('./profileReview')
+  expect(Object.keys(viewerProfiles)).toEqual(['balanced', 'linear', 'detail', 'high'])
+  const start = initialSettings(scenes[1]!)
+  expect(start).toMatchObject({ art: 'evolved', artOther: 'original-b', profileLeft: 'balanced' })
+  start.profileLeft = 'high'
+  expect(initialSettings(scenes[2]!, start).profileLeft).toBe('high')
+})

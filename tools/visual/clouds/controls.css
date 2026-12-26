@@ -766,3 +766,17 @@
     display: none;
   }
 }
+@media (max-height: 450px) and (min-width: 531px) {
+  .wx-art .study-top:has(.interaction-bar) .techniques {
+    grid-area: 2/2;
+    justify-self: end;
+  }
+  .wx-art .study-top .interaction-bar {
+    display: flex;
+    grid-area: 2/1;
+    justify-self: start;
+  }
+  .wx-art .interaction-bar span {
+    display: none;
+  }
+}

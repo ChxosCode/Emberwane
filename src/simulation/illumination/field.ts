@@ -14,7 +14,7 @@ const angles = Float64Array.from({ length: intervals + 1 }, (_, i) => {
 // A branch is already weighted by its population and exposure. Only the
 // rendering grid consolidates nearby samples. Keep the integrated color
 // and centroid of each cluster independent of clipping and display gain.
-function clusters(sources: readonly FlashSource[]): FlashSource[] {
+export function clusters(sources: readonly FlashSource[]): FlashSource[] {
   const groups: {
     anchor: FlashSource['enu']
     radius2: number
@@ -155,7 +155,15 @@ export function createEventField() {
 }
 
 /** Bilinear luminance, with the same north seam and centers as WebGL. */
-export function fieldAt(field: FlashField, { azimuthDeg, altitudeDeg }: Horizontal) {
+export function fieldAt(field: FlashField, direction: Horizontal) {
+  return fieldChannel(field, direction, 3)
+}
+
+export function fieldChannel(
+  field: FlashField,
+  { azimuthDeg, altitudeDeg }: Horizontal,
+  channel: number,
+) {
   if (altitudeDeg < 0) return 0
   const { width: w, height: h, rgba } = field
   const x = (wrapDegrees(azimuthDeg) * w) / 360
@@ -165,6 +173,7 @@ export function fieldAt(field: FlashField, { azimuthDeg, altitudeDeg }: Horizont
   const low = Math.floor(y),
     high = Math.min(low + 1, h - 1)
   const row = (r: number) =>
-    rgba[4 * (w * r + left) + 3]! * (1 - (x - left)) + rgba[4 * (w * r + right) + 3]! * (x - left)
+    rgba[4 * (w * r + left) + channel]! * (1 - (x - left)) +
+    rgba[4 * (w * r + right) + channel]! * (x - left)
   return row(low) * (1 - (y - low)) + row(high) * (y - low)
 }

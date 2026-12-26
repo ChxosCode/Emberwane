@@ -5,6 +5,7 @@ import {
 } from '../../../src/renderer/clouds/profiles.ts'
 import type { Settings } from './weather.ts'
 export {
+  benchmarkSettings,
   profileSettings,
   type Profile,
   type ProfileView,
@@ -15,11 +16,16 @@ export function profileView(s: Settings, stage?: CompositeStage) {
   return resolveProfiles(s, s.method === 'B', stage)
 }
 
-export const profileLabels = {
+export const benchmarkLabels = {
   detail: 'Detail 512',
   smooth: 'Smooth 384',
   linear: 'Linear 384',
   balanced: 'Balanced 448',
+} as const
+export type BenchmarkProfile = keyof typeof benchmarkLabels
+export const profileLabels = {
+  ...benchmarkLabels,
+  high: 'High 640',
 } as const satisfies Record<Profile, string>
 export const profileScenes = [
   'CL02',

@@ -43,7 +43,7 @@ export const views = {
 export const names = {
   pattern: { screen: 'Screen', midpoint: 'Midpoint', blue: 'Blue noise', direction: 'Directional' },
   filter: { linear: 'Linear', adaptive: 'Adaptive', edge: 'Edge-aware', refine: 'Refine' },
-  width: { 512: '512 px', 448: '448 px', 384: '384 px', 320: '320 px' },
+  width: { 640: '640 px', 512: '512 px', 448: '448 px', 384: '384 px', 320: '320 px' },
   footprint: { texel: 'Fixed texel', angular: 'Angular' },
   glow: { source: 'Source', luminous: 'Luminous', radiant: 'Radiant' },
 } satisfies {

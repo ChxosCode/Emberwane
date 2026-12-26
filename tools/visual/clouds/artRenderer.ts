@@ -2,7 +2,7 @@ import { Mesh, ShaderMaterial } from 'three'
 import { current, withRightCandidate } from './bridge'
 import { createWeather } from './render'
 import { createStudyWeather } from './phaseC'
-import { isOriginal } from './weather'
+import { interactionStudy, isOriginal } from './weather'
 
 // Use one sky, one observer and the two original compositors. They install
 // different terrain programs, but borrow the same live landscape uniforms.
@@ -19,11 +19,13 @@ export function createArtRenderer(...args: Parameters<typeof createStudyWeather>
   const foreground = new Mesh(terrain.geometry, material)
   foreground.frustumCulled = false
   foreground.renderOrder = terrain.renderOrder
-  const reference = createWeather(renderer, camera, scene, foreground, light)
+  const reference = interactionStudy
+    ? null
+    : createWeather(renderer, camera, scene, foreground, light)
   const modern = createStudyWeather(...args)
 
   function draw(...values: Parameters<typeof modern.draw>) {
-    if (isOriginal(current!.settings)) {
+    if (reference && isOriginal(current!.settings)) {
       terrain.removeFromParent()
       reference.draw(values[0], values[1], values[2])
     } else {
@@ -68,6 +70,8 @@ export function createArtRenderer(...args: Parameters<typeof createStudyWeather>
     }
   }
   return {
+    interact: modern.interact,
+    motionUniforms: modern.motionUniforms,
     prepareAir: modern.prepareAir,
     prepareSources: modern.prepareSources,
     draw,
@@ -75,7 +79,7 @@ export function createArtRenderer(...args: Parameters<typeof createStudyWeather>
     dispose() {
       foreground.removeFromParent()
       material.dispose()
-      reference.dispose()
+      reference?.dispose()
       modern.dispose()
     },
   }

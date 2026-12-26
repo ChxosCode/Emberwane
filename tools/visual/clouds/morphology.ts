@@ -10,7 +10,7 @@ import {
   type Deck,
 } from '../../../src/simulation/clouds/weather.ts'
 import { artNames } from './art.ts'
-import { artStudy, skyRay, type Settings } from './weather.ts'
+import { artStudy, interactionStudy, skyRay, type Settings } from './weather.ts'
 
 // Controlled alternate to CL06. Never adjust the shared weather seed to
 // force an edge onto a candidate's path.
@@ -91,6 +91,8 @@ export function profileLabel(s: Settings, side: Side) {
 export function resolveField(s: Settings, side: Side): Weather {
   const w = s.field
   if (!w) throw Error('Cloud field unavailable')
+  if (interactionStudy && (s.treatment === 'clear' || s.method === 'off'))
+    return { ...w, low: { ...w.low, coverage: 0, depth: 0 }, regions: [] }
   const generator = s[side]
   const structure = s.frozen?.side === side ? s.frozen.structure : s.structure
   const field =

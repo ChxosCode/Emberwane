@@ -62,8 +62,10 @@ interface Target {
 }
 export function defaultTarget(sceneId: string): DirectTarget {
   switch (sceneId) {
+    case 'CL45':
     case 'CL23':
       return 'sun'
+    case 'CL44':
     case 'CL27':
       return 'moon'
     case 'CL36':

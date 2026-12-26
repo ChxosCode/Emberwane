@@ -117,6 +117,11 @@ void main(){
   daylight=smoothstep(-.06,.32,sun.y);
   float night=1.-smoothstep(-.15,-.04,sun.y);
   lunar=moonRadius>0.?smoothstep(.0,.23,moon.y)*moonPhase*moonPhase*(1.-smoothstep(-.11,.04,sun.y)):0.;
+  #ifdef D2_INTERACTION
+  if(weatherLit)ambient=bankAmbient(d,night,daylight,urban);
+  else
+  #endif
+  {
   ambient=mix(vec3(.0012,.0019,.0041)+vec3(.114,.063,.032)*urban,
         vec3(.010,.016,.036)*(1.-daylight),1.-night);
   if(flashScale>0.){
@@ -127,6 +132,7 @@ void main(){
   if(auroraWeights.x+auroraWeights.y>0.){
     float mag=skyAt(d).r;
     ambient+=vec3(.0017,.0072,.0043)*min(3.,mag-auroraMagnitude(d,mag));
+  }
   }
   // Stratify the volume integral in space. A paused sample has no
   // dependence on frame history. The direct beam is always unjittered.

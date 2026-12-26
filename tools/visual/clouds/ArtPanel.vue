@@ -3,7 +3,10 @@ import { ref, watch } from 'vue'
 import { artNames, selectArt } from './art'
 import { profileDisplay, profileDiagnostic, profileViews, viewerProfiles } from './profileReview'
 import type { ProfileView } from './profiles'
-import { isOriginal, type Deck } from './weather'
+import { treatments, chooseTreatment } from './interaction'
+import D2Observer from './D2Observer.vue'
+import D2Readings from './D2Readings.vue'
+import { interactionStudy, isOriginal, type Deck } from './weather'
 import type { Region } from '../../../src/simulation/clouds/weather'
 import type { useCloudStudy } from './study'
 import ArtWeather from './ArtWeather.vue'
@@ -51,7 +54,14 @@ function qualitySplit() {
         {{ name }}
       </button>
     </div>
-    <p v-if="s.artSplit">
+    <p v-if="interactionStudy && s.treatment === 'clear'">
+      Clear parks your weather edits.
+      <button class="phase-link" @click="chooseTreatment(s, 'integrated')">Show weather</button>
+    </p>
+    <p v-if="interactionStudy && s.artSplit">
+      Left · {{ treatments[s.treatment] }}. Swap sides to measure the other treatment.
+    </p>
+    <p v-else-if="s.artSplit">
       Left · {{ artNames[s.art] }}. Modern candidates share weather settings. Swap sides to inspect
       the other sky.
     </p>
@@ -61,12 +71,16 @@ function qualitySplit() {
     </p>
 
     <div v-show="tab === 'Readings'" class="model-readings">
-      <h3>{{ artNames[s.art] }} · {{ study.scene.id }}</h3>
+      <h3>
+        {{ interactionStudy ? treatments[s.treatment] : artNames[s.art] }} · {{ study.scene.id }}
+      </h3>
+      <D2Readings v-if="interactionStudy" :study="study" />
+      <D2Observer v-if="interactionStudy" :study="study" />
       <Readings :study="study" />
     </div>
     <template v-if="tab === 'Lab'">
       <p v-if="s.artSplit">
-        Close the candidate comparison to inspect rendering quality and measure GPU time.
+        Close the comparison to inspect rendering quality and measure GPU time.
       </p>
       <template v-else>
         <label

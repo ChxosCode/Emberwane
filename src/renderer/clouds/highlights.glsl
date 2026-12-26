@@ -40,6 +40,9 @@ vec3 resolveSource(vec3 d,float pixel,float beam,float direct,vec3 diffuse,vec3 
     // The narrow optical glare follows disk visibility. Keep the broad
     // atmospheric tint and roll off its brightest values gradually.
     float glare=mix(.12,.82,solarVisibility);
+    #ifdef D2_INTERACTION
+    if(weatherLit)glare=mix(.04,.68,solarVisibility);
+    #endif
     base+=halo*glare;
     disk=edge*2.*tint;
     // At sunset the central ray crosses the horizon before the limb.
@@ -62,6 +65,12 @@ vec3 resolveSource(vec3 d,float pixel,float beam,float direct,vec3 diffuse,vec3 
     #ifdef SPATIAL_STUDY
     if(glowProfile==1){peak=.96;falloff=30.;}
     if(glowProfile==2){peak=.99;falloff=21.;}
+    #endif
+    #ifdef D2_INTERACTION
+    if(weatherLit) {
+      peak*=.84;
+      falloff*=1.22;
+    }
     #endif
     sky+=max(vec3(0.),1.-sky)*(peak*solarVisibility*exp(-falloff*sunRange));
   }

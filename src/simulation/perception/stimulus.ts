@@ -1,7 +1,13 @@
 import { DEG, horizontalToEnu, type Horizontal } from '../../astronomy/frames'
 import { dot, type Vec3 } from '../../astronomy/vector'
+import { cloudDirection, cloudExtinctionMag } from '../clouds/direct'
 import type { FlightObserver } from '../flights/observer'
-import { sampleFlash, type FlashSettings, type SurfaceBeam } from '../illumination'
+import {
+  sampleFlash,
+  type FlashSettings,
+  type FlashSource,
+  type SurfaceBeam,
+} from '../illumination'
 import { atmosphere, emitter, scatter, sightLine } from '../illumination/scattering'
 import type { FlightSolution } from '../solutions'
 import { createSurfaceModel, directLight, evaluateSky } from '../surfaces'
@@ -15,9 +21,13 @@ export function baselineLimit(
   direction: Horizontal,
   env: Environment,
   sky = env.sample(direction),
+  utcMs = env.clouds?.utcMs ?? env.sky.utcMs,
 ) {
   const k = env.conditions.extinction
-  return sky.limit - (extinctionMag(direction.altitudeDeg, k) - k)
+  const base = sky.limit - (extinctionMag(direction.altitudeDeg, k) - k)
+  if (!env.clouds || direction.altitudeDeg < 0) return base
+  const ray = cloudDirection(horizontalToEnu(direction))
+  return base - cloudExtinctionMag(env.clouds.optics.depth(ray, utcMs))
 }
 
 /** Use a differential loss to preserve the observer's baseline override. */
@@ -67,6 +77,7 @@ export function createStimulus(
   flash: FlashSettings,
   settings: PerceptionSettings,
   blocked?: (d: Horizontal) => boolean,
+  companions: readonly FlightSolution[] = [],
 ) {
   const { gaze } = settings
   const k = env.conditions.extinction
@@ -78,40 +89,62 @@ export function createStimulus(
   const elevationM = env.sky.site.elevationM
   const local = atmosphere(flash, k, elevationM)
   const path = !k || blocked?.(gaze) ? null : sightLine(local, gaze.altitudeDeg)
-  const accumulate = skyAccumulator(solution, observer, flash, k, elevationM)
+  const tracks = [solution, ...companions].map((track) => ({
+    track,
+    accumulate: skyAccumulator(track, observer, flash, k, elevationM),
+  }))
   const coefficients = new Float32Array(ambient.ambient.length)
   const beams: SurfaceBeam[] = []
+  const sources: FlashSource[] = []
+  const clouds = env.clouds
   const accept = (beam: SurfaceBeam) => beams.push(beam)
 
   function at(utcMs: number): Stimulus {
     beams.length = 0
-    const sample = sampleFlash(
-      solution,
-      utcMs,
-      observer,
-      flash,
-      k,
-      undefined,
-      null,
-      blocked,
-      accept,
-    )
-    if (!sample.sources.length) return dark
-    const directLux = directLight(beams, normal)[3]
-    const glareCdM2 = settings.glare ? veilingLuminance(beams, normal) : 0
-    let scatteredLux = 0,
-      scatterCdM2 = 0
-    if (k) {
-      coefficients.fill(0)
+    sources.length = 0
+    coefficients.fill(0)
+    let scatterCdM2 = 0
+    let separationDeg: number | null = null
+    // Add simultaneous emitters before evaluating the eye response. The
+    // direct beam loses light once. Intrinsic emitters still reach clouds.
+    for (const { track, accumulate } of tracks) {
+      if (utcMs < track.entry.utcMs || utcMs > track.endMs) continue
+      const sample = sampleFlash(
+        track,
+        utcMs,
+        observer,
+        flash,
+        k,
+        undefined,
+        null,
+        blocked,
+        accept,
+        clouds?.optics.beam,
+      )
+      if (sample.direction) {
+        const angle =
+          Math.acos(Math.max(-1, Math.min(1, dot(normal, horizontalToEnu(sample.direction))))) / DEG
+        separationDeg = Math.min(separationDeg ?? Infinity, angle)
+      }
       for (const src of sample.sources) {
+        sources.push(src)
+        if (!k) continue
         accumulate(coefficients, src)
         if (path) scatterCdM2 += scatter(local, emitter(local, src), path, dot(normal, src.enu))
       }
-      scatteredLux = evaluateSky(coefficients, normal)[3]
     }
-    const separationDeg = sample.direction
-      ? Math.acos(Math.max(-1, Math.min(1, dot(normal, horizontalToEnu(sample.direction))))) / DEG
-      : null
+    if (!sources.length) return dark
+    const directLux = directLight(beams, normal)[3]
+    const glareCdM2 = settings.glare ? veilingLuminance(beams, normal) : 0
+    let scatteredLux = k ? evaluateSky(coefficients, normal)[3] : 0
+    if (clouds?.mode === 'integrated') {
+      const diffuse = clouds.flashLux(sources, clouds.weather, utcMs, normal, k)
+      scatteredLux = scatteredLux * diffuse.airPass + diffuse.extraLux
+      if (!blocked?.(gaze)) {
+        const veil = clouds.scatter(sources, clouds.weather, utcMs, gaze, k)
+        scatterCdM2 = scatterCdM2 * veil.airPass + veil.extraCdM2
+      }
+    }
     return { directLux, scatteredLux, glareCdM2, scatterCdM2, separationDeg }
   }
   return {

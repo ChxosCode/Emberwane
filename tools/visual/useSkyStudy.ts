@@ -55,6 +55,7 @@ interface Programme<S extends Shot, T extends object> {
   scenes: readonly S[]
   initial: S
   /** A study can open on a measured instant, independent of ordinary replay. */
+  awaitFlight?: (scene: S) => boolean
   openingUtc?: (scene: S, settings: T) => number | undefined
   siteOf: (shot: S) => ObserverSite
   scenario: (shot: S) => Parameters<ReturnType<typeof useObserver>['activateScenario']>[0]
@@ -107,6 +108,7 @@ export function useSkyStudy<S extends Shot, T extends object>(
       !active.value ||
       sky.graphics.value.stage !== 'ready' ||
       !!sky.scenery.pending ||
+      (programme.awaitFlight?.(scene.value) === true && sky.preparation.value === 'waiting') ||
       sky.galaxyStatus.value === 'loading' ||
       maps.value?.lunar.status.value === 'loading',
   )

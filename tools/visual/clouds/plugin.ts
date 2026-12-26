@@ -46,6 +46,16 @@ export function clouds(): Plugin {
           )
         )
       }
+      if (id.endsWith('/src/renderer/flights.ts') || id.endsWith('/src/renderer/trains.ts')) {
+        const code = inject(
+          source,
+          "import illuminationShader from './shaders/illumination.glsl?raw'",
+          `import clearIllumination from './shaders/illumination.glsl?raw'
+          import { movingLight } from '../../tools/visual/clouds/movingLight'
+          const illuminationShader=movingLight(clearIllumination)`,
+        )
+        return code
+      }
       if (!id.endsWith('/src/renderer/renderer.ts')) return
       bound.add('sky')
       let code = inject(
@@ -70,6 +80,23 @@ export function clouds(): Plugin {
         'const flights = flightLayer(\n    renderer,\n    scene,',
         'const flights = flightLayer(renderer,directSources,',
       )
+      // Bind the same weather uniforms to the off-screen meteor and train
+      // accumulators before Three copies the uniform dictionaries.
+      const batch = code.match(
+        /const flights = flightLayer\([\s\S]*?resources\.push\(flights\)/,
+      )?.[0]
+      if (!batch) throw Error('Missing study flight batch')
+      code = inject(code, batch, '')
+      code = inject(
+        code,
+        'resources.push(weather)',
+        'resources.push(weather)\n' +
+          inject(
+            batch,
+            'illumination.uniforms,',
+            '{...illumination.uniforms,...weather.motionUniforms},',
+          ),
+      )
       code = inject(
         code,
         'sky.render(renderer, camera, backdrop, perception)',
@@ -85,6 +112,18 @@ export function clouds(): Plugin {
         code,
         '    render,\n    project,',
         '    render: artStudy ? weather.wrap(render) : render,\n    project,',
+      )
+      const setFlash = 'flash.visible = illumination.setFlash('
+      code = inject(
+        code,
+        setFlash,
+        `
+      if (interactionStudy) {
+        const illuminationFrame=weather.interact(stellarTime,clearSky,horizon,aurora,frame,field,surfaces)
+        field=illuminationFrame.field
+        surfaces=illuminationFrame.surfaces
+      }
+      ` + setFlash,
       )
       code = inject(code, 'sky.air.prepare(', 'weather.prepareAir(sky.air,')
       code = inject(
@@ -103,7 +142,7 @@ export function clouds(): Plugin {
         `import {createWeather} from '../../tools/visual/clouds/render'
 import {createStudyWeather} from '../../tools/visual/clouds/phaseC'
 import {createArtRenderer} from '../../tools/visual/clouds/artRenderer'
-import {artStudy,phaseC,reconstructionStudy,directStudy} from '../../tools/visual/clouds/weather'
+import {interactionStudy,artStudy,phaseC,reconstructionStudy,directStudy} from '../../tools/visual/clouds/weather'
 ` + code
       )
     },

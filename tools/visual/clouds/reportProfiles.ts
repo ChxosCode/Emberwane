@@ -12,7 +12,12 @@ import {
   verifyProfileSweep,
   type ProfileSweep,
 } from './profileTiming.ts'
-import { profileLabels, profileScenes, profileSettings, type Profile } from './profiles.ts'
+import {
+  benchmarkLabels as profileLabels,
+  benchmarkSettings as profileSettings,
+  profileScenes,
+  type BenchmarkProfile as Profile,
+} from './profiles.ts'
 import type { ProfileMotion, ProfileStills } from './reviewSpatial.ts'
 import { stillMoments } from './spatialGallery.ts'
 import { summary } from './passTimer.ts'

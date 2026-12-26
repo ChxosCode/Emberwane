@@ -41,6 +41,7 @@ export function gallery(
       | 'C.5.5'
       | 'D.1'
       | 'D.1.5'
+      | 'D.2'
   },
 ): string {
   if (!cases.length) throw Error('No cloud captures')
@@ -50,7 +51,8 @@ export function gallery(
   const spatial = edition === 'C.5.4.4a'
   const temporal = edition === 'C.5.4.4b'
   const direct = edition === 'D.1'
-  const art = edition === 'D.1.5'
+  const interaction = edition === 'D.2'
+  const art = edition === 'D.1.5' || interaction
   const qualification = direct || edition === 'C.5.5'
   const integrated = edition === 'C.5.4.5' || qualification
   const optimization = art || integrated || edition === 'C.5.4.3' || spatial || temporal
@@ -82,9 +84,11 @@ export function gallery(
                     ? 'Compare samplers with the same lighting and Linear reconstruction. Errors use a common dense reference. Fixed variants isolate sample placement at the same budget. Values are display brightness codes out of 255.'
                     : 'Compare Existing and Linear in the same format. Reference increases sampling. Where available, errors compare each Standard image with its own Reference. Values are display brightness codes out of 255.'
               : ''
-  const guidance = art
-    ? 'Each image is an independent render at the same camera and UTC. Original B uses the native Phase A air and weather, without modern edits. The seed shown above belongs to the modern candidates. Motion playback does not measure live performance.'
-    : defaultGuidance
+  const guidance = interaction
+    ? 'Integrated and Direct use the same cloud field. Clear removes weather. All three share the same camera and UTC. Motion playback is independent of live rendering cost.'
+    : art
+      ? 'Each image is an independent render at the same camera and UTC. Original B uses the native Phase A air and weather, without modern edits. The seed shown above belongs to the modern candidates. Motion playback does not measure live performance.'
+      : defaultGuidance
   for (const item of cases) {
     if (item.images.length < 2) throw Error('Missing comparison for ' + item.id)
     for (const image of item.images) {
@@ -294,7 +298,7 @@ export function gallery(
   ${
     optimization
       ? `// Let the review open directly on a measured passage or pan, offline.
-  const startScene = location.hash.slice(1) || '${art ? 'CL02' : direct ? 'CL22' : integrated || spatial || temporal ? 'CL24' : 'CL23'}'
+  const startScene = location.hash.slice(1) || '${interaction ? 'CL44' : art ? 'CL02' : direct ? 'CL22' : integrated || spatial || temporal ? 'CL24' : 'CL23'}'
   if (captures.some(c => c.id === startScene)) scene.value = startScene
   window.addEventListener('hashchange', () => {
     const id = location.hash.slice(1)

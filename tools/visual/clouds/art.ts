@@ -16,8 +16,8 @@ export interface ArtSettings {
 
 export function artDefaults(previous?: Settings): ArtSettings {
   return {
-    art: previous?.art ?? 'original-b',
-    artOther: previous?.artOther ?? 'evolved',
+    art: previous?.art ?? 'evolved',
+    artOther: previous?.artOther ?? 'original-b',
     artSplit: false,
   }
 }

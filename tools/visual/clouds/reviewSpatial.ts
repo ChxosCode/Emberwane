@@ -19,7 +19,12 @@ import {
   type SpatialClip,
 } from './spatialGallery.ts'
 
-import { profileLabels, profileSettings, profileScenes, type Profile } from './profiles.ts'
+import {
+  benchmarkLabels as profileLabels,
+  benchmarkSettings as profileSettings,
+  profileScenes,
+  type BenchmarkProfile as Profile,
+} from './profiles.ts'
 const integrated = process.argv[2] === '--integrated'
 const { mode, count, scenes, source, take, run, variant } = captureSession(
   integrated ? 'C.5.4.5' : 'C.5.4.4a',

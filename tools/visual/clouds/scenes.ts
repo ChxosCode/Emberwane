@@ -13,6 +13,7 @@ import { createScenario, openingAt } from '../../../src/scenarios'
 import { scenes as auroras, siteOf, studyScenario } from '../aurora/scenes'
 import {
   artStudy,
+  interactionStudy,
   integratedStudy,
   directStudy,
   qualificationStudy,
@@ -561,10 +562,96 @@ if (artStudy) {
     detail: 'Check grain groups as they cross a break in the low cloud.',
   }
 }
+if (interactionStudy) {
+  const moon = skyList[26]!,
+    sun = skyList[22]!,
+    twins = skyList[7]!
+  skyList.push(
+    {
+      ...moon,
+      name: 'Passing moonlight',
+      seed: 775,
+      pattern: 'broken',
+      preset: 'broken',
+      arrange: (w) => w,
+      view: { azimuth: 260, altitude: 24, fov: 67 },
+      detail: 'Watch the Moon, the silver rim and the meadow as the same bank crosses the disk.',
+    },
+    {
+      ...sun,
+      name: 'Broken sunlight',
+      seed: 678,
+      arrange: (w) => w,
+      view: { azimuth: 176, altitude: 18, fov: 58 },
+      detail: 'Compare the solar rim and illumination on the prairie under partial cover.',
+    },
+    {
+      ...twins,
+      name: 'Hidden fireball',
+      pattern: 'overcast',
+      detail: 'Dense cloud hides the head. Watch the cloud base and prairie during the flash.',
+      arrange: (w) => ({ ...w, low: { ...w.low, base: 1.6, thickness: 0.85, depth: 8, speed: 6 } }),
+    },
+    {
+      ...skyList[9]!,
+      name: 'City beneath clouds',
+      detail: 'Compare skyglow with CL48 under identical low weather.',
+    },
+    {
+      ...skyList[8]!,
+      name: 'Rural darkness',
+      detail: 'Compare with CL47. Only the artificial sky brightness changes.',
+    },
+    {
+      ...skyList[6]!,
+      name: 'Aurora through gaps',
+      detail: 'Compare the sky and the colored light reaching the foreground.',
+    },
+    {
+      ...skyList[21]!,
+      name: 'Moving detection window',
+      detail: 'Measure the Geminid through the moving gap. Compare best and fixed field contrast.',
+    },
+    {
+      ...twins,
+      name: 'Recovery under clouds',
+      view: { azimuth: 358, altitude: 25, fov: 62 },
+      pattern: 'clear',
+      detail:
+        'A bank crosses HIP 98583 after the flash. Compare recovery and weather at +20 s and +60 s.',
+      arrange(w, at) {
+        const low = {
+          ...w.low,
+          base: 1.5,
+          thickness: 0.35,
+          depth: 8,
+          speed: 25,
+          heading: 90,
+          evolution: 0,
+        }
+        return lowCloud({ ...w, low }, at + 20000, 357.924, 16.837, 0.28)
+      },
+    },
+    {
+      ...skyList[8]!,
+      name: 'Generated Thermal flash',
+      startUtcMs: 1797235560000,
+      peakMs: 8100.276611328125,
+      view: { azimuth: 324, altitude: 26, fov: 62 },
+      seed: 153,
+      preset: 'cells',
+      pattern: 'fair',
+      detail:
+        'An intact generated Geminid on a Thermal sky. Compare its light on the bank and prairie.',
+    },
+  )
+}
 const archivedOnly = new Set([5, 14, 19, 20, 26, 28, 35])
 export const scenes = skyList
   .map((s, i) => ({ ...s, id: 'CL' + String(i + 1).padStart(2, '0') }))
   .filter((_, i) => !artStudy || !archivedOnly.has(i + 1))
+// Show the comparison route together above the D.1 regression cases.
+if (interactionStudy) scenes.sort((a, b) => Number(b.id >= 'CL44') - Number(a.id >= 'CL44'))
 export type CloudScene = (typeof scenes)[number]
 
 export function site(s: CloudScene) {
@@ -577,6 +664,7 @@ export function scenario(s: CloudScene) {
     sky: {
       ...basis.sky,
       site: site(s),
+      ...(s.id === 'CL52' && { model: 'thermal' as const }),
       epochUtcMs: s.startUtcMs,
       landscapeId: s.landscape,
       conditions: { ...basis.sky.conditions, skyMag: s.skyMag ?? 21.7 },
@@ -584,7 +672,8 @@ export function scenario(s: CloudScene) {
     presentation: {
       ...basis.presentation,
       entries: false,
-      flights: false,
+      flights: s.id === 'CL52',
+      ...(s.id === 'CL52' && { enhanced: false }),
       grassMotion: false,
       twinkling: false,
       paths: false,
@@ -617,6 +706,8 @@ export function initialSettings(s: CloudScene, previous?: Settings): Settings {
     : null
   const settings: Settings = {
     ...artDefaults(previous),
+    treatment: previous?.treatment ?? 'integrated',
+    treatmentOther: previous?.treatmentOther ?? 'direct',
     ...lightingSettings(previous),
     ...reconstructionSettings(previous),
     ...adaptiveSettings(previous),

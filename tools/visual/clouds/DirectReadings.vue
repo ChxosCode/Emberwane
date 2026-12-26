@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef, watch } from 'vue'
+import { interactionStudy } from './weather'
 import { terrainBlocks } from '../../../src/landscapes/obstruction'
 import { fixtureReading } from './directFixtures'
 import { resolveField } from './morphology'
@@ -41,6 +42,8 @@ watch(
     () => study.settings.isolation,
     () => study.settings.left,
     () => study.settings.art,
+    () => study.settings.treatment,
+    () => interactionStudy && study.settings.method === 'off',
     () => study.settings.structure,
   ],
   reset,
@@ -183,7 +186,11 @@ function stamp(t: number) {
     </template>
   </div>
   <p>
-    Snapshot through the configured weather, even in Clear. Direct light excludes scattered glow and
-    observer sensitivity.
+    {{
+      interactionStudy
+        ? 'Snapshot of the selected treatment.'
+        : 'Snapshot through the configured weather, even in Clear.'
+    }}
+    Direct light excludes scattered glow and observer sensitivity.
   </p>
 </template>

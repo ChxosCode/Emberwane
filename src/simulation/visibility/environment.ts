@@ -4,6 +4,7 @@ import type { SkySnapshot } from '../../astronomy/observation'
 import { dot, type Vec3 } from '../../astronomy/vector'
 import { auroraPair, auroralLuminance } from '../aurora/field'
 import type { AuroraSettings } from '../aurora/types'
+import type { CloudContext } from '../clouds/environment'
 import { airProfile } from '../optics/profile'
 import { transmission } from './atmosphere'
 
@@ -204,4 +205,6 @@ export function environment(sky: SkySnapshot, settings: ObservingConditions = de
   }
 }
 
-export type Environment = ReturnType<typeof environment>
+// Only an explicitly weather-aware study snapshot carries cloud paths.
+// Keep the clear-sky application's runtime independent of the cloud study.
+export type Environment = ReturnType<typeof environment> & { readonly clouds?: CloudContext }

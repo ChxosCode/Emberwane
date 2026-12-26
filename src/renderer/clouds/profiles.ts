@@ -4,7 +4,7 @@ import type { Reconstruction } from './reconstruction'
 import type { SpatialChoice } from './spatial'
 import type { OptimizationChoice } from './optimization'
 
-export type Profile = 'linear' | 'detail' | 'smooth' | 'balanced'
+export type Profile = keyof typeof profileSettings
 export type ProfileView = 'final' | 'rendered' | 'transmission' | 'samples' | 'sources' | 'raw'
 export type ProfileVariant = 'integrated' | 'baseline' | 'prefilter'
 
@@ -19,12 +19,17 @@ const shared = {
   glow: 'luminous',
 } as const
 // The observer's field and seed never depend on this choice.
-export const profileSettings = {
+// Keep the original C.5.4.5 data contract intact for archived reports.
+export const benchmarkSettings = {
   detail: { ...shared, width: 512, footprint: 'texel' },
   smooth: { ...shared, filter: 'adaptive' },
   linear: shared,
   balanced: { ...shared, width: 448, filter: 'adaptive', strength: 40 },
-} as const satisfies Record<Profile, SpatialChoice>
+} as const satisfies Record<string, SpatialChoice>
+export const profileSettings = {
+  ...benchmarkSettings,
+  high: { ...benchmarkSettings.detail, width: 640 },
+} as const satisfies Record<string, SpatialChoice>
 
 // The timing probe is restricted to solo views. Every partial stage
 // retains the same captured sky and terrain as the complete composite.
@@ -51,7 +56,7 @@ interface Selection {
   precision: Reconstruction['precision']
   tuning: LightingStudy['tuning']
 }
-// Resolve all four profiles from the same optical and sampling contract.
+// Resolve all profiles from the same optical and sampling contract.
 // None of the older viewer's filter, light or sampler choices can leak in.
 export function resolveProfiles(
   s: Selection,

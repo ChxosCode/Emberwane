@@ -1,8 +1,8 @@
 # Phase D.1.5 · Volumetric cloud artistic redevelopment
 
-**Ready for visual review in the local study.** Run `npm run study:clouds` and open [D.1.5](http://127.0.0.1:5196/?phase=d15). If you choose another port, append `?phase=d15` to the address the server prints. A new server takes a snapshot of the source. Restart after edits.
+**Review complete. Evolved at Balanced 448 is the D.2 baseline.** Run `npm run study:clouds` and open [D.1.5](http://127.0.0.1:5196/?phase=d15). If you choose another port, append `?phase=d15` to the address the server prints. A new server takes a snapshot of the source. Restart after edits.
 
-The study opens paused on CL02 Daylight at +8 s over Open Prairie. Look just above the tree on the left, where the low bank rolls overhead. Press **4** to see Evolved, **1** to return to Original B and **S** to compare them. No renderer has been selected for production.
+The study opens paused on CL02 Daylight at +8 s over Open Prairie. Look just above the tree on the left, where the low bank rolls overhead. It starts on Evolved. Press **1** for Original B, **4** for Evolved and **S** to compare them. The main app still uses its existing skies.
 
 ## Compare the skies
 
@@ -16,7 +16,13 @@ The study opens paused on CL02 Daylight at +8 s over Open Prairie. Look just abo
 - **Play and switch.** The camera, clock, rate and ongoing replay stay shared. Original B parks modern settings and edits. Wait ten seconds in the reference and a drifting bank will be ten seconds farther along on return. **H** hides the controls. **R** replays up to 15 seconds.
 - **Pause and split.** Press **S** or choose **Compare candidates**. Each side gets its own complete render, including the light that reaches the observer. Drag the handle or focus it and use the arrow keys. Swap to inspect the right candidate. Closing or playing keeps the left sky.
 - **Measure.** Choose a modern candidate and open **Adjust → Readings**. In a split the readings belong to the left side. Use CL06, CL22 or CL43 to measure the Geminid. Visit each peak, then use the brackets to step. **M** returns to the modern cloudy peak there, or the scene key moment elsewhere. Measurements are independent of display quality.
-- **Compare quality live.** Close the candidate split, select a modern sky and open **Adjust → Lab → Compare quality live**. The two profiles now share the same physical field. Choose Balanced 448, Linear 384 or Detail 512 at the top. Return to one view for GPU timing. **T** shows transmission, **C** a dense reference, **O** clear sky and **B** the selected profile.
+- **Compare quality live.** Close the candidate split, select a modern sky and open **Adjust → Lab → Compare quality live**. The two profiles now share the same physical field. Choose Balanced 448, Linear 384, Detail 512 or High 640 at the top. Return to one view for GPU timing. **T** shows transmission, **C** a dense reference, **O** clear sky and **B** the selected profile.
+
+### After the review
+
+**High 640** is available under **Adjust → Lab → Rendering** on all three modern candidates. It uses the same fixed texel filter as Detail 512. Only the cloud buffer cap changes. At 1280 × 800, High renders 640 × 400 cloud pixels, compared with 448 × 280 for Balanced. Smaller drawing buffers stay at their native size. The 64 sample cap, direct light calculation, seed, cloud geometry and scientific readings stay the same. The earlier four profile benchmark and historical viewer menus retain their settings.
+
+Evolved keeps its wider lighting probes and foreground folds. The extra modulation of indirect light fades toward Revived’s softer fill, by up to 20% in dense interiors. This is an artistic adjustment. It does not change the direct beam or the weather. CL21 uses the same placed clouds across the modern candidates and is useful for judging this difference.
 
 ## Weather and placement
 
@@ -50,6 +56,8 @@ The [study renderer](../tools/visual/clouds/artRenderer.ts) reuses one observer.
 [Underside lighting](../src/renderer/clouds/advanced.glsl) spreads the two sky probes farther apart near the base. Coarse billows and smaller folds moving with the same wind modulate indirect fill. A direct ray still traverses the physical volume once. The [skip test](../src/renderer/clouds/bounds.glsl) allows cloud down to the floor, includes lean and uses the new warp frequencies and conservative mask limits. The extra shader branches compile only for the artistic study.
 
 ## Local evidence
+
+The original comparison below predates the softer fill and High 640. It used the four candidates at the reviewed settings. The updated checks also verify the Evolved opening, 640 × 400 solo buffer, both orders of the 640 / 448 split and the unchanged CL22 peak after a quality switch. The timing runner now includes High 640 in addition to the original cases.
 
 Chromium and WebKit compared each half of a paused pair with its standalone capture in CL02 and CL06. They also exercised edit recovery, a three-hour round trip, reading invalidation, the live quality split and compact layouts. On Chromium at 1280 × 800 the opening matched the archived CL02 Prototype B PNG byte for byte. This result applies to the tested Mac.
 
@@ -108,4 +116,4 @@ npm run review:art -- --mode timing --out "$root/playback"
 
 Open `stills/index.html` or `motion/index.html` with the images alongside. The 21 comparisons include three consecutive uncurated daylight seeds. The synchronized recordings include a frozen weather pan, a canopy drifting at 60× and a 1× Geminid crossing with additional precise peak frames. The gallery offers scrubbing and quarter speed.
 
-The renderer choice awaits joint visual review. Wider environmental illumination, background brightness, detection and Recovery remain in D.2. Production controls and persistence remain in Phase E. This study does not publish a build.
+The study selection is complete. [D.2](cloud-interaction.md) combines environmental illumination, background brightness, detection and Recovery in the study. Production controls and persistence remain in Phase E. This study does not publish a build.

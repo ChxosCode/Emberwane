@@ -147,6 +147,19 @@ vec3 advancedLight(vec3 p,vec3 d,int k,float level){
     diffuse+=lunar*vec3(.013,.022,.045)*skyFill;
     illuminate(p,h,d,k,level,true,direct,diffuse,shadow);
   }
+  #ifdef D2_INTERACTION
+  if(weatherLit) {
+    // Redistribute the broad sky response. Local incident probes still
+    // decide whether the illuminated side of a bank sees a disk.
+    float visibility=mix(cloudLight.y,cloudLight.x,daylight);
+    float cover=1.-visibility;
+    float lightLevel=clamp(daylight+lunar,0.,1.);
+    diffuse*=1.-lightLevel*cover*.18*(1.-level);
+    float rim=pow(max(0.,dot(d,daylight>.5?sun:moon)),38.);
+    direct*=1.+rim*(.26*openness-.20*(1.-openness));
+    diffuse+=vec3(.012,.019,.037)*lunar*rim*openness;
+  }
+  #endif
   diffuse*=tuning.y;
   #ifdef ARTISTIC_BANK
   if(k==0 && shapeModel==5){
@@ -160,7 +173,10 @@ vec3 advancedLight(vec3 p,vec3 d,int k,float level){
       // Keep deep interiors cool. Thin edges retain their incident light.
       float core=daylight*(1.-openness);
       float relief=clamp(.79+.32*openness-.25*core-.60*broad-.18*fold,.39,1.18);
-      diffuse*=mix(vec3(1.),vec3(.98,1.,1.035)*relief,base);
+      // Blend a fifth of the way back to unmodulated fill in dense
+      // interiors only. Keep the wider probes, thin rims and direct beam.
+      float strength=base*(1.-.20*smoothstep(.25,.85,1.-openness));
+      diffuse*=mix(vec3(1.),vec3(.98,1.,1.035)*relief,strength);
     }
   }
   #endif

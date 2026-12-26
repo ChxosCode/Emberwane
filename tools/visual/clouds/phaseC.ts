@@ -8,6 +8,10 @@ import type {
   Vector2,
 } from 'three'
 import type { createSky } from '../../../src/renderer/sky'
+import { interactionStudy } from './weather'
+import { interactionLighting } from './d2Lighting'
+import skyResponse from '../../../src/renderer/clouds/environment.glsl?raw'
+import weatherShader from './interaction.glsl?raw'
 import { directLayer } from './directLayer'
 import type { clearLight } from '../../../src/renderer/clearSky'
 import type { Illumination } from '../../../src/renderer/illumination'
@@ -111,8 +115,21 @@ export function createStudyWeather(
   sky: ReturnType<typeof createSky>,
   sourcesScene: Scene,
 ) {
-  const clouds = cloudRenderer(renderer, camera, scene, terrain, light, studyMode())
-  const sharp = directStudy ? directLayer(sky, sourcesScene, clouds, light) : undefined
+  const weatherLight = interactionStudy ? interactionLighting(terrain) : null
+  const clouds = cloudRenderer(
+    renderer,
+    camera,
+    scene,
+    terrain,
+    light,
+    studyMode(),
+    weatherLight
+      ? { uniforms: weatherLight.uniforms, shader: skyResponse + '\n' + weatherShader }
+      : undefined,
+  )
+  const sharp = directStudy
+    ? directLayer(sky, sourcesScene, clouds, light, weatherLight?.uniforms)
+    : undefined
   const stats = () => clouds.stats
   const track = temporalStudy ? installTemporalTrack() : undefined
   window.cloudResources = stats
@@ -131,6 +148,10 @@ export function createStudyWeather(
   let air: ReturnType<typeof clearLight> | undefined
   let profile = airProfile(0.2, 0)
   return {
+    interact: weatherLight?.prepare,
+    motionUniforms: weatherLight
+      ? { ...clouds.fieldUniforms, ...weatherLight.uniforms }
+      : undefined,
     prepareSources: sharp?.prepare,
     prepareAir(shared: ReturnType<typeof clearLight>, ...args: Parameters<typeof shared.prepare>) {
       air = shared
@@ -170,6 +191,7 @@ export function createStudyWeather(
       if (lightingStudy && !timer) reportStorage(clouds.stats)
     },
     dispose() {
+      weatherLight?.dispose()
       sharp?.dispose()
       track?.dispose()
       if (window.studySources === sources) delete window.studySources

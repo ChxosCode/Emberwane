@@ -15,11 +15,12 @@ export const spatialViews = {
   transmission: 8,
 } as const
 export type SpatialView = keyof typeof spatialViews
+const cloudWidths = [640, 512, 448, 384, 320] as const
 export interface SpatialChoice {
   pattern: keyof typeof spatialPatterns
   jitter: number
   filter: keyof typeof spatialFilters
-  width: 512 | 448 | 384 | 320
+  width: (typeof cloudWidths)[number]
   footprint: 'texel' | 'angular'
   strength: number
   sensitivity: number
@@ -139,7 +140,7 @@ export function bindSpatial() {
       const setting = side ? uniforms.spatialRight : uniforms.spatialLeft
       if (c) {
         if (
-          ![512, 448, 384, 320].includes(c.width) ||
+          !cloudWidths.includes(c.width) ||
           ![c.strength, c.sensitivity, c.jitter].every((v) => v >= 0 && v <= 100) ||
           !Object.hasOwn(spatialPatterns, c.pattern) ||
           !Object.hasOwn(spatialFilters, c.filter) ||

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import type { measureTrial, Shot } from './playbackTrial.ts'
-import { profileSettings, type Profile, type ProfileVariant } from './profiles.ts'
+import {
+  benchmarkSettings as profileSettings,
+  type BenchmarkProfile as Profile,
+  type ProfileVariant,
+} from './profiles.ts'
 import type { Precision } from './reconstruction.ts'
 import { compareRounds, verifyWindow } from './reconstructionTiming.ts'
 import { summary } from './passTimer.ts'

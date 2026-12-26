@@ -12,6 +12,7 @@ import {
   type FlightObserver,
 } from '../flights/observer'
 import { createFlightQuery } from '../flights/region'
+import { cloudDirection, cloudExtinctionMag } from '../clouds/direct'
 import { previousUtc } from '../solutions/interpolation'
 import type { FlightSolution, MotionSolution } from '../solutions'
 import { extinctionMag } from './atmosphere'
@@ -92,6 +93,7 @@ export function assessSolution(
   const system =
     layout?.branches.length === 1 && layout.branches[0]!.kind === 'parent' ? undefined : layout
   const { azimuthDeg, observerSeed, extinction } = env.conditions
+  const optics = env.clouds?.optics
   if (!Number.isSafeInteger(observerSeed)) throw new RangeError('Invalid observer seed')
   const center = horizontalToEnu({ azimuthDeg, altitudeDeg: FIELD_ALTITUDE_DEG })
   let receivedMs = peakMs
@@ -127,14 +129,28 @@ export function assessSolution(
   const b = at(last)
   const change = subtract(b, a)
   type Search = 'light' | 'contrast' | 'field'
+  function depth(enu: Vec3, range: number, utc: number) {
+    const ray = cloudDirection({ x: enu.x / range, y: enu.y / range, z: enu.z / range })
+    return optics!.depth(ray, utc, range)
+  }
   function sample(utcMs: number, search: Search = 'light') {
     if (system) {
       const sources = visibleSources(observer, system, utcMs, extinction, blocked)
       if (!sources.length) return
+      // Apply the finite column per component before summing apertures.
+      // Factor out the smallest depth so a dense deck still gives a finite
+      // received magnitude even when the absolute transmission underflows.
+      let commonLoss = 0
+      if (optics) {
+        const columns = sources.map((s) => depth(s.enu, s.range, utcMs))
+        const minimum = Math.min(...columns)
+        for (const [i, source] of sources.entries()) source.flux *= Math.exp(minimum - columns[i]!)
+        commonLoss = cloudExtinctionMag(minimum)
+      }
       if (search === 'light') {
         let sum = 0
         for (const s of sources) sum += s.flux
-        const mag = magnitudeFromIntensity(sum)
+        const mag = magnitudeFromIntensity(sum) + commonLoss
         if (mag < receivedMag) {
           receivedMs = utcMs
           receivedMag = mag
@@ -145,7 +161,8 @@ export function assessSolution(
       // Reject light outside the reference field before forming its groups.
       const focused = sources.filter((s) => dot(s.enu, center) >= fieldCosine * s.range)
       for (const source of sources) {
-        const threshold = (env.conditions.limit ?? env.sample(source.dir, utcMs).limit) + extinction
+        const threshold =
+          (env.conditions.limit ?? env.sample(source.dir, utcMs).limit) + extinction - commonLoss
         const delta = threshold - magnitudeFromIntensity(apertureFlux(source, sources))
         if (search !== 'field' && delta > bestDelta) {
           bestMs = utcMs
@@ -162,7 +179,7 @@ export function assessSolution(
           }
         }
       }
-      return
+      return commonLoss
     }
     let enu: Vec3, intrinsic: number
     if ('sampleMotion' in flight) {
@@ -184,7 +201,9 @@ export function assessSolution(
     const dir = enuToHorizontal(enu)
     if (blocked?.(dir)) return
     const geometric = receivedIntensity(intrinsic, range)
-    const mag = magnitudeFromIntensity(geometric) + extinctionMag(dir.altitudeDeg, extinction)
+    const loss = optics ? cloudExtinctionMag(depth(enu, range, utcMs)) : 0
+    const mag =
+      magnitudeFromIntensity(geometric) + extinctionMag(dir.altitudeDeg, extinction) + loss
     // The stellar limit is on the catalog scale. Translate to the eye's
     // received scale by including a zenith column once on the stellar side.
     const limit = env.conditions.limit ?? env.sample(dir, utcMs).limit
@@ -201,6 +220,7 @@ export function assessSolution(
       referenceMs = utcMs
       referenceDelta = delta
     }
+    return loss
   }
 
   if (flight.peakIntensity > 0 && endMs > onsetMs && (system || a.z >= 0 || b.z >= 0)) {
@@ -225,9 +245,12 @@ export function assessSolution(
     }
     const arcDeg =
       Math.acos(Math.min(1, Math.max(-1, dot(a, b) / (magnitude(a) * magnitude(b))))) / DEG
-    const count = numerical
+    const coarse = numerical
       ? Math.min(1024, Math.max(16, Math.ceil(arcDeg * 8), Math.ceil((stop - start) / 5)))
       : Math.min(256, Math.max(6, Math.ceil(arcDeg * 4)))
+    // Cloud gaps can fall between the clear-sky samples. Bound the initial
+    // spacing to 1 ms on ordinary flights, then probe changing columns.
+    const count = optics ? Math.max(coarse, Math.min(4096, Math.ceil(stop - start))) : coarse
     const step = (stop - start) / count
     sample(peakMs)
     // A numerical cutoff can retain nonzero optical power. Also include
@@ -287,12 +310,25 @@ export function assessSolution(
     const edge = Math.min(0.25, step / 4)
     sample(start + edge)
     sample(stop - edge)
-    for (let i = 0; i < count; i++) sample(start + step * (i + 0.5))
+    let previous: number | undefined
+    for (let i = 0; i < count; i++) {
+      const t = start + step * (i + 0.5)
+      const loss = sample(t)
+      if (
+        optics &&
+        loss !== undefined &&
+        previous !== undefined &&
+        Math.abs(loss - previous) > 0.1
+      ) {
+        for (let j = 1; j < 4; j++) sample(t - (step * j) / 4)
+      }
+      previous = loss
+    }
 
     // Refine each maximum independently. A change in background cannot
     // move the light maximum, and field direction cannot affect either.
     function refine(when: () => number, search: Search) {
-      for (let offset = step / 2; offset >= 0.25; offset /= 2) {
+      for (let offset = step / 2; offset >= (optics ? 0.015625 : 0.25); offset /= 2) {
         const t = when()
         sample(t - offset, search)
         sample(t + offset, search)

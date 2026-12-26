@@ -65,21 +65,21 @@ function incidence(beams: readonly SurfaceBeam[], n: Vec3) {
 // The 4E sky already includes scattered sunlight and moonlight. Add the
 // direct disks separately, using the site's existing phase and distance
 // data and an approximate V magnitude before the local beam extinction.
-function disks(env: Environment) {
+export function surfaceDisks(env: Environment) {
   const { conditions, sky, moon } = env
   const sources: SurfaceBeam[] = []
-  function add(d: Horizontal, mag: number) {
+  function add(d: Horizontal, mag: number, visible: number) {
     const loss = extinctionMag(d.altitudeDeg, conditions.extinction)
     sources.push({
       direction: horizontalToEnu(d),
-      normalLux: ZERO_LUX * 10 ** (-0.4 * mag) * transmission(loss),
+      normalLux: ZERO_LUX * 10 ** (-0.4 * mag) * transmission(loss) * visible,
       color: redden(neutralColor, loss),
       blocked: false,
     })
   }
   const distanceAu = magnitude(sky.sunEciKm) / 149597870.7
   if (conditions.sunlight && sky.sun.altitudeDeg > 0)
-    add(sky.sun, -26.74 + 5 * Math.log10(distanceAu))
+    add(sky.sun, -26.74 + 5 * Math.log10(distanceAu), env.clouds?.sun ?? 1)
   if (conditions.moonlight && moon.altitudeDeg > 0) {
     const phase = moon.phaseDeg * DEG
     const mag =
@@ -87,7 +87,7 @@ function disks(env: Environment) {
       1.49 * phase +
       0.0431 * phase ** 4 +
       5 * Math.log10((distanceAu * moon.distanceKm) / 385000.6)
-    add(moon, mag)
+    add(moon, mag, env.clouds?.moon ?? 1)
   }
   return sources
 }
@@ -126,7 +126,7 @@ export function createSurfaceModel() {
   ): SurfaceLight {
     if (previous !== env) {
       ambient = ambientSky(env)
-      direct = disks(env)
+      direct = surfaceDisks(env)
       previous = env
     }
     const daylight = blocked

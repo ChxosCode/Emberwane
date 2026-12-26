@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from '@playwright/test'
 import { chromiumOptions, measureTrial, openStudy, select } from './playbackTrial.ts'
-import { profileSettings } from './profiles.ts'
+import { benchmarkSettings as profileSettings } from './profiles.ts'
 import {
   aggregate,
   candidates,

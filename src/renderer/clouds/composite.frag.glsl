@@ -140,7 +140,13 @@ void main(){
   bool resolveDisk=highlight==2 && ((sunRadius>0. && sunRange<.38)||
                   (moonRadius>0. && moonRange<moonRadius+pixel));
   bool rolloff=highlight==1 && sunRadius>0. && sunRange<.38;
-  if(layer.a>=1. && dot(layer.rgb,layer.rgb)==0. && !resolveDisk && !rolloff){
+  // The disk can be covered even when this ray sees the open sky.
+  // Use the same background transfer inside and outside the glare radius.
+  if(layer.a>=1. && dot(layer.rgb,layer.rgb)==0. && !resolveDisk && !rolloff
+    #ifdef D2_INTERACTION
+    && !weatherLit
+    #endif
+    ){
     if(diagnostic==16){gl_FragColor=vec4(0.,0.,0.,1.);return;}
     gl_FragColor=diagnostic==10?saturated(inputColor):inputColor;
     return;
@@ -204,6 +210,15 @@ void main(){
     sky=mix(sky,shoulder(sky),amount);
   }
   if(resolveDisk)sky=resolveSource(d,pixel,layer.a,direct,diffuse,sky,clear,sunRange,moonRange);
+  #ifdef D2_INTERACTION
+  if(weatherLit){
+    // Reduce broad glare in open sightlines when a cloud covers the
+    // source elsewhere. Disk pixels keep their own single beam.
+    vec4 b=skyAt(d);
+    float shadow=dot(b.gb,vec2(.44,.28)*(1.-cloudLight.yx));
+    sky=max(vec3(0.),sky-min(sky,floorLight*layer.a)*shadow);
+  }
+  #endif
   #endif
   #else
   vec3 foreground=floorLight;

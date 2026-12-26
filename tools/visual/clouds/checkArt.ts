@@ -90,9 +90,36 @@ try {
   await expect(p.getByRole('main', { name: /D\.1\.5/ })).toBeVisible()
   const initial = await get()
   assert.equal(initial.scene, 'CL02')
-  assert.equal(initial.art, 'original-b')
+  assert.equal(initial.art, 'evolved')
   assert(!initial.playing)
+  const dimensions = async () => {
+    await settle(p)
+    return p.evaluate(() => window.cloudResources!().dimensions)
+  }
+  assert.deepEqual(await dimensions(), [[448, 280]])
   await snap('opening')
+  await b('Adjust clouds').click()
+  await b('Lab').click()
+  const quality = select(p, 'Rendering quality')
+  await expect(quality).toHaveValue('balanced')
+  await quality.selectOption({ label: 'High 640' })
+  assert.deepEqual(await dimensions(), [[640, 400]])
+  assert.deepEqual(await get(), initial)
+  await b('Compare quality live').click()
+  await select(p, 'Right rendering').selectOption('balanced')
+  assert.deepEqual(await dimensions(), [
+    [640, 400],
+    [448, 280],
+  ])
+  await b('Close panel').click()
+  await snap('high-balanced')
+  await b('Swap sides').click()
+  assert.deepEqual(await dimensions(), [
+    [448, 280],
+    [640, 400],
+  ])
+  await b('Close comparison').click()
+  await b('Original B').click()
   await press('h')
   const native = await hash(p)
   await press('h')
@@ -185,6 +212,11 @@ try {
   await expect(b('Cloudy peak')).toBeEnabled()
   await b('Cloudy peak').click()
   const peak = await get()
+  await b('Lab').click()
+  await quality.selectOption('high')
+  assert.deepEqual(await dimensions(), [[640, 400]])
+  await b('Readings').click()
+  await expect(b('Cloudy peak')).toHaveAttribute('data-utc', String(peak.utc))
   await snap('peak')
   await b('Close panel').click()
   await press('h')

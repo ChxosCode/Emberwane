@@ -13,7 +13,7 @@ import {
   select,
   settle,
 } from './comparisonChecks.ts'
-import type { Profile } from './profiles.ts'
+import type { BenchmarkProfile as Profile } from './profiles.ts'
 
 const { browser, open, finish, viewport, snap, warnings } = await comparisonChecks('c545')
 const stats = async (p: Page) => {

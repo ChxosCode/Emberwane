@@ -4,7 +4,8 @@ import type { FlashSettings } from '../illumination'
 import { previousUtc, type FlightSolution } from '../solutions'
 import type { Environment } from '../visibility/environment'
 import { recoveryModel, type Memory } from './recovery'
-import { contrastLossMag, createStimulus, dark, type Stimulus } from './stimulus'
+import { luminance } from '../visibility/environment'
+import { baselineLimit, contrastLossMag, createStimulus, dark, type Stimulus } from './stimulus'
 import type { PerceptionHistory, PerceptionSettings, PerceptionState } from './types'
 
 /** Both sides of instantaneous transfers must be explicit. The parent
@@ -44,8 +45,10 @@ export function* perceptionSteps(
   flash: FlashSettings,
   settings: PerceptionSettings,
   blocked?: (d: Horizontal) => boolean,
+  companions: readonly FlightSolution[] = [],
 ): Generator<void, PerceptionHistory> {
-  if (solution.branchId || (solution.model !== 'thermal' && solution.model !== 'experiment'))
+  const flights = [solution, ...companions]
+  if (flights.some((f) => f.branchId || (f.model !== 'thermal' && f.model !== 'experiment')))
     throw new RangeError('Perception requires a whole Thermal flight or thermal experiment')
   if (!(settings.gaze.altitudeDeg >= 0 && settings.gaze.altitudeDeg <= 90))
     throw new RangeError('Expected a gaze above the horizon')
@@ -56,12 +59,13 @@ export function* perceptionSteps(
     { ...flash },
     { ...settings, gaze: { ...settings.gaze } },
     blocked,
+    companions,
   )
-  const { ambientLux, backgroundCdM2, baselineLimitMag } = stimulus
+  const { ambientLux } = stimulus
   const { initial, advance, recoveredMs } = recoveryModel(settings, ambientLux)
-  const startMs = solution.entry.utcMs,
-    endMs = solution.endMs
-  const points = landmarks(solution)
+  const points = [...new Set(flights.flatMap(landmarks))].sort((a, b) => a - b)
+  const startMs = points[0]!,
+    endMs = points.at(-1)!
   const times: number[] = []
   const light: Stimulus[] = []
   const memory: Memory[] = []
@@ -141,6 +145,13 @@ export function* perceptionSteps(
       v = exact ? light[i]! : stimulus.at(utcMs)
     }
     const deficitMag = state.fastMag + state.slowMag
+    // Keep adaptation anchored to pre-flash illuminance. A moving cloud
+    // can hide the target after sensitivity has already returned.
+    const sky = env.clouds ? env.sample(settings.gaze, utcMs) : null
+    const backgroundCdM2 = sky ? luminance(sky.skyMag) : stimulus.backgroundCdM2
+    const baselineLimitMag = sky
+      ? baselineLimit(settings.gaze, env, sky, utcMs)
+      : stimulus.baselineLimitMag
     const contrastLimitMag =
       baselineLimitMag - contrastLossMag(backgroundCdM2, v.scatterCdM2 + v.glareCdM2)
     return {

@@ -57,7 +57,7 @@ assert(
 )
 const edition = 'D.1.5'
 type Art = (typeof artCandidates)[number][0]
-type Quality = 'balanced' | 'linear' | 'detail' | 'clear'
+type Quality = 'balanced' | 'linear' | 'detail' | 'high' | 'clear'
 
 async function selectScene(p: Page, id: string) {
   return p.evaluate(async (id) => {
@@ -252,6 +252,7 @@ async function measure(p: Page, s: Shot, gpu: boolean) {
     ['evolved', 'balanced'],
     ['evolved', 'linear'],
     ['evolved', 'detail'],
+    ['evolved', 'high'],
   ] as const) {
     const resources = await pose(p, s, art, s.utcMs, s.view, quality)
     async function live(timer: boolean) {

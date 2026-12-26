@@ -187,6 +187,10 @@ export function cloudRenderer(
     | 'integrated'
     | 'artistic'
     | 'temporal' = 'clouds',
+  interaction?: {
+    uniforms: Record<string, { value: unknown }> & { weatherLit: { value: boolean } }
+    shader: string
+  },
 ) {
   const temporalStudy = studyMode === 'temporal'
   const integrated = studyMode === 'integrated' || studyMode === 'artistic'
@@ -208,6 +212,7 @@ export function cloudRenderer(
   const plane = new PlaneGeometry(2, 2)
   const original = new WebGLRenderTarget(1, 1, { depthBuffer: false })
   const uniforms = {
+    ...interaction?.uniforms,
     ...data.uniforms,
     ...bounds.uniforms,
     ...traversal.uniforms,
@@ -342,6 +347,7 @@ export function cloudRenderer(
       materials,
       field,
       illumination,
+      interaction?.shader ?? '',
       airPath,
       segment,
       studyShader,
@@ -362,6 +368,7 @@ export function cloudRenderer(
       materials,
       field,
       illumination,
+      interaction?.shader ?? '',
       atmosphere,
       reconstruct,
       spatialStudy ? spatialFilter : '',
@@ -622,7 +629,7 @@ export function cloudRenderer(
       const amount = 1 - (1 - opacity[0]!) * (1 - opacity[1]!)
       return 1 - 0.28 * (1 - direct) - amount * (solar.y > 0 ? 0.22 : 0.19 - 0.28 * city)
     }
-    const leftShade = shade(frame)
+    const leftShade = interaction?.uniforms.weatherLit.value ? 1 : shade(frame)
     // Disk-averaged glare only. Leave the existing environmental light
     // estimate alone until the scattering and receiver study.
     u.separateDirect.value = !!view.sourcePass?.separated
@@ -829,6 +836,9 @@ export function cloudRenderer(
   return {
     render,
     fieldUniforms: data.uniforms,
+    prepareMovingSources(w: Weather, utc: number) {
+      data.load(cloudFrame(w, utc))
+    },
     routeSources(sources: Scene, separate: boolean) {
       const target = separate ? combine.scene : sky
       if (sources.parent !== target) target.add(sources)

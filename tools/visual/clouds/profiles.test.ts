@@ -58,3 +58,14 @@ it('keeps diagnostic and probe state separate from dense and direct references',
     expect(profileView(settings).spatial?.view).toBe(method === 'B' ? 'rendered' : 'final')
   }
 })
+
+it('raises the Detail resolution alone for High 640', () => {
+  const s = initialSettings(scenes[1]!)
+  s.profileLeft = 'high'
+  s.profileRight = 'balanced'
+  const high = profileView(s)
+  expect(high.spatial?.pair[0]).toEqual({ ...profileSettings.detail, width: 640 })
+  expect(high.spatial?.pair[1]).toEqual(profileSettings.balanced)
+  s.profileLeft = 'detail'
+  expect({ ...high, spatial: undefined }).toEqual({ ...profileView(s), spatial: undefined })
+})

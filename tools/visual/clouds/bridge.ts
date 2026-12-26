@@ -1,3 +1,4 @@
+import { interactionStudy } from './weather'
 import type { Settings } from './weather'
 
 // Shared by this isolated viewer and its study-only render pass.
@@ -16,7 +17,15 @@ export function configure(
 // Never mutate the reactive study settings or advance its transport.
 export function withRightCandidate(draw: () => void) {
   const primary = current!
-  current = { ...primary, settings: { ...primary.settings, art: primary.settings.artOther } }
+  current = {
+    ...primary,
+    settings: {
+      ...primary.settings,
+      ...(interactionStudy
+        ? { treatment: primary.settings.treatmentOther }
+        : { art: primary.settings.artOther }),
+    },
+  }
   try {
     draw()
   } finally {

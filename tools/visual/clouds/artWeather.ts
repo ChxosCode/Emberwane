@@ -150,6 +150,9 @@ const presets: Record<string, ArtPreset> = {
   CL40: 'heavy',
   CL41: 'broken',
   CL42: 'broken',
+  CL47: 'heavy',
+  CL48: 'heavy',
+  CL49: 'scattered',
 }
 
 function singleLayer(w: Weather, id: string): Weather {
@@ -185,5 +188,17 @@ export function initializeArtWeather(s: ArtSettings, sceneId: string) {
     setArtWeather(s, artPresets.scattered, w.epochMs)
     s.field = { ...s.field, low: { ...s.field!.low, coverage: 48 } }
   }
+  if (sceneId === 'CL44' || sceneId === 'CL45')
+    setArtWeather(
+      s,
+      {
+        coverage: 44,
+        scale: 2.8,
+        speed: 28,
+        heading: sceneId === 'CL44' ? 30 : 180,
+        development: 44,
+      },
+      w.epochMs,
+    )
   if (sceneId === 'CL39') setArtWeather(s, { scale: 3.8, development: 75, coverage: 49 }, w.epochMs)
 }

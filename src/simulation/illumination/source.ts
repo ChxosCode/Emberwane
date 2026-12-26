@@ -4,15 +4,16 @@ import { exposurePresets, type ExposureSettings } from '../appearance'
 import { neutralColor, redden } from '../emission'
 import type { EmissionSource } from '../emission/composition'
 import { receivedIntensity, type FlightObserver } from '../flights/observer'
+import { beamFraction, type DirectBeam } from '../flights/transmission'
 import { LIGHT_HISTORY_MS } from '../flights/shutter'
 import type { FlightBranch } from '../fragmentation/types'
-import type { FlightSolution, MotionSample } from '../solutions'
+import type { FlightSolution, MotionSolution, MotionSample } from '../solutions'
 import { previousUtc } from '../solutions/interpolation'
 import { extinctionMag, transmission } from '../visibility/atmosphere'
 import { ZERO_LUX } from '../visibility/environment'
 import type { FlashSample, FlashSettings, FlashSource, SurfaceBeam } from './types'
 
-type Track = FlightBranch | FlightSolution
+type Track = FlightBranch | FlightSolution | MotionSolution
 type Visit = (motion: MotionSample, at: number, weight: number, id?: string) => void
 
 /** Average emitted light over the trailing shutter. A parent gives up its
@@ -85,7 +86,7 @@ function integrate(track: Track, utcMs: number, exposure: ExposureSettings, visi
  * history. Samples retain their original directions and intrinsic light,
  * even where terrain blocks the source from the observer. */
 export function sampleFlash(
-  solution: FlightSolution,
+  solution: FlightSolution | MotionSolution,
   utcMs: number,
   observer: FlightObserver,
   settings: FlashSettings,
@@ -93,9 +94,13 @@ export function sampleFlash(
   exposure: ExposureSettings = exposurePresets.instant,
   emission?: EmissionSource | null,
   blocked?: (direction: Horizontal) => boolean,
-  onBeam?: (beam: SurfaceBeam) => void,
+  onBeam?: (beam: SurfaceBeam, clearLux: number) => void,
+  beamPass?: DirectBeam,
 ): FlashSample {
-  if (solution.branchId || (solution.model !== 'thermal' && solution.model !== 'experiment'))
+  if (
+    ('branchId' in solution && solution.branchId) ||
+    (solution.model !== 'thermal' && solution.model !== 'experiment')
+  )
     throw new RangeError('Illumination requires a whole Thermal flight or thermal experiment')
   const zero = ZERO_LUX * 10 ** (-0.4 * settings.visualOffsetMag)
   if (!(
@@ -141,14 +146,20 @@ export function sampleFlash(
     const dir = enuToHorizontal(enu)
     const masked = blocked?.(dir) ?? false
     const loss = extinctionMag(dir.altitudeDeg, extinction)
-    const direct = incident * transmission(loss)
-    if (onBeam && direct > 0) {
-      onBeam({
-        direction: { x: enu.x / range, y: enu.y / range, z: enu.z / range },
-        normalLux: direct,
-        color: redden(color, loss),
-        blocked: masked,
-      })
+    // Apply the finite beam at the shutter node before accumulation. Keep
+    // intrinsic sources above, even if no direct light reaches the site.
+    const clear = incident * transmission(loss)
+    const direct = clear * (beamPass ? beamFraction(beamPass, enu, at) : 1)
+    if (onBeam && clear > 0) {
+      onBeam(
+        {
+          direction: { x: enu.x / range, y: enu.y / range, z: enu.z / range },
+          normalLux: direct,
+          color: redden(color, loss),
+          blocked: masked,
+        },
+        clear,
+      )
     }
     if (masked) return
     normalLux += direct

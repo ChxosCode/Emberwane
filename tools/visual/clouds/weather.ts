@@ -11,7 +11,8 @@ import type { ReconstructionSettings } from './reconstruction'
 
 const phase =
   typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('phase')
-export const artStudy = phase === 'd15'
+export const interactionStudy = phase === 'd2'
+export const artStudy = phase === 'd15' || interactionStudy
 export const directStudy = phase === 'd1' || artStudy
 export const qualificationStudy = directStudy || phase === 'c55'
 export const integratedStudy = phase === 'c545' || qualificationStudy
@@ -55,6 +56,8 @@ export interface Settings
     OptimizationSettings,
     SpatialSettings,
     TemporalSettings {
+  treatment: import('./interaction').Treatment
+  treatmentOther: import('./interaction').Treatment
   directMode: 'direct' | 'previous'
   profileLeft: Profile
   profileRight: Profile

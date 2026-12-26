@@ -86,8 +86,9 @@ export function readStar(
   const cosine = star ? dot(enu, horizontalToEnu(settings.gaze)) : 1
   const hidden = obstruction(env, blocked)(enu, direction)
   const magnitude = star?.magnitude ?? target.magnitude
-  const sky = env.sample(direction)
-  const base = baselineLimit(direction, env, sky)
+  const utc = env.clouds ? state.utcMs : undefined
+  const sky = env.sample(direction, utc)
+  const base = baselineLimit(direction, env, sky, utc)
   const added = scatterCdM2 + (settings.glare ? veilingLuminance(beams, enu) : 0)
   const contrast = base - contrastLossMag(luminance(sky.skyMag), added)
   const effective = contrast - state.deficitMag
@@ -120,10 +121,11 @@ export function createStarStudy(catalog: readonly Star[]) {
   const vectors = catalog.map(equatorialToEci)
   const lookup = new Map(catalog.map((star) => [star.hip, star]))
   let previous: Environment | undefined
+  let sampledAt: number | undefined
   let mask: Obstruction | undefined
   let projected: Projected[] = []
   let baselineMargins: Float32Array
-  function project(env: Environment, blocked?: Obstruction) {
+  function project(env: Environment, blocked?: Obstruction, utcMs?: number) {
     const hidden = obstruction(env, blocked)
     projected = []
     baselineMargins = new Float32Array(catalog.length).fill(-Infinity)
@@ -132,12 +134,13 @@ export function createStarStudy(catalog: readonly Star[]) {
       if (enu.z <= 0) continue
       const direction = enuToHorizontal(enu)
       if (hidden(enu, direction)) continue
-      const sky = env.sample(direction)
-      const margin = baselineLimit(direction, env, sky) - catalog[i]!.magnitude
+      const sky = env.sample(direction, utcMs)
+      const margin = baselineLimit(direction, env, sky, utcMs) - catalog[i]!.magnitude
       baselineMargins[i] = margin
       projected.push({ index: i, enu, direction, background: luminance(sky.skyMag), margin })
     }
     previous = env
+    sampledAt = utcMs
     mask = blocked
   }
 
@@ -150,7 +153,8 @@ export function createStarStudy(catalog: readonly Star[]) {
     target: StarTarget,
     blocked?: Obstruction,
   ): StarStudy => {
-    if (previous !== env || mask !== blocked) project(env, blocked)
+    const utc = env.clouds ? state.utcMs : undefined
+    if (previous !== env || mask !== blocked || utc !== sampledAt) project(env, blocked, utc)
     const gaze = horizontalToEnu(settings.gaze)
     const glare = settings.glare && beams.length > 0
     const margins = baselineMargins.slice()
