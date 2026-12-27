@@ -363,7 +363,7 @@ async function create(p: Page, c: Transfer, path: string) {
       'After flight',
       'Study recovery',
       'Observer B',
-      'Stars',
+      'Target',
       'Custom at gaze',
       'Back to flight',
     )

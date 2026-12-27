@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { draftHint, retentionHint, useFeedback, useProtection } from '../observer/workProtection'
+import {
+  draftHint,
+  compactRetentionHint,
+  useFeedback,
+  useProtection,
+} from '../observer/workProtection'
 import { hasWorkspaceDrafts } from '../observer/workspaceDrafts'
 
 import ValidatedNumber from './ValidatedNumber.vue'
@@ -187,7 +192,7 @@ function showHistoryTab() {
 </script>
 <template>
   <div class="breakup">
-    <div class="tabs ui-segments">
+    <div class="tabs ui-segments" role="group" aria-label="Breakup tools">
       <button :aria-pressed="!editing" @click="showHistoryTab">
         <GitFork :size="14" />History
       </button>
@@ -196,7 +201,7 @@ function showHistoryTab() {
       </button>
     </div>
     <template v-if="editing">
-      <p>Changes affect this meteor only. {{ retentionHint }}</p>
+      <p>Private trial · Changes affect this meteor only.</p>
       <label
         >Mechanism
         <select
@@ -219,24 +224,30 @@ function showHistoryTab() {
             </option>
           </select>
         </label>
-        <ValidatedNumber
-          draft-scope="investigation"
-          draft-editor="breakup"
-          :draft-field="field.key"
+        <template
           v-for="field in fields"
           :key="field.key + version + (field.key === 'threshold' ? settings.trigger : '')"
-          class="setting"
-          inline
-          :name="field.unit ? field.name + ' (' + field.unit + ')' : field.name"
-          :spoken-unit="unitName(field.unit ?? '')"
-          :value="display(field)"
-          :applied="applied(field)"
-          :min="field.min"
-          :max="field.max"
-          :integer="field.step === 1"
-          @draft="draft(field.key, $event)"
-          @commit="patch({ [field.key]: $event / (field.percent ? 100 : 1) })"
-        />
+        >
+          <h4 v-if="field.key === 'fraction'">Mass release</h4>
+          <h4 v-else-if="field.key === 'erosion'">Erosion rate and timing</h4>
+          <h4 v-else-if="field.key === 'minDiameterUm'">Grain distribution</h4>
+          <ValidatedNumber
+            draft-scope="investigation"
+            draft-editor="breakup"
+            :draft-field="field.key"
+            class="setting"
+            inline
+            :name="field.unit ? field.name + ' (' + field.unit + ')' : field.name"
+            :spoken-unit="unitName(field.unit ?? '')"
+            :value="display(field)"
+            :applied="applied(field)"
+            :min="field.min"
+            :max="field.max"
+            :integer="field.step === 1"
+            @draft="draft(field.key, $event)"
+            @commit="patch({ [field.key]: $event / (field.percent ? 100 : 1) })"
+          />
+        </template>
         <p v-if="settings.mode === 'split'">
           The released mass is divided evenly. Any remaining mass stays in a separate remnant.
         </p>
@@ -287,6 +298,7 @@ function showHistoryTab() {
         >Inspect
         <select
           aria-label="Inspect flight component"
+          aria-description="Selecting a track centers it at its emission peak."
           :value="ui.componentId"
           @change="choose(($event.target as HTMLSelectElement).value)"
         >
@@ -334,6 +346,7 @@ function showHistoryTab() {
         >
       </div>
       <div class="events" v-if="system.events.length">
+        <h4>Jump to a release</h4>
         <button
           v-for="(event, i) in system.events"
           :key="i"
@@ -355,6 +368,7 @@ function showHistoryTab() {
         </button>
       </div>
       <p v-else class="status">No solid transfer. The body stayed intact.</p>
+      <h4>Whole event · Mass and energy</h4>
       <div class="ledger">
         <div class="line">
           <span>Entry mass</span><b class="ui-number">{{ metricMass(system.budget.initialKg) }}</b>
@@ -398,6 +412,7 @@ function showHistoryTab() {
         <button v-else-if="!editing" class="wide" @click="editing = true">Edit breakup</button>
         <button class="wide" @click="ui.restorePreviousTrial">Restore previous settings</button>
       </template>
+      <p>Reset breakup keeps your physical inputs. {{ compactRetentionHint }}</p>
       <div class="bottom">
         <button @click="resetBreakup"><RotateCcw :size="14" />Reset breakup</button>
         <button :disabled="!ready" @click="$emit('replay')"><Repeat :size="14" />Loop trial</button>
@@ -447,7 +462,7 @@ label {
 }
 .focus {
   color: var(--mint);
-  border-color: var(--line-strong);
+  background: var(--selected);
 }
 label {
   display: grid;
@@ -500,12 +515,17 @@ small {
   display: block;
   margin-top: 2px;
 }
-.ledger {
+h4 {
+  margin: var(--space-3) 0 var(--space-2);
   border-top: 1px solid var(--line);
-  padding-top: var(--space-3);
+  padding-top: var(--space-2);
+  font-size: var(--size-section);
+  font-weight: 550;
+  color: var(--text);
+}
+.ledger {
   display: grid;
   gap: var(--space-2);
-  margin-top: var(--space-3);
 }
 .ledger b {
   color: var(--text);

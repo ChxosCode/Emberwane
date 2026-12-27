@@ -129,6 +129,12 @@ test('cloudy observations keep the featured trajectory, Flight, Train, Recovery 
     '+2s',
   )
   await expect(page.getByTestId('train-age')).toHaveText('+2.000 s')
+  const settings = page.getByRole('region', { name: 'Atmospheric experiment' })
+  for (const tab of ['Light', 'Data']) {
+    await click(tab)
+    await expect(settings.getByText('Scattered', { exact: true })).toBeVisible()
+  }
+  await expect(page.getByTestId('train-age')).toHaveText('+2.000 s')
   await click(
     'Back to flight',
     'Tools',

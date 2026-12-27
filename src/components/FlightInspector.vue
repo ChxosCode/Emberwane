@@ -7,6 +7,8 @@ import { exampleEntry } from '../observer/examples'
 import { sameSettings } from '../observer/workProtection'
 import { landscapes } from '../landscapes/registry'
 import FlightTools from './FlightTools.vue'
+import ScientificSummary from './ScientificSummary.vue'
+import type { SummarySelection } from '../observer/summaryReadings'
 import { useFlightLayout } from '../observer/useFlightLayout'
 import { toggleDock, toggleGraphSize, type FlightLayout } from '../observer/flightLayout'
 import { zoomFlight } from '../observer/flightZoom'
@@ -25,6 +27,8 @@ import {
   Maximize2,
   Minimize2,
   ChartSpline,
+  Eye,
+  Wind,
   Crosshair,
   ChevronLeft,
   ChevronRight,
@@ -84,6 +88,7 @@ const landscapeChoices = {
 const root = useTemplateRef('root')
 const props = defineProps<{
   display: FlightLayout
+  selection: SummarySelection
   holdGraphZoom: (active: boolean) => void
   graphHidden: boolean
   restoreLabel: string
@@ -118,6 +123,7 @@ const folded = toRef(display, 'folded')
 const graphToggle = useTemplateRef('graphToggle')
 function toggleGraph() {
   display.shown = !display.shown
+  display.dismissed = !display.shown
   if (
     !display.shown &&
     root.value?.querySelector('.flight-chart')?.contains(document.activeElement)
@@ -196,7 +202,10 @@ function lookAway() {
   toggleLandscapeView(ui, props.view, direction, scenery.id)
 }
 function graphFlash(key: FlashMetric | null) {
-  if (key) ui.elementMetric = null
+  if (key) {
+    ui.elementMetric = null
+    display.shown = true
+  }
   if (key === 'scattered' && !ui.flashProbe) ui.graphProbe = viewDirection(props.view)
   ui.flashMetric = key
 }
@@ -443,7 +452,7 @@ function restoreFlightEditor(saved: ReturnType<typeof readFlightEditor>) {
       ? range
       : null
   resize(saved.folded ? 'collapsed' : 'reopen')
-  if (windowRange.value || ui.panel) display.shown = true
+  if (!display.dismissed && (windowRange.value || ui.panel)) display.shown = true
 }
 defineExpose({
   workspaceKind: 'flight',
@@ -715,7 +724,22 @@ const rise = computed(() =>
 
     <div class="flight-stack">
       <div class="flyout">
+        <ScientificSummary
+          v-if="ui.panel || folded"
+          workspace="flight"
+          :inspection="ui"
+          :selection="selection"
+          :folded="folded"
+          :reopen-label="compact && ui.panel ? 'Reopen ' + title : 'Open editor'"
+          :observer="observer"
+          :terrain="terrain"
+          :peak-environment="peakEnvironment"
+          :sample="sample"
+          :received-mag="receivedMag"
+          @reopen="resize('reopen')"
+        />
         <FlightTools
+          v-show="!folded"
           :inspection="ui"
           :size="size"
           :compact="compact"
@@ -883,9 +907,13 @@ const rise = computed(() =>
           }"
         >
           <div class="drawer-head ui-heading">
-            <span id="flight-drawer-title" :class="{ 'ui-sr-only': showingExperiment }">{{
-              title
-            }}</span>
+            <span
+              id="flight-drawer-title"
+              :class="{
+                'ui-sr-only': showingExperiment || showingAppearance || ui.panel === 'emission',
+              }"
+              >{{ title }}</span
+            >
             <div
               v-if="showingExperiment"
               class="sections ui-segments"
@@ -923,6 +951,7 @@ const rise = computed(() =>
               role="group"
               aria-label="Selected meteor color"
             >
+              <span class="mode-label">Color</span>
               <button :aria-pressed="!ui.spectral" @click="ui.spectral = false">Classic</button>
               <button :aria-pressed="ui.spectral" @click="ui.spectral = true">Spectral</button>
             </div>
@@ -931,7 +960,9 @@ const rise = computed(() =>
               v-if="showingAppearance"
               role="group"
               aria-label="Appearance comparison"
+              aria-description="Switch exposure, optics, lighting and reference surface at this instant. Camera, color and display enhancement stay shared."
             >
+              <span class="mode-label">Appearance</span>
               <button
                 v-for="slot in ['A', 'B'] as const"
                 :key="slot"
@@ -990,21 +1021,38 @@ const rise = computed(() =>
                 {{ ui.pending.includes('thermal') ? 'Calculating Thermal…' : 'Use Thermal' }}
               </button>
             </template>
-            <p v-else>{{ modelLabels[ui.current] }} · All branches</p>
-            <h3>Persistent train</h3>
-            <p>
-              Follow the glowing vapor for 15 minutes. Synthetic winds and relative light illustrate
-              how it moves and fades.
-            </p>
-            <button :disabled="!ui.canStudy" @click="emit('train')">
-              {{ ui.trainEnabled ? 'Resume train' : 'Simulate persistent train' }}
+            <p v-else>{{ modelLabels[ui.current] }} · All branches · Times from flight end</p>
+            <button
+              class="study-route"
+              :disabled="!ui.canStudy"
+              @click="emit('train')"
+              :aria-label="ui.trainEnabled ? 'Resume train' : 'Simulate persistent train'"
+              aria-describedby="train-purpose"
+            >
+              <Wind aria-hidden="true" />
+              <span
+                >{{ ui.trainEnabled ? 'Resume train' : 'Simulate persistent train' }}
+                <small id="train-purpose"
+                  >Follow glowing vapor for 15 minutes and change the winds that shape it.</small
+                >
+              </span>
+              <ChevronRight aria-hidden="true" />
             </button>
-            <h3>Observer recovery</h3>
-            <p>
-              Compare how a flash affects sensitivity and star visibility at a fixed gaze. These
-              experimental estimates leave reference sightings unchanged.
-            </p>
-            <button :disabled="!ui.canStudy" @click="emit('recovery')">Study recovery</button>
+            <button
+              class="study-route"
+              :disabled="!ui.canStudy"
+              @click="emit('recovery')"
+              aria-label="Study recovery"
+              aria-describedby="recovery-purpose"
+            >
+              <Eye aria-hidden="true" />
+              <span
+                >Study recovery<small id="recovery-purpose"
+                  >Compare two observers at a fixed gaze. Reference sightings stay unchanged.</small
+                ></span
+              >
+              <ChevronRight aria-hidden="true" />
+            </button>
           </div>
           <MaterialDetails
             v-else-if="ui.panel === 'material' && ui.material"
@@ -1050,6 +1098,7 @@ const rise = computed(() =>
           <EmissionPanel
             v-else-if="ui.panel === 'emission'"
             :inspection="ui"
+            @plot="display.shown = true"
             :observer="observer"
             :extinction="conditions.extinction"
             :terrain="terrain"
@@ -1267,6 +1316,25 @@ const rise = computed(() =>
   </div>
 </template>
 <style scoped>
+.after-flight .study-route {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 20px 1fr 16px;
+  gap: 10px;
+  padding: 12px;
+  text-align: left;
+  white-space: normal;
+  align-items: center;
+  line-height: 1.4;
+}
+.study-route small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: inherit;
+  font-weight: 400;
+}
+
 .landscape-switch {
   margin-block: var(--space-2);
   background: var(--panel);
@@ -1334,13 +1402,6 @@ const rise = computed(() =>
   display: grid;
   gap: var(--space-2);
   padding-bottom: var(--space-1);
-}
-.after-flight h3 {
-  margin: var(--space-1) 0 0;
-  padding-top: var(--space-3);
-  font-size: var(--size-section);
-  font-weight: 550;
-  border-top: 1px solid var(--line);
 }
 .after-flight p,
 .model-guide {
@@ -1618,6 +1679,19 @@ const rise = computed(() =>
 }
 .sections button,
 .color-mode button {
+  flex: 1;
+}
+.color-mode .mode-label {
+  align-self: center;
+  font-size: 13px;
+  padding-inline: 5px;
+  color: var(--secondary);
+}
+.drawer-head .color-mode {
+  display: flex;
+  margin-right: auto;
+}
+.drawer-head .color-mode button {
   flex: 1;
 }
 .facts {
@@ -2071,160 +2145,58 @@ const rise = computed(() =>
     bottom: -10px;
   }
 }
-</style>
 
-<style>
-.hud.flight-hud > header {
-  --icon-size: var(--carbon-row);
-  inset-inline: max(var(--carbon-gap), env(safe-area-inset-left))
-    max(var(--carbon-gap), env(safe-area-inset-right));
-  filter: none;
-  padding-top: max(var(--carbon-gap), var(--visible-top));
-  justify-content: flex-start;
-  gap: 0;
+/* Keep the plot above playback and let only the editor scroll. At very
+   high zoom the outer stack can still scroll to reveal a focused control. */
+@media (max-height: 440px), (max-width: 370px) and (max-height: 660px) {
+  .workspace .drawer-head .mode-label {
+    display: none;
+  }
+  .workspace.compact-flight.side-editor[data-graph-size='normal']:not(.separate) {
+    --plot: clamp(110px, 35dvh, 146px);
+  }
+  .workspace.side-editor .flight-stack,
+  .workspace.compact-flight:not(.side-editor).editor-open .flight-stack {
+    overflow-y: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  .workspace.side-editor.editor-open .flyout {
+    min-height: clamp(184px, 58dvh, 214px);
+  }
+  .workspace.side-editor .drawer {
+    min-height: clamp(64px, 20dvh, 86px);
+  }
+  .workspace.side-editor .flyout:has(.facts) {
+    min-height: 0;
+  }
+  .workspace.side-editor .flight-tools {
+    padding-block: 2px;
+  }
+  .workspace.side-editor .drawer-head {
+    margin: 0;
+  }
 }
-.flight-hud :is(.exits, #flight-title, .tools) {
-  display: flex;
-  align-items: center;
-  background: var(--carbon-deep);
-  min-height: calc(var(--carbon-row) + 14px);
-  box-shadow: var(--carbon-shadow);
-  border-radius: var(--carbon-radius);
-  padding: 5px;
-  gap: 2px;
-}
-.flight-hud .exits {
-  border-radius: 6px 0 0 6px;
-  flex: none;
-}
-.flight-hud #flight-title {
-  min-width: 0;
-  pointer-events: auto;
-  border-radius: 0 6px 6px 0;
-  font-size: 14px;
-  line-height: 1.25;
-  padding-inline: 12px;
-}
-.flight-hud .flight-identity {
-  display: grid;
-  min-width: 0;
-}
-.flight-hud .flight-identity :is(strong, small) {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.flight-hud .flight-identity small {
-  font-size: 12px;
-  color: var(--carbon-soft);
-}
-.hud.flight-hud header .tools {
-  margin-left: auto;
-  flex: none;
-  gap: 2px;
-}
-.flight-hud #flight-commands {
-  display: contents;
-}
-.flight-hud header :is(.tools, .exits) .glass {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  backdrop-filter: none;
-  border-radius: var(--carbon-control);
-  color: var(--carbon-text);
-  padding: 0;
-}
-.flight-hud header .exits .glass {
-  padding-inline: 6px;
-  font-size: 13px;
-}
-.flight-hud header .exits .primary svg,
-.flight-hud header .exits .continue svg {
-  display: block;
-}
-.flight-hud header .exits .primary {
-  border-radius: 6px 0 0 6px;
-}
-.flight-hud header .tools {
-  margin-inline-start: 8px;
-}
-.flight-hud header .save-sky .work-mark {
-  right: -1px;
-  bottom: -1px;
-}
-.flight-hud header .tools .graph-toggle {
-  flex: none;
-}
-.flight-hud header .tools .glass {
-  flex: none;
-}
-.flight-hud header :is(.tools, .exits) button:hover {
-  background-color: var(--carbon-hover);
-}
-.flight-hud header .tools button {
-  width: auto;
-  min-width: var(--carbon-row);
-  border-radius: var(--carbon-control);
-}
-.flight-hud header .tools .glass {
-  width: var(--carbon-row);
-}
-.flight-hud header .tools .more span,
-.flight-hud header .exits .continue small {
+:root[data-keyboard='inspection'] .workspace .flyout .scientific-summary {
   display: none;
 }
-@media (max-width: 1119px) {
-  .flight-hud header .exits .primary span,
-  .flight-hud header .exits .continue {
-    font-size: 0;
-  }
-  .flight-hud header .exits .glass {
-    min-width: var(--carbon-row);
-    gap: 0;
-  }
+:root[data-keyboard='inspection'] .workspace .flyout {
+  min-height: 0;
+  max-height: var(--room);
 }
-@media (max-width: 760px), (max-height: 600px) {
-  .flight-hud header .exits .primary span {
+:root[data-keyboard='inspection'] .workspace .flyout .drawer {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* A compact correction and its Restore action must fit together. Give them
+   the summary's space temporarily, keeping the graph, clock and draft. */
+@media (max-width: 370px) and (max-height: 660px), (max-height: 370px) {
+  .workspace.editor-open .flyout:has(.drawer [aria-invalid='true']) .scientific-summary {
     display: none;
   }
-  .flight-hud header .exits .glass {
-    min-width: 44px;
-  }
-  .flight-hud header #flight-title {
-    padding-inline: 6px;
-  }
-  .flight-hud header .tools {
-    margin-inline-start: auto;
-  }
-  .flight-hud .flight-identity {
-    max-width: 140px;
-  }
-  .hud.flight-hud header .tools {
-    margin-left: auto;
-  }
-}
-@media (orientation: landscape) and (min-width: 560px) and (max-height: 600px),
-  (orientation: landscape) and (min-width: 560px) and (max-width: 760px) {
-  .hud.flight-hud > header {
-    left: calc(
-      max(12px, env(safe-area-inset-left)) +
-        min(
-          380px,
-          46vw,
-          100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)) -
-            228px
-        ) +
-        10px
-    );
-  }
-}
-@media (max-width: 360px), (max-width: 720px) and (orientation: landscape) {
-  .flight-hud .graph-toggle span {
-    display: none;
-  }
-  .flight-hud #flight-title {
-    font-size: 12px;
+  .workspace.editor-open.side-editor:has(.drawer [aria-invalid='true']) .flight-chart {
+    max-height: 98px;
   }
 }
 </style>

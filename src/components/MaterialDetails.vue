@@ -79,6 +79,29 @@ const distribution = computed(() => {
         >{{ number(density) }} <small>kg/m³</small></strong
       ><span>Original density</span>
     </div>
+    <div v-if="trial" class="trial">
+      <span>Experiment</span
+      ><b class="ui-number" data-testid="trial-density"
+        >{{ number(trial.densityKgM3) }} kg/m³ · {{ trial.heatMJkg }} MJ/kg</b
+      >
+    </div>
+    <p v-if="thermalReason">{{ thermalReason }}</p>
+    <button
+      class="launch"
+      :aria-label="trial ? 'Edit experiment with material' : 'Experiment with material'"
+      :disabled="!!thermalReason"
+      :aria-description="thermalReason ?? undefined"
+      @click="$emit('experiment')"
+    >
+      <FlaskConical :size="15" />{{ trial ? 'Edit experiment' : 'Experiment with material' }}
+    </button>
+    <dl class="original ui-readings">
+      <dt>Original diameter</dt>
+      <dd>{{ diameter.toFixed(3) }} mm</dd>
+      <dt>Implied porosity</dt>
+      <dd>{{ number(100 * material.porosity) }}%</dd>
+    </dl>
+    <h4>Density distribution</h4>
     <template v-if="distribution.lo !== distribution.hi">
       <svg
         class="ui-chart"
@@ -136,28 +159,6 @@ const distribution = computed(() => {
     <div v-else class="mean">
       Profile mean <span>{{ number(material.meanDensityKgM3) }} kg/m³ · fixed</span>
     </div>
-    <div v-if="trial" class="trial">
-      <span>Experiment</span
-      ><b class="ui-number" data-testid="trial-density"
-        >{{ number(trial.densityKgM3) }} kg/m³ · {{ trial.heatMJkg }} MJ/kg</b
-      >
-    </div>
-    <p v-if="thermalReason">{{ thermalReason }}</p>
-    <button
-      class="launch"
-      :aria-label="trial ? 'Edit experiment with material' : 'Experiment with material'"
-      :disabled="!!thermalReason"
-      :aria-description="thermalReason ?? undefined"
-      @click="$emit('experiment')"
-    >
-      <FlaskConical :size="15" />{{ trial ? 'Edit experiment' : 'Experiment with material' }}
-    </button>
-    <dl class="original ui-readings">
-      <dt>Initial diameter</dt>
-      <dd>{{ diameter.toFixed(3) }} mm</dd>
-      <dt>Implied porosity</dt>
-      <dd>{{ number(100 * material.porosity) }}%</dd>
-    </dl>
     <details>
       <summary>Physical and thermal properties</summary>
       <dl class="ui-readings">
@@ -214,7 +215,7 @@ const distribution = computed(() => {
 <style scoped>
 .properties {
   padding: 0;
-  margin-top: var(--space-4);
+  margin-top: var(--space-2);
   font-size: var(--size-body);
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
@@ -260,7 +261,7 @@ h3 {
   color: var(--mint);
 }
 .density {
-  margin-top: var(--space-4);
+  margin-top: var(--space-2);
   align-items: baseline;
 }
 .density strong {
@@ -326,7 +327,12 @@ polygon.chosen {
   text-align: right;
 }
 .trial {
-  color: #9cc6ff;
+  color: var(--secondary);
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--line);
+}
+.trial b {
+  color: var(--text);
 }
 .families {
   margin-top: var(--space-2);
@@ -336,7 +342,7 @@ polygon.chosen {
   width: 100%;
   margin-top: var(--space-3);
   color: var(--mint);
-  border-color: var(--line-strong);
+  background: var(--selected);
 }
 h4 {
   border-top: 1px solid var(--line);

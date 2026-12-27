@@ -31,6 +31,8 @@ const props = defineProps<{
   env: Environment
   direction: Horizontal | null
   graph: FlashGraph | null
+  normalLux: number
+  horizontalLux: number
 }>()
 const emit = defineEmits<{ flash: [key: SurfaceMetric]; seek: [utcMs: number] }>()
 const ui = props.inspection
@@ -61,8 +63,8 @@ const quantities = computed(() => {
     ({
       surfaceDirect: ['Direct beam', v.directLux],
       surfaceSky: ['Scattered flash', v.scatteredLux],
-      surfaceAdded: ['Added light', v.addedLux],
-      surfaceTotal: ['Total light', v.totalLux],
+      surfaceAdded: ['Added on surface', v.addedLux],
+      surfaceTotal: ['Including ambient', v.totalLux],
       surfaceReflected: ['Added reflection', v.addedCdM2],
     } as const)
   )
@@ -95,6 +97,64 @@ function face(away: boolean) {
 <template>
   <div class="receiver" v-if="reading && quantities">
     <div class="line">
+      <strong>Surface illumination</strong>
+      <span>Physical · At cursor</span>
+    </div>
+    <dl class="ui-readings">
+      <dt>Direct normal</dt>
+      <dd>{{ number(normalLux * 1e6) }} µlx</dd>
+      <dt>Horizontal</dt>
+      <dd>{{ number(horizontalLux * 1e6) }} µlx</dd>
+    </dl>
+    <div class="line rule">
+      <strong
+        >{{ materials[plane.material].name }} · {{ Math.round(plane.reflectance * 100) }}%</strong
+      >
+      <span
+        >Incidence
+        {{ reading.incidenceDeg === null ? '—' : reading.incidenceDeg.toFixed(1) + '°' }}</span
+      >
+    </div>
+    <div class="line ambient">
+      <span>Baseline</span
+      ><span class="ui-number" data-testid="surface-base"
+        >{{ number(reading.baselineLux * 1e6) }} µlx</span
+      >
+    </div>
+    <div class="rows" role="group" aria-label="Graph surface measurements">
+      <button
+        v-for="([title, value], key) in quantities"
+        :key="key"
+        :aria-pressed="graphKey === key"
+        :aria-label="'Graph ' + surfaceMetrics[key][0]"
+        :title="'Plot ' + surfaceMetrics[key][0]"
+        @click="emit('flash', key)"
+      >
+        <ChartSpline :size="13" />{{ title }}
+        <i
+          v-if="key === 'surfaceReflected' && tint"
+          :style="{ background: tint }"
+          title="Reflected tint at normalized brightness"
+        ></i>
+        <span class="ui-number" :data-testid="key"
+          >{{ number(value * 1e6) }} {{ surfaceMetrics[key][1] }}</span
+        >
+      </button>
+    </div>
+    <button
+      v-if="graphKey && graph"
+      class="jump"
+      aria-label="Jump to surface peak"
+      :disabled="ui.activeBlocked || !graph.peak"
+      @click="emit('seek', graph.peak!.utcMs)"
+    >
+      {{ surfaceMetrics[graphKey][2] }} peak
+      {{
+        graph.peak ? '+' + ((graph.peak.utcMs - ui.start) / 1000).toFixed(3) + ' s' : 'unavailable'
+      }}
+    </button>
+    <p v-else>Choose a surface reading to plot it across the flight.</p>
+    <div class="line rule">
       <strong>Reference surface</strong>
       <button
         aria-label="Reset reference surface"
@@ -150,52 +210,6 @@ function face(away: boolean) {
         Away
       </button>
     </div>
-    <div class="line rule">
-      <strong>Instantaneous light</strong>
-      <span
-        >Incidence
-        {{ reading.incidenceDeg === null ? '—' : reading.incidenceDeg.toFixed(1) + '°' }}</span
-      >
-    </div>
-    <div class="line ambient">
-      <span>Baseline</span
-      ><span class="ui-number" data-testid="surface-base"
-        >{{ number(reading.baselineLux * 1e6) }} µlx</span
-      >
-    </div>
-    <div class="rows" role="group" aria-label="Graph surface measurements">
-      <button
-        v-for="([title, value], key) in quantities"
-        :key="key"
-        :aria-pressed="graphKey === key"
-        :aria-label="'Graph ' + surfaceMetrics[key][0]"
-        :title="'Plot ' + surfaceMetrics[key][0]"
-        @click="emit('flash', key)"
-      >
-        <ChartSpline :size="13" />{{ title }}
-        <i
-          v-if="key === 'surfaceReflected' && tint"
-          :style="{ background: tint }"
-          title="Reflected tint at normalized brightness"
-        ></i>
-        <span class="ui-number" :data-testid="key"
-          >{{ number(value * 1e6) }} {{ surfaceMetrics[key][1] }}</span
-        >
-      </button>
-    </div>
-    <button
-      v-if="graphKey && graph"
-      class="jump"
-      aria-label="Jump to surface peak"
-      :disabled="ui.activeBlocked || !graph.peak"
-      @click="emit('seek', graph.peak!.utcMs)"
-    >
-      {{ surfaceMetrics[graphKey][2] }} peak
-      {{
-        graph.peak ? '+' + ((graph.peak.utcMs - ui.start) / 1000).toFixed(3) + ' s' : 'unavailable'
-      }}
-    </button>
-    <p v-else>Choose a reading to graph it across the flight.</p>
     <details>
       <summary>Contrast and reflection</summary>
       <div class="line">
@@ -301,7 +315,14 @@ select {
   padding-top: var(--space-2);
 }
 .ambient {
-  padding: var(--space-1) var(--space-2) var(--space-1) 20px;
+  padding: var(--space-1) var(--space-2) var(--space-1) 24px;
+}
+.ui-readings {
+  gap: var(--space-1) var(--space-2);
+}
+.ui-readings dd {
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 .rows {
   display: grid;
@@ -309,13 +330,24 @@ select {
   gap: var(--space-1);
 }
 .rows button {
+  background: var(--carbon-deep);
   padding-inline: var(--space-1) var(--space-2);
   justify-content: flex-start;
   text-align: left;
+  display: flex;
+  min-width: 0;
+}
+.rows button:hover {
+  background: var(--hover);
+}
+.rows button svg {
+  flex-shrink: 0;
 }
 .rows span {
   margin-left: auto;
   text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .rows i {
   width: 10px;

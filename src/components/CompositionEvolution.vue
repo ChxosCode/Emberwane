@@ -17,7 +17,7 @@ import { elements, type Element } from '../simulation/composition'
 import { compositionTiming, type TimingMark } from '../simulation/composition/study'
 
 const { inspection: ui } = defineProps<{ inspection: FlightInspection }>()
-defineEmits<{ seek: [utcMs: number] }>()
+defineEmits<{ plot: []; seek: [utcMs: number] }>()
 const budget = ref(false)
 const mode = ref<'release' | 'light'>('release')
 const model = computed(() => ui.inventory!)
@@ -167,7 +167,7 @@ function graph(e: Event) {
           {{ title }} ({{ unit }})
         </option>
       </select>
-      <button aria-label="View graph" :disabled="!ui.elementMetric" @click="ui.panel = null">
+      <button aria-label="View graph" :disabled="!ui.elementMetric" @click="$emit('plot')">
         <ChartSpline :size="15" />View
       </button>
     </div>

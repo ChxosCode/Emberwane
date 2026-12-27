@@ -95,7 +95,7 @@ test('copy tools protect edited destinations and announce successful copies once
   await expect(confirm).toBeHidden()
   await click(p, 'Close panel')
   await p.keyboard.press('o')
-  await click(p, 'Observer B', 'Look away', 'Observer A', 'To B · Copy observer')
+  await click(p, 'Observer B', 'Gaze', 'Look away', 'Observer A', 'To B · Copy observer')
   await expect(dialog(p, 'Replace observer B?')).toBeVisible()
   await click(p, 'Cancel', 'To B · Copy observer', 'Replace observer B')
   await expect(p.getByText('Copied observer A to B')).toBeVisible()

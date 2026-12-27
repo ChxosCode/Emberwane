@@ -32,7 +32,9 @@ test.describe('compact grips', () => {
   }) => {
     for (const editor of [false, true]) {
       if (editor) await openTool(p, 'Edit experiment')
-      const grip = p.locator('.flight-tools .handle-grip')
+      const grip = p.locator(
+        '.flight-tools .handle-grip:visible, [data-testid=summary-reopen]:visible',
+      )
       const idle = await grip.evaluate((el) => getComputedStyle(el).backgroundColor)
       let move = await startDrag(p, grip)
       await move(0, 18)

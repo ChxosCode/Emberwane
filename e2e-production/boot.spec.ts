@@ -256,7 +256,7 @@ for (const [title, file, destination] of [
 for (const [study, action, stylesheet] of [
   ['Recovery', 'Study recovery', 'RecoveryInspector'],
   ['Train', 'Simulate persistent train', 'TrainInspector'],
-  ['Train', 'Simulate persistent train', 'TimelineAge'],
+  ['Train', 'Simulate persistent train', 'StudyTransport'],
 ] as const) {
   test(
     'missing ' + stylesheet + ' styles when opening ' + study + ' goes back to Flight',

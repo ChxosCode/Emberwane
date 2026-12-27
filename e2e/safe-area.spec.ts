@@ -78,15 +78,49 @@ for (const study of [
     const steps = ['Back to flight', 'Back ' + study.step, 'Play ' + label, 'Forward ' + study.step]
     for (const layout of [landscape, portrait]) {
       const safe = await screen(layout)
-      await safe.controls(study.settings, study.camera, ...steps)
+      await safe.controls(study.collapse, 'Graph', 'More', ...steps)
       await safe.reading(page.getByTestId(label + '-age'))
+      await tap(page, study.collapse)
+      await safe.controls(study.settings, page.locator('.scientific-summary .lead'), ...steps)
+      await tap(page, 'More')
+      const camera = page.getByRole('button', { name: study.camera, exact: true })
+      await camera.scrollIntoViewIfNeeded()
+      await safe.controls(camera)
+      await tap(page, 'Close more actions', study.settings)
     }
-    await tap(page, study.settings)
     const rail = await screen(landscape)
     await rail.controls(study.collapse, ...steps)
-    await rail.reading(page.locator('.edit-stamp'))
+    await rail.reading(page.getByTestId(label + '-age'))
     await tap(page, study.collapse, 'Back to flight')
     await showFlightGraph(page)
     await expect(page.getByLabel('Flight time', { exact: true })).toBeVisible()
   })
 }
+
+test('a folded measurement picker stays inside the safe area through rotation', async ({
+  page,
+}) => {
+  await open(page, 'Follow a persistent train')
+  const screen = await emulateScreen(page)
+  const lead = page.locator('.scientific-summary .lead')
+  await tap(page, 'Collapse Train settings')
+  await screen(portrait)
+  await lead.tap()
+  const chooser = page.getByRole('dialog', { name: 'Primary reading' })
+  const last = chooser.getByRole('button', { name: 'Deposited mass' })
+  for (const device of [
+    portrait,
+    landscape,
+    { ...landscape, height: 320, insets: { ...landscape.insets, left: 0, right: 59 } },
+  ]) {
+    const safe = await screen(device)
+    await safe.reading(chooser)
+    await last.scrollIntoViewIfNeeded()
+    await safe.controls('Close measurements', last)
+  }
+  await last.tap()
+  await expect(chooser).toBeHidden()
+  await expect(lead).toBeFocused()
+  await expect(lead).toHaveAccessibleName(/Deposited mass/)
+  await expect(page.getByTestId('train-age')).toHaveText('+1:00')
+})

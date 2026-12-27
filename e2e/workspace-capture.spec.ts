@@ -197,7 +197,7 @@ test('Train and Recovery retain distinct study clocks, a parked Flight and the o
   })
   expect(recovery.investigation?.train).toEqual(train.investigation?.train)
   expect(recovery.investigation?.drafts).toEqual(train.investigation?.drafts)
-  await click(page, 'Stars')
+  await click(page, 'Target')
   const star = field(page, 'Catalog ID')
   await star.fill('1234567')
   const pending = await capture(page)

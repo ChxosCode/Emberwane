@@ -7,17 +7,23 @@ Recovery illustrates one possible response to light. Its numbers describe the si
 ## Try the Chicago fireball
 
 1. From the sky choose **Explore → Explore a fireball**. This example changes the mass of a Geminid to 1 kg for a hypothetical trial. Wait for the flight to open.
-2. Select **Tools → After flight → Study recovery**. Recovery begins paused at the meteor’s emission peak. If you see **Observer A** beside the sky, select it to open the controls.
+2. Select **Tools → After flight → Study recovery**. Recovery begins paused at the meteor’s emission peak. If the controls are folded, use the arrow beside the readings to reopen them.
 3. Leave A in **Adaptation** mode. Choose **+5s** to examine the sky five seconds after the flight ends. Look under **More** for time jumps on a small screen.
-4. Open **Stars** and select **HIP 760**. Read **Margin at cursor**. Switch to **HIP 104756** without moving time. In this example the first star should already meet the model’s visibility threshold. The second should still fall just below it.
+4. Open **Target** and select **HIP 760**. Read **Margin at cursor**. Switch to **HIP 104756** without moving time. In this example the first star should already meet the model’s visibility threshold. The second should still fall just below it.
 5. Use **Jump to star recovery** for each star. Expect about two seconds for HIP 760 and thirteen seconds for HIP 104756 under the example settings. The jump moves time. Choose **+5s** again before making another comparison at five seconds.
 6. Switch to **Observer B**, then back to A. Watch how the result changes for the same target and time. **B** on the keyboard switches slots and pauses playback.
 
 For your own meteor, tap a passing streak or choose a featured **Inspect** action. In Flight open **Tools → After flight** and select **Use Thermal** if prompted. Wait for a successful Thermal flight or trial before starting Recovery. A faint meteor may cause very little change.
 
+## Keep the comparison in view
+
+The summary pairs **Star margin** with **Sensitivity loss**. The status above them describes your target for the selected observer. Select either reading to replace it with **Exposure** or **First return**. First return measures time from flight end. It can differ from the current threshold status as the sky changes.
+
+Use the arrow beside the tabs or **K** to fold the controls. You can still switch between **A** and **B** and change either reading. Use **Graph** or **G** to hide or show the timeline. Changing a summary reading leaves the graph quantity alone.
+
 ## Separate the camera from the observer
 
-The **camera** determines the part of the sky you see on screen. Use **Camera** or **More → Camera** to enter a direction in degrees. You can also drag with your finger or mouse to turn. Pinch or scroll to zoom. Choose **Center star** in Stars to point the camera at your target. None of these actions moves the observer’s gaze.
+The **camera** determines the part of the sky you see on screen. Use **Camera** or **More → Camera** to enter a direction in degrees. You can also drag with your finger or mouse to turn. Pinch or scroll to zoom. Choose **Center star** in Target to point the camera at your target. None of these actions moves the observer’s gaze.
 
 The **gaze** is the direction the simulated observer looks throughout the flight. Open **Gaze** and try the following comparison.
 
@@ -29,7 +35,7 @@ The **reference observer** used in the all-sky meteor report has a separate fixe
 
 ## Read the timeline
 
-The time display measures from the physical end of the last branch of the flight. **End** is zero. **Before** takes you to the second before entry. Negative times are earlier than flight end.
+The time display measures from the physical end of the last branch of the flight. **Flight end** is zero. **Before** takes you to the second before entry. Negative times are earlier than flight end.
 
 Choose **Flash** for the incoming flight and the first two seconds afterward. Choose **60 s** or **10 min** for a longer view. If you shorten the range and the cursor is beyond its end, it returns to the emission peak. Drag the graph to pause and seek. **Chart readings** explains the selected quantity and lists the series, units and observer at the cursor.
 
@@ -43,7 +49,7 @@ Three different instants are worth comparing.
 
 - **Emission peak** marks maximum optical power from the meteor.
 - **Peak illuminance** in Gaze marks the strongest instantaneous light reaching the observer. Exposure adds up the light received over time.
-- **Peak sensitivity loss** in Gaze marks the greatest delayed loss of sensitivity. In **Recovery**, **Within 0.05 mag** indicates how soon sensitivity returns close to baseline. **Throughout** means it stayed within that tolerance.
+- **Peak sensitivity loss** in Gaze marks the greatest delayed loss of sensitivity. In **Response**, **Within 0.05 mag** indicates how soon sensitivity returns close to baseline. **Throughout** means it stayed within that tolerance.
 
 ## What the model can tell you
 
@@ -51,7 +57,7 @@ A **magnitude** is a brightness measure. A fainter star has a larger magnitude. 
 
 A starts in **Adaptation**, which includes reduced contrast during the flash and a delayed loss of sensitivity. B starts in **Reference**, which models changing sky contrast without delayed loss or eye glare. **Diagnostic** triples the displayed loss to make subtle differences easier to see. Readings keep the modeled values.
 
-Try **Recovery → Starting state → Recent light**, then choose **Before**. In **Data**, find **What if another meteor appeared?** The fully adapted baseline excludes the starting loss. **At current time** includes it, so the two chances can differ even before the flash. The test uses a hypothetical meteor at gaze and adds no meteor to the sky.
+Try **Response → Starting state → Recent light**, then choose **Before**. In **Data**, find **What if another meteor appeared?** The fully adapted baseline excludes the starting loss. **At current time** includes it, so the two chances can differ even before the flash. The test uses a hypothetical meteor at gaze and adds no meteor to the sky.
 
 The study uses the selected flight’s physical flash. A visible persistent train contributes no light to this calculation. Replaying the same event repeats its history without building up extra exposure.
 
@@ -68,5 +74,5 @@ Your current observation can retain one previous edited meteor in this tab. Choo
 ## Troubleshooting
 
 - **No star recovery time?** Read the search message. The star may already meet the threshold, remain below it for ten minutes or become obscured. If an obstruction stops the search, later visibility is unknown.
-- **Target hard to find?** Try a suggested HIP number in Stars, turn on **Mark star** and choose **Center star**. **Custom at gaze** lets you test a chosen magnitude without changing the catalog count.
+- **Target hard to find?** Try a suggested HIP number in Target, turn on **Mark star** and choose **Center star**. **Custom at gaze** lets you test a chosen magnitude without changing the catalog count.
 - **Previous readings shown?** Release the slider and let the update finish. If it fails, choose **Retry recovery**. Keep this tab open to retain the experiment.

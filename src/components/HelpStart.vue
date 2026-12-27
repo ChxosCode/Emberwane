@@ -21,7 +21,7 @@ const shower = computed(() => ui.shower)
     <template v-if="ui.recoveryMode">
       <h3>Observer recovery</h3>
       <p>
-        Choose a target in <strong>Stars</strong>. Step forward to see when it returns above
+        Choose a star in <strong>Target</strong>. Step forward to see when it returns above
         threshold.
       </p>
       <p>
@@ -34,8 +34,8 @@ const shower = computed(() => ui.shower)
       <h3>Persistent train</h3>
       <p>Drag the graph to follow the vapor. The clock measures time from flight end.</p>
       <p>
-        Open <strong>Train settings</strong> to change the wind. Choose <strong>Fit</strong> to
-        frame the train.
+        Open <strong>Wind</strong> to change the drift. Choose <strong>Fit</strong> to frame the
+        train.
       </p>
       <p><strong>Back to flight</strong> keeps these settings.</p>
     </template>
@@ -166,6 +166,11 @@ const shower = computed(() => ui.shower)
         visit another shower.
       </p>
     </template>
+    <p v-if="ui.inspecting">
+      Select a reading in the editor summary to replace it. Choosing a reading already on display
+      swaps the two positions. Fold the editor to keep the readings in view. Use
+      <strong>Graph</strong> to hide or bring back the chart independently.
+    </p>
     <p v-if="map && !ui.inspecting">
       Open <strong>Sky → Atmosphere → Edit clouds</strong> to choose a preset. In
       <strong>Placements</strong>, clouds drift with the wind and gaps stay pinned by default. Use

@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import { computed, useId, useTemplateRef } from 'vue'
-import { Play, Pause, Repeat2, RotateCcw, StepBack, StepForward } from '@lucide/vue'
+import StudyPlotActions from './StudyPlotActions.vue'
+import type { FlightLayout } from '../observer/flightLayout'
 import type { FlightInspection } from '../observer/useFlightInspection'
-import {
-  stepDuration,
-  stepLabel,
-  timeFromFlightEnd,
-  type RecoveryWindow,
-} from '../observer/timelineSteps'
+import { timeFromFlightEnd, type RecoveryWindow } from '../observer/timelineSteps'
 import { recoveryRates, type Recovery } from '../observer/useRecovery'
 import ChartReadings from './ChartReadings.vue'
-import TimelineAge from './TimelineAge.vue'
+import StudyTransport from './StudyTransport.vue'
 import {
   recoveryInterpretation,
   recoveryReadings,
@@ -27,14 +23,14 @@ import {
 } from '../observer/recoveryPlot'
 const props = defineProps<{
   compact: boolean
-  editing: boolean
+  display: FlightLayout
   inspection: FlightInspection
   study: Recovery
   terrain: Terrain
 }>()
 const ui = props.inspection,
   eye = props.study
-const emit = defineEmits<{ seek: [utcMs: number, play?: boolean] }>()
+const emit = defineEmits<{ hide: []; seek: [utcMs: number, play?: boolean] }>()
 const rate = defineModel<number>('rate', { required: true })
 const playing = defineModel<boolean>('playing', { required: true })
 const metric = defineModel<EyeMetric>('metric', { required: true })
@@ -90,7 +86,7 @@ const labels = computed(() =>
 const jumps = computed(() => [
   { label: 'Before', ms: ui.start },
   { label: 'Emission peak', ms: ui.thermal!.peakMs },
-  { label: 'End', ms: flightEnd.value },
+  { label: 'Flight end', ms: flightEnd.value },
   ...[1, 5, 10, 30, 60].map((t) => ({ label: '+' + t + 's', ms: flightEnd.value + t * 1000 })),
 ])
 const stamp = useTemplateRef('stamp')
@@ -107,7 +103,7 @@ function scrub(e: Event) {
 }
 </script>
 <template>
-  <section class="eye-deck ui-deck" aria-label="Recovery timeline" :aria-busy="eye.updating">
+  <section class="eye-deck study-timeline" aria-label="Recovery timeline" :aria-busy="eye.updating">
     <div class="row chart-tools">
       <select v-model="metric" aria-label="Recovery graph">
         <option v-for="([name, unit], key) in eyeMetrics" :key="key" :value="key">
@@ -139,23 +135,21 @@ function scrub(e: Event) {
           v-for="s in ranges"
           :key="s"
           :aria-pressed="ui.recoveryWindow === s"
+          :title="ui.utcMs > flightEnd + s * 1000 ? 'Moves to emission peak' : undefined"
           @click="setRange(s)"
         >
           {{ s === 2 ? 'Flash' : s === 60 ? '60 s' : '10 min' }}
         </button>
       </div>
-      <span class="utc ui-number study-utc"
-        >{{ new Date(ui.utcMs).toISOString().slice(11, 23) }} UTC</span
-      >
-      <TimelineAge ref="stamp" :utc-ms="ui.utcMs" :editing="editing">
-        <strong class="study-age ui-number" data-testid="recovery-age">{{ ageLabel(age) }}</strong>
-      </TimelineAge>
+      <StudyPlotActions :display="display" @hide="emit('hide')" />
     </div>
     <div class="row key">
       <span v-for="(line, i) in graph?.paths" :key="line.name" :style="{ color: colors[i] }"
         ><i :class="'dash' + i"></i>{{ line.name }}</span
       >
-      <span class="origin">Illustrative recovery · Fixed gaze</span>
+      <span class="study-utc ui-number"
+        >{{ new Date(ui.utcMs).toISOString().slice(11, 23) }} UTC</span
+      >
     </div>
     <div class="plot">
       <div v-if="graph" class="axis">
@@ -237,233 +231,27 @@ function scrub(e: Event) {
         </div>
       </div>
     </div>
-    <div class="row controls study-transport">
-      <div class="row transport">
-        <button :aria-label="'Back ' + stepDuration(step)" @click="emit('seek', ui.utcMs - step)">
-          <StepBack />{{ stepLabel(step) }}
-        </button>
-        <button
-          :aria-label="playing ? 'Pause recovery' : 'Play recovery'"
-          class="primary ui-primary"
-          @click="playing = !playing"
-        >
-          <Pause v-if="playing" fill="currentColor" /><Play v-else fill="currentColor" />{{
-            playing ? 'Pause' : 'Play'
-          }}
-        </button>
-        <button
-          :aria-label="'Forward ' + stepDuration(step)"
-          @click="emit('seek', ui.utcMs + step)"
-        >
-          {{ stepLabel(step) }}<StepForward />
-        </button>
-        <strong class="edit-stamp ui-number">{{ ageLabel(age) }}</strong>
-        <Teleport to="#more-playback" :disabled="!compact" defer>
-          <button
-            aria-label="Replay recovery"
-            title="Play from before entry"
-            @click="emit('seek', ui.start, true)"
-          >
-            <RotateCcw /><span v-if="compact">Replay</span>
-          </button>
-          <span class="speed-title" v-if="compact">Speed</span
-          ><select v-model.number="rate" aria-label="Recovery speed">
-            <option v-for="r in recoveryRates" :key="r" :value="r">{{ r }}×</option>
-          </select>
-          <button aria-label="Loop recovery" :aria-pressed="ui.loop" @click="ui.loop = !ui.loop">
-            <Repeat2 /><span>Loop</span>
-          </button>
-        </Teleport>
-      </div>
-      <Teleport to="#more-playback" :disabled="!compact" defer>
-        <div class="row jumps">
-          <button
-            v-for="jump in jumps"
-            :key="jump.label"
-            :aria-description="jump.label === 'End' ? 'Physical flight end' : undefined"
-            :aria-pressed="Math.abs(ui.utcMs - jump.ms) < 1"
-            @click="emit('seek', jump.ms)"
-          >
-            {{ jump.label }}
-          </button>
-        </div>
-      </Teleport>
-    </div>
+    <StudyTransport
+      ref="stamp"
+      workspace="recovery"
+      :inspection="ui"
+      :compact="compact"
+      :step="step"
+      :age="ageLabel(age)"
+      :rates="recoveryRates"
+      v-model:playing="playing"
+      v-model:rate="rate"
+      @seek="(time, play) => emit('seek', time, play)"
+    >
+      <button
+        v-for="jump in jumps"
+        :key="jump.label"
+        :aria-description="jump.label === 'Flight end' ? 'Physical flight end' : undefined"
+        :aria-pressed="Math.abs(ui.utcMs - jump.ms) < 1"
+        @click="emit('seek', jump.ms)"
+      >
+        {{ jump.label }}
+      </button>
+    </StudyTransport>
   </section>
 </template>
-<style scoped>
-.windows {
-  white-space: nowrap;
-}
-.windows button {
-  flex: auto;
-}
-.key {
-  gap: var(--space-4);
-  margin-block: var(--space-2) var(--space-1);
-  font-size: var(--size-note);
-}
-.key span {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.key i {
-  width: 16px;
-  border-top: 2px solid currentColor;
-}
-.key .dash1 {
-  border-top-style: dashed;
-}
-.key .dash2 {
-  border-top-style: dotted;
-}
-.origin {
-  margin-left: auto;
-  color: var(--muted);
-}
-.plot {
-  position: relative;
-  margin: 0 var(--space-3) 28px 60px;
-}
-.axis {
-  white-space: nowrap;
-  position: absolute;
-  inset: 0 calc(100% + var(--space-2)) 0 auto;
-  font-size: var(--size-axis);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.track {
-  position: relative;
-  height: clamp(64px, 10dvh, 124px);
-}
-.empty {
-  position: absolute;
-  top: 30%;
-  text-align: center;
-  width: 100%;
-  left: 0;
-}
-.ticks {
-  position: relative;
-}
-.ticks span {
-  position: absolute;
-  top: 2px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-.ticks span:last-child {
-  transform: translateX(-75%);
-}
-@media (max-width: 930px) {
-  .chart-tools {
-    justify-content: space-between;
-  }
-  .jumps button {
-    flex: 1;
-  }
-}
-@media (max-width: 670px) {
-  .key .origin {
-    display: none;
-  }
-  .chart-tools {
-    gap: var(--space-1);
-    flex-wrap: wrap;
-  }
-  .chart-tools select {
-    max-width: 48%;
-    font-size: var(--size-note);
-    padding-inline: var(--space-1);
-  }
-  .windows button {
-    font-size: var(--size-note);
-  }
-  .key {
-    font-size: var(--size-axis);
-    gap: var(--space-2);
-  }
-  .plot {
-    margin-left: 56px;
-  }
-  .track {
-    height: 57px;
-  }
-  .study-age {
-    font-size: var(--size-section);
-  }
-}
-@media (max-width: 475px) {
-  .key {
-    margin-block: var(--space-1);
-  }
-  .ticks span:nth-child(2),
-  .ticks span:nth-child(4) {
-    display: none;
-  }
-}
-@media (max-height: 520px) {
-  .track {
-    height: 28px;
-  }
-  .plot {
-    margin-bottom: var(--space-1);
-  }
-  .key {
-    display: none;
-  }
-}
-.eye-deck {
-  container-type: inline-size;
-}
-.eye-deck .track input {
-  touch-action: pan-y pinch-zoom;
-}
-@container (max-width: 650px) {
-  .chart-tools select {
-    flex: 1;
-    min-width: 0;
-  }
-}
-@container (max-width: 510px) {
-  .chart-tools select {
-    max-width: none;
-  }
-  .windows {
-    order: 3;
-    width: 100%;
-  }
-  .windows button {
-    flex: 1;
-  }
-}
-@container (max-width: 420px) {
-  /* Keep the unit visible on the native metric picker. Pair the clock with
-     the range buttons so the same two rows still fit at increased spacing. */
-  .chart-tools select {
-    flex-basis: calc(100% - var(--target) - var(--space-1));
-  }
-  .windows {
-    width: auto;
-    flex: 1;
-  }
-  .chart-tools .age {
-    order: 4;
-  }
-  .ticks span:nth-child(5) {
-    display: none;
-  }
-}
-@media (pointer: coarse) {
-  .chart-tools select {
-    min-height: var(--target);
-  }
-  .windows button {
-    min-width: var(--target);
-    min-height: calc(var(--target) - 2 * var(--space-1));
-  }
-}
-</style>

@@ -107,6 +107,7 @@ export async function workspaces(
     await page.getByLabel('Recovery graph').selectOption('margin')
     await recoveryReady()
     if (await button('Observer A settings').isVisible()) await button('Observer A settings').click()
+    await button('Gaze').click()
     await gaze.scrollIntoViewIfNeeded()
     await sample('P13 Gaze feedback', async () => {
       await gaze.evaluate((input: HTMLInputElement) => {

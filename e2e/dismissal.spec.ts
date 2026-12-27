@@ -198,21 +198,23 @@ test.describe('Compact editors', () => {
     ['Simulate persistent train', 'Train settings'],
     ['Study recovery', 'Observer settings'],
   ] as const) {
-    test(study + ' settings fold and close before returning to Flight', async ({ page }) => {
-      await visit(page)
-      await openTool(page, 'After flight')
-      const opener = study === 'Study recovery' ? 'Observer A settings' : panel
-      await click(page, study, opener)
-      await escape(page)
-      await expect(button(page, 'Reopen ' + panel)).toBeFocused()
-      await escape(page)
-      await expect(button(page, opener)).toBeFocused()
-      await expect(button(page, 'Back to flight')).toBeVisible()
-      await escape(page)
-      await expect(
-        page.getByRole('region', { name: 'Flight inspection', exact: true }),
-      ).toBeFocused()
-      await expect(button(page, 'View example sky')).toBeVisible()
-    })
+    test(
+      study + ' settings fold to the live summary before returning to Flight',
+      async ({ page }) => {
+        await visit(page)
+        await openTool(page, 'After flight')
+        const opener = study === 'Study recovery' ? 'Observer A settings' : panel
+        await click(page, study)
+        await expect(button(page, 'Collapse ' + panel)).toBeVisible()
+        await escape(page)
+        await expect(button(page, opener)).toBeFocused()
+        await expect(button(page, 'Back to flight')).toBeVisible()
+        await escape(page)
+        await expect(
+          page.getByRole('region', { name: 'Flight inspection', exact: true }),
+        ).toBeFocused()
+        await expect(button(page, 'View example sky')).toBeVisible()
+      },
+    )
   }
 })

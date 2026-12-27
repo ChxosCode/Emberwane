@@ -30,6 +30,10 @@ const surfaces = useNavigationSurfaces()
 const active = computed(() => flightToolFor(ui.panel))
 const folded = computed(() => size === 'collapsed')
 const primary = flightTools.filter((t) => t.id === 'models' || t.id === 'experiment')
+const lightingTools = flightTools.filter((t) =>
+  ['emission', 'appearance', 'illumination'].includes(t.id),
+)
+const specialist = computed(() => !!active.value && lightingTools.includes(active.value))
 const groups = [
   ['Read and compare', flightTools.slice(0, 2)],
   ['Experiment and render', flightTools.slice(2, 6)],
@@ -61,19 +65,28 @@ const { cue, events } = useGrip<SheetSize | 'reopen'>(
 )
 </script>
 <template>
-  <nav class="flight-tools" aria-label="Flight tools">
-    <button type="button" :aria-pressed="!ui.panel" @click="showWatch"><Eye />Watch</button>
+  <nav class="flight-tools" :class="{ specialist }" aria-label="Flight tools">
     <button
-      v-for="tool in primary"
+      type="button"
+      class="watch"
+      aria-label="Watch"
+      title="Watch"
+      :aria-pressed="!ui.panel"
+      @click="showWatch"
+    >
+      <Eye /><span v-if="!specialist">Watch</span>
+    </button>
+    <button
+      v-for="tool in specialist ? lightingTools : primary"
       :key="tool.id"
       type="button"
       :aria-pressed="active === tool"
       :aria-description="tool.description"
       :aria-label="tool.id === 'experiment' ? 'Edit experiment' : tool.label"
-      :title="tool.description"
+      :title="tool.label + ' · ' + tool.description"
       @click="choose(tool)"
     >
-      <component :is="tool.icon" />{{ tool.label }}
+      <component :is="tool.icon" /><span>{{ tool.label }}</span>
     </button>
     <button
       type="button"
@@ -82,7 +95,7 @@ const { cue, events } = useGrip<SheetSize | 'reopen'>(
       title="Flight tools"
       :aria-description="active?.label"
       aria-haspopup="dialog"
-      :data-active="!!ui.panel && (!active || !primary.includes(active))"
+      :data-active="!!ui.panel && !specialist && (!active || !primary.includes(active))"
       @click="dialog?.showModal()"
     >
       <Grid2X2 /><span>Tools</span><small v-if="gain">×{{ gain }}</small>
@@ -278,6 +291,57 @@ dialog[open] {
   }
   .flight-tools > button {
     padding-inline: 0;
+  }
+}
+
+.flight-tools.specialist .watch,
+.flight-tools.specialist .trigger {
+  flex: 0 0 var(--carbon-row);
+}
+.flight-tools.specialist .trigger span,
+.flight-tools.specialist > button:not(.trigger, .watch) svg,
+.flight-tools.specialist .handle-grip span {
+  display: none;
+}
+.flight-tools.specialist .watch svg {
+  display: block;
+}
+.flight-tools.specialist > button:not(.trigger, .watch) {
+  padding-inline: 3px;
+  letter-spacing: -0.15px;
+}
+@container tools (max-width: 372px) {
+  .flight-tools.specialist > button[aria-pressed='true']::after {
+    display: none;
+  }
+  .flight-tools.specialist .watch,
+  .flight-tools.specialist .trigger,
+  .flight-tools.specialist .handle-grip {
+    flex-basis: 34px;
+    min-width: 34px;
+  }
+}
+@container tools (max-width: 348px) {
+  .flight-tools.specialist .watch {
+    display: none;
+  }
+  .flight-tools.specialist > button:not(.trigger) {
+    font-size: 12px;
+    padding-inline: 1px;
+  }
+}
+@container tools (max-width: 304px) {
+  .flight-tools.specialist .trigger,
+  .flight-tools.specialist .handle-grip,
+  .flight-tools.specialist > button[aria-pressed='false'] {
+    min-width: 36px;
+    flex: 0 0 36px;
+  }
+  .flight-tools.specialist > button[aria-pressed='false'] span {
+    display: none;
+  }
+  .flight-tools.specialist > button[aria-pressed='false'] svg {
+    display: block;
   }
 }
 </style>

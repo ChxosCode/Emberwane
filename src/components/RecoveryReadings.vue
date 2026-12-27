@@ -61,9 +61,4 @@ const hist = computed(() => s.history!)
 .slow {
   color: #93afff;
 }
-@media (max-height: 775px) {
-  .readout .metrics-hint {
-    display: none;
-  }
-}
 </style>

@@ -2,6 +2,8 @@
 
 This is the first live implementation of the D2 Flyout. It follows [Carbon Neutral observation](carbon-neutral.md) on the Milestone 9 branch. The [visitor guide](guides/flight.md) walks through a comparison. [Inspection](inspection.md) covers the other scientific controls and limitations.
 
+[Carbon II.C](carbon-studies.md) extends D2 with configurable scientific summaries and independent Train and Recovery layouts.
+
 ## A quick review
 
 1. Choose **Explore → Inspect a Geminid**. Watch opens paused at the Thermal peak, 08:01:27.711 UTC. Graph starts hidden. Check the playback clock, immediate way back and the reference-field result.

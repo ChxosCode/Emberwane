@@ -9,7 +9,7 @@ import {
   useFeedback,
 } from '../observer/workProtection'
 import { computed, ref, watch } from 'vue'
-import { ArrowUp, RotateCcw } from '@lucide/vue'
+import { RotateCcw } from '@lucide/vue'
 import {
   defaultTrain,
   windProfiles,
@@ -87,13 +87,17 @@ function changeWind(i: 0 | 1 | 2, key: keyof WindVector, value: number) {
   wind[i] = { ...wind[i], [key]: value }
   ui.editTrain({ wind })
 }
+// Keep steep arrows inside the wind cell. The numeric components carry exact speed.
+function lengthFor(v: WindVector) {
+  const length = Math.hypot(v.eastMS, v.northMS)
+  return Math.min(42, (16 * length) / Math.abs(v.northMS || 1), Math.max(8, length))
+}
 function angle(v: WindVector) {
   return (Math.atan2(v.eastMS, v.northMS) * 180) / Math.PI
 }
 </script>
 <template>
   <div class="controls">
-    <p class="retention">{{ compact ? compactRetentionHint : retentionHint }}</p>
     <template v-if="ui.trainTab === 'formation'">
       <div class="label">
         Vapor by altitude <span>{{ format(sumInventory(record.depositedMg)) }} mg total</span>
@@ -143,7 +147,7 @@ function angle(v: WindVector) {
       </p>
       <div class="label section">Altitude response</div>
     </template>
-    <template v-else-if="ui.trainTab === 'atmosphere'">
+    <div v-show="ui.trainTab === 'atmosphere'">
       <div class="label">Wind profile <span>Synthetic · m/s</span></div>
       <div class="presets ui-segments">
         <button
@@ -156,9 +160,32 @@ function angle(v: WindVector) {
         </button>
       </div>
       <div class="winds">
-        <span>Height</span><span>East</span><span>North</span><span></span>
+        <span>Altitude</span><span>Flow</span><span>East</span><span>North</span>
         <div class="wind-row" v-for="i in nodes" :key="i">
           <b class="ui-number">{{ 85 + i * 5 }} km</b>
+          <svg aria-hidden="true" viewBox="0 0 96 38" class="arrow ui-chart">
+            <path
+              d="M 4 19 H 92 M 48 0 V 38"
+              stroke="var(--carbon-edge)"
+              stroke-dasharray="2 3"
+              opacity=".5"
+            />
+            <g
+              :transform="'translate(48,19) rotate(' + angle(s.wind[i]) + ')'"
+              :color="['#96e4be', '#f7b778', '#91c9f5'][i]"
+            >
+              <circle r="2.8" fill="currentColor" />
+              <path
+                v-if="s.wind[i].eastMS || s.wind[i].northMS"
+                :d="'M0 0 V-' + lengthFor(s.wind[i]) + ' m -4 5 l4 -5 4 5'"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              />
+            </g>
+          </svg>
           <ValidatedNumber
             draft-scope="investigation"
             draft-editor="train"
@@ -174,20 +201,15 @@ function angle(v: WindVector) {
             :value="s.wind[i][key]"
             @commit="changeWind(i, key, $event)"
           />
-          <div class="arrow">
-            <ArrowUp
-              v-if="s.wind[i].eastMS || s.wind[i].northMS"
-              :size="17"
-              :style="{ transform: 'rotate(' + angle(s.wind[i]) + 'deg)' }"
-            />
-            <span v-else>·</span>
-          </div>
         </div>
       </div>
-      <p>Negative values move vapor west or south. Winds vary smoothly between heights.</p>
+      <p>
+        Wind changes smoothly between heights. Negative values move vapor west or south. Cloud wind
+        is independent.
+      </p>
       <div class="label section">Diffusion</div>
-    </template>
-    <template v-else-if="ui.trainTab === 'evolution'">
+    </div>
+    <template v-if="ui.trainTab === 'evolution'">
       <div class="label">Light over time <span>Relative</span></div>
       <p>
         Afterglow follows energy loss. The slower glow depends on released metals and the ozone
@@ -214,6 +236,7 @@ function angle(v: WindVector) {
       />
       <span class="ui-number">{{ s[key] }}{{ unit }}</span>
     </label>
+    <p class="retention">{{ compact ? compactRetentionHint : retentionHint }}</p>
     <div class="control-foot section">
       <button @click="resetTrain" aria-label="Reset train"><RotateCcw />Reset</button>
       <slot />
@@ -224,18 +247,6 @@ function angle(v: WindVector) {
 <style scoped>
 .controls {
   color: var(--secondary);
-}
-.compact-inspector .retention {
-  margin: 6px 0 var(--space-2);
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
-  line-height: 1.33;
-}
-.compact-inspector .retention + .label {
-  margin-block: 0 var(--space-1);
-}
-.compact-inspector .winds {
-  margin-top: 6px;
 }
 .label,
 .control-foot,
@@ -282,14 +293,31 @@ function angle(v: WindVector) {
   gap: inherit;
 }
 .arrow {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  height: 28px;
-  width: 28px;
-  background: var(--selected);
-  color: var(--mint);
-  border: 1px solid var(--line);
+  width: 100%;
+  height: 34px;
+}
+.winds {
+  grid-template-columns: 56px minmax(36px, 1.1fr) repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  text-align: right;
+}
+.winds > span:nth-child(2) {
+  text-align: center;
+}
+.winds > span:first-child,
+.wind-row b {
+  text-align: left;
+}
+.wind-row {
+  border-top: 1px solid var(--carbon-line);
+  padding-top: 4px;
+}
+.wind-row :deep(input) {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.controls .label:first-child {
+  margin-top: 0;
 }
 p {
   color: var(--muted);

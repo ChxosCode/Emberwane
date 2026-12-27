@@ -125,7 +125,8 @@ test.describe('Offscreen fireball', () => {
   }
   test('a dark trial and its shutter produce no atmospheric light', async ({ page }) => {
     const run = await open(page)
-    await run('Physical', 'Clean preview', 'Edit experiment')
+    await run('Physical', 'Clean preview')
+    await openTool(page, 'Edit experiment')
     await label(page, 'Efficiency').fill('0')
     await label(page, 'Efficiency').press('Enter')
     await expectFlightModel(page, 'experiment')

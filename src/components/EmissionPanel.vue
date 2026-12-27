@@ -25,7 +25,7 @@ const props = defineProps<{
   terrain: Terrain
   playing: boolean
 }>()
-defineEmits<{ peak: []; loop: []; pause: []; seek: [ms: number] }>()
+defineEmits<{ plot: []; peak: []; loop: []; pause: []; seek: [ms: number] }>()
 const ui = props.inspection
 watch(() => [ui.emissionTab, ui.selected?.id], clearFeedback, { flush: 'sync' })
 const tabs: Record<EmissionTab, string> = {
@@ -174,6 +174,11 @@ function resetWithFeedback() {
           </option>
         </select>
       </label>
+      <CompositionEditor
+        v-if="ui.emissionTab === 'composition'"
+        :inspection="ui"
+        @plot="$emit('plot')"
+      />
       <div class="readout">
         <span
           v-if="trackExposure"
@@ -181,9 +186,13 @@ function resetWithFeedback() {
           title="This track’s share of the whole event’s visible exposure"
           >Exposure {{ trackExposure }}</span
         >
-        <span v-else>{{ ui.spectral ? modelLabels[ui.current] : 'Color preview' }}</span>
+        <span v-else>{{ modelLabels[ui.current] }}</span>
         <span class="ui-number">{{ new Date(ui.utcMs).toISOString().slice(11, 23) }} UTC</span>
         <strong class="ui-number" data-testid="emission-power">{{ power }}</strong>
+      </div>
+      <div class="color-source">
+        <span>{{ material ? 'Material composition' : 'Spectral profile' }}</span>
+        <span>{{ ui.spectral ? 'Spectral color active' : 'Preview · Classic active' }}</span>
       </div>
       <div
         class="swatches"
@@ -200,13 +209,13 @@ function resetWithFeedback() {
           <span class="ui-number" :data-testid="'color-' + item.key">{{ item.hex ?? '—' }}</span>
         </div>
       </div>
-      <CompositionEditor v-if="ui.emissionTab === 'composition'" :inspection="ui" />
       <CompositionEvolution
-        v-else-if="ui.emissionTab === 'evolution'"
+        v-if="ui.emissionTab === 'evolution'"
+        @plot="$emit('plot')"
         :inspection="ui"
         @seek="$emit('seek', $event)"
       />
-      <template v-else>
+      <template v-else-if="ui.emissionTab === 'spectrum'">
         <EmissionSpectrum :spectrum="preview?.spectrum ?? null" />
         <div class="controls">
           <label v-if="ui.thermal" class="setting"
@@ -394,6 +403,7 @@ function resetWithFeedback() {
   color: var(--mint);
   flex: 1.35;
 }
+.color-source,
 .readout {
   display: flex;
   flex-wrap: wrap;
@@ -402,6 +412,13 @@ function resetWithFeedback() {
   gap: var(--space-1) var(--space-2);
   font-size: var(--size-note);
   color: var(--secondary);
+}
+.color-source span:last-child {
+  color: var(--text);
+}
+.editor + .readout {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
 }
 .readout span:first-child {
   color: var(--mint);

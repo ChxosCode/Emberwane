@@ -74,7 +74,7 @@ Pass raw values to [measurements.ts](../src/observer/measurements.ts) only at th
 
 Compact navigation and editor controls apply at widths up to 760 px or heights up to 600 px. In landscape at 560 px wide and above, use the left rail. Otherwise the compact editor opens as a bottom sheet, with collapsed, intermediate and expanded sizes. Keep the playback row outside the scrolling editor. The collapsed and close actions are distinct. Reserve the header and transport safe areas on short screens.
 
-Use the shared [editor handle](../src/components/EditorHandle.vue) and [adaptive styles](../src/styles/editors.css). Target 44 px for main touch controls. Keep dense targets at least 24 px, using the whole label where applicable. Provide a named list or picker for closely spaced chart marks. Pair line colors with patterns and names. Keep readouts out of live regions during playback.
+Use the shared [grip behavior](../src/observer/useGrip.ts) and [adaptive styles](../src/styles/editors.css). The [study flyout](../src/components/StudyFlyout.vue) and Flight both keep the [configurable summary](../src/components/ScientificSummary.vue) available when folded. See [Summary First](carbon-studies.md). Target 44 px for main touch controls. Keep dense targets at least 24 px, using the whole label where applicable. Provide a named list or picker for closely spaced chart marks. Pair line colors with patterns and names. Keep readouts out of live regions during playback.
 
 Let CSS give the Flight timeline its intrinsic height and the editor the remaining space. The timeline and drawer are both observed. Feeding the measured timeline height back into the drawer can cause another resize during the same delivery. Keep the model controls scrollable above calculation feedback. Preserve a single live announcement as the editor folds or closes.
 
@@ -88,7 +88,7 @@ The [Flight readout](../src/observer/useFlightReadout.ts) can use a horizontal s
 
 Compact Experiment editors distinguish the marker's peak from the cursor time. Keep an invalid number, its permitted range, the applied value and **Restore value** between the sticky edges. If the keyboard leaves too little room, let the status scroll and prioritize the focused control.
 
-In wide, short Observation settings, place shower shortcuts beside the five time and location fields. Keep a single scrolling form with the preview pinned. In compact study headers, use the context slot for Train model information or the observer switch. Keep independent actions outside the drag handle and retain their focus on resize.
+In wide, short Observation settings, place shower shortcuts beside the five time and location fields. Keep a single scrolling form with the preview pinned. Keep Train model information in the study header. Keep the Recovery observer switch beside the target status in the summary. Keep independent actions outside the drag handle and retain their focus on resize.
 
 At 1280 × 720 the two map panels share the edges with the bearing and zoom controls. Use the shorter 34 px field height and 13 px labels in these panels. Keep **Inspect flight** fully visible with the default Thermal settings. Check that an entry marker just above the Geminids heading still receives clicks. On narrow screens the drawers have an opaque backing to keep covered controls from showing through.
 

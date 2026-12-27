@@ -40,7 +40,13 @@ async function frame(page: Page) {
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   )
-  return page.screenshot({ clip: { x: 495, y: 170, width: 290, height: 240 }, scale: 'css' })
+  // The projected sky now reserves the Flyout's actual width on the left.
+  const box = (await page.locator('.study-stack').boundingBox())!
+  const center = (box.x + box.width + page.viewportSize()!.width) / 2
+  return page.screenshot({
+    clip: { x: Math.round(center) - 145, y: 265, width: 290, height: 240 },
+    scale: 'css',
+  })
 }
 
 test.describe('Atmospheric replay', () => {
@@ -73,14 +79,15 @@ test.describe('Atmospheric replay', () => {
     await page.goto('/')
     for (const name of ['Pause', 'Explore', 'Follow a persistent train'])
       await button(page, name).click()
-    await expect(page.getByTestId('train-age')).toHaveText('+1:00', { timeout: 12000 })
+    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+    await expect(page.getByTestId('train-age')).toHaveText('+1:00')
     const enhanced = button(page, 'Enhanced')
     await expect(enhanced).toHaveAttribute('aria-pressed', 'true')
     await expect(enhanced).toContainText('40×')
     await expect(enhanced).toHaveAccessibleDescription(/40×.*detection stay unchanged/)
     const received = page.getByTestId('train-flux')
     await expect(received).toBeVisible()
-    await expect(page.getByText('Received light · relative')).toBeVisible()
+    await expect(received.locator('..')).toHaveAccessibleName(/Received light/i)
     const time = label(page, 'Time after flight')
     await expect(time).toHaveAccessibleDescription(/Source light.*relative.*Afterglow.*Persistent/)
     const readings = page.getByRole('region', { name: 'Chart readings' })
@@ -215,14 +222,7 @@ test.describe('Train on a phone', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
   test('opens settings even when the Geminid entries were expanded', async ({ page }) => {
     const run = await open(page, true, true)
-    await run(
-      'Tools',
-      'After flight',
-      'Simulate persistent train',
-      'Train settings',
-      'Still',
-      'Data',
-    )
+    await run('Tools', 'After flight', 'Simulate persistent train', 'Still', 'Data')
     await expect(page.getByTestId('train-drift')).toHaveText('0 m')
     await run('Wind')
     const wind = label(page, 'East wind at 90 km')
@@ -238,16 +238,24 @@ test.describe('Train on a phone', () => {
     await wind.fill('100')
     await wind.press('Enter')
     await expect(wind).toHaveValue('100')
-    await run('Close train panel', 'More', '+5m', 'Fit train', 'Enhanced', 'Observing conditions')
+    await run(
+      'Collapse Train settings',
+      'More',
+      '+5m',
+      'More',
+      'Fit train',
+      'More',
+      'Enhanced',
+      'Close more actions',
+      'Observing conditions',
+    )
     await expect(button(page, 'Reset conditions')).toBeVisible()
     await run('Close train panel')
     await page.setViewportSize({ width: 320, height: 568 })
     const timeline = page.getByRole('region', { name: 'Train timeline' })
     await expect(timeline.locator('.caption')).toHaveText('Source light · relative')
     await expect(timeline.locator('.caption')).toBeInViewport({ ratio: 1 })
-    await expect(timeline.getByText('From flight end', { exact: true })).toBeInViewport({
-      ratio: 1,
-    })
+    await expect(page.getByTestId('train-age')).toBeInViewport({ ratio: 1 })
     for (const control of await timeline.locator('button:visible,select:visible').all()) {
       await expect(control).toBeInViewport({ ratio: 1 })
     }

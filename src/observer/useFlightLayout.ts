@@ -29,15 +29,21 @@ export function useFlightLayout(
   }))
   let scroll = 0
   function resize(next: SheetSize | 'reopen') {
-    if (next === 'collapsed' && !display.folded) {
-      scroll = drawer.value?.scrollTop ?? 0
-      if (drawer.value?.contains(document.activeElement))
-        root.value
-          ?.querySelector<HTMLElement>('[data-resize-editor]')
-          ?.focus({ preventScroll: true })
-    }
+    const changed = display.folded !== (next === 'collapsed')
+    if (next === 'collapsed' && changed) scroll = drawer.value?.scrollTop ?? 0
     if (next === 'expanded' || next === 'intermediate') display.sheet = next
     display.folded = next === 'collapsed'
+    if (changed) {
+      // Folding replaces the tools with the summary's single reopening handle.
+      // Keep focus on the surviving control, even on a keyboard-only visit.
+      void nextTick(() => {
+        if (!root.value || document.querySelector('dialog[open]')) return
+        const handle = display.folded
+          ? '.scientific-summary [data-resize-editor]'
+          : '.flight-tools [data-resize-editor]'
+        root.value.querySelector<HTMLElement>(handle)?.focus({ preventScroll: true })
+      })
+    }
   }
   function toggleFold() {
     resize(display.folded ? 'reopen' : 'collapsed')
@@ -47,9 +53,6 @@ export function useFlightLayout(
     {
       dismiss() {
         if (compact.value && !display.folded) {
-          root.value
-            ?.querySelector<HTMLElement>('[data-resize-editor]')
-            ?.focus({ preventScroll: true })
           resize('collapsed')
         } else ui.panel = null
       },
@@ -66,9 +69,9 @@ export function useFlightLayout(
     (name, previous) => {
       scroll = 0
       resize('reopen')
-      // A new tool can introduce a graph. Moving within a tool must respect
-      // an explicit Hide, including while correcting an invalid input.
-      if (name && flightToolFor(name) !== flightToolFor(previous)) display.shown = true
+      // Introduce the plot until the user elects to hide it.
+      if (!display.dismissed && name && flightToolFor(name) !== flightToolFor(previous))
+        display.shown = true
     },
   )
   watch(

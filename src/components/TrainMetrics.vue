@@ -9,7 +9,7 @@ defineProps<{ sample: TrainSample }>()
 <template>
   <div class="metrics study-data" role="group" aria-label="Train measurements">
     <div class="kicker study-label">Received light · relative</div>
-    <div data-testid="train-flux" class="value study-value ui-number">
+    <div data-testid="train-data-flux" class="value study-value ui-number">
       {{ number(sample.flux) }}
     </div>
     <dl class="ui-readings">
@@ -32,7 +32,7 @@ defineProps<{ sample: TrainSample }>()
         <dt>Angular span</dt>
         <dd>{{ sample.extentDeg.toFixed(2) }}°</dd>
         <dt>Mean drift</dt>
-        <dd data-testid="train-drift">{{ standalone(sample.displacementM, 'm', 0) }}</dd>
+        <dd data-testid="train-data-drift">{{ standalone(sample.displacementM, 'm', 0) }}</dd>
         <dt>Width σ</dt>
         <dd>{{ decimal(sample.sigmaM, 1, true) }} m</dd>
         <dt>Centroid</dt>

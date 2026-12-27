@@ -1,5 +1,4 @@
-/* Observation, Flight and their portalled controls share these tokens.
-   Dedicated studies and standalone dialogs retain their own scopes. */
+/* Observation, Flight, Train, Recovery and their portalled controls share these tokens. */
 .hud.carbon,
 .carbon-surface {
   --carbon-panel: #18191b;
@@ -238,4 +237,171 @@
     background: var(--carbon-ink);
     color: var(--carbon-main);
   }
+}
+
+/* Shared by Flight, Train and Recovery, including direct study launches. */
+.hud.flight-hud > header {
+  --icon-size: var(--carbon-row);
+  inset-inline: max(var(--carbon-gap), env(safe-area-inset-left))
+    max(var(--carbon-gap), env(safe-area-inset-right));
+  filter: none;
+  padding-top: max(var(--carbon-gap), var(--visible-top));
+  justify-content: flex-start;
+  gap: 0;
+}
+.flight-hud :is(.exits, #flight-title, .tools) {
+  display: flex;
+  align-items: center;
+  background: var(--carbon-deep);
+  min-height: calc(var(--carbon-row) + 14px);
+  box-shadow: var(--carbon-shadow);
+  border-radius: var(--carbon-radius);
+  padding: 5px;
+  gap: 2px;
+}
+.flight-hud .exits {
+  border-radius: 6px 0 0 6px;
+  flex: none;
+}
+.flight-hud #flight-title {
+  min-width: 0;
+  pointer-events: auto;
+  border-radius: 0 6px 6px 0;
+  font-size: 14px;
+  line-height: 1.25;
+  padding-inline: 12px;
+}
+.flight-hud .flight-identity {
+  display: grid;
+  min-width: 0;
+}
+.flight-hud .flight-identity :is(strong, small) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.flight-hud .flight-identity small {
+  font-size: 12px;
+  color: var(--carbon-soft);
+}
+.hud.flight-hud header .tools {
+  margin-left: auto;
+  flex: none;
+  gap: 2px;
+}
+.flight-hud #flight-commands {
+  display: contents;
+}
+.flight-hud header :is(.tools, .exits) .glass {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  border-radius: var(--carbon-control);
+  color: var(--carbon-text);
+  padding: 0;
+}
+.flight-hud header .exits .glass {
+  padding-inline: 6px;
+  font-size: 13px;
+}
+.flight-hud header .exits .primary svg,
+.flight-hud header .exits .continue svg {
+  display: block;
+}
+.flight-hud header .exits .primary {
+  border-radius: 6px 0 0 6px;
+}
+.flight-hud header .tools {
+  margin-inline-start: 8px;
+}
+.flight-hud header .save-sky .work-mark {
+  right: -1px;
+  bottom: -1px;
+}
+.flight-hud header .tools .graph-toggle {
+  flex: none;
+}
+.flight-hud header .tools .glass {
+  flex: none;
+}
+.flight-hud header :is(.tools, .exits) button:hover {
+  background-color: var(--carbon-hover);
+}
+.flight-hud header .tools button {
+  width: auto;
+  min-width: var(--carbon-row);
+  border-radius: var(--carbon-control);
+}
+.flight-hud header .tools .glass {
+  width: var(--carbon-row);
+}
+.flight-hud header .tools .more span,
+.flight-hud header .exits .continue small {
+  display: none;
+}
+@media (max-width: 1119px) {
+  .flight-hud header .exits .primary span,
+  .flight-hud header .exits .continue {
+    font-size: 0;
+  }
+  .flight-hud header .exits .glass {
+    min-width: var(--carbon-row);
+    gap: 0;
+  }
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .flight-hud header .exits .primary span {
+    display: none;
+  }
+  .flight-hud header .exits .glass {
+    min-width: 44px;
+  }
+  .flight-hud header #flight-title {
+    padding-inline: 6px;
+  }
+  .flight-hud header .tools {
+    margin-inline-start: auto;
+  }
+  .flight-hud .flight-identity {
+    max-width: 140px;
+  }
+  .hud.flight-hud header .tools {
+    margin-left: auto;
+  }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 600px),
+  (orientation: landscape) and (min-width: 560px) and (max-width: 760px) {
+  .hud.flight-hud > header {
+    left: calc(
+      max(12px, env(safe-area-inset-left)) +
+        min(
+          380px,
+          46vw,
+          100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)) -
+            228px
+        ) +
+        10px
+    );
+  }
+}
+@media (max-width: 360px), (max-width: 720px) and (orientation: landscape) {
+  .flight-hud .graph-toggle span {
+    display: none;
+  }
+  .flight-hud #flight-title {
+    font-size: 12px;
+  }
+}
+
+/* Retain a shape cue on small segmented controls even without color. */
+.flight-hud .ui-drawer .ui-segments button[aria-pressed='true']::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+  margin-inline-end: 3px;
 }

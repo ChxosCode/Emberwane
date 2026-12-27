@@ -50,24 +50,18 @@ const terminalLabels: Record<FlightSolution['termination'], string> = {
   'step-limit': 'Step limit',
   'time-limit': 'Time limit',
 }
-const telemetry: Metric[] = [
-  'velocity',
-  'deceleration',
-  'angular',
-  'lag',
-  'density',
-  'mass',
-  'diameter',
-  'massLoss',
-  'pressure',
-  'separation',
-  'vaporized',
-  'temperature',
-  'core',
-  'power',
-  'dissipation',
-  'efficiency',
-]
+const telemetry = [
+  { title: 'Motion', keys: ['velocity', 'deceleration', 'angular', 'lag'] },
+  { title: 'Atmospheric interaction', keys: ['density', 'pressure'] },
+  {
+    title: 'Material and fragmentation',
+    keys: ['mass', 'diameter', 'massLoss', 'separation', 'vaporized'],
+  },
+  {
+    title: 'Temperature and energy',
+    keys: ['temperature', 'core', 'power', 'dissipation', 'efficiency'],
+  },
+] as const satisfies readonly { title: string; keys: readonly Metric[] }[]
 const source = computed(() => props.inspection.selected)
 const active = computed(() => props.inspection.subject)
 const reading = computed(() => props.inspection.reading)
@@ -397,11 +391,16 @@ function toggle(option: 'shell' | 'camo') {
             <dd>{{ reading.rangeKm.toFixed(1) }} km</dd>
             <dt>Absolute magnitude at 100 km</dt>
             <dd class="accent">{{ mag(reading.absoluteMag) }}</dd>
-            <template v-for="key in telemetry" :key="key">
-              <dt>{{ key === 'velocity' ? 'Air-relative speed' : metrics[key][1] }}</dt>
-              <dd>{{ metric(key) }}</dd>
-            </template>
           </dl>
+          <section v-for="group in telemetry" :key="group.title">
+            <h4 class="caption">{{ group.title }}</h4>
+            <dl class="ui-readings">
+              <template v-for="key in group.keys" :key="key">
+                <dt>{{ key === 'velocity' ? 'Air-relative speed' : metrics[key][1] }}</dt>
+                <dd>{{ metric(key) }}</dd>
+              </template>
+            </dl>
+          </section>
           <p v-if="sample.extrapolated" class="notice">
             CAMO efficiency is extrapolated at this instant.
           </p>
@@ -667,6 +666,7 @@ a {
   font-size: var(--size-section);
 }
 .caption {
+  margin-bottom: 0;
   border-top: 1px solid var(--line);
   padding-top: var(--space-2);
   color: var(--text);

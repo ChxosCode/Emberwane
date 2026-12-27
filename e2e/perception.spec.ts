@@ -1,3 +1,4 @@
+import type { PreviewRect } from '../src/observer/view'
 import { openActivity } from './observationRoutes'
 import { openTool } from './tools'
 import { test, expect, type Page } from '../tools/release/browser'
@@ -116,10 +117,20 @@ test.describe('Fixed-gaze observer', () => {
         await run('Before')
         await expect(loss).toHaveText('0')
         await expect(age).toHaveText('−3.101 s')
-        await run('+1s', 'Stars', 'HIP 760', 'Center star')
+        await run('+1s', 'Target', 'HIP 760', 'Center star')
         await expect(page.getByTestId('target-margin')).toHaveText(/^−/)
         const marker = page.getByRole('img', { name: 'Test star marker' })
-        await expect.poll(async () => Math.round((await marker.boundingBox())!.x + 9.5)).toBe(640)
+        // The optical center follows the available sky beside the Flyout.
+        const preview = JSON.parse(
+          (await page.locator('.ui-study').getAttribute('data-preview'))!,
+        ) as PreviewRect
+        const center = Math.round(preview.left + preview.width / 2)
+        await expect
+          .poll(async () => {
+            const box = (await marker.boundingBox())!
+            return Math.round(box.x + box.width / 2)
+          })
+          .toBe(center)
         const pos = await marker.boundingBox()
         const star = () => patch(page, pos!.x + pos!.width / 2, pos!.y + pos!.height / 2)
         await run('Mark star')
@@ -145,7 +156,7 @@ test.describe('Fixed-gaze observer', () => {
         )
         await run('Jump to star recovery')
         await expect(age).toHaveText(/^\+13\.3\d\d s/)
-        await run('Recovery', 'Within 0.05 mag · Jump to observer recovery')
+        await run('Response', 'Within 0.05 mag · Jump to observer recovery')
         await expect(age).toHaveText('+17.074 s')
         await run('Back to flight')
         await expect(page.getByLabel('Flight time', { exact: true })).toHaveAttribute(
@@ -165,7 +176,7 @@ test.describe('Fixed-gaze observer', () => {
     page,
   }) => {
     const run = await open(page)
-    await run('+5s')
+    await run('Gaze', '+5s')
     const dose = page.getByTestId('eye-dose'),
       loss = page.getByTestId('eye-deficit')
     const at = await dose.innerText()
@@ -184,7 +195,7 @@ test.describe('Fixed-gaze observer', () => {
     await expect(button(page, 'Jump to peak sensitivity loss')).toContainText(
       'Peak sensitivity loss',
     )
-    await run('To B · Copy observer', 'Observer B', 'Face meteor', 'Recovery')
+    await run('To B · Copy observer', 'Observer B', 'Face meteor', 'Response')
     await label(page, 'Starting state').selectOption('bright')
     await run('Before')
     await expect(loss).toHaveText('3')
@@ -204,14 +215,14 @@ test.describe('Fixed-gaze observer', () => {
     await expect(dose).toHaveText(at)
     await page.keyboard.press('b')
     await expect(dose).toHaveText(/221\.8/)
-    await run('Face meteor', 'Emission peak', 'Recovery')
+    await run('Face meteor', 'Emission peak', 'Response')
     const glare = await page.getByTestId('eye-limit').innerText()
     await label(page, 'Eye glare').uncheck()
     await expect(page.getByTestId('eye-limit')).not.toHaveText(glare!)
     await expect(loss).toHaveText('0.5537')
-    await label(page, 'Response').press('Home')
+    await page.getByRole('slider', { name: 'Response', exact: true }).press('Home')
     await expect(loss).toHaveText('0')
-    await run('Reset observer', 'Stars', 'Custom at gaze')
+    await run('Reset observer', 'Target', 'Custom at gaze')
     await label(page, 'Magnitude V').press('End')
     const crossing = button(page, 'Jump to star recovery')
     await expect(crossing).toBeDisabled()
@@ -244,7 +255,7 @@ test.describe('Fixed-gaze observer', () => {
     page,
   }) => {
     const run = await open(page)
-    await run('Look away', 'Observer B', 'Stars', 'HIP 760', 'Mark star', '10 min', '+5s')
+    await run('Gaze', 'Look away', 'Observer B', 'Target', 'HIP 760', 'Mark star', '10 min', '+5s')
     await label(page, 'Recovery speed').selectOption('5')
     const age = page.getByTestId('recovery-age')
     const oldTime = await label(page, 'Recovery time').inputValue()
@@ -260,7 +271,7 @@ test.describe('Fixed-gaze observer', () => {
     await expect(label(page, 'Recovery time')).not.toHaveValue(oldTime)
     await expect(label(page, 'Recovery speed')).toHaveValue('5')
     await expect(label(page, 'Recovery graph')).toHaveValue('margin')
-    for (const name of ['Observer B', 'Reference', 'Stars', 'HIP 760', '10 min']) {
+    for (const name of ['Observer B', 'Reference', 'Target', 'HIP 760', '10 min']) {
       await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
     }
     await expect(button(page, 'Mark star')).toHaveAttribute('aria-pressed', 'false')
@@ -277,14 +288,14 @@ test.describe('Fixed-gaze observer', () => {
     for (const name of [
       'Observer A',
       'Adaptation',
-      'Gaze',
+      'Target',
       '60 s',
       'Emission peak',
       'Toggle target marker',
     ]) {
       await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
     }
-    await expect(label(page, 'Recovery graph')).toHaveValue('loss')
+    await expect(label(page, 'Recovery graph')).toHaveValue('margin')
     await expect(label(page, 'Recovery speed')).toHaveValue('1')
     await expect(button(page, 'Play recovery')).toBeVisible()
   })
@@ -293,7 +304,7 @@ test.describe('Fixed-gaze observer', () => {
   }) => {
     const run = await open(page)
     const age = page.getByTestId('recovery-age')
-    await run('Flash', 'End')
+    await run('Flash', 'Flight end')
     await page.keyboard.press('l')
     await expect(age).toHaveText('+0.010 s')
     await run('Back 10 milliseconds')
@@ -345,21 +356,23 @@ test.describe('Recovery on a phone', () => {
     page,
   }) => {
     const run = await open(page, true)
-    await run('More', '+5s', 'Observer A settings')
-    await expect(page.getByRole('region', { name: 'Observer settings panel' })).toBeFocused()
+    await run('More', '+5s', 'Collapse Observer settings')
+    await expect(button(page, 'Observer A settings')).toBeFocused()
+    await run('Observer A settings')
+    await expect(page.locator('.study-editor')).toBeFocused()
     await expect(button(page, 'Toggle target marker')).toBeHidden()
-    await expect(page.getByRole('region', { name: 'Observer settings panel' })).toBeFocused()
-    await run('Stars', 'HIP 104756')
+    await run('Target', 'HIP 104756')
     await expect(page.getByTestId('target-margin')).toHaveText('−0.052 mag')
     await run('Observer B')
     await expect(page.getByTestId('target-margin')).toHaveText(/^\+/)
     await expect(button(page, 'To A · Copy observer')).toHaveAccessibleDescription('From B to A')
-    await run('Close observer panel')
+    await run('Collapse Observer settings')
     await expect(button(page, 'Observer B settings')).toBeFocused()
-    await run('Observer B settings', 'Observer A', 'Close observer panel')
+    await run('Observer B settings', 'Observer A', 'Collapse Observer settings')
     await expect(button(page, 'Observer A settings')).toBeFocused()
+    await run('More')
     await expect(button(page, 'Toggle target marker')).toBeVisible()
-    await run('Observing conditions')
+    await run('Close more actions', 'Observing conditions')
     await label(page, 'Sky brightness preset').selectOption({ label: 'Urban' })
     await run('Close observer panel')
     await expect(page.getByTestId('recovery-age')).toHaveText('+5.000 s')

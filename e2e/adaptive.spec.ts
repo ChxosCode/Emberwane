@@ -39,7 +39,9 @@ test('editor resize, rotation and keyboard collapse keep the same draft and proj
   const play = button(p, 'Play')
   const head = p.locator('.head-ring')
   const baseline = (await box(panel)).height
-  expect(baseline).toBeGreaterThan(300)
+  const summary = p.getByRole('region', { name: 'Flyout summary' })
+  await hit(summary)
+  expect(baseline + (await box(summary)).height).toBeGreaterThan(300)
   expect(baseline).toBeLessThan(445)
   await mass.fill('0.009')
   await expect(mass).toHaveAttribute('aria-invalid', 'true')
@@ -120,11 +122,11 @@ test('touch grip snaps without scrubbing and persists size for each workspace', 
   await click(p, 'Reopen Overview', 'Expand editor', 'Close panel')
   await openTool(p, 'After flight')
   await expect(button(p, 'Use half-height editor')).toBeVisible()
-  await click(p, 'Study recovery', 'Observer A settings')
+  await click(p, 'Study recovery')
   await expect(button(p, 'Expand editor')).toBeVisible()
-  await click(p, 'Stars', 'HIP 104756', 'Observer B', 'Collapse Observer settings')
-  await hit(button(p, 'Reopen Observer settings'))
-  await click(p, 'Reopen Observer settings')
+  await click(p, 'Target', 'HIP 104756', 'Observer B', 'Collapse Observer settings')
+  await hit(button(p, 'Observer B settings'))
+  await click(p, 'Observer B settings')
   await expect(button(p, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(p, 'HIP 104756')).toHaveAttribute('aria-pressed', 'true')
 })
@@ -133,13 +135,12 @@ test('the Train rail shows both signed wind inputs and preserves its model conte
 }) => {
   await p.setViewportSize({ width: 844, height: 390 })
   await enter(p, 'Follow a persistent train')
-  await click(p, 'Train settings')
-  const header = p.locator('.train-panel .editor-handle')
-  await expect(header).toContainText('Thermal · Geminids')
+  const header = p.locator('#flight-title')
+  await expect(header).toContainText('Geminid · Thermal')
   const panel = p.getByRole('region', { name: 'Atmospheric experiment' })
-  await expect(panel).toContainText('Synthetic winds')
-  await expect(panel).toContainText('relative source light')
-  await expect(panel).toContainText('received light at your site')
+  await expect(panel).toContainText('Synthetic · m/s')
+  await expect(panel).toContainText('relative light at the source')
+  await expect(panel).toContainText('Received light includes distance')
   await expect(panel).toContainText('After reloading, use Resume work')
   for (const [direction, value] of [
     ['East', '-15'],
@@ -147,14 +148,17 @@ test('the Train rail shows both signed wind inputs and preserves its model conte
   ] as const) {
     const input = p.getByLabel(direction + ' wind at 95 km')
     await expect(input).toHaveValue(value)
+    await input.focus()
     await hit(input)
     expect((await box(input)).height).toBeGreaterThanOrEqual(40)
   }
-  expect(await panel.evaluate((el) => el.scrollTop)).toBe(0)
+  await hit(button(p, 'Play train'))
+  await hit(button(p, 'Collapse Train settings'))
   await click(p, 'Observing conditions')
-  await expect(header).not.toContainText('Thermal')
+  await expect(header).toContainText('Thermal')
+  await expect(button(p, 'Reset conditions')).toBeVisible()
   await click(p, 'Close train panel')
-  await expect(header).toContainText('Thermal · Geminids')
+  await expect(header).toContainText('Geminid · Thermal')
   await expect(button(p, 'Wind')).toHaveAttribute('aria-pressed', 'true')
 })
 test('the compact observer switch is independent of the grip and leaves all gaze actions visible', async ({
@@ -162,12 +166,12 @@ test('the compact observer switch is independent of the grip and leaves all gaze
 }) => {
   await enter(p)
   await openTool(p, 'After flight')
-  await click(p, 'Study recovery', 'More', '+5s', 'Observer A settings')
-  const header = p.locator('.observer-panel .editor-handle')
+  await click(p, 'Study recovery', 'More', '+5s', 'Gaze')
+  const header = p.locator('.observer-panel .scientific-summary')
   const pair = header.getByRole('group', { name: 'Observer comparison' })
   await expect(pair).toBeVisible()
   await expect(p.getByRole('group', { name: 'Observer response' })).toBeVisible()
-  await expect(button(p, 'Gaze')).toHaveCSS('border-bottom-color', 'rgb(137, 235, 220)')
+  await expect(button(p, 'Gaze')).toHaveAttribute('aria-pressed', 'true')
   for (const name of [
     'Observer A',
     'Observer B',
@@ -189,17 +193,17 @@ test('the compact observer switch is independent of the grip and leaves all gaze
     [390, 844],
   ] as const) {
     await p.setViewportSize({ width, height })
-    await expect(pair).toHaveCount(width <= 760 ? 1 : 0)
+    await expect(pair).toHaveCount(1)
     await expect(button(p, 'Observer B')).toBeFocused()
     await expect(button(p, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
     await hit(button(p, 'Gaze'))
   }
-  await click(p, 'Stars', 'HIP 104756', 'Collapse Observer settings')
-  await expect(pair).toHaveCount(0)
-  await expect(header).toContainText('Observer B')
-  await expect(button(p, 'Reopen Observer settings')).toHaveAccessibleDescription('Observer B')
-  await click(p, 'Reopen Observer settings', 'Observing conditions')
-  await expect(pair).toHaveCount(0)
+  await click(p, 'Target', 'HIP 104756', 'Collapse Observer settings')
+  await expect(pair).toHaveCount(1)
+  await expect(button(p, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(p, 'Observer B settings')).toHaveAccessibleDescription('Observer B')
+  await click(p, 'Observer B settings', 'Observing conditions')
+  await expect(pair).toHaveCount(1)
   await click(p, 'Close observer panel')
   await expect(button(p, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(p, 'HIP 104756')).toHaveAttribute('aria-pressed', 'true')
@@ -209,7 +213,6 @@ test('train and conditions editors leave playback reachable on short and magnifi
   page: p,
 }) => {
   await enter(p, 'Follow a persistent train')
-  await click(p, 'Train settings')
   await click(p, 'Data')
   const time = p.getByLabel('Time after flight', { exact: true })
   const value = await time.inputValue()
@@ -228,20 +231,20 @@ test('train and conditions editors leave playback reachable on short and magnifi
     await expect(time).toHaveValue(value)
     await hit(button(p, 'Play train'))
     await hit(button(p, 'Back to flight'))
-    await hit(button(p, 'Close train panel'))
+    await hit(button(p, 'Collapse Train settings'))
     if (width <= 760 || height <= 600) {
       await click(p, 'Collapse Train settings')
-      await hit(button(p, 'Reopen Train settings'))
+      await hit(button(p, 'Train settings'))
       await expect(time).toBeVisible()
-      await click(p, 'Reopen Train settings')
+      await click(p, 'Train settings')
     }
   }
   await p.setViewportSize({ width: 844, height: 390 })
   await click(p, 'Observing conditions')
-  await hit(button(p, 'Collapse Observing conditions'))
+  await hit(button(p, 'Close train panel'))
   await click(p, 'Close train panel')
   await expect(button(p, 'Data')).toHaveAttribute('aria-pressed', 'true')
-  await click(p, 'Close train panel', 'More', '+5m')
+  await click(p, 'Collapse Train settings', 'More', '+5m')
   await expect(time).toHaveValue('300000')
 })
 

@@ -269,7 +269,7 @@ test('a valid Train edit and Recovery comparison carry their own positions throu
     'Observer B',
     'Adaptation',
     '+1s',
-    'Stars',
+    'Target',
   )
   const field = page.getByLabel('Catalog ID', { exact: true })
   await field.fill('1234567')

@@ -1964,7 +1964,10 @@ export function useObserver(
     if (!inspection.canStudy) return
     if (!inspection.thermal || inspection.trainMode || inspection.recoveryMode) return
     bookmarkFlight()
-    if (inspection.trainReopen && inspection.parkedTrain) {
+    // Re-entering a study uses the same camera and transport contract as
+    // Resume work, including the offset from a recalculated flight end.
+    if (inspection.parkedTrain?.entryId === inspection.thermal.entry.id) {
+      inspection.trainReopen = true
       const position = restoreTrain(inspection, view, inspection.parkedTrain)
       rate.value = position.rate
       heldDirectionAt = position.utcMs
@@ -3298,6 +3301,9 @@ export function useObserver(
   watch([playing, rate], (_, [wasPlaying]) => {
     if (playing.value && (restoring || focusOnLoad)) cancelDeferredNavigation()
     const now = performance.now()
+    // A pause can fall between two rendered frames. Keep the displayed
+    // instant stable for a workspace captured before the next paint.
+    if (wasPlaying && !playing.value && clock.running) clock.seek(clock.presentedSeconds, now)
     if (playing.value && !inspection.inspecting) inspection.selected = null
     if (
       playing.value &&

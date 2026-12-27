@@ -104,10 +104,8 @@ for (const subset of ['latin', 'latin-ext']) {
 }
 const styles = [
   'index',
-  // Shared controls ship with the registry. The two deferred studies
-  // share the elapsed-time display and its controls.
+  // Shared controls ship with the registry.
   'registry',
-  'TimelineAge',
   // Shared chart presentation and study interpretations load with inspection.
   'studyInterpretation',
   'FlightInspector',
@@ -204,6 +202,12 @@ export function checkDistribution(
     required.add('AuroraPanel.css')
     required.add('sky-renderer.js')
   }
+  // The elapsed-time code moved into the shared transport in Carbon II.C.
+  const transport = existsSync(join(sourceRoot, 'src/components/StudyTransport.vue'))
+    ? 'StudyTransport'
+    : 'TimelineAge'
+  required.add(transport + '.js')
+  required.add(transport + '.css')
   // E.1 introduced the lazy weather renderer before E.2 added the editor.
   // Check the candidate's sources so older scenario writers keep their own inventory.
   if (existsSync(join(sourceRoot, 'src/renderer/clouds/productionLayer.ts'))) {
@@ -214,7 +218,8 @@ export function checkDistribution(
     required.add('CloudEditor.js')
     required.add('CloudEditor.css')
     // Lucide icons now shared between the editor and other deferred controls.
-    required.add('arrow-up.js')
+    // In II.C the arrow is bundled with the shared summary.
+    if (transport === 'TimelineAge') required.add('arrow-up.js')
     required.add('copy.js')
     required.add('dices.js')
   }

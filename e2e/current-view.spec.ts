@@ -271,11 +271,12 @@ test.describe('compact snapshots', () => {
     await expect(mass).toHaveAttribute('aria-invalid', 'true')
     await expect(cursor).toHaveAttribute('max', max!)
   })
-  test('Train remains readable from More while the editor covers the graph', async ({
+  test('Train remains readable from More while its editor is open and graph is hidden', async ({
     page: p,
   }) => {
     await guided(p, 'Follow a persistent train')
-    await click(p, 'Train settings')
+    await expect(button(p, 'Collapse Train settings')).toBeVisible()
+    await click(p, 'Graph')
     await expect(button(p, 'Chart readings')).toBeHidden()
     await click(p, 'More', 'Current view')
     const current = snapshot(p)

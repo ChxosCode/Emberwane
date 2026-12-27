@@ -162,7 +162,7 @@ const tryFireball = inject(fireballCommand)!
     </button>
   </div>
   <div v-else-if="instant" class="flash">
-    <div class="buttons sections" role="group" aria-label="Illumination views">
+    <div class="buttons sections ui-segments" role="group" aria-label="Illumination views">
       <button
         v-for="(title, key) in sections"
         :key="key"
@@ -184,53 +184,21 @@ const tryFireball = inject(fireballCommand)!
         {{ name }}
       </button>
     </div>
-    <div
-      class="actions"
-      :class="{ paired: ui.illuminationTab === 'landscape' && settings.mode !== 'inspect' }"
-    >
-      <div class="source-row">
-        <div v-if="settings.mode === 'inspect'" class="gain">
-          <label for="flash-gain">Display gain</label>
-          <select
-            :value="settings.gain"
-            id="flash-gain"
-            aria-label="Illumination gain"
-            @change="ui.editFlash({ gain: Number(($event.target as HTMLSelectElement).value) })"
-          >
-            <option v-for="g in [10, 100, 1000, 10000]" :key="g" :value="g">
-              {{ decimal(g) }}×
-            </option>
-          </select>
-        </div>
-        <p v-else-if="settings.mode === 'off'">Estimates only · lighting off</p>
-        <p v-else>Physical light · natural gain</p>
-        <button
-          v-if="!ui.trial"
-          aria-label="Try 1 kg fireball"
-          :disabled="!ui.canStudy || !!ui.experimentReason"
-          :aria-description="ui.experimentReason ?? undefined"
-          :title="
-            ui.experimentReason ??
-            (ui.illuminationTab === 'landscape'
-              ? 'Pause a 1 kg trial at peak and light the landscape'
-              : 'Pause at the peak of a temporary 1 kg trial with a 72° view')
-          "
-          @click="tryFireball"
+    <div class="mode-note">
+      <div v-if="settings.mode === 'inspect'" class="gain">
+        <label for="flash-gain">Flash display gain</label>
+        <select
+          :value="settings.gain"
+          id="flash-gain"
+          aria-label="Illumination gain"
+          @change="ui.editFlash({ gain: Number(($event.target as HTMLSelectElement).value) })"
         >
-          <Sunset />Try 1 kg
-        </button>
-        <span v-else-if="ui.pending.includes('experiment')">Solving…</span>
-        <button v-else @click="ui.panel = 'experiment'">Edit trial</button>
+          <option v-for="g in [10, 100, 1000, 10000]" :key="g" :value="g">{{ decimal(g) }}×</option>
+        </select>
       </div>
-      <button
-        class="recovery"
-        aria-label="Study recovery"
-        :disabled="!ui.canStudy"
-        :title="shortcut('Explore how this flight affects night vision', 'O')"
-        @click="emit('recovery')"
-      >
-        <Eye />Study recovery<span>O</span>
-      </button>
+      <p v-else-if="settings.mode === 'off'">Estimates only · lighting off</p>
+      <p v-else>Physical light · natural gain</p>
+      <p v-if="settings.mode === 'inspect'">Readings stay at physical gain.</p>
     </div>
     <template v-if="ui.illuminationTab === 'landscape'">
       <div class="heading">
@@ -319,9 +287,12 @@ const tryFireball = inject(fireballCommand)!
       :env="peakEnvironment"
       :direction="direction"
       :graph="graph"
+      :normal-lux="instant.normalLux"
+      :horizontal-lux="instant.horizontalLux"
       @flash="(key) => emit('flash', key)"
       @seek="(ms) => emit('seek', ms)"
     />
+    <p v-else-if="ui.illuminationTab === 'surface'" role="status">Preparing surface readings…</p>
     <template v-else>
       <div class="buttons">
         <button :disabled="!direction" title="Center the whole meteor" @click="aim(direction!)">
@@ -399,7 +370,7 @@ const tryFireball = inject(fireballCommand)!
         <button v-else @click="emit('flash', 'scattered')">Graph probe</button>
       </div>
       <div class="heading">
-        <strong>Whole flight · Instant</strong>
+        <strong>Whole event · At cursor</strong>
         <span v-if="ui.thermal.experiment"
           >{{ standalone(ui.thermal.experiment.massMg, 'mg') }} trial</span
         >
@@ -464,21 +435,55 @@ const tryFireball = inject(fireballCommand)!
         </p>
       </details>
     </template>
+    <div class="actions">
+      <div class="source-row">
+        <button
+          v-if="!ui.trial"
+          aria-label="Try 1 kg fireball"
+          :disabled="!ui.canStudy || !!ui.experimentReason"
+          :aria-description="ui.experimentReason ?? undefined"
+          :title="
+            ui.experimentReason ??
+            (ui.illuminationTab === 'landscape'
+              ? 'Pause a 1 kg trial at peak and light the landscape'
+              : 'Pause at the peak of a temporary 1 kg trial with a 72° view')
+          "
+          @click="tryFireball"
+        >
+          <Sunset />Try 1 kg
+        </button>
+        <span v-else-if="ui.pending.includes('experiment')">Solving…</span>
+        <button v-else @click="ui.panel = 'experiment'">Edit trial</button>
+      </div>
+      <button
+        class="recovery"
+        aria-label="Study recovery"
+        :disabled="!ui.canStudy"
+        :title="shortcut('Explore how this flight affects night vision', 'O')"
+        @click="emit('recovery')"
+      >
+        <Eye />Study recovery<span>O</span>
+      </button>
+    </div>
   </div>
 </template>
 <style scoped>
 .actions {
   display: grid;
   gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
 }
-.paired {
-  grid-template-columns: 1fr 1.3fr;
-}
-.paired .source-row > p {
-  display: none;
-}
-.paired .source-row button {
+.source-row button {
   width: 100%;
+}
+.mode-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
 }
 .recovery {
   color: var(--mint);
@@ -504,21 +509,6 @@ const tryFireball = inject(fireballCommand)!
   flex: 1;
   padding-inline: var(--space-1);
   gap: var(--space-1);
-}
-.sections {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 2px;
-}
-.sections button {
-  background: transparent;
-  color: var(--secondary);
-  border-radius: 0;
-}
-.sections button[aria-pressed='true'] {
-  box-shadow: 0 2px var(--mint);
-  border-color: transparent;
-  color: var(--mint);
-  background: none;
 }
 .sections button:nth-child(2) {
   flex: 1.35;
@@ -648,7 +638,7 @@ details p {
   .buttons button svg {
     display: none;
   }
-  .paired .recovery span {
+  .actions .recovery span {
     display: none;
   }
   .slider {
@@ -670,6 +660,9 @@ details p {
   }
   .buttons button {
     font-size: var(--size-dense);
+  }
+  .actions {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (pointer: coarse) {

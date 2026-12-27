@@ -17,12 +17,7 @@ import type { Horizontal } from '../astronomy/frames'
 import type { View } from '../observer/view'
 import { viewDirection } from '../observer/flashPlot'
 import type { FlightInspection } from '../observer/useFlightInspection'
-import {
-  oppositeDirection,
-  suggestedStars,
-  type Recovery,
-  type RecoveryTab,
-} from '../observer/useRecovery'
+import { oppositeDirection, suggestedStars, type Recovery } from '../observer/useRecovery'
 import { ageLabel, eyeValue, signed, targetCrossing } from '../observer/recoveryPlot'
 import { perceptionProbability } from '../simulation/visibility/perception'
 import type { Terrain } from '../observer/terrain'
@@ -40,12 +35,6 @@ const s = props.study
 const settings = computed(() => s.requested)
 const history = computed(() => s.history!)
 const v = computed(() => s.state!)
-const tabs: Record<RecoveryTab, string> = {
-  gaze: 'Gaze',
-  response: 'Recovery',
-  target: 'Stars',
-  readings: 'Data',
-}
 const modes = { reference: 'Reference', adaptation: 'Adaptation', diagnostic: 'Diagnostic' }
 const { ask } = useProtection()
 const { feedback, notify, clearFeedback } = useFeedback()
@@ -122,8 +111,8 @@ const take = useWorkspaceDrafts('investigation', () => {
 })
 const error = ref(false)
 watch(
-  () => s.target,
-  ({ hip: id }) => {
+  () => s.target.hip,
+  (id) => {
     hip.value = id ? String(id) : ''
     error.value = false
   },
@@ -179,39 +168,9 @@ function resetWithFeedback() {
 }
 </script>
 <template>
-  <div class="eye-controls">
-    <p>{{ compact ? compactRetentionHint : retentionHint }}</p>
-    <strong v-if="compact" class="response-title">Observer response</strong>
-    <div
-      class="modes ui-segments"
-      role="group"
-      :aria-label="compact ? 'Observer response' : 'Observer mode'"
-    >
-      <button
-        v-for="(title, key) in modes"
-        :key="key"
-        :aria-pressed="settings.mode === key"
-        @click="s.edit({ mode: key })"
-      >
-        {{ title }}
-      </button>
-    </div>
-    <p v-if="settings.mode === 'reference'">Sky contrast only. No delayed loss or eye glare.</p>
-    <p v-else-if="settings.mode === 'diagnostic'" class="warn">
-      Only the displayed sensitivity loss is tripled. Readings keep the modeled values.
-    </p>
-    <p v-else>Illustrative sensitivity and glare at a fixed gaze.</p>
-    <p v-if="inspection.trainEnabled">Visible train light is excluded from this flash study.</p>
-    <div class="tabs ui-segments" role="group" aria-label="Observer tools">
-      <button
-        v-for="(title, key) in tabs"
-        :key="key"
-        :aria-pressed="s.tab === key"
-        @click="s.tab = key"
-      >
-        {{ title }}
-      </button>
-    </div>
+  <div v-if="s.state && s.readings" class="eye-controls">
+    <RecoveryReadings v-show="s.tab === 'readings'" :study="s" />
+
     <template v-if="s.tab === 'gaze'">
       <div class="heading">
         <strong>Fixed gaze</strong
@@ -363,13 +322,8 @@ function resetWithFeedback() {
       <p>This measures sensitivity recovery. A particular star can return earlier or later.</p>
     </template>
     <template v-else-if="s.tab === 'target'">
-      <div class="heading">
-        <strong>Test star</strong>
-        <button :aria-pressed="s.target.hip === null" @click="selectStar(null)">
-          Custom at gaze
-        </button>
-      </div>
-      <div class="row group">
+      <div class="heading"><strong>Catalog star</strong><span>Shared by both observers</span></div>
+      <div class="row group ui-segments">
         <button
           v-for="id in suggestedStars"
           :key="id"
@@ -379,6 +333,38 @@ function resetWithFeedback() {
           HIP {{ id }}
         </button>
       </div>
+      <template v-if="target">
+        <div class="heading target-status">
+          <span>{{
+            target.blocked ? 'Obscured' : target.inField ? 'In gaze field' : 'Outside gaze field'
+          }}</span>
+          <span v-if="crossing.kind === 'recovered'" class="ui-number"
+            >First return {{ ageLabel(crossing.utcMs - history.endMs) }}</span
+          >
+        </div>
+        <div class="row group recovery-compare">
+          <button :aria-pressed="s.showTarget" @click="s.showTarget = !s.showTarget">
+            Mark star
+          </button>
+          <button
+            class="ui-primary"
+            :disabled="!!s.notice || crossing.utcMs === null"
+            :aria-description="crossingDescription"
+            @click="seekCrossing"
+          >
+            Jump to star recovery
+          </button>
+        </div>
+        <p>{{ crossingSummary }}</p>
+        <div class="row group">
+          <button :disabled="target.blocked" @click="s.aim(target.direction)">
+            <LocateFixed />Center star
+          </button>
+          <button :aria-pressed="s.target.hip === null" @click="selectStar(null)">
+            Custom at gaze
+          </button>
+        </div>
+      </template>
       <form class="row search" @submit.prevent="selectStar(Number(hip))">
         <label for="recovery-hip">Catalog ID</label>
         <input
@@ -454,22 +440,6 @@ function resetWithFeedback() {
           The target is below threshold even without the flash. Clouds reduce the light reaching
           you.
         </p>
-        <div class="row group">
-          <button :disabled="target.blocked" @click="s.aim(target.direction)">
-            <LocateFixed />Center star
-          </button>
-          <button :aria-pressed="s.showTarget" @click="s.showTarget = !s.showTarget">
-            Mark star
-          </button>
-        </div>
-        <p>{{ crossingSummary }}</p>
-        <button
-          :disabled="!!s.notice || crossing.utcMs === null"
-          :aria-description="crossingDescription"
-          @click="seekCrossing"
-        >
-          Jump to star recovery
-        </button>
         <p>
           A margin of zero or higher meets the model threshold. Custom stars are excluded from the
           catalog count.
@@ -477,7 +447,6 @@ function resetWithFeedback() {
       </template>
     </template>
     <template v-else>
-      <RecoveryReadings :study="s" class="mobile-data" />
       <div class="heading"><strong>Light at fixed gaze</strong><span>At cursor</span></div>
       <dl class="ui-readings">
         <dt>Ambient</dt>
@@ -522,6 +491,28 @@ function resetWithFeedback() {
         excludes the flash and any starting loss. Reference sightings stay unchanged.
       </p>
     </template>
+
+    <strong class="response-title rule">Observer response</strong>
+    <div
+      class="modes ui-segments"
+      role="group"
+      :aria-label="compact ? 'Observer response' : 'Observer mode'"
+    >
+      <button
+        v-for="(title, key) in modes"
+        :key="key"
+        :aria-pressed="settings.mode === key"
+        @click="s.edit({ mode: key })"
+      >
+        {{ title }}
+      </button>
+    </div>
+    <p v-if="settings.mode === 'reference'">Sky contrast only. No delayed loss or eye glare.</p>
+    <p v-else-if="settings.mode === 'diagnostic'" class="warn">
+      Only the displayed sensitivity loss is tripled. Readings keep the modeled values.
+    </p>
+    <p v-else>Illustrative sensitivity and glare at a fixed gaze.</p>
+    <p v-if="inspection.trainEnabled">Visible train light is excluded from this flash study.</p>
     <div class="row group rule">
       <button
         aria-label="Reset observer"
@@ -552,6 +543,7 @@ function resetWithFeedback() {
     >
       Reset study
     </button>
+    <p>{{ compact ? compactRetentionHint : retentionHint }}</p>
     <p v-if="feedback" class="action-feedback" role="status">{{ feedback }}</p>
   </div>
 </template>
@@ -650,48 +642,44 @@ p[role='status'] {
     grid-template-columns: 94px minmax(0, 1fr) 62px;
   }
 }
-.compact-inspector .eye-controls {
-  gap: 6px;
-}
 .response-title {
   font-size: var(--size-body);
   font-weight: 550;
-  margin-top: var(--space-1);
+  margin-top: 4px;
 }
-.compact-inspector .tabs {
-  margin-block: var(--space-1);
-  padding: 0;
-  border-radius: 0;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
+.eye-controls button {
+  white-space: normal;
 }
-.compact-inspector .tabs button {
-  border-radius: 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
+.recovery-compare .ui-primary {
+  flex: 1.3;
 }
-.compact-inspector .tabs button[aria-pressed='true'] {
-  border-color: var(--mint);
-  background: transparent;
+.target-status span {
+  font-size: 13px;
+  text-align: left;
 }
-@media (pointer: coarse) and (min-height: 601px) {
-  .ui-segments button {
-    min-height: var(--control-height);
+.search,
+.row.group {
+  flex-wrap: wrap;
+}
+.search input {
+  min-width: 72px;
+}
+.eye-controls .modes {
+  flex-wrap: wrap;
+}
+.eye-controls .modes button {
+  min-width: 80px;
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .eye-controls {
+    gap: 6px;
   }
-}
-@media (max-height: 540px), (max-width: 365px) {
-  .compact-inspector .eye-controls {
-    gap: var(--space-1);
+  .eye-controls button {
+    font-size: 13px;
+    min-height: 38px;
   }
-  .compact-inspector .tabs,
-  .response-title {
-    margin-block: 0;
-  }
-}
-@media (max-height: 540px) {
-  .heading button,
-  .group button {
-    min-height: calc(var(--control-height) - var(--space-1));
+  .target-status span {
+    font-size: 12px;
   }
 }
 </style>

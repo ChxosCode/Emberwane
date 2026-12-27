@@ -168,14 +168,22 @@ test('scientific controls and measured timelines fit at compact boundaries', asy
   for (const [w, h] of sizes) {
     await resize(w, h)
     await insideViewport(
-      p.locator('.ui-study .ui-deck, .study-transport, .ui-study .ui-deck button'),
+      p.locator(
+        '.ui-study .ui-deck, .study-transport, .ui-study .ui-deck button, .study-chart, .study-chart .track input, .study-tabs, .study-flyout .scientific-summary button',
+      ),
     )
-    const compact = w <= 760 || h <= 600
-    const header = p.locator(compact ? '.observer-panel .editor-handle' : '.study-heading')
-    const title = header.locator(compact ? '.handle-grip' : '.ui-heading')
-    await expect(title).toHaveCSS('font-size', compact ? '16px' : '18px')
+    // Recovery uses a single, horizontal summary at every breakpoint.
+    // Its own measured width determines the title size, including tablet.
+    const header = p.locator('.observer-panel .scientific-summary')
+    const width = await header.evaluate((el) => el.clientWidth)
+    await expect(header.locator('.star-name strong')).toHaveCSS(
+      'font-size',
+      width <= 380 ? '13px' : '14px',
+    )
+    await expect(header.locator('.measure')).toHaveCount(2)
+    await expect(header.locator('.measure.lead')).toHaveCount(1)
     await expect(header.getByRole('group', { name: 'Observer comparison' })).toBeVisible()
-    await insideViewport(header.locator('button'))
+    await expect(header).toHaveClass(/horizontal/)
     await expect(button(p, 'Observer A')).toHaveCount(1)
   }
   await p.keyboard.press('o')
@@ -185,7 +193,9 @@ test('scientific controls and measured timelines fit at compact boundaries', asy
   for (const [w, h] of sizes) {
     await resize(w, h)
     await insideViewport(
-      p.locator('.ui-study .ui-deck, .study-transport, .ui-study .ui-deck button'),
+      p.locator(
+        '.ui-study .ui-deck, .study-transport, .ui-study .ui-deck button, .study-chart, .study-chart .track input, .study-tabs, .study-flyout .scientific-summary button',
+      ),
     )
   }
   expect(await p.pageErrors()).toEqual([])

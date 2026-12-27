@@ -238,8 +238,15 @@ test('packaged controls keep names and label references across observation, insp
   await button(page, 'Back to flight').click()
   await openTool(page, 'After flight')
   await button(page, 'Simulate persistent train').click()
+  await expect(page.getByRole('region', { name: 'Flyout summary' })).toBeVisible()
+  await verifySurface(page, 'Train wind and summary')
+  await button(page, 'Data').click()
   await expect(group(page, 'Train measurements')).toBeVisible()
   await verifySurface(page, 'Train')
+  const readings = page.getByRole('region', { name: 'Atmospheric experiment' })
+  await expect(readings).toHaveAttribute('tabindex', '0')
+  await readings.press('ArrowDown')
+  await expect.poll(() => readings.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
 })
 
 test('compact navigation keeps names and label references when controls move into More', async ({

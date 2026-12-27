@@ -121,8 +121,8 @@ export function useRecovery(
   const star = computed(() =>
     target.value.hip === null ? null : (ids.value.get(target.value.hip) ?? null),
   )
-  const tab = ref<RecoveryTab>('gaze')
-  const metric = ref<EyeMetric>('loss')
+  const tab = ref<RecoveryTab>('target')
+  const metric = ref<EyeMetric>('margin')
   const panelOpen = ref<boolean | null>(null)
   const nextMag = ref(3)
   const showGaze = ref(true),
@@ -291,8 +291,8 @@ export function useRecovery(
     ui.recoveryWindow = 60
     ui.loop = false
     slot.value = 'A'
-    tab.value = 'gaze'
-    metric.value = 'loss'
+    tab.value = 'target'
+    metric.value = 'margin'
     panelOpen.value = null
     nextMag.value = 3
     a.value = { ...defaultPerception, gaze: face.value }

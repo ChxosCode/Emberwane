@@ -26,6 +26,18 @@ async function read(app: Observer) {
   return result.snapshot
 }
 
+it('keeps a workspace captured immediately after Pause stable through the next paint', async () => {
+  const app = await start()
+  await nextTick()
+  draw()
+  vi.advanceTimersByTime(7)
+  app.playing.value = false
+  await nextTick()
+  const paused = await read(app)
+  draw()
+  expect(await read(app)).toEqual(paused)
+})
+
 it('blocks incomplete observations, inspector transitions and graphics loss', async () => {
   const { ui, surface, initialize } = beforeMount()
   expect(await ui.captureWorkspace()).toMatchObject({ ok: false, reason: 'not-ready' })
@@ -218,6 +230,12 @@ it('keeps separate Train, Recovery, Flight and Observation cursors and cameras',
   const returned = await read(app)
   expect(returned.investigation?.recovery).toEqual(recovery.investigation.recovery)
   expect(returned.investigation?.train).toEqual(train.investigation.train)
+  app.beginTrain()
+  const resumed = await read(app)
+  assert(resumed.kind === 'train')
+  expect(resumed.investigation.train).toEqual(train.investigation.train)
+  expect(app.playing.value).toBe(false)
+  expect(ui.trainReopen).toBe(true)
 })
 
 it.each([

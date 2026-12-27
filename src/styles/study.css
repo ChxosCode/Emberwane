@@ -1,170 +1,386 @@
-/* Train and Recovery share a sky viewport and a measured timeline. Keep
-   their positioning relative to --deck, which is updated by ResizeObserver. */
-.ui-study {
-  --desk: clamp(12px, 2.4vw, 40px);
+.carbon-study {
+  --desk: var(--carbon-gap);
+  --pad-top: max(var(--desk), var(--visible-top));
+  --pad-bottom: max(var(--desk), var(--visible-bottom));
+  --column: min(412px, 45vw);
+  --fly-top: calc(var(--pad-top) + var(--carbon-row) + 30px);
+  --base: calc(var(--pad-bottom) + var(--deck) + 12px);
+  --room: calc(100dvh - var(--base) - var(--fly-top));
+  --plot: clamp(186px, 24dvh, 222px);
+  --space: 9px;
   position: absolute;
   inset: 0;
-  overflow: hidden;
   pointer-events: none;
-  font-size: var(--size-body);
+  overflow: hidden;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
-.ui-study .sky {
+.study-stack,
+.study-deck.ui-deck {
   position: absolute;
-  inset: max(64px, 48px + env(safe-area-inset-top)) var(--desk-right)
-    calc(var(--deck) + var(--space-3)) var(--desk-left);
+  left: var(--desk-left);
+  pointer-events: auto;
+  border-radius: var(--carbon-radius);
+  box-shadow: var(--carbon-shadow);
+  background: var(--carbon-panel);
 }
-.ui-study button svg {
+.study-stack {
+  top: var(--fly-top);
+  width: var(--column);
+  max-height: var(--room);
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  z-index: 2;
+}
+.study-flyout {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.study-flyout .scientific-summary {
+  flex: none;
+}
+.study-editor {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+  padding: 10px 14px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--carbon-edge) transparent;
+  animation: none;
+}
+.study-editor[tabindex='0']:focus-visible {
+  outline: none;
+  background: var(--carbon-hover);
+}
+@media (forced-colors: active) {
+  .study-editor[tabindex='0']:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.study-editor p {
+  font-size: var(--size-note);
+  color: var(--muted);
+  line-height: 1.4;
+  margin: 8px 0;
+}
+.study-editor p.warning {
+  color: var(--carbon-warning);
+}
+.study-tabs,
+.study-camera,
+.study-plot-actions,
+.study-timeline .row,
+.study-transport,
+.study-transport .transport,
+.study-jumps,
+.carbon-study .row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.study-tabs {
+  flex: none;
+  padding: 5px;
+  gap: 3px;
+  border-bottom: 1px solid var(--carbon-line);
+  flex-wrap: wrap;
+}
+.study-tabs strong {
+  margin-right: auto;
+  padding-left: 8px;
+}
+.study-tabs button:not(.carbon-icon) {
+  flex: auto;
+  font-size: 14px;
+  font-weight: 550;
+  padding-inline: 6px;
+  background: transparent;
+  border: none;
+}
+.study-tabs .handle-grip {
+  touch-action: none;
+  cursor: pointer;
+}
+.study-tabs .carbon-icon {
+  color: var(--carbon-soft);
+  background: transparent;
+  min-width: var(--carbon-row);
+  border: none;
+}
+.study-tabs button[data-grip-direction],
+.study-tabs button[aria-pressed='true'],
+.hud.flight-hud .tools :is(.graph-toggle, .study-camera button)[aria-pressed='true'],
+.study-transport button[aria-pressed='true'] {
+  background: var(--carbon-selected);
+}
+.study-tabs button[aria-pressed='true']::after,
+.flight-hud:has(.carbon-study) .graph-toggle[aria-pressed='true']::after,
+.study-camera button[aria-pressed='true']::after,
+.study-transport button[aria-pressed='true']::after {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.study-camera,
+.flight-hud:has(.carbon-study) .graph-toggle {
+  gap: 4px;
+}
+.study-camera button,
+.flight-hud:has(.carbon-study) .graph-toggle {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--carbon-row);
+  padding: 0 6px;
+  border: none;
+  background: transparent;
+  color: var(--carbon-text);
+  font-size: 13px;
+  font-weight: 550;
+}
+.study-camera label {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.study-camera select {
+  pointer-events: auto;
+  color: var(--carbon-text);
+  font: 500 13px var(--carbon-sans);
+  background: var(--carbon-field);
+  min-height: var(--carbon-row);
+  padding-inline: 4px;
+  border: 0;
+  border-radius: 3px;
+}
+.study-camera.in-more {
+  flex-wrap: wrap;
+}
+.study-camera.in-more > *,
+.study-camera.in-more select {
+  flex: auto;
+}
+.study-camera span,
+.study-camera small {
+  white-space: nowrap;
+}
+.study-camera button[aria-label='Enhanced'] small {
+  font: 500 12px var(--carbon-mono);
+}
+.carbon-study button svg,
+.flight-hud .study-camera svg {
   width: 16px;
   height: 16px;
   flex: none;
 }
-.study-panel {
+@media (min-width: 761px) and (max-width: 1260px) {
+  .study-camera:not(.in-more) button span,
+  .study-camera:not(.in-more) .field {
+    display: none;
+  }
+  .study-camera:not(.in-more) label svg {
+    display: none;
+  }
+  .study-camera:not(.in-more) {
+    gap: 0;
+  }
+}
+@media (max-width: 1030px) {
+  .study-camera:not(.in-more) button[aria-label^='Zoom'],
+  .study-camera:not(.in-more) small,
+  .study-camera:not(.in-more) > span {
+    display: none;
+  }
+}
+.study-note {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: min(324px, 100%);
-  max-height: 100%;
-  padding: 0 var(--panel-pad) var(--panel-pad);
-  overflow: auto;
-  overscroll-behavior: contain;
-  scroll-padding-top: calc(var(--control-height) + var(--space-4));
-  scrollbar-width: thin;
-  pointer-events: auto;
-  z-index: 2;
-}
-.study-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  margin: 0 calc(-1 * var(--panel-pad));
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--panel-pad);
-  background: var(--panel);
-  color: var(--mint);
-}
-.study-heading .ui-icon {
-  margin-left: auto;
-  color: var(--text);
-}
-.ui-study .camera {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  white-space: nowrap;
-}
-.ui-study .readout {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 252px;
-  padding: var(--space-3);
-  border-radius: var(--radius-panel);
-  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  padding: 4px 8px;
+  background: var(--label-background);
+  border-radius: 3px;
+  top: var(--fly-top);
+  right: var(--desk-right);
+  max-width: calc(100% - var(--column) - var(--desk-left) - var(--desk-right) - 12px);
+  color: var(--carbon-soft);
+  font-size: var(--size-note);
 }
 .study-data {
-  color: var(--secondary);
   font-size: var(--size-body);
-  line-height: 1.3;
+  color: var(--secondary);
 }
 .study-label {
+  font-weight: 550;
+  font-size: var(--size-note);
   color: var(--muted);
-  font-size: var(--size-axis);
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
 }
 .study-value {
   font-size: var(--size-value);
-  line-height: 1.15;
   color: var(--text);
-  margin-top: var(--space-1);
+  margin-top: 4px;
 }
 .study-data .ui-readings {
-  margin: var(--space-2) 0 var(--space-3);
-  padding-bottom: var(--space-3);
+  margin: 8px 0 12px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
 }
-.study-data p {
-  color: var(--muted);
-  font-size: var(--size-note);
-  line-height: 1.4;
+/* The timeline and its transport have a single lifetime, but separate geometry. */
+.study-chart {
+  flex: none;
+  container-type: inline-size;
+  border-radius: 0 0 var(--carbon-radius) var(--carbon-radius);
+  background: var(--carbon-deep);
+  height: var(--plot);
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  box-shadow: 0 -1px var(--line);
 }
-.ui-study .ui-deck {
-  position: absolute;
-  inset: auto 0 0;
-  padding: var(--space-3) var(--desk-right) max(var(--space-3), env(safe-area-inset-bottom))
-    var(--desk-left);
+.carbon-study.separate:not(.study-compact) .study-chart {
+  position: fixed;
   pointer-events: auto;
+  right: var(--desk-right);
+  bottom: var(--base);
+  width: min(740px, 100% - var(--column) - var(--desk-right) - var(--desk-left) - 12px);
+  border-radius: var(--carbon-radius);
+  box-shadow: var(--carbon-shadow);
 }
-.ui-study :where(.row:not(.ui-segments)) {
+.carbon-study[data-graph-size='large'] {
+  --plot: min(330px, 38dvh);
+}
+.carbon-study[data-graph-size='large']:not(.study-compact) .study-chart {
+  width: min(980px, 100% - var(--desk-right) - var(--desk-left));
+  left: var(--desk-left);
+  margin-inline: auto;
+}
+.carbon-study[data-graph-size='large'].separate:not(.study-compact) .study-stack {
+  max-height: calc(var(--room) - var(--plot) - var(--space));
+}
+.carbon-study[data-graph-size='tiny'] {
+  --plot: 125px;
+}
+.study-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 6px 12px 8px;
+}
+.study-timeline .chart-tools {
+  gap: 4px;
+  flex-wrap: wrap;
+  flex: none;
+}
+.chart-tools .caption {
+  font-size: 13px;
+  margin-right: auto;
+}
+.chart-tools .caption span {
+  color: var(--muted);
+}
+.study-plot-actions {
+  gap: 0;
+  margin-left: auto;
+}
+.study-plot-actions button,
+.study-timeline button.readings-button {
+  color: var(--carbon-text);
+  background: transparent;
+  border: none;
+  height: var(--carbon-row);
+  width: var(--carbon-row);
+  min-height: var(--carbon-row);
+  min-width: var(--carbon-row);
+  padding: 0;
+}
+.study-timeline .chart-tools :is(.range, select, .windows button) {
+  font-size: 13px;
+  min-height: var(--carbon-row);
+  padding-inline: 6px;
+}
+.study-timeline .windows {
+  padding: 0;
+  gap: 1px;
+}
+.study-timeline .windows button {
+  white-space: nowrap;
+}
+.study-timeline .chart-tools select {
+  flex: 1;
+  min-width: 94px;
+  border: none;
+}
+.study-timeline .key {
+  gap: 12px;
+  font-size: 12px;
+  flex-wrap: wrap;
+  line-height: 1.2;
+}
+.study-timeline .key span {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 4px;
 }
 .study-utc {
   margin-left: auto;
-  font-size: var(--size-note);
+  font-size: 12px;
+  color: var(--carbon-soft);
 }
-.study-age {
-  color: var(--action);
-  font-size: var(--size-title);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.ui-study .ticks {
-  color: var(--muted);
-  font-size: var(--size-axis);
-  justify-content: space-between;
-}
-.study-transport {
-  border-top: 1px solid var(--line);
-  justify-content: space-between;
-  padding-top: var(--space-2);
-}
-.ui-study :where(.transport, .jumps) {
-  white-space: nowrap;
-  gap: var(--space-1);
-}
-.ui-study :where(.transport .ui-primary) {
-  min-width: 88px;
-  border-radius: 999px;
-}
-:where(.ui-study .study-transport)
-  :where(button:not(.ui-primary)):not(:is([aria-pressed='true'], [data-active='true']), :hover) {
-  background: transparent;
-}
-.ui-study .jumps {
-  gap: 2px;
-}
-.ui-study .jumps button {
-  padding-inline: var(--space-2);
-}
-.ui-study .ui-deck :where(.track, .graph) svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.ui-study .cursor {
-  position: absolute;
-  inset: 0 auto 0 var(--x, auto);
-  width: 1px;
-  background: white;
-}
-.ui-study .cursor::before {
+.study-timeline .key i,
+.study-timeline .line:before {
+  width: 12px;
   content: '';
-  position: absolute;
-  top: 0;
-  left: -4px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: white;
+  border-top: 2px solid currentColor;
 }
-.ui-study .ui-deck input[type='range'] {
+.study-timeline .line {
+  color: #7be6d7;
+}
+.study-timeline .line.slow {
+  color: #ffb567;
+}
+.study-timeline .key .dash1,
+.study-timeline .slow:before {
+  border-top-style: dashed;
+}
+.study-timeline .key .dash2 {
+  border-top-style: dotted;
+}
+.study-timeline .plot {
+  position: relative;
+  min-height: 36px;
+  flex: auto;
+  margin: 0 10px 20px 54px;
+}
+.study-timeline .axis {
+  position: absolute;
+  inset: 0 calc(100% + 7px) 0 auto;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.study-timeline :is(.axis, .ticks) {
+  font: 12px var(--carbon-mono);
+  color: var(--carbon-soft);
+}
+.study-timeline .track {
+  position: relative;
+  height: 100%;
+  touch-action: pan-y pinch-zoom;
+}
+.study-timeline .track input {
   position: absolute;
   top: 0;
   left: -7px;
@@ -174,107 +390,466 @@
   cursor: ew-resize;
   touch-action: pan-y pinch-zoom;
 }
-
-@media (max-height: 840px) {
-  .ui-study .readout {
-    padding: var(--space-2) var(--space-3);
-  }
-  .readout .study-data .ui-readings {
-    gap: var(--space-1) var(--space-2);
-    margin: var(--space-2) 0;
-    padding-bottom: var(--space-2);
-  }
+.study-timeline .track svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
-@media (max-width: 1030px) {
-  .ui-study .study-transport :where(button) {
-    padding-inline: var(--space-1);
-  }
-  .ui-study .transport span {
-    display: none;
-  }
+.study-timeline .cursor {
+  position: absolute;
+  inset: 0 auto 0 var(--x, auto);
+  width: 1px;
+  background: white;
 }
-@media (max-width: 930px) {
-  .study-transport {
-    flex-direction: column;
-    gap: var(--space-1);
-    padding-top: var(--space-1);
-  }
-  .ui-study .study-transport > .row {
-    justify-content: center;
+.study-timeline .cursor:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -4px;
+  width: 9px;
+  height: 7px;
+  background: white;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.study-timeline .ticks {
+  position: relative;
+  justify-content: space-between;
+  gap: 1px;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+.eye-deck .ticks span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+.eye-deck .ticks span:last-child {
+  transform: translateX(-75%);
+}
+.study-timeline .empty {
+  position: absolute;
+  inset: 15% 0;
+  text-align: center;
+  color: var(--text);
+}
+@container (max-width:510px) {
+  .study-timeline .windows {
+    order: 1;
     width: 100%;
   }
-}
-@media (max-width: 670px) {
-  .ui-study .ui-deck {
-    padding: var(--space-2) var(--space-3) max(var(--space-2), env(safe-area-inset-bottom));
+  .study-timeline .windows button {
+    flex: 1;
+    min-height: 29px;
   }
-  .study-utc {
+  .study-timeline .chart-tools select {
+    width: 100px;
+  }
+  .eye-deck .ticks span:is(:nth-child(2), :nth-child(4)) {
     display: none;
   }
-  .ui-study .study-transport > .transport {
-    gap: 2px;
-    justify-content: space-between;
+}
+@container (max-width:390px) {
+  /* Give the native selector and its unit the first row, then group
+     range and plot controls together below it. */
+  .eye-deck .chart-tools select {
+    flex: 1 0 calc(100% - 40px);
   }
-  .ui-study .transport .ui-primary {
-    min-width: 68px;
-  }
-  .ui-study .study-transport :where(button, select) {
-    font-size: var(--size-note);
-    padding-inline: var(--space-1);
-    gap: var(--space-1);
-  }
-  .ui-study .study-transport .jumps button {
+  .eye-deck .chart-tools .windows {
+    order: 0;
+    min-width: 0;
+    width: auto;
     flex: 1;
+  }
+  .eye-deck .chart-tools .windows button {
+    min-width: 0;
     padding-inline: 1px;
   }
-}
-@media (max-width: 369px) {
-  .ui-study .ui-deck {
-    padding-inline: var(--space-2);
+  .study-timeline .study-utc,
+  .eye-deck .ticks span:nth-child(5) {
+    display: none;
   }
-  .ui-study .study-transport :where(button, select) {
-    padding-inline: 2px;
-    font-size: var(--size-dense);
+  .study-timeline .key {
+    gap: 6px;
+  }
+  .study-timeline .ticks {
+    font-size: 11px;
+  }
+}
+/* Playback never enters the movable plot, including when the plot is hidden. */
+.study-deck.ui-deck {
+  bottom: var(--pad-bottom);
+  left: var(--desk-left);
+  right: var(--desk-right);
+  width: max-content;
+  max-width: calc(100% - var(--desk-left) - var(--desk-right));
+  margin-inline: auto;
+  border: none;
+  background: var(--carbon-deep);
+  padding: 6px;
+}
+.study-transport,
+.study-transport .transport,
+.study-jumps {
+  gap: 3px;
+  justify-content: center;
+}
+.study-transport,
+.study-jumps {
+  flex-wrap: wrap;
+}
+.study-transport :is(button, select),
+.study-jumps button {
+  min-height: var(--carbon-row);
+  white-space: nowrap;
+  min-width: var(--carbon-row);
+  padding-inline: 6px;
+  font-size: 13px;
+  border: none;
+  border-radius: var(--carbon-control);
+  font-weight: 550;
+}
+.study-transport button:not(.ui-primary, [aria-pressed='true']),
+.study-transport .study-jumps button:not([aria-pressed='true']) {
+  background: transparent;
+}
+.study-transport .ui-primary {
+  min-width: 76px;
+}
+.study-transport .age {
+  padding-inline: 8px;
+}
+.study-transport .age small {
+  font-size: 11px;
+}
+.study-transport .step {
+  font-size: 12px;
+  color: var(--muted);
+}
+.study-age {
+  font: 550 14px var(--carbon-mono);
+  white-space: nowrap;
+  color: var(--text);
+}
+.study-compact .study-transport :is(button, select) {
+  min-width: var(--carbon-row);
+  padding: 0;
+}
+.study-compact .study-transport .age {
+  padding-inline: 2px;
+}
+.study-compact .study-transport .age small {
+  font-size: 10px;
+}
+.carbon-study.study-compact {
+  --desk: 12px;
+  --column: calc(100% - var(--desk-left) - var(--desk-right));
+  --base: calc(var(--pad-bottom) + var(--deck) + 10px);
+  --plot: clamp(146px, 21dvh, 195px);
+  --fly-top: calc(var(--pad-top) + 64px);
+}
+.study-compact .study-timeline {
+  gap: 4px;
+  padding: 4px 9px 6px;
+}
+.study-compact .study-timeline .chart-tools :is(button, select) {
+  min-height: 36px;
+  font-size: 12px;
+}
+.study-compact .study-timeline .chart-tools .windows button {
+  min-height: 29px;
+}
+.study-compact .study-plot-actions button,
+.study-compact .readings-button {
+  width: 34px;
+  min-width: 34px;
+  height: 36px;
+}
+.study-compact .study-tabs {
+  gap: 2px;
+  padding: 3px;
+}
+.study-compact .study-tabs button {
+  font-size: 13px;
+  min-height: 39px;
+  padding: 0 3px;
+}
+.study-compact .study-tabs .carbon-icon {
+  min-width: 32px;
+}
+.study-compact .study-editor {
+  padding: 5px 10px 12px;
+}
+.study-compact .study-stack {
+  top: auto;
+  bottom: var(--base);
+  max-height: min(var(--room), 58dvh);
+}
+.study-compact.editor-expanded .study-stack {
+  max-height: var(--room);
+}
+.study-compact.separate .study-stack {
+  gap: var(--space);
+  background: none;
+  box-shadow: none;
+  flex-direction: column-reverse;
+  pointer-events: none;
+}
+.study-compact.separate :is(.study-chart, .study-flyout) {
+  box-shadow: var(--carbon-shadow);
+  background: var(--carbon-panel);
+  border-radius: var(--carbon-radius);
+  pointer-events: auto;
+}
+.study-compact.separate .study-chart {
+  background: var(--carbon-deep);
+}
+.carbon-study.study-compact[data-graph-size='large'] {
+  --plot: min(255px, 28dvh);
+}
+.carbon-study.study-compact[data-graph-size='tiny'] {
+  --plot: 136px;
+}
+.carbon-study.side-editor {
+  --column: min(380px, 46vw, 100% - var(--desk-left) - var(--desk-right) - 228px);
+  --room: calc(100dvh - var(--pad-top) - var(--pad-bottom));
+  --fly-top: var(--pad-top);
+}
+.carbon-study.side-editor .study-stack {
+  top: var(--pad-top);
+  bottom: auto;
+  flex-direction: column;
+  max-height: var(--room);
+}
+.side-editor .study-deck.ui-deck {
+  left: calc(var(--desk-left) + var(--column) + 10px);
+  max-width: calc(100% - var(--desk-left) - var(--desk-right) - var(--column) - 10px);
+}
+.carbon-study.side-editor[data-graph-size='normal'] {
+  --plot: clamp(116px, 39dvh, 195px);
+}
+.carbon-study.side-editor[data-graph-size='large'] {
+  --plot: min(210px, 48dvh);
+}
+.carbon-study.side-editor[data-graph-size='tiny'] {
+  --plot: 110px;
+}
+@media (max-height: 460px) {
+  .study-compact .study-timeline .key {
+    display: none;
+  }
+  .study-compact .study-timeline .chart-tools :is(button, select) {
+    min-height: 30px;
+    height: 30px;
+  }
+  .study-compact .study-tabs button {
+    min-height: 32px;
+  }
+}
+@media (max-width: 370px), (max-height: 600px) and (max-width: 660px) {
+  .study-compact .transport {
+    gap: 1px;
+  }
+  .study-compact .study-tabs button {
+    padding: 2px;
+    font-size: 12px;
+  }
+  .study-compact .study-transport button {
+    min-width: 34px;
+  }
+  .study-compact .study-transport select {
+    font-size: 12px;
+  }
+
+  .study-compact .study-age {
+    font-size: 12px;
+  }
+}
+/* At high zoom or with the native keyboard the editor remains a single
+   scrollport. The chart retains its state while lending room to the field. */
+:root[data-keyboard='inspection'] .carbon-study .study-chart {
+  display: none;
+}
+:root[data-keyboard='inspection'] .carbon-study .study-stack {
+  max-height: var(--room);
+}
+:root[data-keyboard='inspection'] .carbon-study .study-editor {
+  min-height: 0;
+}
+:root[data-keyboard='inspection'] .carbon-study.side-editor .study-stack {
+  --room: calc(100dvh - var(--pad-top) - var(--pad-bottom));
+}
+:root[data-keyboard='inspection'] .carbon-study .study-flyout {
+  display: block;
+  overflow-y: auto;
+  scroll-padding-block: 4px;
+}
+:root[data-keyboard='inspection'] .carbon-study .study-editor :is(input, button) {
+  scroll-margin-block: 0;
+}
+
+/* A panned tablet keyboard still leaves room for the observer switch and
+   a scrollable Target form. Short rails give the whole space to the field. */
+:root[data-keyboard='inspection'] .recovery:not(.study-compact) .study-flyout {
+  display: flex;
+}
+:root[data-keyboard='inspection'] .recovery .scientific-summary .strip {
+  display: none;
+}
+:root[data-keyboard='inspection'] .recovery .study-editor {
+  scroll-padding-block: 5px;
+}
+/* Keep the plot on screen in short landscape. At extreme magnification
+   only the settings scroll. Neither the chart nor playback is covered. */
+@media (max-height: 455px) {
+  .carbon-study.side-editor[data-graph-size='normal'] {
+    --plot: clamp(121px, 36dvh, 152px);
+  }
+  .carbon-study.side-editor[data-graph-size='large'] {
+    --plot: clamp(130px, 43dvh, 185px);
+  }
+  .carbon-study.side-editor .study-flyout {
+    min-height: min(162px, 44dvh);
+  }
+  .carbon-study.side-editor .study-stack {
+    overflow: auto;
+  }
+  .study-compact .study-tabs {
+    padding-block: 1px;
+  }
+  .study-compact .study-tabs button {
+    min-height: 32px;
+    padding-block: 0;
+  }
+  .study-compact .study-tabs .carbon-icon {
+    height: 32px;
+  }
+  .study-compact .study-editor {
+    padding-top: 4px;
+  }
+  .study-compact .study-timeline {
+    gap: 2px;
+    padding-block: 3px;
+  }
+  .study-compact .study-timeline .plot {
+    min-height: 26px;
+    margin-bottom: 16px;
+  }
+}
+@media (max-height: 360px), (max-width: 370px) and (max-height: 660px) {
+  .study-compact .study-stack {
+    max-height: var(--room);
+    overflow: auto;
+    overflow-anchor: none;
+    scroll-padding-block: 4px;
+  }
+  .carbon-study.study-compact .study-flyout {
+    flex-shrink: 0;
+    overflow: auto;
+    max-height: min(340px, max(175px, var(--room) - var(--plot) - 6px));
+  }
+  .carbon-study.study-compact:not(.graph-shown) .study-flyout,
+  .carbon-study.editor-expanded.study-compact .study-flyout {
+    max-height: max(190px, var(--room));
+  }
+  .carbon-study.study-compact .study-editor {
+    min-height: 48px;
+  }
+  .study-compact .study-editor :is(input, select, button) {
+    scroll-margin-block: 2px;
+  }
+  .study-compact .study-timeline .key {
+    display: none;
+  }
+}
+@container (min-width:351px) and (max-width:510px) {
+  .train-deck .key,
+  .train-deck .chart-tools {
+    flex-wrap: nowrap;
+  }
+  .train-deck .chart-tools .caption {
+    flex: none;
+  }
+  .train-deck .chart-tools {
     gap: 2px;
   }
-  .ui-study .jumps {
-    gap: 0;
+  .train-deck .chart-tools .caption span {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .train-deck .chart-tools .caption {
+    font-size: 12px;
+    line-height: 1.12;
   }
 }
-@media (pointer: coarse) and (min-height: 601px) {
-  .ui-study .transport .ui-primary,
-  .ui-study .study-heading .ui-icon {
-    min-height: var(--target);
-    min-width: var(--target);
-  }
-  .ui-study .transport .ui-primary {
-    min-width: 72px;
+@container (max-width:500px) {
+  .study-timeline .chart-tools .study-plot-actions button,
+  .study-timeline .chart-tools .readings-button {
+    min-width: 32px;
+    width: 32px;
   }
 }
-@media (max-height: 540px) {
-  .study-heading {
-    padding-block: var(--space-1);
+@container (max-width:350px) {
+  .study-timeline .chart-tools .windows button {
+    padding: 1px 3px;
   }
-  .study-panel .ui-segments {
-    padding-block: 2px;
+  .study-timeline .chart-tools {
+    gap: 1px;
   }
-  .ui-study .sky {
-    top: 46px;
-    bottom: calc(var(--deck) + var(--space-1));
+  .study-timeline .chart-tools .study-plot-actions button,
+  .study-timeline .chart-tools .readings-button {
+    min-width: 29px;
+    width: 29px;
   }
-  .ui-study .ui-deck {
-    padding-block: var(--space-1);
+  .train-deck .chart-tools .caption {
+    flex: 1 1 100%;
   }
-  .study-transport {
-    margin-top: 0;
-    padding-top: 0;
-    border: 0;
+  .study-timeline .chart-tools .range {
+    order: 2;
+    flex: 1;
   }
-  .ui-study .ui-deck :where(button, select) {
-    min-height: 28px;
-    padding-block: var(--space-1);
+  .study-timeline .chart-tools .readings-button {
+    margin-left: auto;
   }
-  .ui-study .ticks {
+  .train-deck .chart-tools .study-plot-actions {
+    order: 3;
+  }
+  .train-deck .ticks span:nth-child(3) {
     display: none;
+  }
+  .study-timeline .plot {
+    margin-left: 42px;
+  }
+}
+@media (max-width: 1080px) and (min-width: 761px) {
+  .flight-hud .study-camera:not(.in-more) select {
+    max-width: 90px;
+  }
+  .flight-hud .study-camera:not(.in-more) button {
+    padding: 0;
+    min-width: 30px;
+  }
+}
+
+@media (max-height: 280px) {
+  .carbon-study.study-compact .study-stack {
+    max-height: max(44px, var(--room));
+  }
+  .carbon-study.study-compact .study-flyout {
+    display: block;
+    overflow: visible;
+    max-height: none !important;
+  }
+  .carbon-study.study-compact .study-editor {
+    max-height: 200px;
+    overflow: auto;
+    scroll-padding-block: 2px;
+  }
+  .carbon-study.study-compact .study-timeline .plot {
+    max-height: min(39px, var(--room));
+  }
+  .carbon-study.study-compact .study-chart {
+    height: 150px;
   }
 }

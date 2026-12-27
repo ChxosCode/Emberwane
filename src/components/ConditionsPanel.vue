@@ -73,6 +73,7 @@ const track = (value: number, min: number, max: number) => ({
 <template>
   <div
     class="conditions"
+    :class="{ scientific: !staged && !map }"
     role="group"
     :aria-label="map || staged ? 'Sky conditions' : 'Observing conditions'"
   >
@@ -141,6 +142,7 @@ const track = (value: number, min: number, max: number) => ({
         </button>
       </div>
     </div>
+    <h3 v-if="!staged && !map" class="section">Visibility at zenith</h3>
     <dl v-if="optics" class="ui-readings">
       <dt>Zenith sky <small>mag/arcsec²</small></dt>
       <dd data-testid="zenith-sky">{{ decimal(optics.zenith.skyMag, 2, true) }}</dd>
@@ -170,6 +172,7 @@ const track = (value: number, min: number, max: number) => ({
       }}
       Adjust Aurora in Sky → Atmosphere.</small
     >
+    <h3 v-if="!staged && !map" class="section">Sky brightness and clarity</h3>
     <div class="fields presets">
       <label
         >Sky brightness preset<select
@@ -396,6 +399,21 @@ const track = (value: number, min: number, max: number) => ({
 }
 .conditions > .landscape:first-child {
   margin-top: var(--space-2);
+}
+.scientific .stars {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+.scientific .range span {
+  color: var(--text);
+}
+.scientific small {
+  color: var(--secondary);
+}
+.scientific .heading button {
+  padding-inline: var(--space-2);
+  background: var(--control);
+  color: var(--text);
 }
 .heading strong {
   font-size: var(--size-body);

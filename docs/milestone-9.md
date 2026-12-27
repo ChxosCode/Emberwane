@@ -2,6 +2,10 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
+**Current priority · [Finish Carbon Neutral](roadmap.md) before the next tester deployment.** Atmospheric work through [E.3](cloud-integration.md#tester-readiness) is verified locally at `85fddfa`. Keep it on `codex/m9-scenarios-and-aurora` while the remaining interface is completed and reviewed. Integration into `main` and publication to Pages are on hold.
+
+**Carbon II.C · Implemented locally.** [Summary First](carbon-studies.md) completes the scientific workspaces on this branch. The next design review covers observation and scenario dialogs, followed by shared controls and combined verification. The tester site remains on the earlier build.
+
 **December 21, 2026 · Milestone 9 complete on the feature branch.** [Compose a night](scenario-composition.md) from the live sky or try **Explore → Winter’s Last Light** on `codex/m9-scenarios-and-aurora`. See [9I verification](#9i-verification). The default sky starts with aurora off. Named saves remain explicit. Main and the hosted tester build are unchanged. Gold D remains deferred.
 
 **December 22, 2026 · Flight redesign.** [Carbon II.B](carbon-flight.md) applies the approved D2 layout to live Flight, private experiments and chart analysis. Train, Recovery and dedicated dialogs remain available. [GitHub Pages](https://chxoscode.github.io/Emberwane/) now serves the tester build from `216dd93`. [Verification and deployment](carbon-flight.md#verification-and-tester-deployment) cover the local and hosted checks.

@@ -112,9 +112,11 @@ test('Recovery keeps the observer launcher below the header and A/B above playba
   await inspect(p)
   await openTool(p, 'After flight')
   await button(p, 'Study recovery').click()
+  await button(p, 'Collapse Observer settings').click()
   const launcher = button(p, 'Observer A settings')
   for (const size of [half, narrow]) {
     await p.setViewportSize(size)
+    await launcher.focus()
     await reachable(launcher)
     await expect
       .poll(() =>
@@ -131,7 +133,8 @@ test('Recovery keeps the observer launcher below the header and A/B above playba
   await button(p, 'Observer B').click()
   await expect(button(p, 'Observer B')).toHaveAttribute('aria-pressed', 'true')
   await reachable(button(p, 'Play recovery'))
-  await button(p, 'Close observer panel').click()
+  await button(p, 'Collapse Observer settings').click()
+  await button(p, 'Observer B settings').focus()
   await reachable(button(p, 'Observer B settings'))
 })
 
@@ -140,13 +143,13 @@ test('Train keeps the wind fields, panel controls and playback reachable with in
 }) => {
   await inspect(p, 'Follow a persistent train')
   await scrollGraph(p, 'Time after flight', 'Play train')
-  await button(p, 'Train settings').click()
   const input = p.getByLabel('East wind at 95 km')
   for (const size of [half, narrow]) {
     await p.setViewportSize(size)
     await input.focus()
     await reachable(input)
-    await reachable(button(p, 'Close train panel'))
+    await button(p, 'Collapse Train settings').focus()
+    await reachable(button(p, 'Collapse Train settings'))
     await reachable(button(p, 'Play train'))
     const drawer = p.getByRole('region', { name: 'Atmospheric experiment' })
     expect(await drawer.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)

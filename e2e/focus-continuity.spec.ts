@@ -44,20 +44,47 @@ for (const [example, action, cursor] of [
   test(
     'the focused ' + action + ' command survives both short screen thresholds',
     async ({ page }) => {
-      await page.setViewportSize({ width: 700, height: 421 })
       await launch(page, example)
       if (cursor === 'Recovery time') await page.keyboard.press('o')
       const clock = page.getByLabel(cursor, { exact: true })
       await expect(clock).toBeVisible()
       const original = await clock.getAttribute('aria-valuetext')
       const command = button(page, action)
-      for (const [width, height] of [
-        [700, 421],
-        [390, 501],
+      // All compact camera actions now belong to More. Cross the shared
+      // header breakpoint in both directions, keeping the same action
+      // focused inside the dialog through the short-screen boundaries.
+      for (const [w, h, sizes] of [
+        [
+          761,
+          800,
+          [
+            [760, 800],
+            [390, 501],
+            [390, 500],
+            [390, 501],
+          ],
+        ],
+        [
+          844,
+          601,
+          [
+            [844, 600],
+            [700, 421],
+            [700, 420],
+            [700, 421],
+          ],
+        ],
       ] as const) {
-        await page.setViewportSize({ width, height })
-        await moveIntoMore(page, command, width, height - 1)
-        await page.setViewportSize({ width, height })
+        await page.setViewportSize({ width: w, height: h })
+        const [first, ...rest] = sizes
+        await moveIntoMore(page, command, first[0], first[1])
+        for (const [width, height] of rest) {
+          await page.setViewportSize({ width, height })
+          await expect(popup(page)).toBeVisible()
+          await focused(command)
+          await expect(clock).toHaveAttribute('aria-valuetext', original!)
+        }
+        await page.setViewportSize({ width: w, height: h })
         await expect(popup(page)).toHaveCount(0)
         await focused(command)
         await expect(clock).toHaveAttribute('aria-valuetext', original!)

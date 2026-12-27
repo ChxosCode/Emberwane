@@ -22,6 +22,12 @@ Open **Help → Current view**, **More → Current view** on a phone, or press *
 
 Use **Refresh** for a new snapshot. **Chart readings** follows the cursor instead. It explains the current quantity and lists the displayed series with their values. With the time slider focused, use the arrow keys to step through the measurements.
 
+## Choose what stays visible
+
+Open **Tools → Emission → Composition**. The large summary reading shows emitted power at the cursor. Received magnitude and altitude sit beside it. Choose **Altitude**, then **Na · relative** to follow sodium under Thermal. Changing a reading leaves the graph, playback and color settings alone. Choose **Plot line emission** to change the graph separately.
+
+Select a secondary reading and choose **Make primary** to bring it forward. Choosing an existing reading swaps positions. **Restore default strip** restores just these readings. You can still choose measurements after folding the editor. The arrow beside the readings reopens it.
+
 ## Move through a flight
 
 **Watch** opens with the graph hidden. Choose **Graph** or press **G** to show or hide it. **Fold** or **K** sets aside the editor while keeping its draft. Fold and graph visibility work independently. The clock keeps its current play or pause state.

@@ -32,7 +32,15 @@ export type ToolName =
   | 'Illumination'
   | 'After flight'
 
+// The compact summary retains the editor when folded. Reopen it before
+// navigating, so a hidden tool cannot accidentally be toggled closed.
+async function revealFlightTools(page: Page) {
+  const reopen = page.getByTestId('summary-reopen')
+  if (await reopen.isVisible()) await reopen.click()
+}
+
 export async function openTool(page: Page, name: ToolName) {
+  await revealFlightTools(page)
   await page.getByRole('button', { name: 'Tools', exact: true }).click()
   await page
     .getByRole('dialog', { name: 'Flight tools' })
@@ -54,8 +62,13 @@ export async function expectFlightModel(page: Page, model: Model, options?: { ti
 
 export async function showModels(page: Page) {
   const panel = page.getByRole('region', { name: 'Models', exact: true })
-  if (!(await panel.isVisible()))
-    await page.getByRole('button', { name: 'Models', exact: true }).click()
+  await revealFlightTools(page)
+  if (!(await panel.isVisible())) {
+    // In a specialist editor the primary tabs switch between lighting tools.
+    const models = page.getByRole('button', { name: 'Models', exact: true })
+    if (await models.isVisible()) await models.click()
+    else await openTool(page, 'Models')
+  }
   await expect(panel).toBeVisible()
 }
 

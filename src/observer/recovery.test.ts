@@ -40,8 +40,8 @@ describe('Observer workspace', () => {
     study.slot = 'B'
     study.edit({ mode: 'adaptation', initialMag: 1 })
     study.setTarget(760)
-    study.tab = 'target'
-    study.metric = 'margin'
+    study.tab = 'response'
+    study.metric = 'loss'
     study.panelOpen = true
     study.nextMag = 1.2
     study.showGaze = study.showTarget = false
@@ -54,7 +54,8 @@ describe('Observer workspace', () => {
 
     study.initialize()
     expect(study.slot).toBe('A')
-    expect(study.metric).toBe('loss')
+    expect(study.tab).toBe('target')
+    expect(study.metric).toBe('margin')
     expect(study.nextMag).toBe(3)
     expect(study.showTarget && study.showGaze).toBe(true)
     expect(ui.recoveryWindow).toBe(60)

@@ -31,16 +31,9 @@ test('the previous edited meteor is restorable from Flight and from the map', as
   await run('Tools', 'Illumination', 'Try 1 kg fireball')
   await expect(page.getByTestId('flash-mag')).toHaveText('−9.48')
   const cursor = await page.getByLabel('Flight time', { exact: true }).inputValue()
-  await run('Study recovery', 'Observer B', 'Stars', 'HIP 760', '+5s', 'Back to flight')
-  await run(
-    'Tools',
-    'Emission',
-    'Composition',
-    'Na 4×',
-    'Close panel',
-    'Next entry',
-    'Edit experiment',
-  )
+  await run('Study recovery', 'Observer B', 'Target', 'HIP 760', '+5s', 'Back to flight')
+  await openTool(page, 'Emission')
+  await run('Composition', 'Na 4×', 'Close panel', 'Next entry', 'Edit experiment')
   await expect(page.locator('g[data-curve=experiment]')).toHaveCount(0)
   await expect(button(page, 'Loop experiment')).toBeDisabled()
   await run('Restore last experiment')
@@ -49,7 +42,7 @@ test('the previous edited meteor is restorable from Flight and from the map', as
   await expect(button(page, 'Play')).toBeVisible()
   await run('Tools', 'Emission', 'Composition')
   await expect(button(page, 'Na 4×')).toHaveAttribute('aria-pressed', 'true')
-  await run('Tools', 'Illumination')
+  await run('Illumination')
   await expect(page.getByTestId('flash-mag')).toHaveText('−9.48')
   await run('Study recovery')
   for (const name of ['Observer B', 'HIP 760', '+5s']) {
@@ -129,7 +122,8 @@ test('browsing tabs and element charts cannot switch the light source', async ({
   await expect(field(page, 'Emission source')).toHaveValue('profile')
   await expect(button(page, 'Classic')).toHaveAttribute('aria-pressed', 'true')
   await graph.selectOption('fraction')
-  await run('Models', 'Classical', 'Thermal', 'Tools', 'Emission')
+  await showModels(page)
+  await run('Classical', 'Thermal', 'Tools', 'Emission')
   await expect(button(page, 'Classic')).toHaveAttribute('aria-pressed', 'true')
   await expect(field(page, 'Emission source')).toHaveValue('profile')
   await run('Composition', 'Na 4×', 'Spectrum')

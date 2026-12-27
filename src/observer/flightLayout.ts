@@ -7,13 +7,15 @@ export type GraphSize = 'tiny' | 'normal' | 'large'
 // Only the existing FlightEditor fields belong in a private checkpoint.
 export type FlightLayout = { -readonly [K in keyof FlightEditor]: FlightEditor[K] } & {
   shown: boolean
+  dismissed: boolean
   detached: boolean
   graphSize: GraphSize
   sheet: Exclude<SheetSize, 'collapsed'>
 }
-export function flightLayout(): FlightLayout {
+export function flightLayout(shown = false): FlightLayout {
   return {
-    shown: false,
+    shown,
+    dismissed: false,
     detached: false,
     graphSize: 'normal',
     folded: false,

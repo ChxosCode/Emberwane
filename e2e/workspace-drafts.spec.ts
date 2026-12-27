@@ -168,7 +168,7 @@ test('Recovery keeps an unsubmitted catalog search separate from the parked Trai
   const wind = field(page, 'East wind at 95 km')
   await wind.fill('122')
   await wind.press('Enter')
-  await click(page, 'Back to flight', 'Tools', 'After flight', 'Study recovery', 'Stars')
+  await click(page, 'Back to flight', 'Tools', 'After flight', 'Study recovery', 'Target')
   const star = field(page, 'Catalog ID')
   await star.fill('1234567')
   const original = await reload(page)

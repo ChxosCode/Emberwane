@@ -2,12 +2,47 @@
 import { quantity } from '../observer/controlSemantics'
 import ValidatedNumber from './ValidatedNumber.vue'
 import { computed } from 'vue'
-import { elementColors, elementNames, metals, symbols, type Metal } from '../observer/elementPlot'
+import {
+  elementColors,
+  elementNames,
+  elementValues,
+  metals,
+  showValue,
+  symbols,
+  type Metal,
+} from '../observer/elementPlot'
+import { ChartSpline } from '@lucide/vue'
+import { swatch } from '../simulation/emission'
 import { metricMass } from '../observer/breakup'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import { compositionProfiles, type CompositionSettings } from '../simulation/composition'
 
 const { inspection: ui } = defineProps<{ inspection: FlightInspection }>()
+const emit = defineEmits<{ plot: [] }>()
+// Use the same selected component and cursor as the element graph. The mass
+// controls always apply to the incoming body, even when probing one branch.
+const lines = computed(() => {
+  if (!ui.inventory || !ui.materialEmission || !ui.subject) return null
+  return elementValues(
+    {
+      inventory: ui.inventory,
+      light: ui.materialEmission,
+      solution: ui.subject,
+      branchId: ui.componentId,
+      metric: 'signal',
+    },
+    ui.utcMs,
+  )
+})
+const mixtureColor = computed(() =>
+  ui.subject?.sampleMotion(ui.utcMs)?.intensity && ui.materialEmission
+    ? swatch(ui.materialEmission.colorAt(ui.utcMs, ui.componentId))
+    : null,
+)
+function plotLines() {
+  ui.chooseElements('signal')
+  emit('plot')
+}
 const settings = computed(() => ui.compositionSettings)
 const profile = computed(
   () =>
@@ -73,6 +108,41 @@ const scale = (key: Metal) => {
         <option value="enriched">Sodium enriched · 4× CI</option>
       </select>
     </label>
+    <table aria-label="Composition and relative line emission">
+      <thead>
+        <tr>
+          <th>Element</th>
+          <th>Entry mass</th>
+          <th>Lines · relative</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="key in metals" :key="key">
+          <th scope="row">
+            <i :style="{ background: elementColors[key] }"></i>{{ elementNames[key] }}
+          </th>
+          <td class="ui-number">{{ percent(settings.fractions[key]) }}%</td>
+          <td class="ui-number" :data-testid="'line-' + key">
+            {{ showValue(lines?.[key] ?? null) }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="tint">
+      <i
+        :class="{ absent: !mixtureColor }"
+        :style="{ backgroundColor: mixtureColor ?? undefined }"
+      ></i>
+      <span>{{ ui.spectral && ui.useMaterial ? 'Emission color' : 'Mixture preview' }}</span>
+      <span class="ui-number" data-testid="mixture-color">{{ mixtureColor ?? '—' }}</span>
+    </div>
+    <p v-if="ui.componentId">Line strengths follow this track. Edits change the whole meteor.</p>
+    <p v-else-if="!ui.spectral || !ui.useMaterial">
+      Editing the mixture switches the meteor to material-based spectral color.
+    </p>
+    <button type="button" class="plot-lines" @click="plotLines">
+      <ChartSpline :size="15" />Plot line emission
+    </button>
     <div class="section">
       <strong>Mass at entry</strong><span>{{ metricMass(total / 1e6) }} total</span>
     </div>
@@ -163,6 +233,76 @@ const scale = (key: Metal) => {
 <style scoped>
 .editor {
   container-type: inline-size;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: var(--size-note);
+}
+th,
+td {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+}
+thead th {
+  color: var(--secondary);
+  font-size: var(--size-axis);
+}
+th:first-child {
+  text-align: left;
+}
+th i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 2px;
+}
+.tint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+  font-size: var(--size-note);
+  color: var(--secondary);
+}
+.tint .ui-number {
+  margin-left: auto;
+  color: var(--text);
+}
+.tint i {
+  width: 28px;
+  height: 18px;
+  border-radius: 3px;
+}
+.tint .absent {
+  background: repeating-linear-gradient(135deg, transparent 0 4px, var(--line) 4px 8px);
+}
+@media (forced-colors: active) {
+  .tint i:not(.absent) {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}
+.plot-lines {
+  width: 100%;
+  margin-block: var(--space-2) var(--space-3);
+}
+@container (max-width:290px) {
+  table {
+    font-size: var(--size-axis);
+    table-layout: fixed;
+  }
+  th,
+  td {
+    overflow-wrap: anywhere;
+  }
+  th i {
+    display: none;
+  }
 }
 .profile,
 .section,

@@ -40,6 +40,7 @@ import ExploreSky from './components/ExploreSky.vue'
 import ObservationHint from './components/ObservationHint.vue'
 import { createOpeningHints, type OpeningHint } from './observer/openingHints'
 import { flightLayout } from './observer/flightLayout'
+import { summarySelection } from './observer/summaryReadings'
 import ObserverHelp from './components/ObserverHelp.vue'
 import { fireballCommand, flightTools, toggleTool } from './observer/flightTools'
 import {
@@ -331,11 +332,27 @@ const galaxyNotice = computed(() => {
 })
 const actions = computed(() => destinations(visitOrigin.value))
 const inStudy = computed(() => inspection.trainMode || inspection.recoveryMode)
-const inFlight = computed(() => inspection.inspecting && !inStudy.value)
+// Presentation belongs to the selected meteor. Each workspace keeps its own
+// arrangement while an inspector is unmounted. No new scenario fields.
 const flightDisplay = ref(flightLayout())
+const trainDisplay = ref(flightLayout(true))
+const recoveryDisplay = ref(flightLayout(true))
+function newSelections() {
+  return {
+    flight: summarySelection('flight'),
+    train: summarySelection('train'),
+    recovery: summarySelection('recovery'),
+  }
+}
+const selections = ref(newSelections())
 watch(
   [() => inspection.inspecting, () => inspection.selected?.id, () => inspection.editorRevision],
-  () => Object.assign(flightDisplay.value, flightLayout(), { shown: !!inspection.panel }),
+  () => {
+    Object.assign(flightDisplay.value, flightLayout(!!inspection.panel))
+    Object.assign(trainDisplay.value, flightLayout(true))
+    Object.assign(recoveryDisplay.value, flightLayout(true))
+    selections.value = newSelections()
+  },
 )
 
 const workspace = computed(() =>
@@ -1106,8 +1123,15 @@ function handleShortcut(event: KeyboardEvent) {
   }
   if (!snapshot.value && !inspection.inspecting && key === 'i') return
   if (inspection.inspecting && !relationship.active) {
+    if (key === 'g' || key === 'k') {
+      hidden.value = false
+      if (key === 'g') reader.value?.toggleGraph?.()
+      else reader.value?.toggleFold?.()
+      event.preventDefault()
+      return
+    }
     if (inspection.recoveryMode) {
-      if (['a', 'd', 'e', 'c', '1', '2', '3', '4', 't', 'm', 'g', 'v'].includes(key)) return
+      if (['a', 'd', 'e', 'c', '1', '2', '3', '4', 't', 'm', 'v'].includes(key)) return
       if (['j', 'l', 'b', 'r', 'p', 'o'].includes(key)) {
         if (key === 'o') {
           hidden.value = false
@@ -1166,13 +1190,6 @@ function handleShortcut(event: KeyboardEvent) {
     const model = modelKeys[Number(key) - 1]
     if (model) {
       if (!inspection.unsupportedReason(model)) inspection.activate(model)
-      event.preventDefault()
-      return
-    }
-    if (key === 'g' || key === 'k') {
-      hidden.value = false
-      if (key === 'g') reader.value?.toggleGraph?.()
-      else reader.value?.toggleFold?.()
       event.preventDefault()
       return
     }
@@ -1332,7 +1349,7 @@ onBeforeUnmount(() => {
       class="hud"
       :class="{
         carbon: !inspection.inspecting,
-        'carbon-surface flight-hud': inFlight,
+        'carbon-surface flight-hud': inspection.inspecting,
         'bright-sky': optics && optics.zenith.skyMag < 12,
         inspecting: inspection.inspecting,
         training: inspection.trainMode,
@@ -1400,11 +1417,11 @@ onBeforeUnmount(() => {
               @open="cancelSearch"
               @choose="chooseExit"
             />
-            <div v-show="inFlight" id="flight-title"></div>
+            <div v-show="inspection.inspecting" id="flight-title"></div>
           </template>
           <template #tools>
             <div class="tools">
-              <div v-show="inFlight" id="flight-commands"></div>
+              <div v-show="inspection.inspecting" id="flight-commands"></div>
               <button
                 v-if="inspection.inspecting"
                 class="glass"
@@ -1708,6 +1725,9 @@ onBeforeUnmount(() => {
           RecoveryInspector && inspection.recoveryMode && inspection.thermal && optics && terrain
         "
         :terrain="terrain"
+        :display="recoveryDisplay"
+        :selection="selections.recovery"
+        :graph-hidden="hidden || relationship.active || graphics.stage !== 'ready'"
         :inspection="inspection"
         :study="recovery"
         :optics="optics"
@@ -1724,6 +1744,10 @@ onBeforeUnmount(() => {
         ref="reader"
         :current-train-sample="currentTrainSample"
         v-else-if="TrainInspector && inspection.trainMode && inspection.trainRecord && optics"
+        :display="trainDisplay"
+        :selection="selections.train"
+        :clouds="observer.clouds.label"
+        :graph-hidden="hidden || relationship.active || graphics.stage !== 'ready'"
         :inspection="inspection"
         :record="inspection.trainRecord"
         :optics="optics"
@@ -1749,6 +1773,7 @@ onBeforeUnmount(() => {
         :inspection="inspection"
         :key="inspection.editorRevision"
         :display="flightDisplay"
+        :selection="selections.flight"
         :entry="inspection.selected"
         :read-assessment="readFlightAssessment"
         :hold-graph-zoom="holdGraphZoom"
@@ -1880,11 +1905,7 @@ onBeforeUnmount(() => {
     <!-- Safari 27.2 can omit later dialogs from its accessibility tree
          after More has hosted playback selects. Keep this dialog last.
          Its controls use deferred Teleports so they can mount first. -->
-    <MoreActions
-      v-if="ready"
-      ref="more"
-      :class="{ 'carbon-surface': !inspection.inspecting || inFlight }"
-    />
+    <MoreActions v-if="ready" ref="more" class="carbon-surface" />
   </main>
 </template>
 

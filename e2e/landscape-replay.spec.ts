@@ -1,4 +1,4 @@
-import { flightPreview, expectFlightModel } from './tools'
+import { flightPreview, expectFlightModel, waitForSurvey } from './tools'
 import { openSubject, openConditions, openActivity } from './observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -35,6 +35,10 @@ async function swap(p: Page, id: string, close: string) {
   await click(p, close)
 }
 async function picture(p: Page) {
+  // The same frame can first be presented with the fallback background.
+  // Compare only after the survey is installed and the launch dialog is gone.
+  await waitForSurvey(p)
+  await expect(p.getByRole('dialog')).toHaveCount(0)
   await p.evaluate(
     () =>
       new Promise<void>((resolve) =>
@@ -95,21 +99,29 @@ test('a paused study recomputes historical exposure and the visible train under 
     'After flight',
     'Study recovery',
     '+5s',
+    'Gaze',
   )
   const dose = p.getByTestId('eye-dose'),
     target = p.getByTestId('eye-margin'),
     stars = p.getByTestId('eye-count')
-  await expect(target).toContainText('mag margin')
-  const initial = [await dose.innerText(), await target.innerText(), await stars.innerText()]
+  const summary = p.getByRole('region', { name: 'Flyout summary' })
+  await expect(target).toHaveText('−0.637 mag')
+  const initialDose = await dose.innerText()
+  const initialMargin = await target.innerText()
+  await click(p, 'Data')
+  const initialCount = await stars.innerText()
   await swap(p, valley, 'Close observer panel')
   await expect(p.getByTestId('recovery-age')).toHaveText('+5.000 s')
-  await expect(dose).not.toHaveText(initial[0]!)
-  await expect(stars).not.toHaveText(initial[2]!)
-  await expect(target).toHaveText('Blocked')
+  await expect(summary).toContainText('Obscured')
+  await expect(target).toHaveText('—')
+  await expect(stars).not.toHaveText(initialCount)
+  await click(p, 'Gaze')
+  await expect(dose).not.toHaveText(initialDose)
   await swap(p, prairie, 'Close observer panel')
-  await expect(dose).toHaveText(initial[0]!)
-  await expect(target).toHaveText(initial[1]!)
-  await expect(stars).toHaveText(initial[2]!)
+  await expect(dose).toHaveText(initialDose)
+  await expect(target).toHaveText(initialMargin)
+  await click(p, 'Data')
+  await expect(stars).toHaveText(initialCount)
   await click(p, 'Back to flight', 'Tools', 'After flight', 'Simulate persistent train')
   const flux = p.getByTestId('train-flux')
   await expect(flux).toBeVisible()

@@ -65,7 +65,7 @@ test('Train wind corrections follow a split window, rotation and tablet reflow',
   page,
 }) => {
   await open(page, 'Follow a persistent train')
-  await tap(page, 'Train settings')
+  await expect(button(page, 'Collapse Train settings')).toBeVisible()
   const wind = page.getByLabel('East wind at 95 km')
   await wind.fill('123')
   for (const [width, height, visible, top] of [
@@ -87,7 +87,7 @@ test('Train wind corrections follow a split window, rotation and tablet reflow',
       'Play train',
       'Back 10 seconds',
       'Forward 10 seconds',
-      page.locator('.edit-stamp'),
+      page.getByTestId('train-age'),
     )
   }
   await tapPosition(page, 'Restore value')
@@ -100,15 +100,7 @@ test('Recovery keeps a selected observer and unsubmitted catalog ID above an off
   page,
 }) => {
   await open(page, 'Explore a fireball')
-  await tap(
-    page,
-    'Tools',
-    'After flight',
-    'Study recovery',
-    'Observer A settings',
-    'Observer B',
-    'Stars',
-  )
+  await tap(page, 'Tools', 'After flight', 'Study recovery', 'Observer B', 'Target')
   const id = page.getByLabel('Catalog ID')
   await id.fill('999999')
   await keyboard(page, 380, 230)
@@ -119,7 +111,7 @@ test('Recovery keeps a selected observer and unsubmitted catalog ID above an off
     'Find star',
     'Back to flight',
     'Play recovery',
-    page.locator('.edit-stamp'),
+    page.getByTestId('recovery-age'),
   )
   await page.setViewportSize({ width: 844, height: 390 })
   await keyboard(page, 180, 90)
@@ -129,7 +121,7 @@ test('Recovery keeps a selected observer and unsubmitted catalog ID above an off
     'Find star',
     'Back to flight',
     'Play recovery',
-    page.locator('.edit-stamp'),
+    page.getByTestId('recovery-age'),
   )
   await expect(id).toBeFocused()
   await expect(id).toHaveValue('999999')

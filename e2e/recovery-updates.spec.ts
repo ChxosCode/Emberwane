@@ -39,6 +39,7 @@ test('a complex erosion trial holds the study while gaze edits settle and reopen
   await button('Inspect trial emission peak').click()
   await openTool(page, 'After flight')
   await button('Study recovery').click()
+  await button('Gaze').click()
   const gaze = page.getByRole('slider', { name: 'Gaze azimuth' })
   await expect(gaze).toBeVisible({ timeout: 15000 })
   await button('+5s').click()
@@ -73,16 +74,23 @@ test('a complex erosion trial holds the study while gaze edits settle and reopen
   await expect(notice).toHaveAttribute('aria-live', 'polite')
   await expect(notice).toHaveText('Recovery readings updated for observer A.')
   const reticle = page.getByRole('img', { name: 'Fixed gaze direction' })
-  const horizontal = () => reticle.evaluate((el) => parseFloat((el as HTMLElement).style.left))
-  await expect.poll(horizontal).toBeCloseTo(50, 1)
+  // Centering follows the available sky beside the inspector.
+  const horizontal = () =>
+    reticle.evaluate((el) => {
+      const bounds = el.closest<HTMLElement>('.ui-study')!
+      const sky = JSON.parse(bounds.dataset.preview!)
+      const center = (100 * (sky.left + sky.width / 2)) / bounds.clientWidth
+      return parseFloat((el as HTMLElement).style.left) - center
+    })
+  await expect.poll(horizontal).toBeCloseTo(0, 1)
   await page.keyboard.press('ArrowLeft')
-  await expect.poll(horizontal).not.toBeCloseTo(50, 1)
+  await expect.poll(horizontal).not.toBeCloseTo(0, 1)
   await button('Center gaze direction').click()
-  await expect.poll(horizontal).toBeCloseTo(50, 1)
+  await expect.poll(horizontal).toBeCloseTo(0, 1)
   await page.keyboard.press('ArrowRight')
-  await expect.poll(horizontal).not.toBeCloseTo(50, 1)
+  await expect.poll(horizontal).not.toBeCloseTo(0, 1)
   await page.keyboard.press('r')
-  await expect.poll(horizontal).toBeCloseTo(50, 1)
+  await expect.poll(horizontal).toBeCloseTo(0, 1)
   await button('Back to flight').click()
   await openTool(page, 'After flight')
   await button('Study recovery').click()

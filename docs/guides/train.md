@@ -6,7 +6,7 @@ A meteor’s bright head may vanish in a fraction of a second. Gas released alon
 
 1. From the observing sky choose **Explore → Follow a persistent train**. This Chicago Geminid releases grains as it flies. The study opens paused one minute after the flight ends. The time reads **+1:00**.
 2. Choose **+2m**, then **Fit**. If you see a camera selector, switch from **Centroid** to **Fixed**. This holds your view steady while the gas moves. On small screens look in **More** for time jumps and camera controls.
-3. Open **Train settings → Wind**. On a large screen the panel may already be open. Choose **Still**, then **East**, then **Shear** without changing the time. Fold the panel between changes if you need more sky.
+3. Choose **Wind** below the readings. If folded, use the arrow beside the readings to reopen **Train settings**. Choose **Still**, then **East**, then **Shear** without changing the time. Fold the panel between changes if you need more sky.
 4. Select **Path** to draw the meteor’s original route. Compare the gap between the route and the glow near each end. With East, all three wind layers move toward the east. With Shear, the wind changes with height and the train bends.
 5. Open **Data** and compare **Mean drift** for Still and Shear. Choose **Fit** again if the brightest patch has drifted off screen.
 
@@ -20,13 +20,19 @@ The train needs the vapor released by a Thermal flight or a modified Thermal tri
 
 ## Read the train at one instant
 
+**Light** and **Data** show the observation’s cloud setting. To try a different sky, set clouds in **Sky → Atmosphere → Edit clouds** before inspecting a meteor. The wind here moves glowing gas independently of the clouds.
+
+The summary starts with received light, source light and mean drift. Select **Mean drift → Make primary** to follow the effect of wind. Other choices include length, width and the vapor deposited over the whole flight. The graph keeps showing the two sources of emitted light.
+
+Use the arrow beside the tabs or **K** to fold the controls. The summary and graph remain usable. **Graph** or **G** hides and restores the plot. You can also detach the graph or expand the timeline. These choices stay with Train while you visit Flight or Recovery for the same meteor.
+
 Choose **Help → Current view** or **More → Current view** on a phone. With the sky focused, **S** opens the same snapshot. It gives the dominant source of light, separate source and received measurements, and mean drift. The snapshot stays fixed until **Refresh**.
 
 A train can produce light while the modeled signal at the site is zero. This can happen with a blocked view or extremely faint light. When the model cannot locate a luminous patch, drift is unavailable. A measured drift of zero means the luminous material has stayed in place.
 
 ## Read the clock and the curves
 
-Time is measured from the end of the last physical branch. **End** takes you to zero. Negative times fall during the incoming flight. **Emission peak** jumps to the meteor’s maximum emitted power. Each part of the train starts aging as its own material is released.
+Time is measured from the end of the last physical branch. **Flight end** takes you to zero. Negative times fall during the incoming flight. **Emission peak** jumps to the meteor’s maximum emitted power. Each part of the train starts aging as its own material is released.
 
 Drag across the graph to pause and seek. Choose **First 30 s** to examine the two curves just after the flight. From +2 minutes this returns the cursor to zero and a brief message identifies the jump. **All 15 min** shows the full study. Choose **Chart readings** to read both values at the cursor.
 
@@ -57,7 +63,7 @@ With the sky focused, **J** steps back and **L** steps forward. Hold Alt for a o
 
 If autosave stops, keep this tab open. Retry when storage is available or use **Review work**. **Keep work** preserves an unavailable autosave. If a separate copy is available, use it to preserve your current edits. Exporting the underlying sky excludes this train study.
 
-**Back to flight** keeps this study. Choose **Tools → After flight → Resume train** to return to the saved offset. **Reset** in Wind, Deposits or Light restores the default train settings. **End experiment** discards train edits and returns to Flight with your physical trial intact.
+**Back to flight** keeps this study. Choose **Tools → After flight → Resume train** to return paused at the saved offset with your camera, speed and path settings. **Reset** in Wind, Deposits or Light restores the default train settings. **End experiment** discards train edits and returns to Flight with your physical trial intact.
 
 The current observation can retain one previous edited meteor in this tab. After a reload, choose **Explore → My scenarios → Resume** beside a Train autosave. It reopens paused at the recorded offset from the end of flight. Use **Restore last experiment** in **Sky → Meteors → Meteor activity** to recover an edited flight, then resume its train. Check the entry time before replacing a stored experiment.
 

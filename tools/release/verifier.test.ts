@@ -59,7 +59,6 @@ it.each([
   'flashes.js',
   'CloudEditor.js',
   'CloudEditor.css',
-  'arrow-up.js',
   'copy.js',
   'dices.js',
 ])('requires the reviewed %s only for a cloud-capable build', (name) => {
@@ -74,6 +73,37 @@ it.each([
   // and content checks before we report the remaining missing files.
   expect(() => check()).toThrow(/^Missing required assets:/)
   expect(() => check(temporary())).toThrow(/Unreviewed/)
+})
+
+it.each(['js', 'css'])(
+  'requires a reviewed study transport %s for the candidate generation',
+  (ext) => {
+    const dir = temporary()
+    mkdirSync(join(dir, 'assets'))
+    const old = temporary()
+    const check = (source?: string) => checkDistribution(dir, inventory(dir), '/', source)
+    const file = (name: string) => join(dir, 'assets', name + '-12345678.' + ext)
+    writeFileSync(join(dir, 'index.html'), '<!doctype html>')
+    expect(() => check()).toThrow('StudyTransport.' + ext)
+    expect(() => check(old)).toThrow('TimelineAge.' + ext)
+    writeFileSync(file('StudyTransport'), ext === 'css' ? 'p{color:red}' : 'export {}')
+    expect(() => check()).toThrow(/^Missing required assets:/)
+    expect(() => check(old)).toThrow(/Unreviewed/)
+  },
+)
+
+it('requires the separate arrow only for the earlier cloud editor', () => {
+  const previous = temporary()
+  mkdirSync(join(previous, 'src/components'), { recursive: true })
+  writeFileSync(join(previous, 'src/components/CloudEditor.vue'), '<template />')
+  const dir = temporary()
+  mkdirSync(join(dir, 'assets'))
+  const check = (source?: string) => checkDistribution(dir, inventory(dir), '/', source)
+  writeFileSync(join(dir, 'index.html'), '<!doctype html>')
+  expect(() => check(previous)).toThrow('arrow-up.js')
+  writeFileSync(join(dir, 'assets', 'arrow-up-12345678.js'), 'export {}')
+  expect(() => check(previous)).toThrow(/^Missing required assets:/)
+  expect(() => check()).toThrow(/Unreviewed/)
 })
 
 it.each(['CloudEditor-87654321.js', 'CloudEditorStudy-12345678.js'])(

@@ -115,7 +115,7 @@ function copy() {
         from +
         ' over ' +
         to +
-        ', including exposure, optics, sky illumination and landscape lighting.',
+        ', including exposure, optics, sky and landscape lighting, and the reference surface.',
       action: 'Replace appearance ' + to,
     },
     () => {
@@ -208,65 +208,10 @@ function resetWithFeedback() {
 
 <template>
   <div class="appearance-controls" :class="{ measuring: tab === 'inspect' }">
-    <div class="row preview">
-      <button
-        aria-label="Clean preview"
-        :title="shortcut('Hide the path, ring and annotations', 'T')"
-        :aria-pressed="!ui.paths"
-        @click="ui.paths = !ui.paths"
-      >
-        Clean preview
-      </button>
-      <button
-        aria-label="Follow"
-        title="Keep the current target centered"
-        :aria-pressed="ui.follow"
-        @click="ui.follow = !ui.follow"
-      >
-        <Focus :size="14" />Follow
-      </button>
-      <button
-        aria-label="Enhanced"
-        :title="enhancementDetail"
-        :aria-description="enhancementDetail"
-        :aria-pressed="ui.enhanced"
-        @click="ui.enhanced = !ui.enhanced"
-      >
-        <Sun :size="14" />{{ ui.enhanced ? 'Enhanced · 40×' : 'Enhanced' }}
-      </button>
-    </div>
-    <p v-if="ui.enhanced">
-      {{ enhancementDetail }} Clipping and percent of display white reflect this gain.
+    <p class="slot-scope">
+      <strong>Appearance {{ ui.appearanceSlot }}</strong> · Exposure, optics, lighting and reference
+      surface
     </p>
-    <div v-if="tab !== 'illumination'" class="row field">
-      <label for="inspect-fov"
-        ><span>Field of view</span>
-        <strong class="ui-number" data-testid="inspection-fov">{{ fovLabel }}</strong></label
-      >
-      <button
-        v-for="f in [30, 10, 5, 2, 1]"
-        :key="f"
-        :aria-label="'Inspect at ' + f + (f === 1 ? ' degree' : ' degrees')"
-        :aria-pressed="view.fov === f"
-        title="Set the field of view and follow the meteor"
-        @click="adjustField(f, true)"
-      >
-        {{ f }}°
-      </button>
-    </div>
-    <input
-      v-if="tab !== 'illumination'"
-      id="inspect-fov"
-      aria-label="Inspection field of view"
-      type="range"
-      :min="minInspectionFov"
-      :max="maxFov"
-      step="0.1"
-      :value="view.fov"
-      :style="fill(view.fov, minInspectionFov, maxFov)"
-      :aria-valuetext="quantity(Number(view.fov.toFixed(1)), '°')"
-      @input="adjustField(control($event))"
-    />
     <div
       v-if="tab !== 'illumination'"
       class="tabs ui-segments"
@@ -384,7 +329,7 @@ function resetWithFeedback() {
     </template>
     <template v-else-if="tab === 'optics'">
       <div class="title"><strong>Optical profile</strong><span>All visible meteors</span></div>
-      <div class="modes ui-segments">
+      <div class="modes ui-segments" role="group" aria-label="Optical profile">
         <button
           v-for="id in ['refined', 'reference'] as const"
           :key="id"
@@ -573,6 +518,66 @@ function resetWithFeedback() {
         </p>
       </template>
     </template>
+    <div class="title rule"><strong>Preview</strong><span>Shared by A and B</span></div>
+    <div class="row preview">
+      <button
+        aria-label="Clean preview"
+        :title="shortcut('Hide the path, ring and annotations', 'T')"
+        :aria-pressed="!ui.paths"
+        @click="ui.paths = !ui.paths"
+      >
+        Clean preview
+      </button>
+      <button
+        aria-label="Follow"
+        title="Keep the current target centered"
+        :aria-pressed="ui.follow"
+        @click="ui.follow = !ui.follow"
+      >
+        <Focus :size="14" />Follow
+      </button>
+      <button
+        aria-label="Enhanced"
+        :title="enhancementDetail"
+        :aria-description="enhancementDetail"
+        :aria-pressed="ui.enhanced"
+        @click="ui.enhanced = !ui.enhanced"
+      >
+        <Sun :size="14" />{{ ui.enhanced ? 'Enhanced · 40×' : 'Enhanced' }}
+      </button>
+    </div>
+    <p v-if="ui.enhanced">
+      {{ enhancementDetail }} Clipping and percent of display white reflect this gain.
+    </p>
+    <div v-if="tab !== 'illumination'" class="row field">
+      <label for="inspect-fov"
+        ><span>Field of view</span>
+        <strong class="ui-number" data-testid="inspection-fov">{{ fovLabel }}</strong></label
+      >
+      <button
+        v-for="f in [30, 10, 5, 2, 1]"
+        :key="f"
+        :aria-label="'Inspect at ' + f + (f === 1 ? ' degree' : ' degrees')"
+        :aria-pressed="view.fov === f"
+        title="Set the field of view and follow the meteor"
+        @click="adjustField(f, true)"
+      >
+        {{ f }}°
+      </button>
+    </div>
+    <input
+      v-if="tab !== 'illumination'"
+      id="inspect-fov"
+      aria-label="Inspection field of view"
+      type="range"
+      :min="minInspectionFov"
+      :max="maxFov"
+      step="0.1"
+      :value="view.fov"
+      :style="fill(view.fov, minInspectionFov, maxFov)"
+      :aria-valuetext="quantity(Number(view.fov.toFixed(1)), '°')"
+      @input="adjustField(control($event))"
+    />
     <div class="row actions">
       <button aria-label="Reset appearance" @click="resetWithFeedback">
         <RotateCcw :size="13" />Reset
@@ -580,7 +585,7 @@ function resetWithFeedback() {
       <button
         :aria-label="'To ' + other + ' · Copy appearance'"
         :aria-description="'From ' + ui.appearanceSlot + ' to ' + other"
-        :title="'Copy settings to ' + other"
+        :title="'Copy exposure, optics, lighting and reference surface to ' + other"
         @click="copy"
       >
         <Copy :size="13" />{{ 'To ' + other }}
@@ -599,6 +604,9 @@ function resetWithFeedback() {
         <Repeat :size="13" />Loop
       </button>
     </div>
+    <p>
+      Reset restores {{ ui.appearanceSlot }}. Copy replaces {{ other }} with this slot’s settings.
+    </p>
     <p v-if="feedback" class="action-feedback" role="status">{{ feedback }}</p>
     <details>
       <summary>Comparing views and measurements</summary>
@@ -630,6 +638,10 @@ function resetWithFeedback() {
   gap: var(--space-2);
   color: var(--secondary);
   font-size: var(--size-body);
+}
+.slot-scope strong {
+  color: var(--text);
+  font-weight: 550;
 }
 .measuring {
   gap: var(--space-1);
@@ -768,7 +780,7 @@ input[type='checkbox'] {
   flex: none;
 }
 .shares i:last-child {
-  background: var(--action);
+  background: #ffbe7d;
 }
 .extent {
   display: grid;
@@ -786,7 +798,7 @@ input[type='checkbox'] {
   width: 100%;
   height: 46px;
   overflow: visible;
-  background: #070d195e;
+  background: var(--carbon-deep);
 }
 details,
 p {

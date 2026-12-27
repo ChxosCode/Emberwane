@@ -1,4 +1,4 @@
-import { flightPreview, openTool } from './tools'
+import { flightPreview, openTool, waitForSurvey } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -53,6 +53,10 @@ test('the illumination panel distinguishes the end of the flash from a disabled 
 
 // The same sky and ridge crop stays clear of the facts card, tools and timeline.
 async function frame(page: Page) {
+  // Both the loading dialog backdrop and the late sky survey change sky
+  // pixels. Use the same fully presented state on the original and return.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await waitForSurvey(page)
   await page.evaluate(
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
