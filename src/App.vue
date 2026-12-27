@@ -23,7 +23,7 @@ import ConfirmChange from './components/ConfirmChange.vue'
 import WorkspaceExits from './components/WorkspaceExits.vue'
 import { destinations, restoreRoute, type Exit } from './observer/navigation'
 import { provideNavigationSurfaces } from './observer/navigationSurfaces'
-import MoreActions from './components/MoreActions.vue'
+import UtilityShelf from './components/UtilityShelf.vue'
 import { provideActionLayout } from './observer/compactLayout'
 import { availableFocusTarget, useCompactPanel } from './observer/usePanelFocus'
 import { timelineIncrement } from './observer/timelineSteps'
@@ -80,6 +80,7 @@ import {
   Maximize,
   Minimize,
   QuestionMark,
+  ScanEye,
 } from '@lucide/vue'
 import CarbonHeader from './components/carbon/CarbonHeader.vue'
 import ObservationDialog from './components/ObservationDialog.vue'
@@ -104,16 +105,17 @@ import {
 
 const props = defineProps<{ start?: ObservationStart; manualCheckpoints?: boolean }>()
 const canvas = ref<HTMLCanvasElement | null>(null)
-const help = ref<InstanceType<typeof ObserverHelp> | null>(null)
 const settings = ref<InstanceType<typeof ObservationDialog> | null>(null)
-const cameraPanel = ref<InstanceType<typeof CameraPanel> | null>(null)
 const hidden = ref(false)
 const shortcuts = provideShortcuts()
 const surfaces = provideNavigationSurfaces()
 const shortcut = (label: string, key: string) => shortcutTitle(label, key, shortcuts.value)
-const { compact, short, narrowRail } = provideActionLayout()
+const { compact, short, narrowRail, rail: sideLayout } = provideActionLayout()
+const readingInFront = computed(
+  () => compact.value && !!utilities.value?.hasReading && !inspection.inspecting,
+)
 const narrowSky = useCompactPanel('(max-width:1060px)')
-const more = ref<InstanceType<typeof MoreActions> | null>(null)
+const utilities = useTemplateRef<InstanceType<typeof UtilityShelf>>('utilities')
 const moreButton = ref<HTMLButtonElement | null>(null)
 const header = ref<HTMLElement | null>(null)
 const startInDemo = new URLSearchParams(window.location.search).has('demo')
@@ -290,7 +292,9 @@ const {
   sync: syncSky,
   explore: discoverWork,
   protect: protectSky,
-} = useScenarioLibrary(observer, saved, checkpoints)
+} = useScenarioLibrary(observer, saved, checkpoints, (commit) =>
+  rail.protectDrafts(() => commit(rail.dirty.settings)),
+)
 // Keep scenario operations on the mounted component. No route or browser
 // global is needed to invoke them from a host.
 defineExpose({
@@ -371,17 +375,20 @@ const workspace = computed(() =>
 
 // Only the active inspector is mounted. Pull its existing readings on demand
 // without loading another workspace or subscribing Help to the frame clock.
-function currentView(): ViewSnapshot {
+const timeHeld = computed(
+  () =>
+    preparation.value !== 'ready' ||
+    !!loadingWorkspace.value ||
+    (inspection.recoveryMode && !!recovery.notice),
+)
+function currentView(cameraHeld = false): ViewSnapshot {
   const reading = observer.currentOptics()
   const { stamp, context } = describeView({
     sky: reading?.clouds ? { ...reading.sky, utcMs: reading.clouds.utcMs } : snapshot.value,
     landscapeName: landscapes[scenery.id].name,
     camera: view,
     playing: playing.value,
-    held:
-      preparation.value !== 'ready' ||
-      !!loadingWorkspace.value ||
-      (inspection.recoveryMode && !!recovery.notice),
+    held: timeHeld.value || cameraHeld,
     speed: rate.value,
     elapsed: seconds.value,
     entriesEnabled: entriesEnabled.value,
@@ -562,15 +569,15 @@ function browseSkies() {
 
 function showMore() {
   cancelSearch()
-  more.value?.show()
+  utilities.value?.show('more', moreButton.value)
 }
 
 // Keep an open panel with the focused control when a wide map folds.
 // Otherwise prefer the activity panel, including any in-progress search.
 watch([compact, short, narrowRail], async ([small], [wasSmall]) => {
   const focused = document.activeElement
-  const restore = more.value?.beforeReflow(focused)
-  if (!small && inspection.inspecting) more.value?.close()
+  const restore = utilities.value?.beforeReflow(focused)
+  if (!small && inspection.inspecting) utilities.value?.closeMore()
   if (small && !wasSmall && skyExpanded.value && entriesExpanded.value) {
     if (focused?.closest('.panel') || (!inspection.flightsEnabled && !entriesEnabled.value))
       entriesExpanded.value = false
@@ -670,7 +677,7 @@ function restoreSkyFocus(previous: HTMLElement | null) {
     previous.focus({ preventScroll: true })
     return
   }
-  if (previous && more.value?.focusOnOpen(previous, moreButton.value)) return
+  if (previous && utilities.value?.focusOnOpen(previous, moreButton.value)) return
   // The expand button is unmounted while the editor is a side rail.
   if (previous?.hasAttribute('data-resize-editor')) {
     const grips = Array.from(document.querySelectorAll<HTMLElement>('[data-resize-editor]')).filter(
@@ -701,7 +708,7 @@ watch(
   () => graphics.value.stage,
   async (stage) => {
     if (stage !== 'ready') {
-      cameraPanel.value?.close()
+      utilities.value?.reset()
       return
     }
     await nextTick()
@@ -772,6 +779,7 @@ const composer = useTemplateRef('composer')
 const exploreDialog = useTemplateRef('exploreDialog')
 const meteorDialog = useTemplateRef('meteorDialog')
 const rail = provideCarbonWorkspace({
+  ask: observer.ask,
   get openingMs() {
     const epoch = observationSetup().observation.epochUtcMs
     return scenarioOpening.value ? resolveTime(epoch, scenarioOpening.value.time) : epoch
@@ -830,7 +838,8 @@ function dialogClosed(event: Event) {
     !event.target.classList.contains('carbon-dialog')
   )
     return
-  if (!document.querySelector('dialog.carbon-dialog[open]')) forgetWorkspace()
+  if (graphics.value.stage === 'ready' && !document.querySelector('dialog.carbon-dialog[open]'))
+    forgetWorkspace()
 }
 onMounted(() => document.addEventListener('close', dialogClosed, true))
 onBeforeUnmount(() => document.removeEventListener('close', dialogClosed, true))
@@ -867,7 +876,7 @@ watch(
       host ||
       !(
         prior === 'standalone' ||
-        (oldAction && !action && document.activeElement?.closest('.sky-status, #more-display'))
+        (oldAction && !action && document.activeElement?.closest('.sky-status, #more-scenario'))
       )
     )
       return
@@ -889,15 +898,13 @@ function hideControls() {
     document.querySelector<HTMLElement>('.hud :popover-open')?.hidePopover()
   hidden.value = true
 }
-function showHelp(direct = false) {
+function showHelp(direct = false, event?: MouseEvent) {
   cancelSearch()
-  help.value?.show(direct)
+  utilities.value?.show(direct ? 'view' : 'help', event?.currentTarget)
 }
 function showCamera() {
-  if (!cameraPanel.value || cameraPanel.value.isOpen()) return
   cancelSearch()
-  holdCamera(true)
-  cameraPanel.value.show()
+  utilities.value?.show('camera')
 }
 function adjustCamera(change: Partial<View>) {
   const turnCamera =
@@ -911,15 +918,14 @@ function adjustCamera(change: Partial<View>) {
   }
   Object.assign(view, change)
 }
-async function dismissCamera() {
-  holdCamera(false)
-  await nextTick()
+function utilityFallback() {
   if (graphics.value.stage !== 'ready' || document.querySelector('dialog[open]')) return
-  if (relationship.active)
+  if (hidden.value) canvas.value?.focus({ preventScroll: true })
+  else if (relationship.active)
     document
       .querySelector<HTMLButtonElement>('.study-actions [aria-label="Camera"]')
       ?.focus({ preventScroll: true })
-  else focusHeader(compact.value ? 'More' : 'Camera')
+  else focusHeader(compact.value ? 'More' : 'Help')
 }
 function showSettings() {
   if (!settings.value || settings.value.isOpen()) return
@@ -1043,6 +1049,17 @@ const { reset: resetGestures, ...gestures } = skyGestures(
   },
 )
 const placing = computed(() => !!observer.clouds.aim)
+watch(
+  [
+    workspace,
+    observationRevision,
+    hidden,
+    placing,
+    () => relationship.active,
+    () => inspection.selected?.id,
+  ],
+  () => utilities.value?.reset(),
+)
 watch([canvas, workspace, hidden, () => relationship.active, placing], resetGestures)
 watch(
   () => observer.clouds.aim,
@@ -1337,6 +1354,7 @@ function handleShortcut(event: KeyboardEvent) {
       else hideControls()
       break
     case 'escape':
+      if (utilities.value?.dismissReading()) break
       if (hidden.value) hidden.value = false
       else if (surfaces.dismiss()) break
       else if (inspection.recoveryMode) leaveRecovery()
@@ -1418,6 +1436,7 @@ onBeforeUnmount(() => {
         carbon: !inspection.inspecting,
         'carbon-surface flight-hud': inspection.inspecting,
         'bright-sky': optics && optics.zenith.skyMag < 12,
+        'reading-in-front': readingInFront,
         inspecting: inspection.inspecting,
         training: inspection.trainMode,
       }"
@@ -1444,7 +1463,7 @@ onBeforeUnmount(() => {
           :mapped="!!snapshot"
           :compact="compact"
           :expanded="skyExpanded"
-          :covered="skyExpanded || entriesExpanded"
+          :covered="skyExpanded || entriesExpanded || readingInFront"
           @settings="showSettings"
           @toggle="toggleSky"
           @find="skyPanelRef?.openFind()"
@@ -1501,7 +1520,7 @@ onBeforeUnmount(() => {
               >
                 <SlidersHorizontal />
               </button>
-              <Teleport defer to="#more-display" :disabled="!compact">
+              <Teleport defer to="#more-scenario" :disabled="!compact">
                 <button
                   v-if="!inspection.inspecting && snapshot && library.canSave"
                   type="button"
@@ -1524,7 +1543,7 @@ onBeforeUnmount(() => {
                   <Share2 aria-hidden="true" /><span v-if="compact">Share saved sky</span>
                 </button>
               </Teleport>
-              <Teleport defer to="#more-display" :disabled="!compact">
+              <Teleport defer to="#more-scenario" :disabled="!compact">
                 <button
                   v-if="compact && snapshot && !inspection.inspecting"
                   type="button"
@@ -1574,34 +1593,49 @@ onBeforeUnmount(() => {
                     {{ library.canResolve ? 'Resolve conflict' : library.checkpointAction }}
                   </button>
                 </template>
+              </Teleport>
+              <template v-if="!compact">
                 <button
-                  v-if="compact"
+                  v-if="inspection.inspecting"
                   type="button"
-                  aria-haspopup="dialog"
-                  :aria-keyshortcuts="shortcuts ? 'S' : undefined"
-                  @click="showHelp(true)"
-                >
-                  <NotebookText aria-hidden="true" />Current view
-                </button>
-                <button
-                  v-if="compact || inspection.inspecting"
-                  type="button"
-                  :class="{ glass: !compact }"
+                  class="glass"
                   aria-label="Camera"
                   aria-haspopup="dialog"
                   title="Camera · Aim and zoom the sky"
                   @click="showCamera"
                 >
-                  <Move aria-hidden="true" /><span v-if="compact">Camera</span>
+                  <Move aria-hidden="true" />
                 </button>
                 <button
-                  :class="{ glass: !compact }"
+                  v-if="!inspection.inspecting"
+                  type="button"
+                  class="glass capture-reading"
+                  :title="
+                    shortcut(
+                      utilities?.hasReading ? 'Return to captured reading' : 'Capture current view',
+                      'S',
+                    )
+                  "
+                  :aria-label="
+                    utilities?.hasReading ? 'Return to captured reading' : 'Capture current view'
+                  "
+                  :aria-keyshortcuts="shortcuts ? 'S' : undefined"
+                  @click="showHelp(true, $event)"
+                >
+                  <ScanEye aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="glass"
                   :title="shortcut('Help', '?')"
                   aria-label="Help"
-                  @click="showHelp()"
+                  aria-haspopup="dialog"
+                  @click="showHelp(false, $event)"
                 >
-                  <QuestionMark /><span v-if="compact">Help</span>
+                  <QuestionMark />
                 </button>
+              </template>
+              <Teleport defer to="#more-display" :disabled="!compact">
                 <button
                   :class="{ glass: !compact }"
                   :title="shortcut('Hide controls', 'H') + ' · Click sky to restore'"
@@ -1632,10 +1666,7 @@ onBeforeUnmount(() => {
               >
                 <Ellipsis :size="18" /><span v-if="inspection.inspecting">More</span>
               </button>
-              <Teleport v-if="!inspection.inspecting" defer to="#more-display">
-                <button v-if="!compact" type="button" @click="showHelp(true)">
-                  <NotebookText aria-hidden="true" />Current view
-                </button>
+              <Teleport v-if="!inspection.inspecting" defer to="#more-scenario">
                 <button type="button" aria-haspopup="dialog" @click="browseSkies">
                   <FolderOpen aria-hidden="true" />My scenarios
                 </button>
@@ -1643,7 +1674,7 @@ onBeforeUnmount(() => {
             </div>
           </template>
         </CarbonHeader>
-        <p v-if="fullscreenNotice" role="status" class="fullscreen-notice ui-panel">
+        <p v-if="fullscreenNotice" role="status" class="fullscreen-notice ui-panel carbon-surface">
           {{ fullscreenNotice }}
         </p>
       </header>
@@ -1745,7 +1776,7 @@ onBeforeUnmount(() => {
           :view="view"
           :minimum="cameraMinimum"
           :compact="compact"
-          :covered="skyExpanded || entriesExpanded"
+          :covered="skyExpanded || entriesExpanded || (readingInFront && sideLayout)"
           :reset-description="resetDescription"
           :numerical="numerical"
           :seconds="seconds"
@@ -1886,29 +1917,31 @@ onBeforeUnmount(() => {
         </template>
       </FlightInspector>
     </div>
-    <LandscapeTransition :hidden="hidden" :graphics-ready="graphics.stage === 'ready'" />
-    <ConfirmChange :prompt="confirmation" @resolve="resolveConfirmation" />
-    <SkyStatus
-      v-if="
-        ready &&
-        graphics.stage === 'ready' &&
-        exampleStatus !== 'loading' &&
-        exampleStatus !== 'failed'
-      "
-      :model="inspection.skyModel"
-      :preparation="preparation"
-      :issue="skyFailure"
-      :timing="skyTiming"
-      :navigating="navigating"
-      :hidden="hidden || placing"
-      :message="saveMessage || message || galaxyNotice"
-      :work-issue="library.checkpointIssue"
-      :work-action="library.checkpointAction"
-      @work="checkWork"
-      :inspecting="inspection.inspecting"
-      :show-waiting="!inspection.trainMode || playing"
-      @retry="restartSky"
-    />
+    <div class="sky-feedback">
+      <LandscapeTransition :hidden="hidden" :graphics-ready="graphics.stage === 'ready'" />
+      <ConfirmChange :prompt="confirmation" @resolve="resolveConfirmation" />
+      <SkyStatus
+        v-if="
+          ready &&
+          graphics.stage === 'ready' &&
+          exampleStatus !== 'loading' &&
+          exampleStatus !== 'failed'
+        "
+        :model="inspection.skyModel"
+        :preparation="preparation"
+        :issue="skyFailure"
+        :timing="skyTiming"
+        :navigating="navigating"
+        :hidden="hidden || placing"
+        :message="saveMessage || message || galaxyNotice"
+        :work-issue="library.checkpointIssue"
+        :work-action="library.checkpointAction"
+        @work="checkWork"
+        :inspecting="inspection.inspecting"
+        :show-waiting="!inspection.trainMode || playing"
+        @retry="restartSky"
+      />
+    </div>
     <MeteorHost ref="meteorDialog" v-if="ready" :inspection="inspection" />
     <ScenarioHost
       v-if="ready"
@@ -1917,13 +1950,6 @@ onBeforeUnmount(() => {
       :library="library"
       @settings="showSettings"
       @aurora="skyPanelRef?.openAurora()"
-    />
-    <CameraPanel
-      ref="cameraPanel"
-      :view="view"
-      :minimum="cameraMinimum"
-      @adjust="adjustCamera"
-      @dismiss="dismissCamera"
     />
     <ObservationDialog
       ref="settings"
@@ -1942,17 +1968,6 @@ onBeforeUnmount(() => {
       :featured="!!featured"
       @apply="configure"
       @dismiss="holdSettings(false)"
-    />
-    <ObserverHelp
-      ref="help"
-      :playing="playing"
-      :featured="!!featured"
-      :actions="actions"
-      :reset-description="resetDescription"
-      :current-view="currentView"
-      :inspection="inspection"
-      :map="!!snapshot"
-      :example="example"
     />
     <SkyInterruption
       :ready="ready"
@@ -1974,7 +1989,40 @@ onBeforeUnmount(() => {
     <!-- Safari 27.2 can omit later dialogs from its accessibility tree
          after More has hosted playback selects. Keep this dialog last.
          Its controls use deferred Teleports so they can mount first. -->
-    <MoreActions v-if="ready" ref="more" class="carbon-surface" />
+    <UtilityShelf
+      v-if="ready"
+      ref="utilities"
+      :current-view="currentView"
+      :playing="playing"
+      :held="timeHeld"
+      :inspecting="inspection.inspecting"
+      :study="relationship.active"
+      @hold="holdCamera"
+      @fallback="utilityFallback"
+    >
+      <template #camera>
+        <CameraPanel
+          :view="view"
+          :minimum="cameraMinimum"
+          @adjust="adjustCamera"
+          :reset-description="
+            inspection.inspecting || relationship.active ? undefined : resetDescription
+          "
+          @reset="resetView"
+        />
+      </template>
+      <template #help="{ visible }">
+        <ObserverHelp
+          :visible="visible"
+          :featured="!!featured"
+          :actions="actions"
+          :reset-description="resetDescription"
+          :inspection="inspection"
+          :map="!!snapshot"
+          :example="example"
+        />
+      </template>
+    </UtilityShelf>
   </main>
 </template>
 
@@ -2129,6 +2177,11 @@ header {
     forced-color-adjust: none;
     stroke: CanvasText;
     filter: drop-shadow(0 1px 1px Canvas);
+  }
+}
+@media (max-width: 1259px) {
+  .tools .capture-reading {
+    display: none !important;
   }
 }
 </style>

@@ -171,10 +171,15 @@ function choose(e: Event) {
     </template>
     <template #default="{ compact }">
       <p v-if="record.partial" class="warning">Partial flight · Solution limit reached</p>
-      <dl v-if="ui.trainTab === 'measure' || ui.trainTab === 'evolution'" class="ui-readings sky">
-        <dt>Clouds</dt>
-        <dd>{{ clouds }}</dd>
-      </dl>
+      <div v-if="ui.trainTab === 'measure' || ui.trainTab === 'evolution'" class="sky">
+        <dl class="ui-readings">
+          <dt>Clouds</dt>
+          <dd>{{ clouds }}</dd>
+        </dl>
+        <p v-if="optics.clouds">
+          Clouds can dim the light reaching the observer without changing the source.
+        </p>
+      </div>
       <div v-if="ui.trainTab === 'measure'">
         <TrainMetrics v-if="sample" :sample="sample" />
         <p>
@@ -214,6 +219,10 @@ function choose(e: Event) {
 <style scoped>
 .sky {
   margin: 0 0 10px;
+}
+.sky p {
+  font-size: var(--size-note);
+  margin: var(--space-1) 0;
 }
 .ruler {
   position: absolute;

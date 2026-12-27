@@ -19,7 +19,7 @@ Choose **Leave example** to recover your original sky, camera and playback state
 
 **Explore** holds playback while you choose. Filter examples with **Watch**, **Investigate** or **Compare**. Choose **All** to see the full list again. **Help** leaves playback running.
 
-In an astronomical observation, use the workspace buttons to move between **Explore**, **Library**, **Observation**, **Scenario**, **Opening** and **Meteors**. On phones look along the top or down the left in landscape. A dot marks a draft you can return to during this visit. Finish your edits before closing the workspace.
+In an astronomical observation, use the workspace buttons to move between **Explore**, **Library**, **Observation**, **Scenario**, **Opening** and **Meteors**. On phones look along the top or down the left in landscape. A dot marks a draft you can return to during this visit. A draft only records what you are editing. Apply a change before saving the sky. If leaving would discard unfinished work, choose **Keep editing** and return to its workspace. An explicit **Cancel** drops the current edit.
 
 ## Browse the live sky
 
@@ -31,7 +31,9 @@ Open **Sky** to see the highlights. Choose the current shower or an active auror
 
 ## Read the current sky
 
-Expand **Current view** in Help, choose **More → Current view** on a phone or press **S** when the sky has focus. The snapshot records the instant you open it. Read the camera direction, shower and selected object at your own pace. **Refresh** captures a new instant. Pause first if you want the sky to stay at the same time too.
+Choose **Capture current view** on a wide observation toolbar, **Help → Current view** or **More → Current view** on a phone. With the sky focused, **S** opens the same reading. Check the capture time, direction, shower and selected object. Expand **Observation details** for additional measurements.
+
+Use **Reading guide** to consult Help. The reading stays beside the tools on a large screen. On a smaller screen close the tool to return to your reading. **Refresh** captures a new instant. Pause first if you want the sky to stay at the same time too. Closing the reading ends this comparison.
 
 Selecting a celestial object in **Find** leaves the camera pointing where it was. A star can be above the horizon and outside the camera view. Choose **Center** for that star to turn toward it.
 
@@ -39,7 +41,7 @@ On the Local entries or All sky timeline, press Enter or Space to inspect the ti
 
 ## Look around
 
-- Choose the **Camera** button beside the zoom controls or **More → Camera** on a phone. Use the buttons to turn in small steps or enter angles in degrees. Try adding 180° to your azimuth to look behind you. If the result exceeds 360°, subtract 360°. The clock holds while Camera is open and resumes at the previous speed if it was playing.
+- Choose the **Camera** button beside the zoom controls or **More → Camera** on a phone. Use the buttons to turn in small steps or enter angles in degrees. Try adding 180° to your azimuth to look behind you. If the result exceeds 360°, subtract 360°. In Camera, **Reset view** returns to the opening framing. The clock holds while Camera is open and resumes at the previous speed if it was playing.
 - Drag the sky with a mouse or finger. Your position stays fixed as you turn. Scroll or pinch the sky to zoom. A smaller field of view shows less sky in greater detail. To enlarge the controls, use browser zoom or pinch outside the sky and graph. On very short screens, close the Sky or activity panel to see the camera controls again. After pinching, lift both fingers before dragging again.
 - Use **Play** or **Pause** and the two 10-second buttons. With the sky focused, Space plays or pauses, **J** goes back and **L** goes forward. The arrow keys turn the camera. **R** resets the view without moving the clock.
 - Press **H** to hide or show controls. Tap the sky, press Escape or press Tab and activate **Show controls** to bring the interface back. Press **?** for Help. You can disable single-key shortcuts under **Help → Keyboard shortcuts**.

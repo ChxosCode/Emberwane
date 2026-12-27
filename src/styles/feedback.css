@@ -1,0 +1,106 @@
+/* Notices share one lane below the HUD. A landscape retry and a calculation
+   failure can be present at the same time, including with controls hidden. */
+.sky-feedback {
+  position: fixed;
+  z-index: 9;
+  top: calc(max(24px, var(--visible-top)) + 64px);
+  inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.sky-feedback > .carbon-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 12px;
+  width: fit-content;
+  max-width: min(425px, 100%);
+  font-size: var(--size-note);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  background: var(--carbon-panel);
+  border: 0;
+}
+.sky-feedback > .interrupted {
+  order: -1;
+}
+.sky-feedback button {
+  pointer-events: auto;
+}
+.carbon-prompt {
+  border-radius: var(--carbon-radius);
+  border: 0;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  overscroll-behavior: contain;
+}
+.carbon-prompt::backdrop {
+  pointer-events: auto;
+  background: #08090b66;
+  backdrop-filter: none;
+}
+.carbon-prompt .ui-heading {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  font: 600 15px/1.35 var(--carbon-sans);
+}
+.carbon-prompt .ui-heading svg {
+  flex: none;
+}
+.carbon-prompt button {
+  min-height: max(40px, var(--carbon-row));
+  min-width: 0;
+  padding-inline: 12px;
+  font-weight: 500;
+}
+.carbon-prompt .ui-primary {
+  font-weight: 600;
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .sky-feedback {
+    top: calc(max(12px, var(--visible-top)) + 62px);
+  }
+  .sky-feedback > .carbon-notice {
+    gap: var(--space-2);
+    padding: 8px 10px;
+  }
+}
+/* In an uncovered portrait sky the compass and zoom row live immediately
+   under the header. Leave them usable while an interruption is present. */
+@media (max-width: 559px), (orientation: portrait) {
+  .hud:not([inert]):has(.carbon-footer.compact:not(.covered)) ~ .sky-feedback {
+    top: calc(max(12px, var(--visible-top)) + 120px);
+  }
+}
+@media (max-height: 360px) {
+  .sky-feedback {
+    top: calc(var(--visible-top) + 64px);
+  }
+  /* A second action must still be reachable under extreme magnification. */
+  .sky-feedback > .carbon-notice {
+    overflow-y: auto;
+    max-height: calc(var(--available-height) - 72px);
+    align-items: safe center;
+  }
+  .sky-feedback:has(.carbon-notice ~ .carbon-notice) > .carbon-notice {
+    max-height: calc((var(--available-height) - 80px) / 2);
+  }
+}
+@media (max-width: 559px) and (max-height: 339px) {
+  .hud:not([inert]):has(.carbon-footer.compact:not(.covered)) ~ .sky-feedback {
+    top: calc(max(4px, var(--visible-top)) + 90px);
+  }
+}
+@media (forced-colors: active) {
+  .carbon-prompt,
+  .sky-feedback > .carbon-notice {
+    border: 1px solid CanvasText;
+  }
+}

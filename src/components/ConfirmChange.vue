@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTemplateRef, watch } from 'vue'
+import { TriangleAlert } from '@lucide/vue'
 import type { Confirmation } from '../observer/workProtection'
 const props = defineProps<{ prompt: Confirmation | null }>()
 const emit = defineEmits<{ resolve: [accept: boolean] }>()
@@ -21,7 +22,7 @@ function choose(accept: boolean) {
 <template>
   <dialog
     ref="dialog"
-    class="confirmation ui-controls"
+    class="confirmation carbon-surface carbon-prompt ui-controls"
     aria-labelledby="confirm-title"
     aria-describedby="confirm-detail"
     @cancel.prevent="choose(false)"
@@ -29,12 +30,16 @@ function choose(accept: boolean) {
   >
     <div v-if="prompt">
       <div class="warning ui-scroll" role="group" aria-labelledby="confirm-title" tabindex="0">
-        <h2 id="confirm-title" class="ui-heading">{{ prompt.title }}</h2>
+        <h2 id="confirm-title" class="ui-heading">
+          <TriangleAlert :size="17" aria-hidden="true" />{{ prompt.title }}
+        </h2>
         <p id="confirm-detail">{{ prompt.detail }}</p>
       </div>
       <footer>
-        <button autofocus @click="choose(false)">Cancel</button>
-        <button class="ui-danger" @click="choose(true)">{{ prompt.action }}</button>
+        <button class="ui-primary" autofocus @click="choose(false)">
+          {{ prompt.cancel ?? 'Cancel' }}
+        </button>
+        <button @click="choose(true)">{{ prompt.action }}</button>
       </footer>
     </div>
   </dialog>
@@ -43,8 +48,6 @@ function choose(accept: boolean) {
 .confirmation {
   width: min(94vw, 390px);
   padding: 0;
-  pointer-events: auto;
-  overscroll-behavior: contain;
 }
 .confirmation > div {
   padding: var(--space-5);
@@ -61,10 +64,6 @@ function choose(accept: boolean) {
   padding-inline: var(--space-1);
   margin-inline: calc(-1 * var(--space-1));
 }
-h2 {
-  margin: 0;
-  padding: 0;
-}
 p {
   color: var(--secondary);
   font-size: var(--size-body);
@@ -77,10 +76,6 @@ p {
   justify-content: flex-end;
   gap: var(--space-2);
   flex-wrap: wrap;
-}
-button {
-  min-height: var(--target);
-  padding-inline: var(--space-3);
 }
 @media (max-height: 360px) and (max-width: 450px) {
   .confirmation > div {

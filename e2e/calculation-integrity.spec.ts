@@ -39,7 +39,7 @@ test('Thermal replacement keeps the previous result labeled and locks only depen
   await click(page, 'Help')
   await page
     .getByRole('dialog', { name: 'Help' })
-    .getByText('Current view', { exact: true })
+    .getByRole('button', { name: 'Current view', exact: true })
     .click()
   const current = page.getByLabel('Current view', { exact: true })
   await expect(current).toContainText('Last Thermal result · GMN · uniform')
@@ -49,7 +49,7 @@ test('Thermal replacement keeps the previous result labeled and locks only depen
   await expect(current).toHaveText(captured, { useInnerText: true })
   await button(page, 'Refresh').click()
   await expect(current).toContainText(/Thermal calculation failed.*Last Thermal result/)
-  await click(page, 'Close help')
+  await click(page, 'Close current view')
   await expect(button(page, 'Jump to thermal emission peak')).toBeDisabled()
   await expect(button(page, 'Play')).toBeDisabled()
   await expect(button(page, 'Replay')).toBeDisabled()

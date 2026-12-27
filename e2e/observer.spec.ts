@@ -238,6 +238,7 @@ test('map inputs respect UTC midnight, location, seasonal coverage and validatio
   await dialog.getByRole('button', { name: 'Use Chicago preset' }).click()
   await expect(dialog).toContainText('196.8° AZ')
   await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Discard edit', exact: true }).click()
   await expect(page.getByRole('complementary', { name: 'Sky map details' })).toContainText(
     'Out of season',
   )

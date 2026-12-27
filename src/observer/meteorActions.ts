@@ -1,4 +1,11 @@
-import { computed, onBeforeUnmount, shallowReactive, type InjectionKey, type ShallowRef } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  shallowReactive,
+  shallowRef,
+  type InjectionKey,
+  type ShallowRef,
+} from 'vue'
 import type { Horizontal } from '../astronomy/frames'
 import type { ScenarioSky } from '../scenarios'
 import { copyName, meteorNameError, withName } from '../scenarios/meteors/names'
@@ -65,6 +72,7 @@ export function useMeteorActions({
   sourcePresent,
 }: Commands) {
   let pending: AbortController | undefined
+  const beforeInterruption = shallowRef<() => void>()
   let fromList = false
   // Only a dialog launched by the live navigator bypasses the original
   // held list. Closing or cancelling returns to the ID that opened it.
@@ -192,6 +200,16 @@ export function useMeteorActions({
       return
     }
     list(id)
+  }
+  // The same editor can open from a list, Scenario, or the live navigator.
+  // Only a return to the held list keeps the other workspace drafts alive.
+  function returnsToList(action: 'cancel' | 'confirm') {
+    if (navigation) return false
+    return (
+      state.page === 'edit' ||
+      state.page === 'rename' ||
+      (action === 'cancel' && fromList && (state.page === 'remove' || state.page === 'undo'))
+    )
   }
   function applyPlacement(edit: PlacementEdit, proposed: AuthoredMeteor, prepared: AuthoredSky) {
     const live = capture()
@@ -334,28 +352,28 @@ export function useMeteorActions({
       (state.page === 'remove' ||
         (state.page === 'undo' && !state.undo?.definitions.some((d) => d.id === state.id))),
     edit,
-    backToList,
+    returnsToList,
     applyPlacement,
     rename,
     nameError,
     canRename,
     epoch,
     cancel: () => {
-      if (
-        state.page === 'rename' ||
-        (fromList && (state.page === 'remove' || state.page === 'undo'))
-      ) {
-        pending?.abort()
-        pending = undefined
-        state.busy = false
-        backToList(state.id ?? undefined)
-      } else if (state.edit) backToList()
-      else close()
+      if (!returnsToList('cancel')) return close()
+      pending?.abort()
+      pending = undefined
+      state.busy = false
+      backToList(state.id ?? undefined)
     },
     remove,
     undo,
     confirm,
     play,
+    beforeInterruption,
+    interrupt() {
+      beforeInterruption.value?.()
+      close()
+    },
     reset,
     close,
     list,

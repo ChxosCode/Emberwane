@@ -13,10 +13,11 @@ export interface Confirmation {
   title: string
   detail: string
   action: string
+  cancel?: string
 }
 
 type Commit = () => void
-type Ask = (needed: boolean, prompt: Confirmation, commit: Commit, decline?: Commit) => void
+export type Ask = (needed: boolean, prompt: Confirmation, commit: Commit, decline?: Commit) => void
 interface WorkProtection {
   ask: Ask
   resetExperiment: (draft: boolean, commit: Commit) => void

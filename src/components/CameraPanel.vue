@@ -1,19 +1,29 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { Minus, Plus } from '@lucide/vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { Minus, Plus, RotateCcw } from '@lucide/vue'
 import { cameraNudge } from '../observer/cameraControls'
 import { quantity } from '../observer/controlSemantics'
 import { trackEditorFocus } from '../observer/keyboardViewport'
 import { maxFov, type FieldMinimum, type View } from '../observer/view'
-import PanelClose from './PanelClose.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
 
-const props = defineProps<{ view: Readonly<View>; minimum: FieldMinimum }>()
-const emit = defineEmits<{ adjust: [change: Partial<View>]; dismiss: [] }>()
-const dialog = useTemplateRef('dialog')
+const props = defineProps<{
+  view: Readonly<View>
+  minimum: FieldMinimum
+  resetDescription?: string | undefined
+}>()
+const emit = defineEmits<{ adjust: [change: Partial<View>]; reset: [] }>()
 const controls = useTemplateRef('controls')
-const opened = ref(false)
 const notice = ref('')
+const revision = ref(0)
+function restoreFraming() {
+  // Reset also retires invalid field text if its applied angle already
+  // matches the opening angle.
+  drafts.value = {}
+  revision.value++
+  emit('reset')
+  notice.value = 'View reset.'
+}
 const rows = computed(
   () =>
     [
@@ -71,135 +81,75 @@ function nudge(row: Row, direction: -1 | 1, event: MouseEvent) {
   apply(row.key, next)
   notice.value = row.name + ' ' + quantity(reading(row.key), '°')
 }
-
-function show() {
-  if (opened.value) return
-  opened.value = true
-  void nextTick(() => {
-    // Mount the autofocus button before showing the dialog. A number field
-    // would summon a software keyboard before the first deliberate tap.
-    if (opened.value) dialog.value?.showModal()
-  })
-}
-function close() {
-  if (!opened.value) return
-  dialog.value?.close()
-  opened.value = false
-  drafts.value = {}
-  notice.value = ''
-  emit('dismiss')
-}
-defineExpose({ show, close, isOpen: () => opened.value })
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
-    aria-labelledby="camera-title"
-    aria-describedby="camera-hold"
-    @click.self="close"
-    @keydown.stop
-    @cancel.prevent="close"
-    @close="!dialog?.open && close()"
-  >
-    <template v-if="opened">
-      <div class="heading">
-        <h2 id="camera-title">Camera</h2>
-        <span id="camera-hold">Time held</span>
-        <PanelClose label="Close camera" @click="close" />
-      </div>
-      <div ref="controls" class="controls">
-        <div v-for="row in rows" :key="row.key" class="axis">
-          <span>{{ row.name }}</span>
-          <button
-            type="button"
-            class="ui-button"
-            :autofocus="row.key === 'azimuth'"
-            :aria-label="'Decrease ' + row.name.toLowerCase()"
-            :aria-disabled="limit(row, -1)"
-            @click="nudge(row, -1, $event)"
-          >
-            <Minus :size="16" aria-hidden="true" />
-          </button>
-          <ValidatedNumber
-            draft-scope="current"
-            draft-editor="camera"
-            :draft-field="row.key"
-            embedded
-            compact-range
-            :name="row.name"
-            unit="°"
-            :min="row.min"
-            :max="row.max"
-            :value="drafts[row.key] ?? reading(row.key)"
-            @draft="draft(row.key, $event)"
-            @commit="apply(row.key, $event)"
-          />
-          <button
-            type="button"
-            class="ui-button"
-            :aria-label="'Increase ' + row.name.toLowerCase()"
-            :aria-disabled="limit(row, 1)"
-            @click="nudge(row, 1, $event)"
-          >
-            <Plus :size="16" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-      <span class="ui-sr-only" role="status">{{ notice }}</span>
-    </template>
-  </dialog>
+  <div ref="controls" class="controls">
+    <div v-for="row in rows" :key="row.key + revision" class="axis">
+      <span>{{ row.name }}</span>
+      <button
+        type="button"
+        class="ui-button"
+        :autofocus="row.key === 'azimuth'"
+        :aria-label="'Decrease ' + row.name.toLowerCase()"
+        :aria-disabled="limit(row, -1)"
+        @click="nudge(row, -1, $event)"
+      >
+        <Minus :size="16" aria-hidden="true" />
+      </button>
+      <ValidatedNumber
+        draft-scope="current"
+        draft-editor="camera"
+        :draft-field="row.key"
+        embedded
+        compact-range
+        :name="row.name"
+        unit="°"
+        :min="row.min"
+        :max="row.max"
+        :value="drafts[row.key] ?? reading(row.key)"
+        @draft="draft(row.key, $event)"
+        @commit="apply(row.key, $event)"
+      />
+      <button
+        type="button"
+        class="ui-button"
+        :aria-label="'Increase ' + row.name.toLowerCase()"
+        :aria-disabled="limit(row, 1)"
+        @click="nudge(row, 1, $event)"
+      >
+        <Plus :size="16" aria-hidden="true" />
+      </button>
+    </div>
+    <div class="camera-result">
+      <span>Angles apply immediately. The clock stays held.</span>
+      <button
+        type="button"
+        class="ui-button"
+        v-if="resetDescription"
+        :aria-description="resetDescription"
+        @click="restoreFraming"
+      >
+        <RotateCcw :size="14" aria-hidden="true" />Reset view
+      </button>
+    </div>
+  </div>
+  <span class="ui-sr-only" role="status">{{ notice }}</span>
 </template>
-
 <style scoped>
-dialog {
-  --inset: var(--space-2);
-  --top-gap: max(var(--inset), var(--visible-top));
-  --bottom-gap: max(var(--inset), var(--visible-bottom));
-  --control-height: var(--target);
-  --padding: var(--space-3);
-  margin: 0;
-  inset: auto max(var(--inset), env(safe-area-inset-right)) var(--bottom-gap) auto;
-  width: 348px;
-  max-height: calc(100dvh - var(--top-gap) - var(--bottom-gap));
-  overflow: hidden;
-  pointer-events: auto;
-  text-shadow: none;
-}
-dialog[open] {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-}
-dialog::backdrop {
-  background: transparent;
-  backdrop-filter: none;
-}
-.heading {
-  display: flex;
-  align-items: center;
-  padding-inline: var(--padding) var(--space-1);
-  gap: var(--space-3);
-}
-h2 {
-  margin: 0;
-  padding-inline-end: 0;
-}
-#camera-hold {
-  font-size: var(--size-note);
-  color: var(--muted);
-  margin-right: auto;
-}
 .controls {
   display: grid;
   gap: var(--space-2);
-  padding: 0 var(--padding) var(--padding);
+  padding: 12px;
+  min-height: 0;
+  --target: var(--carbon-row);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 .axis {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--target) 38% var(--target);
+  grid-template-columns: minmax(0, 1fr) var(--target) minmax(64px, 33%) var(--target);
   align-items: center;
   gap: var(--space-1);
 }
@@ -220,16 +170,22 @@ h2 {
     font-size: 16px;
   }
 }
-@media (min-width: 761px) and (min-height: 601px) {
-  dialog {
-    --top-gap: max(var(--visible-top), var(--top) + var(--icon-size) + var(--space-2));
-    inset: var(--top-gap) max(var(--edge), env(safe-area-inset-right)) auto auto;
-  }
+.camera-result {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 9px;
+  color: var(--secondary);
+  font-size: var(--size-note);
+  line-height: 1.4;
 }
-@media (orientation: landscape) and (max-height: 600px) {
-  dialog {
-    --padding: var(--space-2);
-    width: clamp(300px, 48vw, 348px);
-  }
+.camera-result button {
+  margin-left: auto;
+  flex: none;
+  font-size: 13px;
+}
+.axis :deep(.number-cell .ui-field:not(:focus-visible)) {
+  color: var(--carbon-text);
 }
 </style>

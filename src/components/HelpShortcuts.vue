@@ -41,100 +41,111 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
     Help before using shortcuts. Focused controls keep their native keys. Hold a step, turn or zoom
     key to repeat it. Toggles act once per press.
   </p>
-  <dl>
-    <template v-if="shortcuts">
-      <template v-if="ui.inspecting">
-        <template v-if="ui.recoveryMode">
-          <dt>{{ actions.flight.label }} / {{ actions.return.label }}</dt>
-          <dd>O / I</dd>
-          <dt>Compare observer slots</dt>
-          <dd>B</dd>
-          <dt>Center gaze / emission peak</dt>
-          <dd>R / P</dd>
-        </template>
-        <template v-else-if="ui.trainMode">
-          <dt>Back to flight</dt>
-          <dd>D</dd>
-          <dt>{{ actions.return.label }}</dt>
-          <dd>I</dd>
-          <dt>Fit train / emission peak</dt>
-          <dd>R / P</dd>
-        </template>
-        <template v-else>
-          <template v-if="available.length">
-            <dt>{{ available.map((m) => m.name).join(' / ') }}</dt>
-            <dd>{{ available.map((m) => m.key).join(' / ') }}</dd>
-          </template>
-          <template v-if="ui.canCompare || peak">
-            <dt>
-              {{
-                [ui.canCompare && 'Compare', peak && 'Jump to emission peak']
-                  .filter(Boolean)
-                  .join(' / ')
-              }}
-            </dt>
-            <dd>{{ [ui.canCompare && 'C', peak && 'P'].filter(Boolean).join(' / ') }}</dd>
-          </template>
-          <dt>{{ actions.return.label }}</dt>
-          <dd>I</dd>
-          <dt>Frame flight</dt>
-          <dd>R</dd>
-          <dt>Inspect emission and color</dt>
-          <dd>E</dd>
-          <dt>Appearance / switch A and B</dt>
-          <dd>A / B</dd>
-          <template v-if="!ui.thermalReason">
-            <dt>{{ ui.canStudy ? 'Study recovery' : 'Open After flight for Recovery' }}</dt>
-            <dd>O</dd>
-            <dt>
-              {{
-                ui.canStudy && ui.trainEnabled ? 'Resume train' : 'Toggle After flight for Train'
-              }}
-            </dt>
-            <dd>D</dd>
-          </template>
-        </template>
-        <dt>Show or hide the graph</dt>
-        <dd>G</dd>
-        <dt>Fold or reopen the editor</dt>
-        <dd>K</dd>
-        <dt>Step {{ stepLabel(step) }}</dt>
-        <dd>J / L</dd>
-        <dt>Step {{ stepLabel(modifiers[mode].alt) }}</dt>
-        <dd>Alt + J / L</dd>
-        <dt>Step {{ stepLabel(modifiers[mode].shift) }}</dt>
-        <dd>Shift + J / L</dd>
+  <h3 v-if="shortcuts">
+    {{
+      ui.recoveryMode ? 'Recovery' : ui.trainMode ? 'Train' : ui.inspecting ? 'Flight' : 'Live sky'
+    }}
+  </h3>
+  <dl v-if="shortcuts">
+    <template v-if="ui.inspecting">
+      <template v-if="ui.recoveryMode">
+        <dt>{{ actions.flight.label }} / {{ actions.return.label }}</dt>
+        <dd>O / I</dd>
+        <dt>Compare observer slots</dt>
+        <dd>B</dd>
+        <dt>Center gaze / emission peak</dt>
+        <dd>R / P</dd>
+      </template>
+      <template v-else-if="ui.trainMode">
+        <dt>Back to flight</dt>
+        <dd>D</dd>
+        <dt>{{ actions.return.label }}</dt>
+        <dd>I</dd>
+        <dt>Fit train / emission peak</dt>
+        <dd>R / P</dd>
       </template>
       <template v-else>
-        <dt>In dialogs · Fold or reopen the editor</dt>
-        <dd>K</dd>
-        <dt>Linked Strip · Attach or detach</dt>
-        <dd>A</dd>
-        <dt>Linked Strip · Show or hide</dt>
-        <dd>T</dd>
-        <dt>Observation settings</dt>
-        <dd>M</dd>
-        <template v-if="map">
-          <dt>Find objects, meteors, controls and examples</dt>
-          <dd>N</dd>
-          <dt>Entry markers</dt>
-          <dd>G</dd>
-          <dt>{{ ui.shower.singular }} flights</dt>
-          <dd>V</dd>
-          <template v-if="ui.flightsEnabled"
-            ><dt>Inspect last meteor in view</dt>
-            <dd>I</dd></template
-          >
+        <template v-if="available.length">
+          <dt>{{ available.map((m) => m.name).join(' / ') }}</dt>
+          <dd>{{ available.map((m) => m.key).join(' / ') }}</dd>
         </template>
-        <dt>Reset view</dt>
+        <template v-if="ui.canCompare || peak">
+          <dt>
+            {{
+              [ui.canCompare && 'Compare', peak && 'Jump to emission peak']
+                .filter(Boolean)
+                .join(' / ')
+            }}
+          </dt>
+          <dd>{{ [ui.canCompare && 'C', peak && 'P'].filter(Boolean).join(' / ') }}</dd>
+        </template>
+        <dt>{{ actions.return.label }}</dt>
+        <dd>I</dd>
+        <dt>Frame flight</dt>
         <dd>R</dd>
-        <dt>Back or forward 10 s</dt>
-        <dd>J / L</dd>
+        <dt>Inspect emission and color</dt>
+        <dd>E</dd>
+        <dt>Appearance / switch A and B</dt>
+        <dd>A / B</dd>
+        <template v-if="!ui.thermalReason">
+          <dt>{{ ui.canStudy ? 'Study recovery' : 'Open After flight for Recovery' }}</dt>
+          <dd>O</dd>
+          <dt>
+            {{ ui.canStudy && ui.trainEnabled ? 'Resume train' : 'Toggle After flight for Train' }}
+          </dt>
+          <dd>D</dd>
+        </template>
       </template>
-      <template v-if="map && ui.flightsEnabled && !ui.recoveryMode"
-        ><dt>Flight paths</dt>
-        <dd>T</dd></template
-      >
+      <dt>Show or hide the graph</dt>
+      <dd>G</dd>
+      <dt>Fold or reopen the editor</dt>
+      <dd>K</dd>
+      <dt>Step {{ stepLabel(step) }}</dt>
+      <dd>J / L</dd>
+      <dt>Step {{ stepLabel(modifiers[mode].alt) }}</dt>
+      <dd>Alt + J / L</dd>
+      <dt>Step {{ stepLabel(modifiers[mode].shift) }}</dt>
+      <dd>Shift + J / L</dd>
+    </template>
+    <template v-else>
+      <dt>Observation settings</dt>
+      <dd>M</dd>
+      <template v-if="map">
+        <dt>Find objects, meteors, controls and examples</dt>
+        <dd>N</dd>
+        <dt>Entry markers</dt>
+        <dd>G</dd>
+        <dt>{{ ui.shower.singular }} flights</dt>
+        <dd>V</dd>
+        <template v-if="ui.flightsEnabled"
+          ><dt>Inspect last meteor in view</dt>
+          <dd>I</dd></template
+        >
+      </template>
+      <dt>Reset view</dt>
+      <dd>R</dd>
+      <dt>Back or forward 10 s</dt>
+      <dd>J / L</dd>
+    </template>
+    <template v-if="map && ui.flightsEnabled && !ui.recoveryMode"
+      ><dt>Flight paths</dt>
+      <dd>T</dd></template
+    >
+  </dl>
+  <template v-if="shortcuts && !ui.inspecting && map">
+    <h3>Scenario and opening editors</h3>
+    <dl>
+      <dt>In dialogs · Fold or reopen the editor</dt>
+      <dd>K</dd>
+      <dt>Linked Strip · Attach or detach</dt>
+      <dd>A</dd>
+      <dt>Linked Strip · Show or hide</dt>
+      <dd>T</dd>
+    </dl>
+  </template>
+  <h3>Shared controls</h3>
+  <dl>
+    <template v-if="shortcuts">
       <dt>Open Help</dt>
       <dd>?</dd>
       <dt>Current view snapshot</dt>

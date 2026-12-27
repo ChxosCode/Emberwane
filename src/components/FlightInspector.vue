@@ -142,6 +142,7 @@ const step = computed({
 })
 const drawer = useTemplateRef('drawer')
 const feedbackTarget = useTemplateRef('modelFeedback')
+const railFeedback = useTemplateRef('railFeedback')
 const { compact, rail, narrowRail, editing, layout, size, resize, toggleFold, deckHeight } =
   useFlightLayout(ui, display, root, drawer)
 // The active result and its recovery actions can change the usable scroll
@@ -737,7 +738,13 @@ const rise = computed(() =>
           :sample="sample"
           :received-mag="receivedMag"
           @reopen="resize('reopen')"
-        />
+        >
+          <div
+            v-if="ui.panel === 'info' && rail && !folded"
+            ref="railFeedback"
+            class="rail-feedback"
+          ></div>
+        </ScientificSummary>
         <FlightTools
           v-show="!folded"
           :inspection="ui"
@@ -752,7 +759,7 @@ const rise = computed(() =>
           @open-experiment="openExperiment"
           :editing="editing"
           :trial-editor="trialEditor"
-          :model-feedback="folded ? null : feedbackTarget"
+          :model-feedback="folded ? null : (railFeedback ?? feedbackTarget)"
           :draft="!!(experimentPanel?.hasDraft || breakupPanel?.hasDraft)"
         />
         <div
@@ -1168,8 +1175,13 @@ const rise = computed(() =>
             :ui="ui"
             :draft="!!(experimentPanel?.hasDraft || breakupPanel?.hasDraft)"
           />
-          <div v-if="ui.panel === 'info'" ref="modelFeedback" class="model-calculation"></div>
+          <div
+            v-if="ui.panel === 'info' && !rail"
+            ref="modelFeedback"
+            class="model-calculation"
+          ></div>
         </div>
+        <div id="study-feedback"></div>
       </div>
       <div v-show="display.shown" class="flight-chart">
         <FlightPlot
@@ -2137,13 +2149,21 @@ const rise = computed(() =>
   }
 }
 
-@media (max-height: 430px) {
-  .side-editor .drawer:has(.model-calculation .calculation-panel) {
-    scroll-padding-bottom: 68px;
-  }
-  .side-editor .model-calculation {
-    bottom: -10px;
-  }
+/* The recovery panel already identifies the last successful solution.
+   Do not grow the summary while someone is correcting a model option. */
+.compact-flight .flyout:has(.calculation-panel) :deep(.previous) {
+  display: none;
+}
+.rail-feedback:has(.calculation-panel) {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: var(--carbon-panel);
+}
+.rail-feedback :deep(.calculation-panel) {
+  margin: 0;
+  max-height: 100%;
 }
 
 /* Keep the plot above playback and let only the editor scroll. At very

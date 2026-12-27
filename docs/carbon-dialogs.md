@@ -21,7 +21,7 @@ The local Milestone 9 build combines the six-destination Carbon rail, the compac
 | Opening     | Edit Time, Camera or Meteor framing over a full-sky preview. The marker positions reflect the proposed opening.                                                                                          |
 | Meteors     | Review the list and edit entry timing or location. Compare signed offsets from observation start and opening alongside resolved UTC.                                                                     |
 
-Use the rail to park an observation form, opening edit or meteor placement during a workspace visit. Cancel abandons the current edit. Closing the last dialog ends the visit. A new observation invalidates parked work. Draft indicators, attachment and selection are UI state. They do not add fields to the existing scenario or private workspace formats. The existing autosave rules for eligible private drafts still apply. **Live sky** leaves the held dialogs and returns to the live composition navigator with the selected event when available.
+Use the rail to park an observation form, opening edit or meteor placement during a workspace visit. Cancel abandons the current edit. Closing the last dialog ends the visit. [Carbon II.E](carbon-utilities.md) asks before a changed draft would be discarded. **Keep editing** returns to the interrupted action. A new observation invalidates parked work. Draft indicators, attachment and selection are UI state. They do not add fields to the existing scenario or private workspace formats. The existing autosave rules for eligible private drafts still apply. **Live sky** leaves the held dialogs and returns to the live composition navigator with the selected event when available.
 
 ## How the strip works
 
@@ -35,4 +35,4 @@ The slider seeks the rehearsal. It starts at the opening and cannot seek to an e
 
 [Dialog journeys](../e2e/carbon-dialogs.spec.ts), [authored meteor checks](../e2e/carbon-meteors.spec.ts), [exact frame comparisons](../e2e/carbon-thumbnail-replay.spec.ts) and [scale tests](../src/observer/linkedTimeline.test.ts) exercise state handoff, attachment, placement drafts, dense timing and the held sky. Preview tests compare the image before and after thumbnail generation, including a cloudy scene.
 
-Carbon II.E covers remaining shared controls and combined verification. Publishing to the tester site and merging into main remain separate decisions.
+[Carbon II.E](carbon-utilities.md) completes the shared controls and records the verification workflow. Publishing to the tester site and merging into main remain separate decisions.

@@ -291,10 +291,3 @@ dialog[open] {
     outline-offset: -1px;
   }
 }
-
-.ui-drawer .action-feedback {
-  color: var(--mint);
-  font-size: var(--size-note);
-  margin-block: var(--space-2);
-  line-height: 1.4;
-}

@@ -157,7 +157,7 @@ function show(setup: ObservationSetup, chosen: ScenarioOpening | null = null) {
   if (!continuing || !opening.value) keepOpening.value = !!chosen
   opening.value = chosen
   parked.value = false
-  rail.drafts.settings = false
+  rail.dirty.settings = rail.drafts.settings = false
   workspace.value?.unfold()
   dialog.value?.showModal()
   void nextTick(() => {
@@ -173,7 +173,7 @@ function forget() {
   draft.value = undefined
   original = undefined
   parked.value = false
-  rail.drafts.settings = false
+  rail.dirty.settings = rail.drafts.settings = false
 }
 watch(
   () => rail.resetToken,
@@ -182,17 +182,20 @@ watch(
   },
 )
 
+const changed = computed(
+  () =>
+    !!draft.value &&
+    (!original ||
+      !!seedError.value ||
+      keepOpening.value !== !!opening.value ||
+      !sameSettings(draft.value.location, original.location) ||
+      !sameSettings(setupDrafts(draft.value), setupDrafts(original))),
+)
 function park() {
   if (!draft.value || activating.value) return
-  const changed =
-    !original ||
-    !!seedError.value ||
-    keepOpening.value !== !!opening.value ||
-    !sameSettings(draft.value.location, original.location) ||
-    !sameSettings(setupDrafts(draft.value), setupDrafts(original))
-  if (!changed) return dismiss()
+  if (!changed.value) return dismiss()
   parked.value = true
-  rail.drafts.settings = true
+  rail.dirty.settings = rail.drafts.settings = true
   dialog.value?.close()
   emit('dismiss')
 }
@@ -202,6 +205,16 @@ function cancelLandscape() {
   if (props.preparation) emit('cancelPreparation')
   else landscape.cancel()
   void nextTick(() => submit.value?.focus())
+}
+function requestClose() {
+  // A pending start already passed the work checks. The close button
+  // cancels that request immediately, while Escape returns to the form.
+  const pending = props.preparation
+    ? !props.preparation.error
+    : landscape.intent === 'setup' && !!landscape.pending
+  rail.protectDrafts(dismiss, {
+    active: !pending && changed.value ? 'settings' : undefined,
+  })
 }
 function dismiss() {
   if (!draft.value) return
@@ -264,16 +277,22 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
     ref="dialog"
     class="carbon-dialog carbon-surface"
     aria-labelledby="map-title"
-    @cancel.prevent="activating ? cancelLandscape() : dismiss()"
+    @cancel.prevent="activating ? cancelLandscape() : requestClose()"
     @close="!dialog?.open && !parked && dismiss()"
-    @click.self="dismiss"
+    @click.self="requestClose"
   >
-    <CarbonWorkspace ref="workspace" page="settings" :locked="activating" @leave="park">
+    <CarbonWorkspace
+      ref="workspace"
+      page="settings"
+      :dirty="changed ? 'settings' : undefined"
+      :locked="activating"
+      @leave="park"
+    >
       <form v-if="draft" novalidate class="cw-fill setup-form" @submit.prevent="apply">
         <div class="cw-head">
           <h2 id="map-title"><SlidersHorizontal :size="16" />Observation settings</h2>
           <WorkspaceFold v-if="!activating" />
-          <PanelClose label="Close observation settings" @click="dismiss" />
+          <PanelClose label="Close observation settings" @click="requestClose" />
         </div>
         <ObservationPreview
           ref="summary"
@@ -611,7 +630,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
                 type="button"
                 class="ui-button"
                 aria-label="Cancel observation settings"
-                @click="dismiss"
+                @click="rail.protectDrafts(dismiss)"
               >
                 Cancel
               </button>
@@ -989,8 +1008,29 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
     padding-block: 5px;
   }
 }
-:root[data-short-keyboard] .setup-form :is(.cw-head, .setup-tabs) {
+/* When the keyboard leaves only a few rows, share the preview's heading
+   with the original close button. Keep focus and the dialog name intact. */
+:root[data-short-keyboard] .setup-form :is(.cw-head h2, .cw-fold, .setup-tabs) {
   display: none;
+}
+:root[data-short-keyboard] .setup-form .cw-head {
+  position: absolute;
+  inset: 0 0 auto auto;
+  z-index: 1;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+}
+:root[data-short-keyboard] .setup-form .cw-head :deep(.ui-icon) {
+  min-height: 30px;
+  height: 30px;
+  width: 36px;
+}
+:root[data-short-keyboard] .setup-form :deep(.preview) {
+  margin-right: 36px;
+}
+:root[data-short-keyboard] .setup-form .settings-body {
+  scroll-padding-block: 1px;
 }
 :root[data-short-keyboard] .submit-area {
   display: flex;

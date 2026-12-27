@@ -22,6 +22,7 @@ const props = defineProps<{
   plain?: boolean
   hidden?: boolean
   timeline?: boolean
+  dirty?: 'settings' | 'edit' | 'meteors' | undefined
 }>()
 const emit = defineEmits<{ leave: [] }>()
 const rail = useCarbonWorkspace()
@@ -29,8 +30,13 @@ const shortcuts = useShortcuts()
 const { compact, rail: side } = useActionLayout()
 const folded = provideFold()
 function liveSky() {
-  emit('leave')
-  rail.showSky()
+  rail.protectDrafts(
+    () => {
+      emit('leave')
+      rail.showSky()
+    },
+    { active: props.dirty },
+  )
 }
 const panel = useTemplateRef('panel')
 const root = useTemplateRef('root')

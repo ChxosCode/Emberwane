@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StudyFeedback from './StudyFeedback.vue'
 import { quantity } from '../observer/controlSemantics'
 import { enhancementDetail } from '../observer/measurements'
 import { useFeedback, useProtection } from '../observer/workProtection'
@@ -607,7 +608,7 @@ function resetWithFeedback() {
     <p>
       Reset restores {{ ui.appearanceSlot }}. Copy replaces {{ other }} with this slot’s settings.
     </p>
-    <p v-if="feedback" class="action-feedback" role="status">{{ feedback }}</p>
+    <StudyFeedback :message="feedback" />
     <details>
       <summary>Comparing views and measurements</summary>
       <p>

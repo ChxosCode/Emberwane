@@ -2,9 +2,11 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**Current priority · [Finish Carbon Neutral](roadmap.md) before the next tester deployment.** Atmospheric work through [E.3](cloud-integration.md#tester-readiness) is verified locally at `85fddfa`. Keep it on `codex/m9-scenarios-and-aurora` while the remaining interface is completed and reviewed. Integration into `main` and publication to Pages are on hold.
+**Current priority · Review the combined build on the [Milestone 9 branch](roadmap.md).** Atmospheric work through [E.3](cloud-integration.md#tester-readiness) and the completed Carbon interface remain local on `codex/m9-scenarios-and-aurora`. Integration into main and publication to Pages are on hold.
 
-**Carbon II.D · Implemented locally.** [Observation and scenario dialogs](carbon-dialogs.md) share the navigation rail and the floating, attachable Linked Strip. Remaining work before considering another tester build is Carbon II.E, shared controls and combined verification.
+**Carbon II.E · Implemented locally.** [Shared controls and verification](carbon-utilities.md) brings together the independent Current view reading, inline feedback, utility shelf and protection for unfinished work.
+
+**Carbon II.D · Implemented locally.** [Observation and scenario dialogs](carbon-dialogs.md) share the navigation rail and the floating, attachable Linked Strip.
 
 **Carbon II.C · Implemented locally.** [Summary First](carbon-studies.md) completes the scientific workspaces on this branch.
 

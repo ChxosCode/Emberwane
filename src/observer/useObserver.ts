@@ -657,7 +657,7 @@ export function useObserver(
       galaxy.interrupt(graphicsLost)
       if (graphicsLost) {
         clouds.cancel()
-        authoring.close()
+        authoring.interrupt()
         cancelMap()
         graphicsInterrupted()
         deferred.interrupt()
@@ -3403,6 +3403,7 @@ export function useObserver(
     preparation,
     skyFailure,
     skyTiming: buffer.timing,
+    ask,
     confirmation,
     resolveConfirmation,
     protectExample,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { TriangleAlert } from '@lucide/vue'
 import { solverLimit, type CalculationFailure } from '../observer/calculationFailure'
 import type { SkyModel } from '../observer/skyReport'
 import type { CalculationPhase } from '../observer/calculationTiming'
@@ -44,15 +45,18 @@ const waiting = computed(
 <template>
   <div
     v-if="interrupted || (!hidden && (navigating || waiting || message || workIssue))"
-    class="sky-status ui-panel"
+    class="sky-status carbon-surface carbon-notice ui-panel"
     :class="{ interrupted, inspecting }"
   >
     <template v-if="interrupted">
-      <span role="alert">{{ reason }} Time is held.</span>
+      <div role="alert">
+        <strong><TriangleAlert aria-hidden="true" :size="15" />{{ reason }}</strong>
+        Time is held.
+      </div>
       <button
         v-if="!issue || !solverLimit(issue)"
         type="button"
-        class="ui-button"
+        class="ui-primary"
         @click="emit('retry')"
       >
         {{ preparation === 'failed' ? 'Retry sky' : 'Restart sky' }}
@@ -62,7 +66,7 @@ const waiting = computed(
       <span role="alert">{{ workIssue }}</span>
       <button
         v-if="workAction"
-        class="ui-button"
+        class="ui-primary"
         type="button"
         :aria-description="workIssue"
         @click="emit('work')"
@@ -83,33 +87,23 @@ const waiting = computed(
   </div>
 </template>
 <style scoped>
-.sky-status {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
+.sky-status:has([role='alert']) {
+  pointer-events: auto;
+}
+strong {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  top: calc(var(--top) + var(--icon-size) + 20px);
-  width: max-content;
-  max-width: min(400px, 90vw);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--size-body);
-  line-height: 1.35;
-  pointer-events: none;
-  z-index: 8;
-  background: var(--panel);
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-weight: 600;
+  color: var(--carbon-warning);
 }
-.interrupted {
-  pointer-events: auto;
-  border-color: var(--selection-line);
-}
-.sky-status button {
-  pointer-events: auto;
+strong svg {
+  margin-top: 1px;
   flex: none;
-  min-height: var(--target);
-  color: var(--action);
+}
+button {
+  flex: none;
+  max-width: 45%;
 }
 .spinner {
   border: 2px solid #ffffff26;
@@ -128,15 +122,6 @@ const waiting = computed(
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation: none;
-  }
-}
-@media (max-width: 760px), (max-height: 600px) {
-  .sky-status {
-    top: calc(116px + env(safe-area-inset-top));
-    font-size: var(--size-note);
-  }
-  .sky-status.inspecting {
-    top: calc(60px + env(safe-area-inset-top));
   }
 }
 </style>

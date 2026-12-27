@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StudyFeedback from './StudyFeedback.vue'
 import { quantity, type ControlUnit } from '../observer/controlSemantics'
 import { significant } from '../observer/measurements'
 import ValidatedNumber from './ValidatedNumber.vue'
@@ -241,7 +242,7 @@ function angle(v: WindVector) {
       <button @click="resetTrain" aria-label="Reset train"><RotateCcw />Reset</button>
       <slot />
     </div>
-    <p v-if="feedback" role="status">{{ feedback }}</p>
+    <StudyFeedback :message="feedback" />
   </div>
 </template>
 <style scoped>

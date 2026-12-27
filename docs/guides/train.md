@@ -26,7 +26,7 @@ The summary starts with received light, source light and mean drift. Select **Me
 
 Use the arrow beside the tabs or **K** to fold the controls. The summary and graph remain usable. **Graph** or **G** hides and restores the plot. You can also detach the graph or expand the timeline. These choices stay with Train while you visit Flight or Recovery for the same meteor.
 
-Choose **Help → Current view** or **More → Current view** on a phone. With the sky focused, **S** opens the same snapshot. It gives the dominant source of light, separate source and received measurements, and mean drift. The snapshot stays fixed until **Refresh**.
+Choose **Help → Current view** or **More → Current view** on a phone. With the sky focused, **S** opens the same snapshot. It gives the dominant source of light, separate source and received measurements, and mean drift. The snapshot stays fixed until **Refresh**. Choose **Reading guide** to visit Help and return to the same reading. The graph shows relative light at the source. Distance, extinction, terrain and clouds can change how much reaches the observer.
 
 A train can produce light while the modeled signal at the site is zero. This can happen with a blocked view or extremely faint light. When the model cannot locate a luminous patch, drift is unavailable. A measured drift of zero means the luminous material has stayed in place.
 

@@ -14,6 +14,7 @@ const props = defineProps<{
   cursor?: number | undefined
   until?: number
   disabled?: boolean
+  feedback?: string
 }>()
 const emit = defineEmits<{ select: [id: AuthoredId]; seek: [ms: number] }>()
 const rail = useCarbonWorkspace()
@@ -70,7 +71,9 @@ function title(e: VisualEvent, n: number) {
     <div class="tl-head">
       <span>{{ cursor === undefined ? 'Opening' : 'Preview' }}</span>
       <strong class="ui-number">{{ new Date(now).toISOString().slice(11, 23) }}</strong>
-      <small v-if="cursor !== undefined">Select a meteor to preview its peak</small>
+      <small v-if="cursor !== undefined" role="status" :class="{ feedback }">{{
+        feedback || 'Select a meteor to preview its peak'
+      }}</small>
       <button
         type="button"
         class="carbon-button attach"
@@ -178,6 +181,10 @@ function title(e: VisualEvent, n: number) {
   margin-left: auto;
   color: var(--muted);
   font-size: 12px;
+}
+.tl-head .feedback {
+  color: var(--tick);
+  overflow-wrap: anywhere;
 }
 .tl-head .attach {
   margin-left: auto;
@@ -299,6 +306,15 @@ function title(e: VisualEvent, n: number) {
   font: 12px var(--font-ui);
 }
 @container (max-width:550px) {
+  .tl-head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .tl-head .feedback {
+    display: block;
+    order: 1;
+    flex-basis: 100%;
+  }
   .tl-head small {
     display: none;
   }

@@ -4,7 +4,8 @@ import { showFlightGraph, openTool } from './tools'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const snapshot = (p: Page) => p.getByRole('region', { name: 'Current view', exact: true })
 const help = (p: Page) => p.getByRole('dialog', { name: 'Help', exact: true })
-const summary = (p: Page) => help(p).locator('summary').filter({ hasText: 'Current view' })
+const viewAction = (p: Page) => button(p, 'Current view')
+const closeView = (p: Page) => button(p, 'Close current view')
 const field = (p: Page, name: string) => p.getByLabel(name, { exact: true })
 
 async function click(p: Page, ...names: string[]) {
@@ -12,7 +13,7 @@ async function click(p: Page, ...names: string[]) {
 }
 async function open(p: Page) {
   await p.keyboard.press('s')
-  await expect(summary(p)).toBeFocused()
+  await expect(closeView(p)).toBeFocused()
   await expect(snapshot(p)).toBeVisible()
 }
 async function guided(p: Page, example: string) {
@@ -22,7 +23,7 @@ async function guided(p: Page, example: string) {
 }
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 
-test('capture is on expansion, only Refresh changes the frozen reading, and each refresh is acknowledged once', async ({
+test('capture is on request, only Refresh changes the frozen reading, and each refresh is acknowledged once', async ({
   page: p,
 }) => {
   const start = new Date('2026-01-01T00:00:00Z')
@@ -33,7 +34,7 @@ test('capture is on expansion, only Refresh changes the frozen reading, and each
   const time = field(p, 'Simulation UTC')
   await expect(time).toHaveAttribute('datetime', /08:01:20.000Z/)
   await p.clock.fastForward(60000)
-  await summary(p).press('Enter')
+  await viewAction(p).press('Enter')
   const current = snapshot(p)
   await expect(current).toContainText('08:02:20.000 UTC')
   const original = await current.innerText()
@@ -57,10 +58,10 @@ test('capture is on expansion, only Refresh changes the frozen reading, and each
     .poll(() => changes.evaluate((c) => c.updates))
     .toEqual(['Snapshot refreshed.', 'Snapshot refreshed.'])
   await changes.evaluate((c) => c.observer.disconnect())
-  await summary(p).press('Space')
+  await closeView(p).press('Space')
   await expect(current).toHaveCount(0)
   await p.clock.fastForward(5000)
-  await summary(p).press('Space')
+  await p.keyboard.press('s')
   await expect(current).toContainText('08:02:40.000 UTC')
   await p.keyboard.press('Escape')
   await expect(button(p, 'Pause')).toBeVisible()
@@ -73,9 +74,9 @@ test('S respects native controls, hidden sky, browser modifiers and the shortcut
   await click(p, 'Pause')
   const fov = field(p, 'Field of view')
   await fov.press('s')
-  await expect(help(p)).toHaveCount(0)
+  await expect(snapshot(p)).toHaveCount(0)
   await button(p, 'Play').press('Alt+s')
-  await expect(help(p)).toHaveCount(0)
+  await expect(snapshot(p)).toHaveCount(0)
   await click(p, 'Hide controls')
   await open(p)
   await expect(snapshot(p)).toContainText('Fictional demo shower')
@@ -89,9 +90,9 @@ test('S respects native controls, hidden sky, browser modifiers and the shortcut
   await expect(help(p)).not.toContainText('Current view snapshot')
   await p.keyboard.press('Escape')
   await p.keyboard.press('s')
-  await expect(help(p)).toHaveCount(0)
+  await expect(snapshot(p)).toHaveCount(0)
   await click(p, 'Help')
-  await summary(p).click()
+  await viewAction(p).click()
   await expect(snapshot(p)).toContainText('Paused')
 })
 
@@ -136,7 +137,7 @@ test('a Perseid snapshot pairs the reference result with its own chance and pres
   await field(p, 'Field azimuth').press('Home')
   await expect(p.getByTestId('field-chance')).toHaveText('1.81%')
   await click(p, 'Help')
-  await summary(p).click()
+  await viewAction(p).click()
   const visibility = snapshot(p)
     .getByRole('heading', { name: 'Whole-flight visibility' })
     .locator('..')
@@ -246,7 +247,7 @@ test.describe('compact snapshots', () => {
     const mass = p.getByRole('spinbutton', { name: 'Mass', exact: true })
     await mass.fill('-1')
     await click(p, 'More', 'Current view')
-    await expect(summary(p)).toBeFocused()
+    await expect(closeView(p)).toBeFocused()
     await expect(snapshot(p)).toContainText('At the cursor · Thermal · Entire event')
     await expect(snapshot(p)).toContainText('08:01:27.711 UTC')
     expect(await snapshot(p).ariaSnapshot()).toContain('34.450 kilometers per second')
@@ -257,15 +258,15 @@ test.describe('compact snapshots', () => {
       [844, 390],
     ] as const) {
       await p.setViewportSize({ width, height })
-      const content = help(p).getByRole('region', { name: 'Using this view' })
+      const content = snapshot(p)
       await expect
         .poll(() => content.evaluate((el) => el.scrollWidth - el.clientWidth))
         .toBeLessThanOrEqual(1)
       await snapshot(p).locator('dd').last().scrollIntoViewIfNeeded()
       await expect(snapshot(p).locator('dd').last()).toBeInViewport()
-      await expect(button(p, 'Close help')).toBeInViewport({ ratio: 1 })
+      await expect(closeView(p)).toBeInViewport({ ratio: 1 })
     }
-    await button(p, 'Close help').tap()
+    await closeView(p).tap()
     await expect(button(p, 'More')).toBeFocused()
     await expect(mass).toHaveValue('-1')
     await expect(mass).toHaveAttribute('aria-invalid', 'true')

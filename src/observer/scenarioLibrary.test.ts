@@ -30,7 +30,7 @@ function deferRecord() {
   const promise = new Promise<Result<LocalScenario>>((accept) => (resolve = accept))
   return { promise, resolve }
 }
-async function setup() {
+async function setup(drafts?: Parameters<typeof useScenarioLibrary>[3]) {
   const app = await start()
   app.playing.value = false
   await settle()
@@ -44,6 +44,7 @@ async function setup() {
   }
   const repo = {
     read,
+    update: vi.fn().mockResolvedValue(success(saved)),
     create,
     promote,
     copyWithWorkspace,
@@ -57,7 +58,15 @@ async function setup() {
   create.mockImplementation((name: string, value: Scenario) => success(record(name, value)))
   readCheckpoint.mockResolvedValue({ ok: false, reason: 'missing' })
   const message = vi.fn()
-  return { ...useScenarioLibrary(app, message), app, sky, saved, summary, message, repo }
+  return {
+    ...useScenarioLibrary(app, message, undefined, drafts),
+    app,
+    sky,
+    saved,
+    summary,
+    message,
+    repo,
+  }
 }
 
 async function flush() {
@@ -330,4 +339,39 @@ it('returns to the standalone library list after canceling a save with no Explor
   expect(ui.page).toBe('list')
   ui.close()
   expect(ui.host).toBeNull()
+})
+
+it('checks parked edits before closing the launcher or writing a named sky', async () => {
+  const drafts = vi.fn<(commit: (covered: boolean) => void) => void>()
+  const { ui, app, repo, saved } = await setup(drafts)
+  app.links.current.value.record = saved
+  const accepted = vi.fn()
+  ui.begin('update', accepted)
+  await flush()
+  expect(accepted).not.toHaveBeenCalled()
+  expect(ui.host).toBeNull()
+  expect(repo.update).not.toHaveBeenCalled()
+  drafts.mock.calls[0]![0](false)
+  await flush()
+  expect(accepted).toHaveBeenCalledOnce()
+  expect(repo.update).toHaveBeenCalledOnce()
+  expect(drafts).toHaveBeenCalledOnce()
+})
+
+it('excludes an already reviewed setup only, retaining guards for other edits', async () => {
+  const { ui, app, protect, repo, saved } = await setup((commit) => commit(true))
+  const proceed = vi.fn()
+  app.links.current.value.record = saved
+  vi.spyOn(app, 'hasObservationDrafts').mockImplementation((skipSetup) => !skipSetup)
+  protect(proceed)
+  expect(proceed).toHaveBeenCalledOnce()
+  app.inspection.paths = !app.inspection.paths
+  protect(proceed)
+  await flush()
+  expect(ui.page).toBe('guard')
+  expect(proceed).toHaveBeenCalledOnce()
+  ui.saveInstead()
+  await flush()
+  expect(repo.update).toHaveBeenCalledOnce()
+  expect(proceed).toHaveBeenCalledTimes(2)
 })

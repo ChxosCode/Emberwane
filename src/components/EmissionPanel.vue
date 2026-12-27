@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StudyFeedback from './StudyFeedback.vue'
 import { quantity } from '../observer/controlSemantics'
 import { useFeedback } from '../observer/workProtection'
 
@@ -309,7 +310,7 @@ function resetWithFeedback() {
           <Repeat :size="14" /> Loop flight
         </button>
       </div>
-      <p v-if="feedback" role="status" class="action-feedback">{{ feedback }}</p>
+      <StudyFeedback :message="feedback" />
       <details v-if="ui.emissionTab === 'spectrum'">
         <summary>How to read this spectrum</summary>
         <p>

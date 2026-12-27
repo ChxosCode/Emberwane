@@ -192,6 +192,7 @@ defineExpose({ toggleGraph, toggleFold, measure })
           <div v-show="!conditions"><slot :compact="compact" /></div>
           <slot name="conditions" v-if="conditions" />
         </div>
+        <div id="study-feedback"></div>
       </section>
       <div
         ref="chart"

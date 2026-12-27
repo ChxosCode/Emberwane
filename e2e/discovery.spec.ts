@@ -81,7 +81,7 @@ test('reopening setup previews the new observation and supports cancel or restar
     }
   }
   await edit()
-  await dialog.getByRole('button', { name: 'Close observation settings' }).click()
+  await dialog.getByRole('button', { name: 'Cancel observation settings' }).click()
   await openActivity(page)
   await openSubject(page, 'Meteors')
   await expect(field(page, 'Simulation seed')).toHaveValue('837294')

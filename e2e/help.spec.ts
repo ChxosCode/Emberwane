@@ -16,13 +16,14 @@ test('Help reopens at the first relevant task, even after scrolling and changing
   const body = dialog.getByRole('region', { name: 'Using this view' })
   await expect(dialog).toContainText('Playback paused')
   await expect(body.getByText(/Geminids activity → Watch again/)).toBeInViewport()
-  const snapshot = dialog.getByText('Current view', { exact: true })
+  const snapshot = dialog.getByRole('button', { name: 'Current view', exact: true })
   await snapshot.click()
+  await click(p, 'Reading guide')
   await body.evaluate((el) => {
     el.scrollTop = el.scrollHeight
   })
   await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
-  await click(p, 'Close help', 'Explore', 'Inspect a Geminid')
+  await click(p, 'Close help', 'Close current view', 'Explore', 'Inspect a Geminid')
   await button(p, 'Watch').waitFor()
   await expect(p.getByLabel('Flight time', { exact: true })).toHaveAttribute(
     'aria-valuetext',
@@ -35,6 +36,7 @@ test('Help reopens at the first relevant task, even after scrolling and changing
   await expect(button(p, 'Refresh')).toBeHidden()
   await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0)
   await snapshot.click()
+  await click(p, 'Reading guide')
   const original = await body.evaluate((el) => el.scrollTop)
   await click(p, 'Refresh')
   expect(await body.evaluate((el) => el.scrollTop)).toBe(original)
@@ -46,8 +48,9 @@ test('Help reopens at the first relevant task, even after scrolling and changing
   await expect(dialog).toContainText('Shift + J / L')
   await expect(dialog).toContainText('Open Help')
   await click(p, 'Using this view')
-  await expect(button(p, 'Refresh')).toBeHidden()
+  await expect(button(p, 'Refresh')).toBeVisible()
   await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0)
+  await p.keyboard.press('Escape')
   await p.keyboard.press('Escape')
   await expect(button(p, 'Help')).toBeFocused()
 })
@@ -74,12 +77,12 @@ test('an edited meteor remains identifiable in Help even with both simulation la
   await p.keyboard.press('v')
   await expect(button(p, 'Geminids activity')).toBeHidden()
   await click(p, 'Help')
-  await help(p).getByText('Current view', { exact: true }).click()
-  const snapshot = help(p).getByLabel('Current view', { exact: true })
+  await help(p).getByRole('button', { name: 'Current view', exact: true }).click()
+  const snapshot = p.getByRole('region', { name: 'Current view' })
   await expect(snapshot).toContainText(
     /Restorable in this tab.*Geminid experiment.*UTC.*Turn on Geminid flights.*Restore last experiment/,
   )
-  await click(p, 'Close help')
+  await click(p, 'Close current view')
   await p.keyboard.press('v')
   if (!(await button(p, 'Restore last experiment').isVisible())) await click(p, 'Geminids activity')
   await click(p, 'Restore last experiment', 'Edit experiment')

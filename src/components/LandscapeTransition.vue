@@ -34,7 +34,7 @@ watch(
   <dialog
     v-if="pageChange"
     ref="dialog"
-    class="landscape-loading ui-controls"
+    class="landscape-loading carbon-surface carbon-prompt ui-controls"
     aria-label="Landscape change"
     @cancel.prevent="scene.cancel"
   >
@@ -64,7 +64,7 @@ watch(
   </dialog>
   <div
     v-else-if="visible && scene.phase !== 'pending'"
-    class="landscape-notice ui-panel ui-controls"
+    class="landscape-notice carbon-surface carbon-notice ui-panel ui-controls"
   >
     <LandscapeStatus @retry="scene.retry" @cancel="scene.cancel" />
   </div>
@@ -74,35 +74,19 @@ watch(
   width: min(94vw, 380px);
   padding: var(--space-5);
 }
-.landscape-loading h2 {
-  margin: 0;
-}
 .landscape-loading p {
   color: var(--secondary);
   line-height: 1.45;
   font-size: var(--size-body);
   margin: var(--space-3) 0 var(--space-4);
 }
-.actions,
-.landscape-notice {
+.actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   justify-content: flex-end;
 }
 .landscape-notice {
-  position: fixed;
-  top: calc(var(--top) + var(--icon-size) + 14px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: var(--space-2) var(--space-3);
-  width: max-content;
-  max-width: min(94vw, 425px);
-  font-size: var(--size-body);
-  z-index: 9;
-}
-.landscape-loading button,
-.landscape-notice button {
-  min-height: var(--target);
+  pointer-events: auto;
 }
 </style>

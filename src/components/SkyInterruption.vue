@@ -153,13 +153,18 @@ function reload() {
     aria-labelledby="interruption-title"
     data-interruption
     :class="{ graphics: graphicsBusy }"
-    class="ui-controls"
+    class="carbon-surface carbon-prompt ui-controls"
     @cancel.prevent="back"
   >
     <div :role="failure || graphics.stage === 'lost' ? 'alert' : 'status'">
       <h2 class="ui-heading" id="interruption-title">
-        <TriangleAlert v-if="failure" class="warn" :size="20" />
-        <LoaderCircle v-else-if="phase !== 'pending'" class="busy" :size="20" />
+        <TriangleAlert
+          v-if="failure || graphics.stage === 'lost'"
+          class="warn"
+          :size="18"
+          aria-hidden="true"
+        />
+        <LoaderCircle v-else-if="phase !== 'pending'" class="busy" :size="18" aria-hidden="true" />
         {{ message[0] }}
       </h2>
       <p v-if="message[1]">{{ message[1] }}</p>
@@ -197,26 +202,16 @@ function reload() {
 <style scoped>
 /* The lost WebGL canvas can turn bright white until restoration. */
 dialog.graphics::backdrop {
-  background: var(--background);
+  background: #131416;
   backdrop-filter: none;
 }
 dialog {
   width: min(390px, 94vw);
   overflow: auto;
   padding: var(--space-5);
-  pointer-events: auto;
-}
-h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-}
-h2 svg {
-  flex: none;
 }
 .warn {
-  color: var(--action);
+  color: var(--carbon-warning);
 }
 .busy {
   color: var(--mint);
@@ -243,8 +238,7 @@ p {
   flex-wrap: wrap;
 }
 button {
-  flex: 1 0 auto;
-  min-height: var(--target);
+  flex: 1 1 auto;
 }
 .reload {
   border-top: 1px solid var(--line);

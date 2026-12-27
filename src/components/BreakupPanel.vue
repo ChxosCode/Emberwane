@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StudyFeedback from './StudyFeedback.vue'
 import {
   draftHint,
   compactRetentionHint,
@@ -395,7 +396,7 @@ function showHistoryTab() {
       </button>
       <button class="wide" @click="editing = true">Configure trial</button>
     </template>
-    <p v-if="feedback" class="action-feedback" role="status">{{ feedback }}</p>
+    <StudyFeedback :message="feedback" />
     <template v-if="ui.trial">
       <template v-if="ui.trialStatus === 'failed'">
         <p v-if="!editing && ui.current !== 'experiment'" class="status error experiment-status">

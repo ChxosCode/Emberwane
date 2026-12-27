@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, inject, nextTick, ref, useTemplateRef, watch, onBeforeUnmount } from 'vue'
 import { standalone, magnitude } from '../observer/measurements'
 import { ArrowLeft, Sparkles, Telescope, Undo2 } from '@lucide/vue'
 import { useCarbonWorkspace, type VisualEvent } from '../observer/carbonWorkspace'
-import type { AuthoredId } from '../scenarios/meteors'
+import type { AuthoredId, AuthoredMeteor } from '../scenarios/meteors'
 import CarbonWorkspace from './CarbonWorkspace.vue'
 import LinkedTimeline from './LinkedTimeline.vue'
 import WorkspaceFold from './WorkspaceFold.vue'
@@ -17,8 +17,12 @@ import MeteorPlacement from './MeteorPlacement.vue'
 import { meteorLimit } from '../scenarios/validation'
 import { offsetText, overlaps, type PlacementForm } from '../observer/meteorSchedule'
 import { meteorFacts, meteorSummary, meteorTime as time } from '../observer/meteorSummary'
-const props = defineProps<{ inspection: FlightInspection; restored?: PlacementForm | undefined }>()
-const emit = defineEmits<{ park: [form: PlacementForm] }>()
+const props = defineProps<{
+  inspection: FlightInspection
+  restored?: PlacementForm | undefined
+  hasChangedCopy: (source: AuthoredMeteor) => boolean
+}>()
+const emit = defineEmits<{ park: [form: PlacementForm, changed: boolean] }>()
 const rail = useCarbonWorkspace()
 const placement = useTemplateRef('placement')
 const workspace = useTemplateRef('workspace')
@@ -34,8 +38,33 @@ const selected = computed(
   () => state.edit?.base.id ?? rail.selected ?? events.value[0]?.definition.id ?? null,
 )
 function park() {
-  if (placement.value) emit('park', placement.value.snapshot())
+  if (placement.value) emit('park', placement.value.snapshot(), placement.value.dirty)
 }
+actions.beforeInterruption.value = park
+onBeforeUnmount(() => {
+  actions.beforeInterruption.value = undefined
+})
+const activeDraft = computed(() => (placement.value?.dirty ? ('meteors' as const) : undefined))
+function close() {
+  rail.protectDrafts(actions.close, { active: activeDraft.value })
+}
+function cancel(explicit: boolean) {
+  rail.protectDrafts(actions.cancel, {
+    active: explicit ? undefined : activeDraft.value,
+    onlyCurrent: actions.returnsToList('cancel'),
+  })
+}
+function confirm(commit: () => void = actions.confirm) {
+  const edit = state.edit
+  // An edit replaces the original placement, invalidating a draft copy of
+  // that meteor. Creating a copy keeps the source and any parked edit.
+  const replacesCopy = edit && !edit.duplicate && props.hasChangedCopy(edit.event.definition)
+  rail.protectDrafts(commit, {
+    active: replacesCopy ? 'meteors' : undefined,
+    onlyCurrent: actions.returnsToList('confirm'),
+  })
+}
+defineExpose({ close, escape: () => cancel(false) })
 function leave() {
   park()
   actions.close()
@@ -97,7 +126,7 @@ const scroll = useTemplateRef('scroll')
 const nameInput = useTemplateRef('nameInput')
 let listTop = 0
 const cards = useTemplateRef<HTMLElement[]>('cards')
-const cancel = useTemplateRef('cancel')
+const cancelButton = useTemplateRef('cancelButton')
 const destructive = computed(() => state.page === 'remove' || state.page === 'undo')
 const restoring = computed(() => state.target?.definition.role === 'replacement')
 const title = computed(() =>
@@ -211,7 +240,7 @@ watch(
       focusEvent(rail.selected)
       return
     }
-    if (destructive.value) cancel.value?.focus()
+    if (destructive.value) cancelButton.value?.focus()
     else heading.value?.focus()
   },
   { flush: 'post', immediate: true },
@@ -222,6 +251,7 @@ watch(
   <CarbonWorkspace
     ref="workspace"
     page="meteors"
+    :dirty="activeDraft"
     :locked="state.busy"
     :plain="!managing"
     :timeline="managing && !!events.length"
@@ -233,6 +263,9 @@ watch(
         v-if="state.page === 'edit' && state.edit"
         :edit="state.edit"
         :restored="props.restored"
+        @apply="confirm"
+        @cancel="cancel(true)"
+        @close="close"
       />
       <template v-else-if="state.page">
         <div class="cw-head">
@@ -248,7 +281,7 @@ watch(
           </button>
           <h2 id="meteor-title" ref="heading" tabindex="-1" class="ui-heading">{{ title }}</h2>
           <WorkspaceFold v-if="managing" />
-          <PanelClose label="Close meteor dialog" @click="actions.close" />
+          <PanelClose label="Close meteor dialog" @click="close" />
         </div>
         <div ref="scroll" class="scroll ui-scroll cw-body">
           <template v-if="state.page === 'list'">
@@ -300,7 +333,7 @@ watch(
                   class="ui-primary"
                   :aria-description="facts.label + (warning ? ' · ' + warning : '')"
                   :disabled="!!info.reason"
-                  @click="actions.play(event)"
+                  @click="rail.protectDrafts(() => actions.play(event))"
                 >
                   <Telescope :size="16" aria-hidden="true" />{{
                     actions.flights() ? 'Watch' : 'Enable flights and watch'
@@ -309,7 +342,7 @@ watch(
                 <button
                   class="ui-button"
                   :aria-description="facts.label"
-                  @click="actions.inspect(event)"
+                  @click="rail.protectDrafts(() => actions.inspect(event))"
                 >
                   Inspect
                 </button>
@@ -384,9 +417,7 @@ watch(
                 :aria-describedby="
                   actions.nameError.value ? 'meteor-name-error' : 'meteor-name-hint'
                 "
-                @keydown.enter.prevent="
-                  !$event.isComposing && actions.canRename.value && actions.confirm()
-                "
+                @keydown.enter.prevent="!$event.isComposing && actions.canRename.value && confirm()"
               />
             </label>
             <p v-if="actions.nameError.value" role="alert" id="meteor-name-error">
@@ -427,7 +458,7 @@ watch(
               <dd>{{ baseline == null ? 'No light' : magnitude(baseline) + ' mag' }}</dd>
             </dl>
             <p>Your preview stays private until you update this meteor.</p>
-            <button class="ui-primary" @click="actions.close">Return to experiment</button>
+            <button class="ui-primary" @click="close">Return to experiment</button>
           </template>
           <template v-else-if="destructive">
             <strong v-if="state.target?.definition.name"
@@ -565,7 +596,7 @@ watch(
           <p v-if="state.busy" role="status">Preparing meteor…</p>
           <p v-if="state.error" role="alert">{{ state.error }} Your sky is unchanged.</p>
           <div class="row">
-            <button ref="cancel" class="ui-button" @click="actions.cancel">Cancel</button>
+            <button ref="cancelButton" class="ui-button" @click="cancel(true)">Cancel</button>
             <button
               :class="destructive ? 'ui-button ui-danger' : 'ui-primary'"
               :disabled="
@@ -574,7 +605,7 @@ watch(
                   ? !actions.canRename.value
                   : !destructive && (!proposed || preview?.unchanged))
               "
-              @click="actions.confirm"
+              @click="confirm()"
             >
               {{ state.error ? 'Retry' : verb }}
             </button>

@@ -80,6 +80,8 @@ test('shower choices stay local until commit and each shower remembers its mass 
   await expect(field(p, 'Min. mass')).toHaveValue('0.05')
   await expect(preview(p)).toContainText('52.2° ALT')
   await p.keyboard.press('Escape')
+  await expect(button(p, 'Keep editing')).toBeFocused()
+  await click(p, 'Discard edit')
   await expect(clock(p)).toHaveAttribute('datetime', at!)
   await expect(button(p, 'Explore')).toContainText('Geminids')
   await click(p, 'Observation settings')
@@ -244,7 +246,7 @@ test('guided Perseids use the same Pegasus meteor, park the original sky and kee
   await chooseShower(p, 'GEM')
   await p.waitForTimeout(1150)
   await expect(clock(p)).toHaveAttribute('datetime', held!)
-  await click(p, 'Close observation settings')
+  await click(p, 'Cancel observation settings')
   await expect(button(p, 'Leave example')).toBeVisible()
   await expect(clock(p)).not.toHaveAttribute('datetime', held!)
   await click(p, 'Explore', 'Inspect a Perseid')
@@ -351,7 +353,7 @@ test('protects saved work in both skies, keeps the draft on failure and commits 
   await expect(button(p, 'Start custom observation')).toBeFocused()
   await click(
     p,
-    'Close observation settings',
+    'Cancel observation settings',
     'Perseids activity',
     'Restore last experiment',
     'Edit experiment',
@@ -402,7 +404,7 @@ test('only a committed shower change retires invalid seed drafts in the live pan
   await observer.fill('-3')
   await click(p, 'Observation settings')
   await chooseShower(p, 'PER')
-  await click(p, 'Close observation settings')
+  await click(p, 'Cancel observation settings')
   await expect(seed).toHaveValue('-2')
   await expect(observer).toHaveValue('-3')
   await click(p, 'Observation settings')

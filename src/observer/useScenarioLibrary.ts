@@ -59,6 +59,7 @@ export function useScenarioLibrary(
   observer: Observer,
   notify: (message: string) => void,
   checkpoints?: AutomaticCheckpoints,
+  protectDrafts: (commit: (settingsCovered: boolean) => void) => void = (commit) => commit(false),
 ) {
   const { links } = observer
   const directory = workspaceDirectory(links, checkpoints)
@@ -149,7 +150,7 @@ export function useScenarioLibrary(
     },
     reviewUnavailable,
     confirmUnavailable,
-    discardUnavailable,
+    discardUnavailable: () => finishWork(discardUnavailable),
     keepWork,
     checkWork() {
       if (ui.canResolve) return reviewConflict()
@@ -226,14 +227,14 @@ export function useScenarioLibrary(
     },
     isCurrent: (item) => !!checkpoints?.owns(item),
     isParked: directory.isParked,
-    resume,
+    resume: (item) => protectDrafts(() => resume(item)),
     reviewDiscard,
     reviewConflict,
     reviewReplace() {
       if (!ui.busy && ui.canResolve && ui.selectedWork && !ui.error) ui.page = 'replaceWork'
     },
-    clearWork: () => void changeWork('discardWork'),
-    replaceWork: () => void changeWork('replaceWork'),
+    clearWork: () => finishWork(() => changeWork('discardWork')),
+    replaceWork: () => finishWork(() => changeWork('replaceWork')),
     async retryWork() {
       if (checkpoints && ui.checkpointAction.startsWith('Retry') && (await checkpoints.retry()))
         storageError.value = ''
@@ -258,10 +259,25 @@ export function useScenarioLibrary(
       }
       return this.currentView ? now : (source?.sky ?? null)
     },
-    begin,
+    begin(action, accepted) {
+      if (ui.busy) return
+      // A regular named update writes immediately. Keep the launching
+      // dialog open until the user has agreed to leave any parked drafts.
+      const start = () => {
+        accepted?.()
+        begin(action)
+      }
+      if (action === 'update' && !guard && !ui.inspecting && !ui.diverged) protectDrafts(start)
+      else start()
+    },
     edit,
     open,
-    submit,
+    submit: () => {
+      // A successful save returns to the sky. Only applied settings are
+      // written, so a parked opening or placement would otherwise be lost.
+      if (source && !guard) protectDrafts(submit)
+      else submit()
+    },
     back,
     close,
     saveInstead,
@@ -273,9 +289,15 @@ export function useScenarioLibrary(
       if (!active || !ui.canReload) return
       // Reload already covers the stale sky. Protect separate drafts or
       // failed writes before handing off to the observer.
-      if (observer.hasObservationDrafts() || checkpoints?.unprotected(links.current.value, true))
-        protect(() => openId(active.id, true))
-      else openId(active.id, true)
+      protectDrafts((settingsCovered) => {
+        const reload = () => openId(active.id, true)
+        if (
+          observer.hasObservationDrafts(settingsCovered) ||
+          checkpoints?.unprotected(links.current.value, settingsCovered ? 'applied' : true)
+        )
+          protectSky(reload, 'replace', settingsCovered)
+        else reload()
+      })
     },
   })
 
@@ -490,6 +512,9 @@ export function useScenarioLibrary(
       }
       return
     }
+    // Cancelling a nested replacement prompt returns to the previous
+    // editor. Only a standalone final exit ends the workspace visit.
+    if (ui.host === 'standalone' && !guard) return protectDrafts(() => dismiss())
     dismiss()
     if (exploring) void directory.load(repository)
   }
@@ -846,6 +871,14 @@ export function useScenarioLibrary(
     proceedWithChange: () => void,
     action: 'replace' | 'guide' | 'restart' | 'apply' = 'replace',
   ) {
+    protectDrafts((settingsCovered) => protectSky(proceedWithChange, action, settingsCovered))
+  }
+
+  function protectSky(
+    proceedWithChange: () => void,
+    action: 'replace' | 'guide' | 'restart' | 'apply',
+    settingsCovered: boolean,
+  ) {
     const visitOnly = action === 'guide'
     const applying = action === 'apply' || action === 'restart'
     const file = ui.page === 'importFile' && !!ui.filePreview
@@ -866,7 +899,9 @@ export function useScenarioLibrary(
     if (
       sky &&
       ((action !== 'restart' && changedSky(links.current.value, sky)) ||
-        observer.hasObservationDrafts(applying) ||
+        // The form stays mounted until replacement succeeds. Its unapplied
+        // settings were already covered by the rail's own confirmation.
+        observer.hasObservationDrafts(applying || settingsCovered) ||
         (!warnsAboutExperiment &&
           (observer.hasInvestigationDrafts() ||
             checkpoints?.unprotected(links.current.value, progressOnly ? false : 'applied'))))
@@ -953,6 +988,13 @@ export function useScenarioLibrary(
     if (!link.record) begin('create')
     else if (drafts || checkpoints?.unprotected(link) || link.diverged) begin('copy')
     else begin('update')
+  }
+
+  function finishWork(commit: () => void) {
+    // A review launched from Explore can return straight to the sky.
+    // A nested review simply returns to its library list or save form.
+    if (fromList || editorReturn || guard) commit()
+    else protectDrafts(commit)
   }
 
   function workPage(

@@ -171,11 +171,6 @@ const shower = computed(() => ui.shower)
       swaps the two positions. Fold the editor to keep the readings in view. Use
       <strong>Graph</strong> to hide or bring back the chart independently.
     </p>
-    <p v-if="map && !ui.inspecting">
-      Open <strong>Sky → Atmosphere → Edit clouds</strong> to choose a preset. In
-      <strong>Placements</strong>, clouds drift with the wind and gaps stay pinned by default. Use
-      <strong>Follow wind</strong> to change either.
-    </p>
     <p v-if="example">
       <strong>Leave example</strong> returns to your previous sky. Look in
       {{ ui.inspecting ? 'Other exits or More' : 'Explore or More' }}.

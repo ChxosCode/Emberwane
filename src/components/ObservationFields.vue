@@ -303,10 +303,25 @@ input::-webkit-calendar-picker-indicator {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Keep the correction beside its field when a software keyboard covers
+   part of the form. The error can still wrap across both columns. */
+:root[data-keyboard] .field:has(.validation-error) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 6px;
+}
+:root[data-keyboard] .field:has(.validation-error) label,
+:root[data-keyboard] .field .validation-error {
+  grid-column: 1 / -1;
+}
+:root[data-keyboard] .field button {
+  grid-column: 2;
+  grid-row: 2;
+  padding-inline: 7px;
+}
 :root[data-short-keyboard] .field {
   gap: 1px;
 }
-:root[data-short-keyboard] .field input {
+:root[data-short-keyboard] .field :is(input, button) {
   height: 34px;
   min-height: 34px;
 }

@@ -41,7 +41,7 @@ Choose **Flash** for the incoming flight and the first two seconds afterward. Ch
 
 Choose **Help → Current view**, **More → Current view** on a phone, or press **S** with the sky focused. The snapshot identifies the selected observer and target. A positive effective margin places the star above the modeled threshold. A negative margin puts it below. This describes the star at that instant. It does not prove a sighting or full sensitivity recovery.
 
-For a comparison, pause the study, read A, close Help and switch to B. Once the update finishes, reopen Current view at the same time. **Refresh** takes another reading without moving the cursor.
+For a comparison, pause the study and capture A. Switch to B and wait for the update to finish. The snapshot still describes A until you choose **Refresh**. On a small screen you can close the reading before switching and reopen it at the same cursor time.
 
 With the sky focused, Space plays or pauses. **J** and **L** step backward and forward by 10 milliseconds in Flash, one second in the 60-second view and ten seconds in the longest view. Hold Alt for 10 milliseconds or Shift for ten seconds. **R** centers the gaze and **P** jumps to emission peak. On a phone, fold the panel by its heading to reveal the timeline.
 

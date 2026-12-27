@@ -122,7 +122,7 @@ test('Staged settings', async ({ profile }) => {
   await expect(setting(side, latitude)).toHaveValue('43')
   await chooseShower(side, 'GEM')
   await expect(setting(side, 'Sky model')).toHaveValue('thermal')
-  await click(side, 'Close observation settings')
+  await click(side, 'Cancel observation settings')
   await expect.poll(async () => (await current(side))?.snapshot.observation.drafts).toEqual([])
   const cleaned = (await current(side))!
   expect(cleaned.snapshot.scenario).toEqual(saved.snapshot.scenario)

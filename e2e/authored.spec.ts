@@ -454,6 +454,8 @@ test('a failed or superseded preview cannot change playback or the working sky',
   await action(p, '+1 s').click()
   await expect(preview(p)).toContainText('08:01:33.533')
   await p.keyboard.press('Escape')
+  await expect(button(p, 'Keep editing')).toBeFocused()
+  await click(p, 'Discard edit')
   await expect(modal(p).getByRole('article')).toContainText('08:01:26.533 UTC')
   await expect(modal(p).getByRole('article')).toBeFocused()
   await click(p, 'Close meteor dialog', 'Play', 'Explore', 'Authored meteors')

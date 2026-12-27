@@ -70,7 +70,7 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
   await p.keyboard.press('Escape')
   await expect(setup.getByLabel('Start time (UTC)')).toHaveValue('12:34:56')
   await p.setViewportSize(viewport)
-  await click(p, 'Close observation settings', 'Restore last experiment')
+  await click(p, 'Cancel observation settings', 'Restore last experiment')
   await expectFlightModel(p, 'experiment')
   await expect(p.getByText('Experiment restored', { exact: true })).toBeVisible()
   await openTool(p, 'Edit experiment')
@@ -91,7 +91,7 @@ test('copy tools protect edited destinations and announce successful copies once
   await click(p, 'Appearance B')
   await expect(p.getByLabel('Shutter duration', { exact: true })).toHaveValue('180')
   await click(p, 'Appearance A', 'To B · Copy appearance', 'Replace appearance B')
-  await expect(p.getByText('Copied appearance A to B')).toBeVisible()
+  await expect(p.getByText('Copied appearance A to B')).toBeInViewport({ ratio: 1 })
   await click(p, 'To B · Copy appearance')
   await expect(confirm).toBeHidden()
   await click(p, 'Close panel')
@@ -99,8 +99,28 @@ test('copy tools protect edited destinations and announce successful copies once
   await click(p, 'Observer B', 'Gaze', 'Look away', 'Observer A', 'To B · Copy observer')
   await expect(dialog(p, 'Replace observer B?')).toBeVisible()
   await click(p, 'Cancel', 'To B · Copy observer', 'Replace observer B')
-  await expect(p.getByText('Copied observer A to B')).toBeVisible()
+  await expect(p.getByText('Copied observer A to B')).toBeInViewport({ ratio: 1 })
   await expect(p.getByText('Copied observer A to B')).toHaveCount(0, { timeout: 5000 })
+})
+
+test('a Train reset stays visible beside the graph after folding the editor', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.goto('/')
+  await click(p, 'Pause', 'Explore', 'Follow a persistent train')
+  await expect(p.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+  await click(p, 'Still', 'Reset train')
+  const notice = p
+    .getByRole('region', { name: 'Train settings', exact: true })
+    .getByRole('status')
+    .filter({ hasText: 'Train settings reset' })
+  await expect(notice).toBeInViewport({ ratio: 1 })
+  await p.keyboard.press('k')
+  await expect(p.getByTestId('summary-reopen')).toBeVisible()
+  await expect(notice).toBeInViewport({ ratio: 1 })
+  await expect(p.getByTestId('train-age')).toHaveText('+1:00')
+  await expect(p.getByLabel('Time after flight', { exact: true })).toBeInViewport()
 })
 test('one-step restoration protects the earlier meteor and a reset clears only its own work', async ({
   page: p,

@@ -405,3 +405,35 @@
   flex: none;
   margin-inline-end: 3px;
 }
+
+/* Utility dialogs live in the native top layer, outside the HUD. Keep
+   keyboard focus distinct from a pressed or selected state without rings. */
+@media not (forced-colors: active) {
+  .utility-shelf .ui-field {
+    color: var(--carbon-text);
+    border-color: var(--carbon-line);
+    background: var(--carbon-field);
+  }
+  .utility-shelf :is(input:not([type='checkbox']), select):focus-visible {
+    color: var(--carbon-focus-text) !important;
+    background: var(--carbon-focus) !important;
+    box-shadow: none;
+  }
+  :is(.utility-shelf, .snapshot.carbon-surface) .ui-scroll:focus-visible {
+    background: var(--carbon-field);
+    box-shadow: none;
+  }
+  .utility-shelf .ui-segments button[aria-pressed='true']::before {
+    content: '';
+    background: currentColor;
+    border-radius: 50%;
+    width: 5px;
+    height: 5px;
+    flex: none;
+  }
+}
+
+/* Leave drafts mounted while Quick Look borrows the same compact area. */
+.hud.carbon.reading-in-front :is(.map-panel, .celestial-card) {
+  visibility: hidden;
+}

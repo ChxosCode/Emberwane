@@ -83,6 +83,8 @@ test('temporary preview preserves the held observation and remains keyboard acce
   await page.keyboard.press('Escape')
   await expect(button(page, 'Hide preview controls')).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(button(page, 'Keep editing')).toBeFocused()
+  await click(page, 'Discard edit')
   await expect(button(page, 'Edit opening')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(time(page)).toHaveAttribute('datetime', initial!)

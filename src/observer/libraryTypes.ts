@@ -101,7 +101,7 @@ export interface ScenarioLibraryController {
   retryWork(): Promise<void>
   component: Component | null
   closeSignal: number
-  begin(action: LibraryAction): void
+  begin(action: LibraryAction, accepted?: () => void): void
   edit(action: LibraryEdit, item: LibrarySummary): void
   open(item: LibrarySummary): void
   submit(): void

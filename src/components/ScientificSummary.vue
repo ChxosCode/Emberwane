@@ -332,6 +332,7 @@ onBeforeUnmount(() => {
     :class="{ horizontal: workspace === 'recovery', stacked: workspace !== 'recovery', folded }"
     aria-label="Flyout summary"
   >
+    <slot />
     <div v-if="study" class="observer-row">
       <div class="observer-switch" role="group" aria-label="Observer comparison">
         <button
@@ -477,6 +478,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .scientific-summary {
   container: summary / inline-size;
+  position: relative;
   flex: none;
   min-width: 0;
   width: 100%;
@@ -540,6 +542,11 @@ button:enabled:hover,
   padding: 7px 13px 0;
   color: var(--carbon-warning);
   font-size: 13px;
+}
+/* At short heights the calculation controls borrow exactly the summary's
+   space. Keeping its measurements laid out preserves the projected sky. */
+.scientific-summary:has(.calculation-panel) .strip {
+  visibility: hidden;
 }
 .strip {
   display: flex;

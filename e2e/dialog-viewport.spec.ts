@@ -73,9 +73,14 @@ test('the settings field stays in view when a cutout changes the scrollable area
   const latitude = page.getByLabel('Latitude (°)', { exact: true })
   await latitude.fill('95')
   await pan(page, 150, 80)
-  await safe.controls('Close observation settings', latitude, 'Restart observation')
+  await safe.controls(
+    'Close observation settings',
+    latitude,
+    'Restore value',
+    'Restart observation',
+  )
   const narrow = await screen({ ...short, insets: { ...short.insets, left: 59, right: 59 } })
-  await narrow.controls('Close observation settings', latitude)
+  await narrow.controls('Close observation settings', latitude, 'Restore value')
   await expect(latitude).toBeFocused()
   await expect(latitude).toHaveValue('95')
   await tap(page, 'Restore value')
@@ -118,7 +123,10 @@ test('short safe areas keep dialog exits accessible after scrolling to the final
   await safe.reading(dialog)
   await safe.controls('Close help', 'Keyboard shortcuts')
   await tap(page, 'Close help', 'Explore')
-  await safe.reading(dialog)
+  // Carbon's transparent native dialog covers the sky. Its two visible
+  // surfaces must stay inside the cutouts independently.
+  await safe.reading(dialog.getByRole('navigation', { name: 'Workspace destinations' }))
+  await safe.reading(dialog.locator('.cw-panel'))
   await button(page, 'Inspect grain lag').scrollIntoViewIfNeeded()
   await safe.controls('Close Explore', 'Inspect grain lag')
   await tap(page, 'Inspect a Geminid')

@@ -18,6 +18,7 @@ const parked = shallowRef<OpeningSession | null>(null)
 function saveDraft(draft: OpeningSession | null) {
   parked.value = draft
   rail.drafts.edit = !!draft
+  rail.dirty.edit = !!draft?.changed
 }
 watch(
   () => rail.resetToken,
@@ -70,7 +71,10 @@ function show(next: CompositionRequest = {}) {
 watch(
   () => app.graphics.value.stage,
   (stage) => {
-    if (stage !== 'ready') close()
+    if (stage !== 'ready') {
+      panel.value?.captureDraft()
+      close()
+    }
   },
   { flush: 'sync' },
 )
@@ -84,7 +88,7 @@ defineExpose({ show })
     class="compose-host carbon-surface carbon-dialog"
     aria-label="Scenario"
     :class="{ loaded: active && module }"
-    @cancel.prevent="panel ? panel.cancel() : close()"
+    @cancel.prevent="panel ? panel.escape() : rail.protectDrafts(close)"
   >
     <component
       v-if="active && module"
@@ -102,7 +106,7 @@ defineExpose({ show })
     <div v-else class="fallback">
       <p v-if="issue" role="alert">{{ issue }}</p>
       <p v-else role="status">Preparing scenario…</p>
-      <button class="ui-button" @click="close">Cancel</button>
+      <button class="ui-button" @click="rail.protectDrafts(close)">Cancel</button>
       <button v-if="issue" class="ui-button" @click="load">Retry</button>
     </div>
   </dialog>
@@ -133,7 +137,7 @@ defineExpose({ show })
   padding-inline: var(--space-3);
 }
 /* The review dialog stays mounted below the preview to retain every field. */
-:global(main:has(.compose-host.loaded[open]) > :not(canvas, .compose-host)) {
+:global(main:has(.compose-host.loaded[open]) > :not(canvas, .compose-host, .confirmation)) {
   visibility: hidden;
 }
 :global(main:has(.compose-host.loaded[open]) .hud dialog[open]) {

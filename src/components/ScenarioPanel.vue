@@ -88,6 +88,8 @@ const cards = useTemplateRef<HTMLElement[]>('cards')
 const page = ref<'overview' | 'edit' | 'preview'>(file ? 'preview' : 'overview')
 const editing = computed(() => page.value !== 'overview')
 const info = ref('')
+const peakNotice = ref('')
+const feedback = computed(() => peakNotice.value || info.value)
 const expanded = ref(false)
 const grip = useGrip(
   () => false,
@@ -107,6 +109,12 @@ const original = shallowRef(sky.opening)
 const form = ref(openingForm(sky.opening, epoch))
 const proposal = computed(() => readOpening(form.value, original.value, epoch))
 const opening = computed(() => proposal.value.opening)
+const changed = computed(
+  () =>
+    !file &&
+    page.value === 'edit' &&
+    (!sameSettings(opening.value, applied.value) || lead.value !== '3'),
+)
 const at = computed(() => resolveTime(epoch, (opening.value ?? original.value).time))
 const data = computed(() =>
   file
@@ -199,19 +207,28 @@ function chooseEvent(id: AuthoredId) {
   if (!item) return
   selectedId.value = id
   if (editing.value) {
+    info.value = ''
     if (item.hidden || item.study.estimate.receivedMs < at.value) {
-      info.value = item.hidden || 'The brightest received instant is before the opening.'
+      const gap = (at.value - item.study.estimate.receivedMs) / 1000
+      peakNotice.value =
+        item.hidden || item.label + ' peaked ' + gap.toFixed(3) + ' s before the opening.'
       return
     }
     if (ready.value) {
       preview.seek(item.study.estimate.receivedMs)
-      info.value = ''
+      peakNotice.value =
+        item.label +
+        ' · Peak ' +
+        new Date(item.study.estimate.receivedMs).toISOString().slice(11, 23) +
+        ' UTC'
     }
   } else if (showingAll.value) focusEvent(id)
 }
-function park() {
+watch([at, selectedId, info], () => (peakNotice.value = ''), { flush: 'sync' })
+function captureDraft() {
   if (!file && page.value === 'edit') {
     emit('draft', {
+      changed: changed.value,
       form: { ...form.value },
       original: original.value,
       shape: shape.value,
@@ -221,6 +238,9 @@ function park() {
       cursor: preview.cursor.value,
     })
   }
+}
+function park() {
+  captureDraft()
   go()
 }
 async function editOpening() {
@@ -332,6 +352,21 @@ function begin(mode: 'edit' | 'preview') {
   void preview.start(setup)
 }
 function frame(target: EventStudy, lead = 3) {
+  if (parked && page.value !== 'edit') {
+    // Framing overwrites the time and camera. Never strand an earlier
+    // opening draft underneath a second, different opening editor.
+    rail.protectDrafts(
+      () => {
+        emit('draft', null)
+        frameEventForOpening(target, lead)
+      },
+      { onlyCurrent: true, active: parked.changed ? 'edit' : undefined },
+    )
+    return
+  }
+  frameEventForOpening(target, lead)
+}
+function frameEventForOpening(target: EventStudy, lead: number) {
   selectedId.value = target.event.definition.id
   if (!opening.value) return
   const value = frameEvent(target, opening.value, epoch, aspect.value, lead)
@@ -360,7 +395,9 @@ watch(opening, (next, old) => {
   }
   if (!sameSettings(old?.view, next.view)) Object.assign(preview.view, next.view)
   preview.rate.value = next.rate
-  if (!old || !sameSettings(old.time, next.time) || old.rate !== next.rate) preview.seek(at.value)
+  if (!old || !sameSettings(old.time, next.time) || old.rate !== next.rate) {
+    preview.seek(at.value)
+  }
 })
 function rewind() {
   if (!opening.value) return
@@ -372,6 +409,7 @@ function go(action?: () => void) {
   action?.()
 }
 function overview() {
+  peakNotice.value = ''
   tab.value = 'time'
   lead.value = '3'
   expanded.value = false
@@ -386,6 +424,22 @@ function cancel() {
   if (hidden.value) hidden.value = false
   else if (file || !editing.value) go()
   else overview()
+}
+function requestExit(action: () => void, onlyCurrent = false) {
+  if (file) return action()
+  const resume = preview.playing.value
+  if (resume) preview.pause()
+  rail.protectDrafts(action, {
+    active: changed.value ? 'edit' : undefined,
+    onlyCurrent,
+    decline: () => {
+      if (resume && ready.value) preview.toggle()
+    },
+  })
+}
+function escape() {
+  if (hidden.value || file) return cancel()
+  requestExit(cancel, editing.value)
 }
 function confirm() {
   if (!opening.value) return
@@ -413,7 +467,9 @@ function editPreview() {
   focusHeading()
 }
 function play() {
-  if (app.replayOpening()) go()
+  requestExit(() => {
+    if (app.replayOpening()) go()
+  })
 }
 function focusEvent(id: string) {
   const el = cards.value?.find((card) => card.dataset.event === id)
@@ -424,8 +480,8 @@ function share() {
   go(() => library.shareSaved())
 }
 function save(copy = false) {
-  go(() =>
-    library.begin(copy || library.importedTitle ? 'copy' : library.active ? 'update' : 'create'),
+  library.begin(copy || library.importedTitle ? 'copy' : library.active ? 'update' : 'create', () =>
+    go(),
   )
 }
 onMounted(() => {
@@ -439,7 +495,7 @@ onMounted(() => {
   }
 })
 onBeforeUnmount(() => window.removeEventListener('resize', resize))
-defineExpose({ cancel, stop: preview.stop })
+defineExpose({ escape, captureDraft, stop: preview.stop })
 </script>
 
 <template>
@@ -459,7 +515,7 @@ defineExpose({ cancel, stop: preview.stop })
       @replay="rewind"
       @use-view="useView"
     />
-    <div v-else class="dismiss" @click="go()"></div>
+    <div v-else class="dismiss" @click="requestExit(go)"></div>
     <CarbonWorkspace
       :page="editing ? 'edit' : 'scenario'"
       :plain="!!file"
@@ -469,7 +525,11 @@ defineExpose({ cancel, stop: preview.stop })
     >
       <div class="cw-fill">
         <div class="cw-head head">
-          <button v-if="editing && !file" aria-label="Back to scenario" @click="overview">
+          <button
+            v-if="editing && !file"
+            aria-label="Back to scenario"
+            @click="requestExit(overview, true)"
+          >
             <ArrowLeft :size="17" />
           </button>
           <h2 ref="heading" class="ui-heading" tabindex="-1">
@@ -491,7 +551,7 @@ defineExpose({ cancel, stop: preview.stop })
             <ChevronDown v-if="expanded" :size="17" /><ChevronUp v-else :size="17" />
           </button>
           <WorkspaceFold v-if="!file" />
-          <PanelClose label="Close scenario" @click="go()" />
+          <PanelClose label="Close scenario" @click="requestExit(go)" />
         </div>
         <div ref="content" class="content cw-body ui-scroll">
           <div v-if="!editing" class="group intro">
@@ -514,7 +574,7 @@ defineExpose({ cancel, stop: preview.stop })
               <Mountain :size="16" aria-hidden="true" />{{ showerName(sky.sky.shower.id) }}
             </button>
 
-            <button class="destination" @click="go(() => $emit('aurora'))">
+            <button class="destination" @click="requestExit(() => go(() => $emit('aurora')))">
               <Waves :size="18" aria-hidden="true" /><span
                 >Aurora · {{ sky.aurora?.enabled ? auroraPresets[sky.aurora.preset] : 'Off' }}</span
               >
@@ -548,7 +608,9 @@ defineExpose({ cancel, stop: preview.stop })
 
             <p v-if="turned" class="caution">Looking around · Opening camera unchanged</p>
           </div>
-          <p class="feedback" role="status" v-if="info">{{ info }}</p>
+          <p class="feedback" role="status" v-if="feedback && !(editing && linked)">
+            {{ feedback }}
+          </p>
           <div v-if="editing && opening && fast" class="caution">{{ hints[0] }}</div>
           <details v-if="editing && opening" class="more-opening">
             <summary>Opening details</summary>
@@ -684,13 +746,13 @@ defineExpose({ cancel, stop: preview.stop })
                 <button
                   :aria-description="item.description"
                   :disabled="!!item.hidden"
-                  @click="go(() => author.play(item.event))"
+                  @click="requestExit(() => go(() => author.play(item.event)))"
                 >
                   {{ sky.presentation.flights ? 'Watch' : 'Enable flights and watch' }}
                 </button>
                 <button
                   :aria-description="item.description"
-                  @click="go(() => author.inspect(item.event))"
+                  @click="requestExit(() => go(() => author.inspect(item.event)))"
                 >
                   Inspect
                 </button>
@@ -805,6 +867,7 @@ defineExpose({ cancel, stop: preview.stop })
           :selected="selectedId"
           :opening-ms="at"
           :cursor="editing ? preview.cursor.value : undefined"
+          :feedback="editing ? feedback : ''"
           :until="until"
           :disabled="editing && !ready"
           @select="chooseEvent"

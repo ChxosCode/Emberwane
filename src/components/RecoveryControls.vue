@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StudyFeedback from './StudyFeedback.vue'
 import { useWorkspaceDrafts } from '../observer/workspaceDrafts'
 import { timeFromFlightEnd } from '../observer/timelineSteps'
 import { quantity } from '../observer/controlSemantics'
@@ -544,7 +545,7 @@ function resetWithFeedback() {
       Reset study
     </button>
     <p>{{ compact ? compactRetentionHint : retentionHint }}</p>
-    <p v-if="feedback" class="action-feedback" role="status">{{ feedback }}</p>
+    <StudyFeedback :message="feedback" />
   </div>
 </template>
 <style scoped>

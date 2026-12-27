@@ -2,13 +2,13 @@
 
 **Working roadmap · December 21, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](milestone-9.md) is [qualified locally](scenario-qualification.md#local-qualification-results) on a separate feature branch. Milestones 10–18 are flexible proposals with no delivery dates.
 
-**Next priority · Complete Carbon Neutral before the next tester build.** Keep the atmospheric work through [E.3](cloud-integration.md#tester-readiness) on the local Milestone 9 branch. Hold both integration into `main` and GitHub Pages publication until the remaining interface is complete and reviewed. Run the Pages checks again on the combined candidate and obtain explicit approval before publishing.
+**Next priority · Review the combined Carbon Neutral and atmospheric work locally.** The Milestone 9 branch includes atmospheric development through [E.3](cloud-integration.md#tester-readiness) and the [shared Carbon controls](carbon-utilities.md). Keep the combined candidate local for the retrospective and tester review. Integration into main and publishing to GitHub Pages require separate approval.
 
-[Observation and navigation](carbon-neutral.md) and [D2 Flight](carbon-flight.md) established the direction. The remaining review order is provisional.
+[Observation and navigation](carbon-neutral.md) and [D2 Flight](carbon-flight.md) established the direction.
 
 1. **[Carbon II.C · Scientific workspaces](carbon-studies.md) · Implemented locally.** Summary First brings configurable readings and independent editor and graph layouts to Flight, Train and Recovery.
 2. **[Carbon II.D · Observation and scenario dialogs](carbon-dialogs.md) · Implemented locally.** The shared rail and compact editors use the Linked Strip, floating by default with optional attachment. Observation, opening and meteor placement edits survive rail switches.
-3. **Carbon II.E · Shared controls and verification · Next.** Check Camera, Help, Current view, feedback, confirmations and recovery states. Verify complete journeys on desktop and compact screens, including keyboard and touch interaction, accessible readings, saved work and the new weather controls.
+3. **[Carbon II.E · Shared controls and verification](carbon-utilities.md) · Implemented locally.** An independent reading, contextual feedback and the utility shelf connect observation and scientific workspaces. Review draft protection, keyboard and touch behavior, guide recovery and the combined packaged build before publishing.
 
 **Atmosphere and clouds.** This work brings the atmospheric part of [Living Environments](#15-living-environments) forward. [Phase A](cloud-study.md) selected Prototype B, with volumetric low clouds and a high sheet. [Phase B](clear-sky.md) integrates the clear sky and shared optical profile. [Phase C](procedural-clouds.md) adds repeatable weather, cloud placement and direct transmission measurements to the dedicated viewer.
 

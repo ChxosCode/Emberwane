@@ -173,6 +173,18 @@ test('sky interruption stays actionable when controls are hidden and holds UTC a
   await expect(retry).toBeVisible()
   await page.keyboard.press('i')
   await expect(retry).toBeVisible()
+  const original = page.viewportSize()!
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 320, height: 256 },
+  ]) {
+    await page.setViewportSize(size)
+    await expect(retry).toBeInViewport({ ratio: 1 })
+    const bearing = (await button(page, 'Reset view').boundingBox())!
+    const status = (await page.locator('.sky-status').boundingBox())!
+    expect(status.y).toBeGreaterThan(bearing.y + bearing.height)
+  }
+  await page.setViewportSize(original)
   await button(page, 'Hide controls').click()
   await retry.press('Enter')
   await expect(page.locator('canvas')).toBeFocused()

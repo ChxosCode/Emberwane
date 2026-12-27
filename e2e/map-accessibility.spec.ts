@@ -119,6 +119,8 @@ test('numeric Enter edits only one field and Escape reverts to its last committe
   }
   await expect(latitude).toHaveValue('42.75')
   await p.keyboard.press('Escape')
+  await expect(button(p, 'Keep editing')).toBeFocused()
+  await button(p, 'Discard edit').click()
   await expect(settings).toBeHidden()
 })
 
@@ -285,7 +287,7 @@ test.describe('landscape observation settings', () => {
   test('the landscape rail keeps the preview and action visible through form navigation', async ({
     page: p,
   }) => {
-    await button(p, 'Close observation settings').tap()
+    await button(p, 'Cancel observation settings').tap()
     await button(p, 'Observation settings').tap()
     const dialog = p.getByRole('dialog', { name: 'Observation settings', exact: true })
     const shower = selectedShower(p)

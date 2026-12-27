@@ -20,11 +20,13 @@ import type { CalculationPhase } from '../observer/calculationTiming'
 import type { LibraryAction, ScenarioLibraryController } from '../observer/libraryTypes'
 import PanelClose from './PanelClose.vue'
 import CarbonWorkspace from './CarbonWorkspace.vue'
+import { useCarbonWorkspace } from '../observer/carbonWorkspace'
 import WorkspaceFold from './WorkspaceFold.vue'
 import { exampleArtwork } from './exampleArtwork'
 import { autosavedAt, resumeLabel, showerName, skyName, workspaceLabel } from './workspaceLabels'
 
 const author = inject(meteorActionsKey)!
+const rail = useCarbonWorkspace()
 const props = defineProps<{
   library: ScenarioLibraryController
   inspecting: boolean
@@ -241,8 +243,10 @@ function openComposer() {
   emit('compose')
 }
 function openAurora() {
-  close()
-  emit('aurora')
+  rail.protectDrafts(() => {
+    close()
+    emit('aurora')
+  })
 }
 function choose(event: MouseEvent, id: Choice | 'leave') {
   if (id === 'custom') {
@@ -255,7 +259,8 @@ function choose(event: MouseEvent, id: Choice | 'leave') {
   if (event.currentTarget instanceof HTMLButtonElement)
     event.currentTarget.focus({ preventScroll: true })
   if (id === 'leave') emit('leave', close)
-  else emit('launch', id, close)
+  else if (props.example) emit('launch', id, close)
+  else rail.protectDrafts(() => emit('launch', id, close))
 }
 onBeforeUnmount(release)
 watch(
@@ -293,8 +298,8 @@ watch(
       :aria-label="inside ? undefined : 'Explore the sky'"
       :aria-labelledby="inside ? 'scenario-library-title' : undefined"
       :aria-describedby="inside ? undefined : 'visit-note'"
-      @click.self="inside ? library.back() : close()"
-      @cancel.prevent="inside ? library.back() : close()"
+      @click.self="inside ? library.back() : rail.protectDrafts(close)"
+      @cancel.prevent="inside ? library.back() : rail.protectDrafts(close)"
       @close="!chooser?.open && release()"
     >
       <!-- Move the entire surface so nested library controls and their
@@ -319,7 +324,7 @@ watch(
                 <LogOut :size="16" aria-hidden="true" />Leave example
               </button>
               <WorkspaceFold v-if="!library.host" />
-              <PanelClose label="Close Explore" autofocus @click="close()" />
+              <PanelClose label="Close Explore" autofocus @click="rail.protectDrafts(close)" />
             </div>
             <div ref="options" class="groups">
               <div class="quick">
@@ -540,13 +545,15 @@ watch(
       @cancel.prevent="library.back()"
     ></dialog>
     <dialog
-      class="progress"
+      class="progress carbon-surface carbon-prompt"
       ref="progress"
       aria-labelledby="loading-title"
       @cancel.prevent="emit('leave', close)"
     >
       <section>
-        <h2 id="loading-title">{{ example ? examples[example].label : 'Explore' }}</h2>
+        <h2 id="loading-title" class="ui-heading">
+          {{ example ? examples[example].label : 'Explore' }}
+        </h2>
         <p v-if="status === 'failed'" role="alert">{{ error }}</p>
         <p v-else-if="stalled" role="status">
           No calculation progress for 30 seconds. You can wait or restart.

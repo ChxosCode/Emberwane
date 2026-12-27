@@ -93,7 +93,7 @@ test('a framed sky and two staged shower choices survive capture of an invalid l
   await expect(latitude).toHaveValue('-91')
   await latitude.press('Escape')
   await expect(latitude).toHaveValue('43')
-  await click(page, 'Close observation settings')
+  await click(page, 'Cancel observation settings')
   expect((await capture(page)).observation.drafts).toEqual([])
 })
 

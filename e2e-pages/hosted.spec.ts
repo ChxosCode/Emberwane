@@ -68,6 +68,50 @@ test('the mounted Geminids load both workers, credits, guides and all science wo
   await expect(button(page, 'Play')).toBeVisible()
 })
 
+test('the mounted Linked Strip returns from Library to the rehearsal and then to the held sky', async ({
+  page,
+}) => {
+  test.setTimeout(90000)
+  await start(page)
+  await click(page, 'Explore', 'Winter’s Last Light')
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20000 })
+  await click(page, 'Pause', 'Rewind 10 seconds')
+  const live = page.getByLabel('Simulation UTC', { exact: true })
+  await expect(live).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
+  await click(page, 'Scenario overview')
+  const preview = page.getByRole('slider', { name: 'Preview position' })
+  const opening = page.getByRole('textbox', { name: 'Seconds from start' })
+  const strip = page.getByRole('group', { name: 'Event sequence' })
+  const last = strip.getByRole('button', { name: /^Go to Last light/ })
+  await expect(strip.locator('img')).toHaveCount(3, { timeout: 20000 })
+  await strip.getByRole('button', { name: /^Go to Through the veil/ }).click()
+  await click(page, 'Edit opening')
+  await expect(button(page, 'Play preview')).toBeEnabled({ timeout: 20000 })
+  await opening.fill('2')
+  await last.press('Enter')
+  // Last light peaks at +19.564 s, 17.564 s into this rehearsal.
+  await expect(preview).toHaveValue('17564')
+  await click(page, 'Attach timeline', 'Fold panel')
+  await expect(last).toHaveAttribute('aria-pressed', 'true')
+  await expect(preview).toBeInViewport()
+  await click(page, 'Go to Library')
+  await expect(strip).toBeHidden()
+  await click(page, 'Go to Opening')
+  await expect(button(page, 'Play preview')).toBeEnabled({ timeout: 20000 })
+  await expect(page.getByRole('heading', { name: 'Edit opening' })).toBeFocused()
+  await expect(button(page, 'Detach timeline')).toBeVisible()
+  await expect(opening).toHaveValue('2')
+  await expect(preview).toHaveValue('17564')
+  await expect(last).toHaveAttribute('aria-pressed', 'true')
+  await click(page, 'Cancel', 'Live sky')
+  await expect(page.getByRole('article', { name: 'Selected authored meteor' })).toContainText(
+    'Last light',
+  )
+  await expect(live).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
+  await expect(button(page, 'Play')).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe('/Emberwane/')
+})
+
 test('Pages loads the cloud editor and renderer and reopens a saved clearing', async ({ page }) => {
   // On a software renderer, each fresh WebGL context needs time to compile
   // the cloud shaders. Reloading creates a second cold context.

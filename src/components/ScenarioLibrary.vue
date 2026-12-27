@@ -32,8 +32,10 @@ import PanelClose from './PanelClose.vue'
 import WorkspaceFold from './WorkspaceFold.vue'
 import { savedArtwork } from './exampleArtwork'
 import ScenarioFileReview from './ScenarioFileReview.vue'
+import { useCarbonWorkspace } from '../observer/carbonWorkspace'
 
 const { library } = defineProps<{ library: ScenarioLibraryController }>()
+const rail = useCarbonWorkspace()
 const titles = {
   list: 'My scenarios',
   importFile: 'Open scenario file',
@@ -359,7 +361,9 @@ watch(
       <PanelClose
         label="Close library"
         :disabled="library.busy && !library.preparing"
-        @click="library.close()"
+        @click="
+          library.warning || library.preparing ? library.close() : rail.protectDrafts(library.close)
+        "
       />
     </div>
     <div

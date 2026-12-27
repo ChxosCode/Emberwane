@@ -39,14 +39,24 @@ async function capture(page: Page, name: string) {
   await test.info().attach(name, { path, contentType: 'image/png' })
 }
 
-async function guide(page: Page, name: GuideName, context: string) {
+async function readFromHelp(page: Page, context: string) {
   await click(page, 'Help')
   await page
-    .getByRole('dialog', { name: 'Help' })
-    .getByText('Current view', { exact: true })
+    .getByRole('navigation', { name: 'Utilities' })
+    .getByRole('button', { name: 'Current view', exact: true })
     .click()
+  const reading = page.getByRole('region', { name: 'Current view', exact: true })
+  await expect(reading).toBeVisible()
+  await expect(reading).toContainText(context)
+  return reading
+}
+
+async function guide(page: Page, name: GuideName, context: string) {
+  const reading = await readFromHelp(page, context)
+  const initial = await reading.innerText()
+  await button(page, 'Reading guide').click()
   const dialog = page.getByRole('dialog', { name: 'Help' })
-  await expect(dialog.getByLabel('Current view', { exact: true })).toContainText(context)
+  await expect(dialog).toBeVisible()
   await checkGuideDownload(page, name)
   if (name === 'flight') {
     await click(page, 'How the model works')
@@ -54,6 +64,8 @@ async function guide(page: Page, name: GuideName, context: string) {
   }
   await click(page, 'Close help')
   await expect(dialog).toBeHidden()
+  await expect(reading).toHaveText(initial, { useInnerText: true })
+  await button(page, 'Close current view').click()
   await expect(button(page, 'Help')).toBeFocused()
 }
 
@@ -75,17 +87,23 @@ test('Open Prairie starts at the full Geminid lead-in and selects the rendered h
   await expect(page.getByLabel('Playback speed')).toHaveValue('1')
   await expect(page.getByLabel('Field of view', { exact: true })).toHaveValue('72')
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  // The Carbon HUD uses the system font. Keep the fallback available
+  // without requiring a font request during first presentation.
+  await expect(button(page, 'Observation settings')).toHaveCSS(
+    'font-family',
+    /-apple-system.*Helvetica Neue.*sans-serif/,
+  )
   await expect(button(page, 'Dismiss navigation hint')).toBeVisible()
   await capture(page, 'opening-guidance')
   expect(assets).toEqual(
     expect.arrayContaining([
-      expect.stringMatching(/outfit-latin-.*\.woff2$/),
       expect.stringMatching(/open-prairie-8192-.*\.webp$/),
       expect.stringMatching(/open-prairie-mask-.*\.png$/),
       expect.stringMatching(/catalog-hyg41-.*\.csv$/),
     ]),
   )
   expect(assets.some((url) => url.includes('mountain-valley'))).toBe(false)
+  expect(assets.some((url) => url.endsWith('.woff2'))).toBe(false)
   await page.clock.fastForward(7000)
   await page.clock.fastForward(462)
   await expect(button(page, 'Dismiss navigation hint')).toHaveCount(0)
@@ -96,6 +114,11 @@ test('Open Prairie starts at the full Geminid lead-in and selects the rendered h
   await page.clock.resume()
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
   await expectFlightModel(page, 'empirical')
+  const faces = await page.evaluate(async () =>
+    (await document.fonts.load('14px "Outfit Variable"', 'Geminids')).map((face) => face.status),
+  )
+  expect(faces).toContain('loaded')
+  expect(assets).toContainEqual(expect.stringMatching(/outfit-latin-.*\.woff2$/))
 })
 
 test('the featured replay opens the original Empirical Geminid after a neighboring flight', async ({
@@ -120,12 +143,7 @@ test('the featured replay opens the original Empirical Geminid after a neighbori
   await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
   await expectFlightModel(page, 'empirical')
   await expect(page.getByTestId('received-mag')).toHaveText('+0.82')
-  await click(page, 'Help')
-  await page
-    .getByRole('dialog', { name: 'Help' })
-    .getByText('Current view', { exact: true })
-    .click()
-  await expect(page.getByLabel('Current view', { exact: true })).toContainText(entry)
+  await readFromHelp(page, entry)
 })
 
 test('guided Geminid, observer comparison and both contextual downloads', async ({ page }) => {
@@ -177,12 +195,7 @@ test('a guided train evolves and returns to Flight without losing the selected e
   await click(page, 'Back to flight')
   await showFlightGraph(page)
   await expect(clock(page)).toBeVisible()
-  await click(page, 'Help')
-  await page
-    .getByRole('dialog', { name: 'Help' })
-    .getByText('Current view', { exact: true })
-    .click()
-  await expect(page.getByLabel('Current view', { exact: true })).toContainText(entry)
+  await readFromHelp(page, entry)
 })
 
 test('terrain changes visibility without changing the selected flight instant', async ({

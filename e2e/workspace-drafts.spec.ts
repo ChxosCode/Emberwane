@@ -120,7 +120,7 @@ test('settings wait for the next visit and restore both shower choices and raw o
   await chooseShower(page, 'GEM')
   await expect(model).toHaveValue('thermal')
   expect((await capture(page)).scenario).toEqual(original.scenario)
-  await click(page, 'Close observation settings')
+  await click(page, 'Cancel observation settings')
   expect((await capture(page)).observation.drafts).toEqual([])
   await click(page, 'Observation settings')
   await expect(shower).toHaveValue('GEM')

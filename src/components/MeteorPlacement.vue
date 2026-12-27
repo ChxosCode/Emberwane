@@ -26,6 +26,7 @@ const { edit, restored } = defineProps<{
   edit: PlacementEdit
   restored?: PlacementForm | undefined
 }>()
+defineEmits<{ close: []; cancel: []; apply: [commit: () => void] }>()
 const rail = useCarbonWorkspace()
 const { base, previous, event, sky, duplicate } = edit
 const { epochUtcMs: epoch, site } = sky
@@ -40,7 +41,9 @@ function showPreview() {
   summary.value?.scrollIntoView({ block: 'start' })
 }
 const tab = ref<PlacementForm['tab']>(restored?.tab ?? 'timing')
-const draft = reactive(restored?.fields ?? placementDraft(event, epoch, duplicate))
+const initial = placementDraft(event, epoch, duplicate)
+const draft = reactive(restored?.fields ?? { ...initial })
+const dirty = computed(() => !sameSettings(draft, initial))
 const parsed = computed(() => readPlacement(draft, epoch, site))
 const errors = computed(() => parsed.value.errors)
 const invalidTime = computed(
@@ -170,7 +173,7 @@ function snapshot(): PlacementForm {
   }
 }
 const entryMs = computed(() => (invalidTime.value ? null : parsed.value.utcMs))
-defineExpose({ snapshot, entryMs, reading: computed(() => preview.value?.info) })
+defineExpose({ snapshot, dirty, entryMs, reading: computed(() => preview.value?.info) })
 onMounted(() => {
   heading.value?.focus({ preventScroll: true })
   if (restored && scroll.value) scroll.value.scrollTop = restored.scrollTop
@@ -179,14 +182,14 @@ onMounted(() => {
 
 <template>
   <div class="cw-head">
-    <button class="carbon-icon" aria-label="Cancel and go back" @click="actions.cancel">
+    <button class="carbon-icon" aria-label="Cancel and go back" @click="$emit('cancel')">
       <ArrowLeft :size="16" />
     </button>
     <h2 class="ui-heading" ref="heading" id="meteor-title" tabindex="-1">
       {{ duplicate ? 'Duplicate meteor' : 'Edit timing and location' }}
     </h2>
     <WorkspaceFold />
-    <PanelClose label="Close meteor dialog" @click="actions.close" />
+    <PanelClose label="Close meteor dialog" @click="$emit('close')" />
   </div>
   <div ref="scroll" class="content ui-scroll cw-body">
     <div class="identity">
@@ -377,7 +380,7 @@ onMounted(() => {
     <p>Only the working sky changes. Save separately to update a named scenario.</p>
   </div>
   <div class="footer cw-foot">
-    <button class="ui-button" @click="actions.backToList()">Cancel</button>
+    <button class="ui-button" @click="$emit('cancel')">Cancel</button>
     <button
       class="jump"
       :class="{ advisory: warning || failure }"
@@ -392,7 +395,7 @@ onMounted(() => {
       v-else
       :aria-describedby="warning ? 'meteor-warning' : undefined"
       :disabled="!changed || !prepared"
-      @click="apply"
+      @click="$emit('apply', apply)"
     >
       {{ duplicate ? 'Add duplicate' : 'Apply changes' }}
     </button>

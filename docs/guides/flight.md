@@ -20,7 +20,7 @@ For the August crossing through Pegasus, try **Explore → Inspect a Perseid** f
 
 Open **Help → Current view**, **More → Current view** on a phone, or press **S** with the sky focused. The first section describes the applied model and the meteor or fragment at the cursor. The second describes detection across the entire flight. The fixed field’s chance goes with its simulated outcome. Watching the best part of the path can give a different chance.
 
-Use **Refresh** for a new snapshot. **Chart readings** follows the cursor instead. It explains the current quantity and lists the displayed series with their values. With the time slider focused, use the arrow keys to step through the measurements.
+Choose **Reading guide** to check a term and close Help to return to the same capture. Use **Refresh** for a new snapshot. **Chart readings** follows the cursor instead. It explains the current quantity and lists the displayed series with their values. With the time slider focused, use the arrow keys to step through the measurements.
 
 ## Choose what stays visible
 

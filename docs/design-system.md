@@ -17,7 +17,7 @@ Keep the center of the sky clear. Observation uses translucent controls around t
 | Panel padding                    | `--panel-pad`                 | 16 px   | 12 px   |
 | Standard control height          | `--control-height`            | 36 px   | 34 px   |
 
-Use `--font-ui` for Outfit labels and `--font-mono` for aligned measurements. Choose gaps from `--space-1` through `--space-6` and `--space-8`, in multiples of 4 px. Control, panel and dialog radii are 8, 16 and 20 px respectively. A shared shadow and border define the panel edge.
+On Carbon surfaces, use the system sans serif and monospace roles from [Carbon](../src/styles/carbon.css). The shared fallback tokens below describe the underlying controls outside Carbon. Choose gaps from `--space-1` through `--space-6` and `--space-8`, in multiples of 4 px. Control, panel and dialog radii are 8, 16 and 20 px respectively. A shared shadow and border define the panel edge.
 
 | Purpose                                 | Color roles                                                    |
 | --------------------------------------- | -------------------------------------------------------------- |
@@ -99,3 +99,11 @@ At 1280 × 720 the two map panels share the edges with the bearing and zoom cont
 The [design system checks](../e2e/design-system.spec.ts) exercise keyboard focus on transparent selects, draft errors, reduced motion and the space available for transport controls at 15 viewport sizes. The [observer checks](../e2e/observer.spec.ts) cover entry marker selection, the original observing position and deterministic replay.
 
 Run `npm run check` and `npm run test:e2e`. Inspect 320 × 568, 390 × 844, 430 × 932, 568 × 320, 844 × 390, 768 × 1024, 1024 × 768, 1280 × 720, 1280 × 800 and 1440 × 900 layouts, including widths just above and below each panel boundary. Test 200% page magnification, keyboard focus, invalid inputs, long values, daylight, a dark sky and the [1 kg fireball](illumination.md). Keep [formatting tests](../src/observer/measurements.test.ts) and [interaction checks](../e2e/interaction.spec.ts) aligned with the visible result.
+
+## Shared Carbon utilities
+
+[Carbon II.E](carbon-utilities.md) uses the same neutral fill, type scale and compact control sizing as the other Carbon workspaces. Keep the active destination identifiable by its marker even under keyboard focus. A focus fill must preserve the foreground contrast of labels, icons and values. Keep forced-color and reduced-motion behavior.
+
+Use the [shelf](../src/components/UtilityShelf.vue) for Camera, Help and More. Use [Current view](../src/components/CurrentView.vue) for an independent capture. Keep the live playback status separate from the stored timestamp and values. A tool switch can release the camera hold without replacing the captured data. Use a bottom row of controls in portrait, a side rail in landscape and one visible reading on compact screens.
+
+Put feedback near the control that remains visible. Field corrections remain local. Event selection feedback belongs to the Linked Strip even when the editor folds. Use [study feedback](../src/components/StudyFeedback.vue) inside the active scientific flyout. The [sky feedback styles](../src/styles/feedback.css) reserve space for global interruptions and their recovery actions. Keep the least destructive action focused when a confirmation opens.

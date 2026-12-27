@@ -12,20 +12,29 @@ const review = shallowRef<(typeof import('./MeteorDialog.vue'))['default']>()
 const failed = ref(false)
 const rail = useCarbonWorkspace()
 const restored = shallowRef<PlacementForm>()
+const panel = useTemplateRef('panel')
 // A separate draft per event and operation lets a marker switch leave an
 // unfinished duplicate intact. Never carry a draft over a changed source.
-type Parked = { source: AuthoredMeteor; duplicate: boolean; form: PlacementForm }
+type Parked = { source: AuthoredMeteor; duplicate: boolean; form: PlacementForm; changed: boolean }
 const drafts = new Map<string, Parked>()
 const formKey = (source: AuthoredMeteor, duplicate: boolean) =>
   source.id + (duplicate ? '/duplicate' : '/edit')
-function park(form: PlacementForm) {
+function updateDrafts() {
+  rail.drafts.meteors = drafts.size > 0
+  rail.dirty.meteors = Array.from(drafts.values()).some((draft) => draft.changed)
+}
+function hasChangedCopy(source: AuthoredMeteor) {
+  const copy = drafts.get(formKey(source, true))
+  return copy?.source === source && copy.changed
+}
+function park(form: PlacementForm, changed: boolean) {
   const edit = actions.state.edit
   if (!edit) return
   const source = edit.event.definition
   const key = formKey(source, edit.duplicate)
   drafts.delete(key)
-  drafts.set(key, { source, duplicate: edit.duplicate, form })
-  rail.drafts.meteors = true
+  drafts.set(key, { source, duplicate: edit.duplicate, form, changed })
+  updateDrafts()
 }
 watch(
   () => actions.state.edit,
@@ -37,23 +46,29 @@ watch(
     const saved = drafts.get(key)
     if (saved?.source === source) restored.value = saved.form
     drafts.delete(key)
-    rail.drafts.meteors = drafts.size > 0
+    updateDrafts()
     rail.selected = source.id
   },
   { flush: 'sync' },
 )
-watch(actions.events, (events) => {
+watch(actions.events, (events, previous) => {
   for (const [key, saved] of drafts) {
-    if (!events.some((event) => event.definition === saved.source)) drafts.delete(key)
+    const next = events.find((event) => event.definition.id === saved.source.id)
+    if (next?.definition === saved.source) continue
+    // Renaming reuses the solved trajectory. A new trajectory (or removal)
+    // invalidates the source only after the change was accepted and applied.
+    const prior = previous.find((event) => event.definition === saved.source)
+    if (next && next.solution === prior?.solution) saved.source = next.definition
+    else drafts.delete(key)
   }
-  rail.drafts.meteors = drafts.size > 0
+  updateDrafts()
 })
 watch(
   () => rail.resetToken,
   () => {
     drafts.clear()
     restored.value = undefined
-    rail.drafts.meteors = false
+    updateDrafts()
   },
   { flush: 'sync' },
 )
@@ -92,13 +107,15 @@ watch(
     class="meteor-dialog ui-controls carbon-dialog carbon-surface"
     :class="{ loading: !review }"
     aria-labelledby="meteor-title"
-    @cancel.prevent="actions.cancel"
-    @click.self="actions.close"
+    @cancel.prevent="panel ? panel.escape() : rail.protectDrafts(actions.cancel)"
+    @click.self="panel ? panel.close() : rail.protectDrafts(actions.close)"
   >
     <component
       :is="review"
+      ref="panel"
       v-if="review && actions.state.page"
       :inspection="inspection"
+      :has-changed-copy="hasChangedCopy"
       :restored="restored"
       @park="park"
     />
@@ -110,7 +127,7 @@ watch(
             : 'Loading meteor controls…'
         }}
       </p>
-      <button class="ui-button" @click="actions.close">Cancel</button>
+      <button class="ui-button" @click="rail.protectDrafts(actions.close)">Cancel</button>
       <button v-if="failed" class="ui-primary" @click="load">Retry</button>
     </div>
   </dialog>

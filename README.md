@@ -40,6 +40,8 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 **Carbon Neutral on the M9 branch.** Use **Sky** for live controls, **Find** for objects and tools, and **Scenario** for the opening and its preview. The observation title opens **Observation settings**. [Browse the live sky](docs/guides/observation.md#browse-the-live-sky) for a quick tour.
 
+**[Carbon II.E · Shared controls](docs/carbon-utilities.md).** Press **S** over the sky for a frozen reading. Open **Reading guide**, switch to **Camera** and return to **Current view**. Choose **Refresh** to measure the new direction. On a phone, start in **More**.
+
 **[Carbon II.D · Observation and scenario dialogs](docs/carbon-dialogs.md).** Open **Explore → Winter’s Last Light → Scenario → Edit opening**. Select a thumbnail to preview its brightest received instant. **A** attaches or detaches the strip, **T** toggles it and **K** folds or reopens the editor.
 
 **[Carbon II.C · Scientific workspaces](docs/carbon-studies.md).** Try **Explore → Follow a persistent train**. Select **Mean drift → Make primary**, then press **K** to fold the editor. **G** toggles the graph independently. Flight, Train and Recovery each keep their arrangement while you study the same meteor.
@@ -136,7 +138,7 @@ Open the local address printed by Vite. The app loads its font, shaders and land
 
 ## Help and visitor guides
 
-Open **Help** with the question mark, **More → Help** on a phone or the `?` shortcut. **Using this view** starts with tasks for your current workspace. Expand a topic for instructions. Playback continues if the sky is playing. Expand **Current view** to capture the sky or open it directly with **More → Current view** on a phone or `S` when the sky has focus. The reading stays fixed while the clock runs. Choose **Refresh** for a new snapshot. **Keyboard shortcuts** reflects the active view and available models. **How the model works** includes scientific terms and credits.
+Open **Help** with the question mark, **More → Help** on a phone or the `?` shortcut. **Using this view** starts with tasks for your current workspace. Expand a topic for instructions. Playback continues if the sky is playing. Choose **Current view** from the utility shelf, use **Capture current view** on a wide observation toolbar, or press `S` with the sky focused. The reading stays fixed while the clock runs. **Reading guide** opens Help without losing the snapshot. Switch back or close the tool to return. Choose **Refresh** for a new sample. **Keyboard shortcuts** reflects the active view and available models. **How the model works** includes scientific terms and credits.
 
 Download the current Markdown guide from **Using this view**, or expand **All guides**. Each file includes the essential instructions and can be read offline in a text editor. The simulator itself still needs its normal resources.
 
@@ -167,7 +169,7 @@ Open **Sky** for highlights and four subjects. These controls follow the current
 
 **View all** keeps the sky running or paused as you left it. Select **Overview** on desktop or **Opening details** in a compact layout. Event offsets use the configured opening, or the observation start when no opening is set. Choose **Scenario** to hold the live observation and preview an opening. [Try this sequence](docs/scenario-composition.md#browse-the-working-composition) with Winter’s Last Light.
 
-**Explore** holds the last displayed moment. Closing the menu resumes the same speed or keeps the sky paused. **Help** lets playback continue and updates its snapshot when you choose **Refresh**.
+**Explore** holds the last displayed moment. Closing the menu resumes the same speed or keeps the sky paused. **Help** lets playback continue. **Current view** updates its snapshot when you choose **Refresh**.
 
 The opening sky and the three Watch experiences offer a featured meteor while flights are on, the Empirical model and original seed are selected, and the mass filter includes the event. Changing the camera, landscape, lighting or display keeps the same meteor available. The **Inspect a Geminid** example uses the opening particle's Thermal peak for comparison.
 
@@ -246,7 +248,7 @@ Flight opens in **Watch** with the graph tucked away. Choose **Models** to compa
 - In Flight, use **Fold** or **K** to set the editor aside without losing its draft. Toggle **Graph** with **G**. Expand the chart temporarily or choose **Detach** to keep it separate. In Train and Recovery, tap the editor heading to fold or reopen the panel. In portrait, drag the handle up or down or use the expand button. Short landscape displays have a collapsible side panel.
 - Use **More** for additional navigation, replay, looping and time jumps. On the shortest, narrowest landscape layouts it also holds playback speed. **Tools** opens the scientific editors. Reselect a folded tool to return to its section, draft and scroll position. Escape folds an expanded editor, then closes the folded panel on a second press. **Back to flight** leaves Train or Recovery.
 - Choose an individual entry or candidate by UTC below the minute chart and select **Inspect**. Use **Chart readings** beside a scientific graph to read the values at the cursor. The table icon opens it on narrow screens.
-- **Current view** starts with a short explanation followed by the captured time and measurements. In Observation, check the camera direction, shower and selected object. In Flight, compare the selected body at the cursor with the visibility of the whole meteor. Train separates source light from received light and reports mean drift. Recovery describes the selected observer at the target star.
+- **Current view** keeps the capture time beside Refresh. Expand **Observation details** for more measurements. In Observation, check the camera direction, shower and selected object. In Flight, compare the selected body at the cursor with the visibility of the whole meteor. Train separates source light from received light and reports mean drift. Recovery describes the selected observer at the target star.
 - **Chart readings** follows the cursor as you step. The focused slider gives the precise time, names, values and units without repeating the interpretation. In **Keyboard shortcuts**, turn off **Single-key shortcuts** for this session if they interfere with assistive software.
 - During inspection, hiding controls keeps the current framing. Rotating the screen updates the visible area while preserving your camera direction and zoom. If a focused command moves into **More**, open **More** to resume at that command.
 - For a larger interface, use the browser’s page zoom. On short screens, close the Sky or activity panel or the object card to reveal the direction and FOV controls. Use **Models** for the comparison table at any width.
