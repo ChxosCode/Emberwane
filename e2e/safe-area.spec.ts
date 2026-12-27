@@ -82,6 +82,9 @@ for (const study of [
       await safe.reading(page.getByTestId(label + '-age'))
       await tap(page, study.collapse)
       await safe.controls(study.settings, page.locator('.scientific-summary .lead'), ...steps)
+      const summary = (await page.locator('.scientific-summary').boundingBox())!
+      const plot = (await page.locator('.study-chart').boundingBox())!
+      expect(Math.abs(plot.y - summary.y - summary.height)).toBeLessThan(2)
       await tap(page, 'More')
       const camera = page.getByRole('button', { name: study.camera, exact: true })
       await camera.scrollIntoViewIfNeeded()

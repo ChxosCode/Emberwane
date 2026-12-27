@@ -136,6 +136,12 @@ test('narrow charts keep quantities, units and controls together when text spaci
   await graph.selectOption('light')
   // Leave enough width for the longest metric plus its unit and native arrow.
   expect((await graph.boundingBox())!.width).toBeGreaterThan(220)
+  const ranges = page.getByRole('group', { name: 'Timeline range' })
+  const range = (await ranges.boundingBox())!
+  const field = (await graph.boundingBox())!
+  expect(range.y).toBeGreaterThanOrEqual(field.y + field.height)
+  expect(range.width).toBeGreaterThan(130)
+  await expect(button(page, 'Flash')).toBeInViewport({ ratio: 1 })
   await expect(page.getByTestId('recovery-age')).toBeInViewport({ ratio: 1 })
   await button(page, '10 min').click()
   await expect(button(page, '10 min')).toHaveAttribute('aria-pressed', 'true')

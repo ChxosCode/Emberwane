@@ -459,7 +459,9 @@
     order: 0;
     min-width: 0;
     width: auto;
-    flex: 1;
+    /* A zero basis can squeeze all three labels into the few pixels
+       beside Chart readings before the flex line wraps. */
+    flex: 1 0 100px;
   }
   .eye-deck .chart-tools .windows button {
     min-width: 0;
@@ -708,7 +710,7 @@
   .carbon-study.side-editor[data-graph-size='large'] {
     --plot: clamp(130px, 43dvh, 185px);
   }
-  .carbon-study.side-editor .study-flyout {
+  .carbon-study.side-editor:not(.editor-folded) .study-flyout {
     min-height: min(162px, 44dvh);
   }
   .carbon-study.side-editor .study-stack {
