@@ -54,6 +54,41 @@ it.each(['aurora', 'shower'])(
   },
 )
 
+it.each([
+  'productionLayer.js',
+  'flashes.js',
+  'CloudEditor.js',
+  'CloudEditor.css',
+  'arrow-up.js',
+  'copy.js',
+  'dices.js',
+])('requires the reviewed %s only for a cloud-capable build', (name) => {
+  const dir = temporary()
+  mkdirSync(join(dir, 'assets'))
+  writeFileSync(join(dir, 'index.html'), '<!doctype html>')
+  const check = (source?: string) => checkDistribution(dir, inventory(dir), '/Emberwane/', source)
+  expect(() => check()).toThrow(name)
+  const asset = join(dir, 'assets', name.replace('.', '-12345678.'))
+  writeFileSync(asset, name.endsWith('.css') ? 'a{color:red}' : 'export {}')
+  // Other files are intentionally absent. This chunk must pass the inventory
+  // and content checks before we report the remaining missing files.
+  expect(() => check()).toThrow(/^Missing required assets:/)
+  expect(() => check(temporary())).toThrow(/Unreviewed/)
+})
+
+it.each(['CloudEditor-87654321.js', 'CloudEditorStudy-12345678.js'])(
+  'rejects duplicate or unreviewed cloud assets such as %s',
+  (file) => {
+    const dir = temporary()
+    mkdirSync(join(dir, 'assets'))
+    writeFileSync(join(dir, 'assets', 'CloudEditor-12345678.js'), 'export {}')
+    writeFileSync(join(dir, 'assets', file), 'export {}')
+    expect(() => checkDistribution(dir, inventory(dir))).toThrow(
+      'Unreviewed or duplicate production file: assets/' + file,
+    )
+  },
+)
+
 it('keeps every attempt separate and leaves an unfinished run blocked after interruption', async () => {
   const root = temporary()
   const a = createRun(root, 'release'),

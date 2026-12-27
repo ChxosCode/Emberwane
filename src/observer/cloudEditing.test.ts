@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import catalog from '../assets/catalog-hyg41.csv?raw'
+import { parseCatalog } from '../renderer/catalog'
 import * as production from '../renderer/clouds/production'
 import * as quality from './cloudQuality'
 import { watchCheckpointEdits } from './checkpointSignals'
@@ -25,6 +27,25 @@ async function paused() {
   await settle()
   return app
 }
+
+it('reads only the selected star at the requested cloud instant without changing live navigation', async () => {
+  const app = await paused()
+  app.nav.attach(parseCatalog(catalog))
+  app.nav.select('star:36850')
+  const live = app.nav.selected
+  expect(live?.name).toBe('Castor')
+  const env = app.currentOptics()!
+  const clouds = env.clouds!
+  const utcMs = clouds.utcMs + 125
+  const depth = vi.fn(() => 100)
+  const at = app.nav.selectedAt({
+    ...env,
+    clouds: { ...clouds, utcMs, optics: { ...clouds.optics, depth } },
+  })
+  expect(depth).toHaveBeenCalledWith(expect.anything(), utcMs)
+  expect(at).toMatchObject({ name: 'Castor', status: 'Hidden by clouds' })
+  expect(app.nav.selected).toBe(live)
+})
 
 it('previews a drag without publishing weather, then checkpoints one adjustment and one undo', async () => {
   const app = await paused()

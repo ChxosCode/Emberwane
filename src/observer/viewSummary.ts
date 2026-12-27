@@ -23,7 +23,7 @@ type SkyContext = {
   entries: boolean
 }
 
-const angles = (azimuth: number, altitude: number) =>
+export const skyAngles = (azimuth: number, altitude: number) =>
   wrap(Number(azimuth.toFixed(1))).toFixed(1) + '° azimuth · ' + altitude.toFixed(1) + '° altitude'
 
 /** Read the camera direction and selection independently. Selecting a result
@@ -64,13 +64,13 @@ export function describeSky({
         : selected.status
     rows.push(['Selected object', selected.name + ' · ' + status])
     if (selected.azimuthDeg !== null && selected.altitudeDeg !== null)
-      rows.push(['Object position', angles(selected.azimuthDeg, selected.altitudeDeg)])
+      rows.push(['Object position', skyAngles(selected.azimuthDeg, selected.altitudeDeg)])
   }
   if (enabled)
     rows.push([
       shower.singular + ' radiant',
       radiant
-        ? angles(radiant.azimuthDeg, radiant.altitudeDeg) +
+        ? skyAngles(radiant.azimuthDeg, radiant.altitudeDeg) +
           (radiant.altitudeDeg < 0 ? ' · Below horizon' : '')
         : 'Out of season',
     ])

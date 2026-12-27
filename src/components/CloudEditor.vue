@@ -18,6 +18,7 @@ import type { Observer } from '../observer/scenarioPreview'
 import { chanceLabel } from '../observer/flightVisibility'
 import { obstructionFor } from '../observer/terrain'
 import { compassDirection } from '../observer/activityReadings'
+import { skyAngles } from '../observer/viewSummary'
 import { cloudQualityLabels, useCloudQuality } from '../observer/cloudQuality'
 import {
   cloudPresets,
@@ -40,6 +41,7 @@ const emit = defineEmits<{ quality: []; locate: [] }>()
 const c = app.clouds
 const quality = useCloudQuality()
 const preset = computed(() => cloudPreset(c.current))
+const appliedPreset = computed(() => (c.saved?.enabled ? preset.value : ''))
 const group = ['coverage', 'scale', 'development', 'speed', 'heading'] as const
 const count = computed(() => c.current.regions.length)
 const selected = computed(() => c.current.regions.find((x) => x.id === c.selected))
@@ -49,7 +51,24 @@ const seedValid = computed(() => /^\d{1,6}$/.test(seedText.value.trim()))
 const feedback = ref('')
 const confirm = ref<'reset' | 'clear' | null>(null)
 const reading = shallowRef<ReturnType<typeof c.read>>(null)
+const moved = computed(() => {
+  const d = reading.value?.direction
+  return (
+    d &&
+    (app.view.altitude !== d.altitudeDeg ||
+      (d.altitudeDeg !== 90 && app.view.azimuth !== d.azimuthDeg))
+  )
+})
 const limited = ref(false)
+
+// The sky estimate samples a few hundred directions. Reserve hundredths
+// of a percent for the individual direct-light probes.
+function openSkyLabel(fraction: number) {
+  const percent = Math.round(fraction * 100)
+  if (percent === 0 && fraction > 0) return '<1%'
+  if (percent === 100 && fraction < 1) return '>99%'
+  return 'About ' + percent + '%'
+}
 
 function show(part: 'weather' | 'placements') {
   tab.value = part
@@ -110,7 +129,7 @@ watch(
 function choose(e: Event) {
   const input = e.target as HTMLSelectElement
   const next = input.value as CloudPreset
-  input.value = preset.value
+  input.value = appliedPreset.value
   void c.change(next)
 }
 function regenerate() {
@@ -181,6 +200,7 @@ function accept() {
         <input
           type="checkbox"
           aria-label="Enable clouds"
+          :data-cloud-start="!c.saved?.enabled ? '' : undefined"
           :checked="c.enabled"
           :disabled="!available"
           @change="c.pending ? c.cancel() : c.change(c.enabled ? 'off' : 'on')"
@@ -239,28 +259,36 @@ function accept() {
             <select
               class="ui-field"
               aria-label="Weather preset"
-              :value="preset"
+              :value="appliedPreset"
               @change="choose"
               :disabled="c.pending"
             >
-              <option v-if="!preset" value="" disabled>Custom</option>
+              <option v-if="!appliedPreset" value="" disabled>
+                {{ c.saved?.enabled ? 'Custom' : 'Choose a preset…' }}
+              </option>
               <option v-for="(option, key) in cloudPresets" :key="key" :value="key">
                 {{ option.name }}
               </option>
             </select>
           </label>
           <button
+            v-if="c.saved?.enabled"
             type="button"
             class="carbon-button action"
-            :disabled="!c.saved?.enabled || c.pending || !c.current.coverage"
+            :disabled="c.pending || !c.current.coverage"
             @click="regenerate"
           >
             <Dices aria-hidden="true" />Regenerate
           </button>
         </div>
-        <small v-if="!c.saved?.enabled"
-          >Turn on Clouds or choose a preset to begin. Placements stay with this sky.</small
-        >
+        <small v-if="!c.saved?.enabled">
+          <template v-if="c.saved">
+            Turn on Clouds to resume
+            {{ preset ? cloudPresets[preset].name : 'your custom weather' }}
+            or choose a preset. Placements stay with this sky.
+          </template>
+          <template v-else>Turn on Clouds for Scattered or choose a preset.</template>
+        </small>
         <template v-else>
           <div class="group">
             <template v-for="key in group" :key="key">
@@ -276,6 +304,7 @@ function accept() {
                 :name="label(key)"
                 :value="c.current[key]"
                 :text="shown(key)"
+                :announce-position="key === 'coverage'"
                 :min="cloudRanges[key][1]"
                 :max="cloudRanges[key][2]"
                 :step="cloudRanges[key][3]"
@@ -495,10 +524,17 @@ function accept() {
         <small v-if="c.editing">Previewing changes · Finish editing to refresh readings.</small>
         <template v-else-if="reading">
           <small>Snapshot · {{ new Date(reading.utcMs).toISOString().slice(11, 23) }} UTC</small>
+          <small>{{
+            skyAngles(reading.direction.azimuthDeg, reading.direction.altitudeDeg)
+          }}</small>
+          <small v-if="moved" class="warn" role="status">
+            Previous direction. Refresh to measure here.
+          </small>
           <dl>
+            <dt>Open sky</dt>
+            <dd>{{ reading.open === null ? 'Unavailable' : openSkyLabel(reading.open) }}</dd>
             <template
               v-for="(value, key) in {
-                'Open sky': reading.open,
                 'Center transmission': reading.center,
                 'Sun through clouds': reading.sun,
                 'Moon through clouds': reading.moon,
@@ -522,7 +558,7 @@ function accept() {
           :disabled="c.editing || c.pending"
           @click="measure"
         >
-          Read conditions
+          {{ reading ? 'Refresh conditions' : 'Read conditions' }}
         </button>
       </details>
       <button

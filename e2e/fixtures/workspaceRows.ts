@@ -8,14 +8,14 @@ export async function nameSky(page: Page, name: string) {
   await field.press('Enter')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
-export async function openSky(page: Page, name: string) {
+export async function openSky(page: Page, name: string, activationTimeout = 15_000) {
   for (const label of ['Explore', 'My scenarios'])
     await page.getByRole('button', { name: label, exact: true }).click()
   await page
     .getByRole('group', { name, exact: true })
     .getByRole('button', { name: 'Open', exact: true })
     .click()
-  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15_000 })
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: activationTimeout })
 }
 
 // Observe the persisted rows directly without creating a database in an idle

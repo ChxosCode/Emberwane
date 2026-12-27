@@ -82,11 +82,15 @@ export function useAutomaticCheckpoints(
       app.activation,
       app.exampleStatus,
       () => app.scenery.pending,
+      // A canceled or failed load never changes clouds.saved. Capture can
+      // also report the interruption after the load has already settled.
+      () => app.clouds.pending,
+      checkpoints.issue,
       surface,
     ],
     () => {
       const issue = checkpoints.issue.value
-      if ((issue === 'transition' || issue === 'not-ready') && available()) progress()
+      if ((issue === 'transition' || issue === 'not-ready') && !app.clouds.pending) progress()
     },
     { flush: 'post' },
   )

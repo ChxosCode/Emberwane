@@ -204,6 +204,20 @@ export function checkDistribution(
     required.add('AuroraPanel.css')
     required.add('sky-renderer.js')
   }
+  // E.1 introduced the lazy weather renderer before E.2 added the editor.
+  // Check the candidate's sources so older scenario writers keep their own inventory.
+  if (existsSync(join(sourceRoot, 'src/renderer/clouds/productionLayer.ts'))) {
+    required.add('productionLayer.js')
+    required.add('flashes.js')
+  }
+  if (existsSync(join(sourceRoot, 'src/components/CloudEditor.vue'))) {
+    required.add('CloudEditor.js')
+    required.add('CloudEditor.css')
+    // Lucide icons now shared between the editor and other deferred controls.
+    required.add('arrow-up.js')
+    required.add('copy.js')
+    required.add('dices.js')
+  }
   if (existsSync(join(sourceRoot, 'src/components/ScenarioPanel.vue'))) {
     required.add('ScenarioPanel.js')
     required.add('ScenarioPanel.css')

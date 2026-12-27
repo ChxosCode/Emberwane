@@ -2,6 +2,8 @@ import { expect, test, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
 import { checkGuideRecovery } from '../tools/release/guideRecovery'
 import { checkCredits, checkGuideDownload } from '../tools/release/downloads'
+import { nameSky, openSky as openSavedSky } from '../e2e/fixtures/workspaceRows'
+import { openSubject } from '../e2e/observationRoutes'
 import { showModels, waitForSurvey } from '../e2e/tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -63,6 +65,46 @@ test('the mounted Geminids load both workers, credits, guides and all science wo
   await checkGuideDownload(page, 'train')
   await click(page, 'Close help', 'Back to flight', 'Back to observation')
   await expect(button(page, 'Play')).toBeVisible()
+})
+
+test('Pages loads the cloud editor and renderer and reopens a saved clearing', async ({ page }) => {
+  // On a software renderer, each fresh WebGL context needs time to compile
+  // the cloud shaders. Reloading creates a second cold context.
+  const firstCloudDraw = 60_000
+  test.setTimeout(2 * firstCloudDraw + 60_000)
+  const assets = new Set<string>()
+  page.on('response', (response) => {
+    const path = new URL(response.url()).pathname
+    const file = /^\/Emberwane\/assets\/(.+)-[\w-]{8}(\.(?:js|css))$/.exec(path)
+    if (response.ok() && file) assets.add(file[1]! + file[2]!)
+  })
+  const name = 'A gap over the prairie'
+  const preset = page.getByLabel('Cloud preset', { exact: true })
+  const clearing = page
+    .getByRole('group', { name: 'Saved placements' })
+    .getByRole('button', { name: /Clearing 1/ })
+
+  await start(page)
+  await waitForSurvey(page)
+  await openSubject(page, 'Atmosphere')
+  expect(assets).not.toContain('productionLayer.js')
+  expect(assets).not.toContain('flashes.js')
+  await page.getByRole('checkbox', { name: 'Clouds', exact: true }).check()
+  await expect(preset).toHaveValue('scattered', { timeout: firstCloudDraw })
+  await click(page, 'Edit clouds', 'Placements', 'Clear a gap', 'Place')
+  await expect(clearing).toContainText('Pinned')
+  for (const asset of ['productionLayer.js', 'flashes.js', 'CloudEditor.js', 'CloudEditor.css'])
+    expect(assets).toContain(asset)
+
+  await click(page, 'Close sky controls', 'Explore', 'Save current sky')
+  await nameSky(page, name)
+  await page.reload()
+  await click(page, 'Pause')
+  await openSavedSky(page, name, firstCloudDraw)
+  await openSubject(page, 'Atmosphere')
+  await expect(preset).toHaveValue('scattered')
+  await click(page, 'Edit clouds', 'Placements')
+  await expect(clearing).toContainText('Pinned')
 })
 
 test('an unavailable Pages guide offers a fresh tab at the same mount and a safe retry', async ({

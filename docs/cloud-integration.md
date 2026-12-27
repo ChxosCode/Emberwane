@@ -18,6 +18,8 @@ The [D.2.5 viewer](cloud-interaction.md) remains available separately for diagno
 
 ### Weather
 
+Turn on **Clouds** to start with Scattered or resume your previous setup. You can also choose a preset directly while clouds are off. **Choose a preset…** means weather is inactive. **Custom** means the active values differ from every preset. Finding **Cloud wind** while clouds are off focuses the switch without changing the sky.
+
 Coverage runs from Manual only to Heavy broken. Formation size is 1.4–4.5 km, vertical growth is 0–100%, and wind travels at 0–30 m/s toward the indicated bearing. Zero speed stops translation while formations continue to evolve. Regenerate changes the seed alone. Expand **Weather seed** to copy or apply an integer from 0 to 999999. **Undo** restores the last accepted weather edit in this visit, including a reset. Switching observations clears that one step.
 
 The [controller](../src/observer/observationWeather.ts) holds the applied configuration separately from a slider or placement preview. Input previews borrow the existing animation frame and avoid invalidating visibility reports. One finished gesture verifies the resulting frame, records one undo step and publishes a single configuration change for checkpoints. A canceled preview leaves the committed sky and camera intact.
@@ -28,7 +30,13 @@ Choose **Add cloud** or **Clear a gap**. A first placement on a previously uncon
 
 The clock holds the displayed instant while the [placement surface](../src/components/CloudPlacement.vue) borrows its own camera. Tap to aim, drag to aim at the center, pinch or scroll to zoom. Keyboard users can aim with arrows, use Shift for larger steps and zoom with plus or minus. The ring estimates the transverse radius at mid-height. The rendered bank shows the actual variation. Place or Enter keeps the framing and selects the edit. Cancel or Escape restores the original view. Playback returns to its previous state.
 
-Manage up to eight clouds and clearings. Size uses a nonlinear slider for small radii. A clearing takes priority over additions. Locate aims at the current position and supports Back to view. Move keeps the existing shape identity. An out-of-sight placement can be moved or removed. Choose **Conditions** for a timestamped estimate and individual transmission readings. The estimate samples 384 equal-area directions, excludes terrain and counts transmission of at least 95% as open. Below 5% open sky, a warning guides the creator while preserving the composition.
+Manage up to eight clouds and clearings. Size uses a nonlinear slider for small radii. A clearing takes priority over additions. Locate aims at the current position and supports Back to view. Move keeps the existing shape identity. An out-of-sight placement can be moved or removed.
+
+### Reading conditions
+
+Open **Conditions** to sample the displayed sky once. The snapshot records UTC, azimuth and altitude. Turning the camera leaves those measurements intact and flags the previous direction. Choose **Refresh conditions** to measure again, even while paused. **Current view** also resolves the selected object's visibility at the same weather instant as the center reading.
+
+**Open sky** estimates the share of sky above the landscape that passes at least 95% of direct light. The estimate uses 384 equal-area directions, excludes terrain and displays whole percentages. A warning appears below 5% open sky. Center, Sun and Moon transmission retain finer precision. The Coverage slider describes the generated pattern. Its accessible value includes the position on the 0–70 control scale, which differs from measured open sky.
 
 ### Rendering quality
 
@@ -59,6 +67,16 @@ The clear atmosphere supplies the base sky. The cloud pass handles the extended 
 The [validator](../src/scenarios/clouds.ts) rejects unsupported revisions, extra fields, invalid anchors and more than eight placements before activation. The existing database layout, identity, conflict rules and file size limits remain unchanged. The portable file contains the reviewed named sky. A private checkpoint owns a separate working sky, study and cursor. **Save underlying sky** in Flight, Train or Recovery preserves weather with the return observation.
 
 ## Verification
+
+### Tester readiness
+
+**E.3.** An automatic checkpoint delayed by cloud preparation retries after the load succeeds, fails or is canceled. Only committed weather enters the snapshot. The [checkpoint tests](../src/observer/useAutomaticCheckpoints.test.ts) cover both orders of cancellation and capture completion.
+
+Build with `VITE_BASE_PATH=/Emberwane/ npm run check` and run `npm run check:pages` against that output. The [mounted test](../e2e-pages/hosted.spec.ts) checks that rendering and flash modules load on demand, places a pinned clearing, saves the sky, reloads and reopens it. The distribution check requires the reviewed weather assets and rejects extras. Both commands run locally without publishing.
+
+For hands-on testing, try opening a gap over the Moon, turning away and refreshing the reading, then saving and reopening the scene. Compare the opening at the same simulation time. Physical phones, sustained rendering and Firefox playback pacing remain separate follow-ups.
+
+### Development checks
 
 - `npm test` covers definitions, older files, malformed configurations, time and site changes, checkpoint reconstruction, direct visibility, report provenance, flash eligibility and failed draws.
 - `npm run test:e2e -- --workers=1 e2e/cloud-playback.spec.ts e2e/cloud-storage.spec.ts` exercises the normal application and the scenario activation fixture. It includes a paused moonlit sky with meteor layers disabled, context recovery, a Mountain Valley preview with aurora and authored meteors, Flight, Train, Recovery, an Activity report, file exchange and private resume.

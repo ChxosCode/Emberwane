@@ -216,7 +216,7 @@ async function openDestination(destination: string) {
   )
     return
   const focus = panel.value?.querySelector<HTMLElement>(
-    destination === 'cloudWind' ? '[data-cloud-wind]' : '#cloud-quality',
+    destination === 'cloudWind' ? '[data-cloud-wind], [data-cloud-start]' : '#cloud-quality',
   )
   if (focus && availableFocusTarget(focus)) {
     focus.focus({ preventScroll: true })

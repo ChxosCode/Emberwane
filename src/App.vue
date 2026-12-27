@@ -422,7 +422,7 @@ function currentView(): ViewSnapshot {
         describeSky({
           camera: view,
           center: nav.centerRegion,
-          selected: nav.selected,
+          selected: nav.selectedAt(reading),
           sky: snapshot.value,
           optics: reading,
           flights: inspection.flightsEnabled,

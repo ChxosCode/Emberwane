@@ -49,7 +49,7 @@ For a sky without meteors, choose **Explore → Explore the night sky**. Open **
 
 ## Try a cloudy sky
 
-Open **Sky → Atmosphere** and switch **Clouds** on to start with Scattered. Choose **Edit clouds** for the full editor. You can also reach it through **Sky → View all** or search **Find** for “clouds”. Original skies need a copy with the new atmosphere first.
+Open **Sky → Atmosphere** and switch **Clouds** on to start with Scattered or resume your last setup. To start with a different pattern, choose **Edit clouds** and select a preset directly. You can also reach the editor through **Sky → View all** or search **Find** for “clouds”. For a saved sky with the original atmosphere, choose **Save a copy → Use new atmosphere** first.
 
 In **Weather**, try Sparse for wider openings, Broken for larger banks or Heavy broken for more cover. **Coverage** describes the generated pattern. The amount of open sky varies as the clouds move. Adjust **Formation size** and **Vertical growth** to shape the banks. Wind direction shows where the clouds travel. At zero wind, clouds can still grow and fade.
 
@@ -62,7 +62,9 @@ Choose **Regenerate** to try a different weather seed while keeping your placeme
 3. New gaps stay pinned to a local direction. The Moon and stars keep moving. Turn on **Follow wind** to let the opening drift. **Add cloud** starts with wind enabled. A gap takes priority wherever it overlaps a cloud.
 4. Select a placement and choose **Locate** to look toward it or **Move** to reposition it. Use strength to thin a bank without clearing it completely. You can have eight clouds and gaps in total.
 
-**Conditions** estimates how much of the sky above the landscape transmits at least 95% of direct light. **Current view** reports how much gets through at the center. A meteor can reach its brightest received moment earlier or later through a gap. A cloud can hide the head while a fireball lights the sky.
+Open **Conditions** to take a snapshot. **Open sky** estimates how much of the sky above the landscape transmits at least 95% of direct light. **Center transmission** measures the light getting through in the direction shown. Turn the camera or let time pass, then choose **Refresh conditions** to measure again.
+
+**Current view** also reports transmission at the center. A meteor can reach its brightest received moment earlier or later through a gap. A cloud can hide the head while a fireball lights the sky.
 
 Switch Clouds off to keep the settings while viewing a clear sky. Wind continues to follow simulation time. Bright generated Thermal meteors can still light the environment after you switch clouds off. **Reset clouds** removes the configuration and restores the original lighting behavior. The environmental flashes switch remains independent.
 

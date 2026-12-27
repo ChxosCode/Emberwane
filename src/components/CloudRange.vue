@@ -5,6 +5,7 @@ const props = defineProps<{
   name: string
   value: number
   text: string
+  announcePosition?: boolean
   min: number
   max: number
   step: number
@@ -92,7 +93,7 @@ function key(e: KeyboardEvent) {
       :value="nonlinear ? Math.round(position * 2000) : value"
       :style="{ '--level': position * 100 + '%' }"
       :aria-label="name"
-      :aria-valuetext="text"
+      :aria-valuetext="announcePosition ? text + ', ' + value + ' of ' + max : text"
       :aria-description="hint"
       :disabled="disabled"
       :data-cloud-wind="name === 'Wind speed' ? '' : undefined"

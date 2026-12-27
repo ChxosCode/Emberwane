@@ -362,14 +362,11 @@ export function useObservationWeather(hooks: {
     const env = hooks.environment()
     if (!env || editing.value || pending.value) return null
     const utcMs = now()
+    const direction = { azimuthDeg: hooks.view.azimuth, altitudeDeg: hooks.view.altitude }
     return {
       utcMs,
-      ...readCloudConditions(
-        env,
-        utcMs,
-        { azimuthDeg: hooks.view.azimuth, altitudeDeg: hooks.view.altitude },
-        hooks.blocked,
-      ),
+      direction,
+      ...readCloudConditions(env, utcMs, direction, hooks.blocked),
     }
   }
   return reactive({

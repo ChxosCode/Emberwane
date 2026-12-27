@@ -29,6 +29,67 @@ async function edit(p: Page, active = true) {
   await expect(editor(p)).toBeVisible()
 }
 
+test('an inactive preset can start Scattered, then resume a parked custom sky', async ({
+  page: p,
+}) => {
+  test.slow()
+  await edit(p, false)
+  const menu = label(p, 'Weather preset')
+  const enabled = label(p, 'Enable clouds')
+  const amount = field(p, 'Coverage')
+  await expect(menu).toHaveValue('')
+  await expect(menu.locator('option:checked')).toHaveText('Choose a preset…')
+  await menu.selectOption('scattered')
+  await expect(menu).toHaveValue('scattered', timeout)
+  await expect(enabled).toBeChecked()
+  await expect(amount).toHaveAttribute('aria-valuetext', 'Scattered, 37 of 70')
+  await amount.press('ArrowRight')
+  await expect(amount).toHaveAttribute('aria-valuetext', 'Scattered, 38 of 70')
+  await expect(menu.locator('option:checked')).toHaveText('Custom')
+  await enabled.uncheck()
+  await expect(menu.locator('option:checked')).toHaveText('Choose a preset…')
+  await expect(editor(p)).toContainText('resume your custom weather')
+  await b(p, 'Find objects and controls').click()
+  await p.getByRole('searchbox', { name: 'Search sky' }).fill('wind speed')
+  await b(p, 'Cloud wind').click()
+  await expect(enabled).toBeFocused()
+  await expect(enabled).not.toBeChecked()
+  await enabled.press('Space')
+  await expect(amount).toHaveValue('38')
+})
+
+test('a paused pan keeps the original Conditions direction and readings until refreshed', async ({
+  page: p,
+}) => {
+  test.slow()
+  await edit(p, false)
+  await b(p, 'Placements').click()
+  await b(p, 'Add cloud').click()
+  await expect(b(p, 'Place')).toBeEnabled(timeout)
+  await b(p, 'Place').click()
+  const conditions = editor(p).locator('details').filter({ hasText: 'Conditions' })
+  await conditions.locator('summary').click()
+  const stamp = conditions.getByText(/^Snapshot/)
+  const bearing = conditions.getByText(/° azimuth · .*° altitude/)
+  const center = conditions.locator('dt').filter({ hasText: 'Center transmission' }).locator('+ dd')
+  const time = await stamp.innerText()
+  const initial = await bearing.innerText()
+  const transmission = await center.innerText()
+  await expect(conditions).toContainText(/About \d+%/)
+  await p.mouse.move(1040, 340)
+  await p.mouse.down()
+  await p.mouse.move(540, 340, { steps: 5 })
+  await p.mouse.up()
+  await expect(conditions).toContainText('Previous direction')
+  await expect(bearing).toHaveText(initial)
+  await expect(center).toHaveText(transmission)
+  await b(p, 'Refresh conditions').click()
+  await expect(conditions).not.toContainText('Previous direction')
+  await expect(stamp).toHaveText(time)
+  await expect(bearing).not.toHaveText(initial)
+  await expect(center).not.toHaveText(transmission)
+})
+
 test('a continuous drag previews the bank, then commits once, including keyboard, regeneration and undo', async ({
   page: p,
 }) => {

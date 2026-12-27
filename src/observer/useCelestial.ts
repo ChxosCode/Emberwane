@@ -87,12 +87,12 @@ function navigation(bridge: Bridge) {
   const overlay = shallowRef<GuideFrame | null>(null)
   const centeredRadiant = ref(false)
   const viewport = shallowRef({ w: 1, h: 1 })
-  const targets = computed(() => {
+  function targetsFor(at: Environment | null) {
     const box = viewport.value
-    return ids.value && env.value
+    return ids.value && at
       ? skyTargets({
           ids: ids.value,
-          env: env.value,
+          env: at,
           view: { ...view },
           aspect: box.w / box.h,
           active: active.value,
@@ -100,10 +100,17 @@ function navigation(bridge: Bridge) {
           blocked: obstruction.value,
         })
       : null
-  })
+  }
+  const targets = computed(() => targetsFor(env.value))
   const selected = computed(() =>
     selectedId.value ? (targets.value?.resolve(selectedId.value) ?? null) : null,
   )
+  // Current view samples moving weather between ordinary catalog ticks.
+  // Resolve only the requested object, leaving Find and the live selection alone.
+  function selectedAt(at: Environment | null) {
+    if (!selectedId.value || at === env.value) return selected.value
+    return targetsFor(at)?.resolve(selectedId.value) ?? null
+  }
   const choices = computed(() => choiceIds.value.flatMap((id) => targets.value?.resolve(id) ?? []))
   const centerRegion = computed(() =>
     env.value
@@ -370,6 +377,7 @@ function navigation(bridge: Bridge) {
     query,
     results,
     selected,
+    selectedAt,
     choices,
     identifying,
     note,

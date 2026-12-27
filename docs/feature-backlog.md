@@ -112,7 +112,9 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 **Implemented in 9D.** The [Environmental flashes](authored-meteors.md#environmental-flashes-in-9d) setting uses the [source calculation](illumination-source.md) for each applied meteor. Bright events illuminate both landscapes and the sky even outside the camera view. The [reference cases](milestone-9.md#9d-verification) cover overlapping flashes before and after seeking, occlusion, fast navigation, private inspection and graphics recovery.
 
-**Later proposals.** Consider extending illumination to the entire generated population and, with future clouds, scattering from moving layers. Count each source once. Treat transient effects on sighting reports as a separate modeling question.
+**Implemented in [Phase E](cloud-integration.md).** Once weather has been configured, eligible generated Thermal meteors can also light the environment. Moving clouds scatter flashes and attenuate direct light. Turning clouds off retains the extended flash policy. Resetting cloud settings restores the original behavior.
+
+**Later proposals.** Consider extending illumination to more of the generated population. Count each source once. Treat transient effects on sighting reports as a separate modeling question.
 
 ## Celestial events
 
@@ -172,17 +174,17 @@ Later options include a constellation, a train of separately moving satellites o
 
 ## Atmosphere and landscape
 
-The M9 aurora simulation and editor are implemented on the feature branch. [M15 · Living Environments](roadmap.md#15-living-environments) proposes shared weather, light pollution and landscape refinements. The smaller optical effects remain individual options. Follow the existing [visual direction](visual-direction.md). Start with the same seed, UTC, site, exposure and camera. A clear, still reference should remain available. Avoid assuming that a geographic site, panorama, sky brightness and weather are interchangeable.
+Aurora and shared cloud weather are implemented on the feature branch. [M15 · Living Environments](roadmap.md#15-living-environments) proposes further atmospheric, light pollution and landscape refinements. The smaller optical effects remain individual options. Follow the existing [visual direction](visual-direction.md). Start with the same seed, UTC, site, exposure and camera. A clear, still reference should remain available. Avoid assuming that a geographic site, panorama, sky brightness and weather are interchangeable.
 
 ### 2.4 Clouds and atmospheric weather
 
-**Phase A · Research viewer implemented.** [Compare atmospheric scattering and three cloud techniques](cloud-study.md) with independent wind, optical depth and coverage for two layers, seeded motion, a movable clearing and matched scenes. These experiments affect the local study display only. Prototype B is the selected cloud design. [Phase B](clear-sky.md) integrated the clear atmosphere. The cloud field remains experimental.
+**Phase A · Research viewer implemented.** [Compare atmospheric scattering and three cloud techniques](cloud-study.md) with independent wind, optical depth and coverage for two layers, seeded motion, a movable clearing and matched scenes. These experiments affect the local study display only. Prototype B informed the later Evolved design. [Phase B](clear-sky.md) integrated the clear atmosphere.
 
 **Phase C · Implemented in the dedicated viewer.** [Procedural clouds](procedural-clouds.md) adds five families, ten presets and eight local regions. Coverage and optical depth are independent. A creator can add an isolated formation to an empty layer. Clearings take precedence in their own layer. The Moonlit Geminids comparison samples the full crossing for direct light.
 
 **C.5.1 · Assessment complete.** The [diagnostics lab](cloud-diagnostics.md) compares sampling choices and GPU passes at a fixed instant. The [ground-level reference guide](cloud-references.md) identifies where cloud shape, atmospheric lighting and sampling need separate attention.
 
-**C.5.2 · Implemented for review.** Compare [cloud morphology and evolution](cloud-morphology.md) for Original, Sculpted, Cellular and Specialized. The viewer shares weather and time, lets creators freeze either side’s structure and compares the direct light reaching the observer. Generator selection is open.
+**C.5.2 · Implemented for review.** Compare [cloud morphology and evolution](cloud-morphology.md) for Original, Sculpted, Cellular and Specialized. The viewer shares weather and time, lets creators freeze either side’s structure and compares the direct light reaching the observer. The later D.1.5 review selected Evolved.
 
 **C.5.3 · Implemented for review.** The [lighting viewer](cloud-lighting.md) compares Analytical, Spatial and Hybrid with the existing renderer. Air and illumination can be isolated. Compare CL03 with Sculpted and Specialized, then step through the measured meteor peaks in CL06 and CL22. All three combinations with Phase B air exceeded their provisional time targets and remain available for C.5.4.
 
@@ -212,7 +214,9 @@ The M9 aurora simulation and editor are implemented on the feature branch. [M15 
 
 **E.2 · Implemented.** [Creative controls](cloud-integration.md#creative-controls) support live adjustments, reproducible weather seeds, eight manually placed clouds or gaps, undo and four local quality choices. [Prairie motion](prairie-motion.md) and [upper-atmosphere train winds](train-physics.md) remain independent of low cloud drift. Physical phones and sustained performance remain pending.
 
-**Further exploration.** Study sunrise and sunset color, and compare dark rural and city skies under full diagnostic overcast. Keep the cloud state available to later phenomena.
+**E.3 · Implemented.** [Tester readiness](cloud-integration.md#tester-readiness) covers interrupted checkpoints, direction-specific readings, first use, keyboard access and the mounted Pages workflow. Publication remains a separate step.
+
+**Further exploration.** Review the edges of small, strong clearings after tester feedback. Study sunrise and sunset color, and compare dark rural and city skies under full diagnostic overcast. Keep the cloud state available to later phenomena.
 
 ### 2.5 Aurora
 
