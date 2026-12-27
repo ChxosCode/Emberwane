@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { showFlightGraph, showModels, openTool } from './tools'
 import { openActivity } from './observationRoutes'
 import { expect, test, type Locator, type Page } from '../tools/release/browser'
@@ -14,7 +14,7 @@ async function expectFocusCue(control: Locator) {
 async function enter(p: Page) {
   await p.goto('/')
   await button(p, 'Pause').click()
-  await button(p, 'Observation settings').click()
+  await observationTitle(p).click()
   await label(p, 'Start time (UTC)').fill('08:01:26')
   await setupTab(p, 'Meteors')
   await label(p, 'Show Geminid flights').check()

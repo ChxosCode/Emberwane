@@ -18,6 +18,12 @@ export async function openSky(page: Page, name: string, activationTimeout = 15_0
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: activationTimeout })
 }
 
+export function shareButton(page: Page, name: string) {
+  return page
+    .getByRole('group', { name, exact: true })
+    .getByRole('button', { name: 'Share', exact: true })
+}
+
 // Observe the persisted rows directly without creating a database in an idle
 // visit. Read all three stores together to detect partial promotions and copies.
 export async function rows(page: Page) {

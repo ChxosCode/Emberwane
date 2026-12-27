@@ -36,7 +36,7 @@ export function listenForResizeErrors() {
         route: location.pathname + location.search,
         elapsedMs: Math.round(performance.now()),
         viewport: [innerWidth, innerHeight],
-        workspace: document.querySelector('.hud > header')?.getAttribute('aria-label') ?? null,
+        workspace: document.querySelector('.hud')?.getAttribute('aria-label') ?? null,
         editor:
           panel?.getAttribute('aria-label') ??
           panel?.querySelector('#flight-drawer-title')?.textContent ??

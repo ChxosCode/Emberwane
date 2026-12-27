@@ -27,7 +27,14 @@ import type { LibrarySummary, WorkspaceSummary } from '../persistence'
 import { unavailableMessage } from '../observer/workspaceFeedback'
 import { resolveTime } from '../scenarios'
 import { useShower } from '../observer/shower'
-import { autosavedAt, resumeLabel, showerName, skyName, workspaceLabel } from './workspaceLabels'
+import {
+  autosavedAt,
+  resumeLabel,
+  savedIdentities,
+  showerName,
+  skyName,
+  workspaceLabel,
+} from './workspaceLabels'
 import PanelClose from './PanelClose.vue'
 import WorkspaceFold from './WorkspaceFold.vue'
 import { savedArtwork } from './exampleArtwork'
@@ -70,6 +77,11 @@ function openedAt() {
   return stamp(resolveTime(sky.epochUtcMs, opening.time))
 }
 const shower = useShower()
+const identities = computed(() => savedIdentities(library.items))
+const selectedIdentity = computed(() => {
+  const id = library.selected?.id ?? library.selectedWork?.owner ?? library.unavailable?.owner
+  return id && identities.value.get(id)
+})
 interface LibraryRow {
   key: string
   name: string
@@ -201,7 +213,7 @@ let origin: { id: string; action: RowAction; index: number; offset: number; oute
   null
 function choose(
   item: LibraryRow,
-  action: LibraryEdit | 'open' | 'resume' | 'discardWork' | 'exportFile' | 'review' | 'share',
+  action: LibraryEdit | 'open' | 'resume' | 'discardWork' | 'review' | 'share',
 ) {
   expanded.value = null
   origin = {
@@ -222,7 +234,7 @@ function choose(
     if (item.work) library.reviewDiscard(item.work)
   } else if (item.sky) {
     if (action === 'open') library.open(item.sky)
-    else if (action === 'exportFile' || action === 'share') library.reviewExport(item.sky)
+    else if (action === 'share') library.reviewExport(item.sky)
     else library.edit(action, item.sky)
   }
 }
@@ -425,6 +437,9 @@ watch(
           <section v-if="latest" class="private" aria-label="Private work">
             <div class="name"><strong>Private work</strong><small>Only in this browser</small></div>
             <p dir="auto">{{ latest.row.name }}</p>
+            <p v-if="latest.work.owner && identities.has(latest.work.owner)">
+              {{ identities.get(latest.work.owner) }}
+            </p>
             <div class="return">
               <div>
                 <strong
@@ -455,7 +470,13 @@ watch(
               <strong>Saved skies · {{ library.count }}</strong
               ><small>In this browser</small>
             </div>
-            <div class="row" :class="{ private: !item.sky }" role="group" :aria-label="item.name">
+            <div
+              class="row"
+              :class="{ private: !item.sky }"
+              role="group"
+              :aria-label="item.name"
+              :aria-description="item.sky ? identities.get(item.sky.id) : undefined"
+            >
               <div v-if="!item.sky" class="name">
                 <strong>Private work</strong><small>Only in this browser</small>
               </div>
@@ -475,6 +496,9 @@ watch(
                     >
                   </div>
                   <template v-if="item.sky">
+                    <p v-if="identities.has(item.sky.id)" class="saved-identity">
+                      {{ identities.get(item.sky.id) }}
+                    </p>
                     <p>
                       {{ showerName(item.sky.showerId) }} ·
                       {{ landscapes[item.sky.landscapeId].name }}
@@ -529,7 +553,15 @@ watch(
                   v-if="item.sky"
                   class="open"
                   :data-open="item.key"
-                  :aria-description="item.name + ' · Opening · ' + stamp(item.sky.openingUtcMs)"
+                  :aria-description="
+                    [
+                      item.name,
+                      identities.get(item.sky.id),
+                      'Opening · ' + stamp(item.sky.openingUtcMs),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  "
                   :disabled="library.demo || library.busy"
                   @click="choose(item, 'open')"
                 >
@@ -540,7 +572,11 @@ watch(
                 <button
                   v-if="item.sky"
                   :data-share="item.key"
-                  :aria-description="'Export the saved version of ' + item.name"
+                  :aria-description="
+                    ['Export the saved version of ' + item.name, identities.get(item.sky.id)]
+                      .filter(Boolean)
+                      .join(' · ')
+                  "
                   :disabled="library.busy"
                   @click="choose(item, 'share')"
                 >
@@ -577,6 +613,7 @@ watch(
                   class="ui-icon"
                   :data-more="item.key"
                   :aria-label="'More actions for ' + item.name"
+                  :aria-description="item.sky ? identities.get(item.sky.id) : undefined"
                   :aria-expanded="expanded === item.key"
                   :disabled="library.busy"
                   @click="toggle(item)"
@@ -588,7 +625,6 @@ watch(
                 <template v-if="item.sky">
                   <button @click="choose(item, 'rename')">Rename</button>
                   <button @click="choose(item, 'duplicate')">Duplicate</button>
-                  <button @click="choose(item, 'exportFile')">Export saved sky</button>
                 </template>
                 <button
                   v-if="item.work"
@@ -658,6 +694,7 @@ watch(
             <div class="preview">
               <span>Private autosave</span>
               <strong>{{ library.unavailable.name ?? 'Unnamed sky' }}</strong>
+              <p v-if="selectedIdentity">{{ selectedIdentity }}</p>
               <p v-if="library.unavailable.modifiedAt !== null">
                 {{ autosavedAt({ modifiedAt: library.unavailable.modifiedAt }) }}
               </p>
@@ -737,6 +774,7 @@ watch(
                 library.page === 'discardWork' ? 'Work to discard' : 'Previous work'
               }}</span>
               <strong>{{ skyName(library.selectedWork) }}</strong>
+              <p v-if="selectedIdentity">{{ selectedIdentity }}</p>
               <p>
                 {{ workspaceLabel[library.selectedWork.kind] }} ·
                 {{ showerName(library.selectedWork.showerId) }}
@@ -878,6 +916,7 @@ watch(
         </div>
         <template v-if="library.page === 'delete'">
           <p>Remove “{{ library.selected?.name }}” from this browser? This cannot be undone.</p>
+          <p v-if="selectedIdentity" class="saved-identity">{{ selectedIdentity }}</p>
           <p v-if="library.hasCheckpoint">This also deletes its private workspace.</p>
           <p v-if="library.selected?.id === library.active?.id">
             The current sky will stay open as an unnamed observation.
@@ -1120,6 +1159,11 @@ strong {
 .meta > div {
   min-width: 0;
   flex: 1;
+}
+.library-view .saved-identity {
+  color: var(--text);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
 }
 .meta img {
   width: 58px;

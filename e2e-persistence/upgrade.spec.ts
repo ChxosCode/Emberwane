@@ -8,7 +8,7 @@ import { sha256 } from '../tools/release/artifact'
 import { serve } from '../tools/release/server'
 import {
   click,
-  downloadSky,
+  downloadReviewedFile,
   evidence,
   expect,
   importSky,
@@ -66,7 +66,9 @@ if (process.env.EMBER_ENGINE === 'chromium') {
       await nameSky(old, name)
       const saved = (await rows(old)).skies[0]!
       expect(saved.scenario.sky.seed).toBe(savedSeed)
-      await downloadSky(old, name, title, path)
+      // This part of the journey runs against the pinned 9B.4 build, before row Share.
+      await click(old, 'Explore', 'My scenarios', 'More actions for ' + name, 'Export saved sky')
+      await downloadReviewedFile(old, title, path)
       const bytes = readFileSync(path)
       expect(JSON.parse(bytes.toString('utf8'))).toStrictEqual({
         type: 'emberwane-scenario',

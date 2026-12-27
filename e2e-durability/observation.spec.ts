@@ -1,4 +1,4 @@
-import { setupTab, chooseShower, selectedShower } from '../e2e/setupRoutes'
+import { observationTitle, setupTab, chooseShower, selectedShower } from '../e2e/setupRoutes'
 import { openSubject } from '../e2e/observationRoutes'
 import { rows } from '../e2e/fixtures/workspaceRows'
 import { click, evidence, expect, readings, resume, start, test, type Page } from './profile'
@@ -82,7 +82,7 @@ test('Observation', async ({ profile }) => {
 test('Staged settings', async ({ profile }) => {
   const phone = await profile.launch({ width: 390, height: 844 })
   await start(phone)
-  await click(phone, 'Observation settings')
+  await observationTitle(phone).click()
   const latitude = 'Latitude (°)'
   const setting = (p: Page, name: string) =>
     p.getByRole('dialog', { name: 'Observation settings' }).getByLabel(name, { exact: true })
@@ -113,7 +113,7 @@ test('Staged settings', async ({ profile }) => {
   await expect(side.getByRole('dialog')).toHaveCount(0)
   await expect(button(side, 'Explore')).toContainText('Geminids')
   await expect(button(side, 'Play')).toBeVisible()
-  await button(side, 'Observation settings').press('Enter')
+  await observationTitle(side).press('Enter')
   await expect(selectedShower(side)).toHaveValue('PER')
   await expect(setting(side, latitude)).toHaveValue('-91')
   await expect(setting(side, latitude)).toHaveAttribute('aria-invalid', 'true')
@@ -132,7 +132,7 @@ test('Staged settings', async ({ profile }) => {
   const desktop = await profile.launch()
   await start(desktop)
   await resume(desktop, 'Observation')
-  await click(desktop, 'Observation settings')
+  await observationTitle(desktop).click()
   await expect(setting(desktop, latitude)).not.toHaveValue('43')
   await expect(setting(desktop, latitude)).not.toHaveAttribute('aria-invalid', 'true')
   await expect(setting(desktop, 'Sky model')).toHaveValue('empirical')

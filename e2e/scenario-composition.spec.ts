@@ -7,6 +7,9 @@ import { winterSky } from '../src/observer/winterSky'
 import { guideScenario } from './fixtures/guideScenario'
 import { reviewSavedSky, type ScenarioFile } from '../src/scenarios/file'
 import { createScenario, type Scenario } from '../src/scenarios'
+import { createMeteor } from '../src/scenarios/meteors'
+import { valid } from '../src/scenarios/meteors/fixture'
+import { references, revised } from './fixtures/authored'
 import { waitForSurvey } from './tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -134,6 +137,160 @@ test('an explicit opening survives a save and restart while ordinary updates, lo
   await expect(time(page)).toHaveAttribute('datetime', /08:01:2[56]/)
 })
 
+// The original 316 mg crossing and a second copy placed over the observer, 15 s later.
+function twoGeminids() {
+  const basis = references.A01()
+  const source = basis.meteors![0]!
+  const { compatibility: _compatibility, version: _version, ...values } = source
+  const { latitudeDeg, longitudeDeg } = basis.sky.site
+  const copy = valid(
+    createMeteor(
+      {
+        ...values,
+        id: 'authored:overhead',
+        role: 'addition',
+        placement: { latitudeDeg, longitudeDeg },
+        time: { kind: 'absolute', utcMs: source.source.utcMs + 15_000 },
+      },
+      basis.sky.epochUtcMs,
+    ),
+  )
+  return revised(basis, { meteors: [source, copy.definition] })
+}
+
+test('one framing command respects the lead, the parked draft and the last successful opening', async ({
+  page,
+}) => {
+  await openFile(page, twoGeminids())
+  await click(page, 'Scenario overview', 'Edit opening', 'Meteor')
+  await expect(button(page, 'Play preview')).toBeEnabled()
+  const lead = page.getByLabel('Lead time (s)', { exact: true })
+  const frame = button(page, 'Frame for opening')
+  const cue = page.getByRole('group', { name: 'Event sequence' }).getByRole('status')
+  await expect(frame).toHaveCount(1)
+  await lead.fill('7')
+  await frame.click()
+  const stamp = dialog(page).locator('.readout strong')
+  await expect(stamp).toHaveText('08:01:34.997 UTC')
+  await expect(cue).toContainText('7 s before first light')
+  await lead.fill('4.125')
+  await expect(cue).not.toContainText('7 s before first light')
+  await expect(dialog(page)).toContainText('Lead not applied')
+  await click(page, 'Go to Library', 'Go to Opening')
+  await expect(lead).toHaveValue('4.125')
+  await expect(stamp).toHaveText('08:01:34.997 UTC')
+  await expect(dialog(page)).toContainText('Lead not applied')
+  await frame.click()
+  await expect(stamp).toHaveText('08:01:37.872 UTC')
+  await lead.fill('0')
+  await frame.click()
+  await expect(stamp).toHaveText('08:01:41.997 UTC')
+  for (const invalid of ['', 'bad', '3.0001', '-1', '999999999999999']) {
+    await lead.fill(invalid)
+    await expect(frame).toBeDisabled()
+    await expect(lead).toHaveAttribute('aria-invalid', 'true')
+    await expect(stamp).toHaveText('08:01:41.997 UTC')
+  }
+  await lead.press('Escape')
+  await expect(lead).toHaveValue('0')
+  await lead.fill('7')
+  await frame.click()
+  await lead.fill('oops')
+  await expect(button(page, 'Apply opening')).toHaveAccessibleDescription(/08:01:34.997 UTC/)
+  await click(page, 'Apply opening')
+  await expect(dialog(page)).toContainText('08:01:34.997 UTC')
+})
+
+test('received peak feedback uses the rehearsal camera and follows the preview shape', async ({
+  page,
+}) => {
+  await openFile(page, twoGeminids())
+  await click(page, 'Scenario overview', 'Edit opening', 'Meteor')
+  await expect(button(page, 'Play preview')).toBeEnabled()
+  const strip = page.getByRole('group', { name: 'Event sequence' })
+  const status = strip.getByRole('status')
+  const preview = page.getByRole('group', { name: 'Preview sky' })
+  const event = strip.getByRole('button', { name: /^Go to .*Event 2/ })
+  const camera = await preview.textContent()
+  await event.click()
+  await expect(status).toContainText('Outside this frame')
+  await expect(preview).toHaveText(camera!)
+  await click(page, 'Camera')
+  await field(page, 'Altitude').fill('50')
+  await click(page, 'Landscape')
+  await event.click()
+  await expect(status).toContainText('Peak ')
+  await expect(status).not.toContainText('Outside this frame')
+  const cursor = page.getByLabel('Preview position')
+  const at = await cursor.inputValue()
+  await preview.press('ArrowDown')
+  await expect(status).toContainText('Outside this frame')
+  await expect(cursor).toHaveValue(at)
+  await expect(field(page, 'Altitude')).toHaveValue('50')
+  // Looking across the near-zenith track, the same peak fits a wider camera
+  // but falls outside the narrow portrait crop.
+  await field(page, 'Azimuth').fill('90')
+  await field(page, 'Altitude').fill('90')
+  await field(page, 'Vertical FOV').fill('16')
+  await click(page, 'Meteor', 'Preview peak')
+  await expect(status).toContainText('Peak ')
+  await expect(status).not.toContainText('Outside this frame')
+  const looking = await preview.textContent()
+  await click(page, 'Portrait')
+  await expect(status).toContainText('Outside this frame')
+  await expect(cursor).toHaveValue(at)
+  await expect(preview).toHaveText(looking!)
+  await click(page, 'Landscape')
+  await expect(status).not.toContainText('Outside this frame')
+})
+
+test('a hidden meteor explains why the rehearsal did not seek', async ({ page }) => {
+  await openFile(page, references.A07())
+  await click(page, 'Scenario overview', 'Edit opening', 'Meteor')
+  await expect(button(page, 'Play preview')).toBeEnabled()
+  const strip = page.getByRole('group', { name: 'Event sequence' })
+  await strip.getByRole('button', { name: /^Go to .*Event 1/ }).click()
+  await expect(strip.getByRole('status')).toHaveText('No emitted light')
+  await expect(button(page, 'Frame for opening')).toBeDisabled()
+  await expect(page.getByLabel('Preview position')).toHaveValue('0')
+})
+
+test('attached opening makes room for the selection and correction without losing the timeline', async ({
+  page,
+}) => {
+  await openFile(page, twoGeminids())
+  await click(page, 'Scenario overview', 'Edit opening', 'Meteor', 'Attach timeline')
+  const select = page.getByRole('combobox', { name: 'Meteor', exact: true })
+  const lead = page.getByLabel('Lead time (s)', { exact: true })
+  const strip = page.getByRole('group', { name: 'Event sequence' })
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [568, 320],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await click(page, 'Time', 'Meteor')
+    await expect(select).toBeInViewport({ ratio: 1 })
+    await lead.fill('-1')
+    await expect(lead).toBeInViewport({ ratio: 1 })
+    await expect(dialog(page).getByRole('alert')).toBeInViewport({ ratio: 1 })
+    const apply = button(page, 'Apply opening')
+    await expect(apply).toBeInViewport({ ratio: 1 })
+    await expect(apply).toHaveAccessibleDescription(/Lead not applied.*Apply keeps .* UTC/)
+    if (height === 320) await expect(apply.getByText(/ UTC$/)).toBeInViewport({ ratio: 1 })
+    await lead.press('Escape')
+    await click(page, 'Fold panel')
+    await expect(strip.locator('.event-frame').first()).toBeVisible()
+    await expect(strip.getByRole('button', { name: /^Go to .*Event 2/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await click(page, 'Reopen panel')
+    await expect(button(page, 'Detach timeline')).toBeInViewport()
+    await expect(button(page, 'Play preview')).toBeInViewport()
+  }
+})
+
 test('Winter’s Last Light, alternate-site preview and a separate recipient copy', async ({
   page,
   browser,
@@ -145,17 +302,18 @@ test('Winter’s Last Light, alternate-site preview and a separate recipient cop
   await click(page, 'All 3')
   await expect(dialog(page).getByRole('article')).toHaveCount(3)
   await expect(dialog(page)).not.toContainText('Unsaved changes')
-  await dialog(page).getByRole('button', { name: 'Frame for opening' }).last().click()
+  const lastLight = dialog(page).getByRole('article', { name: /^Last light/ })
+  await lastLight.getByRole('button', { name: 'Frame for opening · 3 s lead' }).click()
   await expect(field(page, 'Seconds from start')).toBeVisible()
   await expect(button(page, 'Play preview')).toBeEnabled()
   await click(page, 'Portrait')
-  await button(page, 'Preview peak').last().click()
+  await lastLight.getByRole('button', { name: 'Preview peak' }).click()
   await expect(dialog(page)).toContainText('Before opening')
   await click(page, 'Cancel', 'Save current sky')
   await nameSky(page, 'Valley')
   const stored = (await rows(page)).skies[0]!
   expect(stored.scenario).toEqual(winterSky())
-  await click(page, 'Explore', 'Scenario', 'Share scenario')
+  await click(page, 'Explore', 'Scenario', 'Share saved sky')
   await field(page, 'Scenario title').fill('A remote night')
   await page.getByLabel('Choose another location').check()
   await field(page, 'Latitude').fill('120')
@@ -206,7 +364,7 @@ test('canceling a shared preview across landscapes keeps the parked sky, title a
   await nameSky(page, 'Snow')
   await click(page, 'Leave example')
   await expect(button(page, 'Play')).toBeVisible()
-  await click(page, 'Explore', 'My scenarios', 'More actions for Snow', 'Export saved sky')
+  await click(page, 'Explore', 'My scenarios', 'Share')
   await field(page, 'Scenario title').fill('My export')
   const stored = await rows(page)
   await click(page, 'Preview shared sky')
@@ -236,7 +394,7 @@ test('omitting an inactive creative display strips only the exported anchor and 
   await openFile(page, input.scenario)
   await click(page, 'Explore', 'Save a copy')
   await nameSky(page, 'Dark')
-  await click(page, 'Explore', 'Scenario', 'Share scenario')
+  await click(page, 'Explore', 'Scenario', 'Share saved sky')
   const choice = page.getByRole('checkbox', {
     name: 'Exclude inactive aurora settings and anchor from this file',
   })
@@ -458,14 +616,7 @@ test('a failed or canceled preview cannot install a borrowed landscape or write 
       },
     })
   })
-  await click(
-    page,
-    'Explore',
-    'My scenarios',
-    'More actions for Winter',
-    'Export saved sky',
-    'Preview shared sky',
-  )
+  await click(page, 'Explore', 'My scenarios', 'Share', 'Preview shared sky')
   await expect(dialog(page).getByRole('alert')).toContainText('could not be calculated')
   await click(page, 'Retry preview')
   await expect(dialog(page).getByRole('status')).toContainText('Preparing meteors')
@@ -575,7 +726,7 @@ test.describe('compact scenario controls', () => {
     await button(page, 'Scenario').tap()
     await button(page, 'Expand scenario controls').tap()
     await button(page, 'Show more sky').tap()
-    await button(page, 'Frame for opening').first().tap()
+    await button(page, 'Frame for opening · 3 s lead').tap()
     await expect(button(page, 'Play preview')).toBeEnabled()
     await button(page, 'Landscape').tap()
     await expect(button(page, 'Landscape')).toHaveAttribute('aria-pressed', 'true')

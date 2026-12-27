@@ -12,6 +12,8 @@ The approved design combines Quick Look’s independent reading, Reference’s i
 4. Switch to **Camera**. Change altitude and switch back to **Current view**. The angle in the sky has changed. The original reading stays fixed until **Refresh**.
 5. Close the reading to finish the visit. Opening it again takes a fresh sample. Reading history is confined to the current visit. It does not enter a scenario or private checkpoint.
 
+When **Current view** floats over the sky, Tab skips controls it fully covers. Turning the device, folding panels or closing the reading makes exposed actions available again. Visible playback controls remain usable. Closing the reading returns focus to the launcher when available.
+
 On roomy displays the reading can stay beside a second tool. When there is insufficient space, the tool temporarily covers it. Close the tool to return to the reading. On a phone find the shelf across the panel in portrait and down its side in landscape. A command appears only where the workspace can use it.
 
 | Surface      | Time and actions                                                                                                                                                        |

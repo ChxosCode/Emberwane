@@ -1,4 +1,4 @@
-import { chooseShower } from '../e2e/setupRoutes'
+import { observationTitle, chooseShower } from '../e2e/setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
 import { checkGuideRecovery } from '../tools/release/guideRecovery'
@@ -165,7 +165,7 @@ test.describe('mobile Pages navigation', () => {
     page,
   }) => {
     await start(page)
-    await button(page, 'Observation settings').tap()
+    await observationTitle(page).tap()
     const settings = page.getByRole('dialog', { name: 'Observation settings' })
     await chooseShower(page, 'PER')
     await expect(settings).toContainText('Out of season')

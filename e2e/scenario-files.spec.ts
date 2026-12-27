@@ -3,7 +3,7 @@ import { openSubject } from './observationRoutes'
 import { readFile } from 'node:fs/promises'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { guideScenario } from './fixtures/guideScenario'
-import { nameSky, rows } from './fixtures/workspaceRows'
+import { nameSky, rows, shareButton } from './fixtures/workspaceRows'
 import { createScenario, type Scenario } from '../src/scenarios'
 import { reviewSavedSky } from '../src/scenarios/file'
 
@@ -47,6 +47,38 @@ async function save(p: Page, title: string) {
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 test.beforeEach(async ({ page }) => begin(page))
 
+test('sharing from Scenario restores the selected meteor and disclosure on Back or Cancel', async ({
+  page: p,
+}) => {
+  test.slow()
+  await click(p, 'Explore', 'Winter’s Last Light')
+  await expect(p.getByRole('dialog')).toHaveCount(0, until)
+  await click(p, 'Pause')
+  await save(p, 'Winter')
+  const held = await clock(p).getAttribute('datetime')
+  await p.setViewportSize({ width: 844, height: 390 })
+  await click(p, 'Explore', 'Scenario', 'All 3')
+  const scenario = p.getByRole('dialog', { name: 'Scenario', exact: true })
+  const second = scenario.getByRole('article').nth(1)
+  const details = second.getByText('Details and actions', { exact: true })
+  await details.click()
+  const scroll = () => scenario.locator('.content').evaluate((el) => el.scrollTop)
+  const offset = await scroll()
+  expect(offset).toBeGreaterThan(0)
+  const share = scenario.getByRole('button', { name: 'Share saved sky', exact: true })
+  for (const leave of ['Go back', 'Cancel', 'Escape']) {
+    await share.click()
+    await expect(p.getByRole('textbox', { name: 'Scenario title' })).toBeFocused()
+    if (leave === 'Escape') await p.keyboard.press('Escape')
+    else await click(p, leave)
+    await expect(share).toBeFocused()
+    await expect(second).toHaveClass(/focused/)
+    await expect(second.locator('details')).toHaveAttribute('open', '')
+    await expect.poll(scroll).toBe(offset)
+    await expect(clock(p)).toHaveAttribute('datetime', held!)
+  }
+})
+
 test('the exported title and exact saved definition stay pinned while this tab edits and another renames', async ({
   page: p,
   context,
@@ -54,7 +86,7 @@ test('the exported title and exact saved definition stay pinned while this tab e
   await save(p, 'Private name')
   await p.keyboard.press('t')
   await list(p)
-  await click(p, 'More actions for Private name', 'Export saved sky')
+  await shareButton(p, 'Private name').click()
   const title = p.getByRole('textbox', { name: 'Scenario title' })
   await expect(title).toBeFocused()
   await expect(p.getByRole('dialog')).toContainText('Your current changes are excluded')
@@ -83,8 +115,8 @@ test('the exported title and exact saved definition stay pinned while this tab e
   expect(item.suggestedFilename()).toBe('Winter-over-the-Valley.emberwane.json')
   const data = JSON.parse(await readFile(await item.path(), 'utf8'))
   expect(data).toEqual(reviewSavedSky('Winter over the Valley', saved.scenario))
-  await expect(button(p, 'More actions for Private name')).toBeFocused()
-  await click(p, 'More actions for Private name', 'Export saved sky')
+  await expect(shareButton(p, 'Private name')).toBeFocused()
+  await shareButton(p, 'Private name').click()
   await expect(p.getByRole('alert')).toContainText('changed')
   await click(p, 'Retry')
   await expect(button(p, 'More actions for Renamed locally')).toBeEnabled()

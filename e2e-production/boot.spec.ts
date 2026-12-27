@@ -1,3 +1,4 @@
+import { observationTitle } from '../e2e/setupRoutes'
 import { openActivity } from '../e2e/observationRoutes'
 import { allowFault, expect, test, type Page, type Route } from '../tools/release/browser'
 import { openTool, waitForSurvey } from '../e2e/tools'
@@ -286,7 +287,7 @@ test('a failed guided train restores a playing observation and its saved trial',
   page,
 }) => {
   await opening(page)
-  await button(page, 'Observation settings').click()
+  await observationTitle(page).click()
   await page.getByLabel('Start time (UTC)').fill('08:01:26')
   await button(page, 'Restart observation').click()
   await openActivity(page)

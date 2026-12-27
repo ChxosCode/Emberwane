@@ -1,4 +1,4 @@
-import { setupTab } from '../../../e2e/setupRoutes.ts'
+import { observationTitle, setupTab } from '../../../e2e/setupRoutes.ts'
 import { strict as assert } from 'node:assert'
 import { expect, type Browser } from '@playwright/test'
 import { visit } from './capture.ts'
@@ -36,7 +36,7 @@ export async function recovery(browser: Browser, url: string) {
     }
     await button('Pause').click()
     await ready()
-    await button('Observation settings').click()
+    await observationTitle(page).click()
     const dialog = page.getByRole('dialog', { name: 'Observation settings' })
     const field = (name: string) => dialog.getByLabel(name, { exact: true })
     await field('Start time (UTC)').fill('08:00:00')
@@ -126,7 +126,7 @@ export async function recovery(browser: Browser, url: string) {
     const first = restored.raw.catalog.find((t) => t >= resume)
     assert(first !== undefined, 'No sky drawn after graphics restoration')
     await checkReturn()
-    await button('Observation settings').click()
+    await observationTitle(page).click()
     await expect(field('Sky model')).toHaveValue('thermal')
     await expect(field('Breakup')).toHaveValue('erosion')
     result = { device, playback, pausedUtc, seekMs, restoreMs: first - resume }

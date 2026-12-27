@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { click, expect, resume, start, test, type Page } from '../e2e-durability/profile'
 import { trial, mass } from '../e2e-durability/experiment'
-import { rows, nameSky, openSky } from '../e2e/fixtures/workspaceRows'
+import { rows, nameSky, openSky, shareButton } from '../e2e/fixtures/workspaceRows'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 
 test('a local authored Perseid survives process restarts independently of the later working flight', async ({
@@ -53,8 +53,8 @@ test('a local authored Perseid survives process restarts independently of the la
   await openSky(open, name)
   await click(open, 'Explore', 'Authored meteors')
   await expect(open.getByRole('article')).toContainText('316 mg')
-  await click(open, 'Close meteor dialog', 'Explore', 'My scenarios', 'More actions for ' + name)
-  await click(open, 'Export saved sky')
+  await click(open, 'Close meteor dialog', 'Explore', 'My scenarios')
+  await shareButton(open, name).click()
   const review = open.getByRole('dialog', { name: 'Export saved sky' })
   await expect(review).toContainText('current changes are excluded')
   await review.getByText('Review included meteors').click()

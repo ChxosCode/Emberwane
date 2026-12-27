@@ -22,8 +22,8 @@ const stamp = computed(() => props.date.split('·').at(-1)?.trim())
     <button
       type="button"
       class="carbon-button settings"
-      aria-label="Observation settings"
-      :aria-description="[name, date].filter(Boolean).join(' · ')"
+      :aria-label="name + ' · Observation settings'"
+      :aria-description="date"
       :title="shortcut('Observation settings', 'M')"
       aria-haspopup="dialog"
       @click="$emit('settings')"

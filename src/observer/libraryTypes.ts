@@ -36,7 +36,7 @@ export interface ScenarioLibraryController {
   fileTitle: string
   fileChanged: boolean
   workingOpeningUtcMs: number | null
-  shareSaved(): void
+  shareSaved(onCancel?: () => void): void
   readonly replacingOpening: boolean
   keepWorkingOpening: boolean
   reviewImport(file: Blob): void

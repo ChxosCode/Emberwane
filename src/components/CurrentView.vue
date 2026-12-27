@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { BookOpen, RefreshCw, ScanEye } from '@lucide/vue'
 import type { ViewSnapshot } from '../observer/readingSummary'
+import { watchReadingCoverage } from '../observer/readingCoverage'
 import ReadingValue from './ReadingValue.vue'
 import PanelClose from './PanelClose.vue'
 
@@ -13,6 +14,15 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ refresh: []; help: []; dismiss: [] }>()
 const panel = useTemplateRef('panel')
+// A paired reading is in a native modal dialog, which already makes the HUD inert.
+watch(
+  () => (props.paired ? null : panel.value),
+  (element, _, cleanup) => {
+    const hud = element?.closest('main')?.querySelector<HTMLElement>('.hud')
+    if (element && hud) cleanup(watchReadingCoverage(element, hud))
+  },
+  { flush: 'post' },
+)
 const revision = ref(0)
 const axes = ['Azimuth', 'Altitude', 'Field of view']
 const camera = computed(() => props.snapshot.context.filter(([name]) => axes.includes(name)))
@@ -114,6 +124,10 @@ defineExpose({
   </div>
 </template>
 <style scoped>
+/* Preserve geometry, local inert bindings and focus restoration on close. */
+:global(.hud [data-behind-reading]) {
+  visibility: hidden;
+}
 .snapshot {
   position: fixed;
   z-index: 7;
@@ -271,7 +285,7 @@ summary {
 @media (max-width: 760px) and (orientation: portrait) {
   .snapshot,
   .snapshot.inspecting:not(.paired) {
-    --base: max(var(--visible-bottom), 82px);
+    --base: max(var(--visible-bottom), 72px);
     width: calc(100vw - 2 * var(--inset));
     max-height: calc(var(--available-height) - 204px);
   }
@@ -291,6 +305,11 @@ summary {
    keep their normal covered-panel layout on the right. */
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 600px),
   (orientation: landscape) and (min-width: 560px) and (max-width: 760px) {
+  .snapshot.inspecting:not(.paired) {
+    inset-inline: var(--inset) auto;
+    width: min(380px, 46vw, 100vw - var(--inset) - max(12px, env(safe-area-inset-right)) - 228px);
+    max-height: calc(var(--available-height) - 24px);
+  }
   .snapshot:not(.inspecting) {
     inset-inline: max(12px, env(safe-area-inset-left)) auto;
     width: min(336px, 100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 290px);
@@ -314,8 +333,11 @@ summary {
 @media (max-width: 500px) and (max-height: 460px) {
   .snapshot,
   .snapshot.inspecting:not(.paired) {
-    max-height: calc(var(--available-height) - 20px);
-    --base: 10px;
+    /* Include the outermost 4px desktop controls at extreme zoom. */
+    --base: max(var(--visible-bottom), 4px);
+    inset-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+    width: auto;
+    max-height: calc(var(--available-height) - 8px);
   }
 }
 </style>

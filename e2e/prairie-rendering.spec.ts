@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { landscapes } from '../src/landscapes/registry'
@@ -14,7 +14,7 @@ test('GPU upload failure retains the valley and repeated swaps release old panor
 }) => {
   await p.goto('/')
   await button(p, 'Pause').click()
-  await button(p, 'Observation settings').click()
+  await observationTitle(p).click()
   await setupTab(p, 'Meteors')
   await p.getByLabel('Show Geminid flights').uncheck()
   await setupTab(p, 'Sky & display')

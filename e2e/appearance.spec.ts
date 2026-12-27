@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { showModels, flightPreview } from './tools'
 import { openActivity, openSubject } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
@@ -14,7 +14,8 @@ async function open(page: Page, phone = false, ref = false) {
   await page.goto('/')
   await expect(page).toHaveTitle(/Emberwane/)
   const run = click(page)
-  await run('Pause', 'Observation settings')
+  await run('Pause')
+  await observationTitle(page).click()
   await label(page, 'Start time (UTC)').fill('08:01:26')
   await setupTab(page, 'Meteors')
   await label(page, 'Show Geminid flights').check()

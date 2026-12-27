@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { showModels, openTool } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -100,7 +100,7 @@ test('the alternate sky keeps its site, date and model on a compact display', as
   await page.setViewportSize({ width: 390, height: 844 })
   await start(page)
   await expect(page.getByLabel('Min. mass')).toHaveValue('1')
-  await button(page, 'Observation settings').click()
+  await observationTitle(page).click()
   await setupTab(page, 'Meteors')
   await expect(page.getByLabel('Show Southern Test flights')).toBeChecked()
   await expect(page.getByLabel('Start time (UTC)')).toHaveValue('00:00:00')

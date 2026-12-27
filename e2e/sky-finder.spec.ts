@@ -27,14 +27,14 @@ test('name, designation and HIP lookup separate selection from camera movement',
   page: p,
 }) => {
   await date(p).click()
-  await button(p, 'Find in sky').click()
+  await button(p, 'Find objects and controls').click()
   await expect(field(p)).toBeFocused()
   await expect(finder(p)).toContainText('Active shower')
   await field(p).fill('missing object')
   await expect(finder(p).getByRole('status')).toContainText('No matches')
   await field(p).press('Escape')
   await expect(finder(p)).toBeHidden()
-  await expect(button(p, 'Find in sky')).toBeFocused()
+  await expect(button(p, 'Find objects and controls')).toBeFocused()
   await p.keyboard.press('n')
   await field(p).fill('α Gem')
   await field(p).press('ArrowDown')
@@ -100,7 +100,7 @@ test.describe('Find on touch', () => {
     page: p,
   }) => {
     await date(p).tap()
-    await button(p, 'Find in sky').tap()
+    await button(p, 'Find objects and controls').tap()
     await field(p).fill('Algorab')
     await expect(finder(p)).toContainText('Behind landscape')
     await field(p).fill('Moon')
@@ -111,7 +111,7 @@ test.describe('Find on touch', () => {
     await expect(p.getByTestId('azimuth')).toHaveText('349°')
     await button(p, 'Close identification').tap()
     await date(p).tap()
-    await button(p, 'Find in sky').tap()
+    await button(p, 'Find objects and controls').tap()
     await field(p).fill('Gemini')
     await finder(p).getByRole('button', { name: 'Frame Gemini', exact: true }).tap()
     await expect(date(p)).toHaveAttribute('aria-expanded', 'false')

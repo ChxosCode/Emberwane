@@ -1,3 +1,4 @@
+import { observationTitle } from './setupRoutes'
 import { expectFlightModel, openTool } from './tools'
 import { test, expect, type Page } from '../tools/release/browser'
 
@@ -67,7 +68,7 @@ test('shortcuts opening a dialog from the hidden sky return to the right layer',
   await p.keyboard.press('m')
   await expect(p.getByRole('dialog', { name: 'Observation settings' })).toBeVisible()
   await p.keyboard.press('Escape')
-  await expect(button(p, 'Observation settings')).toBeFocused()
+  await expect(observationTitle(p)).toBeFocused()
   await expect(button(p, 'Play')).toBeVisible()
 })
 
@@ -80,7 +81,7 @@ test('disabling the last layer from the plot leaves focus on the visible setting
   await expect(plot).toBeEnabled()
   await plot.press('v')
   await expect(button(p, 'Geminids activity')).toHaveCount(0)
-  await expect(button(p, 'Observation settings')).toBeFocused()
+  await expect(observationTitle(p)).toBeFocused()
 })
 
 test('Help samples on demand while playback continues and single-key shortcuts are optional', async ({
@@ -224,7 +225,7 @@ test.describe('compact controls', () => {
   test('the observer transport stays reachable at the narrowest map sizes', async ({ page }) => {
     await page.goto('/')
     await button(page, 'Pause').tap()
-    await button(page, 'Observation settings').tap()
+    await observationTitle(page).tap()
     await button(page, 'Restart observation').tap()
     await page.getByLabel('Playback speed').selectOption('3600')
     for (const [width, height] of [

@@ -258,7 +258,7 @@ dialog[open] {
   }
 }
 @media (forced-colors: active) {
-  header[tabindex='-1']:focus {
+  .hud[tabindex='-1']:focus {
     outline: none;
   }
   :where(button, select, input):disabled {

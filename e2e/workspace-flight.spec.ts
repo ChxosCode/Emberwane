@@ -1,3 +1,4 @@
+import { observationTitle } from './setupRoutes'
 import { showModels, expectFlightModel } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 import type { WorkingSnapshot } from '../src/persistence/workspace'
@@ -20,7 +21,8 @@ async function editMass(p: Page, value: string) {
 
 async function openTrial(p: Page) {
   await p.goto('/e2e/fixtures/scenario.html')
-  await click(p, 'Pause', 'Observation settings')
+  await click(p, 'Pause')
+  await observationTitle(p).click()
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
   await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight')
   await expect(time(p)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')

@@ -11,7 +11,7 @@ import {
   type Transfer,
   type TransferSample,
 } from '../tools/release/transferCases'
-import { nameSky, rows } from '../e2e/fixtures/workspaceRows'
+import { nameSky, rows, shareButton } from '../e2e/fixtures/workspaceRows'
 import { lightingReferences } from '../e2e/fixtures/lighting'
 import { primary, companion, revised } from '../e2e/fixtures/authored'
 import { defaultAurora } from '../src/simulation/aurora/config'
@@ -215,7 +215,8 @@ async function auroraPair(p: Page, c: Transfer, path: string) {
         scenario: { aurora: { seed: 987 } },
       },
     })
-  await click(p, 'Explore', 'My scenarios', 'More actions for ' + localName, 'Export saved sky')
+  await click(p, 'Explore', 'My scenarios')
+  await shareButton(p, localName).click()
   await expect(p.getByRole('dialog')).toContainText('Your current changes are excluded')
   await checkDisclosure(p, 'Download file')
   await field(p, 'Scenario title').fill(c.title)
@@ -281,14 +282,8 @@ async function authoredPair(p: Page, c: Transfer, path: string) {
   await mass.fill('880')
   await mass.press('Enter')
   await expect(button(p, 'Loop experiment')).toBeEnabled()
-  await click(
-    p,
-    'Back to observation',
-    'Explore',
-    'My scenarios',
-    'More actions for ' + localName,
-    'Export saved sky',
-  )
+  await click(p, 'Back to observation', 'Explore', 'My scenarios')
+  await shareButton(p, localName).click()
   await expect(button(p, 'Download file')).toHaveAccessibleDescription(/Original sources/)
   await p.getByText('Review included meteors').click()
   await expect(p.getByRole('dialog')).toContainText('42.2° N · 88.1° W')
@@ -392,7 +387,8 @@ async function create(p: Page, c: Transfer, path: string) {
       },
     })
   const before = await rows(p)
-  await click(p, 'Explore', 'My scenarios', 'More actions for ' + localName, 'Export saved sky')
+  await click(p, 'Explore', 'My scenarios')
+  await shareButton(p, localName).click()
   await expect(p.getByRole('dialog')).toContainText('Your current changes are excluded')
   const title = p.getByRole('textbox', { name: 'Scenario title', exact: true })
   await expect(title).toHaveValue(localName)

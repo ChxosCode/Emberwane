@@ -10,6 +10,7 @@ import {
 } from '@lucide/vue'
 import { computed, inject, nextTick, ref, useTemplateRef } from 'vue'
 import { composeKey } from '../../observer/compositionAccess'
+import { frameShortcut } from '../../observer/openingSession'
 import { magnitude } from '../../observer/measurements'
 import { meteorActionsKey, type MeteorEdit } from '../../observer/meteorActions'
 import type { AuthoredSky } from '../../observer/authoredSky'
@@ -143,7 +144,7 @@ defineExpose({ collapse, focus: () => heading.value?.focus({ preventScroll: true
         :disabled="!!info.reason"
         @click="compose({ event: item.event })"
       >
-        Frame for opening
+        {{ frameShortcut }}
       </button>
       <button type="button" class="carbon-button" @click="edit('rename')">Rename</button>
       <button

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '../tools/release/browser'
 import { reviewSavedSky } from '../src/scenarios/file'
-import { nameSky, rows } from './fixtures/workspaceRows'
+import { nameSky, rows, shareButton } from './fixtures/workspaceRows'
 import { openSubject } from './observationRoutes'
 import { waitForSurvey } from './tools'
 import { cloudBrowser } from './fixtures/cloudWeather'
@@ -51,14 +51,8 @@ test('a saved cloudy opening survives file transfer while Resume work retains a 
     .poll(async () => (await rows(page)).named[0]?.snapshot.scenario.clouds, untilReady)
     .toEqual(parked)
   expect((await rows(page)).named[0]?.version).toBe(6)
-  await click(
-    page,
-    'Close sky controls',
-    'Explore',
-    'My scenarios',
-    'More actions for ' + label,
-    'Export saved sky',
-  )
+  await click(page, 'Close sky controls', 'Explore', 'My scenarios')
+  await shareButton(page, label).click()
   await expect(dialogs).toContainText('Your current changes are excluded')
   const download = page.waitForEvent('download')
   await click(page, 'Download file')

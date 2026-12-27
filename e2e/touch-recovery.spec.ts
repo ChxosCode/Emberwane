@@ -1,3 +1,4 @@
+import { observationTitle } from './setupRoutes'
 import { expect, test, type Locator, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -135,7 +136,7 @@ test('short landscape settings expose the latitude remedy above the pinned actio
   page: p,
 }) => {
   await p.setViewportSize({ width: 568, height: 320 })
-  await button(p, 'Observation settings').tap()
+  await observationTitle(p).tap()
   const latitude = p.getByLabel('Latitude (°)', { exact: true })
   await prepend(p, latitude, 226, '99')
   await expect(latitude).toHaveAccessibleDescription(/Last committed 41\.8781 degrees/)

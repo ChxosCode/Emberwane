@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { expectFlightModel, waitForSurvey } from './tools'
@@ -54,7 +54,7 @@ for (const [width, height] of [
       await expect(utc(p)).toHaveAttribute('datetime', opening)
       await expect(button(p, 'Pause')).toBeVisible()
       await expect(button(p, 'Explore')).toContainText('Geminids')
-      await expect(button(p, 'Observation settings')).toBeVisible()
+      await expect(observationTitle(p)).toBeVisible()
       await expect(button(p, 'Leave example')).toHaveCount(0)
       await expect(date(p)).toHaveAttribute('aria-expanded', 'false')
       await expect(button(p, 'Geminids activity')).toHaveAttribute('aria-expanded', 'false')
@@ -80,7 +80,8 @@ test('the opening is editable and both sky-only and demo visits restore the actu
   page: p,
 }) => {
   await p.goto('/')
-  await click(p, 'Pause', 'Observation settings')
+  await click(p, 'Pause')
+  await observationTitle(p).click()
   const dialog = p.getByRole('dialog', { name: 'Observation settings', exact: true })
   await expect(dialog.getByLabel('Start time (UTC)')).toHaveValue('08:01:20')
   await setupTab(p, 'Meteors')

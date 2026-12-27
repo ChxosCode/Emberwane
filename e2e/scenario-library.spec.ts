@@ -1,3 +1,4 @@
+import { observationTitle } from './setupRoutes'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -226,12 +227,12 @@ test('canceled and failed saves protect a configured observation and the replace
   page: p,
 }) => {
   await start(p)
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   const time = p.getByLabel('Start time (UTC)')
   await time.fill('07:45:09')
   await click(p, 'Restart observation')
   await expect(utc(p)).toHaveAttribute('datetime', /07:45:09/)
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   await time.fill('09:54:03')
   await click(p, 'Restart observation')
   await expect(dialog(p, 'Unsaved sky')).toBeVisible()
@@ -481,6 +482,56 @@ test('library folds independently and Share returns to the exact saved row', asy
   await expect(current).toBeVisible()
   await click(p, 'Close library')
   await expect(utc(p)).toHaveAttribute('datetime', instant!)
+})
+
+test('same-name saves retain distinct labels through Share, Cancel and Delete', async ({
+  page: p,
+}) => {
+  await start(p)
+  await click(p, 'Explore', 'Save current sky')
+  await save(p, 'Winter')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await click(p, 'Explore', 'My scenarios')
+  const copies = row(p, 'Winter')
+  for (let i = 1; i <= 3; ++i) {
+    await copies.last().getByRole('button', { name: 'More actions for Winter' }).click()
+    await expect(button(p, 'Export saved sky')).toHaveCount(0)
+    await click(p, 'Duplicate')
+    await nameField(p).fill('Winter')
+    await nameField(p).press('Enter')
+    await expect(copies).toHaveCount(i + 1)
+  }
+  const labels = await copies.locator('.saved-identity').allTextContents()
+  expect(new Set(labels).size).toBe(4)
+  await p.setViewportSize({ width: 844, height: 390 })
+  // Reopen after the duplication notice so the list has its normal height.
+  await click(p, 'Back to Explore', 'My scenarios')
+  const copy = copies.nth(2)
+  const more = copy.getByRole('button', { name: 'More actions for Winter' })
+  const share = copy.getByRole('button', { name: 'Share', exact: true })
+  const list = dialog(p, 'My scenarios').locator('.list')
+  await share.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  const offset = await list.evaluate((el) => el.scrollTop)
+  expect(offset).toBeGreaterThan(0)
+  for (const leave of ['Go back', 'Cancel']) {
+    await share.click()
+    await click(p, leave)
+    await expect(share).toBeFocused()
+    expect(await list.evaluate((el) => el.scrollTop)).toBe(offset)
+  }
+  await more.click()
+  await click(p, 'Delete')
+  const confirmation = dialog(p, 'Delete scenario?')
+  await expect(confirmation).toContainText(labels[2]!)
+  await click(p, 'Cancel')
+  await expect(more).toBeFocused()
+  await expect(copies).toHaveCount(4)
+  await more.click()
+  await click(p, 'Delete')
+  await expect(confirmation).toContainText(labels[2]!)
+  await click(p, 'Delete')
+  await expect(copies).toHaveCount(3)
+  await expect(copies.locator('.saved-identity')).toHaveText(labels.filter((_, i) => i !== 2))
 })
 
 test('discarding private work from the rail returns to the same saved sky in the list', async ({

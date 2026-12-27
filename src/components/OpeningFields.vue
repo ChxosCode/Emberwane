@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { Clock, Camera, Sparkles, RotateCcw } from '@lucide/vue'
 import type { AuthoredId } from '../scenarios/meteors'
 import type { Adjustment } from '../observer/openingSession'
 import type { ScenarioOpening, ScenarioTime } from '../scenarios'
 import type { OpeningForm, EventStudy } from '../observer/composition'
-import { eventLabel } from '../observer/composition'
+import { eventLabel, frameTime } from '../observer/composition'
+import { trackEditorFocus } from '../observer/keyboardViewport'
 const draft = defineModel<OpeningForm>({ required: true })
 const props = defineProps<{
   at: number
+  epoch: number
+  framedLead: string
   fallback: OpeningForm
   opening: ScenarioOpening | null
   errors: Partial<Record<keyof OpeningForm, string>>
@@ -33,9 +36,31 @@ const timeError = computed(() => props.errors.date || props.errors.clock || prop
 const cameraError = computed(
   () => props.errors.azimuth || props.errors.altitude || props.errors.fov,
 )
-const leadValid = computed(
-  () => /^\d+(\.\d{1,3})?$/.test(lead.value) && Number.isFinite(Number(lead.value)),
-)
+const leadError = computed(() => {
+  if (!/^\d+(\.\d{1,3})?$/.test(lead.value)) return 'Use 0 or more, up to 3 decimals.'
+  if (target.value && !frameTime(target.value, props.epoch, Number(lead.value)))
+    return 'Shorten lead to stay in UTC range.'
+  return ''
+})
+// The error and pending-lead notice may both change height after focus.
+const leadControl = useTemplateRef('leadControl')
+watch(leadControl, (group, _, cleanup) => {
+  const body = group?.closest<HTMLElement>('.cw-body')
+  if (!group || !body) return
+  cleanup(
+    trackEditorFocus(
+      group,
+      () => {
+        const field = document.activeElement
+        if (field instanceof HTMLInputElement && group.contains(field)) {
+          group.scrollIntoView({ block: 'nearest' })
+          field.scrollIntoView({ block: 'nearest' })
+        }
+      },
+      body,
+    ),
+  )
+})
 const times = [
   ['date', 'Date (UTC)'],
   ['clock', 'Time (UTC)'],
@@ -53,7 +78,7 @@ function restoreInvalid(event: KeyboardEvent) {
   )
     return
   const label = event.target.getAttribute('aria-describedby')
-  if (label === 'lead-error') lead.value = '3'
+  if (label === 'lead-error') lead.value = props.framedLead
   else
     for (const [key] of [...times, ...angles]) {
       if (label === 'opening-' + key) draft.value[key] = props.fallback[key]
@@ -94,7 +119,7 @@ function restoreInvalid(event: KeyboardEvent) {
           <Camera :size="14" />Camera<span v-if="cameraError">!</span>
         </button>
         <button v-if="studies.length" :aria-pressed="tab === 'meteor'" @click="tab = 'meteor'">
-          <Sparkles :size="14" />Meteor<span v-if="!leadValid">!</span>
+          <Sparkles :size="14" />Meteor<span v-if="leadError">!</span>
         </button>
       </div>
       <div v-show="tab === 'time'" class="section">
@@ -144,7 +169,7 @@ function restoreInvalid(event: KeyboardEvent) {
           <label class="check"><input type="checkbox" v-model="draft.autoplay" />Autoplay</label>
         </div>
       </div>
-      <div v-if="studies.length" v-show="tab === 'meteor'" class="section">
+      <div v-if="studies.length" v-show="tab === 'meteor'" class="section meteor">
         <b>Begin before a meteor</b>
         <label class="field"
           >Meteor
@@ -158,27 +183,27 @@ function restoreInvalid(event: KeyboardEvent) {
             </option>
           </select>
         </label>
-        <div class="line">
-          <label class="field"
-            >Lead time (s)
-            <input
-              class="ui-field"
-              inputmode="decimal"
-              v-model="lead"
-              :aria-invalid="!leadValid"
-              :aria-describedby="!leadValid ? 'lead-error' : undefined"
-            />
-          </label>
-          <button
-            :disabled="!target || !!target.hidden || !leadValid || !opening"
-            @click="target && emit('frame', target, Number(lead))"
-          >
-            Frame for opening
-          </button>
+        <div class="lead-control" ref="leadControl">
+          <div class="line">
+            <label class="field"
+              >Lead time (s)
+              <input
+                class="ui-field"
+                inputmode="decimal"
+                v-model="lead"
+                :aria-invalid="!!leadError"
+                :aria-describedby="leadError ? 'lead-error' : undefined"
+              />
+            </label>
+            <button
+              :disabled="!target || !!target.hidden || !!leadError || !opening"
+              @click="target && emit('frame', target, Number(lead))"
+            >
+              Frame for opening
+            </button>
+          </div>
+          <p id="lead-error" role="alert" v-if="leadError">{{ leadError }}</p>
         </div>
-        <p id="lead-error" role="alert" v-if="!leadValid">
-          Enter zero or more seconds with up to three decimals.
-        </p>
         <p v-if="target?.hidden">{{ target.hidden }}</p>
         <p v-else>
           Frames the luminous path at 1×. Copies the meteor’s time rule once. Later event edits

@@ -8,9 +8,11 @@ Flight lets you stop a meteor in midair. You can examine its last few millisecon
 
 1. From the sky, choose **Explore → Inspect a Geminid**. The example opens paused on the same particle that streaks across the opening view. This time you are looking at its Thermal prediction.
 2. Choose **Models**, turn on **Compare** and select **Emitted optical power** in the graph. The curves use the same clock and vertical scale.
-3. Choose **Emission peak** beside **Empirical**. At 08:01:27.462 UTC the model predicts about 1,049 watts of light. **Chart readings** gives the numbers at the cursor.
+3. In the **Empirical** row, choose **0.929 s** under **Jump to peak**. At 08:01:27.462 UTC the model predicts about 1,049 watts of light. **Chart readings** gives the numbers at the cursor.
 4. Select **Thermal** by its name. The time stays fixed. Thermal predicts about 308 watts at this same instant.
-5. Choose Thermal’s **Emission peak**. The cursor advances 249 milliseconds to 08:01:27.711 UTC. The prediction is now about 1,480 watts. The Empirical flight has already ended.
+5. In the **Thermal** row, choose **1.178 s** under **Jump to peak**. The cursor advances 249 milliseconds to 08:01:27.711 UTC. The prediction is now about 1,480 watts. The Empirical flight has already ended.
+
+These times belong to this example. For another meteor, use the time in the row you want to inspect. **Emission peak** beside playback jumps to the peak of the active model.
 
 The difference is useful. Two models can agree on the incoming particle and disagree about where and when it shines. **Sky** identifies the model that drives the surrounding observation. Your selection controls which prediction you see for this meteor.
 

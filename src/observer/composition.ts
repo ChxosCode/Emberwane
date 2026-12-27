@@ -5,7 +5,7 @@ import { resolveTime, type Scenario, type ScenarioOpening, type ScenarioTime } f
 import { resolveOpeningTime } from '../scenarios/time'
 import { auroraScience } from '../simulation/aurora/config'
 import { resolveClouds } from '../simulation/clouds/config'
-import { flightObserver } from '../simulation/flights/observer'
+import { flightObserver, visibleSources } from '../simulation/flights/observer'
 import { showerRegistry } from '../simulation/showers'
 import { environment, type ObservingConditions } from '../simulation/visibility/environment'
 import { assessSolution, environmentAtPeak } from '../simulation/visibility/sightings'
@@ -14,6 +14,7 @@ import { skyProjection } from './celestialGeometry'
 import { flightDirection, watchFraming } from './inspectionView'
 import { obstructionFor, type Terrain } from './terrain'
 import { locateAurora } from './useAurora'
+import { defaultLeadSeconds } from './openingSession'
 import { minFov, maxFov, type View } from './view'
 
 export const shapes = {
@@ -143,19 +144,35 @@ export function compositionEvents(s: Scenario, authored: AuthoredSky, terrain: T
             ? 'Hidden by terrain'
             : 'Below the horizon'
     const points: Horizontal[] = []
+    // The peak can be off camera even if another part of the path is in frame.
+    // Keep all visible heads at that instant, independent of the preview view.
+    const peakDirections: Horizontal[] = []
     let obstructed = false
     const intervals = solution.light.intervals
     const start = intervals.length ? entry.utcMs + intervals[0]!.startS * 1000 : solution.onsetMs
     const end = intervals.length ? entry.utcMs + intervals.at(-1)!.endS * 1000 : solution.endMs
     if (!hidden) {
+      if (solution.system) {
+        const sources = visibleSources(
+          observer,
+          solution.system,
+          estimate.receivedMs,
+          sky.extinction,
+          blocked,
+          env.clouds?.optics.beam,
+        )
+        for (const source of sources) peakDirections.push(source.dir)
+      }
       const times = new Set([estimate.receivedMs, solution.peakMs])
       for (const i of intervals)
         for (let n = 0; n <= 48; n++)
           times.add(entry.utcMs + 1000 * (i.startS + ((i.endS - i.startS) * n) / 48))
       for (const time of times) {
         const point = flightDirection(solution, observer, time, blocked)
-        if (point) points.push(point)
-        else if (time > start && time < end) obstructed = true
+        if (point) {
+          points.push(point)
+          if (!solution.system && time === estimate.receivedMs) peakDirections.push(point)
+        } else if (time > start && time < end) obstructed = true
       }
       for (const branch of solution.system?.branches ?? []) {
         const peak = branch.sampleMotion(branch.peakMs)
@@ -191,6 +208,7 @@ export function compositionEvents(s: Scenario, authored: AuthoredSky, terrain: T
       start,
       end,
       points,
+      peakDirections,
       hidden,
       obstructed,
       difficult,
@@ -204,21 +222,28 @@ export function compositionEvents(s: Scenario, authored: AuthoredSky, terrain: T
 }
 
 export type EventStudy = ReturnType<typeof compositionEvents>[number]
+export function frameTime(study: EventStudy, epoch: number, seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return null
+  const time = timeRule(study.start - seconds * 1000, epoch, study.event.definition.time.kind)
+  try {
+    resolveOpeningTime(epoch, time)
+    return time
+  } catch {
+    return null
+  }
+}
+
 export function frameEvent(
   study: EventStudy,
   opening: ScenarioOpening,
   epoch: number,
   aspect: number,
-  seconds = 3,
+  seconds = defaultLeadSeconds,
 ) {
+  const time = frameTime(study, epoch, seconds)
+  if (!time) return null
   const view = study.frame(aspect, opening.view.fov)
-  if (!view || !Number.isFinite(seconds) || seconds < 0) return null
-  const time = timeRule(study.start - seconds * 1000, epoch, study.event.definition.time.kind)
-  try {
-    resolveOpeningTime(epoch, time)
-  } catch {
-    return null
-  }
+  if (!view) return null
   return { ...opening, view, time, rate: 1 }
 }
 

@@ -114,7 +114,7 @@ Open **Explore → Authored meteors** for the complete working collection, inclu
 
 1. [Replace the opening Geminid](#combined-observation-in-9c4) with the intact 316 mg trial. Name it **Opening flash**.
 2. Duplicate it. Choose relative time and enter **120.125** seconds from the scenario start. Use geographic coordinates **42.2° N, 88.1° W**. The second entry occurs at 08:03:20.125 UTC and leaves the first reporting minute unchanged.
-3. Save the current sky. In **My scenarios → More actions → Export saved sky**, review the public title, exact site and **Review included meteors**. Both original and relocated positions can reveal an earlier location. Download the file only if you are comfortable sharing those details.
+3. Save the current sky. In **My scenarios → Share**, review the public title, exact site and **Review included meteors**. Both original and relocated positions can reveal an earlier location. Download the file only if you are comfortable sharing those details.
 4. Use **Open scenario file** and review the opening. Choose **Open sky**. The previous observation stays held through preparation. If you cancel or any meteor fails, the previous sky remains available. Retry a temporary interruption.
 5. Open the collection and find both events. **Save a copy** keeps an independent local version. Changing the copy leaves the file and the original record intact.
 

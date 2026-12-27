@@ -1,8 +1,8 @@
 # Emberwane product roadmap
 
-**Working roadmap · December 21, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](milestone-9.md) is [qualified locally](scenario-qualification.md#local-qualification-results) on a separate feature branch. Milestones 10–18 are flexible proposals with no delivery dates.
+**Working roadmap · December 27, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](milestone-9.md) is [qualified locally](scenario-qualification.md#local-qualification-results) on a separate feature branch. Milestones 10–18 are flexible proposals with no delivery dates.
 
-**Next priority · Review the combined Carbon Neutral and atmospheric work locally.** The Milestone 9 branch includes atmospheric development through [E.3](cloud-integration.md#tester-readiness) and the [shared Carbon controls](carbon-utilities.md). Keep the combined candidate local for the retrospective and tester review. Integration into main and publishing to GitHub Pages require separate approval.
+**Next priority · Review [Carbon polish P1](carbon-polish.md) locally.** The next proposed pass covers scientific workspaces. Complete the polish review before the retrospective. The Milestone 9 branch includes atmospheric development through [E.3](cloud-integration.md#tester-readiness) and the [shared Carbon controls](carbon-utilities.md). Keep the combined candidate local for the retrospective and tester review. Integration into main and publishing to GitHub Pages require separate approval.
 
 [Observation and navigation](carbon-neutral.md) and [D2 Flight](carbon-flight.md) established the direction.
 

@@ -1,3 +1,5 @@
+import { observationTitle } from './setupRoutes'
+import { openSubject } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -55,39 +57,70 @@ test('Help reopens at the first relevant task, even after scrolling and changing
   await expect(button(p, 'Help')).toBeFocused()
 })
 
-test('an edited meteor remains identifiable in Help even with both simulation layers off', async ({
-  page: p,
-}) => {
-  await p.goto('/')
-  await click(
-    p,
-    'Pause',
-    'Observation settings',
-    'Restart observation',
-    'Geminids activity',
-    'Inspect flight',
-    'Edit experiment',
-  )
-  const mass = p.getByLabel('Mass', { exact: true })
-  await mass.fill('316')
-  await mass.press('Enter')
-  await expect(button(p, 'Loop experiment')).toBeEnabled()
-  await click(p, 'Back to observation')
-  await expect(button(p, 'Restore last experiment')).toBeVisible()
-  await p.keyboard.press('v')
-  await expect(button(p, 'Geminids activity')).toBeHidden()
-  await click(p, 'Help')
-  await help(p).getByRole('button', { name: 'Current view', exact: true }).click()
-  const snapshot = p.getByRole('region', { name: 'Current view' })
-  await expect(snapshot).toContainText(
-    /Restorable in this tab.*Geminid experiment.*UTC.*Turn on Geminid flights.*Restore last experiment/,
-  )
-  await click(p, 'Close current view')
-  await p.keyboard.press('v')
-  if (!(await button(p, 'Restore last experiment').isVisible())) await click(p, 'Geminids activity')
-  await click(p, 'Restore last experiment', 'Edit experiment')
-  await expect(mass).toHaveValue('316')
-})
+for (const flights of [true, false]) {
+  test(`Current view leads back to an edited meteor with flights ${flights ? 'on' : 'off'}`, async ({
+    page: p,
+  }) => {
+    await p.goto('/')
+    await click(p, 'Pause')
+    await observationTitle(p).click()
+    await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight', 'Edit experiment')
+    const mass = p.getByLabel('Mass', { exact: true })
+    await mass.fill('316')
+    await mass.press('Enter')
+    await expect(button(p, 'Loop experiment')).toBeEnabled()
+    await click(p, 'Back to observation')
+    await expect(button(p, 'Restore last experiment')).toBeVisible()
+    if (!flights) {
+      await p.keyboard.press('v')
+      await expect(button(p, 'Geminids activity')).toBeHidden()
+    }
+    await click(p, 'Help')
+    await help(p).getByRole('button', { name: 'Current view', exact: true }).click()
+    const snapshot = p.getByRole('region', { name: 'Current view' })
+    await expect(snapshot).toContainText(/Restorable in this tab.*Geminid experiment.*UTC/)
+    await expect(snapshot).toContainText(
+      flights
+        ? 'Sky → Meteors → Meteor activity → Restore last experiment'
+        : 'Sky → Meteors → Turn on Geminid flights → Meteor activity → Restore last experiment',
+    )
+    await click(p, 'Close current view')
+    await openSubject(p, 'Meteors')
+    if (!flights) await click(p, 'Geminid flights')
+    await click(p, 'Meteor activity', 'Restore last experiment', 'Edit experiment')
+    await expect(mass).toHaveValue('316')
+  })
+}
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 390, height: 844 },
+]) {
+  test(`the Flight guide's row times select the correct peaks at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/')
+    await click(page, 'Explore', 'Inspect a Geminid', 'Models', 'Compare')
+    await expect(button(page, 'Compare')).toHaveAttribute('aria-pressed', 'true')
+    const table = page.getByRole('table', { name: 'Flight model' })
+    await expect(table.getByRole('columnheader', { name: 'Jump to peak' })).toBeVisible()
+    const empirical = button(page, 'Jump to empirical emission peak')
+    const thermal = button(page, 'Jump to thermal emission peak')
+    await expect(empirical).toHaveText('0.929 s')
+    await expect(thermal).toHaveText('1.178 s')
+    const time = page.getByLabel('Flight time', { exact: true })
+    await empirical.click()
+    await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
+    await expect(button(page, 'Empirical')).toContainText('1,049 W')
+    await button(page, 'Thermal').click()
+    await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
+    await expect(button(page, 'Thermal')).toContainText('308 W')
+    await thermal.click()
+    await expect(time).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+    await expect(button(page, 'Thermal')).toContainText('1,480 W')
+  })
+}
 
 test('the demo offers the observation guide and stays quiet for unsupported inspection', async ({
   page: p,

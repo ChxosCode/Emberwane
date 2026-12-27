@@ -14,7 +14,7 @@ it('records both browser loop messages individually without swallowing ordinary 
   vi.stubGlobal('innerHeight', 844)
   vi.stubGlobal('document', {
     querySelector: (selector: string) =>
-      selector === '.hud > header' ? { getAttribute: () => 'Flight inspection' } : null,
+      selector === '.hud' ? { getAttribute: () => 'Flight inspection' } : null,
     activeElement: { getAttribute: () => 'Mass bins' },
   })
   listenForResizeErrors()

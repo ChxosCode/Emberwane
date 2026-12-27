@@ -1,3 +1,4 @@
+import { observationTitle } from './setupRoutes'
 import { expect, test, type Locator, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -85,7 +86,7 @@ test('keyboard only: correct an experiment, read and step Flight and Train, then
   page,
 }) => {
   const original = await pauseWithoutShortcuts(page)
-  const settings = button(page, 'Observation settings')
+  const settings = observationTitle(page)
   await reach(page, settings, 'Shift+Tab')
   await page.keyboard.press('Enter')
   await restoreInvalid(page, page.getByLabel('Latitude (°)', { exact: true }), '104', '41.8781')

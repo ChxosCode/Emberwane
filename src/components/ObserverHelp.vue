@@ -538,15 +538,16 @@ const terms = [
           </p>
           <p>
             Choose <strong>Edit opening</strong> for a fixed UTC or signed seconds from the
-            observation start. Set the camera, vertical field of view, speed and autoplay.
-            <strong>Frame for opening</strong> starts three seconds before first light at 1×. Use
-            <strong>Time</strong> for the start rule and playback, <strong>Camera</strong> for the
-            view and <strong>Meteor</strong> to change that lead.
+            observation start. Set the camera, vertical field of view, speed and autoplay. The
+            shortcut on a meteor card starts three seconds before first light at 1×. For a different
+            start, choose <strong>Meteor</strong>, set the lead and choose
+            <strong>Frame for opening</strong>. If you change the lead, frame again before applying.
           </p>
           <p>
             The Linked Strip connects each thumbnail to atmospheric entry. Select one in Scenario to
             review the meteor. In Preview, selecting it seeks its brightest received instant if
-            available. Framing estimates describe the luminous path. Off-camera flashes can still
+            available. <strong>Outside this frame</strong> means the peak is off camera. Turn the
+            preview to find it. Seeking alone keeps the camera fixed. Off-camera flashes can still
             light the ground. Playback above 1× hides authored flights.
           </p>
           <p>
@@ -580,17 +581,18 @@ const terms = [
             version.
           </p>
           <p>
-            In <strong>My scenarios</strong>, choose
-            <strong>More actions → Export saved sky</strong>. Review the title and exact location
-            before choosing <strong>Download file</strong>. Saved meteors include their names,
-            applied settings and original sources. Even after changing sites, their positions can
-            reveal an earlier location. Private trials, studies and unsaved changes stay here.
+            Choose <strong>My scenarios → Share</strong> or
+            <strong>Scenario → Share saved sky</strong>. Both use the saved version. Private trials,
+            studies and unsaved changes stay here. Check the public title and choose
+            <strong>Review</strong> beside the coordinate summary before
+            <strong>Download file</strong>.
           </p>
           <p>
-            <strong>Share scenario</strong> uses the saved version. Choose another site and
-            <strong>Preview shared sky</strong> to check visibility. <strong>Use in file</strong>
-            keeps that camera for the download only. A creative aurora can include exact coordinates
-            even while off. You can exclude its inactive settings from the copy.
+            Choose another site and <strong>Preview</strong> to check visibility.
+            <strong>Use in file</strong> keeps that camera for the download only. Meteor names,
+            settings and original sources travel with the file and can reveal an earlier site. A
+            creative aurora can include exact coordinates even while off. You can exclude its
+            inactive settings from the copy.
           </p>
           <p>
             To try a shared sky, choose <strong>Open scenario file</strong>, review its opening and
@@ -651,9 +653,10 @@ const terms = [
             the underlying sky.
           </p>
           <p>
-            Open the shower’s Activity panel or the Flight experiment editor and choose
-            <strong>Restore last experiment</strong>. If the panel is hidden, turn flights on in
-            <strong>Sky → Meteors</strong>. Check Current view for the retained meteor.
+            Choose <strong>Sky → Meteors → Meteor activity → Restore last experiment</strong>. If
+            both layers are off, turn on flights in <strong>Meteors</strong> first. In Flight,
+            choose <strong>Experiment → Physical → Restore last experiment</strong>. Check Current
+            view for the retained meteor.
           </p>
           <p>
             Restoring while editing another meteor swaps the two. A regular departure can replace

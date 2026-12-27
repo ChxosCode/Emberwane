@@ -56,6 +56,7 @@ export function restoreRoute(
     'inspecting' | 'trainMode' | 'recoveryMode' | 'shower' | 'flightsEnabled'
   >,
   entriesEnabled: boolean,
+  hasAuthoredMeteors = false,
 ) {
   if (ui.inspecting) {
     return [
@@ -67,11 +68,18 @@ export function restoreRoute(
       .filter(Boolean)
       .join(' → ')
   }
-  const enable =
-    !ui.flightsEnabled && !entriesEnabled
-      ? 'Turn on ' + ui.shower.singular + ' flights under the date, then open '
-      : ''
-  return enable + ui.shower.name + ' → Restore last experiment'
+  // Activity remains available with entry markers alone. A mixed sky uses
+  // the generic "Meteor flights" label in Sky → Meteors.
+  const layer = hasAuthoredMeteors ? 'Meteor' : ui.shower.singular
+  return [
+    'Sky',
+    'Meteors',
+    !ui.flightsEnabled && !entriesEnabled && 'Turn on ' + layer + ' flights',
+    'Meteor activity',
+    'Restore last experiment',
+  ]
+    .filter(Boolean)
+    .join(' → ')
 }
 
 export interface Destination {

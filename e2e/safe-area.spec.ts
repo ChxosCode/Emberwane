@@ -1,3 +1,4 @@
+import { observationTitle } from './setupRoutes'
 import { showFlightGraph } from './tools'
 import { expect, test } from '../tools/release/browser'
 import {
@@ -27,7 +28,7 @@ test('Observation keeps map, clock and playback accessible when the cutout chang
     const safe = await screen(layout)
     await safe.controls(
       'Explore',
-      'Observation settings',
+      observationTitle(page),
       'More',
       'Reset view',
       'Rewind 10 seconds',

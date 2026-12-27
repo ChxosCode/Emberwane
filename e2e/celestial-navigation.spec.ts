@@ -185,7 +185,7 @@ test('the framed shower survives graphics loss and Help respects disabled single
   await p.keyboard.press('n')
   await expect(p.getByRole('searchbox')).toHaveCount(0)
   await date(p).click()
-  await click(p, 'Find in sky')
+  await click(p, 'Find objects and controls')
   await expect(p.getByRole('searchbox')).toBeFocused()
   await p.keyboard.press('Escape')
   await expect(p.getByLabel('Simulation UTC')).toHaveAttribute(

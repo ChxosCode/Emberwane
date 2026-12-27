@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { openActivity } from './observationRoutes'
 import { flightPreview, openTool } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
@@ -15,7 +15,9 @@ async function open(p: Page, touch = false) {
   }
   await p.goto('/')
   await expect(p).toHaveTitle(/Emberwane/)
-  await run('Pause', 'Observation settings')
+  await run('Pause')
+  if (touch) await observationTitle(p).tap()
+  else await observationTitle(p).click()
   await setupTab(p, 'Sky & display')
   await p.getByRole('combobox', { name: 'Landscape', exact: true }).selectOption('mountain-valley')
   await setupTab(p, 'Start')

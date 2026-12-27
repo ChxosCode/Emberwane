@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { openActivity } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 import { showModels, openTool, type ToolName } from './tools'
@@ -120,7 +120,7 @@ test('a compact picker, Escape and contextual help keep focus and comparison sta
   await expect(button(page, 'Explore')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(button(page, 'Explore')).toContainText('Geminids')
-  await expect(button(page, 'Observation settings')).toBeVisible()
+  await expect(observationTitle(page)).toBeVisible()
 })
 
 test('the first-use hint dismisses and Explore cancels pending discovery', async ({ page }) => {
@@ -129,7 +129,7 @@ test('the first-use hint dismisses and Explore cancels pending discovery', async
   await button(page, 'Dismiss navigation hint').click()
   await expect(button(page, 'Dismiss navigation hint')).toHaveCount(0)
   await button(page, 'Pause').click()
-  await button(page, 'Observation settings').click()
+  await observationTitle(page).click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   await setupTab(page, 'Meteors')
   await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')

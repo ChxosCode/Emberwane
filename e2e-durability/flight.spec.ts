@@ -1,3 +1,4 @@
+import { observationTitle } from '../e2e/setupRoutes'
 import { expectFlightModel } from '../e2e/tools'
 import { openActivity } from '../e2e/observationRoutes'
 import { edit, trial, mass } from './experiment'
@@ -167,7 +168,7 @@ test('Flight', async ({ profile }) => {
 test('Previous experiment', async ({ profile }) => {
   const p = await profile.launch()
   await start(p)
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
   await click(p, 'Restart observation')
   await openActivity(p)

@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { waitForSurvey } from './tools'
@@ -10,7 +10,7 @@ const motion = (p: Page) => p.getByRole('checkbox', { name: 'Grass motion' })
 async function openPrairie(p: Page, touch = false) {
   await p.goto('/')
   await button(p, 'Pause').click()
-  await button(p, 'Observation settings').click()
+  await observationTitle(p).click()
   await p.getByLabel('Start time (UTC)').fill('08:00:00')
   await setupTab(p, 'Meteors')
   await p.getByLabel('Show Geminid flights').uncheck()

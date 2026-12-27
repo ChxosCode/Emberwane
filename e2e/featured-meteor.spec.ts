@@ -1,3 +1,4 @@
+import { observationTitle } from './setupRoutes'
 import { expectFlightModel } from './tools'
 import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
@@ -159,7 +160,8 @@ test('featured actions follow compatible settings and never attach to a matching
   await speed.selectOption('10')
   await zoom.press('ArrowLeft')
   const previousZoom = await zoom.inputValue()
-  await click(page, 'Forward 10 seconds', 'Observation settings')
+  await click(page, 'Forward 10 seconds')
+  await observationTitle(page).click()
   const restart = button(page, 'Restart observation')
   await expect(restart).toHaveAccessibleDescription(/08:01:20 UTC/)
   await expect(restart).toHaveAccessibleDescription(/Paused.*1×/)
@@ -168,7 +170,7 @@ test('featured actions follow compatible settings and never attach to a matching
   await expect(featured(page)).toBeVisible()
   await expect(speed).toHaveValue('10')
   await expect(utc(page)).not.toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
-  await click(page, 'Observation settings')
+  await observationTitle(page).click()
   await restart.press('Enter')
   await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
   await expect(speed).toHaveValue('1')

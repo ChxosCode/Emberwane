@@ -2,7 +2,9 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**Current priority · Review the combined build on the [Milestone 9 branch](roadmap.md).** Atmospheric work through [E.3](cloud-integration.md#tester-readiness) and the completed Carbon interface remain local on `codex/m9-scenarios-and-aurora`. Integration into main and publication to Pages are on hold.
+**Current priority · Review [Carbon polish P1](carbon-polish.md) on the [Milestone 9 branch](roadmap.md).** Atmospheric work through [E.3](cloud-integration.md#tester-readiness) and the completed Carbon interface remain local on `codex/m9-scenarios-and-aurora`. Integration into main and publication to Pages are on hold.
+
+**December 27, 2026 · Interaction correctness, trust and recovery.** P1 covers opening time and preview feedback, file locations, return from sharing, same-name saves, keyboard focus, enlarged text and recovery instructions. The scientific workspace pass remains planned.
 
 **Carbon II.E · Implemented locally.** [Shared controls and verification](carbon-utilities.md) brings together the independent Current view reading, inline feedback, utility shelf and protection for unfinished work.
 

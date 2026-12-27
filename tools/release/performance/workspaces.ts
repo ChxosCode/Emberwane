@@ -1,4 +1,4 @@
-import { setupTab } from '../../../e2e/setupRoutes.ts'
+import { observationTitle, setupTab } from '../../../e2e/setupRoutes.ts'
 import { expect, type Page } from '@playwright/test'
 import { openTool } from '../../../e2e/tools.ts'
 
@@ -142,7 +142,7 @@ export async function workspaces(
 
   // Use a real numerical sky in addition to the individual flight trial.
   // Keep the first cold page separate from the buffered playback window.
-  await button('Observation settings').click()
+  await observationTitle(page).click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   await setupTab(page, 'Meteors')
   await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')

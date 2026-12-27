@@ -1,3 +1,4 @@
+import { observationTitle } from './setupRoutes'
 import { showModels, expectFlightModel } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 import { interceptFlightEdits } from './fixtures/experiment'
@@ -14,7 +15,8 @@ async function click(p: Page, ...names: string[]) {
 
 async function open(p: Page) {
   await p.goto('/')
-  await click(p, 'Pause', 'Observation settings')
+  await click(p, 'Pause')
+  await observationTitle(p).click()
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
   await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight')
   await expect(time(p)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')

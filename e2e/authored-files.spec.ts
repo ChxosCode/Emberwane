@@ -6,7 +6,7 @@ import { reviewSavedSky } from '../src/scenarios/file'
 import { referenceMeteor, valid } from '../src/scenarios/meteors/fixture'
 import { createMeteor } from '../src/scenarios/meteors'
 import { guideScenario } from './fixtures/guideScenario'
-import { nameSky, rows } from './fixtures/workspaceRows'
+import { nameSky, rows, shareButton } from './fixtures/workspaceRows'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const dialog = (p: Page) => p.getByRole('dialog')
@@ -114,7 +114,7 @@ test('a keyboard rename, its undo and a distinct copy preserve the opened sky an
   const row = p.getByRole('group', { name: 'Winter', exact: true })
   await expect(row).toContainText('Saved sky · 2 authored meteors')
   await expect(row).toContainText('Working sky · 3 authored meteors')
-  await click(p, 'More actions for Winter', 'Export saved sky')
+  await shareButton(p, 'Winter').click()
   await expect(dialog(p)).toContainText('Your current changes are excluded')
   const download = p.waitForEvent('download')
   await click(p, 'Download file')

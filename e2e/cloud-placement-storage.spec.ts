@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '../tools/release/browser'
 import { reviewSavedSky } from '../src/scenarios/file'
 import { cloudBrowser } from './fixtures/cloudWeather'
-import { nameSky, rows } from './fixtures/workspaceRows'
+import { nameSky, rows, shareButton } from './fixtures/workspaceRows'
 import { openSubject } from './observationRoutes'
 import { waitForSurvey } from './tools'
 
@@ -57,13 +57,8 @@ test('a shared sky keeps its pinned clearing while Resume work restores the priv
   })
   const privateSky = await working()
 
-  await click(
-    'Close sky controls',
-    'Explore',
-    'My scenarios',
-    'More actions for ' + label,
-    'Export saved sky',
-  )
+  await click('Close sky controls', 'Explore', 'My scenarios')
+  await shareButton(page, label).click()
   await expect(page.getByRole('dialog')).toContainText('Your current changes are excluded')
   const download = page.waitForEvent('download')
   await click('Download file')

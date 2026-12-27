@@ -108,13 +108,13 @@ Choose **Sky → Meteors → Meteor activity** or use the activity button beside
 ## Compose an opening
 
 1. Choose **Explore → Winter’s Last Light** to try a 22-second sequence, or use your current observation. Open **Scenario** beside Find or in Explore. Playback waits as you compose.
-2. Select a meteor on the event timeline. In Scenario, this shows its card and keeps the time fixed. The label shows atmospheric entry relative to the opening. In **Preview**, selecting the meteor on the timeline seeks its brightest received instant if available at or after the opening.
+2. Select a meteor on the event timeline. In Scenario, this shows its card and keeps the time fixed. The label shows atmospheric entry relative to the opening. In **Preview**, selecting the meteor on the timeline seeks its brightest received instant if available at or after the opening. It keeps the camera fixed. If you see **Outside this frame**, turn the preview or frame the meteor.
 3. Choose **Edit opening**. In **Time**, set **Fixed UTC** or signed seconds **From start**, speed and autoplay. **Copy live time** takes the held observation’s time. In **Camera**, enter angles and field of view or choose **Copy live camera**.
-4. If you have authored meteors, **Meteor → Frame for opening** aims along a luminous path at 1×. The default lead is three seconds before first light. Moving the event later leaves the opening in place.
+4. In **Meteor**, choose an authored meteor, enter the lead in seconds before first light and choose **Frame for opening**. This aims along the luminous path at 1×. If you edit the lead, frame again to use it. Until then, **Apply opening** keeps the time shown. The shortcut on the Scenario card uses three seconds.
 5. Try the preview shapes. Drag or use arrow keys on the focused sky, plus and minus to zoom, and Space to play or pause. **Use preview camera** copies the framing into the draft. **Apply opening** changes the working sky and leaves the live cursor alone. Save separately to update the library.
 6. **Replay opening** plays the working sky from that view. **Reset view** restores only the camera.
 
-On the timeline use **Attach** or **Detach** (**A**). **Event timeline** (**T**) hides or shows it. Fold the editor with the minus button (**K**) to keep the timeline in view. These shortcuts work outside input fields when enabled.
+On the timeline use **Attach** or **Detach** (**A**). **Event timeline** (**T**) hides or shows it. On small screens an attached timeline can make room for an input or error. Fold the editor with the minus button (**K**) to see the strip again. These shortcuts work outside input fields when enabled.
 
 An off-camera meteor can still light the landscape. A meteor below the horizon needs a different location. Framing describes an estimated path, independent of the simulated observer’s detection. Pause or slow to 1× for authored flights.
 
@@ -124,7 +124,7 @@ An off-camera meteor can still light the landscape. A meteor below the horizon n
 2. Look for **Unnamed sky** if you never named the observation. Autosave times use your local clock. UTC describes the simulated sky. Reopen **Observation settings** to finish an incomplete form.
 3. If the saved sky and working sky differ, choose **Save a copy** to keep both. To remove only the autosave, choose **More actions → Discard work** and confirm. The live view stays open. A new edit starts autosaving again.
 
-This site can store your observation location, unfinished fields and study settings in this browser. Clearing site data or leaving private browsing can remove them. **Delete** removes both a named scenario and its autosave.
+This site can store your observation location, unfinished fields and study settings in this browser. Clearing site data or leaving private browsing can remove them. **Delete** removes both a named scenario and its autosave. If names match, check the short sky ID and local save time in the list and confirmation.
 
 ## Watch an authored meteor
 
@@ -156,10 +156,10 @@ A sky configured with Aurora needs a version of Emberwane that supports aurora f
 
 Check the saved sky and working sky counts in **My scenarios**. A private autosave can have a different set of meteors or different settings for the same meteor. Use **Save changes** or **Save a copy** to include the current applied versions.
 
-1. In **Library**, choose **Share** beside the saved sky. You can also use **More actions → Export saved sky**. Unsaved changes, private studies and drafts stay out of the file.
+1. In **Library**, choose **Share** beside the saved sky. For the current named sky you can also use **Scenario → Share saved sky**. Both share the saved version. Cancel returns you to where you started. Unsaved changes, private studies and drafts stay out of the file.
 2. Check the title, opening and **Included location**. Anyone with the file can read the exact latitude, longitude and elevation. Edit the public title without renaming your local sky. For an authored sky, expand **Review included meteors**. Public names, applied settings and exact locations travel with the file. The original entry can reveal an earlier location even after changing sites or moving the meteor.
 3. To share a different site, select **Choose another location**. Enter latitude, longitude and elevation. Choose **Preview** to check for events that now leave the view or fall below the horizon. If you turn the preview, choose **Use preview camera** to copy that framing. Choose **Use in file** to keep the proposed camera for this download. Neither meteors nor the creative aurora move with you. You can omit the complete inactive creative aurora from this copy.
-4. Choose **Download file**. Share the resulting `.emberwane.json` file or keep it as a backup of this saved sky.
+4. Choose **Review** beside **Exact coordinates** to check which locations remain in this copy. Then choose **Download file**. Share the resulting `.emberwane.json` file or keep it as a backup of this saved sky.
 
 **Original atmosphere.** Older saved skies keep their appearance and measurements. To compare one with the new atmosphere, open it and choose **Explore → Save a copy → Use new atmosphere**. This option copies the last saved opening and settings. Unsaved changes and private studies stay with the original. The copy opens separately from My scenarios. Normal Save a copy still carries your working sky.
 
@@ -178,7 +178,7 @@ If a calculation or landscape fails to load, retry opening it. A temporary inter
 
 ## Protect your work
 
-Each observation can retain one previous edited meteor in this tab. **Restore last experiment** in the meteor activity panel returns to the retained flight, paused. If that panel is missing, choose **Sky → Meteors** and turn flights back on.
+Each observation can retain one previous edited meteor in this tab. Choose **Sky → Meteors → Meteor activity → Restore last experiment** to reopen that flight paused. If both layers are off, turn on flights in **Meteors** first.
 
 Starting a new observation or changing the simulation seed, mass cutoff or sky model can clear your experiment. Review any warning. Canceling lets you keep editing. Leaving an edited example can discard changes made during that visit.
 

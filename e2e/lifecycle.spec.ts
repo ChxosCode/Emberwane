@@ -1,3 +1,4 @@
+import { observationTitle } from './setupRoutes'
 import { allowFault, test, expect, type Page } from '../tools/release/browser'
 import { defaultLandscape, landscapes } from '../src/landscapes/registry'
 import { openTool } from './tools'
@@ -137,11 +138,13 @@ test('terrain failure preserves the demo and permits retrying setup', async ({ p
     }
   })
   await enter(page, '/?demo')
-  await click(page, 'Rewind 10 seconds', 'Forward 10 seconds', 'Observation settings')
+  await click(page, 'Rewind 10 seconds', 'Forward 10 seconds')
+  await observationTitle(page).click()
   await expect(page.getByRole('alert')).toContainText('Cannot read the horizon')
   await click(page, 'Stay here')
   await expect(page.getByLabel('Elapsed time')).toHaveText('00:00:10')
-  await click(page, 'Observation settings', 'Retry', 'Start observation')
+  await observationTitle(page).click()
+  await click(page, 'Retry', 'Start observation')
   await expect(page.getByLabel('Simulation UTC')).toBeVisible()
 })
 
@@ -315,13 +318,8 @@ test('a canceled workspace download cannot open over the previous sky', async ({
     await route.continue()
   })
   await enter(p)
-  await click(
-    p,
-    'Observation settings',
-    'Restart observation',
-    'Geminids activity',
-    'Inspect flight',
-  )
+  await observationTitle(p).click()
+  await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight')
   await expect(graphics(p)).toContainText('Opening Flight')
   await graphics(p).getByRole('button', { name: 'Back to observation' }).click()
   const downloaded = p.waitForResponse(

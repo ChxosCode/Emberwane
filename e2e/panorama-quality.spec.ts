@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { openConditions } from './observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { landscapes } from '../src/landscapes/registry'
@@ -19,7 +19,8 @@ async function click(p: Page, ...names: string[]) {
 }
 async function stage(p: Page) {
   await p.goto('/')
-  await click(p, 'Pause', 'Observation settings')
+  await click(p, 'Pause')
+  await observationTitle(p).click()
   await p.getByLabel('Start time (UTC)').fill('08:00:00')
   await setupTab(p, 'Meteors')
   await p.getByLabel('Show Geminid flights').uncheck()
@@ -130,7 +131,8 @@ test('the opening prairie uses Compact after a failed High upload on startup and
   }
   await p.addInitScript(failNextPrairieUpload)
   await p.goto('/')
-  await click(p, 'Pause', 'Observation settings')
+  await click(p, 'Pause')
+  await observationTitle(p).click()
   expect(images.slice().sort()).toEqual(['4096', '8192', 'mask'])
   await activate(p)
   await expect(landscape(p)).toHaveValue(prairie)

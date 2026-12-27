@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { openSubject } from './observationRoutes'
 import { readFileSync } from 'node:fs'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
@@ -88,7 +88,7 @@ test('the direct demo defers its horizon and holds 10× playback through failure
   await button(page, 'Pause').waitFor()
   expect(requests()).toBe(0)
   await page.getByLabel('Playback speed').selectOption('10')
-  await click(page, 'Observation settings')
+  await observationTitle(page).click()
   await expect(page.getByRole('alert')).toContainText('Cannot read the horizon')
   const elapsed = page.getByLabel('Elapsed time')
   const before = await elapsed.textContent()
@@ -99,7 +99,8 @@ test('the direct demo defers its horizon and holds 10× playback through failure
   expect(requests()).toBe(2)
   await page.keyboard.press('Escape')
   await expect(elapsed).not.toHaveText(before!)
-  await click(page, 'Observation settings', 'Start observation')
+  await observationTitle(page).click()
+  await click(page, 'Start observation')
   await expect(page.getByLabel('Simulation UTC')).toBeVisible()
   expect(requests()).toBe(2)
 })
@@ -165,7 +166,8 @@ test('Stay here cancels deferred horizon preparation before an example can launc
 test('a bad setup mask preserves the entire settings draft for a fresh retry', async ({ page }) => {
   const requests = await corruptFirstMask(page, 'mountain-valley', false)
   await page.goto('/')
-  await click(page, 'Pause', 'Observation settings')
+  await click(page, 'Pause')
+  await observationTitle(page).click()
   const start = page.getByLabel('Start time (UTC)')
   await start.fill('09:44:13')
   await setupTab(page, 'Sky & display')

@@ -1,4 +1,4 @@
-import { chooseShower } from './setupRoutes'
+import { observationTitle, chooseShower } from './setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { rows, nameSky, openSky } from './fixtures/workspaceRows'
 import { showFlightGraph, openTool } from './tools'
@@ -219,7 +219,7 @@ test('a saved Geminid can be inspected and updated while the surrounding shower 
   await p.reload()
   await click(p, 'Pause')
   await openSky(p, 'December')
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   await chooseShower(p, 'PER')
   await click(p, 'Use Chicago preset', 'Restart observation')
   await expect(button(p, 'Explore')).toContainText('Perseids')
@@ -352,7 +352,8 @@ test('signed offsets survive rule switches and observer changes without moving a
   await action(p, 'Fixed UTC').click()
   await action(p, 'Add duplicate').click()
   await expect(modal(p).getByRole('article')).toHaveCount(2)
-  await click(p, 'Close meteor dialog', 'Observation settings')
+  await click(p, 'Close meteor dialog')
+  await observationTitle(p).click()
   const settings = p.getByRole('dialog', { name: 'Observation settings' })
   await settings.getByLabel('Start time (UTC)').fill('08:02:26')
   await settings.getByLabel('Latitude (°)').fill('64')

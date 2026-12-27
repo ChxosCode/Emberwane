@@ -1,8 +1,9 @@
+import { observationTitle } from '../e2e/setupRoutes'
 import { showModels, openTool } from '../e2e/tools'
 import { openConditions } from '../e2e/observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { makeUnavailable } from '../e2e/fixtures/unavailableWork'
-import { rows } from '../e2e/fixtures/workspaceRows'
+import { rows, shareButton } from '../e2e/fixtures/workspaceRows'
 import { scanAccessibility } from '../tools/release/accessibility'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -128,9 +129,9 @@ test('file reviews disclose the location and support keyboard opening and cancel
   await expect(button(page, 'Explore')).toBeFocused()
   await page.setViewportSize({ width: 390, height: 844 })
   await press('Explore', 'My scenarios')
-  const more = button(page, 'More actions for Winter')
-  await expect(more).toBeEnabled()
-  await press('More actions for Winter', 'Export saved sky')
+  const share = shareButton(page, 'Winter')
+  await expect(share).toBeEnabled()
+  await share.press('Enter')
   const title = page.getByRole('textbox', { name: 'Scenario title' })
   await expect(title).toBeFocused()
   const download = button(page, 'Download file')
@@ -146,7 +147,7 @@ test('file reviews disclose the location and support keyboard opening and cancel
   const saved = page.waitForEvent('download')
   await download.press('Enter')
   const path = await (await saved).path()
-  await expect(more).toBeFocused()
+  await expect(share).toBeFocused()
   await page.setViewportSize({ width: 568, height: 320 })
   const opener = button(page, 'Open scenario file')
   const picker = page.waitForEvent('filechooser')
@@ -172,6 +173,23 @@ test('file reviews disclose the location and support keyboard opening and cancel
   await verifySurface(page, 'File opened without saving')
 })
 
+test('Opening keeps its selected meteor directly under the editor heading', async ({ page }) => {
+  await page.goto('/')
+  for (const name of [
+    'Explore',
+    'Winter’s Last Light',
+    'Scenario overview',
+    'Edit opening',
+    'Meteor',
+  ])
+    await button(page, name).click()
+  await expect(button(page, 'Play preview')).toBeEnabled()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Edit opening', level: 2 })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Selected meteor', level: 3 })).toBeVisible()
+  await verifySurface(page, 'Opening meteor editor')
+})
+
 test('packaged controls keep names and label references across observation, inspection and studies', async ({
   page,
 }) => {
@@ -185,7 +203,7 @@ test('packaged controls keep names and label references across observation, insp
   await openConditions(page)
   await expect(group(page, 'Sky conditions')).toBeVisible()
   await verifySurface(page, 'Sky conditions')
-  await button(page, 'Observation settings').click()
+  await observationTitle(page).click()
   await verifySurface(page, 'Observation settings')
   await button(page, 'Close observation settings').click()
   await button(page, 'Explore').click()

@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { landscapes, type LandscapeId } from '../src/landscapes/registry'
@@ -21,7 +21,7 @@ const description = (id: LandscapeId) =>
 test.beforeEach(async ({ page: p }) => {
   await p.goto('/')
   await button(p, 'Pause').click()
-  await button(p, 'Observation settings').click()
+  await observationTitle(p).click()
   await p.getByLabel('Start time (UTC)').fill('08:00:00')
 })
 test.afterEach(async ({ page: p }) => {
@@ -46,7 +46,7 @@ test('setup stages the panorama without changing the active sky until submit', a
   await expect(preview).toHaveAttribute('src', /valley-preview/)
   await expect(land(p)).toHaveAccessibleDescription(description('mountain-valley'))
   await button(p, 'Cancel observation settings').click()
-  await button(p, 'Observation settings').click()
+  await observationTitle(p).click()
   await setupTab(p, 'Sky & display')
   await expect(land(p)).toHaveValue('open-prairie')
   expect(images).toHaveLength(0)
@@ -57,7 +57,7 @@ test('setup stages the panorama without changing the active sky until submit', a
   await openSubject(p, 'Atmosphere')
   const pane = button(p, 'Sky conditions')
   await expect(pane).toContainText('Mountain Valley')
-  await button(p, 'Observation settings').click()
+  await observationTitle(p).click()
   await setupTab(p, 'Sky & display')
   await expect(land(p)).toHaveValue('mountain-valley')
   await action(p).click()
@@ -72,7 +72,7 @@ test('a cancelled landscape request preserves the current map and the next setup
 }) => {
   await action(p).click()
   await expect(clock(p)).toHaveText(/08:00:00/)
-  await button(p, 'Observation settings').click()
+  await observationTitle(p).click()
   let release!: () => void
   const delayed = new Promise<void>((resolve) => (release = resolve))
   await p.route(valley, async (route) => {

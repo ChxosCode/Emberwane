@@ -129,7 +129,7 @@ async function act(event: MouseEvent, action: () => void) {
       : '.ui-deck .play:enabled, .model .choice:enabled[aria-pressed=true]',
   )
   const target = buttons && Array.from(buttons).find((el) => el.getClientRects().length)
-  ;(target ?? document.querySelector<HTMLElement>('.hud header'))?.focus({ preventScroll: true })
+  ;(target ?? document.querySelector<HTMLElement>('.hud'))?.focus({ preventScroll: true })
 }
 </script>
 

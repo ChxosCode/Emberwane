@@ -72,6 +72,7 @@ export function useScenarioLibrary(
   // Reviewing from Save underlying sky must not throw away a typed name or
   // capture the guide's camera again when the visitor chooses Keep work.
   let editorReturn: { page: 'create' | 'copy' | 'update'; source: Source } | undefined
+  let exportReturn: (() => void) | undefined
   let now: Scenario | null = null
   let workspaceRevision: string | null = null
   let fromList = false
@@ -95,8 +96,9 @@ export function useScenarioLibrary(
     reviewImport,
     reviewExport,
     refreshState: sync,
-    shareSaved() {
+    shareSaved(onCancel) {
       if (ui.busy || ui.host || !ui.active || ui.inspecting) return
+      exportReturn = onCancel
       present('standalone')
       ui.page = 'exportFile'
       loadExport(ui.active)
@@ -454,6 +456,7 @@ export function useScenarioLibrary(
 
   function clearFile() {
     ui.filePreview = null
+    exportReturn = undefined
     ui.fileTitle = ''
     ui.fileChanged = false
     ui.workingOpeningUtcMs = null
@@ -479,9 +482,17 @@ export function useScenarioLibrary(
     reset()
   }
 
-  function back() {
+  function back(downloaded = false) {
     if (ui.preparing) return observer.cancelActivation()
     if (writing) return
+    // Cancelling Share from Scenario is an internal navigation. A completed
+    // download, the HUD shortcut and the library list keep their own exits.
+    if (!downloaded && ui.page === 'exportFile' && exportReturn && !fromList) {
+      const resume = exportReturn
+      dismiss()
+      resume()
+      return
+    }
     if (ui.page === 'discardUnavailable') {
       ui.page = 'unavailableWork'
       return
@@ -556,6 +567,7 @@ export function useScenarioLibrary(
     now = null
     ui.recent = false
     if (action === 'list') {
+      exportReturn = undefined
       void run(async () => {
         await refresh()
       })
@@ -686,7 +698,7 @@ export function useScenarioLibrary(
       }
       // Dispatch directly from the click, while browser user activation is live.
       panel!.downloadBlob(result.filename, result.blob)
-      back()
+      back(true)
       ui.notice = 'Download requested · ' + result.filename
     } catch {
       ui.error = 'The download could not start. Try again or cancel.'

@@ -4,7 +4,7 @@ import { reviewSavedSky } from '../src/scenarios/file'
 import { expect, test, type Page } from '../tools/release/browser'
 import { guideScenario } from './fixtures/guideScenario'
 import { makeUnavailable } from './fixtures/unavailableWork'
-import { nameSky, rows } from './fixtures/workspaceRows'
+import { nameSky, rows, shareButton } from './fixtures/workspaceRows'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const dialog = (p: Page, name: string) => p.getByRole('dialog', { name, exact: true })
@@ -230,7 +230,7 @@ test.describe('compact library', () => {
     await expect(
       row(p, 'Winter').getByRole('button', { name: 'Delete', exact: true, disabled: false }),
     ).toHaveCount(0)
-    await button(p, 'Export saved sky').tap()
+    await shareButton(p, 'Winter').tap()
     const download = p.waitForEvent('download')
     await button(p, 'Download file').tap()
     const path = await (await download).path()

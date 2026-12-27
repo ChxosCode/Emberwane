@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { showModels, expectFlightModel, openTool } from './tools'
@@ -29,7 +29,8 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
   page: p,
 }) => {
   await p.goto('/')
-  await click(p, 'Pause', 'Observation settings')
+  await click(p, 'Pause')
+  await observationTitle(p).click()
   const setup = dialog(p, 'Observation settings')
   await setup.getByLabel('Start time (UTC)').fill('08:01:26')
   await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight')
@@ -54,7 +55,7 @@ test('restart cancellation preserves a saved meteor, the settings draft and the 
   await p.getByLabel('Sky model', { exact: true }).selectOption('thermal')
   await click(p, 'Cancel')
   await expect(p.getByLabel('Sky model', { exact: true })).toHaveValue('empirical')
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   await setup.getByLabel('Start time (UTC)').fill('12:34:56')
   const viewport = p.viewportSize()!
   await p.setViewportSize({ width: 568, height: 320 })
@@ -149,7 +150,7 @@ test('one-step restoration protects the earlier meteor and a reset clears only i
   await expect(dialog(p, 'Leave this example?')).toBeVisible()
   await click(p, 'Discard edits and leave')
   await expect(button(p, 'Explore')).toContainText('Geminids')
-  await expect(button(p, 'Observation settings')).toBeVisible()
+  await expect(observationTitle(p)).toBeVisible()
 })
 test('browsing a generated trial does not ask for confirmation', async ({ page: p }) => {
   await p.goto('/')
@@ -166,7 +167,7 @@ test('browsing a generated trial does not ask for confirmation', async ({ page: 
     'Leave example',
   )
   await expect(button(p, 'Explore')).toContainText('Geminids')
-  await expect(button(p, 'Observation settings')).toBeVisible()
+  await expect(observationTitle(p)).toBeVisible()
 })
 test.describe('phone experiment protection', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
@@ -216,7 +217,8 @@ test.describe('phone experiment protection', () => {
     page: p,
   }) => {
     await p.goto('/')
-    await click(p, 'Pause', 'Observation settings')
+    await click(p, 'Pause')
+    await observationTitle(p).click()
     const setup = dialog(p, 'Observation settings')
     const latitude = setup.getByLabel('Latitude (°)', { exact: true })
     await latitude.fill('42.5')

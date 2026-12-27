@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import { flightPreview, expectFlightModel, waitForSurvey } from './tools'
 import { openSubject, openConditions, openActivity } from './observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
@@ -14,7 +14,8 @@ async function click(p: Page, ...names: string[]) {
 }
 async function openValley(p: Page) {
   await p.goto('/')
-  await click(p, 'Pause', 'Observation settings')
+  await click(p, 'Pause')
+  await observationTitle(p).click()
   await p.getByLabel('Start time (UTC)').fill('08:03:00')
   await setupTab(p, 'Sky & display')
   await choice(p).selectOption(valley)
@@ -322,7 +323,9 @@ test('a live switch holds running playback until publication and restores the pa
   page: p,
 }) => {
   await p.goto('/?demo')
-  await click(p, 'Pause', 'Observation settings', 'Start observation')
+  await click(p, 'Pause')
+  await observationTitle(p).click()
+  await click(p, 'Start observation')
   await openConditions(p)
   let resolve!: () => void
   const wait = new Promise<void>((done) => {

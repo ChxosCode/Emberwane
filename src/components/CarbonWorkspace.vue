@@ -58,6 +58,31 @@ watch(
 onBeforeUnmount(() => sizeObserver.disconnect())
 const available = computed(() => rail.available && !props.plain)
 const expanded = computed(() => rail.expanded && !compact.value && width.value >= 1050)
+const destinations = useTemplateRef('destinations')
+// A browser minimum font size may enlarge glyphs without changing the
+// viewport or em breakpoints. Measure the real labels, including after
+// a font change. Keep them measurable in the icon-only layout.
+watch(
+  [destinations, expanded],
+  ([nav, wide], _, cleanup) => {
+    if (!nav || wide) return
+    const labels = [...nav.querySelectorAll('span')]
+    const fit = new ResizeObserver(() => {
+      nav.classList.toggle(
+        'cw-icons',
+        labels.some((label) => label.offsetWidth > label.parentElement!.clientWidth),
+      )
+    })
+    // The rail's own height changes when its labels collapse.
+    fit.observe(root.value!)
+    for (const label of labels) fit.observe(label)
+    cleanup(() => {
+      fit.disconnect()
+      nav.classList.remove('cw-icons')
+    })
+  },
+  { flush: 'post' },
+)
 const items = [
   ['explore', 'Explore', 'Guided examples', Compass],
   ['library', 'Library', 'Saved skies and Resume', FolderOpen],
@@ -146,7 +171,7 @@ defineExpose({
       'cw-detached': timelineVisible && !rail.attached,
     }"
   >
-    <nav v-if="available" class="cw-rail" aria-label="Workspace destinations">
+    <nav v-if="available" ref="destinations" class="cw-rail" aria-label="Workspace destinations">
       <button
         v-if="!compact && width >= 1050"
         type="button"

@@ -1,3 +1,4 @@
+import { observationTitle } from './setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { nameSky, rows } from './fixtures/workspaceRows'
 
@@ -42,7 +43,7 @@ test('a parked settings form gets one discard decision before reopening a saved 
   page: p,
 }) => {
   await savedSky(p)
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   const field = p.getByLabel('Start time (UTC)')
   await field.fill('13:00:00')
   await click(p, 'Go to Library')

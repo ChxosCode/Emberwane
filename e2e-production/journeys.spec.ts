@@ -1,3 +1,4 @@
+import { observationTitle } from '../e2e/setupRoutes'
 import { openActivity, openConditions } from '../e2e/observationRoutes'
 import { checkCredits, checkGuideDownload, type GuideName } from '../tools/release/downloads'
 import { expect, test, type Page } from '../tools/release/browser'
@@ -89,7 +90,7 @@ test('Open Prairie starts at the full Geminid lead-in and selects the rendered h
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   // The Carbon HUD uses the system font. Keep the fallback available
   // without requiring a font request during first presentation.
-  await expect(button(page, 'Observation settings')).toHaveCSS(
+  await expect(observationTitle(page)).toHaveCSS(
     'font-family',
     /-apple-system.*Helvetica Neue.*sans-serif/,
   )
@@ -230,7 +231,8 @@ test('a custom 08:00 sky produces the pinned report and restores an edited mass'
   const workers: string[] = []
   page.on('worker', (worker) => workers.push(worker.url()))
   await open(page)
-  await click(page, 'Pause', 'Observation settings')
+  await click(page, 'Pause')
+  await observationTitle(page).click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   await click(page, 'Restart observation')
   await openActivity(page)
@@ -271,7 +273,7 @@ test('find Castor, center Gemini and return to the original camera', async ({ pa
   await open(page)
   await click(page, 'Pause', 'Rewind 10 seconds')
   await page.getByRole('button', { name: /14 Dec 2026/ }).click()
-  await click(page, 'Find in sky')
+  await click(page, 'Find objects and controls')
   await page.getByRole('searchbox', { name: 'Search sky' }).fill('HIP 36850')
   await click(page, 'Castor', 'Center Castor', 'Show Gemini')
   await expect(page.getByRole('region', { name: 'Selected object' })).toContainText('Constellation')
@@ -292,7 +294,7 @@ test('the survey, lunar surface and daylight render in the public sky', async ({
   await page.getByLabel('Field of view', { exact: true }).press('Home')
   await expect(page.getByText(/Loading lunar surface|Lunar surface unavailable/)).toHaveCount(0)
   await capture(page, 'moon')
-  await click(page, 'Observation settings')
+  await observationTitle(page).click()
   await page.getByLabel('Start time (UTC)').fill('17:00:00')
   await click(page, 'Start custom observation')
   await openConditions(page)

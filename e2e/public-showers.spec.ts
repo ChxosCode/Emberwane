@@ -1,4 +1,4 @@
-import { setupTab, chooseShower, selectedShower } from './setupRoutes'
+import { observationTitle, setupTab, chooseShower, selectedShower } from './setupRoutes'
 import { showModels, expectFlightModel } from './tools'
 import { openActivity, openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
@@ -84,7 +84,7 @@ test('shower choices stay local until commit and each shower remembers its mass 
   await click(p, 'Discard edit')
   await expect(clock(p)).toHaveAttribute('datetime', at!)
   await expect(button(p, 'Explore')).toContainText('Geminids')
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   await expect(field(p, 'Sky model')).toHaveValue('empirical')
   await expect(field(p, 'Min. mass')).toHaveValue('0.2')
 })
@@ -93,7 +93,8 @@ test('sky-only examples distinguish a near-peak stream from enabled meteor fligh
   page: p,
 }) => {
   await start(p)
-  await click(p, 'Explore', 'Explore the night sky', 'Observation settings')
+  await click(p, 'Explore', 'Explore the night sky')
+  await observationTitle(p).click()
   await chooseShower(p, 'PER')
   await click(p, 'Use peak date')
   const flights = field(p, 'Show Perseid flights')
@@ -119,7 +120,7 @@ test('the preview reacts to daylight, twilight, radiant geometry and illuminatio
   page: p,
 }) => {
   await start(p)
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   const time = field(p, 'Start time (UTC)')
   const moon = field(p, 'Moonlight')
   const sun = field(p, 'Sunlight')
@@ -161,7 +162,7 @@ test('a custom Perseid map preserves zoom, respects the calendar and permits ina
   await fov.press('ArrowLeft')
   const zoom = await fov.inputValue()
   const aim = await p.getByTestId('azimuth').textContent()
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   await chooseShower(p, 'PER')
   await click(p, 'Restart observation')
   await expect(button(p, 'Explore')).toContainText('Perseids')
@@ -171,7 +172,8 @@ test('a custom Perseid map preserves zoom, respects the calendar and permits ina
   await expect(p.getByRole('complementary', { name: 'Sky map details' })).toContainText(
     /out of season/i,
   )
-  await click(p, 'Observation settings', 'Use Chicago preset')
+  await observationTitle(p).click()
+  await click(p, 'Use Chicago preset')
   await setupTab(p, 'Meteors')
   await field(p, 'Show Perseid flights').uncheck()
   await expect(preview(p)).toContainText('IMO radiant')
@@ -197,7 +199,7 @@ test('a custom Perseid map preserves zoom, respects the calendar and permits ina
   await expect(button(p, 'Play')).toBeVisible()
   await click(p, 'All sky')
   await expect(p.getByTestId('sightings')).toContainText('Expected detections')
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   await chooseShower(p, 'GEM')
   await click(p, 'Use Chicago preset', 'Restart observation', 'Discard and continue')
   await openActivity(p)
@@ -319,14 +321,8 @@ test('protects saved work in both skies, keeps the draft on failure and commits 
 }) => {
   test.setTimeout(60000)
   await start(p)
-  await click(
-    p,
-    'Observation settings',
-    'Restart observation',
-    'Geminids activity',
-    'Inspect flight',
-    'Edit experiment',
-  )
+  await observationTitle(p).click()
+  await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight', 'Edit experiment')
   const mass = p.getByLabel('Mass', { exact: true })
   async function edit(value: string, destination: 'Back to observation' | 'View example sky') {
     await mass.fill(value)
@@ -337,7 +333,7 @@ test('protects saved work in both skies, keeps the draft on failure and commits 
   await edit('122', 'Back to observation')
   await click(p, 'Explore', 'Inspect a Perseid', 'Edit experiment')
   await edit('315', 'View example sky')
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   await expect(shower(p)).toHaveValue('PER')
   await setupTab(p, 'Sky & display')
   await field(p, 'Landscape').selectOption('mountain-valley')
@@ -359,7 +355,8 @@ test('protects saved work in both skies, keeps the draft on failure and commits 
     'Edit experiment',
   )
   await expect(mass).toHaveValue('315')
-  await click(p, 'View example sky', 'Observation settings')
+  await click(p, 'View example sky')
+  await observationTitle(p).click()
   await setupTab(p, 'Sky & display')
   await field(p, 'Landscape').selectOption('mountain-valley')
   await p.route(
@@ -393,7 +390,8 @@ test('only a committed shower change retires invalid seed drafts in the live pan
   page: p,
 }) => {
   await start(p)
-  await click(p, 'Observation settings', 'Restart observation')
+  await observationTitle(p).click()
+  await click(p, 'Restart observation')
   // The staged setup and live panels have separate controls with the same labels.
   const live = p.locator('aside')
   const seed = live.getByLabel('Simulation seed', { exact: true })
@@ -402,12 +400,12 @@ test('only a committed shower change retires invalid seed drafts in the live pan
   await seed.fill('-2')
   await openConditions(p)
   await observer.fill('-3')
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   await chooseShower(p, 'PER')
   await click(p, 'Cancel observation settings')
   await expect(seed).toHaveValue('-2')
   await expect(observer).toHaveValue('-3')
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   await chooseShower(p, 'PER')
   await click(p, 'Use Chicago preset', 'Restart observation')
   const warning = p.getByRole('dialog', { name: 'Unsaved sky' })
@@ -436,7 +434,7 @@ test.describe('Touch', () => {
     await expect(button(p, 'Watch Geminids')).toBeInViewport()
     await expect(button(p, 'Watch Perseids')).toBeInViewport()
     await button(p, 'Watch Perseids').tap()
-    await button(p, 'Observation settings').tap()
+    await observationTitle(p).tap()
     await expect(shower(p)).toHaveValue('PER')
     await p.setViewportSize({ width: 844, height: 390 })
     await expect(button(p, 'Start custom observation')).toBeInViewport()

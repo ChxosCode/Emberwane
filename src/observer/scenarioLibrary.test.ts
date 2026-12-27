@@ -341,6 +341,37 @@ it('returns to the standalone library list after canceling a save with no Explor
   expect(ui.host).toBeNull()
 })
 
+it('returns from a canceled export only to its caller and releases it on a stale revision retry', async () => {
+  const { ui, app, saved } = await setup()
+  app.links.current.value.record = saved
+  const resume = vi.fn()
+  ui.shareSaved(resume)
+  await flush()
+  ui.back()
+  expect(ui.host).toBeNull()
+  expect(resume).toHaveBeenCalledOnce()
+
+  ui.shareSaved(resume)
+  await flush()
+  ui.close()
+  ui.shareSaved()
+  await flush()
+  ui.back()
+  expect(resume).toHaveBeenCalledOnce()
+
+  read.mockResolvedValueOnce(success({ ...saved, revision: 'new' }))
+  ui.shareSaved(resume)
+  await flush()
+  expect(ui.filePreview).toBeNull()
+  expect(ui.error).toMatch(/changed/)
+  ui.retry()
+  await flush()
+  expect(ui.page).toBe('list')
+  ui.back()
+  expect(ui.host).toBeNull()
+  expect(resume).toHaveBeenCalledOnce()
+})
+
 it('checks parked edits before closing the launcher or writing a named sky', async () => {
   const drafts = vi.fn<(commit: (covered: boolean) => void) => void>()
   const { ui, app, repo, saved } = await setup(drafts)

@@ -430,7 +430,6 @@ defineExpose({
         v-show="page === 'highlights'"
         type="button"
         class="carbon-button sky-find"
-        aria-label="Find in sky"
         @click="openFind"
       >
         <Search aria-hidden="true" /><span>Find objects and controls</span>
@@ -624,8 +623,8 @@ defineExpose({
             </button>
             <p v-if="restoreLabel && !active">
               Restorable in this tab · {{ restoreLabel }}. Turn on
-              {{ mixed ? 'Meteor' : sky.shower.singular }} flights, then choose
-              {{ sky.shower.name }} activity → Restore last experiment.
+              {{ mixed ? 'Meteor' : sky.shower.singular }} flights, then choose Meteor activity →
+              Restore last experiment.
             </p>
             <h3 class="section-title">Display</h3>
             <SkyDisplay

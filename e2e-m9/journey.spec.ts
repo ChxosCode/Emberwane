@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
 import { click, readings, resume, start } from '../e2e-durability/profile'
-import { nameSky, openSky, rows } from '../e2e/fixtures/workspaceRows'
+import { nameSky, openSky, rows, shareButton } from '../e2e/fixtures/workspaceRows'
 import { openTool, waitForSurvey } from '../e2e/tools'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -131,7 +131,8 @@ test('Compose and share twin Geminids while preserving a private study', async (
   // An export from the library after a reload must leave this private Flight
   // untouched, even though its meteor never appears in the public sequence.
   await start(p)
-  await click(p, 'Explore', 'My scenarios', 'More actions for ' + title, 'Export saved sky')
+  await click(p, 'Explore', 'My scenarios')
+  await shareButton(p, title).click()
   await expect(button(p, 'Download file')).toHaveAccessibleDescription(/exact aurora anchor/)
   await field(p, 'Scenario title').fill('A public night')
   const pending = p.waitForEvent('download')

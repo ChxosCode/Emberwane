@@ -9,6 +9,7 @@ import LinkedTimeline from './LinkedTimeline.vue'
 import WorkspaceFold from './WorkspaceFold.vue'
 import type { AppliedMeteor } from '../observer/authoredSky'
 import { composeKey } from '../observer/compositionAccess'
+import { frameShortcut } from '../observer/openingSession'
 import { meteorActionsKey, type Visibility } from '../observer/meteorActions'
 import { structureLabels } from '../simulation/fragmentation/settings'
 import type { FlightInspection } from '../observer/useFlightInspection'
@@ -371,7 +372,7 @@ watch(
                   :aria-description="facts.label"
                   @click="frameOpening(event)"
                 >
-                  Frame for opening
+                  {{ frameShortcut }}
                 </button>
                 <button
                   class="ui-button"

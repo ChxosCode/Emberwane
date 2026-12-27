@@ -2,6 +2,7 @@
 import { weatherLabel } from '../observer/observationWeather'
 import {
   computed,
+  inject,
   nextTick,
   onMounted,
   onBeforeUnmount,
@@ -18,7 +19,7 @@ import {
   Mountain,
   Waves,
   Save,
-  Download,
+  Share2,
   ChevronUp,
   ChevronDown,
 } from '@lucide/vue'
@@ -30,7 +31,7 @@ import { auroraPresets } from '../simulation/aurora/config'
 import { sameSettings } from '../observer/sameSettings'
 import { standalone } from '../observer/measurements'
 import { meteorTime } from '../observer/meteorSummary'
-import type { CompositionRequest } from '../observer/compositionAccess'
+import { composeKey, type CompositionRequest } from '../observer/compositionAccess'
 import { useScenarioPreview, type Observer } from '../observer/scenarioPreview'
 import type { ScenarioLibraryController } from '../observer/libraryTypes'
 import {
@@ -55,7 +56,12 @@ import LinkedTimeline from './LinkedTimeline.vue'
 import OpeningTransport from './OpeningTransport.vue'
 import { useCarbonWorkspace, type VisualEvent } from '../observer/carbonWorkspace'
 import type { AuthoredId } from '../scenarios/meteors'
-import type { OpeningSession, Adjustment } from '../observer/openingSession'
+import {
+  defaultLeadSeconds,
+  frameShortcut,
+  type OpeningSession,
+  type Adjustment,
+} from '../observer/openingSession'
 import { useGrip } from '../observer/useGrip'
 import ScenarioPreview from './ScenarioPreview.vue'
 import OpeningFields from './OpeningFields.vue'
@@ -74,8 +80,11 @@ const emit = defineEmits<{
   draft: [session: OpeningSession | null]
 }>()
 const rail = useCarbonWorkspace()
+const compose = inject(composeKey)!
+const shareButton = useTemplateRef('shareButton')
 const tab = ref<Adjustment>('time')
-const lead = ref('3')
+const lead = ref(String(defaultLeadSeconds))
+const framedLead = ref(lead.value)
 const showingAll = ref(false)
 const fileSelection = ref<AuthoredId | null>(null)
 const file = 'file' in request ? request : null
@@ -86,10 +95,10 @@ const heading = useTemplateRef('heading')
 const content = useTemplateRef('content')
 const cards = useTemplateRef<HTMLElement[]>('cards')
 const page = ref<'overview' | 'edit' | 'preview'>(file ? 'preview' : 'overview')
+const pendingLead = computed(() => page.value === 'edit' && lead.value !== framedLead.value)
 const editing = computed(() => page.value !== 'overview')
 const info = ref('')
-const peakNotice = ref('')
-const feedback = computed(() => peakNotice.value || info.value)
+const peakSelected = ref(false)
 const expanded = ref(false)
 const grip = useGrip(
   () => false,
@@ -113,7 +122,7 @@ const changed = computed(
   () =>
     !file &&
     page.value === 'edit' &&
-    (!sameSettings(opening.value, applied.value) || lead.value !== '3'),
+    (!sameSettings(opening.value, applied.value) || lead.value !== String(defaultLeadSeconds)),
 )
 const at = computed(() => resolveTime(epoch, (opening.value ?? original.value).time))
 const data = computed(() =>
@@ -202,29 +211,42 @@ const report = computed(() => [
       framing(e.study, opening.value!.view, frameAspect('portrait', 1)).toLowerCase(),
   ),
 ])
+const feedback = computed(() => {
+  if (!peakSelected.value) return info.value
+  const item = events.value.find((e) => e.event.definition.id === selectedId.value)
+  if (!item) return ''
+  if (item.hidden) return item.hidden
+  const peak = item.study.estimate.receivedMs
+  if (peak < at.value)
+    return (
+      item.label + ' peaked ' + ((at.value - peak) / 1000).toFixed(3) + ' s before the opening.'
+    )
+  const outside = !item.study.peakDirections.some((dir) => inView(preview.view, dir, aspect.value))
+  return (
+    item.label +
+    ' · Peak ' +
+    new Date(peak).toISOString().slice(11, 23) +
+    ' UTC' +
+    (outside ? ' · Outside this frame' : '')
+  )
+})
 function chooseEvent(id: AuthoredId) {
   const item = events.value.find((study) => study.event.definition.id === id)
   if (!item) return
   selectedId.value = id
   if (editing.value) {
     info.value = ''
-    if (item.hidden || item.study.estimate.receivedMs < at.value) {
-      const gap = (at.value - item.study.estimate.receivedMs) / 1000
-      peakNotice.value =
-        item.hidden || item.label + ' peaked ' + gap.toFixed(3) + ' s before the opening.'
-      return
-    }
-    if (ready.value) {
+    if (!ready.value) return
+    if (!item.hidden && item.study.estimate.receivedMs >= at.value) {
       preview.seek(item.study.estimate.receivedMs)
-      peakNotice.value =
-        item.label +
-        ' · Peak ' +
-        new Date(item.study.estimate.receivedMs).toISOString().slice(11, 23) +
-        ' UTC'
     }
+    peakSelected.value = true
   } else if (showingAll.value) focusEvent(id)
 }
-watch([at, selectedId, info], () => (peakNotice.value = ''), { flush: 'sync' })
+watch([at, selectedId, info, preview.cursor, preview.playing], () => (peakSelected.value = false), {
+  flush: 'sync',
+})
+watch(lead, () => (info.value = ''), { flush: 'sync' })
 function captureDraft() {
   if (!file && page.value === 'edit') {
     emit('draft', {
@@ -233,6 +255,7 @@ function captureDraft() {
       original: original.value,
       shape: shape.value,
       lead: lead.value,
+      framedLead: framedLead.value,
       adjustment: tab.value,
       view: { ...preview.view },
       cursor: preview.cursor.value,
@@ -254,6 +277,7 @@ async function editOpening() {
   form.value = { ...session.form }
   shape.value = session.shape
   lead.value = session.lead
+  framedLead.value = session.framedLead
   tab.value = session.adjustment === 'meteor' && !studies.value.length ? 'time' : session.adjustment
   page.value = 'edit'
   focusHeading()
@@ -351,29 +375,30 @@ function begin(mode: 'edit' | 'preview') {
   focusHeading()
   void preview.start(setup)
 }
-function frame(target: EventStudy, lead = 3) {
+function frame(target: EventStudy, seconds = defaultLeadSeconds) {
   if (parked && page.value !== 'edit') {
     // Framing overwrites the time and camera. Never strand an earlier
     // opening draft underneath a second, different opening editor.
     rail.protectDrafts(
       () => {
         emit('draft', null)
-        frameEventForOpening(target, lead)
+        frameEventForOpening(target, seconds)
       },
       { onlyCurrent: true, active: parked.changed ? 'edit' : undefined },
     )
     return
   }
-  frameEventForOpening(target, lead)
+  frameEventForOpening(target, seconds)
 }
-function frameEventForOpening(target: EventStudy, lead: number) {
+function frameEventForOpening(target: EventStudy, seconds: number) {
   selectedId.value = target.event.definition.id
   if (!opening.value) return
-  const value = frameEvent(target, opening.value, epoch, aspect.value, lead)
+  const value = frameEvent(target, opening.value, epoch, aspect.value, seconds)
   if (!value) {
     info.value = 'Cannot frame this meteor at the selected time.'
     return
   }
+  framedLead.value = lead.value
   reset(value)
   if (!editing.value) begin('edit')
   else {
@@ -384,7 +409,7 @@ function frameEventForOpening(target: EventStudy, lead: number) {
     'Framed ' +
     (target.event.definition.name || target.event.shower.singular) +
     ' · ' +
-    lead +
+    seconds +
     ' s before first light at 1×.'
 }
 watch(opening, (next, old) => {
@@ -409,9 +434,9 @@ function go(action?: () => void) {
   action?.()
 }
 function overview() {
-  peakNotice.value = ''
+  peakSelected.value = false
   tab.value = 'time'
-  lead.value = '3'
+  lead.value = framedLead.value = String(defaultLeadSeconds)
   expanded.value = false
   preview.stop()
   page.value = 'overview'
@@ -476,8 +501,27 @@ function focusEvent(id: string) {
   el?.focus({ preventScroll: true })
   el?.scrollIntoView({ block: 'nearest' })
 }
+// ScenarioHost must be available for the file-only preview. Reconstruct
+// the overview on cancellation without retaining any of its DOM nodes.
+function detailKey(el: HTMLDetailsElement) {
+  return el.closest('article')?.dataset.event
+}
 function share() {
-  go(() => library.shareSaved())
+  const visit = rail.resetToken
+  const afterShare = {
+    scrollTop: content.value?.scrollTop ?? 0,
+    expanded: expanded.value,
+    showingAll: showingAll.value,
+    openDetails: Array.from(
+      content.value?.querySelectorAll<HTMLDetailsElement>('details[open]') ?? [],
+      detailKey,
+    ),
+  }
+  go(() =>
+    library.shareSaved(() => {
+      if (visit === rail.resetToken && rail.available) compose({ afterShare })
+    }),
+  )
 }
 function save(copy = false) {
   library.begin(copy || library.importedTitle ? 'copy' : library.active ? 'update' : 'create', () =>
@@ -488,7 +532,19 @@ onMounted(() => {
   window.addEventListener('resize', resize)
   focusHeading()
   if (file) begin('preview')
-  else if ('opening' in request && request.opening) void editOpening()
+  else if ('afterShare' in request && request.afterShare) {
+    const origin = request.afterShare
+    showingAll.value = origin.showingAll
+    expanded.value = origin.expanded
+    void nextTick(() => {
+      if (!content.value) return
+      for (const detail of content.value.querySelectorAll('details')) {
+        detail.open = origin.openDetails.includes(detailKey(detail))
+      }
+      content.value.scrollTop = origin.scrollTop
+      shareButton.value?.focus({ preventScroll: true })
+    })
+  } else if ('opening' in request && request.opening) void editOpening()
   else if ('event' in request && request.event) {
     const target = studies.value.find((x) => x.event === request.event)
     if (target) frame(target)
@@ -499,7 +555,10 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
 </script>
 
 <template>
-  <div class="scene ui-controls" :class="{ expanded, hidden, editing, linked }">
+  <div
+    class="scene ui-controls"
+    :class="{ expanded, hidden, editing, linked, adjusting: page === 'edit' }"
+  >
     <ScenarioPreview
       v-if="editing"
       :preview="preview"
@@ -586,6 +645,8 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
               v-if="page === 'edit' || file"
               v-model="form"
               :at="at"
+              :epoch="epoch"
+              :framed-lead="framedLead"
               v-model:tab="tab"
               v-model:selected="selectedId"
               v-model:lead="lead"
@@ -668,13 +729,13 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
             v-show="page !== 'edit' || tab === 'meteor' || showingAll || !linked"
           >
             <div class="row">
-              <h4>
+              <component :is="editing ? 'h3' : 'h4'" class="section-heading">
                 {{
                   events.length && !showingAll
                     ? 'Selected meteor'
                     : 'Authored meteors · ' + events.length
                 }}
-              </h4>
+              </component>
               <button
                 v-if="events.length > 1"
                 :aria-pressed="showingAll"
@@ -767,27 +828,27 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
                   @click="frame(item.study)"
                   :aria-description="item.description"
                 >
-                  Frame for opening
+                  {{ frameShortcut }}
                 </button>
               </div>
               <div v-else class="row">
                 <button
                   :aria-description="item.description"
                   :disabled="!ready || !!item.hidden || item.study.estimate.receivedMs < at"
-                  @click="preview.seek(item.study.estimate.receivedMs)"
+                  @click="chooseEvent(item.event.definition.id)"
                 >
                   Preview peak
                 </button>
                 <button
-                  v-if="!file"
+                  v-if="!file && page === 'preview'"
                   :aria-description="item.description"
                   :disabled="!!item.hidden"
                   @click="frame(item.study)"
                 >
-                  Frame for opening
+                  {{ frameShortcut }}
                 </button>
                 <button
-                  v-else
+                  v-else-if="file"
                   :disabled="!!item.hidden"
                   @click="setView(item.study.frame(aspect, opening.view.fov) ?? opening.view)"
                 >
@@ -828,8 +889,24 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
         <div class="cw-foot foot">
           <template v-if="editing">
             <button @click="cancel">Cancel</button>
-            <button class="ui-primary" :disabled="!opening || (!!file && !ready)" @click="confirm">
+            <small
+              v-if="pendingLead && opening"
+              class="caution pending-lead"
+              id="pending-lead"
+              role="status"
+            >
+              Lead not applied. <span>Apply keeps {{ meteorTime(at) }}.</span>
+            </small>
+            <button
+              class="ui-primary"
+              :aria-describedby="pendingLead && opening ? 'pending-lead' : undefined"
+              :disabled="!opening || (!!file && !ready)"
+              @click="confirm"
+            >
               {{ file ? 'Use in file' : 'Apply opening' }}
+              <span v-if="pendingLead && opening" class="apply-time" aria-hidden="true">{{
+                meteorTime(at).slice(11)
+              }}</span>
             </button>
           </template>
           <template v-else>
@@ -851,11 +928,12 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
             </button>
             <button
               v-if="library.active"
+              ref="shareButton"
               :aria-description="library.dirty ? 'Shares the saved version only.' : undefined"
               :class="library.dirty ? '' : 'ui-primary'"
               @click="share"
             >
-              <Download :size="15" />Share scenario
+              <Share2 :size="15" />Share saved sky
             </button>
           </template>
         </div>
@@ -960,7 +1038,8 @@ h3 {
   font-size: 17px;
   letter-spacing: -0.3px;
 }
-h4 {
+h4,
+.section-heading {
   font-size: 14px;
 }
 .group {
@@ -1005,12 +1084,12 @@ h4 {
   gap: 6px;
   flex-wrap: wrap;
 }
-.row h4,
+.row :is(h3, h4),
 .event-title strong {
   flex: 1;
   min-width: 80px;
 }
-.row:not(:has(h4)) button {
+.row:not(:has(h3, h4)) button {
   flex: 1 1 auto;
 }
 .event-title .ui-number {
@@ -1062,6 +1141,16 @@ article:focus-visible .event-title {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+.pending-lead {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.apply-time {
+  display: none;
 }
 .scene .foot button:not(.ui-primary) {
   background: transparent;
@@ -1283,6 +1372,64 @@ article:focus-visible .event-title {
   }
   .scene.editing :deep(.cw-panel .opening-tools button) {
     font-size: 12px;
+  }
+}
+/* Keep selection, entry offsets, scrubbing and playback in reach. Bring the
+   thumbnails back on fold, expansion or detachment. */
+@media (max-width: 760px), (max-height: 600px) {
+  .scene.adjusting:not(.expanded) :deep(.cw-attached:not(.cw-folded) .event-frame),
+  .scene.adjusting:not(.expanded) :deep(.cw-attached:not(.cw-folded) .tl-scale),
+  .scene.adjusting:not(.expanded) :deep(.cw-attached .meteor > b) {
+    display: none;
+  }
+  .scene.adjusting:not(.expanded) :deep(.cw-attached:not(.cw-folded) .tl-event) {
+    min-height: 36px;
+    padding-block: 2px;
+  }
+  .scene.adjusting:not(.expanded) :deep(.cw-attached .meteor > .field) {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  .scene.adjusting:not(.expanded) :deep(.cw-attached:not(.cw-folded) .tl-label b) {
+    display: block;
+  }
+  .scene.adjusting:not(.expanded) :deep(.cw-attached:not(.cw-folded) .tl-head) {
+    margin-bottom: 4px;
+  }
+  .scene.adjusting:not(.expanded) :deep(.cw-attached:not(.cw-folded) .opening-playback) {
+    margin-top: 0;
+    padding-top: 4px;
+  }
+  .pending-lead {
+    order: -1;
+    flex-basis: 100%;
+  }
+}
+@media (max-height: 360px) and (min-width: 560px) {
+  /* Keep the actual opening time beside the decision, even if the preview
+     has been scrubbed away from it. The description still reads in full. */
+  .scene.adjusting .foot button:has(.apply-time) {
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.15;
+  }
+  .apply-time {
+    display: block;
+    font-variant-numeric: tabular-nums;
+    font-weight: 450;
+  }
+  .scene.adjusting .pending-lead {
+    flex-basis: 0;
+    order: 0;
+    text-align: center;
+  }
+  .scene.adjusting .pending-lead span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 </style>

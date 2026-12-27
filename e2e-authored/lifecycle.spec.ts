@@ -1,4 +1,4 @@
-import { setupTab, chooseShower } from '../e2e/setupRoutes'
+import { observationTitle, setupTab, chooseShower } from '../e2e/setupRoutes'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '../tools/release/browser'
@@ -48,7 +48,7 @@ async function results(p: Page) {
   }
 }
 async function configure(p: Page, restore: boolean) {
-  await click(p, 'Observation settings')
+  await observationTitle(p).click()
   const form = modal(p)
   await chooseShower(p, restore ? 'GEM' : 'PER')
   await click(p, 'Use Chicago preset')

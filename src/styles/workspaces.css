@@ -344,7 +344,7 @@ dialog.carbon-dialog:has(.cw-plain)::backdrop {
   align-items: stretch;
 }
 .cw-phone .cw-rail button {
-  flex: 1 0 51px;
+  flex: 1 1 51px;
   min-height: 48px;
   gap: 3px;
   font-size: 10px;
@@ -468,8 +468,19 @@ dialog.carbon-dialog:has(.cw-plain)::backdrop {
     border: 1px solid CanvasText;
   }
 }
-.cw-rail span {
+.cw-wide .cw-rail span {
   overflow-wrap: anywhere;
+}
+.cw-stage:not(.cw-wide) .cw-rail span {
+  width: max-content;
+  white-space: nowrap;
+}
+.cw-icons button {
+  overflow: clip;
+}
+.cw-icons button span {
+  position: absolute;
+  visibility: hidden;
 }
 @media (max-width: 375px), (max-height: 315px) {
   .cw-stage.cw-phone:not(.cw-plain) {
@@ -581,8 +592,10 @@ dialog.carbon-dialog:has(.cw-plain)::backdrop {
 .cw-side.cw-detached .cw-plot {
   max-height: calc(var(--cw-room) - 51px);
 }
-.cw-wide .cw-hud {
-  max-width: calc(100vw - var(--cw-start) - var(--cw-col) - 45px);
+.cw-stage:not(.cw-phone) .cw-hud {
+  max-width: calc(100vw - var(--cw-start) - var(--cw-col) - var(--cw-pad) - var(--cw-right));
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 @media (max-height: 690px), (max-width: 700px) and (orientation: landscape) {
   .cw-phone .cw-hud,

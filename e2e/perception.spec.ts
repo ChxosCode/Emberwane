@@ -1,4 +1,4 @@
-import { setupTab } from './setupRoutes'
+import { observationTitle, setupTab } from './setupRoutes'
 import type { PreviewRect } from '../src/observer/view'
 import { openActivity } from './observationRoutes'
 import { openTool } from './tools'
@@ -16,7 +16,9 @@ async function open(p: Page, touch = false, trial = true) {
   }
   await p.goto('/')
   await expect(p).toHaveTitle(/Emberwane/)
-  await run('Pause', 'Observation settings')
+  await run('Pause')
+  if (touch) await observationTitle(p).tap()
+  else await observationTitle(p).click()
   await label(p, 'Start time (UTC)').fill('08:01:26')
   await setupTab(p, 'Meteors')
   await label(p, 'Show Geminid flights').check()
@@ -85,7 +87,7 @@ for (const path of ['directly', 'through Flight'] as const) {
       await click('Continue from here')
       await expect(button(p, 'Play')).toBeVisible()
       await expect(label(p, 'Simulation UTC')).toHaveAttribute('datetime', /T08:01:27.000Z/)
-      await click('Observation settings')
+      await observationTitle(p).click()
       await expect(label(p, 'Start time (UTC)')).toHaveValue('08:01:26')
       await click('Close observation settings')
       await click('Rewind 10 seconds')

@@ -18,10 +18,13 @@ it('routes restoration from studies, the Flight shortcuts and an observation wit
     trainMode: false,
     recoveryMode: false,
   }
-  expect(restoreRoute(ui, false)).toMatch(
-    /Turn on Perseid flights.*Perseids → Restore last experiment/,
+  const route = 'Sky → Meteors → Meteor activity → Restore last experiment'
+  expect(restoreRoute(ui, false)).toBe(
+    'Sky → Meteors → Turn on Perseid flights → Meteor activity → Restore last experiment',
   )
-  expect(restoreRoute(ui, true)).toBe('Perseids → Restore last experiment')
+  expect(restoreRoute(ui, false, true)).toContain('Turn on Meteor flights')
+  expect(restoreRoute(ui, true)).toBe(route)
+  expect(restoreRoute({ ...ui, flightsEnabled: true }, false)).toBe(route)
   ui.inspecting = true
   expect(restoreRoute(ui, false)).toBe('Experiment → Physical → Restore last experiment')
   for (const key of ['trainMode', 'recoveryMode']) {

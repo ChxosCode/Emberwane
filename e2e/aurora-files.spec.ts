@@ -6,7 +6,7 @@ import { createMeteor } from '../src/scenarios/meteors'
 import { referenceMeteor, valid } from '../src/scenarios/meteors/fixture'
 import { defaultAurora } from '../src/simulation/aurora/config'
 import { guideScenario } from './fixtures/guideScenario'
-import { nameSky, rows } from './fixtures/workspaceRows'
+import { nameSky, rows, shareButton } from './fixtures/workspaceRows'
 import { waitForSurvey } from './tools'
 
 const guide = guideScenario()
@@ -52,6 +52,60 @@ async function capture(page: Page) {
   return value.scenario
 }
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
+
+test('the pinned download summary follows the proposed site, meteors and inactive aurora anchor', async ({
+  page,
+}) => {
+  await page.goto('/e2e/fixtures/scenario.html')
+  await click(page, 'Pause')
+  await waitForSurvey(page)
+  const sky = scene(false, true)
+  expect(await activate(page, sky)).toEqual({ ok: true, scenario: sky })
+  await click(page, 'Explore', 'Save current sky')
+  await nameSky(page, 'Off with meteors')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await click(page, 'Explore', 'My scenarios', 'Share')
+  const summary = page.getByRole('group', { name: 'File locations' })
+  const download = button(page, 'Download file')
+  for (const [width, height] of [
+    [844, 390],
+    [390, 844],
+    [568, 320],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await expect(summary).toBeInViewport({ ratio: 1 })
+    await expect(summary).toContainText(/site.*meteor sources.*aurora anchor/i)
+    await expect(download).toBeInViewport({ ratio: 1 })
+    await expect(download).toBeEnabled()
+    await button(page, 'Review locations').press('Enter')
+    const location = page.getByRole('group', { name: 'Included location' })
+    await expect(location).toBeFocused()
+    await expect(location).toBeInViewport()
+  }
+  await page.getByLabel('Choose another location').check()
+  const latitude = page.getByLabel('Latitude', { exact: true })
+  await latitude.fill('91')
+  await expect(download).toBeDisabled()
+  await expect(summary).not.toContainText(/exact/i)
+  await latitude.fill('52')
+  await expect(summary).toContainText(/site.*meteor sources.*aurora anchor/i)
+  await button(page, 'Review locations').press('Enter')
+  await expect(page.getByRole('group', { name: 'Included location' })).toContainText('52° N')
+  await page.getByLabel('Exclude inactive aurora settings and anchor from this file').check()
+  await expect(summary).toContainText(/site.*meteor sources/i)
+  await expect(summary).not.toContainText('aurora')
+  await expect(download).toBeEnabled()
+  await expect(download).toHaveAccessibleDescription(/52° N.*Original sources/)
+  // At high zoom the disclosure and actions share the content scroll area.
+  await page.setViewportSize({ width: 320, height: 256 })
+  await download.focus()
+  await expect(download).toBeInViewport({ ratio: 1 })
+  await expect(summary).toBeInViewport({ ratio: 1 })
+  await expect(summary).toContainText(/observer site.*original meteor sources/i)
+  await click(page, 'Cancel')
+  await expect(button(page, 'Share')).toBeFocused()
+  expect((await rows(page)).skies[0]?.scenario).toEqual(sky)
+})
 
 test('activating a mixed aurora restores the full definition, rolls back invalid input and clears on v1', async ({
   page,
@@ -112,7 +166,7 @@ test('a creative anchor stays disclosed while off and the saved copy stays separ
   const row = page.getByRole('group', { name: 'Valley', exact: true })
   await expect(row).toContainText('Saved sky · Aurora off')
   await expect(row).toContainText('Working sky · Creative aurora')
-  await click(page, 'More actions for Valley', 'Export saved sky')
+  await shareButton(page, 'Valley').click()
   await expect(button(page, 'Download file')).toHaveAccessibleDescription(disclosure)
   await expect(page.getByRole('dialog')).toContainText('Your current changes are excluded')
   const download = page.waitForEvent('download')

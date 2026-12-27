@@ -1,5 +1,6 @@
 // Run against a production preview. All probes live in this disposable page.
 import { chromium, expect } from '@playwright/test'
+import { observationTitle } from '../e2e/setupRoutes.ts'
 
 const args = process.argv.slice(2)
 const url = args.find((arg) => arg !== '--motion') ?? 'http://localhost:4173/'
@@ -171,7 +172,9 @@ async function benchmarkPanoramas() {
     }
   })
   await page.goto(url)
-  await click('Pause', 'Observation settings', 'Meteors')
+  await click('Pause')
+  await observationTitle(page).click()
+  await click('Meteors')
   await page.getByLabel('Show Geminid flights').uncheck()
   await click('Restart observation', 'Reset view')
   // Keep the actual terrain in frame throughout the unlit turns.

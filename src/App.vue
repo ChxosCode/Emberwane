@@ -117,7 +117,7 @@ const readingInFront = computed(
 const narrowSky = useCompactPanel('(max-width:1060px)')
 const utilities = useTemplateRef<InstanceType<typeof UtilityShelf>>('utilities')
 const moreButton = ref<HTMLButtonElement | null>(null)
-const header = ref<HTMLElement | null>(null)
+const hud = useTemplateRef<HTMLElement>('hud')
 const startInDemo = new URLSearchParams(window.location.search).has('demo')
 // Temporary examples leave this camera target intact. A new custom
 // observation uses the original northward reference again.
@@ -434,7 +434,11 @@ function currentView(cameraHeld = false): ViewSnapshot {
       ])
   }
   if (restoreLabel.value) {
-    const route = restoreRoute(inspection, entriesEnabled.value)
+    const route = restoreRoute(
+      inspection,
+      entriesEnabled.value,
+      inspection.authored.events.length > 0,
+    )
     context.push(['Restorable in this tab', restoreLabel.value + '. ' + route + '.'])
   }
   if (
@@ -615,13 +619,14 @@ watch(entriesExpanded, (open) => {
 })
 
 function focusHeader(label: string) {
-  const button = Array.from(
-    header.value
-      ?.closest('.hud')
-      ?.querySelectorAll<HTMLElement>('button[aria-label="' + label + '"]') ?? [],
-  ).find(availableFocusTarget)
-  const target = button?.getClientRects().length ? button : header.value
-  target?.focus({ preventScroll: true })
+  const selector =
+    label === 'Observation settings'
+      ? '.observation-title button.settings'
+      : 'button[aria-label="' + label + '"]'
+  const button = Array.from(hud.value?.querySelectorAll<HTMLElement>(selector) ?? []).find(
+    availableFocusTarget,
+  )
+  ;(button ?? hud.value)?.focus({ preventScroll: true })
 }
 
 // Disabling the last meteor layer removes the entire entry panel. Respect any
@@ -723,7 +728,7 @@ watch([workspace, exampleStatus, loadingWorkspace], async ([destination]) => {
   // A pending guided launch can finish after the workspace switches.
   // Restore focus if the previous workspace or progress dialog lost it.
   if (document.activeElement === document.body || !document.activeElement?.getClientRects().length)
-    header.value?.focus({ preventScroll: true })
+    hud.value?.focus({ preventScroll: true })
 })
 
 function launch(id: ExampleId, accept: () => void) {
@@ -976,7 +981,7 @@ watch([workspace, example, () => snapshot.value !== null], () => {
 })
 function restartSky() {
   if (document.activeElement?.closest('.sky-status'))
-    (hidden.value ? canvas.value : header.value)?.focus({ preventScroll: true })
+    (hidden.value ? canvas.value : hud.value)?.focus({ preventScroll: true })
   retrySky()
 }
 // The observer samples the displayed UTC at 10 Hz and on each seek. Avoid
@@ -1020,7 +1025,7 @@ function replayFeatured(event: FeaturedMeteor) {
   hintRevision.value++
   skyExpanded.value = entriesExpanded.value = false
   // Focus the observation itself so Space can pause the replay immediately.
-  header.value?.focus({ preventScroll: true })
+  hud.value?.focus({ preventScroll: true })
 }
 watch(ready, (loaded) => {
   if (loaded && demoHint.value)
@@ -1431,6 +1436,13 @@ onBeforeUnmount(() => {
       :inert="
         placing || hidden || relationship.active || (activation === 'preparing' && !library.host)
       "
+      ref="hud"
+      role="region"
+      tabindex="-1"
+      :aria-label="workspace"
+      :aria-description="
+        visitOrigin ? 'Example · Leave example restores ' + visitOrigin.summary : undefined
+      "
       class="hud"
       :class="{
         carbon: !inspection.inspecting,
@@ -1447,15 +1459,7 @@ onBeforeUnmount(() => {
         :from-find="!!foundObject"
         @results="returnToResults"
       />
-      <header
-        ref="header"
-        role="region"
-        tabindex="-1"
-        :aria-label="workspace"
-        :aria-description="
-          visitOrigin ? 'Example · Leave example restores ' + visitOrigin.summary : undefined
-        "
-      >
+      <header>
         <CarbonHeader
           :inspecting="inspection.inspecting"
           :name="observationName"

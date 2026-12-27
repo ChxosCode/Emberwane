@@ -71,6 +71,15 @@ const changedOpening = computed(() => {
 })
 const titleError = computed(() => (exporting.value ? scenarioTitleError(library.fileTitle) : ''))
 const location = useTemplateRef('location')
+// Describe only what will actually be exported. Moving the observer does
+// not move meteor sources or a retained creative aurora's original anchor.
+const locationScope = computed(() => {
+  if (!proposed.value?.scenario) return ''
+  const places = ['observer site']
+  if (review.value?.authored) places.push('original meteor sources')
+  if (review.value?.aurora?.anchor) places.push('aurora anchor')
+  return places.join(' · ')
+})
 const disclosure = computed(() =>
   [
     !proposed.value?.issue && 'file-coordinates',
@@ -92,10 +101,10 @@ const disclosure = computed(() =>
 
 // Enter on the title dismisses the phone keyboard and reveals the disclosure.
 // Downloading always takes a separate deliberate action.
-function reviewLocation(event: KeyboardEvent) {
-  if (event.isComposing || titleError.value) return
-  location.value?.focus()
-  location.value?.scrollIntoView({ block: 'nearest' })
+function reviewLocation(event?: KeyboardEvent) {
+  if (event && (event.isComposing || titleError.value)) return
+  location.value?.focus({ preventScroll: true })
+  location.value?.scrollIntoView({ block: 'start' })
 }
 const camera = computed(() => {
   if (!scenario.value) return ''
@@ -361,6 +370,18 @@ const camera = computed(() => {
           </details>
         </template>
       </div>
+      <div v-if="exporting" class="file-locations" role="group" aria-label="File locations">
+        <template v-if="locationScope">
+          <div>
+            <strong><MapPin :size="14" aria-hidden="true" /> Exact coordinates</strong>
+            <p>{{ locationScope }}</p>
+          </div>
+          <button aria-label="Review locations" type="button" @click="reviewLocation()">
+            Review
+          </button>
+        </template>
+        <p v-else>{{ proposed?.issue }}</p>
+      </div>
       <div class="buttons">
         <button :disabled="library.busy" @click="library.back()">Cancel</button>
         <button
@@ -575,6 +596,30 @@ dd {
   flex-wrap: wrap;
   gap: 6px;
 }
+.file-locations {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px var(--inset);
+  border-top: 1px solid var(--line);
+  background: var(--rest);
+  flex: none;
+  font-size: var(--size-note);
+}
+.file-locations strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.file-locations button {
+  background: var(--selected);
+  flex: none;
+}
+.file-locations > p {
+  color: var(--carbon-warning);
+}
 .file-review > .buttons button:first-child {
   margin-right: auto;
 }
@@ -603,8 +648,17 @@ svg {
   .review-content {
     gap: 8px;
   }
-  .buttons {
+  .buttons,
+  .file-locations {
     padding-block: 4px;
+  }
+}
+/* If the pinned controls would leave less than a full field, let the
+   location disclosure and Download scroll into view together. */
+@media (max-height: 300px) {
+  .file-review {
+    display: block;
+    overflow: auto;
   }
 }
 :root[data-short-keyboard] .file-review {

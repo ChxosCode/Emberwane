@@ -1,4 +1,4 @@
-import { setupTab, chooseShower } from '../../../e2e/setupRoutes.ts'
+import { observationTitle, setupTab, chooseShower } from '../../../e2e/setupRoutes.ts'
 import { expect, type Page } from '@playwright/test'
 import type { Action } from './capture.ts'
 
@@ -17,7 +17,7 @@ export async function lowRadiant(page: Page, sample: Action): Promise<void> {
     }))
 
   await button('Pause').click()
-  await button('Observation settings').click()
+  await observationTitle(page).click()
   await chooseShower(page, 'PER')
   await button('Use Chicago preset').click()
   await field('Start time (UTC)').fill('02:00:00')
