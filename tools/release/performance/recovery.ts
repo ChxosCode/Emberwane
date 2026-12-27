@@ -1,3 +1,4 @@
+import { setupTab } from '../../../e2e/setupRoutes.ts'
 import { strict as assert } from 'node:assert'
 import { expect, type Browser } from '@playwright/test'
 import { visit } from './capture.ts'
@@ -39,6 +40,7 @@ export async function recovery(browser: Browser, url: string) {
     const dialog = page.getByRole('dialog', { name: 'Observation settings' })
     const field = (name: string) => dialog.getByLabel(name, { exact: true })
     await field('Start time (UTC)').fill('08:00:00')
+    await setupTab(page, 'Meteors')
     await field('Show Geminid flights').check()
     await field('Sky model').selectOption('thermal')
     await field('Breakup').selectOption('erosion')

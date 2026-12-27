@@ -355,6 +355,9 @@ useNavigationSurface(
   { dismiss },
 )
 defineExpose({
+  openOverview: () => go('overview'),
+  compositionMeteor: () =>
+    inComposition.value && expanded.value ? composition.value?.selectedId : null,
   openAurora,
   openDestination,
   restoreCloudFocus,

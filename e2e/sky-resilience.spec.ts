@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { openActivity } from './observationRoutes'
 
@@ -6,6 +7,7 @@ async function open(page: Page, thermal = false) {
   await page.goto('/?demo')
   await button(page, 'Pause').click()
   await button(page, 'Observation settings').click()
+  await setupTab(page, 'Meteors')
   if (thermal) await page.getByLabel('Sky model').selectOption('thermal')
   await button(page, 'Start observation').click()
   if (!thermal) await openActivity(page)

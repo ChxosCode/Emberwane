@@ -535,6 +535,7 @@ function assemble(
     surfaces?: LandscapeLight | null,
     perception?: PerceptionPreview | null,
     cloudFlash?: FlashField | null,
+    thumbnail = false,
   ) {
     flash.visible = illumination.setFlash(mapMode.value && field ? field : null)
     flash.material = flashOnly
@@ -584,8 +585,12 @@ function assemble(
           validateUpload(renderer.getContext())
         }
         if (shaderFailed) throw new GraphicsError('shader')
-        if (applied !== requested) cloudQuality?.recovered(requested, applied)
-        lastQuality = applied
+        // A thumbnail is optional. Only a presented sky may commit a
+        // fallback quality preference for the device.
+        if (!thumbnail) {
+          if (applied !== requested) cloudQuality?.recovered(requested, applied)
+          lastQuality = applied
+        }
       } catch (error) {
         // A failed optional pass cannot poison the previous sky's renderer.
         shaderFailed = false

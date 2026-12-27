@@ -1,3 +1,4 @@
+import { chooseShower } from './setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { rows, nameSky, openSky } from './fixtures/workspaceRows'
 import { showFlightGraph, openTool } from './tools'
@@ -219,8 +220,7 @@ test('a saved Geminid can be inspected and updated while the surrounding shower 
   await click(p, 'Pause')
   await openSky(p, 'December')
   await click(p, 'Observation settings')
-  const settings = p.getByRole('dialog', { name: 'Observation settings' })
-  await settings.getByLabel('Meteor shower').selectOption('PER')
+  await chooseShower(p, 'PER')
   await click(p, 'Use Chicago preset', 'Restart observation')
   await expect(button(p, 'Explore')).toContainText('Perseids')
   await click(p, 'Explore', 'Authored meteors')
@@ -322,8 +322,7 @@ async function list(p: Page) {
   await expect(modal(p).getByRole('article')).toHaveCount(1)
 }
 const action = (p: Page, name: string) => modal(p).getByRole('button', { name, exact: true })
-const offset = (p: Page) => modal(p).getByLabel('Seconds from scenario start')
-const rule = (p: Page) => modal(p).getByLabel('Schedule atmospheric entry')
+const offset = (p: Page) => modal(p).getByLabel('Seconds from observation start')
 const location = (p: Page) => modal(p).getByLabel('Entry location')
 const preview = (p: Page) => modal(p).getByRole('region', { name: 'Observation preview' })
 test('signed offsets survive rule switches and observer changes without moving a fixed copy', async ({
@@ -334,23 +333,23 @@ test('signed offsets survive rule switches and observer changes without moving a
   await action(p, 'Edit timing and location').click()
   await expect(modal(p).getByRole('heading').first()).toBeFocused()
   await expect(preview(p)).toContainText('08:01:26.533')
-  await rule(p).selectOption('relative')
+  await action(p, 'From start').click()
   await expect(offset(p)).toHaveValue('0.533')
   await offset(p).fill('-2.1234')
   await expect(offset(p)).toHaveAttribute('aria-invalid', 'true')
   await expect(action(p, 'Apply changes')).toBeDisabled()
   await expect(preview(p)).not.toContainText('Peak emission')
   await offset(p).fill('-2.123')
-  await rule(p).selectOption('absolute')
+  await action(p, 'Fixed UTC').click()
   await expect(modal(p).getByLabel('Time (UTC)', { exact: true })).toHaveValue('08:01:23.877')
-  await rule(p).selectOption('relative')
-  await expect(preview(p)).toContainText('Before scenario start')
+  await action(p, 'From start').click()
+  await expect(preview(p)).toContainText('Before observation start')
   await action(p, 'Apply changes').click()
   await expect(modal(p).getByRole('article')).toBeFocused()
   await action(p, 'More').click()
   await action(p, 'Duplicate').click()
   await expect(offset(p)).toHaveValue('2.877')
-  await rule(p).selectOption('absolute')
+  await action(p, 'Fixed UTC').click()
   await action(p, 'Add duplicate').click()
   await expect(modal(p).getByRole('article')).toHaveCount(2)
   await click(p, 'Close meteor dialog', 'Observation settings')

@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { showModels, expectFlightModel, openTool } from './tools'
@@ -11,6 +12,7 @@ async function referenceFlight(page: Page, mobile = false) {
   await button(page, 'Pause').click()
   await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
+  await setupTab(page, 'Meteors')
   await page.getByLabel('Show Geminid flights').check()
   await button(page, 'Restart observation').click()
   if (mobile) await button(page, 'Geminids activity').tap()

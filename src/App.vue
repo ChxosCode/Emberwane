@@ -3,6 +3,9 @@ import { authoredLabel } from './observer/authoredSky'
 import { meteorActionsKey } from './observer/meteorActions'
 import MeteorHost from './components/MeteorHost.vue'
 import ScenarioHost from './components/ScenarioHost.vue'
+import { eventFramesKey } from './observer/eventFrames'
+import { provideCarbonWorkspace, type CarbonPage } from './observer/carbonWorkspace'
+import { resolveTime } from './scenarios/time'
 import { composeKey, type CompositionRequest } from './observer/compositionAccess'
 import CelestialOverlay from './components/CelestialOverlay.vue'
 import CameraPanel from './components/CameraPanel.vue'
@@ -175,6 +178,7 @@ const observer = useObserver(canvas, startInDemo, props.start, {
   },
 })
 provide(meteorActionsKey, observer.authoring)
+provide(eventFramesKey, observer.thumbnails.request)
 const {
   nav,
   relationship,
@@ -765,9 +769,75 @@ function cancelSearch() {
   inspection.navigationRevision++
 }
 const composer = useTemplateRef('composer')
+const exploreDialog = useTemplateRef('exploreDialog')
+const meteorDialog = useTemplateRef('meteorDialog')
+const rail = provideCarbonWorkspace({
+  get openingMs() {
+    const epoch = observationSetup().observation.epochUtcMs
+    return scenarioOpening.value ? resolveTime(epoch, scenarioOpening.value.time) : epoch
+  },
+  get available() {
+    return !!snapshot.value && !inspection.inspecting
+  },
+  heldUtc: observer.authoring.cursor,
+  showSky() {
+    const selected = rail.selected
+    void nextTick(() => {
+      if (!snapshot.value || inspection.inspecting || document.querySelector('dialog[open]')) return
+      if (selected && observer.authored.value.find(selected))
+        skyPanelRef.value?.openMeteor(selected)
+      else skyPanelRef.value?.openOverview()
+    })
+  },
+  navigate: navigateWorkspace,
+})
+function navigateWorkspace(page: CarbonPage) {
+  const revision = observationRevision.value
+  cancelSearch()
+  // Let the previous native dialog restore its opener and release its hold.
+  // The next destination takes over in the same turn, before another frame.
+  void nextTick(() => {
+    if (
+      revision !== observationRevision.value ||
+      !rail.available ||
+      graphics.value.stage !== 'ready'
+    )
+      return
+    switch (page) {
+      case 'explore':
+        return exploreDialog.value?.show()
+      case 'library':
+        return browseSkies()
+      case 'settings':
+        return showSettings()
+      case 'scenario':
+        return compose()
+      case 'edit':
+        return compose({ opening: true })
+      case 'meteors':
+        return meteorDialog.value?.resume()
+    }
+  })
+}
+function forgetWorkspace() {
+  rail.reset()
+  observer.thumbnails.clear()
+}
+watch(observationRevision, forgetWorkspace, { flush: 'sync' })
+function dialogClosed(event: Event) {
+  if (
+    !(event.target instanceof HTMLDialogElement) ||
+    !event.target.classList.contains('carbon-dialog')
+  )
+    return
+  if (!document.querySelector('dialog.carbon-dialog[open]')) forgetWorkspace()
+}
+onMounted(() => document.addEventListener('close', dialogClosed, true))
+onBeforeUnmount(() => document.removeEventListener('close', dialogClosed, true))
 function compose(request?: CompositionRequest) {
   cancelSearch()
   syncSky()
+  if (!rail.selected) rail.selected = skyPanelRef.value?.compositionMeteor() ?? null
   composer.value?.show(request)
 }
 provide(composeKey, compose)
@@ -852,15 +922,12 @@ async function dismissCamera() {
   else focusHeader(compact.value ? 'More' : 'Camera')
 }
 function showSettings() {
-  openSetup(false)
-}
-function openSetup(composition: boolean) {
   if (!settings.value || settings.value.isOpen()) return
   if (scenery.intent === 'live') scenery.cancel()
-  if (!prepareTerrain(() => openSetup(composition))) return
+  if (!prepareTerrain(() => showSettings())) return
   cancelSearch()
   holdSettings(true)
-  settings.value.show(observationSetup(), composition ? scenarioOpening.value : null)
+  settings.value.show(observationSetup(), scenarioOpening.value)
 }
 function configure(setup: ObservationSetup, keepOpening = false) {
   const chosen = keepOpening ? scenarioOpening.value : null
@@ -1385,6 +1452,7 @@ onBeforeUnmount(() => {
         >
           <template #explore>
             <ExploreSky
+              ref="exploreDialog"
               :library="library"
               :map="!!snapshot"
               :flights="inspection.flightsEnabled"
@@ -1841,13 +1909,13 @@ onBeforeUnmount(() => {
       :show-waiting="!inspection.trainMode || playing"
       @retry="restartSky"
     />
-    <MeteorHost v-if="ready" :inspection="inspection" />
+    <MeteorHost ref="meteorDialog" v-if="ready" :inspection="inspection" />
     <ScenarioHost
       v-if="ready"
       ref="composer"
       :app="observer"
       :library="library"
-      @settings="openSetup(true)"
+      @settings="showSettings"
       @aurora="skyPanelRef?.openAurora()"
     />
     <CameraPanel
@@ -1859,6 +1927,7 @@ onBeforeUnmount(() => {
     />
     <ObservationDialog
       ref="settings"
+      :saved-name="library.active?.name"
       :has-observation="!!snapshot"
       :clouds="observer.clouds.saved"
       :current-utc-ms="snapshot?.utcMs"

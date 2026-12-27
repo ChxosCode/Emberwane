@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { expect, test, type Locator, type Page } from '../tools/release/browser'
 import { applyTextSpacing } from './textSpacing'
 
@@ -57,6 +58,7 @@ test('a narrow settings form reveals invalid edits and the full preview without 
   await restore.press('Enter')
   await focused(latitude)
   await expect(latitude).toHaveValue('41.8781')
+  await setupTab(page, 'Meteors')
   await page.getByLabel('Show Geminid flights').uncheck()
   await button(page, 'Preview details').click()
   await page.keyboard.press('Tab')
@@ -65,6 +67,8 @@ test('a narrow settings form reveals invalid edits and the full preview without 
   await expect(details).toContainText('of peak')
   await fitsDialog(page)
   await page.keyboard.press('Tab')
+  await focused(button(page, 'Start'))
+  await button(page, 'Cancel observation settings').press('Tab')
   await focused(submit)
   await page.setViewportSize(wide)
   await focused(submit)

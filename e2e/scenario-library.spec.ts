@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '../tools/release/browser'
+import { rows } from './fixtures/workspaceRows'
 import { listenForResizeErrors, type ResizeDiagnostic } from '../tools/release/resizeDiagnostics'
 import { showFlightGraph, openTool } from './tools'
 
@@ -449,4 +450,56 @@ test.describe('compact library', () => {
     await showFlightGraph(p)
     await expect(p.getByLabel('Flight time', { exact: true })).toBeVisible()
   })
+})
+
+test('library folds independently and Share returns to the exact saved row', async ({
+  page: p,
+}) => {
+  await start(p)
+  const instant = await utc(p).getAttribute('datetime')
+  await click(p, 'Explore', 'Save current sky')
+  await save(p, 'Winter library')
+  await click(p, 'Explore', 'Go to Library')
+  const current = row(p, 'Winter library')
+  await expect(current).toBeVisible()
+  await click(p, 'Fold panel')
+  await expect(current).toBeHidden()
+  await expect(button(p, 'Reopen panel')).toBeFocused()
+  await p.keyboard.press('k')
+  const share = current.getByRole('button', { name: 'Share', exact: true })
+  await expect(share).toBeEnabled()
+  await share.click()
+  const title = p.getByRole('textbox', { name: 'Scenario title' })
+  await title.fill('Working file name')
+  await click(p, 'Fold panel')
+  await expect(title).toBeHidden()
+  await click(p, 'Reopen panel')
+  await expect(title).toHaveValue('Working file name')
+  await click(p, 'Cancel')
+  await expect(share).toBeFocused()
+  await click(p, 'Save a copy', 'Cancel')
+  await expect(current).toBeVisible()
+  await click(p, 'Close library')
+  await expect(utc(p)).toHaveAttribute('datetime', instant!)
+})
+
+test('discarding private work from the rail returns to the same saved sky in the list', async ({
+  page: p,
+}) => {
+  await start(p)
+  await click(p, 'Explore', 'Save current sky')
+  await save(p, 'Rail sky')
+  await p.keyboard.press('t')
+  await expect.poll(async () => (await rows(p)).named.length, { timeout: 15000 }).toBe(1)
+  const held = await utc(p).getAttribute('datetime')
+  await click(p, 'Explore', 'Go to Library', 'More actions for Rail sky', 'Discard work', 'Cancel')
+  await expect(button(p, 'More actions for Rail sky')).toBeFocused()
+  await click(p, 'More actions for Rail sky', 'Discard work', 'Discard work')
+  await expect(button(p, 'Reopen')).toBeEnabled()
+  await expect(row(p, 'Rail sky')).toBeVisible()
+  await expect(p.getByText('Unfinished work discarded.')).toBeVisible()
+  expect((await rows(p)).named).toEqual([])
+  await click(p, 'Close library')
+  await expect(utc(p)).toHaveAttribute('datetime', held!)
+  await expect(button(p, 'Play')).toBeVisible()
 })

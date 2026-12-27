@@ -1,5 +1,7 @@
+import { setupTab, chooseShower, selectedShower } from './setupRoutes'
 import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
+import { scanAccessibility } from '../tools/release/accessibility'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const field = (p: Page, name: string) =>
@@ -24,6 +26,59 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
+})
+
+test('the rail parks an unfinished form and never applies it to the live sky', async ({ page }) => {
+  const selected = selectedShower(page)
+  const current = page.getByLabel('Simulation UTC', { exact: true })
+  const held = await current.getAttribute('datetime')
+  await selected.press('ArrowRight')
+  await expect(selected).toHaveValue('PER')
+  await button(page, 'Use peak date').click()
+  const latitude = field(page, 'Latitude (°)')
+  await latitude.fill('94')
+  await latitude.press('Enter')
+  await setupTab(page, 'Meteors')
+  const model = field(page, 'Sky model')
+  await model.selectOption('thermal')
+  await button(page, 'Fold panel').click()
+  await expect(model).toBeHidden()
+  await button(page, 'Go to Explore').click()
+  const observation = button(page, 'Go to Observation')
+  await expect(observation).toHaveAccessibleDescription('Resume draft')
+  await observation.click()
+  await expect(model).toHaveValue('thermal')
+  await button(page, 'Restart observation').click()
+  await expect(latitude).toBeFocused()
+  await expect(latitude).toHaveValue('94')
+  await expect(selected).toHaveValue('PER')
+  await expect(field(page, 'Start date (UTC)')).toHaveValue('2026-08-13')
+  await button(page, 'Cancel observation settings').click()
+  await expect(current).toHaveAttribute('datetime', held!)
+  await button(page, 'Observation settings').click()
+  await expect(selected).toHaveValue('GEM')
+  await expect(latitude).toHaveValue('41.8781')
+})
+
+test('all observation sections keep their controls named and reachable with a parked error', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button(page, 'Preview details').click()
+  await scanAccessibility(page, 'Observation preview and site')
+  await setupTab(page, 'Meteors')
+  await field(page, 'Sky model').selectOption('thermal')
+  await page.getByText('Advanced shower settings', { exact: true }).click()
+  const seed = field(page, 'Simulation seed')
+  await seed.fill('-1')
+  await seed.press('Enter')
+  await scanAccessibility(page, 'Meteor activity and invalid seed')
+  await setupTab(page, 'Sky & display')
+  await page.getByText('Sky conditions', { exact: true }).click()
+  await scanAccessibility(page, 'Staged conditions')
+  await button(page, 'Restart observation').click()
+  await expect(seed).toBeFocused()
+  await expect(seed).toHaveValue('-1')
 })
 
 test('numeric Enter edits only one field and Escape reverts to its last committed draft', async ({
@@ -123,13 +178,18 @@ test('an invalid site never discards the observer draft or displays stale sky ca
   const conditions = settings.getByText('Sky conditions', { exact: true })
   const latitude = field(p, 'Latitude (°)')
   const observer = settings.getByLabel('Observer seed', { exact: true })
+  await setupTab(p, 'Sky & display')
   await conditions.click()
   await observer.fill('-3')
   await observer.blur()
   await expect(observer).toHaveAttribute('aria-invalid', 'true')
+  await setupTab(p, 'Start')
   await latitude.fill('')
+  await setupTab(p, 'Sky & display')
   await expect(settings.getByTestId('zenith-sky')).not.toBeVisible()
+  await setupTab(p, 'Start')
   await latitude.fill('41.8781')
+  await setupTab(p, 'Sky & display')
   await expect(observer).toHaveValue('-3')
   await expect(observer).toHaveAccessibleDescription(
     /Last applied 1.*Determines which meteors the reference observer reports/,
@@ -177,6 +237,7 @@ test('correcting the calendar and time restores preview without resetting the lo
 test('individual local crossings are keyboard accessible and survive switching map panels', async ({
   page: p,
 }) => {
+  await setupTab(p, 'Meteors')
   await field(p, 'Show Geminid flights').uncheck()
   const entries = field(p, 'Show entry markers')
   await expect(entries).toHaveAccessibleDescription('Geminid crossings at 120 kilometers altitude.')
@@ -221,47 +282,47 @@ test('individual local crossings are keyboard accessible and survive switching m
 test.describe('landscape observation settings', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true })
 
-  test('the initial form fits the site, time and shortcuts alongside each other', async ({
+  test('the landscape rail keeps the preview and action visible through form navigation', async ({
     page: p,
   }) => {
     await button(p, 'Close observation settings').tap()
     await button(p, 'Observation settings').tap()
     const dialog = p.getByRole('dialog', { name: 'Observation settings', exact: true })
-    const shower = field(p, 'Meteor shower')
+    const shower = selectedShower(p)
     const date = field(p, 'Start date (UTC)')
     const preset = button(p, 'Use Chicago preset')
-    const cue = dialog.getByText('Scroll for meteor activity and display')
     const submit = button(p, 'Restart observation')
+    const sections = dialog.getByRole('group', { name: 'Observation sections' })
     await expect(shower).toBeFocused()
-    await expect(cue).toBeInViewport({ ratio: 1 })
-    await expect(
-      dialog.getByRole('heading', { name: 'Location & time', exact: true }),
-    ).toBeVisible()
+    await expect(sections).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByRole('heading', { name: 'Observing site' })).toBeVisible()
     await expect(date).toHaveAccessibleDescription('All dates and times are UTC.')
     for (const control of [
       shower,
-      button(p, 'Use peak date'),
-      preset,
       date,
       field(p, 'Start time (UTC)'),
+      button(p, 'Use peak date'),
+      preset,
       field(p, 'Latitude (°)'),
       field(p, 'Longitude (°)'),
       field(p, 'Elevation (m)'),
-      button(p, 'Preview details'),
-      submit,
-    ])
+    ]) {
+      await control.focus()
       await expect(control).toBeInViewport({ ratio: 1 })
-    const left = (await shower.boundingBox())!
-    expect((await date.boundingBox())!.x).toBeGreaterThan(left.x + left.width)
+      await expect(button(p, 'Preview details')).toBeInViewport({ ratio: 1 })
+      await expect(submit).toBeInViewport({ ratio: 1 })
+    }
+    expect((await dialog.locator('.cw-stack').boundingBox())!.width).toBeLessThan(422)
     await button(p, 'Use peak date').press('Tab')
-    await expect(date).toBeFocused()
-    await field(p, 'Elevation (m)').press('Tab')
     await expect(preset).toBeFocused()
+    await p.keyboard.press('Tab')
+    await expect(field(p, 'Latitude (°)')).toBeFocused()
+    await setupTab(p, 'Sky & display')
     await dialog.getByText('Display', { exact: true }).scrollIntoViewIfNeeded()
-    await expect(cue).toBeHidden()
+    await expect(sections).toBeInViewport({ ratio: 1 })
     await expect(submit).toBeInViewport({ ratio: 1 })
-    await shower.focus()
-    await expect(cue).toBeVisible()
+    await setupTab(p, 'Start')
+    await expect(shower).toBeInViewport({ ratio: 1 })
   })
 
   test('reflow preserves the same draft and exposes the first invalid control', async ({
@@ -275,7 +336,7 @@ test.describe('landscape observation settings', () => {
     await p.setViewportSize({ width: 390, height: 844 })
     await expect(latitude).toBeFocused()
     await expect(latitude).toHaveValue('95')
-    await expect(details).toBeHidden()
+    await expect(details).toBeInViewport({ ratio: 1 })
     await p.setViewportSize({ width: 844, height: 390 })
     await details.tap()
     await expect(details).toHaveAttribute('aria-expanded', 'true')
@@ -304,7 +365,7 @@ test.describe('landscape observation settings', () => {
     await expect(elevation).toBeInViewport({ ratio: 1 })
     await expect(p.getByText('Elevation (m)', { exact: true })).toBeInViewport({ ratio: 1 })
     await expect(button(p, 'Preview details')).toBeInViewport({ ratio: 1 })
-    await expect(p.getByText('Scroll for meteor activity and display')).toBeHidden()
+    await expect(p.getByRole('group', { name: 'Observation sections' })).toBeHidden()
   })
 })
 
@@ -317,27 +378,30 @@ test.describe('touch observation', () => {
     const preview = settings.getByRole('region', { name: 'Observation preview' })
     const details = button(p, 'Preview details')
     const submit = button(p, 'Restart observation')
-    await field(p, 'Meteor shower').selectOption('PER')
+    await chooseShower(p, 'PER')
     await expect(preview.getByText(/Out of season/i)).toBeInViewport({ ratio: 1 })
     await expect(submit).toBeInViewport({ ratio: 1 })
     await expect(details).toBeInViewport({ ratio: 1 })
     await expect(details).toHaveAttribute('aria-expanded', 'false')
     await details.tap()
     await expect(details).toHaveAttribute('aria-expanded', 'true')
-    await expect(settings.getByText(/0\.0% of peak/)).toBeVisible()
+    await expect(
+      settings.getByRole('group', { name: 'Preview details' }).getByText(/0\.0% of peak/),
+    ).toBeVisible()
     await expect(submit).toBeInViewport({ ratio: 1 })
     await details.tap()
     await button(p, 'Use peak date').tap()
     await expect(submit).toHaveAccessibleDescription(/13 Aug 2026.*08:00:00 UTC/)
     await p.setViewportSize({ width: 390, height: 844 })
-    await expect(details).toBeHidden()
-    await expect(preview.getByText(/96\.1% of peak/)).toBeInViewport({ ratio: 1 })
+    await expect(details).toBeInViewport({ ratio: 1 })
+    await expect(preview.locator('.values').getByText(/96\.1%/)).toBeInViewport({ ratio: 1 })
     await expect(submit).toBeInViewport({ ratio: 1 })
   })
   test('setup actions remain visible and invalid fields can be reached across rotation', async ({
     page: p,
   }) => {
     const settings = p.getByRole('dialog', { name: 'Observation settings' })
+    await setupTab(p, 'Meteors')
     const advanced = settings.getByText('Advanced shower settings', { exact: true })
     const submit = button(p, 'Restart observation')
     const seed = field(p, 'Simulation seed')
@@ -400,9 +464,11 @@ test.describe('touch observation', () => {
     page: p,
   }) => {
     const details = button(p, 'Preview details')
+    await setupTab(p, 'Meteors')
     await field(p, 'Show Geminid flights').uncheck()
     await details.tap()
     await expect(details).toHaveAttribute('aria-expanded', 'true')
+    await setupTab(p, 'Start')
     const elevation = field(p, 'Elevation (m)')
     await elevation.focus()
     await raiseKeyboard(p)

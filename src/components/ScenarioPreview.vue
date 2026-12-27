@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, useTemplateRef, watch, ref, nextTick } from 'vue'
-import { Eye, EyeOff, Pause, Play, RotateCcw, Minus, Plus } from '@lucide/vue'
+import OpeningTransport from './OpeningTransport.vue'
+import { Eye, EyeOff, Monitor, Smartphone, RectangleHorizontal, Scan } from '@lucide/vue'
 import { skyGestures } from '../observer/gestures'
 import { stepZoom, turn } from '../observer/view'
 import { cameraTurnStep } from '../observer/cameraControls'
-import { shapes, fromOpening, type Shape } from '../observer/composition'
+import { shapes, type Shape } from '../observer/composition'
 import type { useScenarioPreview } from '../observer/scenarioPreview'
 
 const props = defineProps<{
   preview: ReturnType<typeof useScenarioPreview>
   aspect: number
+  linked: boolean
+  turned: boolean
   at: number
   valid: boolean
   until: number
@@ -17,7 +20,7 @@ const props = defineProps<{
 const shape = defineModel<Shape>('shape', { required: true })
 const hide = defineModel<boolean>('hide', { required: true })
 const emit = defineEmits<{ retry: []; useView: []; replay: [] }>()
-const { view, rect, pending, ready, error, cursor, playing, seek, toggle } = props.preview
+const { view, rect, pending, ready, error, toggle } = props.preview
 const stage = useTemplateRef('stage')
 const reveal = useTemplateRef('reveal')
 const canvas = useTemplateRef('frame')
@@ -97,10 +100,23 @@ watch(hide, async (hidden) => {
         <button
           v-for="(label, id) in shapes"
           :key="id"
+          :aria-label="label"
+          :title="label"
           :aria-pressed="shape === id"
           @click="shape = id"
         >
-          {{ label }}
+          <component
+            :is="
+              {
+                current: Scan,
+                desktop: Monitor,
+                portrait: Smartphone,
+                landscape: RectangleHorizontal,
+              }[id]
+            "
+            :size="15"
+            aria-hidden="true"
+          /><span>{{ label }}</span>
         </button>
       </div>
       <button
@@ -119,7 +135,7 @@ watch(hide, async (hidden) => {
         role="group"
         tabindex="0"
         aria-label="Preview sky"
-        aria-description="Drag or use arrow keys to turn. Plus and minus zoom. Space plays or pauses. Use this view keeps the framing."
+        aria-description="Drag or use arrow keys to turn. Plus and minus zoom. Space plays or pauses. Use preview camera copies the framing."
         :style="{ width: size.width + 'px', height: size.height + 'px' }"
         v-on="gestures"
         @keydown="point"
@@ -140,87 +156,24 @@ watch(hide, async (hidden) => {
         <Eye :size="16" /> Show controls
       </button>
     </div>
-    <div v-show="!hide" class="transport">
-      <div class="scrub">
-        <span class="ui-number" aria-live="off" :title="new Date(cursor).toISOString()">{{
-          fromOpening(cursor - at)
-        }}</span>
-        <input
-          type="range"
-          min="0"
-          :max="Math.max(until, cursor - at)"
-          step="1"
-          :value="cursor - at"
-          :aria-valuetext="fromOpening(cursor - at) + ' from opening'"
-          aria-label="Preview position"
-          :disabled="!valid || !ready"
-          @input="seek(at + Number(($event.target as HTMLInputElement).value))"
-        />
-      </div>
-      <div class="bar">
-        <button
-          class="ui-button"
-          :disabled="!valid || !ready"
-          aria-label="Replay preview"
-          title="Replay preview"
-          @click="emit('replay')"
-        >
-          <RotateCcw :size="16" />
-        </button>
-        <button
-          class="ui-primary"
-          :disabled="!valid || !ready"
-          :aria-label="playing ? 'Pause preview' : 'Play preview'"
-          @click="toggle"
-        >
-          <Pause v-if="playing" :size="16" /><Play v-else :size="16" /> {{ preview.rate.value }}×
-        </button>
-        <button class="ui-button" aria-label="Zoom preview in" @click="stepZoom(view, -5)">
-          <Plus :size="16" />
-        </button>
-        <button class="ui-button" aria-label="Zoom preview out" @click="stepZoom(view, 5)">
-          <Minus :size="16" />
-        </button>
-        <button class="ui-button use" :disabled="!valid || !ready" @click="emit('useView')">
-          Use this view
-        </button>
-      </div>
-    </div>
+    <OpeningTransport
+      v-if="!hide && !linked"
+      :preview="preview"
+      :at="at"
+      :valid="valid"
+      :until="until"
+      :turned="turned"
+      @use-view="emit('useView')"
+      @replay="emit('replay')"
+    />
   </div>
 </template>
 <style scoped>
-.preview {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  min-height: 0;
-}
-.shape-row,
-.transport {
-  background: var(--panel);
-  padding: var(--space-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  z-index: 1;
-}
-.ui-segments {
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-}
-.ui-segments button {
-  flex: 1 1 auto;
-  padding-inline: 9px;
-}
+.preview,
 .stage {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: 1;
+  position: absolute;
+  inset: 0;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
@@ -229,98 +182,119 @@ watch(hide, async (hidden) => {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 200vmax var(--background);
   touch-action: none;
   cursor: grab;
+  box-shadow: 0 0 0 200vmax #07090d;
 }
 .frame:active {
   cursor: grabbing;
 }
-.frame:focus-visible {
-  outline: 2px solid var(--mint);
-  outline-offset: -3px;
-}
-.frame::after {
-  position: absolute;
-  content: '';
-  inset: 0;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-.full .frame::after {
-  display: none;
-}
+.shape-row,
+.reveal,
 .notice {
   position: absolute;
-  inset: 0;
-  padding: var(--space-2);
-  background: var(--background);
-  display: grid;
-  place-content: center;
-  text-align: center;
-  gap: var(--space-2);
-  overflow: auto;
-}
-.bar,
-.scrub {
+  right: max(var(--carbon-gap), env(safe-area-inset-right));
+  top: var(--carbon-gap);
+  z-index: 1;
   display: flex;
-  gap: var(--space-1);
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
+  gap: 5px;
+  border-radius: 6px;
+  background: var(--carbon-deep);
+  box-shadow: var(--carbon-shadow);
+  padding: 5px;
 }
-.scrub {
-  flex: 1 1 160px;
-  min-width: 0;
-  gap: var(--space-3);
+.shape-row .ui-segments {
+  padding: 0;
+  gap: 3px;
 }
-.scrub input {
-  flex: 1;
-  min-width: 52px;
+.shape-row .ui-segments button {
+  flex: auto;
+  white-space: nowrap;
 }
-.scrub span {
-  overflow-wrap: anywhere;
-  min-width: 64px;
-  font-size: var(--size-note);
-  color: var(--secondary);
+.shape-row svg {
+  flex: none;
 }
-.bar button,
-.shape-row > .ui-button {
-  min-width: var(--control-height);
+.shape-row button {
+  min-height: var(--carbon-row);
+  border: none;
+  font-size: 13px;
+  gap: 5px;
+  padding: 3px 8px;
+}
+.shape-row button[aria-pressed='true'] {
+  background: var(--carbon-selected);
+  color: var(--carbon-text);
+}
+.shape-row button[aria-pressed='true']::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.notice {
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 40vw;
+  padding: 12px;
 }
 .reveal {
-  position: absolute;
-  bottom: 6px;
-  right: 6px;
-  background: var(--panel);
-  opacity: 0.72;
+  top: auto;
+  bottom: 8px;
+  right: 8px;
+  opacity: 0.8;
+  padding-inline: 10px;
 }
-@media (max-width: 760px), (max-height: 600px) {
-  .shape-row,
-  .transport {
-    gap: 4px;
-    padding: 4px;
+.frame:focus-visible:after {
+  content: 'Arrow keys to turn · + / − to zoom';
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--text);
+  background: var(--carbon-deep);
+  padding: 6px;
+  border-radius: 3px;
+  font-size: 12px;
+}
+@media (max-width: 980px), (max-height: 600px) {
+  .shape-row span {
+    display: none;
   }
-  .ui-segments button {
-    padding-inline: 5px;
-    font-size: var(--size-note);
-  }
-  .bar,
-  .shape-row {
-    flex-wrap: nowrap;
+  .shape-row button {
+    min-height: 34px;
+    min-width: 34px;
+    padding: 3px;
   }
   .shape-row .ui-segments {
-    flex-wrap: nowrap;
+    gap: 0;
   }
-  .bar button {
-    padding-inline: 5px;
-  }
-  .bar .use {
-    font-size: var(--size-note);
+  .shape-row {
+    top: 8px;
+    right: max(8px, env(safe-area-inset-right));
   }
 }
-@media (max-height: 380px), (max-width: 360px) {
-  .scrub span {
-    min-width: 0;
+@media (max-width: 760px) and (orientation: portrait), (max-width: 559px) {
+  .shape-row {
+    top: 76px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
   }
+  .shape-row button {
+    min-width: 41px;
+    min-height: 39px;
+  }
+  .notice {
+    top: 132px;
+    transform: none;
+    right: 12px;
+    max-width: calc(100% - 24px);
+    z-index: 3;
+  }
+}
+:root[data-keyboard] .shape-row {
+  display: none;
 }
 </style>

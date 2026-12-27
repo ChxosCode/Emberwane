@@ -7,8 +7,8 @@
 [Observation and navigation](carbon-neutral.md) and [D2 Flight](carbon-flight.md) established the direction. The remaining review order is provisional.
 
 1. **[Carbon II.C · Scientific workspaces](carbon-studies.md) · Implemented locally.** Summary First brings configurable readings and independent editor and graph layouts to Flight, Train and Recovery.
-2. **Carbon II.D · Observation and scenario dialogs · Next for review.** Review settings, Explore, scenario openings, library and private resume, file exchange and authored meteor actions. Keep the consequences of each save, replacement and cancellation clear.
-3. **Carbon II.E · Shared controls and verification.** Check Camera, Help, Current view, feedback, confirmations and recovery states. Verify complete journeys on desktop and compact screens, including keyboard and touch interaction, accessible readings, saved work and the new weather controls.
+2. **[Carbon II.D · Observation and scenario dialogs](carbon-dialogs.md) · Implemented locally.** The shared rail and compact editors use the Linked Strip, floating by default with optional attachment. Observation, opening and meteor placement edits survive rail switches.
+3. **Carbon II.E · Shared controls and verification · Next.** Check Camera, Help, Current view, feedback, confirmations and recovery states. Verify complete journeys on desktop and compact screens, including keyboard and touch interaction, accessible readings, saved work and the new weather controls.
 
 **Atmosphere and clouds.** This work brings the atmospheric part of [Living Environments](#15-living-environments) forward. [Phase A](cloud-study.md) selected Prototype B, with volumetric low clouds and a high sheet. [Phase B](clear-sky.md) integrates the clear sky and shared optical profile. [Phase C](procedural-clouds.md) adds repeatable weather, cloud placement and direct transmission measurements to the dedicated viewer.
 

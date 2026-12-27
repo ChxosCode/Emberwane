@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { showModels, expectFlightModel, openTool } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -12,6 +13,7 @@ async function open(page: Page) {
   await page.goto('/')
   await run('Pause', 'Observation settings')
   await field(page, 'Start time (UTC)').fill('08:01:26')
+  await setupTab(page, 'Meteors')
   await field(page, 'Show Geminid flights').check()
   await field(page, 'Sky model').selectOption('thermal')
   await run('Restart observation')

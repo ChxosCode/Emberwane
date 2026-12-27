@@ -4,6 +4,8 @@ import type { Scenario, ScenarioOpening } from '../scenarios'
 import type { CompositionRequest } from '../observer/compositionAccess'
 import type { ScenarioLibraryController } from '../observer/libraryTypes'
 import type { Observer } from '../observer/scenarioPreview'
+import { useCarbonWorkspace } from '../observer/carbonWorkspace'
+import type { OpeningSession } from '../observer/openingSession'
 import type ScenarioPanel from './ScenarioPanel.vue'
 const { app, library } = defineProps<{ app: Observer; library: ScenarioLibraryController }>()
 defineEmits<{ settings: []; aurora: [] }>()
@@ -11,6 +13,16 @@ const dialog = useTemplateRef('dialog')
 const panel = useTemplateRef<InstanceType<typeof ScenarioPanel>>('panel')
 const module = shallowRef<typeof ScenarioPanel>()
 const issue = ref('')
+const rail = useCarbonWorkspace()
+const parked = shallowRef<OpeningSession | null>(null)
+function saveDraft(draft: OpeningSession | null) {
+  parked.value = draft
+  rail.drafts.edit = !!draft
+}
+watch(
+  () => rail.resetToken,
+  () => saveDraft(null),
+)
 const active = shallowRef<{
   sky: Scenario
   current: ScenarioOpening
@@ -22,6 +34,7 @@ function close() {
   panel.value?.stop()
   dialog.value.close()
   active.value = undefined
+  if ('file' in request) app.thumbnails.clear()
   request = {}
   app.holdComposition(false)
 }
@@ -48,6 +61,7 @@ async function load() {
 }
 function show(next: CompositionRequest = {}) {
   if (!dialog.value || dialog.value.open || app.inspection.inspecting) return
+  if ('file' in next) app.thumbnails.clear()
   request = next
   app.holdComposition(true)
   dialog.value.showModal()
@@ -67,7 +81,7 @@ defineExpose({ show })
 <template>
   <dialog
     ref="dialog"
-    class="compose-host"
+    class="compose-host carbon-surface carbon-dialog"
     aria-label="Scenario"
     :class="{ loaded: active && module }"
     @cancel.prevent="panel ? panel.cancel() : close()"
@@ -79,6 +93,8 @@ defineExpose({ show })
       :app="app"
       :library="library"
       v-bind="active"
+      :parked="parked"
+      @draft="saveDraft"
       @close="close"
       @settings="$emit('settings')"
       @aurora="$emit('aurora')"

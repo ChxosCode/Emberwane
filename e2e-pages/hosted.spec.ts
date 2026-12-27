@@ -1,3 +1,4 @@
+import { chooseShower } from '../e2e/setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
 import { checkGuideRecovery } from '../tools/release/guideRecovery'
@@ -122,7 +123,7 @@ test.describe('mobile Pages navigation', () => {
     await start(page)
     await button(page, 'Observation settings').tap()
     const settings = page.getByRole('dialog', { name: 'Observation settings' })
-    await settings.getByLabel('Meteor shower', { exact: true }).selectOption('PER')
+    await chooseShower(page, 'PER')
     await expect(settings).toContainText('Out of season')
     await button(page, 'Use peak date').tap()
     await expect(settings.getByLabel('Start date (UTC)')).toHaveValue('2026-08-13')

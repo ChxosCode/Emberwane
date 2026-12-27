@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { showModels, expectFlightModel, openTool } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -62,8 +63,10 @@ test('a guided fireball leaves the custom observation and its saved experiment i
 }) => {
   await demo(page)
   await choose(page, 'Custom observation')
+  await setupTab(page, 'Meteors')
   await expect(field(page, 'Show Geminid flights')).toBeChecked()
   await expect(field(page, 'Show entry markers')).not.toBeChecked()
+  await setupTab(page, 'Start')
   await field(page, 'Start time (UTC)').fill('08:01:26')
   await button(page, 'Start observation').click()
   const panel = button(page, 'Geminids activity')

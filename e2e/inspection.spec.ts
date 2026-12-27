@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openActivity, openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { flightPreview, showModels, openTool, waitForSurvey } from './tools'
@@ -8,6 +9,7 @@ async function open(p: Page, time = '08:00:00') {
   await button(p, 'Pause').click()
   await p.keyboard.press('m')
   await p.getByLabel('Start time (UTC)').fill(time)
+  await setupTab(p, 'Meteors')
   await p.getByLabel('Show Geminid flights').check()
   await button(p, 'Restart observation').click()
   await openActivity(p)

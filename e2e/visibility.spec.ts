@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openActivity, openConditions, openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { flightPreview, showModels, openTool, waitForSurvey } from './tools'
@@ -12,6 +13,7 @@ async function sky(page: Page, date = '2026-12-14', time = '08:00:00') {
   await button(page, 'Observation settings').click()
   await page.getByLabel('Start date (UTC)').fill(date)
   await page.getByLabel('Start time (UTC)').fill(time)
+  await setupTab(page, 'Meteors')
   await page.getByLabel('Show Geminid flights').check()
   await button(page, 'Restart observation').click()
   await openActivity(page)

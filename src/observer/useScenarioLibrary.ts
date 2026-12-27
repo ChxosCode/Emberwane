@@ -8,7 +8,7 @@ import type {
   Result,
   WorkspaceSummary,
 } from '../persistence'
-import type { Scenario } from '../scenarios'
+import { resolveTime, type Scenario } from '../scenarios'
 import { showerRegistry } from '../simulation/showers'
 import { changedSky, type SkyLink } from './scenarioLinks'
 import { sameSettings } from './workProtection'
@@ -87,6 +87,7 @@ export function useScenarioLibrary(
     filePreview: null,
     fileTitle: '',
     fileChanged: false,
+    workingOpeningUtcMs: null,
     get importedTitle() {
       return links.current.value.importedTitle
     },
@@ -350,6 +351,7 @@ export function useScenarioLibrary(
 
   function reset() {
     ui.error = ui.notice = ''
+    if (!guard) ui.warning = ''
     ui.retryLabel = 'Retry'
     ui.conflict = false
   }
@@ -422,10 +424,17 @@ export function useScenarioLibrary(
     ui.host = host
   }
 
+  // The same list can live under Explore or in its own native dialog.
+  // A dismissed controller retains its last page but no longer owns a list.
+  function browsingList() {
+    return !!ui.host && ui.page === 'list'
+  }
+
   function clearFile() {
     ui.filePreview = null
     ui.fileTitle = ''
     ui.fileChanged = false
+    ui.workingOpeningUtcMs = null
     listError = ''
     listRetry = 'Retry'
   }
@@ -508,7 +517,7 @@ export function useScenarioLibrary(
     // including the inspector and conflict dialog, create a local copy.
     const savingLink = guard?.sources[0]?.link ?? links.current.value
     if (action === 'create' && savingLink.importedTitle) action = 'copy'
-    if (!guard) fromList = ui.host === 'explore' && ui.page === 'list' && action !== 'list'
+    if (!guard) fromList = browsingList() && action !== 'list'
     present(ui.host ?? (ui.inspecting || !exploring ? 'standalone' : 'explore'))
     ui.page = action
     ui.unavailable = null
@@ -578,6 +587,7 @@ export function useScenarioLibrary(
     ui.fileTitle = ''
     ui.filePreview = null
     ui.fileChanged = false
+    ui.workingOpeningUtcMs = null
     return true
   }
 
@@ -622,6 +632,11 @@ export function useScenarioLibrary(
           : origin?.link.record?.id === item.id
             ? origin.sky
             : null
+      // A divergent checkpoint may belong to a different sky. Only the
+      // matching active or parked sky can supply a working opening time.
+      ui.workingOpeningUtcMs = working
+        ? resolveTime(working.sky.epochUtcMs, working.opening.time)
+        : null
       ui.fileChanged =
         !!(working && !sameSettings(working, saved.scenario)) ||
         ui.workspaces.some((work) => work.owner === item.id && work.diverged)
@@ -869,7 +884,9 @@ export function useScenarioLibrary(
       sources.push({ link: origin.link, sky: origin.sky })
     if (!sources.length) return proceedWithChange()
     guard = { sources, proceed: proceedWithChange, file, applying }
-    fromList = ui.host === 'explore' && (ui.page === 'list' || file)
+    // Retain the reviewed import through the guard. Dismissing its owner
+    // would release playback and clear the identity checked by openFile.
+    fromList = browsingList() || file
     present(ui.host ?? 'standalone')
     showGuard()
   }
@@ -942,8 +959,7 @@ export function useScenarioLibrary(
     page: 'discardWork' | 'resumeWork' | 'conflictWork' | 'unavailableWork',
     item: WorkspaceSummary | null,
   ) {
-    if (ui.page !== 'conflictWork' || !ui.host)
-      fromList = ui.host === 'explore' && ui.page === 'list'
+    if (ui.page !== 'conflictWork' || !ui.host) fromList = browsingList()
     present(ui.host ?? (exploring ? 'explore' : 'standalone'))
     ui.page = page
     ui.selectedWork = item
@@ -1056,7 +1072,11 @@ export function useScenarioLibrary(
     ui.error = changed
       ? 'This work changed or was removed. Retry to review what is available now.'
       : problem.message
-    if (ui.page === 'conflictWork' || ui.page === 'replaceWork' || ui.host === 'standalone')
+    if (
+      ui.page === 'conflictWork' ||
+      ui.page === 'replaceWork' ||
+      (ui.host === 'standalone' && !fromList)
+    )
       retry = reviewConflict
     else if (
       ui.page === 'discardWork' ||

@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 import { expectFlightModel, delayOneReply, openTool, showModels, showFlightGraph } from './tools'
 
@@ -108,6 +109,7 @@ test('a missing initial solution reports failure and can be retried from the sam
   await page.goto('/')
   await click(page, 'Pause', 'Observation settings')
   await page.getByLabel('Start time (UTC)').fill('08:01:26')
+  await setupTab(page, 'Meteors')
   await page.getByLabel('Show Geminid flights').check()
   await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')
   await click(page, 'Restart observation', 'Geminids activity', 'Inspect flight')

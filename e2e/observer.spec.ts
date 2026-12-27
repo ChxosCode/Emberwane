@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { openActivity, openSubject } from './observationRoutes'
 import { waitForSurvey } from './tools'
@@ -139,6 +140,7 @@ test('the UTC map locates the radiant, rewinds Earth rotation and restores the p
   await page.keyboard.press('m')
   const dialog = page.getByRole('dialog', { name: 'Observation settings' })
   await expect(dialog).toBeVisible()
+  await setupTab(page, 'Meteors')
   await dialog.getByLabel('Show Geminid flights').uncheck()
   await expect(dialog).toContainText('196.8° AZ · 80.7° ALT')
   await dialog.getByRole('button', { name: 'Start observation', exact: true }).click()
@@ -191,8 +193,10 @@ test('map inputs respect UTC midnight, location, seasonal coverage and validatio
   await page.keyboard.press('Space')
   await page.getByRole('button', { name: 'Observation settings' }).click()
   const dialog = page.getByRole('dialog')
+  await setupTab(page, 'Meteors')
   await dialog.getByLabel('Show Geminid flights').uncheck()
   const apply = dialog.getByRole('button', { name: 'Start observation', exact: true })
+  await setupTab(page, 'Start')
   const latitude = dialog.getByLabel('Latitude (°)')
   await latitude.fill('91')
   await apply.click()
@@ -244,6 +248,7 @@ test('inspect and replay Geminid entries independently of camera, seed filters a
 }) => {
   await page.keyboard.press('Space')
   await page.keyboard.press('m')
+  await setupTab(page, 'Meteors')
   await page.getByLabel('Show Geminid flights').uncheck()
   await page.getByRole('checkbox', { name: 'Show entry markers' }).check()
   await page.getByRole('button', { name: 'Start observation', exact: true }).click()
@@ -312,6 +317,7 @@ test('a fading marker from before the start seeks to its precise entry and recen
 }) => {
   await page.keyboard.press('Space')
   await page.keyboard.press('m')
+  await setupTab(page, 'Meteors')
   await page.getByLabel('Show Geminid flights').uncheck()
   await page.getByRole('button', { name: 'Start observation', exact: true }).click()
   await openSubject(page, 'Meteors')
@@ -351,6 +357,7 @@ test.describe('entry inspector on touch screens', () => {
   test('toggles the panels, inspects a crossing and returns to the demo', async ({ page }) => {
     await page.getByRole('button', { name: 'Pause', exact: true }).tap()
     await page.getByRole('button', { name: 'Observation settings' }).tap()
+    await setupTab(page, 'Meteors')
     await page.getByLabel('Show Geminid flights').uncheck()
     await page.getByLabel('Show entry markers').check()
     await page.getByRole('button', { name: 'Start observation', exact: true }).tap()

@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { showModels, openTool } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -100,6 +101,7 @@ test('the alternate sky keeps its site, date and model on a compact display', as
   await start(page)
   await expect(page.getByLabel('Min. mass')).toHaveValue('1')
   await button(page, 'Observation settings').click()
+  await setupTab(page, 'Meteors')
   await expect(page.getByLabel('Show Southern Test flights')).toBeChecked()
   await expect(page.getByLabel('Start time (UTC)')).toHaveValue('00:00:00')
   await button(page, 'Restart observation').click()
@@ -157,7 +159,7 @@ test('an empirical-only shower still restores and resets visual experiments', as
   await click('Restore last experiment')
   await openTool(page, 'Emission')
   await expect(button(page, 'Spectral')).toHaveAttribute('aria-pressed', 'true')
-  await click('Edit experiment')
+  await openTool(page, 'Edit experiment')
   await click('Reset entire experiment')
   await click('Reset experiment')
   await openTool(page, 'Emission')

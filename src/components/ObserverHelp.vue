@@ -556,6 +556,12 @@ defineExpose({ show })
           <details v-if="map && !inspection.inspecting">
             <summary>Compose a scenario and preview its opening</summary>
             <p>
+              Switch tools on the rail to keep unfinished settings, timing and opening edits in this
+              visit. Close the workspace to return to the sky. On the Linked Strip choose
+              <strong>Attach</strong> or <strong>Detach</strong> to move the timeline and use the
+              chart button to hide it. Folding the editor keeps the strip available.
+            </p>
+            <p>
               Choose <strong>Explore → Winter’s Last Light</strong> to watch three authored Geminids
               over Mountain Valley, or start with your own sky. Open
               <strong>Explore → Scenario</strong> or <strong>More → Scenario</strong>. The live
@@ -564,17 +570,20 @@ defineExpose({ show })
             <p>
               Choose <strong>Edit opening</strong> for a fixed UTC or signed seconds from the
               observation start. Set the camera, vertical field of view, speed and autoplay.
-              <strong>Frame for opening</strong> starts three seconds before first light at 1×.
-              Change that lead under <strong>Begin before a meteor</strong>.
+              <strong>Frame for opening</strong> starts three seconds before first light at 1×. Use
+              <strong>Time</strong> for the start rule and playback, <strong>Camera</strong> for the
+              view and <strong>Meteor</strong> to change that lead.
             </p>
             <p>
-              Choose a screen shape and try <strong>Preview peak</strong>. Framing estimates
-              describe the luminous path. Off-camera flashes can still light the ground. Playback
-              above 1× hides authored flights.
+              The Linked Strip connects each thumbnail to atmospheric entry. Select one in Scenario
+              to review the meteor. In Preview, selecting it seeks its brightest received instant if
+              available. Framing estimates describe the luminous path. Off-camera flashes can still
+              light the ground. Playback above 1× hides authored flights.
             </p>
             <p>
               Drag the preview or focus it and use arrows, plus and minus.
-              <strong>Use this view</strong> copies the framing.
+              <strong>Use preview camera</strong> copies your rehearsal framing.
+              <strong>Copy live camera</strong> copies the held observation instead.
               <strong>Apply opening</strong> updates your working sky. Save separately.
               <strong>Replay opening</strong> keeps your edits and plays from the chosen time. Reset
               view moves the camera alone.

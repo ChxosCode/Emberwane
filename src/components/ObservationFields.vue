@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { locationDrafts, useWorkspaceDrafts } from '../observer/workspaceDrafts'
-import { nextTick, onMounted, reactive, useId } from 'vue'
+import { computed, nextTick, onMounted, reactive, useId } from 'vue'
+import { MapPin } from '@lucide/vue'
+import { exampleObservation } from '../observer/examples'
+import { sameSettings } from '../observer/sameSettings'
 import type { SetupDraft } from '../observer/setupDraft'
 import { quantity, unitName } from '../observer/controlSemantics'
 import { shouldCommitDraft } from '../observer/draftValidation'
@@ -8,6 +11,11 @@ import { revealEditor } from '../observer/keyboardViewport'
 
 const props = defineProps<{ location: SetupDraft['location'] }>()
 const id = useId()
+const chicago = exampleObservation('watch').site
+const atChicago = computed(() => {
+  const { latitudeDeg, longitudeDeg, elevationM } = props.location
+  return sameSettings({ latitudeDeg, longitudeDeg, elevationM }, chicago)
+})
 const fields = [
   {
     key: 'date',
@@ -160,13 +168,14 @@ defineExpose({ resetDraft })
 </script>
 
 <template>
-  <section>
-    <div class="location-heading">
-      <h3>Location &amp; time</h3>
-      <small :id="id + '-utc'">All dates and times are UTC.</small>
+  <span hidden :id="id + '-utc'">All dates and times are UTC.</span>
+  <template v-for="(group, index) in [rows.slice(0, 2), rows.slice(2)]" :key="index">
+    <div v-if="index" class="location-heading">
+      <h3><MapPin :size="16" />Observing site</h3>
+      <small>{{ atChicago ? 'Chicago' : 'Custom site' }}</small>
     </div>
-    <div class="fields">
-      <div v-for="field in rows" :key="field.key" class="field">
+    <div class="fields" :class="{ site: index }">
+      <div v-for="field in group" :key="field.key" class="field">
         <label :for="id + field.key">{{ field.label }}</label>
         <input
           :id="id + field.key"
@@ -198,109 +207,107 @@ defineExpose({ resetDraft })
           </button>
         </template>
       </div>
-      <small :id="id + '-sign'">Use negative coordinates for south and west.</small>
     </div>
-  </section>
+    <slot v-if="!index" />
+  </template>
+  <small :id="id + '-sign'">Use negative coordinates for south and west.</small>
 </template>
-
 <style scoped>
-section {
-  padding: var(--space-3) 0 0;
-  border-top: 1px solid var(--line);
-  margin-bottom: var(--space-2);
-}
-h3 {
-  margin: 0;
-  font-size: var(--size-section);
-  font-weight: 550;
-}
 .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-2);
+  gap: 8px;
+}
+.fields.site {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .field {
   display: grid;
+  gap: 5px;
   align-content: start;
-  gap: 6px;
   min-width: 0;
-  font-size: var(--size-body);
 }
-input {
-  width: 100%;
-  height: var(--target);
-}
+.field label,
 small {
-  align-self: center;
-  color: var(--muted);
-  font-size: var(--size-note);
+  color: var(--secondary);
+  font-size: 12px;
   line-height: 1.4;
 }
-.validation-error {
-  color: var(--error);
+input.ui-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--carbon-row);
+  padding: 4px 7px;
+  font: 500 13px/1.25 var(--carbon-mono);
+  letter-spacing: -0.35px;
+  color-scheme: dark;
+}
+input::-webkit-date-and-time-value {
+  text-align: start;
+}
+input::-webkit-calendar-picker-indicator {
+  opacity: 0.62;
+  padding: 0;
+  margin: 0;
 }
 .field button {
-  min-height: var(--target);
-  color: var(--mint);
+  min-height: var(--carbon-row);
+  padding-inline: 3px;
+  font-size: 12px;
+  white-space: normal;
 }
-@media (max-height: 840px), (max-width: 440px) {
-  .fields {
-    column-gap: var(--space-2);
-  }
-  input {
-    padding-inline: 6px;
-    height: 40px;
+.field:has([aria-invalid='true']) {
+  grid-column: 1/-1;
+}
+.validation-error {
+  color: var(--carbon-warning);
+}
+.location-heading,
+.location-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.location-heading {
+  justify-content: space-between;
+  margin-top: 3px;
+}
+.location-heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 550;
+}
+@media (pointer: coarse) {
+  input.ui-field {
+    font-size: 16px;
+    letter-spacing: -0.7px;
+    padding-inline: 5px;
   }
 }
-@media (max-width: 360px) {
-  .fields {
+@container settings (max-width:330px) {
+  .fields.site {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  input.ui-field {
+    padding-inline: 4px;
+  }
+  input[type='date'],
+  input[type='time'] {
+    font-size: 13px;
+  }
+}
+@container settings (max-width:290px) {
+  .fields,
+  .fields.site {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (pointer: coarse) {
-  input {
-    min-height: var(--target);
-  }
-  input[type='number'] {
-    font-size: 16px;
-  }
+:root[data-short-keyboard] .field {
+  gap: 1px;
 }
-@container settings (min-width: 700px) and (min-height: 280px) {
-  section {
-    grid-column: 2;
-    grid-row: 1 / -1;
-    border-top: 0;
-    border-inline-start: 1px solid var(--line);
-    margin: 0;
-    padding: 0;
-    padding-inline-start: var(--space-5);
-  }
-  .location-heading {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
-  }
-  .fields {
-    column-gap: var(--space-3);
-  }
-  .field {
-    gap: var(--space-1);
-  }
-  input {
-    height: var(--target);
-  }
-}
-/* The software keyboard can leave only one field's height in view. Use
-   the single-column fallback's spare width to keep its label visible. */
-@container settings (min-width: 700px) and (height < 280px) {
-  .field {
-    grid-template-columns: 108px minmax(0, 1fr);
-    align-items: center;
-  }
-  .field :is(small, button) {
-    grid-column: 1 / -1;
-  }
+:root[data-short-keyboard] .field input {
+  height: 34px;
+  min-height: 34px;
 }
 </style>

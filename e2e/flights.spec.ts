@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openActivity, openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { flightPreview, showModels, showFlightGraph, openTool, waitForSurvey } from './tools'
@@ -6,6 +7,7 @@ async function openMap(page: Page, entries = false) {
   await page.goto('/?demo')
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
   await page.keyboard.press('m')
+  await setupTab(page, 'Meteors')
   await page.getByLabel('Show Geminid flights').check()
   if (entries) await page.getByLabel('Show entry markers').check()
   await page.getByRole('button', { name: 'Start observation', exact: true }).click()

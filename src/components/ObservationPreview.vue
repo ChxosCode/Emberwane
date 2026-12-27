@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, useId, useTemplateRef } from 'vue'
-import { ChevronDown } from '@lucide/vue'
+import { computed, ref, useId } from 'vue'
+import { ChevronDown, Telescope, TriangleAlert } from '@lucide/vue'
 import type { SetupPreview, setupConsequences } from '../observer/setupDraft'
 import { activityLabel } from '../observer/activityReadings'
 
@@ -14,12 +14,11 @@ const props = defineProps<{
 }>()
 defineEmits<{ enable: [] }>()
 const id = useId()
-const submit = useTemplateRef('submit')
 const expanded = ref(false)
 const assessment = computed(() => props.preview?.assessment)
 const issue = computed(() => (!props.preview ? 'Check your inputs' : props.seedError))
+const activity = computed(() => (props.preview ? activityLabel(props.preview.activity) : '—'))
 defineExpose({
-  focus: () => submit.value?.focus(),
   collapse: () => {
     expanded.value = false
   },
@@ -27,290 +26,232 @@ defineExpose({
 </script>
 
 <template>
-  <div role="region" aria-label="Observation preview" class="preview">
+  <div
+    role="region"
+    aria-label="Observation preview"
+    class="preview"
+    :class="{ warning: issue || assessment?.warnings.length, expanded }"
+    :inert="busy"
+  >
     <div class="overview">
-      <div class="status">
-        <div class="headline" :class="{ warning: assessment?.warnings.length, invalid: issue }">
-          <!-- Invalid drafts are announced by their field when committed. -->
-          <strong v-if="issue" :id="id + '-issue'">{{ issue }}</strong>
-          <strong v-else role="status" aria-atomic="true" :id="id + '-issue'">{{
-            assessment?.label || 'Meteor flights on'
-          }}</strong>
-          <span class="advice" v-if="!issue && assessment?.advice">{{ assessment.advice }}</span>
-        </div>
+      <div class="headline">
+        <component
+          :is="issue || assessment?.warnings.length ? TriangleAlert : Telescope"
+          :size="16"
+          aria-hidden="true"
+        />
+        <strong v-if="issue" id="setup-issue">{{ issue }}</strong>
+        <strong v-else role="status" aria-atomic="true" id="setup-issue">{{
+          assessment?.label || 'Meteor flights on'
+        }}</strong>
         <button
           v-if="preview && !issue && assessment?.layers !== 'flights'"
           type="button"
           class="ui-button enable"
-          :disabled="busy"
           @click="$emit('enable')"
         >
           Enable flights
         </button>
       </div>
-      <div :id="id + '-start'" class="start">
-        <strong v-if="result.start">Starts {{ result.start }}</strong>
-        <span v-else>Enter a valid location and UTC start.</span>
-        <span v-if="result.start" class="speed">{{ result.playback }}</span>
-        <strong v-if="result.warning" class="loss">{{ result.warning }}</strong>
+      <div v-if="preview" class="values">
+        <span
+          >Activity<strong>{{ activity }}<span class="ui-sr-only"> of peak</span></strong></span
+        >
+        <span
+          >Radiant<strong>{{
+            preview.radiant ? preview.radiant.altitudeDeg.toFixed(1) + '°' : '—'
+          }}</strong></span
+        >
+        <span
+          >Sun<strong>{{ preview.optics.sky.sun.altitudeDeg.toFixed(1) }}°</strong></span
+        >
+        <span
+          >Moon<strong>{{ preview.optics.moon.altitudeDeg.toFixed(1) }}°</strong></span
+        >
       </div>
+      <button
+        type="button"
+        class="ui-icon toggle"
+        aria-label="Preview details"
+        :aria-controls="id"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+        title="Preview details"
+      >
+        <ChevronDown :size="16" />
+      </button>
     </div>
-
-    <button
-      type="button"
-      class="ui-button toggle"
-      :aria-controls="id + '-details'"
-      aria-label="Preview details"
-      :aria-expanded="expanded"
-      @click="expanded = !expanded"
-    >
-      Details <ChevronDown :size="14" />
-    </button>
     <div
-      :id="id + '-details'"
+      :id="id"
       class="details ui-scroll"
-      :class="{ expanded }"
-      :tabindex="expanded ? 0 : undefined"
+      v-show="expanded"
+      tabindex="0"
       role="group"
       aria-label="Preview details"
     >
-      <div v-if="!issue && assessment?.advice" class="compact-advice">{{ assessment.advice }}</div>
-      <div v-if="assessment && !issue && assessment.warnings.length > 1" class="warning">
+      <p v-if="assessment?.advice">{{ assessment.advice }}</p>
+      <p v-if="assessment && assessment.warnings.length > 1" class="warning">
         {{ assessment.warnings.slice(1).join(' · ') }}
-      </div>
+      </p>
       <template v-if="preview">
-        <div class="readings">
-          <span
-            >Activity <b>{{ activityLabel(preview.activity) }} of peak</b></span
-          >
-          <span
-            >Sun <b>{{ preview.optics.sky.sun.altitudeDeg.toFixed(1) }}°</b></span
-          >
-          <span
-            >Moon <b>{{ preview.optics.moon.altitudeDeg.toFixed(1) }}°</b></span
-          >
-        </div>
-        <div class="readings">
-          <span>{{ radiantLabel }} radiant</span>
-          <b v-if="calendarUnavailable">Calendar guide unavailable</b>
-          <b v-else-if="!preview.radiant">{{
+        <p>
+          Activity {{ activity }} of peak · Sun {{ preview.optics.sky.sun.altitudeDeg.toFixed(1) }}°
+          · Moon {{ preview.optics.moon.altitudeDeg.toFixed(1) }}°
+        </p>
+        <p>
+          {{ radiantLabel }} radiant ·
+          <template v-if="calendarUnavailable">Calendar guide unavailable</template>
+          <template v-else-if="!preview.radiant">{{
             preview.activity ? 'Calendar guide unavailable' : '—'
-          }}</b>
-          <b v-else-if="preview.radiant.altitudeDeg < 0"
-            >Below horizon · {{ preview.radiant.altitudeDeg.toFixed(1) }}° ALT</b
+          }}</template>
+          <template v-else-if="preview.radiant.altitudeDeg < 0"
+            >Below horizon · {{ preview.radiant.altitudeDeg.toFixed(1) }}° ALT</template
           >
-          <b v-else
+          <template v-else
             >{{ preview.radiant.azimuthDeg.toFixed(1) }}° AZ ·
-            {{ preview.radiant.altitudeDeg.toFixed(1) }}° ALT</b
+            {{ preview.radiant.altitudeDeg.toFixed(1) }}° ALT</template
           >
-        </div>
+        </p>
       </template>
-      <div :id="id + '-changes'" class="changes">
-        <span v-if="result.current && result.current !== result.start"
-          >Now {{ result.current }}.
-        </span>
-        {{ result.view }} {{ result.replacement }}
-      </div>
+      <p v-if="result.current && result.current !== result.start">Now {{ result.current }}.</p>
+      <p id="setup-changes">{{ result.playback }}. {{ result.view }} {{ result.replacement }}</p>
     </div>
-    <button
-      ref="submit"
-      class="apply ui-primary"
-      :disabled="busy"
-      type="submit"
-      :aria-describedby="id + '-issue ' + id + '-start ' + id + '-changes'"
-    >
-      {{ result.action }}
-    </button>
   </div>
 </template>
-
 <style scoped>
 .preview {
-  display: grid;
-  gap: var(--space-2);
-  color: var(--secondary);
+  flex: none;
+  background: var(--carbon-deep);
+  padding: 11px var(--inset);
+  font-size: 12px;
   line-height: 1.35;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--size-note);
+  color: var(--secondary);
 }
 .overview {
-  display: contents;
+  position: relative;
+  display: grid;
+  gap: 6px;
 }
-.status,
-.start,
-.readings,
 .headline {
   display: flex;
+  gap: 6px;
   align-items: center;
-  justify-content: space-between;
-  gap: 2px var(--space-2);
-}
-.headline,
-.start,
-.readings {
   flex-wrap: wrap;
+  color: #9ee5d3;
+  min-height: 20px;
+  padding-right: 30px;
 }
-.headline {
-  color: var(--mint);
-  justify-content: flex-start;
+.headline strong {
+  font-size: 14px;
 }
-.advice {
+.warning .headline,
+.warning {
+  color: var(--carbon-warning);
+}
+.values {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
   color: var(--secondary);
 }
-.start {
-  grid-row: 3;
-  border-top: 1px solid var(--line);
-  padding-top: var(--space-2);
-}
-.start strong,
-b {
-  font-weight: 500;
+.values strong {
+  display: block;
+  font: 500 14px/1.4 var(--carbon-mono);
+  letter-spacing: -0.5px;
   color: var(--text);
 }
-.start .loss,
-.warning {
-  color: var(--action);
+.toggle.ui-icon {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  background: transparent;
+  color: var(--secondary);
+  min-height: var(--carbon-row);
+  width: var(--carbon-row);
 }
-.start .loss {
-  flex-basis: 100%;
-}
-.invalid {
-  color: var(--error);
-}
-.details {
-  display: grid;
-  gap: 2px;
-}
-.details.expanded {
-  padding-inline-start: var(--space-2);
-}
-.changes {
-  color: var(--muted);
-}
-.apply {
-  width: 100%;
-  min-height: var(--target);
-}
-.toggle,
-.compact-advice {
-  display: none;
+.toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
 .enable {
-  color: var(--mint);
-  flex-shrink: 0;
-  font-size: var(--size-note);
+  padding: 3px 6px;
+  min-height: 28px;
+  font-size: 12px;
+  color: var(--text);
 }
-@container settings (max-height: 540px) {
+.details {
+  max-height: min(20dvh, 145px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 0 1px;
+  color: var(--secondary);
+  scrollbar-width: thin;
+}
+.details p {
+  margin: 0 0 3px;
+}
+@media (max-height: 600px) {
   .preview {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center;
+    padding-block: 6px;
   }
   .overview {
     display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
+    align-items: center;
+    gap: 5px;
   }
-  .start {
-    border: none;
+  .headline {
     padding: 0;
-    justify-content: flex-start;
-  }
-  .status {
-    justify-content: flex-start;
-  }
-  .advice,
-  .details:not(.expanded) {
-    display: none;
-  }
-  .details {
-    grid-column: 1/-1;
-    grid-row: 2;
-    max-height: 32cqh;
-    overflow: auto;
-    padding-bottom: var(--space-1);
-  }
-  .compact-advice {
-    display: block;
-  }
-  .toggle {
-    display: inline-flex;
-    color: var(--mint);
-    font-size: var(--size-note);
-    gap: 2px;
-  }
-  .toggle[aria-expanded='true'] svg {
-    transform: rotate(180deg);
-  }
-  .apply {
-    grid-column: 3;
-    grid-row: 1;
-    max-width: 130px;
-    line-height: 1.15;
-  }
-}
-@container settings (max-height:540px) and (max-width:450px) {
-  .preview {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-1);
-  }
-  .apply {
-    grid-column: 1/-1;
-    grid-row: 3;
-    max-width: none;
-  }
-  .status {
-    flex-wrap: wrap;
-  }
-}
-@container settings (max-width: 450px) and (max-height: 380px) {
-  .details {
-    max-height: none;
-    overflow: visible;
-  }
-}
-@container settings (min-width: 700px) and (min-height: 280px) {
-  .apply {
-    width: 195px;
-    max-width: none;
-  }
-  .start {
-    column-gap: var(--space-3);
+    flex: 1;
+    gap: 4px;
   }
   .headline strong {
-    font-size: var(--size-body);
+    font-size: 13px;
   }
-}
-@container settings ((max-height: 540px) and (max-width: 380px)) or (max-height: 240px) {
-  .toggle {
-    width: var(--target);
-    font-size: 0;
+  .values {
+    display: flex;
+    gap: 10px;
   }
-  .toggle svg {
-    width: 18px;
-    height: 18px;
-  }
-}
-/* A raised keyboard can leave just 174px for the entire dialog. Keep the
-   extra action beside the text so that one full touch field still fits. */
-@container settings (max-height:240px) and (min-width:451px) {
-  .overview {
-    display: grid;
-    grid-template-columns: 1fr auto;
-  }
-  .status {
-    display: contents;
-  }
-  .enable {
-    grid-column: 2;
-    grid-row: 1/3;
-    max-width: 62px;
-  }
-  .start {
-    grid-row: 2;
-  }
-  .start:has(.loss) .speed {
+  .values > span:nth-child(n + 3),
+  .overview:has(.enable) .values {
     display: none;
   }
+  .toggle.ui-icon {
+    position: static;
+    flex: none;
+    min-height: 32px;
+    width: 29px;
+  }
+  .details {
+    max-height: 16dvh;
+  }
+}
+@media (max-height: 350px) {
+  .values,
+  .headline svg {
+    display: none;
+  }
+  .preview {
+    padding-block: 1px;
+  }
+}
+:root[data-short-keyboard] .preview {
+  padding: 0 6px;
+}
+:root[data-short-keyboard] .values,
+:root[data-short-keyboard] .headline svg {
+  display: none;
+}
+:root[data-short-keyboard] .overview {
+  display: flex;
+  align-items: center;
+}
+:root[data-short-keyboard] .headline {
+  flex: 1;
+  padding: 0;
+}
+:root[data-short-keyboard] .toggle.ui-icon {
+  position: static;
+  width: 32px;
+  min-height: 30px;
+  height: 30px;
 }
 </style>

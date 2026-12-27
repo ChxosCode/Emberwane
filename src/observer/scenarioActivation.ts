@@ -55,7 +55,7 @@ type Renderer = Pick<
 
 /** Compute the opening from the resolved inputs without changing the active
  * observer, its worker or its private visit. Reuse these queries after the draw. */
-function openingLayers(
+export function openingLayers(
   { scenario, resolved }: Destination,
   terrain: Terrain,
   authored: AuthoredSky,
@@ -133,6 +133,7 @@ function openingLayers(
   let env = environment(snapshot, conditions, utcMs)
   return {
     controls,
+    weather,
     sampleEntries,
     flightView,
     snapshot,
@@ -151,6 +152,7 @@ function openingLayers(
         playing: boolean
         rate: number
         motions: readonly MotionSolution[]
+        thumbnail?: boolean
       },
     ) {
       // Activation and rehearsal share the exact sky, shutter and lighting.
@@ -208,6 +210,7 @@ function openingLayers(
         lighting?.landscape ?? null,
         null,
         lighting && 'cloud' in lighting ? lighting.cloud : null,
+        ...(preview?.thumbnail ? ([true] as const) : []),
       )
       return env
     },

@@ -7,6 +7,6 @@ export interface SharedPreview {
   file: Scenario
   accept(view: Readonly<View>, report: string[]): void
 }
-export type CompositionRequest = { event?: AppliedMeteor } | SharedPreview
+export type CompositionRequest = { event?: AppliedMeteor; opening?: boolean } | SharedPreview
 export const composeKey: InjectionKey<(request?: CompositionRequest) => void> =
   Symbol('Compose scenario')

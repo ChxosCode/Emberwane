@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import type { PreviewRect } from '../src/observer/view'
 import { openActivity } from './observationRoutes'
 import { openTool } from './tools'
@@ -17,6 +18,7 @@ async function open(p: Page, touch = false, trial = true) {
   await expect(p).toHaveTitle(/Emberwane/)
   await run('Pause', 'Observation settings')
   await label(p, 'Start time (UTC)').fill('08:01:26')
+  await setupTab(p, 'Meteors')
   await label(p, 'Show Geminid flights').check()
   await label(p, 'Sky model').selectOption('thermal')
   await run('Restart observation')

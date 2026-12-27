@@ -329,7 +329,9 @@ test('a late change while Flight loads rejects the stale selection and keeps the
     await click(second, 'Pause', 'Explore', 'My scenarios', 'Resume Flight · Fireball')
     await expect(second.getByRole('dialog')).toHaveCount(0, until)
     const requested = p.waitForRequest('**/FlightInspector.vue*', until)
-    await click(p, 'Explore', 'My scenarios', 'Resume Flight · Fireball')
+    // The competing tab entered through Explore. The standalone rail must
+    // refresh the same list on a stale claim, without opening a conflict.
+    await click(p, 'Explore', 'Go to Library', 'Resume Flight · Fireball')
     await requested
     await changeMass(second, '710')
     await expect

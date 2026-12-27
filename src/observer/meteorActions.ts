@@ -65,6 +65,7 @@ export function useMeteorActions({
   sourcePresent,
 }: Commands) {
   let pending: AbortController | undefined
+  let fromList = false
   // Only a dialog launched by the live navigator bypasses the original
   // held list. Closing or cancelling returns to the ID that opened it.
   let navigation: { id: AuthoredId; finish: (id: AuthoredId | null) => void } | undefined
@@ -84,6 +85,7 @@ export function useMeteorActions({
     busy: false,
   })
   function show(page: Page) {
+    fromList = state.page === 'list'
     if (!state.page) hold(true)
     state.page = page
     state.error = ''
@@ -175,17 +177,21 @@ export function useMeteorActions({
     state.notice = ''
     show('edit')
   }
+  function list(id?: AuthoredId) {
+    if (navigation && id) navigation.id = id
+    state.focus = id ?? null
+    state.edit = null
+    state.target = null
+    state.id = null
+    show('list')
+  }
   function backToList(id = state.edit?.event.definition.id) {
     if (navigation) {
       if (id) navigation.id = id
       close()
       return
     }
-    state.focus = id ?? null
-    state.edit = null
-    state.target = null
-    state.id = null
-    show('list')
+    list(id)
   }
   function applyPlacement(edit: PlacementEdit, proposed: AuthoredMeteor, prepared: AuthoredSky) {
     const live = capture()
@@ -335,11 +341,14 @@ export function useMeteorActions({
     canRename,
     epoch,
     cancel: () => {
-      if (state.page === 'rename') {
+      if (
+        state.page === 'rename' ||
+        (fromList && (state.page === 'remove' || state.page === 'undo'))
+      ) {
         pending?.abort()
         pending = undefined
         state.busy = false
-        backToList(state.target?.definition.id)
+        backToList(state.id ?? undefined)
       } else if (state.edit) backToList()
       else close()
     },
@@ -349,7 +358,7 @@ export function useMeteorActions({
     play,
     reset,
     close,
-    list: () => show('list'),
+    list,
     viewApplied(event: AppliedMeteor) {
       state.target = event
       show('applied')

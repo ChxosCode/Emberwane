@@ -70,6 +70,10 @@ Pass raw values to [measurements.ts](../src/observer/measurements.ts) only at th
 | Magnitude and time          | Preserve signs such as −9.48 mag and +0.064 mag. Keep millisecond resolution for flight UTC and elapsed time.                                                                                                                                                                                           |
 | Missing data                | Use an em dash for an absent reading. Preserve the more specific **No light**, **Obscured** and **Unavailable** states when the model supplies them.                                                                                                                                                    |
 
+## Observation and scenario dialogs
+
+[Carbon II.D](carbon-dialogs.md) uses the shared [workspace shell](../src/components/CarbonWorkspace.vue) and [workspace rules](../src/styles/workspaces.css). Use the same destination order in the desktop rail, portrait row and short landscape rail. Folding preserves the editor. Keep the time scale anchored to entry UTC when the user attaches the strip or scrolls its thumbnails. Leave the live frame available beneath the transparent native dialog. A nested confirmation owns its own focus and cancellation.
+
 ## Checking compact layouts
 
 Compact navigation and editor controls apply at widths up to 760 px or heights up to 600 px. In landscape at 560 px wide and above, use the left rail. Otherwise the compact editor opens as a bottom sheet, with collapsed, intermediate and expanded sizes. Keep the playback row outside the scrolling editor. The collapsed and close actions are distinct. Reserve the header and transport safe areas on short screens.

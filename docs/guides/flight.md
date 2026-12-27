@@ -2,7 +2,7 @@
 
 Flight lets you stop a meteor in midair. You can examine its last few milliseconds, compare predictions for the same incoming particle or change its mass and watch a hypothetical flight.
 
-**After editing**, check the autosave status beside Save underlying sky or in More. In this tab, **Restore last experiment** returns to one previous edited meteor. After a reload, choose **Explore → My scenarios → Resume** to reopen the last autosave paused. Choosing a model or moving the time cursor is safe while you explore.
+**After editing**, check the autosave status beside Save underlying sky or in More. In this tab, **Restore last experiment** returns to one previous edited meteor. After a reload, look under **Explore → My scenarios → Private work** and choose **Resume** to reopen your autosave paused. **Open** starts at the saved opening. Choosing a model or moving the time cursor is safe while you explore.
 
 ## Compare two predictions in one minute
 
@@ -75,13 +75,13 @@ In **Tools**, **Emission** explores color and elemental composition. **Appearanc
 2. Review the entire meteor, even when inspecting one fragment. **Replace original meteor** keeps the original crossing time and location. **Add as a separate meteor** keeps both, five seconds apart by default. Choose the same time for intentional overlap or ten seconds for a longer gap.
 3. The active color recipe goes with the meteor. Use the sky appearance or explicitly choose A or B for the meteor’s optics. Exposure, Enhanced, diagnostic lighting, Train and Recovery stay separate.
 4. Confirm to change the working sky. Flight stays paused. **Watch in sky** frames the applied meteor and plays at 1× with about three seconds of lead-in. Your saved opening stays unchanged.
-5. To keep the working sky in your library, choose **Save underlying sky** or return to observation and save in Explore. To share that saved version, return to Observation and choose **Explore → My scenarios → More actions → Export saved sky**.
+5. To keep the working sky in your library, choose **Save underlying sky** or return to observation and save in Explore. To share that saved version, return to observation and choose **Share** beside the saved sky in **Explore → My scenarios**.
 
-Open **Explore → Authored meteors** to watch or inspect a creation, even after its minute passes. A dark or hidden meteor remains available for inspection. Applied events appear alongside generated meteors in Local entries, All sky and searches. Replacements suppress their original throughout the observation. Updates can move a peak to a different reporting minute. The generated shower model and mass cut leave the applied trial unchanged. Use 1× or slower for authored playback.
+After returning to observation, choose **Meteors** on the workspace rail or **Explore → Authored meteors** to watch or inspect a creation, even after its minute passes. A dark or hidden meteor remains available for inspection. Applied events appear alongside generated meteors in Local entries, All sky and searches. Replacements suppress their original throughout the observation. Updates can move a peak to a different reporting minute. The generated shower model and mass cut leave the applied trial unchanged. Use 1× or slower for authored playback.
 
 In Observation, bright applied meteors illuminate the sky and terrain together. Flight isolates the selected event for measurement, including its fragments. Choosing Off or changing gain in Flight leaves ordinary playback unchanged. To hide environmental lighting during observation, turn off **Environmental flashes** under **Sky → Meteors** with flights enabled.
 
-To adjust an applied event, return to the observation and choose **Explore → Authored meteors → Edit**. Timing controls atmospheric entry. The preview shows when the meteor lights up. Location moves the entry while preserving its heading and descent. The new path can differ from the generated shower radiant. **More → Duplicate** copies the applied version with its own schedule. Your private trial stays with the original event.
+To adjust an applied event, return to the observation and choose **Explore → Authored meteors → Edit**. In **Timing**, choose **Fixed UTC** or **From start** for atmospheric entry. Compare the offsets from the observation start and the opening in **Entry preview**. Expand **Visibility and location** to see when the meteor lights up. Location moves the entry while preserving its heading and descent. The new path can differ from the generated shower radiant. **More → Duplicate** copies the applied version with its own schedule. Your private trial stays with the original event.
 
 **Update meteor** changes the applied version and keeps its schedule and location. **View applied version** checks it without losing a new preview. **Restore original meteor** removes a replacement. If the original’s shower, seed or mass filter changed, that crossing may be absent. **Remove meteor** deletes an independent addition. Undo is available for one meteor change in this visit and expires on reload or replacement of the observation.
 

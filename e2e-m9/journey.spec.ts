@@ -1,3 +1,4 @@
+import { chooseShower } from '../e2e/setupRoutes'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
@@ -43,8 +44,8 @@ async function compose(p: Page) {
   await click(p, 'Back to observation', 'Explore', 'Authored meteors')
   await p.getByRole('article').getByRole('button', { name: 'More', exact: true }).click()
   await click(p, 'Duplicate')
-  await p.getByRole('combobox', { name: 'Schedule atmospheric entry' }).selectOption('relative')
-  await field(p, 'Seconds from scenario start').fill('6.533')
+  await p.getByRole('button', { name: 'From start', exact: true }).click()
+  await field(p, 'Seconds from observation start').fill('6.533')
   await click(p, 'Location')
   await p.getByRole('combobox', { name: 'Entry location' }).selectOption('direction')
   await field(p, 'Bearing (°)').fill('180')
@@ -59,6 +60,7 @@ async function compose(p: Page) {
   await seed.press('Enter')
   await click(p, 'Close sky controls', 'Explore', 'Scenario')
   const dialog = p.getByRole('dialog', { name: 'Scenario', exact: true })
+  await click(p, 'All 2')
   await expect(dialog.getByRole('article')).toHaveCount(2)
   await dialog.getByRole('button', { name: 'Edit opening' }).press('Enter')
   await click(p, 'From start')
@@ -66,7 +68,9 @@ async function compose(p: Page) {
   await expect(button(p, 'Play preview')).toBeEnabled()
   await button(p, 'Preview peak').first().press('Enter')
   await expect(field(p, 'Preview position')).not.toHaveValue('0')
-  await expect(dialog.getByRole('button', { name: /2 meteors near/ })).toHaveCount(1)
+  await expect(
+    dialog.getByRole('group', { name: 'Event sequence' }).getByRole('button', { name: /^Go to / }),
+  ).toHaveCount(2)
   await evidence(p, 'Twins at peak')
   await click(p, 'Apply opening', 'Save current sky')
   await nameSky(p, title)
@@ -75,7 +79,14 @@ async function compose(p: Page) {
     formatVersion: 4,
     sky: { shower: { id: 'GEM' }, seed: 837294 },
     opening: { time: opening, rate: 1, autoplay: false },
-    aurora: { preset: 'creative', seed: 150, enabled: true, placement: { kind: 'creative' } },
+    aurora: {
+      preset: 'creative',
+      seed: 150,
+      enabled: true,
+      coverage: 0.7,
+      brightness: 0.9,
+      placement: { kind: 'creative' },
+    },
   })
   const pair = saved.scenario.meteors!
   expect(pair).toHaveLength(2)
@@ -167,9 +178,10 @@ test('Authored identities survive a new seed, shower and observation start', asy
     await click(p, 'Local entries')
   }
   await activity(p)
-  // The creative storm leaves 69 generated candidates with a nonzero
-  // path probability. The same clear minute would have 72.
-  await verify(23, 69)
+  // The live Creative storm defaults introduced in 8bac802 leave 72
+  // generated candidates. The earlier reference preset yielded 69.
+  const generatedWithStorm = 72
+  await verify(23, generatedWithStorm)
   const seed = field(p, 'Simulation seed')
   await seed.fill('37')
   await seed.press('Enter')
@@ -177,7 +189,7 @@ test('Authored identities survive a new seed, shower and observation start', asy
   await check(entries)
   await seed.fill('837294')
   await seed.press('Enter')
-  await verify(23, 69)
+  await verify(23, generatedWithStorm)
 
   async function change(shower: 'GEM' | 'PER', startTime: string) {
     await click(p, 'Explore', 'Scenario')
@@ -187,7 +199,7 @@ test('Authored identities survive a new seed, shower and observation start', asy
       .click()
     const settings = p.getByRole('dialog', { name: 'Observation settings' })
     await expect(settings.getByLabel('Keep scenario opening')).toBeChecked()
-    await settings.getByLabel('Meteor shower').selectOption(shower)
+    await chooseShower(p, shower)
     await settings.getByLabel('Start time (UTC)').fill(startTime)
     await click(p, 'Restart observation')
     await expect(settings).toHaveCount(0)
@@ -198,7 +210,7 @@ test('Authored identities survive a new seed, shower and observation start', asy
   await click(p, 'Explore', 'Save current sky')
   await nameSky(p, 'Perseids')
   await change('GEM', '08:01:20')
-  await verify(23, 69)
+  await verify(23, generatedWithStorm)
   await click(p, 'Explore', 'Save current sky')
   await nameSky(p, 'Restored')
   await change('GEM', '08:01:18')
@@ -228,7 +240,7 @@ test('Authored identities survive a new seed, shower and observation start', asy
   await openSky(p, title)
   await expect(field(p, 'Simulation UTC')).toHaveAttribute('datetime', '2026-12-14T08:01:24.000Z')
   await activity(p)
-  await verify(23, 69)
+  await verify(23, generatedWithStorm)
 })
 
 test.describe('compact composition', () => {
@@ -242,12 +254,17 @@ test.describe('compact composition', () => {
     const cursor = await field(p, 'Simulation UTC').getAttribute('datetime')
     await button(p, 'More').tap()
     await button(p, 'Scenario').tap()
+    await button(p, 'All 3').tap()
     const cards = p.getByRole('article')
     await expect(cards).toHaveCount(3)
     await expect(cards.last()).toContainText('Last light')
     await button(p, 'Preview').tap()
     await expect(button(p, 'Play preview')).toBeEnabled()
-    await button(p, 'Preview peak').last().tap()
+    const last = p
+      .getByRole('group', { name: 'Event sequence' })
+      .getByRole('button', { name: /^Go to Last light/ })
+    await last.tap()
+    await expect(last).toHaveAttribute('aria-pressed', 'true')
     const position = field(p, 'Preview position')
     await expect(position).not.toHaveValue('0')
     const peak = await position.inputValue()

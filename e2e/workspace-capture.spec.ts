@@ -1,3 +1,4 @@
+import { setupTab, chooseShower } from './setupRoutes'
 import { showFlightGraph } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -55,10 +56,13 @@ test('a framed sky and two staged shower choices survive capture of an invalid l
   })
   await click(page, 'Observation settings')
   const dialog = page.getByRole('dialog', { name: 'Observation settings' })
+  await setupTab(page, 'Meteors')
   await dialog.getByLabel('Sky model').selectOption('thermal')
-  await dialog.getByLabel('Meteor shower').selectOption('PER')
+  await chooseShower(page, 'PER')
+  await setupTab(page, 'Meteors')
   await dialog.getByText('Advanced shower settings', { exact: true }).click()
   await dialog.getByLabel('Min. mass', { exact: true }).selectOption('0.05')
+  await setupTab(page, 'Start')
   const latitude = dialog.getByLabel('Latitude (°)', { exact: true })
   await latitude.fill('43')
   await latitude.press('Enter')

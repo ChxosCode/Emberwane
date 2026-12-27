@@ -4,6 +4,7 @@ import '../../src/style.css'
 import '../../src/styles/editors.css'
 import App from '../../src/App.vue'
 import '../../src/styles/carbon.css'
+import '../../src/styles/workspaces.css'
 import { trackKeyboard } from '../../src/observer/keyboardViewport'
 
 type ScenarioControls = Pick<

@@ -1,3 +1,4 @@
+import { setupTab, chooseShower, selectedShower } from '../e2e/setupRoutes'
 import { openSubject } from '../e2e/observationRoutes'
 import { rows } from '../e2e/fixtures/workspaceRows'
 import { click, evidence, expect, readings, resume, start, test, type Page } from './profile'
@@ -85,8 +86,9 @@ test('Staged settings', async ({ profile }) => {
   const latitude = 'Latitude (°)'
   const setting = (p: Page, name: string) =>
     p.getByRole('dialog', { name: 'Observation settings' }).getByLabel(name, { exact: true })
+  await setupTab(phone, 'Meteors')
   await setting(phone, 'Sky model').selectOption('thermal')
-  await setting(phone, 'Meteor shower').selectOption('PER')
+  await chooseShower(phone, 'PER')
   await setting(phone, latitude).fill('43')
   await setting(phone, latitude).press('Enter')
   await setting(phone, latitude).fill('-91')
@@ -112,13 +114,13 @@ test('Staged settings', async ({ profile }) => {
   await expect(button(side, 'Explore')).toContainText('Geminids')
   await expect(button(side, 'Play')).toBeVisible()
   await button(side, 'Observation settings').press('Enter')
-  await expect(setting(side, 'Meteor shower')).toHaveValue('PER')
+  await expect(selectedShower(side)).toHaveValue('PER')
   await expect(setting(side, latitude)).toHaveValue('-91')
   await expect(setting(side, latitude)).toHaveAttribute('aria-invalid', 'true')
   await expect(setting(side, latitude)).toHaveAccessibleDescription(/Last committed 43/)
   await setting(side, latitude).press('Escape')
   await expect(setting(side, latitude)).toHaveValue('43')
-  await setting(side, 'Meteor shower').selectOption('GEM')
+  await chooseShower(side, 'GEM')
   await expect(setting(side, 'Sky model')).toHaveValue('thermal')
   await click(side, 'Close observation settings')
   await expect.poll(async () => (await current(side))?.snapshot.observation.drafts).toEqual([])

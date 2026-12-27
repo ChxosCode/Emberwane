@@ -461,3 +461,30 @@ test('the atmospheric upgrade forks the stored sky, leaving the active workspace
     presentation: { paths: !old.scenario.presentation.paths },
   })
 })
+
+test('rail library keeps the reviewed import and its hold through cancellation and discard', async ({
+  page: p,
+}) => {
+  await p.keyboard.press('t')
+  await click(p, 'Play', 'Explore', 'Go to Library')
+  const held = await clock(p).getAttribute('datetime')
+  await choose(p)
+  const review = p.getByRole('dialog', { name: 'Open scenario file' })
+  await expect(review).toContainText(name)
+  await click(p, 'Open sky')
+  await expect(button(p, 'Cancel')).toBeFocused()
+  await click(p, 'Cancel')
+  await expect(review).toContainText(name)
+  await expect(button(p, 'Open sky')).toBeEnabled()
+  await expect(clock(p)).toHaveAttribute('datetime', held!)
+  await click(p, 'Open sky', 'Save and continue')
+  await expect(p.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible()
+  await expect(p.getByRole('navigation', { name: 'Workspace destinations' })).toHaveCount(0)
+  await click(p, 'Cancel')
+  await expect(review).toContainText(name)
+  await expect(clock(p)).toHaveAttribute('datetime', held!)
+  await click(p, 'Open sky', 'Discard and continue')
+  await expect(p.getByRole('dialog')).toHaveCount(0, until)
+  await expect(button(p, 'Explore')).toContainText('Perseids')
+  expect((await rows(p)).skies).toHaveLength(0)
+})

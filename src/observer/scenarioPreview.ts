@@ -3,7 +3,7 @@ import { releaseLandscape } from '../renderer/skyAssets'
 import { resolveScenario, type Scenario, type ScenarioOpening } from '../scenarios'
 import type { AuthoredSky } from './authoredSky'
 import { Playback } from './playback'
-import { prepareOpening } from './scenarioActivation'
+import { openingLayers, prepareOpening } from './scenarioActivation'
 import { createSkyBuffer } from './skyBuffer'
 import { createSkyService } from './skyService'
 import type { Terrain } from './terrain'
@@ -126,6 +126,7 @@ export function useScenarioPreview(app: Observer, source: Scenario) {
           if (numerical) service.configure(layers.config)
           const change = assets && renderer.stageLandscape(assets)
           let verified = false
+          let samples: ReturnType<typeof openingLayers> | undefined
           invalidate = resources.invalidate
           const timing = watch(buffer.timing, (phase) => {
             if (phase === 'stalled') resources.invalidate()
@@ -157,6 +158,24 @@ export function useScenarioPreview(app: Observer, source: Scenario) {
                 return
               }
               const survey = resources.prepareSurvey(presentation.milkyWay)
+              // A crop may use the same instant as a numerical exposure.
+              // Keep its private light and weather caches out of the rehearsal.
+              if (verified && !playing.value && app.thumbnails.needed) {
+                const terrain = layers.config.terrain!
+                const events = layers.controls.authored!
+                app.thumbnails.sample(events, sky.site, terrain, (sampleTime, view, rect) => {
+                  samples ??= openingLayers(destination, terrain, events, layers.weather)
+                  samples.paint(renderer, false, false, app.environmentalFlashes.value, display, {
+                    instant: sampleTime,
+                    view,
+                    rect,
+                    playing: false,
+                    rate: 1,
+                    motions: [],
+                    thumbnail: true,
+                  })
+                })
+              }
               const env = layers.paint(
                 renderer,
                 app.stars.twinklingFor(presentation.twinkling),
@@ -176,6 +195,7 @@ export function useScenarioPreview(app: Observer, source: Scenario) {
               if (!verified) {
                 renderer.verifyOpeningFrame()
                 verified = true
+                if (app.thumbnails.needed) invalidate?.()
               }
               if (signal.aborted) return
               ready.value = true

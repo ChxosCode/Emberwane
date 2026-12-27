@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openActivity } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 
@@ -15,6 +16,7 @@ async function open(page: Page, thermal = true, touch = false) {
   await page.goto('/')
   await run('Pause', 'Observation settings')
   await label(page, 'Start time (UTC)').fill('08:01:26')
+  await setupTab(page, 'Meteors')
   await label(page, 'Show Geminid flights').check()
   if (thermal) {
     await label(page, 'Sky model').selectOption('thermal')

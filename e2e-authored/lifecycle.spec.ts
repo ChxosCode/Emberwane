@@ -1,3 +1,4 @@
+import { setupTab, chooseShower } from '../e2e/setupRoutes'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '../tools/release/browser'
@@ -49,17 +50,19 @@ async function results(p: Page) {
 async function configure(p: Page, restore: boolean) {
   await click(p, 'Observation settings')
   const form = modal(p)
-  await form.getByLabel('Meteor shower').selectOption(restore ? 'GEM' : 'PER')
+  await chooseShower(p, restore ? 'GEM' : 'PER')
   await click(p, 'Use Chicago preset')
   await form.getByLabel('Start time (UTC)').fill(restore ? '08:01:20' : '08:19:15')
   if (!restore) {
     await form.getByLabel('Latitude (°)').fill('64')
     await form.getByLabel('Longitude (°)').fill('-22')
   }
+  await setupTab(p, 'Sky & display')
   await form
     .getByLabel('Landscape', { exact: true })
     .selectOption(restore ? 'open-prairie' : 'mountain-valley')
   const advanced = form.getByText('Advanced shower settings', { exact: true })
+  await setupTab(p, 'Meteors')
   await advanced.click()
   await form
     .getByLabel('Generated min. mass', { exact: true })

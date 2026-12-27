@@ -106,6 +106,12 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
         <dd>Shift + J / L</dd>
       </template>
       <template v-else>
+        <dt>In dialogs · Fold or reopen the editor</dt>
+        <dd>K</dd>
+        <dt>Linked Strip · Attach or detach</dt>
+        <dd>A</dd>
+        <dt>Linked Strip · Show or hide</dt>
+        <dd>T</dd>
         <dt>Observation settings</dt>
         <dd>M</dd>
         <template v-if="map">

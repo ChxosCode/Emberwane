@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import type { Scenario } from '../src/scenarios'
@@ -28,6 +29,7 @@ async function pixels(p: Page) {
 async function valley(p: Page) {
   await click(p, 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:01:20')
+  await setupTab(p, 'Sky & display')
   await p.getByRole('combobox', { name: 'Landscape', exact: true }).selectOption('mountain-valley')
   await click(p, 'Restart observation')
   await openSubject(p, 'Atmosphere')
@@ -93,6 +95,7 @@ test('a paused 60× Thermal opening restores the same meteor pixels and inspecti
   test.setTimeout(60000)
   await click(p, 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
+  await setupTab(p, 'Meteors')
   await p.getByRole('combobox', { name: 'Sky model' }).selectOption('thermal')
   await click(p, 'Restart observation')
   await openSubject(p, 'Meteors')

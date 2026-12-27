@@ -1,34 +1,27 @@
 <script setup lang="ts">
-import { inject } from 'vue'
 import { meteorActionsKey } from '../observer/meteorActions'
 import { useShower } from '../observer/shower'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
-  ArrowRight,
+  ChevronRight,
+  Clapperboard,
   Compass,
-  NotebookText,
-  ChartScatter,
-  Crosshair,
-  Flame,
   FolderOpen,
-  Galaxy,
   History,
   LogOut,
-  Orbit,
+  Play,
   Save,
-  Telescope,
-  Wind,
-  Mountain,
-  MoonStar,
-  Star,
+  SlidersHorizontal,
   Sparkles,
-  Split,
   Waves,
 } from '@lucide/vue'
 import { examples, type ExampleId, type ExampleStatus } from '../observer/examples'
 import type { CalculationPhase } from '../observer/calculationTiming'
 import type { LibraryAction, ScenarioLibraryController } from '../observer/libraryTypes'
 import PanelClose from './PanelClose.vue'
+import CarbonWorkspace from './CarbonWorkspace.vue'
+import WorkspaceFold from './WorkspaceFold.vue'
+import { exampleArtwork } from './exampleArtwork'
 import { autosavedAt, resumeLabel, showerName, skyName, workspaceLabel } from './workspaceLabels'
 
 const author = inject(meteorActionsKey)!
@@ -61,29 +54,35 @@ const stalled = computed(() =>
   props.physicsPhase === 'stalled' ? 'physics' : props.skyPhase === 'stalled' ? 'sky' : null,
 )
 const slow = computed(() => props.physicsPhase === 'slow' || props.skyPhase === 'slow')
-const icons = {
-  watch: Telescope,
-  watchPerseids: Telescope,
-  moonlit: MoonStar,
-  winter: Waves,
-  sky: Star,
-  galaxy: Galaxy,
-  demo: Sparkles,
-  custom: Orbit,
-  inspect: Crosshair,
-  inspectPerseid: Crosshair,
-  fireball: Flame,
-  train: Wind,
-  landscapes: Mountain,
-  split: Split,
-  erosion: ChartScatter,
+const filters = ['All', 'Watch', 'Investigate', 'Compare'] as const
+const selected = ref<(typeof filters)[number]>('All')
+const destinations = {
+  Watch: ['winter', 'watch', 'watchPerseids', 'moonlit', 'sky', 'galaxy', 'demo'],
+  Investigate: ['inspect', 'inspectPerseid', 'fireball', 'train'],
+  Compare: ['landscapes', 'split', 'erosion'],
+} satisfies Record<Exclude<(typeof filters)[number], 'All'>, ExampleId[]>
+const visibleExamples = computed(() =>
+  selected.value === 'All' ? Object.values(destinations).flat() : destinations[selected.value],
+)
+const teasers: Record<ExampleId, string> = {
+  winter: 'Three Geminids under an aurora',
+  watch: 'December in Chicago · 7 s to first light',
+  watchPerseids: 'August in Chicago · Look south',
+  moonlit: 'Compare the effect of moonlight',
+  sky: 'Stars over Chicago without meteors',
+  galaxy: 'The Galactic center from Chile',
+  demo: 'Frequent synthetic meteors',
+  inspect: 'Compare models at the Thermal peak',
+  inspectPerseid: 'Check the Empirical peak',
+  fireball: 'Light from a hypothetical 1 kg meteor',
+  train: 'Glowing gas one minute after flight',
+  landscapes: 'One meteor over prairie and valley',
+  split: 'Track eight fragments',
+  erosion: 'Follow the slower grains',
 }
-const groups = [
-  { title: '', ids: ['watch', 'watchPerseids', 'custom'] },
-  { title: 'Explore the sky', ids: ['winter', 'moonlit', 'sky', 'galaxy', 'demo'] },
-  { title: 'Investigate meteors', ids: ['inspect', 'inspectPerseid', 'fireball', 'train'] },
-  { title: 'Compare', ids: ['landscapes', 'split', 'erosion'] },
-] as const
+function plays(id: ExampleId) {
+  return destinations.Watch.some((key) => key === id)
+}
 type Choice = ExampleId | 'custom'
 function label(id: Choice) {
   if (id === 'custom') return 'Custom observation'
@@ -94,10 +93,7 @@ function description(id: Choice) {
     return props.example && props.map
       ? 'Open observation settings for this example.'
       : 'Choose a shower, place, time and conditions.'
-  const { action, description } = examples[id]
-  const plays =
-    action === 'composition' || action === 'watch' || action === 'sky' || action === 'demo'
-  return (plays ? 'Plays · ' : 'Paused · ') + description
+  return (plays(id) ? 'Plays · ' : 'Paused · ') + examples[id].description
 }
 const shower = useShower()
 const mode = computed(() =>
@@ -108,6 +104,30 @@ const standalone = ref<HTMLDialogElement | null>(null)
 const listing = ref<HTMLButtonElement | null>(null)
 const fallback = ref<HTMLElement | null>(null)
 const inside = computed(() => props.library.host === 'explore')
+// Never expose a second route through an active replacement warning or
+// an inspector save. The current dialog still owns cancellation.
+const plain = computed(
+  () =>
+    props.inspecting ||
+    // Save and continue still belongs to the replacement prompt while
+    // entering a name. The underlying editor remains held until it settles.
+    !!props.library.warning ||
+    [
+      'guard',
+      'discardWork',
+      'unavailableWork',
+      'discardUnavailable',
+      'delete',
+      'replaceWork',
+      'conflictWork',
+      'resumeWork',
+    ].includes(props.library.page),
+)
+function leaveWorkspace() {
+  if (props.library.host) props.library.close()
+  close()
+}
+defineExpose({ show, close })
 const recent = computed(() => {
   const { library } = props
   const work = library.recentWork
@@ -191,6 +211,7 @@ watch(
 let holding = false
 function show() {
   if (!chooser.value || chooser.value.open) return
+  selected.value = 'All'
   chooser.value.showModal()
   holding = true
   emit('open')
@@ -267,7 +288,7 @@ watch(
     </button>
     <dialog
       ref="chooser"
-      class="chooser"
+      class="chooser carbon-dialog carbon-surface"
       :class="{ library: inside, catalog: inside && library.page === 'list' }"
       :aria-label="inside ? undefined : 'Explore the sky'"
       :aria-labelledby="inside ? 'scenario-library-title' : undefined"
@@ -276,73 +297,186 @@ watch(
       @cancel.prevent="inside ? library.back() : close()"
       @close="!chooser?.open && release()"
     >
-      <div v-show="!inside" class="heading">
-        <div>
-          <h2>Explore</h2>
-          <p v-if="example" class="current">{{ examples[example].label }}</p>
-        </div>
-        <button
-          v-if="example"
-          class="leave ui-button"
-          aria-describedby="visit-note"
-          @click="choose($event, 'leave')"
+      <!-- Move the entire surface so nested library controls and their
+           workspace header always have the same fold state. -->
+      <Teleport defer to="#scenario-standalone" :disabled="library.host !== 'standalone'">
+        <CarbonWorkspace
+          :page="library.host ? 'library' : 'explore'"
+          :plain="!!library.host && plain"
+          :locked="!!library.host && (library.busy || library.page !== 'list')"
+          @leave="leaveWorkspace"
         >
-          <LogOut :size="16" aria-hidden="true" />Leave example
-        </button>
-        <PanelClose label="Close Explore" autofocus @click="close()" />
-      </div>
-      <div v-show="!inside" class="destinations">
-        <p id="visit-note">
-          <template v-if="example">Leave to restore {{ origin }}</template>
-          <template v-else
-            >Examples are temporary. Leave an example to return to your sky and work in this
-            tab.</template
-          >
-        </p>
-        <div ref="options" class="groups">
-          <div class="personal" role="group" aria-label="Your sky">
-            <div class="identity">
-              <strong>{{ library.active?.name ?? library.importedTitle ?? 'Your sky' }}</strong>
-              <span v-if="library.active">
-                {{ library.dirty ? 'Unsaved changes' : 'Sky saved in this browser' }}
-                <template v-if="library.diverged"> · Different sky configuration</template>
-              </span>
-              <span v-else-if="library.importedTitle"
-                >Opened from file ·
-                {{ library.dirty ? 'Unsaved changes' : 'Not in your library' }}</span
+          <div v-show="!library.host" class="cw-fill destinations">
+            <div class="cw-head">
+              <Compass :size="16" aria-hidden="true" />
+              <h2>Explore</h2>
+              <button
+                v-if="example"
+                class="leave ui-button"
+                aria-describedby="visit-note"
+                @click="choose($event, 'leave')"
               >
-              <span v-else-if="library.demo">Start an observation to save a sky.</span>
-              <span v-if="library.checkpointStatus && !library.checkpointIssue" class="work-status">
-                {{ library.checkpointStatus }}
-              </span>
+                <LogOut :size="16" aria-hidden="true" />Leave example
+              </button>
+              <WorkspaceFold v-if="!library.host" />
+              <PanelClose label="Close Explore" autofocus @click="close()" />
             </div>
-            <div class="personal-actions">
+            <div ref="options" class="groups">
+              <div class="quick">
+                <button
+                  class="ui-button"
+                  aria-label="Custom observation"
+                  :aria-description="description('custom')"
+                  @click="choose($event, 'custom')"
+                >
+                  <SlidersHorizontal :size="15" aria-hidden="true" />Custom observation
+                </button>
+                <button
+                  ref="listing"
+                  class="ui-button browse"
+                  aria-label="My scenarios"
+                  :aria-description="
+                    library.count === null
+                      ? 'Open and manage skies stored in this browser.'
+                      : library.count + ' saved in this browser.'
+                  "
+                  @click="visit($event, 'list')"
+                >
+                  <FolderOpen :size="16" aria-hidden="true" />My scenarios
+                </button>
+              </div>
+              <div
+                v-if="
+                  library.active ||
+                  library.importedTitle ||
+                  library.checkpointStatus ||
+                  library.demo
+                "
+                class="identity"
+              >
+                <strong>{{ library.active?.name ?? library.importedTitle ?? 'Your sky' }}</strong>
+                <span v-if="library.active">
+                  {{ library.dirty ? 'Unsaved changes' : 'Sky saved in this browser' }}
+                  <template v-if="library.diverged"> · Different sky configuration</template>
+                </span>
+                <span v-else-if="library.importedTitle"
+                  >Opened from file ·
+                  {{ library.dirty ? 'Unsaved changes' : 'Not in your library' }}</span
+                >
+                <span v-else-if="library.demo">Start an observation to save a sky.</span>
+                <span
+                  v-if="library.checkpointStatus && !library.checkpointIssue"
+                  class="work-status"
+                >
+                  {{ library.checkpointStatus }}
+                </span>
+              </div>
+              <div v-if="library.checkpointIssue || library.storageError" class="work-card issue">
+                <span role="alert">{{ library.checkpointIssue || library.storageError }}</span>
+                <button
+                  v-if="library.checkpointAction === 'Review work'"
+                  class="ui-button"
+                  @click="visit($event, library.checkWork)"
+                >
+                  {{ library.canResolve ? 'Resolve conflict' : 'Review work' }}
+                </button>
+                <button
+                  v-else-if="library.checkpointAction.startsWith('Retry')"
+                  class="ui-button"
+                  @click="retryWork"
+                >
+                  {{ library.checkpointAction }}
+                </button>
+              </div>
+              <div v-if="recent" class="work-card">
+                <div class="work-summary">
+                  <strong :title="skyName(recent)">{{ skyName(recent) }}</strong>
+                  <span>{{ workspaceLabel[recent.kind] }} · {{ showerName(recent.showerId) }}</span>
+                  <span class="saved-at">{{ autosavedAt(recent) }}</span>
+                  <span v-if="recent.diverged" class="difference"
+                    >Uses a different sky configuration.</span
+                  >
+                </div>
+                <button
+                  class="ui-button"
+                  :aria-label="resumeLabel(recent, true)"
+                  :aria-description="
+                    recent.diverged
+                      ? 'Opens paused with a different sky configuration.'
+                      : 'Opens paused at your working position.'
+                  "
+                  @click="resume"
+                >
+                  <History :size="16" aria-hidden="true" /> Resume work
+                </button>
+              </div>
+              <div role="group" aria-label="Filter examples" class="filters">
+                <button
+                  v-for="filter in filters"
+                  :key="filter"
+                  type="button"
+                  class="ui-button"
+                  :aria-pressed="selected === filter"
+                  @click="selected = filter"
+                >
+                  {{ filter }}
+                </button>
+              </div>
+              <div class="options" role="group" aria-label="Guided examples">
+                <button
+                  v-for="id in visibleExamples"
+                  :key="id"
+                  type="button"
+                  class="visit ui-button"
+                  :class="{ feature: id === 'winter' && selected === 'All' }"
+                  :aria-current="example === id ? 'true' : undefined"
+                  :aria-label="label(id)"
+                  :aria-description="description(id)"
+                  @click="choose($event, id)"
+                >
+                  <img :src="exampleArtwork[id]" alt="" loading="lazy" decoding="async" />
+                  <span
+                    ><strong>{{ label(id) }}</strong
+                    ><small>{{ teasers[id] }}</small></span
+                  >
+                  <component :is="plays(id) ? Play : ChevronRight" aria-hidden="true" :size="15" />
+                </button>
+              </div>
+              <p id="visit-note">
+                <template v-if="example">Leave to restore {{ origin }}</template>
+                <template v-else
+                  >Examples are temporary. Leave an example to restore your sky.</template
+                >
+              </p>
+            </div>
+            <div class="personal-actions ui-controls" role="group" aria-label="Your sky">
               <button
                 v-if="map && !inspecting"
-                class="ui-button"
                 aria-haspopup="dialog"
                 aria-description="Compose the sky, set an opening and preview sharing."
                 @click="openComposer"
               >
-                <NotebookText :size="16" aria-hidden="true" />Scenario
+                <Clapperboard :size="16" aria-hidden="true" />Scenario
               </button>
               <button
                 v-if="map && !inspecting"
-                class="ui-button"
+                class="ui-icon"
+                title="Aurora"
+                aria-label="Aurora"
                 aria-description="Adjust the aurora in this sky."
                 @click="openAurora"
               >
-                <Waves :size="16" aria-hidden="true" /> Aurora
+                <Waves :size="16" aria-hidden="true" />
               </button>
               <button
                 v-if="author.events.value.length || author.state.undo"
-                class="ui-button"
+                class="ui-icon"
+                title="Authored meteors"
                 aria-label="Authored meteors"
                 aria-haspopup="dialog"
                 @click="authoredMeteors"
               >
-                <Sparkles :size="16" aria-hidden="true" /> Authored meteors
-                <span>{{ author.events.value.length }}</span>
+                <Sparkles :size="16" aria-hidden="true" />
               </button>
               <button
                 v-if="library.canSave && !library.active && !library.importedTitle"
@@ -378,112 +512,39 @@ watch(
                   Save changes
                 </button>
               </template>
-              <button
-                ref="listing"
-                class="ui-button browse"
-                aria-label="My scenarios"
-                :aria-description="
-                  library.count === null
-                    ? 'Open and manage skies stored in this browser.'
-                    : library.count + ' saved in this browser.'
-                "
-                @click="visit($event, 'list')"
-              >
-                <FolderOpen :size="16" aria-hidden="true" />My scenarios
-                <span v-if="library.count !== null">{{ library.count }}</span>
-              </button>
             </div>
           </div>
-          <div v-if="library.checkpointIssue || library.storageError" class="work-card issue">
-            <span role="alert">{{ library.checkpointIssue || library.storageError }}</span>
-            <button
-              v-if="library.checkpointAction === 'Review work'"
-              class="ui-button"
-              @click="visit($event, library.checkWork)"
-            >
-              {{ library.canResolve ? 'Resolve conflict' : 'Review work' }}
-            </button>
-            <button
-              v-else-if="library.checkpointAction.startsWith('Retry')"
-              class="ui-button"
-              @click="retryWork"
-            >
-              {{ library.checkpointAction }}
-            </button>
-          </div>
-          <div v-if="recent" class="work-card">
-            <div class="work-summary">
-              <strong :title="skyName(recent)">{{ skyName(recent) }}</strong>
-              <span>{{ workspaceLabel[recent.kind] }} · {{ showerName(recent.showerId) }}</span>
-              <span class="saved-at">{{ autosavedAt(recent) }}</span>
-              <span v-if="recent.diverged" class="difference"
-                >Uses a different sky configuration.</span
-              >
-            </div>
-            <button
-              class="ui-button"
-              :aria-label="resumeLabel(recent, true)"
-              :aria-description="
-                recent.diverged
-                  ? 'Opens paused with a different sky configuration.'
-                  : 'Opens paused at your working position.'
-              "
-              @click="resume"
-            >
-              <History :size="16" aria-hidden="true" /> Resume work
-            </button>
-          </div>
-          <div
-            v-for="group in groups"
-            :key="group.title"
-            class="options"
-            :class="{ trio: group.ids.length === 3 }"
-            role="group"
-            :aria-label="group.title || 'Primary choices'"
-          >
-            <h3 v-if="group.title">{{ group.title }}</h3>
-            <button
-              v-for="id in group.ids"
-              :key="id"
-              :class="{
-                highlight: id === 'watch' || id === 'watchPerseids',
-                setup: id === 'custom',
-              }"
-              :aria-current="example === id ? 'true' : undefined"
-              :aria-label="label(id)"
-              :aria-describedby="'example-' + id"
-              @click="choose($event, id)"
-            >
-              <component :is="icons[id]" class="symbol" :size="18" aria-hidden="true" />
-              <strong>{{ label(id) }}</strong>
-              <small :id="'example-' + id">{{ description(id) }}</small>
-              <ArrowRight class="arrow" :size="16" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </div>
-      <Teleport v-if="library.host" defer to="#scenario-standalone" :disabled="inside">
-        <component :is="library.component" v-if="library.component" :library="library" />
-        <section v-else ref="fallback">
-          <h2 id="scenario-library-title">Scenario library</h2>
-          <p v-if="library.error" role="alert">{{ library.error }}</p>
-          <p v-else role="status">Loading the library…</p>
-          <div class="progress-actions">
-            <button class="ui-button" @click="library.back()">Cancel</button>
-            <button v-if="library.error" class="ui-primary" @click="library.retry()">Retry</button>
-          </div>
-        </section>
+          <template v-if="library.host">
+            <component :is="library.component" v-if="library.component" :library="library" />
+            <section v-else ref="fallback">
+              <h2 id="scenario-library-title">Scenario library</h2>
+              <p v-if="library.error" role="alert">{{ library.error }}</p>
+              <p v-else role="status">Loading the library…</p>
+              <div class="progress-actions">
+                <button class="ui-button" @click="library.back()">Cancel</button>
+                <button v-if="library.error" class="ui-primary" @click="library.retry()">
+                  Retry
+                </button>
+              </div>
+            </section>
+          </template>
+        </CarbonWorkspace>
       </Teleport>
     </dialog>
     <dialog
-      ref="standalone"
       id="scenario-standalone"
-      class="library"
+      ref="standalone"
+      class="library carbon-dialog carbon-surface"
       :aria-labelledby="library.host === 'standalone' ? 'scenario-library-title' : undefined"
       @click.self="library.back()"
       @cancel.prevent="library.back()"
     ></dialog>
-    <dialog ref="progress" aria-labelledby="loading-title" @cancel.prevent="emit('leave', close)">
+    <dialog
+      class="progress"
+      ref="progress"
+      aria-labelledby="loading-title"
+      @cancel.prevent="emit('leave', close)"
+    >
       <section>
         <h2 id="loading-title">{{ example ? examples[example].label : 'Explore' }}</h2>
         <p v-if="status === 'failed'" role="alert">{{ error }}</p>
@@ -550,284 +611,305 @@ watch(
   border-left: 1px solid var(--line-strong);
   padding-left: var(--space-3);
 }
-dialog {
+.progress {
   width: min(450px, 94vw);
   text-align: left;
 }
-/* The choices scroll independently so the heading and both exits stay in reach. */
-.chooser[open] {
-  --inset: var(--space-5);
-  container: chooser / inline-size;
-  display: flex;
-  flex-direction: column;
-  width: min(824px, 94vw);
-  overflow: hidden;
-}
 .library[open] {
-  /* The sky HUD becomes inert while a scenario prepares. Its modal still
-     owns the cancellation action and remains visible above the held sky. */
   visibility: visible;
   pointer-events: auto;
-  width: min(458px, 94vw);
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.library[open]:has(.recovery-review) {
-  width: min(500px, 94vw);
-}
-.library[open]:has(.file-review) {
-  width: min(540px, 94vw);
-}
-.library[open].catalog {
-  width: min(650px, 94vw);
-}
-.heading {
-  flex: none;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  column-gap: var(--space-2);
-  padding: var(--space-2) var(--space-3) 0 var(--inset);
-}
-.heading h2 {
-  margin: 0;
-  padding: 0;
-}
-.heading p,
-#visit-note {
-  font-size: var(--size-note);
-  line-height: 1.35;
-}
-#visit-note {
-  padding: 0 var(--space-3) var(--space-3) var(--inset);
-  border-bottom: 1px solid var(--line);
 }
 .destinations {
-  display: contents;
-}
-.heading .current {
-  color: var(--mint);
-}
-.heading .ui-icon {
-  grid-column: 3;
-  width: var(--target);
-  height: var(--target);
-}
-.leave {
-  min-height: var(--target);
-  color: var(--action-hover);
+  container: chooser / inline-size;
 }
 .groups {
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  padding: 12px;
   scrollbar-width: thin;
-  padding: var(--space-4) var(--inset) var(--inset);
-  scroll-padding-block: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scroll-padding-block: 6px;
 }
-.personal,
+.groups > * {
+  flex: none;
+}
+.quick,
+.filters,
 .personal-actions,
+.work-card,
 .identity {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-}
-.personal {
   justify-content: space-between;
-  margin-bottom: var(--space-3);
+  gap: 6px;
 }
-.identity {
-  min-width: 0;
-  font-size: var(--size-section);
-  flex: 1 1 120px;
+.quick,
+.identity,
+.work-card,
+.personal-actions {
+  flex-wrap: wrap;
 }
-.identity strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-weight: 550;
-}
-.identity span {
+.identity,
+.work-card,
+.options small,
+#visit-note {
   font-size: var(--size-note);
   color: var(--secondary);
-}
-.identity .work-status {
-  color: var(--mint);
-  flex-basis: 100%;
-}
-.work-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--selected);
-  font-size: var(--size-note);
+  line-height: 1.38;
   overflow-wrap: anywhere;
 }
-.work-card.issue {
+.identity strong {
+  font-size: 14px;
+  color: var(--text);
+}
+#visit-note {
+  margin: 0;
+}
+.quick button,
+.personal-actions button,
+.filters button,
+.leave,
+.work-card button {
+  min-height: var(--carbon-row);
+  border: none;
+  font-weight: 550;
+  font-size: 13px;
+  padding-inline: 8px;
+}
+.personal-actions {
+  padding: 8px 12px;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  background: var(--carbon-deep);
+  flex: none;
+}
+.personal-actions:empty {
+  display: none;
+}
+.personal-actions button:not(.ui-primary) {
+  background: transparent;
+}
+.personal-actions .ui-icon {
+  padding: 0;
+}
+.personal-actions button:first-child {
+  margin-right: auto;
+}
+.personal-actions button:hover:not(.ui-primary),
+.filters button:hover,
+.visit:hover {
+  background: var(--carbon-hover);
+}
+.quick button {
+  white-space: normal;
+}
+.work-card {
   background: var(--rest);
+  border-radius: var(--carbon-control);
+  padding: 10px;
+}
+.work-card button {
+  background: var(--selected);
 }
 .work-summary,
-.work-card.issue span {
-  flex: 1 1 134px;
+.issue span {
+  flex: 1 1 135px;
   min-width: 0;
 }
 .work-summary {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px var(--space-2);
-  color: var(--mint);
+  display: grid;
+  gap: 2px;
 }
 .work-summary strong {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-size: var(--size-section);
-  font-weight: 550;
+  font-size: 14px;
   color: var(--text);
 }
-.work-summary .saved-at {
-  text-wrap: balance;
+.work-summary .difference,
+.issue {
+  color: var(--carbon-warning);
+}
+.filters {
+  padding: 3px;
+  border-radius: 4px;
+  background: var(--carbon-deep);
+  gap: 2px;
+}
+.filters button {
+  flex: 1;
   color: var(--secondary);
-  font-variant-numeric: tabular-nums;
+  background: transparent;
+  padding-inline: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.work-summary .difference {
-  color: var(--action-hover);
+.filters button:nth-child(3) {
+  flex-grow: 1.4;
 }
-.work-card button {
-  min-height: var(--target);
-  border-color: var(--selection-line);
-  color: var(--mint);
-  padding-inline: var(--space-3);
+.filters [aria-pressed='true'] {
+  color: var(--text);
+  background: var(--selected);
 }
-.personal-actions button {
-  min-height: var(--target);
-  border-color: var(--line);
-  padding-inline: var(--space-3);
-}
-.browse {
-  color: var(--mint);
-}
-.browse span {
-  color: var(--secondary);
-  font-variant-numeric: tabular-nums;
-}
-@container chooser (max-width: 490px) {
-  .identity,
-  .personal-actions {
-    flex-basis: 100%;
-  }
-  .personal-actions button {
-    flex-grow: 1;
-    padding-inline: var(--space-2);
-  }
-  .work-card {
-    padding: var(--space-2);
-    gap: var(--space-1) var(--space-2);
-  }
-  .work-card button {
-    flex-grow: 1;
-    padding-inline: var(--space-2);
-  }
-}
-@container chooser (max-width: 345px) {
-  .personal-actions svg,
-  .work-card svg {
-    display: none;
-  }
+.filters [aria-pressed='true']::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
 }
 .options {
   display: grid;
-  gap: var(--space-2);
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
 }
-.options + .options {
-  margin-top: var(--space-4);
-}
-.options h3 {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: var(--size-section);
-  font-weight: 550;
-}
-.options button {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 16px;
-  gap: var(--space-1) var(--space-2);
-  align-items: center;
-  justify-items: start;
+.visit {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  justify-content: flex-start;
   text-align: left;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--line);
-  padding: var(--space-2) var(--space-3);
-  background: var(--rest);
+  padding: 7px;
+  border: none;
+  overflow: hidden;
+  min-height: 69px;
 }
-.symbol,
-.arrow {
-  grid-row: 1 / span 2;
+.visit img {
+  width: 76px;
+  height: 55px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex: none;
 }
-.arrow {
-  grid-column: 3;
+.visit span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
 }
-.options strong {
-  font-size: var(--size-section);
-  font-weight: 550;
+.visit strong {
+  font-size: 14px;
+  font-weight: 560;
 }
-.options small {
-  grid-column: 2;
-  line-height: 1.35;
-  font-size: var(--size-note);
-  text-wrap: pretty;
-  color: var(--secondary);
+.visit svg,
+.quick svg {
+  flex: none;
 }
-@container chooser (min-width: 524px) {
-  .options {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .trio {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .trio button {
-    grid-template-columns: 18px minmax(0, 1fr);
-    align-content: start;
-  }
-  .trio .symbol {
-    grid-row: 1;
-  }
-  .trio small {
-    grid-column: 1 / -1;
-  }
-  .trio .arrow {
-    display: none;
-  }
+.visit[aria-current] {
+  background: var(--selected);
 }
-.options .symbol {
-  color: var(--mint);
+.feature {
+  align-items: flex-end;
+  min-height: 120px;
+  padding: 16px;
+  isolation: isolate;
 }
-.options .highlight {
-  background: var(--action);
-  color: var(--action-ink);
+.feature img,
+.feature::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
 }
-.options .highlight :is(.symbol, small) {
+.feature::after {
+  content: '';
+  background: linear-gradient(to bottom, #0b0c0f33, #0b0c0fee);
+  z-index: -1;
+}
+.feature strong {
+  font-size: 18px;
+  font-weight: 580;
+  letter-spacing: -0.4px;
+}
+.feature small {
+  color: #f5f5f4;
+}
+.feature:is(:focus-visible, :hover) img {
+  opacity: 0.65;
+}
+.feature:focus-visible :is(img, strong, small),
+.feature:focus-visible::after {
   color: inherit;
 }
-.options .highlight:hover {
-  background: var(--action-hover);
+.feature:focus-visible img,
+.feature:focus-visible::after {
+  display: none;
 }
-.options button:not(.highlight):hover {
-  background: var(--hover);
-  border-color: var(--selection-line);
+@media (forced-colors: active) {
+  .visit img,
+  .feature::after {
+    display: none;
+  }
+  .filters [aria-pressed='true']::before {
+    content: '✓';
+    width: auto;
+    height: auto;
+  }
 }
-.options .setup {
-  background: var(--selected);
-  border-color: var(--selection-line);
+@container chooser (max-width:353px) {
+  .quick button {
+    flex: 1;
+    padding: 5px;
+  }
+  .quick button svg,
+  .personal-actions button:not(.ui-icon) svg,
+  .leave svg {
+    display: none;
+  }
+  .personal-actions {
+    padding: 5px;
+  }
+  .personal-actions button:not(.ui-icon) {
+    padding-inline: 5px;
+  }
+  .visit {
+    gap: 7px;
+  }
+  .visit img:not(.feature img) {
+    width: 58px;
+  }
+  .filters button {
+    font-size: 12px;
+  }
 }
-.options .setup strong {
-  color: var(--mint);
+@container chooser (max-width:318px) {
+  .filters button,
+  .filters button:nth-child(3) {
+    flex: 1 1 auto;
+    gap: 3px;
+    min-width: min-content;
+    padding-inline: 2px;
+  }
+  .filters {
+    flex-wrap: wrap;
+  }
+  .filters [aria-pressed='true']::before {
+    width: 4px;
+    height: 4px;
+  }
+  .quick {
+    align-items: stretch;
+  }
+}
+@media (pointer: coarse) {
+  .groups .filters button,
+  .groups .quick button {
+    min-height: 44px;
+  }
+}
+@media (max-height: 450px), (max-width: 359px) {
+  .groups {
+    gap: 7px;
+    padding: 8px;
+  }
+  .personal-actions {
+    padding: 4px 6px;
+    max-height: 26dvh;
+    overflow: auto;
+  }
 }
 .progress-actions {
   display: flex;
@@ -865,44 +947,6 @@ dialog {
   }
   .mode {
     font-size: var(--size-note);
-  }
-}
-@media (max-width: 760px), (max-height: 600px) {
-  .chooser[open] {
-    --inset: var(--space-3);
-  }
-  .heading {
-    padding: var(--space-1) var(--space-2) 0 var(--inset);
-  }
-  #visit-note {
-    padding: 0 var(--space-2) var(--space-2) var(--inset);
-  }
-  .groups {
-    padding-block-start: var(--space-2);
-  }
-  .options {
-    gap: var(--space-1);
-  }
-  .options button {
-    padding: var(--space-2);
-  }
-}
-/* Leave room for complete choices when magnification makes the introductory
-   text as tall as the menu. Both dismissal controls remain above the list. */
-@media (max-height: 360px) and (max-width: 559px) {
-  .destinations {
-    display: block;
-    overflow: auto;
-    scrollbar-width: thin;
-    overscroll-behavior: contain;
-  }
-  .groups {
-    overflow: visible;
-  }
-}
-@media (max-width: 360px) {
-  .leave svg {
-    display: none;
   }
 }
 </style>

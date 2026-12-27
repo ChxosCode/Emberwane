@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openSubject } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { showModels, expectFlightModel, openTool } from './tools'
@@ -204,6 +205,7 @@ test.describe('phone experiment protection', () => {
     await button(p, 'Restore value').tap()
     await expect(latitude).toHaveValue('42.5')
     await expect(latitude).toBeFocused()
+    await setupTab(p, 'Meteors')
     await setup.getByText('Advanced shower settings', { exact: true }).tap()
     const seed = setup.getByLabel('Simulation seed', { exact: true })
     await seed.fill('-7')

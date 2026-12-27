@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openActivity } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 import { showModels, openTool, type ToolName } from './tools'
@@ -130,6 +131,7 @@ test('the first-use hint dismisses and Explore cancels pending discovery', async
   await button(page, 'Pause').click()
   await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
+  await setupTab(page, 'Meteors')
   await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')
   await button(page, 'Restart observation').click()
   await openActivity(page)

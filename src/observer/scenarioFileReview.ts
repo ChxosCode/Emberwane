@@ -13,7 +13,7 @@ import { environment } from '../simulation/visibility/environment'
 import { streamSky } from './entries'
 import { assess, setupDate } from './setupDraft'
 
-function stamp(utc: number) {
+export function scenarioStamp(utc: number) {
   const ms = Math.floor(utc)
   const iso = new Date(ms).toISOString().replace(/(\.000)?Z$/, '')
   if (!isScenarioStart(ms)) return iso.replace('T', ' ') + ' UTC'
@@ -83,8 +83,8 @@ export function scenarioFileReview(values: ScenarioValues) {
       : null,
     landscape: landscapes[sky.landscapeId].name,
     ...coordinates(sky.site),
-    opening: stamp(utc),
-    start: stamp(sky.epochUtcMs),
+    opening: scenarioStamp(utc),
+    start: scenarioStamp(sky.epochUtcMs),
     warnings: conditionsAtOpening(values, utc),
     fast: presentation.flights && sky.model !== 'empirical' && opening.rate > 1,
   }

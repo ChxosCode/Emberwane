@@ -1,3 +1,4 @@
+import { setupTab } from '../../../e2e/setupRoutes.ts'
 import { expect, type Page } from '@playwright/test'
 import { openTool } from '../../../e2e/tools.ts'
 
@@ -143,6 +144,7 @@ export async function workspaces(
   // Keep the first cold page separate from the buffered playback window.
   await button('Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
+  await setupTab(page, 'Meteors')
   await page.getByRole('dialog').getByLabel('Sky model').selectOption('thermal')
   const clock = page.getByLabel('Simulation UTC')
   await sample('P10 Prepare Thermal sky', async () => {

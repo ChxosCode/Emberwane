@@ -9,17 +9,28 @@ export { downloadBlob } from '../observer/download'
 <script setup lang="ts">
 import { weatherLabel } from '../observer/observationWeather'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { ArrowLeft, Check, Ellipsis, FileUp, FolderOpen, Save, TriangleAlert } from '@lucide/vue'
+import {
+  ArrowLeft,
+  Check,
+  Ellipsis,
+  FileUp,
+  FolderOpen,
+  Save,
+  Share2,
+  TriangleAlert,
+} from '@lucide/vue'
 import { landscapes } from '../landscapes/registry'
 import { revealEditor, trackEditorFocus } from '../observer/keyboardViewport'
 import type { LibraryEdit, ScenarioLibraryController } from '../observer/libraryTypes'
-import { setupDate } from '../observer/setupDraft'
+import { scenarioStamp as stamp } from '../observer/scenarioFileReview'
 import type { LibrarySummary, WorkspaceSummary } from '../persistence'
 import { unavailableMessage } from '../observer/workspaceFeedback'
 import { resolveTime } from '../scenarios'
 import { useShower } from '../observer/shower'
 import { autosavedAt, resumeLabel, showerName, skyName, workspaceLabel } from './workspaceLabels'
 import PanelClose from './PanelClose.vue'
+import WorkspaceFold from './WorkspaceFold.vue'
+import { savedArtwork } from './exampleArtwork'
 import ScenarioFileReview from './ScenarioFileReview.vue'
 
 const { library } = defineProps<{ library: ScenarioLibraryController }>()
@@ -56,17 +67,6 @@ function openedAt() {
   const { sky, opening } = library.opening
   return stamp(resolveTime(sky.epochUtcMs, opening.time))
 }
-function stamp(utc: number) {
-  return (
-    setupDate(utc) +
-    ' · ' +
-    new Date(utc)
-      .toISOString()
-      .split('T')[1]!
-      .replace(/(\.000)?Z$/, '') +
-    ' UTC'
-  )
-}
 const shower = useShower()
 interface LibraryRow {
   key: string
@@ -97,6 +97,15 @@ const rows = computed(() => {
       problem,
     })
   return result
+})
+// Named saves retain their own sort order. Only promote an available
+// checkpoint that does not already belong to this visit.
+const latest = computed(() => {
+  if (library.demo) return null
+  const work = library.workspaces.find((w) => !library.isCurrent(w) && !library.isParked(w))
+  if (!work || work.owner === null) return null
+  const row = rows.value.find((item) => item.work?.workspaceId === work.workspaceId)
+  return row ? { row, work } : null
 })
 const problems = computed(() => {
   const parents = new Set(library.items.map((item) => item.id))
@@ -185,17 +194,20 @@ function submit() {
 
 // Lists are re-sorted on save. Use the local ID for focus restoration even
 // if another sky has the same name. After deletion, prefer the adjacent row.
-type RowAction = 'more' | 'open' | 'resume' | 'review'
+type RowAction = 'more' | 'open' | 'resume' | 'review' | 'share'
 let origin: { id: string; action: RowAction; index: number; offset: number; outer: number } | null =
   null
 function choose(
   item: LibraryRow,
-  action: LibraryEdit | 'open' | 'resume' | 'discardWork' | 'exportFile' | 'review',
+  action: LibraryEdit | 'open' | 'resume' | 'discardWork' | 'exportFile' | 'review' | 'share',
 ) {
   expanded.value = null
   origin = {
     id: item.key,
-    action: action === 'open' || action === 'resume' || action === 'review' ? action : 'more',
+    action:
+      action === 'open' || action === 'resume' || action === 'review' || action === 'share'
+        ? action
+        : 'more',
     index: rows.value.indexOf(item),
     offset: list.value?.scrollTop ?? 0,
     outer: root.value?.scrollTop ?? 0,
@@ -208,7 +220,7 @@ function choose(
     if (item.work) library.reviewDiscard(item.work)
   } else if (item.sky) {
     if (action === 'open') library.open(item.sky)
-    else if (action === 'exportFile') library.reviewExport(item.sky)
+    else if (action === 'exportFile' || action === 'share') library.reviewExport(item.sky)
     else library.edit(action, item.sky)
   }
 }
@@ -280,7 +292,8 @@ async function focusPage() {
         return
       }
     }
-    back.value?.focus()
+    if (back.value) back.value.focus()
+    else root.value.querySelector<HTMLButtonElement>('.heading .ui-icon')?.focus()
   } else if (field.value) {
     field.value.focus()
     field.value.select()
@@ -307,7 +320,7 @@ watch(
 </script>
 
 <template>
-  <div ref="root" class="library-view ui-controls" @keydown.esc="escape">
+  <div ref="root" class="library-view cw-fill ui-controls" @keydown.esc="escape">
     <input
       ref="picker"
       hidden
@@ -316,23 +329,33 @@ watch(
       aria-label="Scenario file"
       @change="picked"
     />
-    <div class="heading">
+    <div class="heading cw-head">
       <button
         ref="back"
-        v-if="library.page === 'list'"
+        v-if="library.page !== 'list' || library.host === 'explore'"
         type="button"
-        class="back"
-        aria-label="Back to Explore"
+        class="back ui-icon"
+        :aria-label="library.page === 'list' ? 'Back to Explore' : 'Go back'"
         :disabled="library.busy && !library.preparing"
         @click="library.back()"
       >
-        <ArrowLeft :size="16" aria-hidden="true" /> Explore
+        <ArrowLeft :size="16" aria-hidden="true" />
       </button>
+      <FolderOpen v-else :size="16" aria-hidden="true" />
       <h2 id="scenario-library-title">
         {{
           library.page === 'update' && !library.inspecting ? 'Save changes' : titles[library.page]
         }}
       </h2>
+      <WorkspaceFold
+        v-if="
+          !library.busy &&
+          !library.inspecting &&
+          ['list', 'exportFile', 'importFile', 'create', 'rename', 'duplicate', 'copy'].includes(
+            library.page,
+          )
+        "
+      />
       <PanelClose
         label="Close library"
         :disabled="library.busy && !library.preparing"
@@ -377,29 +400,6 @@ watch(
       </div>
       <p v-if="library.notice" class="notice" role="status">{{ library.notice }}</p>
       <template v-if="library.page === 'list'">
-        <div class="tools-row">
-          <p>
-            <template v-if="library.count !== null"
-              >{{ library.count }} {{ library.count === 1 ? 'scenario' : 'scenarios' }} · </template
-            >Stored in this browser
-          </p>
-          <button
-            ref="importButton"
-            v-if="!library.demo"
-            :disabled="library.busy"
-            @click="chooseFile"
-          >
-            <FileUp :size="16" aria-hidden="true" /> Open scenario file
-          </button>
-          <button
-            v-if="!library.demo && !library.conflict && library.canSave"
-            :disabled="library.busy"
-            @click="library.begin(library.active ? 'copy' : 'create')"
-          >
-            <Save :size="16" aria-hidden="true" />
-            {{ library.active || library.importedTitle ? 'Save a copy' : 'Save current sky' }}
-          </button>
-        </div>
         <div ref="list" class="list">
           <p v-if="library.demo">Start an astronomical observation to open or save a sky.</p>
           <p v-if="library.busy" role="status">Loading scenarios…</p>
@@ -416,39 +416,83 @@ watch(
           >
             <FolderOpen :size="30" aria-hidden="true" />
             <strong>No saved scenarios yet</strong>
-            <p>Save a sky to revisit its time, view and conditions.</p>
+            <p>Save a sky in this browser to revisit its time, view and conditions.</p>
           </div>
-          <div
-            v-for="item in rows"
-            :key="item.key"
-            class="row"
-            role="group"
-            :aria-label="item.name"
-          >
-            <div class="meta">
-              <div class="name">
-                <strong>{{ item.name }}</strong>
-                <span v-if="item.sky && library.active?.id === item.sky.id"
-                  ><Check :size="14" aria-hidden="true" />Current</span
+          <section v-if="latest" class="private" aria-label="Private work">
+            <div class="name"><strong>Private work</strong><small>Only in this browser</small></div>
+            <p dir="auto">{{ latest.row.name }}</p>
+            <div class="return">
+              <div>
+                <strong
+                  >{{ workspaceLabel[latest.work.kind] }} ·
+                  {{ showerName(latest.work.showerId) }}</strong
                 >
+                <p>{{ autosavedAt(latest.work) }}</p>
+                <p v-if="latest.work.diverged" class="difference">
+                  Different sky configuration · {{ showerName(latest.work.showerId) }} ·
+                  {{ landscapes[latest.work.landscapeId].name }}
+                </p>
               </div>
-              <template v-if="item.sky">
-                <p>
-                  {{ showerName(item.sky.showerId) }} · {{ landscapes[item.sky.landscapeId].name }}
-                </p>
-                <p>Opening · {{ stamp(item.sky.openingUtcMs) }}</p>
-                <p v-if="!item.sky.atmosphere">Original atmosphere</p>
-                <p v-if="contents(item.sky, item.work)">
-                  Saved sky · {{ contents(item.sky, item.work) }}
-                </p>
-              </template>
-              <template v-else-if="item.work">
-                <p>
-                  {{ showerName(item.work.showerId) }} ·
-                  {{ landscapes[item.work.landscapeId].name }}
-                </p>
-                <p>Sky · {{ stamp(item.work.utcMs) }}</p>
-              </template>
+              <button
+                class="resume"
+                :data-resume="latest.row.key"
+                :aria-label="resumeLabel(latest.work)"
+                :aria-description="resumeHint(latest.work)"
+                :disabled="library.busy || library.workBusy"
+                @click="choose(latest.row, 'resume')"
+              >
+                Resume
+              </button>
+            </div>
+            <p>Opens paused · Sky at {{ stamp(latest.work.utcMs) }}</p>
+          </section>
+          <template v-for="item in rows" :key="item.key">
+            <div v-if="item.sky && item.sky === library.items[0]" class="saved-title">
+              <strong>Saved skies · {{ library.count }}</strong
+              ><small>In this browser</small>
+            </div>
+            <div class="row" :class="{ private: !item.sky }" role="group" :aria-label="item.name">
+              <div v-if="!item.sky" class="name">
+                <strong>Private work</strong><small>Only in this browser</small>
+              </div>
+              <div class="meta">
+                <img
+                  v-if="item.sky"
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  :src="savedArtwork(item.sky)"
+                />
+                <div>
+                  <div class="name">
+                    <strong dir="auto">{{ item.name }}</strong>
+                    <span v-if="item.sky && library.active?.id === item.sky.id"
+                      ><Check :size="14" aria-hidden="true" />Current</span
+                    >
+                  </div>
+                  <template v-if="item.sky">
+                    <p>
+                      {{ showerName(item.sky.showerId) }} ·
+                      {{ landscapes[item.sky.landscapeId].name }}
+                    </p>
+                    <p>Opening · {{ stamp(item.sky.openingUtcMs) }}</p>
+                    <p v-if="!item.sky.atmosphere">Original atmosphere</p>
+                    <p v-if="contents(item.sky, item.work)">
+                      Saved sky · {{ contents(item.sky, item.work) }}
+                    </p>
+                  </template>
+                  <template v-else-if="item.work">
+                    <p>
+                      {{ showerName(item.work.showerId) }} ·
+                      {{ landscapes[item.work.landscapeId].name }}
+                    </p>
+                    <p>Sky · {{ stamp(item.work.utcMs) }}</p>
+                    <p v-if="!library.isCurrent(item.work) && !library.isParked(item.work)">
+                      Opens paused
+                    </p>
+                  </template>
+                </div>
+              </div>
               <div v-if="item.problem" class="autosave blocked-autosave">
                 <strong
                   ><TriangleAlert :size="15" aria-hidden="true" /> Autosave unavailable</strong
@@ -456,105 +500,142 @@ watch(
                 <p>{{ item.problem.message }}</p>
                 <p v-if="item.sky">You can still open the saved sky.</p>
               </div>
-              <div v-else-if="item.work" class="autosave">
-                <span>
+              <div
+                v-else-if="item.work && (item !== latest?.row || contents(item.work, item.sky))"
+                class="autosave"
+              >
+                <span v-if="item !== latest?.row">
                   {{ workspaceLabel[item.work.kind] }}
                   <template v-if="library.isCurrent(item.work)"> · Current work</template>
                   <template v-else-if="library.isParked(item.work)">
                     · Leave example to return</template
                   >
                 </span>
-                <p>{{ autosavedAt(item.work) }}</p>
+                <p v-if="item !== latest?.row">{{ autosavedAt(item.work) }}</p>
                 <p v-if="contents(item.work, item.sky)">
                   Working sky · {{ contents(item.work, item.sky) }}
                 </p>
-                <p v-if="item.work.diverged" class="difference">
+                <p v-if="item.work.diverged && item !== latest?.row" class="difference">
                   Different sky configuration · {{ showerName(item.work.showerId) }} ·
                   {{ landscapes[item.work.landscapeId].name }}
                 </p>
               </div>
+              <div class="row-buttons">
+                <button
+                  v-if="item.sky"
+                  class="open"
+                  :data-open="item.key"
+                  :aria-description="item.name + ' · Opening · ' + stamp(item.sky.openingUtcMs)"
+                  :disabled="library.demo || library.busy"
+                  @click="choose(item, 'open')"
+                >
+                  <FolderOpen :size="15" aria-hidden="true" />{{
+                    item.sky.id === library.active?.id ? 'Reopen' : 'Open'
+                  }}
+                </button>
+                <button
+                  v-if="item.sky"
+                  :data-share="item.key"
+                  :aria-description="'Export the saved version of ' + item.name"
+                  :disabled="library.busy"
+                  @click="choose(item, 'share')"
+                >
+                  <Share2 :size="15" aria-hidden="true" />Share
+                </button>
+                <button
+                  v-if="item.problem?.reviewable"
+                  class="review-button"
+                  :data-review="item.key"
+                  :aria-description="'Review the unavailable autosave for ' + item.name"
+                  :disabled="library.busy || library.workBusy"
+                  @click="choose(item, 'review')"
+                >
+                  Review work
+                </button>
+                <button
+                  v-if="
+                    item.work &&
+                    item !== latest?.row &&
+                    !library.isCurrent(item.work) &&
+                    !library.isParked(item.work)
+                  "
+                  class="resume"
+                  :data-resume="item.key"
+                  :aria-label="resumeLabel(item.work)"
+                  :aria-description="resumeHint(item.work)"
+                  :disabled="library.demo || library.busy || library.workBusy"
+                  @click="choose(item, 'resume')"
+                >
+                  Resume
+                </button>
+                <button
+                  v-if="item.sky || item.work"
+                  class="ui-icon"
+                  :data-more="item.key"
+                  :aria-label="'More actions for ' + item.name"
+                  :aria-expanded="expanded === item.key"
+                  :disabled="library.busy"
+                  @click="toggle(item)"
+                >
+                  <Ellipsis :size="18" aria-hidden="true" />
+                </button>
+              </div>
+              <div v-if="expanded === item.key" class="actions">
+                <template v-if="item.sky">
+                  <button @click="choose(item, 'rename')">Rename</button>
+                  <button @click="choose(item, 'duplicate')">Duplicate</button>
+                  <button @click="choose(item, 'exportFile')">Export saved sky</button>
+                </template>
+                <button
+                  v-if="item.work"
+                  class="ui-danger"
+                  :aria-description="
+                    item.sky
+                      ? 'Remove the autosave and keep this saved sky.'
+                      : 'Remove this unnamed autosave.'
+                  "
+                  :disabled="library.workBusy"
+                  @click="choose(item, 'discardWork')"
+                >
+                  Discard work
+                </button>
+                <button
+                  v-if="item.sky && !item.problem && !library.workError"
+                  class="ui-danger"
+                  :aria-description="
+                    item.work ? 'Delete this saved sky and its autosave.' : 'Delete this saved sky.'
+                  "
+                  @click="choose(item, 'delete')"
+                >
+                  Delete
+                </button>
+              </div>
             </div>
-            <div class="row-buttons">
-              <button
-                v-if="item.sky"
-                class="open"
-                :data-open="item.key"
-                :aria-description="item.name + ' · Opening · ' + stamp(item.sky.openingUtcMs)"
-                :disabled="library.demo || library.busy"
-                @click="choose(item, 'open')"
-              >
-                {{ item.sky.id === library.active?.id ? 'Reopen' : 'Open' }}
-              </button>
-              <button
-                v-if="item.problem?.reviewable"
-                class="review-button"
-                :data-review="item.key"
-                :aria-description="'Review the unavailable autosave for ' + item.name"
-                :disabled="library.busy || library.workBusy"
-                @click="choose(item, 'review')"
-              >
-                Review work
-              </button>
-              <button
-                v-if="item.work && !library.isCurrent(item.work) && !library.isParked(item.work)"
-                class="resume"
-                :data-resume="item.key"
-                :aria-label="resumeLabel(item.work)"
-                :aria-description="resumeHint(item.work)"
-                :disabled="library.demo || library.busy || library.workBusy"
-                @click="choose(item, 'resume')"
-              >
-                Resume
-              </button>
-            </div>
-            <button
-              v-if="item.sky || item.work"
-              class="ui-icon"
-              :data-more="item.key"
-              :aria-label="'More actions for ' + item.name"
-              :aria-expanded="expanded === item.key"
-              :disabled="library.busy"
-              @click="toggle(item)"
-            >
-              <Ellipsis :size="18" aria-hidden="true" />
-            </button>
-            <div v-if="expanded === item.key" class="actions">
-              <template v-if="item.sky">
-                <button @click="choose(item, 'rename')">Rename</button>
-                <button @click="choose(item, 'duplicate')">Duplicate</button>
-                <button @click="choose(item, 'exportFile')">Export saved sky</button>
-              </template>
-              <button
-                v-if="item.work"
-                class="ui-danger"
-                :aria-description="
-                  item.sky
-                    ? 'Remove the autosave and keep this saved sky.'
-                    : 'Remove this unnamed autosave.'
-                "
-                :disabled="library.workBusy"
-                @click="choose(item, 'discardWork')"
-              >
-                Discard work
-              </button>
-              <button
-                v-if="item.sky && !item.problem && !library.workError"
-                class="ui-danger"
-                :aria-description="
-                  item.work ? 'Delete this saved sky and its autosave.' : 'Delete this saved sky.'
-                "
-                @click="choose(item, 'delete')"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
+          </template>
           <p v-for="(problem, i) in problems" :key="'work-' + i" class="unavailable">
             Autosave unavailable. {{ problem.message }}
           </p>
           <p v-for="(problem, i) in library.problems" :key="i" class="unavailable">
             Unavailable scenario · {{ problem.message }}
           </p>
+        </div>
+        <div class="tools-row">
+          <button
+            ref="importButton"
+            v-if="!library.demo"
+            :disabled="library.busy"
+            @click="chooseFile"
+          >
+            <FileUp :size="16" aria-hidden="true" /> Open scenario file
+          </button>
+          <button
+            v-if="!library.demo && !library.conflict && library.canSave"
+            :disabled="library.busy"
+            @click="library.begin(library.active ? 'copy' : 'create')"
+          >
+            <Save :size="16" aria-hidden="true" />
+            {{ library.active || library.importedTitle ? 'Save a copy' : 'Save current sky' }}
+          </button>
         </div>
       </template>
       <div
@@ -840,6 +921,11 @@ watch(
               {{ showerName(library.opening.sky.shower.id) }} ·
               {{ landscapes[library.opening.sky.landscapeId].name }}
             </p>
+            <p>
+              Camera · {{ +library.opening.opening.view.azimuth.toFixed(2) }}° azimuth ·
+              {{ +library.opening.opening.view.altitude.toFixed(2) }}° altitude ·
+              {{ +library.opening.opening.view.fov.toFixed(2) }}° FOV
+            </p>
             <p v-if="library.opening.clouds">Clouds · {{ weatherLabel(library.opening.clouds) }}</p>
             <p v-if="library.opening.aurora">
               {{
@@ -889,7 +975,11 @@ watch(
           </template>
           <p v-else>{{ library.checkpointStatus }}</p>
         </div>
-        <p v-if="library.page !== 'delete'" class="storage-note">Stored in this browser.</p>
+        <p v-if="library.page !== 'delete'" class="storage-note">
+          Stored in this browser.<template v-if="library.page === 'duplicate'">
+            Copies the saved version. Edits and private work stay with the original.</template
+          >
+        </p>
         <div class="buttons">
           <button ref="cancel" type="button" :disabled="library.busy" @click="library.back()">
             Cancel
@@ -933,210 +1023,207 @@ watch(
 
 <style scoped>
 .library-view {
-  --inset: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  max-height: calc(var(--dialog-limit) - 2px);
+  --inset: 14px;
+  --target: var(--carbon-row);
+  --action-height: calc(var(--target) + 22px);
   overflow: auto;
-  scrollbar-width: thin;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-block: var(--action-height);
   overflow-wrap: anywhere;
-  text-align: left;
+  container: library / inline-size;
+}
+.heading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
 }
 button,
 input.ui-field {
   min-height: var(--target);
 }
-button:not(.ui-icon) {
-  padding-inline: var(--space-3);
+button:not(.ui-icon, .cw-fold) {
+  padding-inline: 10px;
+  font-size: 13px;
+  font-weight: 550;
 }
 button svg {
   flex: none;
 }
-button.ui-icon {
-  width: var(--target);
-}
-.heading,
 .tools-row,
 .buttons,
 .name,
 .actions,
 .row-buttons,
-.check {
+.check,
+.saved-title,
+.return {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: 7px;
 }
-.heading {
-  flex: none;
-  flex-wrap: nowrap;
+.tools-row,
+.return,
+.saved-title,
+.private .name {
   justify-content: space-between;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--inset);
-  border-bottom: 1px solid var(--line);
 }
-.heading h2 {
-  padding: 0;
+.library-view p {
   margin: 0;
+  line-height: 1.4;
 }
-.heading:has(.back) {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-}
-.heading .ui-icon {
-  justify-self: end;
-}
-.heading .back {
-  justify-self: start;
-  text-align: center;
-  margin-left: calc(-1 * var(--space-3));
-  background: transparent;
-  color: var(--mint);
-}
-.tools-row {
-  flex: none;
-  justify-content: space-between;
-  padding: var(--space-2) var(--inset);
-}
-.tools-row button {
-  color: var(--mint);
-}
-/* On a short screen scroll the library as a whole. Two independently
-   scrolling areas would leave only a sliver of the scenario actions. */
-@media (max-height: 450px) {
-  .library-view:has(.tools-row) .list {
-    flex: none;
-    overflow: visible;
-  }
-}
-@media (min-width: 451px) and (max-width: 640px) {
-  .tools-row p {
-    flex-basis: 100%;
-  }
-}
-.tools-row p,
+small,
 .row p,
+.private p,
+.autosave,
 .storage-note {
-  font-size: var(--size-note);
-  margin: 0;
+  font-size: 13px;
+  line-height: 1.38;
+  color: var(--secondary);
   font-variant-numeric: tabular-nums;
 }
-.tools-row p {
-  margin-inline-end: auto;
+strong {
+  font-size: 14px;
+  font-weight: 570;
 }
 .list {
-  min-height: var(--target);
-  overflow-y: auto;
+  padding: 0 var(--inset);
+  min-height: 66px;
+  overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: 0 var(--inset) var(--space-3);
+  scroll-padding-block: 6px;
+}
+.saved-title,
+.row {
+  padding: 12px 0;
+}
+.saved-title {
+  padding-bottom: 9px;
 }
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: var(--space-2);
-  padding-block: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
   border-top: 1px solid var(--line);
 }
 .meta {
-  min-width: 0;
-}
-.autosave {
-  margin-top: var(--space-2);
-  padding-inline-start: var(--space-2);
-  border-inline-start: 2px solid var(--selection-line);
-  color: var(--mint);
-  font-size: var(--size-note);
-}
-.difference,
-.blocked-autosave,
-.review-button {
-  color: var(--action-hover);
-}
-.blocked-autosave {
-  border-inline-start-color: var(--action);
-}
-.blocked-autosave strong {
   display: flex;
-  gap: var(--space-1);
   align-items: center;
-  font-size: var(--size-body);
+  gap: 11px;
 }
-.blocked-autosave p:last-child {
-  color: var(--text);
+.meta > div {
+  min-width: 0;
+  flex: 1;
 }
-.recovery-review p {
-  margin: 0;
-}
-.recovery-review p + p {
-  margin-block-start: var(--space-2);
-}
-.recovery-review .buttons {
-  justify-content: start;
-}
-.recovery-review .ui-danger {
-  margin-inline-start: auto;
-}
-@media (max-width: 520px) {
-  .recovery-review .buttons button {
-    width: 100%;
-  }
+.meta img {
+  width: 58px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex: none;
 }
 .name {
-  gap: var(--space-1) var(--space-2);
-  margin-bottom: var(--space-1);
+  gap: 3px 8px;
 }
-strong {
-  font-size: var(--size-section);
-  font-weight: 550;
+.name strong {
+  min-width: 0;
 }
 .name span {
   display: inline-flex;
-  gap: var(--space-1);
   align-items: center;
-  color: var(--mint);
-  font-size: var(--size-note);
+  gap: 4px;
+  font-size: 12px;
+  color: var(--secondary);
 }
-.open,
-.resume {
-  color: var(--action-hover);
-  border-color: var(--line-strong);
-  min-width: 80px;
+.private,
+.autosave {
+  padding: 11px;
+  border-radius: 4px;
+  background: var(--rest);
 }
-.resume {
-  color: var(--mint);
+.private {
+  margin-top: var(--inset);
+}
+.row.private {
+  border: 0;
+  padding: 10px;
+}
+.row.private .autosave {
+  padding: 0;
+}
+.private > .name {
+  margin-bottom: 2px;
+}
+.return {
+  margin-top: 9px;
+  padding: 9px 0 4px;
+  border-top: 1px solid var(--line);
+}
+.return > div {
+  flex: 1;
+  min-width: 0;
+}
+.resume,
+.review-button {
   background: var(--selected);
-  border-color: var(--selection-line);
+  color: var(--text);
 }
-.actions,
-.buttons {
-  justify-content: end;
+.row-buttons .ui-icon {
+  width: var(--carbon-row);
+  height: var(--carbon-row);
+  background: var(--rest);
+}
+.row-buttons .ui-icon:enabled:hover {
+  background: var(--hover);
 }
 .actions {
-  grid-column: 1/-1;
-  gap: var(--space-1);
-}
-.actions button {
-  border-color: var(--line);
+  padding: 7px;
+  background: var(--carbon-deep);
+  border-radius: 4px;
+  gap: 4px;
 }
 .actions .ui-danger {
   background: transparent;
 }
-.actions button:last-child:not(:only-child) {
-  margin-inline-start: var(--space-2);
+.difference,
+.autosave.blocked-autosave strong,
+.private .difference,
+.autosave .difference {
+  color: var(--carbon-warning);
+}
+.blocked-autosave strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tools-row {
+  flex: none;
+  padding: 9px var(--inset);
+  background: var(--carbon-deep);
+  border-top: 1px solid var(--line);
+}
+.tools-row:empty {
+  display: none;
+}
+.tools-row button:last-child {
+  margin-left: auto;
+  background: transparent;
+}
+.tools-row button:last-child:hover {
+  background: var(--hover);
 }
 .empty {
   text-align: center;
-  border-top: 1px solid var(--line);
-  padding: var(--space-8) 0;
+  padding: 26px 12px;
 }
 .empty svg {
   display: block;
-  color: var(--mint);
-  margin: 0 auto var(--space-3);
+  margin: 0 auto 9px;
 }
 .empty p {
-  margin-top: var(--space-1);
+  margin-top: 5px;
 }
 .problem,
 .progress,
@@ -1147,43 +1234,50 @@ strong {
 .progress,
 .problem {
   display: grid;
-  gap: var(--space-3);
+  gap: 12px;
 }
 .progress button {
   justify-self: end;
 }
+.buttons {
+  justify-content: flex-end;
+}
+.buttons > button:first-child:not(:only-child) {
+  margin-right: auto;
+}
 .problem {
   background: #ffb4960a;
 }
+.editor > p + p,
+.editor > .preview + p {
+  margin-top: 8px;
+}
 .work-state {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-1);
-  margin-block-start: var(--space-2);
+  gap: 6px;
+  margin-top: 8px;
 }
 .work-state p {
-  font-size: var(--size-note);
-  color: var(--mint);
+  font-size: 13px;
 }
+[role='alert'],
+.unavailable,
 .work-state [role='alert'] {
   color: var(--error);
 }
-[role='alert'],
-.unavailable {
-  color: var(--error);
-}
 .notice {
-  padding: var(--space-2) var(--inset);
-  color: var(--mint);
+  padding: 8px var(--inset);
   background: var(--selected);
+  flex: none;
 }
 .editor .buttons {
-  margin-top: var(--space-4);
+  margin-top: 14px;
 }
 .choices button {
-  flex: 1 1 140px;
+  flex: 1 1 136px;
 }
 .choices button:first-child,
 .choices button:last-child {
@@ -1191,30 +1285,27 @@ strong {
 }
 .comparison {
   display: grid;
-  gap: var(--space-2);
+  gap: 8px;
 }
 .comparison:not(:empty) {
-  margin-bottom: var(--space-3);
+  margin-bottom: 12px;
 }
 .comparison .preview {
   margin: 0;
 }
 .preview.current {
-  background: var(--rest);
-}
-.preview.current span {
-  color: var(--action-hover);
+  background: var(--selected);
 }
 .decision button {
   flex-grow: 1;
 }
 .field {
   display: grid;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
+  gap: 5px;
+  margin-bottom: 12px;
 }
 .field label {
-  font-weight: 500;
+  font-weight: 550;
 }
 .field input {
   font-size: 16px;
@@ -1223,139 +1314,155 @@ strong {
 .check {
   min-height: var(--target);
   cursor: pointer;
+  flex-wrap: nowrap;
+  line-height: 1.4;
 }
 .check input {
   width: 18px;
   height: 18px;
   margin: 0;
+  flex: none;
 }
 .preview {
   display: grid;
-  gap: var(--space-1);
-  background: var(--selected);
-  border-radius: var(--radius-control);
-  padding: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  background: var(--rest);
+  padding: 12px;
+  border-radius: 4px;
+  margin: 10px 0;
 }
-.preview span {
-  font-size: var(--size-note);
-  color: var(--mint);
+.preview :is(span, p) {
+  font-size: 13px;
+  color: var(--secondary);
 }
 .preview strong {
-  font-variant-numeric: tabular-nums;
-}
-.preview p {
-  margin: 0;
-  font-size: var(--size-note);
+  font-family: var(--mono);
+  font-size: 13px;
 }
 .editor .storage-note {
-  margin-block-start: var(--space-3);
+  margin-top: 10px;
 }
-/* Leave a short input and the actions together when the keyboard pans the
-   viewport. Longer explanations can scroll above the action row. */
-@media (max-height: 450px) {
-  .library-view:has(.recovery-review) {
-    scroll-padding-block-end: 0;
-  }
-  .recovery-review .preview {
-    margin-bottom: var(--space-2);
-    padding-block: var(--space-2);
-  }
-  .recovery-review p + p {
-    margin-block-start: var(--space-1);
-  }
-  .recovery-review .buttons {
-    margin-top: var(--space-2);
-  }
-  .library-view {
-    scroll-padding-block-end: calc(var(--target) + var(--space-4));
-  }
-  form.editor,
-  .review:not(:has(.choices)) {
-    padding-bottom: 0;
-  }
-  form.editor .buttons,
-  .review:not(:has(.choices)) .buttons {
-    position: sticky;
-    bottom: 0;
-    padding-block: var(--space-2);
-    background: var(--panel);
-    border-top: 1px solid var(--line);
-  }
+form.editor {
+  padding-bottom: 0;
 }
-@media (max-height: 450px) and (min-width: 520px) {
-  .comparison:has(.current) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  form.editor:has(.field):has(.preview) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: var(--space-3);
-  }
-  form.editor > .preview {
-    grid-area: 1 / 2 / span 3 / 3;
-    padding: var(--space-2) var(--space-3);
-  }
-  .editor .buttons {
-    grid-column: 1/-1;
-    margin-top: var(--space-2);
-  }
-  .editor .storage-note {
-    margin-block-start: 0;
-  }
+form.editor .buttons {
+  position: sticky;
+  bottom: 0;
+  margin-inline: calc(-1 * var(--inset));
+  padding: 9px var(--inset);
+  background: var(--carbon-deep);
+  border-top: 1px solid var(--line);
 }
-@media (max-width: 520px), (max-height: 450px) {
-  .library-view {
-    --inset: var(--space-3);
+@container library (max-width:352px) {
+  .tools-row button:not(.ui-icon),
+  .row-buttons button:not(.ui-icon),
+  .buttons button {
+    padding-inline: 6px;
   }
-  .heading {
-    padding-block: var(--space-1);
-  }
-  .row {
-    gap: var(--space-1);
-  }
-}
-@media (max-width: 450px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .row .ui-icon {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: start;
-  }
-  .row-buttons {
-    grid-column: 1/-1;
-    justify-self: start;
-    margin-top: var(--space-1);
-  }
-  .row-buttons:empty {
+  .row-buttons button svg:not(.ui-icon svg),
+  .tools-row button svg {
     display: none;
   }
-  .row-buttons button {
-    min-width: 88px;
+  .tools-row,
+  .row-buttons,
+  .buttons {
+    gap: 4px;
   }
-  .actions button {
-    flex: 1 1 auto;
+  .meta img {
+    width: 42px;
+    height: 36px;
   }
-  .actions button:last-child:not(:only-child) {
-    margin-inline-start: 0;
-  }
-  .tools-row p {
-    flex-basis: 100%;
+}
+@container library (max-width:315px) {
+  .tools-row button:not(.ui-icon) {
+    font-size: 12px;
+    padding-inline: 4px;
   }
   .tools-row button {
-    flex: 1 1 130px;
-    padding-inline: var(--space-2);
+    flex: 1 1 90px;
+  }
+  .private small,
+  .private p,
+  .row p {
+    font-size: 12px;
   }
 }
-@media (max-width: 360px) {
-  .heading .back {
-    padding-inline: var(--space-2);
-    margin-left: calc(-1 * var(--space-2));
+@media (max-height: 455px), (max-width: 420px) {
+  .library-view {
+    --inset: 10px;
   }
-  .heading .back svg {
+  .tools-row,
+  form.editor .buttons {
+    padding-block: 5px;
+  }
+  .row {
+    gap: 6px;
+    padding: 9px 0;
+  }
+}
+@media (max-height: 455px) {
+  .library-view {
+    --inset: 8px;
+  }
+  .comparison:not(:empty) {
+    margin-bottom: 6px;
+  }
+  .editor .buttons {
+    margin-top: 7px;
+  }
+  .tools-row,
+  .row-buttons,
+  .buttons {
+    gap: 4px;
+  }
+  .tools-row button svg,
+  .row-buttons button.open svg {
     display: none;
   }
+  button:not(.ui-icon, .cw-fold) {
+    padding-inline: 6px;
+  }
+  .check {
+    line-height: 1.28;
+  }
+  .preview {
+    gap: 3px;
+    padding: 7px;
+  }
+}
+@media (max-height: 360px) {
+  .saved-title {
+    padding-block: 5px;
+  }
+  .meta img {
+    display: none;
+  }
+  .meta strong {
+    font-size: 13px;
+    line-height: 1.28;
+  }
+  .name {
+    line-height: 1.3;
+  }
+  .row {
+    padding-block: 7px;
+  }
+  .tools-row button {
+    padding: 3px;
+  }
+}
+@media (max-height: 300px) {
+  .list {
+    flex: none;
+    overflow: visible;
+  }
+  .heading,
+  form.editor .buttons {
+    position: static;
+  }
+}
+:root[data-short-keyboard] form.editor .buttons {
+  position: static;
 }
 </style>

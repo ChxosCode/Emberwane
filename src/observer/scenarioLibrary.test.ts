@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { LibrarySummary, LocalScenario, Result } from '../persistence'
-import type { Scenario } from '../scenarios'
+import { resolveTime, type Scenario } from '../scenarios'
 import { capture, settle, start } from './observerTestHarness'
 import { changedSky, skyLink } from './scenarioLinks'
 import { useScenarioLibrary } from './useScenarioLibrary'
@@ -305,7 +305,9 @@ it('compares the reviewed definition with a stale live sky even after refreshing
   ui.reviewExport(refreshed)
   await flush()
   expect(ui.fileChanged).toBe(false)
+  expect(ui.workingOpeningUtcMs).toBe(resolveTime(sky.sky.epochUtcMs, sky.opening.time))
   ui.back()
+  expect(ui.workingOpeningUtcMs).toBeNull()
   const revised = { ...sky, sky: { ...sky.sky, seed: 37 } }
   read.mockResolvedValueOnce(success({ ...other, scenario: revised }))
   ui.reviewExport(refreshed)
@@ -314,4 +316,18 @@ it('compares the reviewed definition with a stale live sky even after refreshing
   expect(ui.fileChanged).toBe(true)
   expect(ui.active).toBe(saved)
   expect(app.seed.value).toBe(sky.sky.seed)
+})
+
+it('returns to the standalone library list after canceling a save with no Explore dialog', async () => {
+  const { ui } = await setup()
+  ui.begin('list')
+  await flush()
+  ui.begin('create')
+  await flush()
+  expect(ui.page).toBe('create')
+  ui.back()
+  expect(ui.host).toBe('standalone')
+  expect(ui.page).toBe('list')
+  ui.close()
+  expect(ui.host).toBeNull()
 })

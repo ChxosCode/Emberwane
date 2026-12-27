@@ -35,6 +35,7 @@ export interface ScenarioLibraryController {
   filePreview: ScenarioFile | null
   fileTitle: string
   fileChanged: boolean
+  workingOpeningUtcMs: number | null
   shareSaved(): void
   readonly replacingOpening: boolean
   keepWorkingOpening: boolean

@@ -67,7 +67,7 @@ test('Carbon returns directly to the edited meteor, new duplicate and surviving 
   await expect(modal).toHaveCount(0)
   await expect(named(p, 'Through the veil')).toBeFocused()
   await button(p, 'Edit timing and location').click()
-  await modal.getByLabel('Seconds from scenario start').fill('11.125')
+  await modal.getByLabel('Seconds from observation start').fill('11.125')
   await button(p, 'Apply changes').click()
   await expect(modal).toHaveCount(0)
   await expect(item(p)).toContainText('+11.125 s')

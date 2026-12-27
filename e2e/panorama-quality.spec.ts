@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openConditions } from './observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { landscapes } from '../src/landscapes/registry'
@@ -20,7 +21,9 @@ async function stage(p: Page) {
   await p.goto('/')
   await click(p, 'Pause', 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:00:00')
+  await setupTab(p, 'Meteors')
   await p.getByLabel('Show Geminid flights').uncheck()
+  await setupTab(p, 'Sky & display')
   await expect(landscape(p)).toHaveValue(prairie)
 }
 async function activate(p: Page) {
@@ -241,6 +244,7 @@ test('the latest display texture survives graphics recovery at the same viewing 
   page: p,
 }) => {
   await stage(p)
+  await setupTab(p, 'Start')
   await p.getByLabel('Start time (UTC)').fill('14:40:00')
   await activate(p)
   await click(p, 'Reset view')

@@ -43,6 +43,15 @@ export function placementDraft(event: ResolvedMeteor, epoch: number, duplicate: 
 type Draft = ReturnType<typeof placementDraft>
 type Errors = Partial<Record<keyof Draft, string>>
 
+/** The editor retains field text across workspace switches, including invalid
+ * values. Solver output and the calculated preview are never parked. */
+export interface PlacementForm {
+  fields: Draft
+  tab: 'timing' | 'location'
+  expanded: boolean
+  scrollTop: number
+}
+
 function decimal(raw: string) {
   return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw.trim()) ? Number(raw) : NaN
 }

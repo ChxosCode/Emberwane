@@ -171,7 +171,7 @@ async function benchmarkPanoramas() {
     }
   })
   await page.goto(url)
-  await click('Pause', 'Observation settings')
+  await click('Pause', 'Observation settings', 'Meteors')
   await page.getByLabel('Show Geminid flights').uncheck()
   await click('Restart observation', 'Reset view')
   // Keep the actual terrain in frame throughout the unlit turns.

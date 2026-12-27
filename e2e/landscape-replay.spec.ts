@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { flightPreview, expectFlightModel, waitForSurvey } from './tools'
 import { openSubject, openConditions, openActivity } from './observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
@@ -15,6 +16,7 @@ async function openValley(p: Page) {
   await p.goto('/')
   await click(p, 'Pause', 'Observation settings')
   await p.getByLabel('Start time (UTC)').fill('08:03:00')
+  await setupTab(p, 'Sky & display')
   await choice(p).selectOption(valley)
   await click(p, 'Restart observation')
   await openSubject(p, 'Observation')

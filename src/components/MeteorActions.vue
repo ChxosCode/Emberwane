@@ -13,7 +13,9 @@ const { state, canApply, appliedVisibility } = actions
     <p v-if="ui.applied" class="applied">
       <bdi v-if="ui.applied.definition.name">{{ ui.applied.definition.name }} · </bdi
       >{{ ui.applied.definition.role === 'replacement' ? 'Replacement' : 'Independent meteor' }} ·
-      {{ ui.appliedMatch ? 'In sky' : 'Unapplied changes' }}
+      <span :class="{ pending: !ui.appliedMatch }">{{
+        ui.appliedMatch ? 'In sky' : 'Unapplied changes'
+      }}</span>
     </p>
     <p
       v-if="state.notice && (!state.undo || state.undo.id === ui.applied?.definition.id)"
@@ -72,7 +74,11 @@ const { state, canApply, appliedVisibility } = actions
       <p v-if="appliedVisibility?.reason || appliedVisibility?.warning">
         {{ appliedVisibility.reason || appliedVisibility.warning }}
       </p>
-      <button class="ui-button ui-danger" @click="actions.remove(ui.applied)">
+      <button
+        class="ui-button ui-danger"
+        aria-haspopup="dialog"
+        @click="actions.remove(ui.applied)"
+      >
         {{
           ui.applied.definition.role === 'replacement' ? 'Restore original meteor' : 'Remove meteor'
         }}
@@ -81,6 +87,7 @@ const { state, canApply, appliedVisibility } = actions
     <button
       v-if="state.undo && (!ui.applied || state.undo.id === ui.applied.definition.id)"
       class="ui-button"
+      aria-haspopup="dialog"
       @click="actions.undo"
     >
       <Undo2 :size="16" aria-hidden="true" />Undo meteor change
@@ -105,8 +112,11 @@ const { state, canApply, appliedVisibility } = actions
   color: var(--action);
   font-weight: 600;
 }
+.pending {
+  color: var(--carbon-warning);
+}
 .author button {
-  min-height: var(--target);
+  min-height: var(--carbon-row);
   white-space: normal;
   line-height: 1.3;
   justify-content: center;

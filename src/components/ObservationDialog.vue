@@ -4,7 +4,11 @@ import { weatherLabel } from '../observer/observationWeather'
 import { resolveOpeningTime } from '../scenarios/time'
 import { setupDrafts, useStagedSetup, useWorkspaceDrafts } from '../observer/workspaceDrafts'
 import { computed, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue'
-import { ChevronRight, Telescope } from '@lucide/vue'
+import { CalendarDays, ChevronDown, MapPin, SlidersHorizontal, Sparkles } from '@lucide/vue'
+import CarbonWorkspace from './CarbonWorkspace.vue'
+import WorkspaceFold from './WorkspaceFold.vue'
+import { useCarbonWorkspace } from '../observer/carbonWorkspace'
+import { sameSettings } from '../observer/sameSettings'
 import { useLandscape } from '../observer/useLandscape'
 import { revealEditor, trackEditorFocus } from '../observer/keyboardViewport'
 import { showerContext, useShower } from '../observer/shower'
@@ -42,6 +46,7 @@ const props = defineProps<
     clouds?: Scenario['clouds']
     preparation: { error: string; progress?: string } | null
     meteorCount: number
+    savedName?: string | undefined
   }
 >()
 const emit = defineEmits<{
@@ -51,10 +56,16 @@ const emit = defineEmits<{
   retryPreparation: []
 }>()
 const dialog = useTemplateRef('dialog')
+const workspace = useTemplateRef('workspace')
 const fields = useTemplateRef('fields')
-const start = useTemplateRef('start')
-const showScrollHint = shallowRef(false)
-const footer = useTemplateRef('footer')
+const rail = useCarbonWorkspace()
+const summary = useTemplateRef('summary')
+const submit = useTemplateRef('submit')
+const tabs = { start: 'Start', meteors: 'Meteors', sky: 'Sky & display' } as const
+type Section = keyof typeof tabs
+const tab = shallowRef<Section>('start')
+const parked = shallowRef(false)
+let original: SetupDraft | undefined
 const locationEditor = useTemplateRef('locationEditor')
 const flightToggle = useTemplateRef('flightToggle')
 const observerInvalid = shallowRef(false)
@@ -73,33 +84,22 @@ const active = useShower()
 const shower = computed(() => draft.value?.current.shower ?? active.value)
 provide(showerContext, shower)
 
-// The wide layout can fill the entire scroll window with the starting
-// conditions. Retire its cue when the visitor reaches the lower sections.
-watch([fields, start], ([root, group], _, cleanup) => {
-  if (!root || !group) return
-  const observer = new IntersectionObserver(
-    ([entry]) => {
-      showScrollHint.value = !!entry?.isIntersecting && root.scrollHeight > root.clientHeight
-    },
-    { root },
-  )
-  observer.observe(group)
-  cleanup(() => observer.disconnect())
-
-  // A cutout change can move scrolling from the fields to the whole form
-  // without a window or visual viewport resize.
+// Keep all three editors mounted while switching sections. This lets the
+// private checkpoint read unfinished fields even in an inactive section.
+watch(fields, (root, _, cleanup) => {
+  if (!root) return
   cleanup(
     trackEditorFocus(root, () => {
-      const field = document.activeElement
-      if (
-        field instanceof HTMLInputElement &&
-        root.contains(field) &&
-        document.documentElement.dataset.keyboard
-      )
-        revealEditor(field)
+      const input = document.activeElement
+      if (input instanceof HTMLInputElement && root.contains(input)) revealEditor(input)
     }),
   )
 })
+function selectTab(section: Section) {
+  summary.value?.collapse()
+  tab.value = section
+  void nextTick(() => fields.value?.scrollTo(0, 0))
+}
 
 const aurora = useAurora()
 const preview = computed(() =>
@@ -146,36 +146,70 @@ const nextOpening = computed(() => {
   }
 })
 function show(setup: ObservationSetup, chosen: ScenarioOpening | null = null) {
+  if (dialog.value?.open) return
+  const continuing = parked.value && !!draft.value
+  if (!continuing) {
+    original = setupDraft(setup)
+    observerInvalid.value = simulationInvalid.value = false
+    draft.value = takeSetup?.() ?? setupDraft(setup)
+    tab.value = 'start'
+  }
+  if (!continuing || !opening.value) keepOpening.value = !!chosen
   opening.value = chosen
-  keepOpening.value = !!chosen
-  observerInvalid.value = simulationInvalid.value = false
-  draft.value = takeSetup?.() ?? setupDraft(setup)
+  parked.value = false
+  rail.drafts.settings = false
+  workspace.value?.unfold()
   dialog.value?.showModal()
   void nextTick(() => {
-    fields.value?.scrollTo(0, 0)
-    fields.value?.closest('form')?.scrollTo(0, 0)
-    selector.value?.focus({ preventScroll: true })
+    if (!continuing) fields.value?.scrollTo(0, 0)
+    const target = continuing
+      ? dialog.value?.querySelector<HTMLElement>('.setup-tabs [aria-pressed=true]')
+      : selector.value?.querySelector<HTMLElement>('input:checked')
+    target?.focus({ preventScroll: true })
   })
 }
+
+function forget() {
+  draft.value = undefined
+  original = undefined
+  parked.value = false
+  rail.drafts.settings = false
+}
+watch(
+  () => rail.resetToken,
+  () => {
+    if (parked.value) forget()
+  },
+)
+
+function park() {
+  if (!draft.value || activating.value) return
+  const changed =
+    !original ||
+    !!seedError.value ||
+    keepOpening.value !== !!opening.value ||
+    !sameSettings(draft.value.location, original.location) ||
+    !sameSettings(setupDrafts(draft.value), setupDrafts(original))
+  if (!changed) return dismiss()
+  parked.value = true
+  rail.drafts.settings = true
+  dialog.value?.close()
+  emit('dismiss')
+}
+
 function cancelLandscape() {
   if (!activating.value) return
   if (props.preparation) emit('cancelPreparation')
   else landscape.cancel()
-  void nextTick(() => footer.value?.focus())
+  void nextTick(() => submit.value?.focus())
 }
 function dismiss() {
   if (!draft.value) return
   if (props.preparation) emit('cancelPreparation')
   else if (activating.value) landscape.cancel()
   dialog.value?.close()
-  draft.value = undefined
+  forget()
   emit('dismiss')
-}
-function choose(event: Event) {
-  const choice = draft.value?.choices.find(
-    (c) => c.shower.id === (event.target as HTMLSelectElement).value,
-  )
-  if (draft.value && choice) draft.value.current = choice
 }
 function usePeakDate() {
   if (!draft.value || !peakDate.value) return
@@ -193,6 +227,7 @@ function useChicago() {
 }
 function enableFlights() {
   if (!draft.value) return
+  selectTab('meteors')
   draft.value.options.flights = true
   void nextTick(() => flightToggle.value?.focus())
 }
@@ -203,11 +238,13 @@ function apply(event: SubmitEvent) {
   const form = event.currentTarget as HTMLFormElement
   if (!form.checkValidity()) {
     const field = form.querySelector<HTMLInputElement>('input:invalid')
+    const page = field?.closest<HTMLElement>('[data-setup]')?.dataset.setup
+    if (page === 'start' || page === 'meteors' || page === 'sky') selectTab(page)
     const section = field?.closest('details')
     if (section) section.open = true
     void nextTick(() => {
       field?.focus()
-      field?.scrollIntoView({ block: 'nearest' })
+      if (field) revealEditor(field)
     })
     return
   }
@@ -219,57 +256,94 @@ function apply(event: SubmitEvent) {
     )
 }
 
-defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
+defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
 </script>
 
 <template>
   <dialog
     ref="dialog"
+    class="carbon-dialog carbon-surface"
     aria-labelledby="map-title"
     @cancel.prevent="activating ? cancelLandscape() : dismiss()"
-    @close="!dialog?.open && dismiss()"
+    @close="!dialog?.open && !parked && dismiss()"
     @click.self="dismiss"
   >
-    <form novalidate @submit.prevent="apply">
-      <div class="title-row">
-        <PanelClose class="close" label="Close observation settings" @click="dismiss" />
-        <h2 id="map-title"><Telescope :size="23" />Observation settings</h2>
-        <small v-if="showScrollHint && !activating" class="scroll-hint"
-          >Scroll for meteor activity and display</small
+    <CarbonWorkspace ref="workspace" page="settings" :locked="activating" @leave="park">
+      <form v-if="draft" novalidate class="cw-fill setup-form" @submit.prevent="apply">
+        <div class="cw-head">
+          <h2 id="map-title"><SlidersHorizontal :size="16" />Observation settings</h2>
+          <WorkspaceFold v-if="!activating" />
+          <PanelClose label="Close observation settings" @click="dismiss" />
+        </div>
+        <ObservationPreview
+          ref="summary"
+          :preview="preview"
+          :result="consequences"
+          :radiant-label="
+            draft.options.entries || draft.options.flights ? guide.streamLabel : guide.calendarLabel
+          "
+          :calendar-unavailable="
+            !draft.options.entries && !draft.options.flights && !guide.calendar
+          "
+          :seed-error="seedError"
+          :busy="activating"
+          @enable="enableFlights"
+        />
+        <div
+          class="setup-tabs ui-segments"
+          role="group"
+          aria-label="Observation sections"
+          :inert="activating"
         >
-      </div>
-      <div
-        v-if="draft"
-        ref="fields"
-        class="settings-body"
-        :inert="activating"
-        @focusin="footer?.collapse()"
-      >
-        <div ref="start" class="start-settings">
-          <div>
-            <label class="picker">
-              Meteor shower
-              <select
-                class="ui-field"
-                ref="selector"
-                aria-label="Meteor shower"
-                aria-describedby="season"
-                :value="shower.id"
-                @change="choose"
-              >
-                <option
-                  v-for="choice in draft.choices"
-                  :key="choice.shower.id"
+          <button
+            v-for="(label, key) in tabs"
+            type="button"
+            :key="key"
+            :aria-pressed="tab === key"
+            @click="selectTab(key)"
+          >
+            {{ label }}
+            <span
+              class="error"
+              v-if="
+                key === 'start' ? !preview : key === 'sky' ? observerInvalid : simulationInvalid
+              "
+              aria-hidden="true"
+              >!</span
+            >
+          </button>
+        </div>
+        <div ref="fields" class="settings-body" :inert="activating" @focusin="summary?.collapse()">
+          <section v-show="tab === 'start'" data-setup="start">
+            <div class="heading">
+              <h3><Sparkles :size="16" />Meteor shower</h3>
+              <small>{{
+                guide.seasonLabel ??
+                (shower.classification === 'synthetic' ? 'Synthetic shower' : 'Annual shower')
+              }}</small>
+            </div>
+            <div class="showers" role="radiogroup" aria-label="Meteor shower" ref="selector">
+              <label v-for="choice in draft.choices" :key="choice.shower.id">
+                <input
+                  name="meteor-shower"
+                  type="radio"
                   :value="choice.shower.id"
-                >
-                  {{ choice.shower.name }}
-                </option>
-              </select>
-            </label>
+                  :checked="choice === draft.current"
+                  @change="draft.current = choice"
+                  aria-describedby="season"
+                />
+                <span>{{ choice.shower.name }}</span>
+              </label>
+            </div>
             <details class="about">
-              <summary aria-label="About this shower">
-                <span>{{ shower.parentBody ?? shower.source.label }}</span>
-                <span>About this shower <ChevronRight :size="15" /></span>
+              <summary aria-label="About this shower" id="season">
+                <span
+                  ><template v-if="guide.peakDatesLabel"
+                    >Peak {{ guide.peakDatesLabel }} · </template
+                  ><template v-if="guide.speedKmS">{{ guide.speedKmS }} km/s · </template
+                  >{{ shower.parentBody ?? shower.source.label }}</span
+                >
+                <ChevronDown :size="14" />
               </summary>
               <dl class="ui-readings">
                 <template v-if="shower.parentBody"
@@ -299,352 +373,455 @@ defineExpose({ show, dismiss, isOpen: () => !!dialog.value?.open })
                 and observer.
               </p>
             </details>
-            <p class="season" id="season">
-              <template v-if="guide.seasonLabel"
-                >{{ guide.seasonLabel }}
-                <span>Typical peak {{ guide.peakDatesLabel }}</span></template
-              >
-              <template v-else>{{
-                shower.classification === 'synthetic' ? 'Synthetic shower' : 'Annual shower'
-              }}</template>
-            </p>
-            <div class="shortcut" :class="{ inactive: preview?.assessment.season === 'inactive' }">
-              <button
-                type="button"
-                class="ui-button"
-                aria-label="Use peak date"
-                aria-describedby="peak-help"
-                :disabled="!peakDate"
-                @click="usePeakDate"
-              >
-                Use peak date
-              </button>
-              <small id="peak-help">
-                <template v-if="peakDate">
-                  <b v-if="preview?.assessment.season === 'inactive'">Out of season · </b>
-                  <strong>Peak {{ setupDate(Date.parse(peakDate)) }}</strong>
-                  <span>Keeps your UTC time and location.</span>
-                </template>
+            <ObservationFields ref="locationEditor" :location="draft.location">
+              <div class="shortcuts">
+                <button
+                  type="button"
+                  class="ui-button"
+                  aria-describedby="peak-help"
+                  :disabled="!peakDate"
+                  @click="usePeakDate"
+                >
+                  <CalendarDays :size="15" />Use peak date
+                </button>
+                <button
+                  type="button"
+                  v-if="guide.chicagoUtcMs !== undefined"
+                  class="ui-button"
+                  aria-describedby="chicago-help"
+                  @click="useChicago"
+                >
+                  <MapPin :size="15" />Use Chicago preset
+                </button>
+              </div>
+              <small class="ui-sr-only" id="peak-help">
+                <template v-if="peakDate"
+                  ><template v-if="preview?.assessment.season === 'inactive'"
+                    >Out of season · </template
+                  >Peak {{ setupDate(Date.parse(peakDate)) }} · Keeps your UTC time and
+                  location.</template
+                >
                 <template v-else
                   >Choose a valid date from 1900 through 2100 to find the peak.</template
                 >
               </small>
-            </div>
-          </div>
-          <ObservationFields ref="locationEditor" :location="draft.location" />
-          <label v-if="opening" class="entries">
-            <input
-              type="checkbox"
-              aria-label="Keep scenario opening"
-              v-model="keepOpening"
-              :disabled="!nextOpening"
-            />
-            <span
-              >Keep scenario opening
-              <small v-if="nextOpening"
-                >{{ opening.time.kind === 'relative' ? 'From the new start' : 'Fixed time' }} ·
-                {{ nextOpening }}. Restart creates a separate sky. Replay opening uses this camera
-                and time.</small
-              >
-              <small v-else>Check the new start. This opening cannot be used here.</small>
-            </span>
-          </label>
-          <div class="shortcut" v-if="guide.chicagoUtcMs !== undefined">
-            <button
-              class="ui-button"
-              type="button"
-              aria-describedby="chicago-help"
-              @click="useChicago"
-            >
-              Use Chicago preset
-            </button>
-            <small id="chicago-help">
-              <strong
-                >{{ setupDate(guide.chicagoUtcMs) }} ·
-                {{ new Date(guide.chicagoUtcMs).toISOString().slice(11, 16) }} UTC</strong
-              >
-              <span>Replaces location, date and time.</span>
-            </small>
-          </div>
-        </div>
-        <h3 class="section-heading">Meteor activity</h3>
-        <p v-if="meteorCount" class="season">
-          Authored meteors keep their locations and fixed UTCs. Relative times follow the new start.
-          The sky model and mass threshold apply to the generated shower only.
-        </p>
-        <label class="entries">
-          <input
-            ref="flightToggle"
-            v-model="draft.options.flights"
-            type="checkbox"
-            :aria-label="'Show ' + (meteorCount ? 'meteor' : shower.singular) + ' flights'"
-          />
-          <span
-            >Show {{ meteorCount ? 'meteor' : shower.singular }} flights<small>{{
-              draft.options.flights
-                ? 'Watch and inspect meteors.'
-                : 'Turn on to see meteors in the sky.'
-            }}</small></span
-          >
-        </label>
-        <SkyModelSelect
-          v-if="draft.options.flights"
-          v-model="draft.current.model"
-          v-model:profile="draft.current.profile"
-          v-model:structure="draft.current.structure"
-          explain
-        />
-        <label class="entries">
-          <input
-            v-model="draft.options.entries"
-            type="checkbox"
-            aria-label="Show entry markers"
-            :aria-description="
-              (meteorCount ? 'Generated and authored' : shower.singular) +
-              ' crossings at 120 kilometers altitude.'
-            "
-          />
-          <span>Show entry markers<small>Diagnostic crossings at 120 km altitude.</small></span>
-        </label>
-        <LandscapeSelect v-model="draft.options.landscapeId" />
-        <p v-if="clouds">
-          Clouds · {{ weatherLabel(clouds) }}. Weather follows the new site and keeps its timing
-          relative to the start.
-        </p>
-        <p v-if="aurora.saved">
-          Aurora · {{ auroraPresets[aurora.config.preset]
-          }}{{ aurora.config.enabled ? '' : ' (off)' }}.
-          {{
-            aurora.config.placement.kind === 'creative'
-              ? 'Its creative anchor stays fixed when you change sites.'
-              : 'The oval follows magnetic geography at the selected site.'
-          }}
-          Edit in Sky map after applying.
-        </p>
-        <div class="options">
-          <details>
-            <summary>
-              <span>Sky conditions</span>
-              <small :class="{ error: observerInvalid }">{{
-                observerInvalid
-                  ? 'Check observer seed'
-                  : conditionsSummary(draft.options.conditions)
-              }}</small>
-            </summary>
-            <ConditionsPanel
-              v-model="draft.options.conditions"
-              :optics="preview?.optics ?? null"
-              staged
-              @seed-invalid="observerInvalid = $event"
-            />
-          </details>
-          <details>
-            <summary>
-              <span>Advanced shower settings</span>
-              <small :class="{ error: simulationInvalid }">{{
-                simulationInvalid
-                  ? 'Check simulation seed'
-                  : draft.current.minimumMg + ' mg · Seed ' + draft.options.seed
-              }}</small>
-            </summary>
-            <div class="fields">
-              <label
-                >{{ meteorCount ? 'Generated min. mass' : 'Min. mass'
-                }}<select
-                  class="ui-field"
-                  :aria-label="meteorCount ? 'Generated min. mass' : 'Min. mass'"
-                  :aria-description="
-                    meteorCount
-                      ? 'Minimum entry mass in milligrams for generated meteors only.'
-                      : 'Minimum entry mass in milligrams.'
-                  "
-                  v-model.number="draft.current.minimumMg"
+              <p>
+                Peak date keeps the site and UTC time.
+                <template v-if="guide.chicagoUtcMs !== undefined"
+                  >Chicago sets both and uses {{ setupDate(guide.chicagoUtcMs) }} at
+                  {{ new Date(guide.chicagoUtcMs).toISOString().slice(11, 16) }} UTC.<span
+                    id="chicago-help"
+                    hidden
+                    >{{ setupDate(guide.chicagoUtcMs) }} ·
+                    {{ new Date(guide.chicagoUtcMs).toISOString().slice(11, 16) }} UTC. Replaces
+                    location, date and time.</span
+                  ></template
                 >
-                  <option v-for="mg in shower.massThresholds" :key="mg" :value="mg">
-                    {{ mg }} mg
-                  </option>
-                </select>
-              </label>
-              <ValidatedNumber
-                draft-scope="observation"
-                draft-editor="setup"
-                draft-field="raw.seed"
-                name="Simulation seed"
-                :hint="simulationSeedHint"
-                integer
-                :min="0"
-                :max="4294967295"
-                :value="draft.options.seed"
-                @invalid-change="simulationInvalid = $event"
-                @commit="draft.options.seed = $event"
+              </p>
+            </ObservationFields>
+            <label v-if="opening" class="entries">
+              <input
+                type="checkbox"
+                aria-label="Keep scenario opening"
+                aria-describedby="opening-note"
+                v-model="keepOpening"
+                :disabled="!nextOpening"
               />
-            </div>
-          </details>
-          <details>
-            <summary>
-              <span>Display</span><small>{{ displaySummary }}</small>
-            </summary>
-            <SkyDisplay
+              <span
+                >Keep scenario opening
+                <small id="opening-note" v-if="!nextOpening"
+                  >Check the new start. This opening cannot be used here.</small
+                >
+                <small id="opening-note" v-else-if="keepOpening"
+                  >{{ opening.time.kind === 'relative' ? 'Follows start' : 'Fixed time' }} ·
+                  {{ nextOpening.replace('.000', '') }}</small
+                >
+                <small id="opening-note" v-else>Starts a separate sky without this opening.</small>
+              </span></label
+            >
+          </section>
+          <section v-show="tab === 'meteors'" data-setup="meteors">
+            <h3 class="section-heading">Meteor activity</h3>
+            <p v-if="meteorCount" class="season">
+              Authored meteors keep their locations and fixed UTCs. Relative times follow the new
+              start. The sky model and mass threshold apply to the generated shower only.
+            </p>
+            <label class="entries">
+              <input
+                ref="flightToggle"
+                v-model="draft.options.flights"
+                type="checkbox"
+                :aria-label="'Show ' + (meteorCount ? 'meteor' : shower.singular) + ' flights'"
+              />
+              <span
+                >Show {{ meteorCount ? 'meteor' : shower.singular }} flights<small>{{
+                  draft.options.flights
+                    ? 'Watch and inspect meteors.'
+                    : 'Turn on to see meteors in the sky.'
+                }}</small></span
+              >
+            </label>
+            <SkyModelSelect
               v-if="draft.options.flights"
-              v-model:enhanced="draft.options.enhanced"
-              v-model:spectral="draft.options.spectral"
-              v-model:sky-optics="draft.options.optics"
-              v-model:paths="draft.options.paths"
+              v-model="draft.current.model"
+              v-model:profile="draft.current.profile"
+              v-model:structure="draft.current.structure"
+              explain
             />
-            <p v-else>Enable flights to adjust meteor appearance.</p>
-          </details>
+            <label class="entries">
+              <input
+                v-model="draft.options.entries"
+                type="checkbox"
+                aria-label="Show entry markers"
+                :aria-description="
+                  (meteorCount ? 'Generated and authored' : shower.singular) +
+                  ' crossings at 120 kilometers altitude.'
+                "
+              />
+              <span>Show entry markers<small>Diagnostic crossings at 120 km altitude.</small></span>
+            </label>
+            <details>
+              <summary>
+                <span>Advanced shower settings</span>
+                <small :class="{ error: simulationInvalid }">{{
+                  simulationInvalid
+                    ? 'Check simulation seed'
+                    : draft.current.minimumMg + ' mg · Seed ' + draft.options.seed
+                }}</small>
+              </summary>
+              <div class="fields">
+                <label
+                  >{{ meteorCount ? 'Generated min. mass' : 'Min. mass'
+                  }}<select
+                    class="ui-field"
+                    :aria-label="meteorCount ? 'Generated min. mass' : 'Min. mass'"
+                    :aria-description="
+                      meteorCount
+                        ? 'Minimum entry mass in milligrams for generated meteors only.'
+                        : 'Minimum entry mass in milligrams.'
+                    "
+                    v-model.number="draft.current.minimumMg"
+                  >
+                    <option v-for="mg in shower.massThresholds" :key="mg" :value="mg">
+                      {{ mg }} mg
+                    </option>
+                  </select>
+                </label>
+                <ValidatedNumber
+                  draft-scope="observation"
+                  draft-editor="setup"
+                  draft-field="raw.seed"
+                  name="Simulation seed"
+                  :hint="simulationSeedHint"
+                  integer
+                  :min="0"
+                  :max="4294967295"
+                  :value="draft.options.seed"
+                  @invalid-change="simulationInvalid = $event"
+                  @commit="draft.options.seed = $event"
+                />
+              </div>
+            </details>
+          </section>
+          <section v-show="tab === 'sky'" data-setup="sky">
+            <LandscapeSelect v-model="draft.options.landscapeId" />
+            <p v-if="clouds">
+              Clouds · {{ weatherLabel(clouds) }}. Weather follows the new site and keeps its timing
+              relative to the start.
+            </p>
+            <p v-if="aurora.saved">
+              Aurora · {{ auroraPresets[aurora.config.preset]
+              }}{{ aurora.config.enabled ? '' : ' (off)' }}.
+              {{
+                aurora.config.placement.kind === 'creative'
+                  ? 'Its creative anchor stays fixed when you change sites.'
+                  : 'The oval follows magnetic geography at the selected site.'
+              }}
+              Edit in Sky map after applying.
+            </p>
+            <details>
+              <summary>
+                <span>Sky conditions</span>
+                <small :class="{ error: observerInvalid }">{{
+                  observerInvalid
+                    ? 'Check observer seed'
+                    : conditionsSummary(draft.options.conditions)
+                }}</small>
+              </summary>
+              <ConditionsPanel
+                v-model="draft.options.conditions"
+                :optics="preview?.optics ?? null"
+                staged
+                @seed-invalid="observerInvalid = $event"
+              />
+            </details>
+            <details>
+              <summary>
+                <span>Display</span><small>{{ displaySummary }}</small>
+              </summary>
+              <SkyDisplay
+                v-if="draft.options.flights"
+                v-model:enhanced="draft.options.enhanced"
+                v-model:spectral="draft.options.spectral"
+                v-model:sky-optics="draft.options.optics"
+                v-model:paths="draft.options.paths"
+              />
+              <p v-else>Enable flights to adjust meteor appearance.</p>
+            </details>
+          </section>
         </div>
-      </div>
-      <div v-if="draft" class="submit-area">
-        <div class="reschedule" v-if="preparation">
-          <span v-if="preparation.error" role="alert"
-            >{{ preparation.error }} Your sky is unchanged.</span
-          >
-          <span v-else role="status"
-            >Rescheduling meteors… <span aria-hidden="true">{{ preparation.progress }}</span></span
-          >
-          <button type="button" class="ui-button" @click="cancelLandscape">Cancel</button>
-          <button
-            type="button"
-            class="ui-primary"
-            v-if="preparation.error"
-            @click="emit('retryPreparation')"
-          >
-            Retry
-          </button>
+        <div class="submit-area">
+          <div class="reschedule" v-if="preparation">
+            <span v-if="preparation.error" role="alert"
+              >{{ preparation.error }} Your sky is unchanged.</span
+            >
+            <span v-else role="status"
+              >Rescheduling meteors…
+              <span aria-hidden="true">{{ preparation.progress }}</span></span
+            >
+            <button type="button" class="ui-button" @click="cancelLandscape">Cancel</button>
+            <button
+              type="button"
+              class="ui-primary"
+              v-if="preparation.error"
+              @click="emit('retryPreparation')"
+            >
+              Retry
+            </button>
+          </div>
+          <LandscapeStatus
+            v-else-if="activating && landscape.phase !== 'pending'"
+            @cancel="cancelLandscape"
+            @retry="landscape.retry"
+          />
+
+          <template v-else>
+            <div class="outcome" id="setup-start">
+              <strong>{{ consequences.start || 'Check location and UTC' }}</strong>
+              <small v-if="consequences.warning" class="error">{{ consequences.warning }}</small>
+              <small v-else-if="consequences.replacement">{{ consequences.replacement }}</small>
+              <small v-else-if="savedName">New sky · Saved scenario unchanged</small>
+              <small v-else class="playback"
+                >{{ consequences.playback
+                }}{{ consequences.view ? ' · ' + consequences.view : '' }}</small
+              >
+            </div>
+            <div class="actions">
+              <button
+                type="button"
+                class="ui-button"
+                aria-label="Cancel observation settings"
+                @click="dismiss"
+              >
+                Cancel
+              </button>
+              <button
+                ref="submit"
+                class="ui-primary"
+                :disabled="activating"
+                type="submit"
+                aria-describedby="setup-issue setup-start setup-changes"
+              >
+                {{ consequences.action }}
+              </button>
+            </div>
+          </template>
         </div>
-        <LandscapeStatus
-          v-else-if="activating && landscape.phase !== 'pending'"
-          @cancel="cancelLandscape"
-          @retry="landscape.retry"
-        />
-        <ObservationPreview
-          v-else
-          ref="footer"
-          :preview="preview"
-          :result="consequences"
-          :seed-error="seedError"
-          :radiant-label="
-            draft.options.entries || draft.options.flights ? guide.streamLabel : guide.calendarLabel
-          "
-          :calendar-unavailable="
-            !draft.options.entries && !draft.options.flights && !guide.calendar
-          "
-          :busy="activating"
-          @enable="enableFlights"
-        />
-      </div>
-    </form>
+      </form>
+    </CarbonWorkspace>
   </dialog>
 </template>
 
 <style scoped>
+.setup-form {
+  --inset: 15px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cw-head h2,
+.heading,
+.heading h3,
+.entries,
+.actions,
 .reschedule {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--inset);
+  gap: 8px;
 }
-.reschedule span {
-  flex: 1 1 13rem;
-}
-.reschedule button {
-  min-height: var(--target);
-  padding-inline: var(--space-3);
-}
-
-dialog {
-  --dialog-width: 496px;
-  width: min(var(--dialog-width), 94vw);
-  height: var(--dialog-limit);
-  container: settings / size;
-  overflow: hidden;
-}
-/* Borrow the vertical margins when one touch field and the pinned
-   confirmation would otherwise compete for the last few pixels. */
-:root[data-short-keyboard] dialog {
-  --dialog-limit: var(--available-height);
-}
-form {
-  --inset: var(--space-6);
-  display: grid;
-  grid-template-rows: auto minmax(var(--target), 1fr) auto;
-  height: 100%;
-}
-.title-row {
-  padding: var(--inset) var(--inset) var(--space-3);
-}
-.scroll-hint {
-  display: none;
-}
-.settings-body {
-  min-width: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding-inline: var(--inset);
-  scroll-padding-block: var(--space-2);
-  scrollbar-width: thin;
-  /* The local cover hides the shadow when the last setting scrolls into view. */
-  background:
-    linear-gradient(var(--panel), var(--panel)) bottom / 100% 22px no-repeat local,
-    linear-gradient(transparent, #030612bf) bottom / 100% 16px no-repeat scroll;
-}
-.settings-body summary {
-  min-height: var(--control-height);
-}
-h2,
-.picker,
-.about summary,
-.about summary span:last-child,
-.entries {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-h2 {
+.cw-head h2,
+.heading h3,
+.section-heading {
   margin: 0;
-}
-h2 svg {
-  color: var(--action);
-}
-h3,
-.picker {
-  margin: 0;
-  font-size: var(--size-section);
   font-weight: 550;
+  font-size: 14px;
 }
-.picker,
-.about summary {
+.cw-head h2 {
+  flex: 1;
+}
+.heading {
   justify-content: space-between;
   flex-wrap: wrap;
 }
-.picker select {
-  min-width: 0;
-  width: min(178px, 100% - 112px);
+.setup-tabs,
+.showers {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--carbon-deep);
+  border-radius: 4px;
 }
-.about {
+.setup-tabs {
+  margin: 7px 9px;
+}
+.setup-tabs > button,
+.showers span {
+  min-height: var(--carbon-row);
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 550;
+  gap: 6px;
+  border-radius: var(--carbon-control);
+  background: transparent;
+  color: var(--secondary);
+  white-space: normal;
+  padding: 3px 4px;
+  line-height: 1.2;
+  border: 0;
+}
+.setup-tabs > button[aria-pressed='true'],
+.showers input:checked + span {
+  box-shadow: none;
+  color: var(--text);
+  background: var(--carbon-selected);
+}
+.showers label {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.showers input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  height: 100%;
+  width: 100%;
+  cursor: pointer;
+}
+.showers span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.setup-tabs > button[aria-pressed='true']::before,
+.showers input:checked + span::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  flex: none;
+  background: currentColor;
+  border-radius: 50%;
+}
+.showers input:focus-visible + span,
+.settings-body :deep(.ui-focus:has(> select:focus-visible)),
+.settings-body :deep(input.ui-field:focus-visible),
+.settings-body :deep(select.ui-field:focus-visible) {
+  background: var(--carbon-focus);
+  color: var(--carbon-focus-text);
+  outline: none;
+  box-shadow: none;
+  color-scheme: light;
+}
+@media (hover: hover) {
+  .showers input:not(:checked, :focus-visible):hover + span,
+  .setup-tabs button[aria-pressed='false']:hover {
+    background: var(--carbon-hover);
+    color: var(--text);
+  }
+}
+.settings-body {
+  flex: 1 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px var(--inset) 15px;
+  scroll-padding-block: 8px;
+  min-width: 0;
+  min-height: 0;
+  border-top: 1px solid var(--line);
+  scrollbar-width: thin;
+  container: settings / inline-size;
+}
+.settings-body > section {
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The section grid already separates the reused sky controls. */
+.settings-body :deep(.landscape.staged),
+.settings-body :deep(.sky-model) {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.settings-body :deep(.sky-model p:last-child) {
+  margin-bottom: 0;
+}
+.settings-body small,
+.setup-form p,
+.outcome small {
+  font-size: 12px;
+  color: var(--secondary);
+  margin: 0;
+  line-height: 1.4;
+}
+.settings-body details {
+  border-top: 1px solid var(--line);
+}
+.settings-body summary {
+  cursor: pointer;
+  font-weight: 550;
+  padding: 9px 0;
+  font-size: 14px;
+}
+.settings-body summary small,
+.entries small {
+  display: block;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.settings-body .about {
   border: 0;
 }
 .about summary {
-  color: var(--secondary);
-  font-size: var(--size-note);
-  list-style: none;
-  padding-block: var(--space-1);
   font-weight: 400;
+  color: var(--secondary);
+  font-size: 12px;
+  padding: 1px 0;
+  min-height: 25px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  list-style: none;
 }
 .about summary::-webkit-details-marker {
   display: none;
 }
-.about summary span:last-child {
-  color: var(--mint);
-  gap: 2px;
+.about summary svg {
+  flex: none;
 }
 .about[open] summary svg {
-  transform: rotate(90deg);
+  transform: rotate(180deg);
 }
 .about dl {
-  padding: var(--space-2) 0;
+  padding: 6px 0;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
 }
 .about dd {
@@ -653,242 +830,194 @@ h3,
 .confidence {
   text-transform: capitalize;
 }
-.about p,
-.season {
-  margin: 0;
-  font-size: var(--size-note);
-  line-height: 1.4;
-  color: var(--secondary);
-}
-.about p {
-  padding-bottom: var(--space-3);
-}
-.season span {
-  display: inline-block;
-  color: var(--text);
-}
-.season span::before {
-  content: '·';
-  margin-inline: var(--space-1) var(--space-2);
-}
-.shortcut {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(118px, 38%) 1fr;
-  gap: var(--space-2);
-  margin-block: var(--space-2) var(--space-3);
-}
-.shortcut button {
-  color: var(--mint);
-  border-color: var(--line);
-  min-height: var(--target);
-  font-size: var(--size-note);
-  padding-inline: var(--space-1);
-}
-.shortcut.inactive button {
-  border-color: var(--action);
-  color: var(--action);
-  background: #ffa3490d;
-}
-.shortcut strong {
-  display: inline-block;
-  font-weight: 500;
-  color: var(--text);
-}
-.shortcut b {
-  color: var(--action);
-  font-weight: 500;
-}
-.shortcut span {
-  display: block;
-}
-.section-heading {
-  padding-top: var(--space-3);
-  padding-bottom: var(--space-1);
-  border-top: 1px solid var(--line);
-}
+.shortcuts,
 .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-3);
-  margin: var(--space-1) 0 var(--space-4);
-  align-items: center;
+  align-items: stretch;
+  gap: 8px;
+}
+.shortcuts button {
+  font-weight: 550;
+  font-size: 13px;
+  padding: 4px;
+  white-space: normal;
+  letter-spacing: -0.2px;
 }
 .fields label {
   display: grid;
+  align-content: start;
   gap: 6px;
-  color: var(--text);
   min-width: 0;
-  font-size: var(--size-body);
-}
-small {
-  color: var(--muted);
-  font-size: var(--size-note);
-  line-height: 1.35;
 }
 .entries {
-  gap: var(--space-3);
-  margin-block: var(--space-2);
+  font-size: 13px;
   cursor: pointer;
-  min-height: var(--target);
-}
-.entries input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--action);
-  margin: 0;
-}
-.entries small {
-  display: block;
-}
-details {
-  border-top: 1px solid var(--line);
-}
-summary {
-  cursor: pointer;
-  padding-block: var(--space-2);
+  min-height: var(--carbon-row);
   font-weight: 500;
 }
-summary:hover,
-details[open] summary {
-  color: var(--mint);
+.entries input {
+  margin: 0;
+  accent-color: var(--carbon-main);
+  width: 16px;
+  height: 16px;
+  flex: none;
 }
-.options .fields {
-  align-items: start;
+.entries small {
+  margin-top: 4px;
 }
-.options {
-  padding-bottom: var(--space-4);
-}
-.options details:first-child {
-  border-top: 0;
-}
-.options summary small {
-  display: block;
-  margin: 2px 0 0 15px;
-  font-weight: 400;
-}
-.error {
-  color: var(--error);
+.setup-form .error {
+  color: var(--carbon-warning);
 }
 .submit-area {
-  overflow: auto;
-  scrollbar-width: thin;
-  background: var(--panel);
+  flex: none;
+  padding: 10px var(--inset) 12px;
   border-top: 1px solid var(--line);
-  padding: var(--space-3) var(--inset) var(--space-4);
+  background: var(--carbon-deep);
 }
-@container settings (max-height:800px) or (max-width:440px) {
-  form {
-    --inset: var(--space-4);
-  }
-  .close {
-    top: var(--space-2);
-    right: var(--space-2);
-  }
-  .entries {
-    margin-block: var(--space-1);
-  }
-  .submit-area {
-    padding-block: var(--space-2) var(--space-3);
+.outcome {
+  display: grid;
+  gap: 2px;
+  line-height: 1.35;
+  font-size: 13px;
+  margin-bottom: 9px;
+}
+.actions button,
+.reschedule button {
+  padding: 4px 12px;
+  min-height: var(--carbon-row);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: normal;
+}
+.actions .ui-primary {
+  flex: 1;
+}
+.reschedule {
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.reschedule span {
+  flex: 1 1 100px;
+}
+@container settings (max-width:343px) {
+  .shortcuts button {
+    font-size: 12px;
   }
 }
-@container settings (max-width:360px) {
+@container settings (max-width:300px) {
   .fields {
     grid-template-columns: minmax(0, 1fr);
   }
-  .shortcut {
-    grid-template-columns: minmax(98px, 38%) 1fr;
+  .shortcuts button svg {
+    display: none;
   }
 }
-@media (pointer: coarse) {
-  form {
-    --control-height: var(--target);
+@media (max-height: 600px), (max-width: 760px) {
+  .setup-form {
+    --inset: 12px;
   }
-  .settings-body :deep(.number-field input) {
-    font-size: 16px;
+  .settings-body > section {
+    gap: 8px;
   }
 }
-@container settings (max-height:540px) {
-  .title-row {
-    padding-block: 10px;
+@media (max-height: 600px) {
+  .playback {
+    display: none;
   }
-  .close {
-    top: 0;
+  .setup-tabs {
+    margin: 6px 9px;
   }
   .submit-area {
-    padding-block: var(--space-1);
+    padding-block: 7px;
+  }
+  .outcome {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 5px;
+  }
+  .outcome strong {
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .outcome small {
+    font-size: 11px;
+    text-align: right;
   }
   .settings-body {
-    scroll-padding-block: var(--space-1);
+    padding-block: 9px;
   }
 }
-/* At narrow, short zoom levels the preview alone can be taller than the
-   dialog. Let fields and preview share one scroll area beneath the title. */
-@container settings (max-width: 450px) and (max-height: 380px) {
-  form {
+/* Under high magnification the header, fields and actions cannot all
+   remain pinned. Use one keyboard-scrollable surface instead. */
+@media (max-height: 330px) and (max-width: 559px) {
+  :root:not([data-short-keyboard]) .setup-form {
     display: block;
     overflow: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scroll-padding-top: calc(var(--target) + var(--space-1));
-  }
-  .title-row {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    min-height: var(--target);
-    background: var(--panel);
+    scroll-padding-block: 8px;
   }
   .settings-body {
     overflow: visible;
-    background: none;
+  }
+}
+@media (max-height: 350px) {
+  .setup-tabs {
+    margin: 3px 6px;
+    padding: 2px;
+  }
+  .setup-tabs > button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .setup-tabs > button:last-child {
+    flex: 1.4;
+  }
+  .setup-tabs > button,
+  .actions button {
+    min-height: 30px;
+  }
+  .outcome strong {
+    flex-shrink: 1;
   }
   .submit-area {
-    overflow: visible;
-    padding-block: var(--space-3);
+    padding-block: 4px;
+  }
+  .settings-body {
+    padding-block: 5px;
   }
 }
-@media (orientation: landscape) and (min-width: 760px) and (max-height: 540px) {
-  dialog {
-    --dialog-width: 792px;
-  }
+:root[data-short-keyboard] .setup-form :is(.cw-head, .setup-tabs) {
+  display: none;
 }
-/* The container includes the safe area and keyboard deductions. Keep the
-   same inputs and tab order as the single column when the device rotates. */
-@container settings (min-width: 700px) and (min-height: 280px) {
-  .title-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-inline-end: calc(var(--inset) + var(--target));
-  }
-  .scroll-hint {
-    display: block;
-    color: var(--secondary);
-  }
-  .start-settings {
-    display: grid;
-    grid-template-columns: 292px minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    column-gap: var(--space-4);
-    padding-block: var(--space-1) 18px;
-  }
-  .start-settings > .shortcut {
-    align-self: start;
-  }
-  .picker select {
-    width: 152px;
-  }
-  .season {
-    margin-top: 6px;
-  }
-  .shortcut {
-    grid-template-columns: 124px minmax(0, 1fr);
-    gap: 10px;
-    margin: 14px 0 0;
-  }
-  .section-heading {
-    padding-top: var(--space-4);
-  }
+:root[data-short-keyboard] .submit-area {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 7px;
+}
+:root[data-short-keyboard] .outcome {
+  display: block;
+  margin: 0;
+  line-height: 1.2;
+}
+:root[data-short-keyboard] .outcome small {
+  display: none;
+}
+:root[data-short-keyboard] .outcome .error {
+  display: block;
+  text-align: left;
+}
+:root[data-short-keyboard] .actions .ui-button {
+  display: none;
+}
+:root[data-short-keyboard] .actions .ui-primary {
+  min-height: 35px;
+  padding: 2px 6px;
+  font-size: 12px;
+  max-width: 130px;
 }
 </style>

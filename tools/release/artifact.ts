@@ -231,11 +231,20 @@ export function checkDistribution(
     required.add('MeteorDialog.js')
     required.add('MeteorDialog.css')
   }
+  if (existsSync(join(sourceRoot, 'src/components/LinkedTimeline.vue'))) {
+    required.add('LinkedTimeline.js')
+    required.add('LinkedTimeline.css')
+  }
   // Carbon uses the meteor descriptions in the live observation bundle.
   // Earlier writers shared a separate chunk between the two deferred dialogs.
   const highlights = new Map<string, string>()
   if (existsSync(join(sourceRoot, 'src/components/carbon/CarbonHighlights.vue'))) {
-    for (const image of ['aurora.jpg', 'shower.jpg']) {
+    const examples = existsSync(join(sourceRoot, 'src/components/exampleArtwork.ts'))
+      ? ['winter', 'perseids', 'moon', 'milky', 'train', 'fireball'].map(
+          (name) => 'example-' + name + '.jpg',
+        )
+      : []
+    for (const image of ['aurora.jpg', 'shower.jpg', ...examples]) {
       required.add(image)
       highlights.set(image, 'src/assets/highlights/' + image)
     }

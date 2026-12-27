@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { waitForSurvey } from './tools'
@@ -11,7 +12,9 @@ async function openPrairie(p: Page, touch = false) {
   await button(p, 'Pause').click()
   await button(p, 'Observation settings').click()
   await p.getByLabel('Start time (UTC)').fill('08:00:00')
+  await setupTab(p, 'Meteors')
   await p.getByLabel('Show Geminid flights').uncheck()
+  await setupTab(p, 'Sky & display')
   await expect(landscape(p)).toHaveValue('open-prairie')
   await expect(motion(p)).toHaveCount(0)
   await button(p, 'Restart observation').click()

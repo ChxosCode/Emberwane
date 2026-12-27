@@ -66,8 +66,9 @@ test('temporary preview preserves the held observation and remains keyboard acce
   await field(page, 'Date (UTC)').fill('2026-02-30')
   await expect(button(page, 'Apply opening')).toBeDisabled()
   await expect(field(page, 'Date (UTC)')).toHaveAttribute('aria-invalid', 'true')
-  await click(page, 'Use current time', 'From start')
+  await click(page, 'Copy live time', 'From start')
   await field(page, 'Seconds from start').fill('-4.875')
+  await click(page, 'Camera')
   await field(page, 'Azimuth').fill('52')
   await click(page, 'Portrait', 'Play preview')
   await expect(page.getByRole('slider', { name: 'Preview position' })).not.toHaveValue('0')
@@ -75,7 +76,7 @@ test('temporary preview preserves the held observation and remains keyboard acce
   await page.getByRole('group', { name: 'Preview sky' }).press('ArrowRight')
   await expect(dialog(page)).toContainText('Looking around')
   await expect(field(page, 'Azimuth')).toHaveValue('52')
-  await click(page, 'Use this view')
+  await click(page, 'Use preview camera')
   await expect(field(page, 'Azimuth')).not.toHaveValue('52')
   await click(page, 'Hide preview controls')
   await expect(button(page, 'Show controls')).toBeFocused()
@@ -98,9 +99,11 @@ test('an explicit opening survives a save and restart while ordinary updates, lo
   const initial = (await rows(page)).skies[0]!
   await click(page, 'Explore', 'Scenario', 'Edit opening', 'From start')
   await field(page, 'Seconds from start').fill('5.876')
+  await click(page, 'Camera')
   await field(page, 'Azimuth').fill('95')
   await field(page, 'Altitude').fill('12')
   await field(page, 'Vertical FOV').fill('66')
+  await click(page, 'Time')
   await page.getByRole('combobox', { name: 'Opening speed' }).selectOption('0.25')
   await click(page, 'Apply opening')
   await expect(dialog(page)).toContainText('Unsaved changes')
@@ -137,6 +140,7 @@ test('Winter’s Last Light, alternate-site preview and a separate recipient cop
   await click(page, 'Explore', 'Winter’s Last Light')
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
   await click(page, 'Pause', 'Explore', 'Scenario')
+  await click(page, 'All 3')
   await expect(dialog(page).getByRole('article')).toHaveCount(3)
   await expect(dialog(page)).not.toContainText('Unsaved changes')
   await dialog(page).getByRole('button', { name: 'Frame for opening' }).last().click()
@@ -260,6 +264,7 @@ test('numerical preview survives rotation, then graphics loss releases the hold 
   await click(page, 'Play preview')
   await page.waitForTimeout(1100)
   await click(page, 'Pause preview')
+  await click(page, 'Camera')
   await field(page, 'Altitude').fill('34')
   for (const [width, height] of [
     [320, 568],
@@ -321,6 +326,7 @@ test('only an applied opening enters private work and restoring it cannot silent
     .poll(async () => (await rows(page)).named[0]?.snapshot.scenario.opening, { timeout: 12000 })
     .toEqual(changed)
   await click(page, 'Explore', 'Scenario', 'Edit opening')
+  await click(page, 'Camera')
   await field(page, 'Azimuth').fill('56')
   await click(page, 'Play preview', 'Cancel', 'Close scenario')
   await begin(page)
@@ -383,6 +389,7 @@ test('concurrent opening edits preserve the winning tab and allow an independent
       [other, '216'],
     ] as const) {
       await click(p, 'Explore', 'Scenario', 'Edit opening')
+      await click(p, 'Camera')
       await field(p, 'Azimuth').fill(az)
       await click(p, 'Apply opening')
     }
@@ -483,8 +490,10 @@ test('two coincident entries remain accessible and report numerical suspension a
   const popup = dialog(page)
   await expect(popup).toContainText('hides authored flights')
   await expect(popup.getByText('Overlaps another meteor', { exact: true })).toHaveCount(2)
-  await popup.getByRole('button', { name: /2 meteors near/ }).press('Enter')
-  await popup.getByRole('button', { name: /Through the veil · \+/ }).press('Enter')
+  const strip = popup.getByRole('group', { name: 'Event sequence' })
+  await expect(strip.getByRole('button', { name: /^Go to / })).toHaveCount(2)
+  await click(page, 'All 2')
+  await strip.getByRole('button', { name: /^Go to Through the veil/ }).press('Enter')
   await expect(popup.getByRole('article').last()).toBeFocused()
   await popup
     .getByRole('article')
@@ -508,6 +517,7 @@ test('the keyboard can cover a portrait preview without hiding the opening field
   await page.setViewportSize({ width: 390, height: 844 })
   await click(page, 'More', 'Scenario', 'Edit opening')
   await expect(button(page, 'Play preview')).toBeEnabled()
+  await click(page, 'Camera')
   const fieldOfView = field(page, 'Vertical FOV')
   await fieldOfView.fill('125')
   await page.evaluate(() => {

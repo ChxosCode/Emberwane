@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '../tools/release/browser'
 import { openTool } from './tools'
+import { chooseShower, setupTab } from './setupRoutes'
 import { rows, nameSky, openSky } from './fixtures/workspaceRows'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -146,7 +147,8 @@ test('a marker in an out-of-season shower opens the applied entry, then the same
   await replace(p)
   await click(p, 'Observation settings')
   const settings = p.getByRole('dialog', { name: 'Observation settings' })
-  await settings.getByLabel('Meteor shower').selectOption('PER')
+  await chooseShower(p, 'PER')
+  await setupTab(p, 'Meteors')
   await settings.getByRole('checkbox', { name: 'Show entry markers' }).check()
   await click(p, 'Restart observation', 'Discard and continue')
   await expect(settings).toHaveCount(0)

@@ -40,6 +40,8 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 **Carbon Neutral on the M9 branch.** Use **Sky** for live controls, **Find** for objects and tools, and **Scenario** for the opening and its preview. The observation title opens **Observation settings**. [Browse the live sky](docs/guides/observation.md#browse-the-live-sky) for a quick tour.
 
+**[Carbon II.D · Observation and scenario dialogs](docs/carbon-dialogs.md).** Open **Explore → Winter’s Last Light → Scenario → Edit opening**. Select a thumbnail to preview its brightest received instant. **A** attaches or detaches the strip, **T** toggles it and **K** folds or reopens the editor.
+
 **[Carbon II.C · Scientific workspaces](docs/carbon-studies.md).** Try **Explore → Follow a persistent train**. Select **Mean drift → Make primary**, then press **K** to fold the editor. **G** toggles the graph independently. Flight, Train and Recovery each keep their arrangement while you study the same meteor.
 
 **[Compose and share a night](docs/scenario-composition.md).** On the M9 branch, run `npm run dev` and choose **Explore → Winter’s Last Light**. Watch three Geminids of increasing brightness under an aurora, then choose **Explore → Scenario** to frame a meteor, preview phone and desktop views and save a personal variation.

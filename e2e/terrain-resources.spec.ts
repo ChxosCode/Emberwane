@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openSubject } from './observationRoutes'
 import { readFileSync } from 'node:fs'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
@@ -167,6 +168,7 @@ test('a bad setup mask preserves the entire settings draft for a fresh retry', a
   await click(page, 'Pause', 'Observation settings')
   const start = page.getByLabel('Start time (UTC)')
   await start.fill('09:44:13')
+  await setupTab(page, 'Sky & display')
   const landscape = page.getByRole('combobox', { name: 'Landscape', exact: true })
   await landscape.selectOption('mountain-valley')
   await click(page, 'Restart observation')

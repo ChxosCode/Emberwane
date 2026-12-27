@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { expectFlightModel, waitForSurvey } from './tools'
@@ -82,6 +83,7 @@ test('the opening is editable and both sky-only and demo visits restore the actu
   await click(p, 'Pause', 'Observation settings')
   const dialog = p.getByRole('dialog', { name: 'Observation settings', exact: true })
   await expect(dialog.getByLabel('Start time (UTC)')).toHaveValue('08:01:20')
+  await setupTab(p, 'Meteors')
   await expect(dialog.getByLabel('Show Geminid flights')).toBeChecked()
   await expect(dialog.getByLabel('Show entry markers')).not.toBeChecked()
   await expect(dialog.getByLabel('Sky model')).toHaveValue('empirical')

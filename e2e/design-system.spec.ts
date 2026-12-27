@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { showFlightGraph, showModels, openTool } from './tools'
 import { openActivity } from './observationRoutes'
 import { expect, test, type Locator, type Page } from '../tools/release/browser'
@@ -7,13 +8,15 @@ const label = (p: Page, name: string) =>
   p.getByLabel(name, { exact: true }).filter({ visible: true })
 async function expectFocusCue(control: Locator) {
   await expect(control).toHaveCSS('outline-style', 'none')
-  await expect(control).toHaveCSS('box-shadow', /0px -2px 0px 0px inset/)
+  await expect(control).toHaveCSS('box-shadow', 'none')
+  await expect(control).toHaveCSS('background-color', 'rgb(198, 203, 211)')
 }
 async function enter(p: Page) {
   await p.goto('/')
   await button(p, 'Pause').click()
   await button(p, 'Observation settings').click()
   await label(p, 'Start time (UTC)').fill('08:01:26')
+  await setupTab(p, 'Meteors')
   await label(p, 'Show Geminid flights').check()
   await label(p, 'Sky model').selectOption('thermal')
 }
@@ -53,8 +56,8 @@ test('shared states protect native focus, invalid drafts and reduced motion', as
   await enter(p)
   const dialog = p.getByRole('dialog')
   await expect(dialog).toHaveCSS('animation-name', 'none')
-  await expect(dialog).toHaveCSS('border-radius', '20px')
-  await expect(button(p, 'Restart observation')).toHaveCSS('background-color', 'rgb(255, 163, 73)')
+  await expect(dialog.locator('.cw-panel')).toHaveCSS('border-radius', '6px')
+  await expect(button(p, 'Restart observation')).toHaveCSS('background-color', 'rgb(233, 235, 238)')
   const select = label(p, 'Sky model')
   await select.press('Shift+Tab')
   await p.keyboard.press('Tab')

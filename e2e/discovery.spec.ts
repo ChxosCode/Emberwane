@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openActivity, openSubject, openConditions } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 
@@ -11,8 +12,10 @@ async function setup(page: Page) {
   await button(page, 'Observation settings').click()
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   const dialog = page.getByRole('dialog', { name: 'Observation settings' })
+  await setupTab(page, 'Meteors')
   await expect(dialog.getByLabel('Show Geminid flights')).toBeChecked()
   await expect(dialog.getByLabel('Show entry markers')).not.toBeChecked()
+  await setupTab(page, 'Start')
   return dialog
 }
 
@@ -49,13 +52,16 @@ test('reopening setup previews the new observation and supports cancel or restar
   await button(page, 'Restart observation').click()
   await button(page, 'Forward 10 seconds').click()
   await button(page, 'Observation settings').click()
+  await button(page, 'Preview details').click()
   await expect(dialog.getByText(/Now .*08:00:10 UTC/)).toBeVisible()
   await expect(button(page, 'Restart observation')).toHaveAccessibleDescription(/08:00:00 UTC/)
   const edit = async () => {
+    await setupTab(page, 'Meteors')
     await dialog.getByText('Advanced shower settings', { exact: true }).click()
     const seed = dialog.getByLabel('Simulation seed')
     await seed.fill('37')
     await seed.press('Enter')
+    await setupTab(page, 'Sky & display')
     await dialog.getByText('Sky conditions', { exact: true }).click()
     await dialog
       .getByLabel('Sky brightness preset', { exact: true })
@@ -68,6 +74,7 @@ test('reopening setup previews the new observation and supports cancel or restar
       ['Sky conditions', 'Urban'],
       ['Display', 'Enhanced'],
     ] as const) {
+      await setupTab(page, label === 'Advanced shower settings' ? 'Meteors' : 'Sky & display')
       const summary = dialog.locator('summary').filter({ hasText: label })
       await summary.click()
       await expect(summary).toContainText(value)
@@ -95,6 +102,7 @@ test('reopening setup previews the new observation and supports cancel or restar
 
 test('manual discovery is cancellable and invalidated by a seek', async ({ page }) => {
   const dialog = await setup(page)
+  await setupTab(page, 'Meteors')
   await dialog.getByLabel('Sky model').selectOption('thermal')
   await button(page, 'Restart observation').click()
   await openActivity(page)

@@ -21,7 +21,7 @@ const studies = [
   'Follow a persistent train',
 ]
 const comparisons = ['Compare landscapes', 'Inspect a split', 'Inspect grain lag']
-const personal = ['Scenario', 'Aurora', 'Save current sky', 'My scenarios']
+const personal = ['Scenario', 'Aurora', 'Save current sky']
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 test.beforeEach(async ({ page }) => {
@@ -36,33 +36,39 @@ test('the initial Explore destinations follow visual and keyboard order and expl
   const dialog = explore(page)
   await expect(dialog).toHaveAccessibleDescription(/temporary/)
   await expect(choice(page, 'Close Explore')).toBeFocused()
-  const groups = [
-    ['Your sky', personal],
-    ['Primary choices', [...watch, custom]],
-    ['Explore the sky', skies],
-    ['Investigate meteors', studies],
-    ['Compare', comparisons],
-  ] as const
-  await expect(dialog.getByRole('group')).toHaveCount(groups.length)
-  for (const [name, labels] of groups) {
-    const group = dialog.getByRole('group', { name, exact: true })
-    await expect(group.getByRole('button')).toHaveCount(labels.length)
-    for (const label of labels) {
-      await page.keyboard.press('Tab')
-      const option = group.getByRole('button', { name: label, exact: true })
-      await expect(option).toBeFocused()
-      if (personal.includes(label)) {
-        await expect(option).toHaveAccessibleDescription(/\S/)
-        continue
-      }
+  const filters = ['All', 'Watch', 'Investigate', 'Compare']
+  const watching = [skies[0]!, ...watch, ...skies.slice(1)]
+  const all = [...watching, ...studies, ...comparisons]
+  const visits = dialog.getByRole('group', { name: 'Guided examples' })
+  await expect(visits.getByRole('button')).toHaveCount(all.length)
+  for (const label of [custom, 'My scenarios', ...filters, ...all, ...personal]) {
+    await page.keyboard.press('Tab')
+    const option = choice(page, label)
+    await expect(option).toBeFocused()
+    if (filters.includes(label)) {
+      await expect(option).toHaveAttribute('aria-pressed', String(label === 'All'))
+    } else
       await expect(option).toHaveAccessibleDescription(
         label === custom
           ? /Choose a shower/
-          : [...watch, ...skies].includes(label)
+          : watching.includes(label)
             ? /^Plays/
-            : /^Paused/,
+            : all.includes(label)
+              ? /^Paused/
+              : /\S/,
       )
-    }
+  }
+  for (const [name, names] of [
+    ['Watch', watching],
+    ['Investigate', studies],
+    ['Compare', comparisons],
+    ['All', all],
+  ] as const) {
+    await choice(page, name).click()
+    await expect(choice(page, name)).toHaveAttribute('aria-pressed', 'true')
+    await expect(visits.getByRole('button')).toHaveCount(names.length)
+    for (const label of names)
+      await expect(visits.getByRole('button', { name: label, exact: true })).toBeVisible()
   }
   await expect(choice(page, 'Inspect a Geminid')).toHaveAccessibleDescription(
     /Thermal emission peak/,
@@ -123,7 +129,7 @@ for (const [kind, labels] of [
 
 test.describe('touch and resized windows', () => {
   test.use({ hasTouch: true })
-  test('watch and setup are immediately reachable, and scrolling keeps the exits accessible', async ({
+  test('setup and filters are immediately reachable, and scrolling keeps all examples and exits accessible', async ({
     page,
   }) => {
     test.setTimeout(60000)
@@ -149,7 +155,14 @@ test.describe('touch and resized windows', () => {
         await launcher.tap()
         const first = choice(page, visiting ? 'Restart Watch Geminids' : 'Watch Geminids')
         if (visiting) await expect(first).toHaveAttribute('aria-current', 'true')
-        for (const control of [first, choice(page, 'Watch Perseids'), choice(page, custom)]) {
+        for (const control of [
+          choice(page, custom),
+          choice(page, 'Watch'),
+          first,
+          choice(page, 'Watch Perseids'),
+        ]) {
+          if (await control.evaluate((el) => !!el.closest('.options')))
+            await control.evaluate((el) => el.scrollIntoView({ block: 'center' }))
           await expect(control).toBeInViewport({ ratio: 1 })
           const reachable = await control.evaluate((el) => {
             const r = el.getBoundingClientRect()
@@ -161,7 +174,7 @@ test.describe('touch and resized windows', () => {
           expect(reachable, width + ' × ' + height).toBe(true)
         }
         const last = choice(page, 'Inspect grain lag')
-        await last.scrollIntoViewIfNeeded()
+        await last.evaluate((el) => el.scrollIntoView({ block: 'center' }))
         await expect(last).toBeInViewport({ ratio: 1 })
         await expect(close).toBeInViewport({ ratio: 1 })
         if (visiting) await expect(choice(page, 'Leave example')).toBeInViewport({ ratio: 1 })

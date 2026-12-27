@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { landscapes, type LandscapeId } from '../src/landscapes/registry'
@@ -35,6 +36,7 @@ test('setup stages the panorama without changing the active sky until submit', a
   p.on('request', (request) => {
     if (valley.test(request.url())) images.push(request.url())
   })
+  await setupTab(p, 'Sky & display')
   await expect(land(p).locator('option')).toHaveText(landscapeNames)
   await expect(land(p)).toHaveValue('open-prairie')
   await expect(land(p)).toHaveAccessibleDescription(description('open-prairie'))
@@ -45,6 +47,7 @@ test('setup stages the panorama without changing the active sky until submit', a
   await expect(land(p)).toHaveAccessibleDescription(description('mountain-valley'))
   await button(p, 'Close observation settings').click()
   await button(p, 'Observation settings').click()
+  await setupTab(p, 'Sky & display')
   await expect(land(p)).toHaveValue('open-prairie')
   expect(images).toHaveLength(0)
   await land(p).selectOption('mountain-valley')
@@ -55,6 +58,7 @@ test('setup stages the panorama without changing the active sky until submit', a
   const pane = button(p, 'Sky conditions')
   await expect(pane).toContainText('Mountain Valley')
   await button(p, 'Observation settings').click()
+  await setupTab(p, 'Sky & display')
   await expect(land(p)).toHaveValue('mountain-valley')
   await action(p).click()
   await expect(dialog(p)).toBeHidden()
@@ -76,6 +80,7 @@ test('a cancelled landscape request preserves the current map and the next setup
     await route.continue()
   })
   await dialog(p).getByLabel('Start time (UTC)').fill('15:56:10')
+  await setupTab(p, 'Sky & display')
   await land(p).selectOption('mountain-valley')
   await action(p).click()
   await button(p, 'Discard and continue').click()
@@ -129,6 +134,7 @@ test('live selection updates the skyline independently of observer conditions or
 test.describe('compact landscape controls', () => {
   test.use({ viewport: { width: 320, height: 568 }, hasTouch: true })
   test('the setup and horizon controls remain usable on rotation', async ({ page: p }) => {
+    await setupTab(p, 'Sky & display')
     await land(p).scrollIntoViewIfNeeded()
     await expect(land(p)).toBeInViewport({ ratio: 1 })
     await expect(action(p)).toBeInViewport({ ratio: 1 })

@@ -1,0 +1,110 @@
+import { expect, test, type Page } from '../tools/release/browser'
+import { scanAccessibility } from '../tools/release/accessibility'
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+const dialog = (p: Page) => p.locator('dialog.meteor-dialog[open]')
+const entry = (p: Page) => dialog(p).getByLabel('Seconds from observation start', { exact: true })
+const selected = (p: Page, name: string) =>
+  dialog(p).getByRole('article', { name: new RegExp('^' + name + ' · ') })
+const preview = (p: Page) =>
+  dialog(p).getByRole('region', { name: 'Observation preview', exact: true })
+async function click(p: Page, ...names: string[]) {
+  for (const name of names) await button(p, name).click()
+}
+async function winter(p: Page) {
+  await p.goto('/')
+  await click(p, 'Pause', 'Explore', 'Winter’s Last Light')
+  await expect(p.getByRole('dialog')).toHaveCount(0, { timeout: 20000 })
+  await click(p, 'Pause', 'Rewind 10 seconds', 'Explore', 'Authored meteors')
+  await expect(dialog(p).getByRole('article')).toHaveCount(3)
+}
+test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', hasTouch: true })
+test('meteor flyout parks the complete invalid form, restores its selected event and drops a cancelled draft', async ({
+  page: p,
+}) => {
+  test.slow()
+  await winter(p)
+  const event = selected(p, 'Last light')
+  await event.getByRole('button', { name: 'Edit timing and location' }).click()
+  await expect(entry(p)).toHaveValue('17.800')
+  await entry(p).fill('18.250')
+  await click(p, 'Location')
+  const lat = dialog(p).getByLabel('Latitude (°)', { exact: true })
+  await lat.fill('-98')
+  await expect(lat).toHaveAttribute('aria-invalid', 'true')
+  await click(p, 'Go to Library')
+  await expect(button(p, 'Go to Meteors')).toHaveAttribute('data-draft', 'true')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await button(p, 'Go to Meteors').tap()
+  await expect(lat).toHaveValue('-98')
+  await expect(button(p, 'Apply changes')).toBeDisabled()
+  await lat.fill('42.7')
+  await click(p, 'Timing')
+  await expect(entry(p)).toHaveValue('18.250')
+  await expect(preview(p)).toContainText('08:01:38.250')
+  await expect(preview(p)).toContainText('+18.250 s')
+  await expect(button(p, 'Apply changes')).toBeEnabled()
+  await click(p, 'Fold panel')
+  await expect(entry(p)).toBeHidden()
+  await click(p, 'Reopen panel')
+  await expect(entry(p)).toHaveValue('18.250')
+  await scanAccessibility(p, 'Carbon meteor timing')
+  await click(p, 'Cancel')
+  await expect(event).toBeFocused()
+  await event.getByRole('button', { name: 'Edit timing and location' }).click()
+  await expect(entry(p)).toHaveValue('17.800')
+  await click(p, 'Location')
+  await expect(lat).not.toHaveValue('42.7')
+})
+
+test('editing from Scenario keeps the opening separate from the atmospheric entry and returns to the held sky', async ({
+  page: p,
+}) => {
+  test.slow()
+  await winter(p)
+  await click(p, 'Go to Scenario', 'Edit opening', 'From start')
+  await p.getByLabel('Seconds from start', { exact: true }).fill('4.25')
+  await click(p, 'Apply opening', 'Manage')
+  const event = selected(p, 'Last light')
+  await event.getByRole('button', { name: 'Edit timing and location' }).click()
+  await expect(preview(p)).toContainText('+17.800 s')
+  await expect(preview(p)).toContainText('+13.550 s')
+  await click(p, '+5 s')
+  await expect(preview(p)).toContainText('+18.550 s')
+  await click(p, 'Apply changes')
+  await expect(event).toContainText('08:01:42.800')
+  await expect(event).toBeFocused()
+  await click(p, 'Back to Scenario')
+  await expect(p.getByRole('dialog', { name: 'Scenario', exact: true })).toContainText(
+    '08:01:24.250',
+  )
+  await click(p, 'Close scenario')
+  await expect(button(p, 'Play')).toBeVisible()
+})
+
+test('timeline navigation parks a duplicate, follows another event and retains the manager after cancellation', async ({
+  page: p,
+}) => {
+  test.slow()
+  await winter(p)
+  const card = selected(p, 'Last light')
+  await card.getByRole('button', { name: 'More' }).click()
+  await click(p, 'Duplicate')
+  await entry(p).fill('25.625')
+  await expect(preview(p)).toContainText('08:01:45.625')
+  await click(p, 'Attach timeline', 'Fold panel')
+  const timeline = dialog(p).getByRole('group', { name: 'Event sequence' })
+  await timeline.getByRole('button', { name: /^Go to Through the veil/ }).click()
+  const next = selected(p, 'Through the veil')
+  await expect(next).toBeFocused()
+  await next.getByRole('button', { name: 'More' }).click()
+  await click(p, 'Remove')
+  await expect(button(p, 'Cancel')).toBeFocused()
+  await p.keyboard.press('Escape')
+  await expect(next).toBeFocused()
+  await card.getByRole('button', { name: 'More' }).click()
+  await click(p, 'Duplicate')
+  await expect(entry(p)).toHaveValue('25.625')
+  await click(p, 'Cancel')
+  await expect(card).toBeFocused()
+  await expect(dialog(p).getByRole('article')).toHaveCount(3)
+})

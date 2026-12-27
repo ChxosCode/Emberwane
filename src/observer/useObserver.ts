@@ -19,7 +19,9 @@ import { provideCelestial, type SavedNavigation } from './useCelestial'
 import { provideRadiantStudy } from './useRadiantStudy'
 import { createCameraMotion } from './cameraMotion'
 import { captureObservation, type ObservationCapture } from './scenarioCapture'
-import { prepareOpening, type OpeningLayers } from './scenarioActivation'
+import { eventFrames } from './eventFrames'
+import { resolveScenario } from '../scenarios'
+import { openingLayers, prepareOpening, type OpeningLayers } from './scenarioActivation'
 import { useScenarioActivation } from './useScenarioActivation'
 import { restoreFlightControls, savedEditor } from './flightRestore'
 import type { RestorableWorkspace, PreparedWorkspace } from './workspaceRestore'
@@ -732,6 +734,7 @@ export function useObserver(
   let previewDraw: (() => void) | undefined
   // A preview can borrow the surface and the existing decoded assets. Never
   // install the candidate as an observation or hand it the live clock.
+  const thumbnails = eventFrames(canvas, invalidateView)
   function previewResources() {
     const renderer = activeRenderer()
     if (
@@ -949,6 +952,41 @@ export function useObserver(
     // Only the visual pass borrows uncommitted weather. Report workers,
     // identity, observation captures and checkpoints see the applied sky.
     const display = clouds.displayField
+    if (
+      thumbnails.needed &&
+      skyTime &&
+      terrain.value &&
+      !inspection.inspecting &&
+      !clock.running &&
+      preparation.value === 'ready' &&
+      !installing &&
+      activation.value === 'idle' &&
+      !clouds.editing &&
+      !scenery.pending
+    ) {
+      const terrainNow = terrain.value
+      thumbnails.sample(
+        authored.value,
+        skyTime.observation.site,
+        terrainNow,
+        (instant, view, rect) => {
+          const source = captureScenario()
+          if (!source.ok) throw new Error('Observation unavailable')
+          const result = resolveScenario(source.scenario)
+          if (!result.ok) throw new Error('Observation changed')
+          const layers = openingLayers(result, terrainNow, authored.value, clouds.field)
+          dirty = true
+          layers.paint(
+            renderer,
+            false,
+            false,
+            environmentalFlashes.value,
+            auroraUI.display ?? aurora.value,
+            { instant, view, rect, playing: false, rate: 1, motions: [], thumbnail: true },
+          )
+        },
+      )
+    }
     renderer.setWeather(skyTime ? display : null, cloudQuality)
     const displayOptics =
       clouds.previewing && optics.value
@@ -3393,6 +3431,7 @@ export function useObserver(
     holdExplore: (active: boolean) => holdControls('explore', active),
     holdComposition: (active: boolean) => holdControls('composition', active),
     previewResources,
+    thumbnails,
     holdLibrary: (active: boolean) => holdControls('library', active),
     links,
     onCheckpointBoundary(hooks: NonNullable<typeof checkpoint>) {

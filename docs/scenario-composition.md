@@ -12,7 +12,7 @@ Run `npm run dev`, open the local app and choose **Explore → Winter’s Last L
 | Through the veil |          +10.800 s |   15 g | From start |
 | Last light       |          +17.800 s |   1 kg | From start |
 
-Choose **Explore → Scenario**. Select the third marker, then **Inspect** to examine the meteor. Return to the example sky, change the aurora and choose **Replay opening** to watch the same flights under the new conditions. Save to make an independent local version. **Leave example** returns to the original observation. The default startup still uses Open Prairie with the aurora off.
+Open **Scenario** and select **Last light** on the event timeline. Choose **Inspect** to examine the meteor. Return to the example sky, change the aurora and choose **Replay opening** to watch the same flights under the new conditions. Save to make an independent local version. **Leave example** returns to the original observation. The default startup still uses Open Prairie with the aurora off.
 
 The [example definition](../src/observer/winterSky.ts) pins the original identity, timing, geographic entry points, experiment inputs, aurora and camera. Its solutions come from the ordinary Thermal worker. The camera stays free. The three entries above are the authored events. Ordinary generated meteors may appear too.
 
@@ -22,11 +22,13 @@ Open **Sky → View all**. On desktop the selected item appears next to the list
 
 In Winter’s Last Light, pause about twelve seconds in. Select **Through the veil**. The filled diamond marks its entry at +10.800 s. The upright line marks your current position. Resume playback. The cursor continues past **Last light** at +17.800 s while the selection stays on Through the veil. Choosing an item never seeks or aims the camera. Watch and Inspect have their own actions.
 
-**Sky → View all** also lets you adjust live controls, including Aurora. Choose **Scenario** for the rendered preview and opening edits. Entering that workspace holds the observation.
+**Sky → View all** also lets you adjust live controls, including Aurora. Choose **Scenario** for a held view of the composition. The workspace rail connects Explore, Library, Observation, Scenario, Opening and Meteors. Switching workspaces keeps playback held. Use the rail to return to an unfinished settings or opening draft during the same visit. Closing the workspace ends the visit to the editors.
+
+**Observation** starts with the shower, UTC and site. **Meteors** inside this form configures the generated shower and visibility switches. **Sky & display** includes the landscape and sky conditions. Open **Preview details** to check viewing limitations. **Restart observation** starts a separate sky at 1×. If an opening exists, **Keep scenario opening** carries the chosen rule and camera to the new sky. The named original stays in the library.
 
 ## Choose the opening
 
-**Scenario** is available beside Find during an astronomical observation, in **Explore** and under **More** on compact screens. Open **My scenarios** separately to manage the library. In Flight, Train and Recovery, **Save underlying sky** continues to use the return observation.
+**Scenario** is available beside Find during an astronomical observation, in **Explore** and under **More** on compact screens. Use **Library** or **Explore → My scenarios** for named skies and private work. In Flight, Train and Recovery, **Save underlying sky** uses the return observation.
 
 | Position          | What it controls                                                                  |
 | ----------------- | --------------------------------------------------------------------------------- |
@@ -35,18 +37,23 @@ In Winter’s Last Light, pause about twelve seconds in. Select **Through the ve
 | Working position  | The creator's own cursor, camera and private studies. Resume opens paused.        |
 | Preview position  | Temporary rehearsal time and framing. Closing the preview releases them.          |
 
-1. Choose **Edit opening**. A new observation suggests the current UTC, visible view and speed with autoplay off. An existing scenario starts with its own opening rule.
-2. Enter a **Fixed UTC** date and clock, or choose **From start** and enter signed seconds. Changing the rule preserves the resolved instant. Earlier openings use the existing temporary rewind boundary. Observation settings opened through Scenario offer **Keep scenario opening** when a rule exists. Starting that separate sky keeps the chosen rule by default. The ordinary settings route retains its original restart behavior.
-3. For an event, **Frame for opening** aims along the visible luminous path and moves the proposed opening three seconds before first light at 1×. **Begin before a meteor** accepts another lead time. This copies the selected meteor’s rule once. Moving or removing the meteor later leaves the opening alone.
-4. Drag or pinch in the preview, focus it and use arrows and plus or minus, or type the camera angles. **Use this view** copies temporary framing into the draft. **Use current view** and **Use current time** read the held observation. **Find aurora** aims at the strongest unobstructed patch found at the opening.
-5. Try **Desktop**, **Portrait** and **Landscape**. **Current** uses the window’s aspect ratio. Use the slider to seek, **Preview peak** to see the brightest received moment of a later meteor, and the replay button to start again. Hide the controls for a larger view. Tap the sky or press Escape to reveal them. A phone in portrait can expand its sheet with the arrow or a vertical drag on that control.
-6. **Apply opening** updates the working composition while leaving the live cursor and camera alone. **Cancel** drops the draft. Save explicitly to update the named version. A private autosave can keep an applied change before the named sky is updated. When resuming a different working sky, review the opening choice before replacing the named version.
+1. Choose **Opening** on the rail or **Edit opening** in Scenario. A new observation suggests the current UTC, camera and speed, with autoplay off. Existing scenarios use their opening rule.
+2. In **Time**, enter **Fixed UTC** or signed seconds **From start**. Changing the rule preserves a valid instant. **Copy live time** takes the held observation’s time. Set the opening speed and autoplay separately.
+3. In **Camera**, type the angles and vertical field of view or choose **Copy live camera**. **Find aurora** aims at a strong unobstructed patch at opening time.
+4. In **Meteor**, choose an authored meteor and a lead time, then **Frame for opening**. This frames the luminous path at 1× and copies the meteor’s time rule once. The default lead is three seconds before first light. Later scheduling changes leave the opening alone.
+5. Try **Desktop**, **Portrait** and **Landscape**. **Current** uses the window’s aspect ratio. Drag or pinch the preview. On the focused sky, arrow keys turn, plus and minus zoom, and Space plays or pauses. **Use preview camera** copies that framing into the opening draft. **Replay preview** returns to the proposed time and camera and starts playback.
+6. **Apply opening** updates the working composition and leaves the live cursor and camera alone. **Cancel** drops the draft. Save explicitly to update a named version. A private autosave can contain a different working opening.
 
-**Reset view** restores the camera alone. **Replay opening** plays the working sky from the opening at its chosen speed, even for a paused opening. **Reopen** replaces the sky with the saved definition. **Resume work** reconstructs the separate checkpoint.
+**Reset view** restores the camera alone. **Replay opening** plays the current composition at its opening speed, even for a paused opening. **Reopen** loads the saved definition. **Resume** reconstructs the private checkpoint and pauses there.
 
 ## Read the composition
 
-Each marker indicates entry relative to the opening. Nearby markers share a picker. The chronological list includes events outside the current minute, hidden meteors and earlier events. Inspect remains available even when a meteor cannot be watched. **Details and actions** offers rename, duplicate and removal or restoration. **Manage** opens the full existing [meteor manager](authored-meteors.md#manage-and-share-in-9c5).
+The **Linked Strip** connects each meteor’s name to its atmospheric entry on the time axis. Names have room to read even where entry ticks coincide. Scroll the strip to find more events. The times are measured from the opening. A negative offset marks an earlier entry. For example, moving the opening to +8 s makes the +10.800 s entry of Through the veil read +2.800 s. It still enters at 08:01:30.800 UTC.
+
+- In **Scenario**, selecting a meteor changes the card and keeps the time and camera fixed. Switch between the selected card and the full list with **All** and **Selected only**. Use **Watch** or **Inspect** to leave the overview for a meteor. A hidden meteor remains inspectable.
+- In **Opening preview** and **Edit opening**, selecting a meteor on the timeline seeks the brightest received instant when it is available at or after the opening. **Preview peak** does the same from its card. The strip’s label still shows entry. Scrub the preview slider to compare nearby instants.
+- In **Meteors** on the rail, select an event to reach its card. **Edit → Timing** sets **Fixed UTC** or **From start**. **Entry preview** compares the UTC and both offsets. Expand **Visibility and location** for first light, peak emission and the brightest received instant. **Manage** in Scenario opens the same [meteor manager](authored-meteors.md#manage-and-share-in-9c5).
+- With shortcuts enabled outside form fields, **A** attaches or detaches the visible timeline, **T** toggles it and **K** folds or reopens the panel. The timeline stays usable when the panel folds. Use **Hide preview controls** for an unobstructed view. Tap the sky or press Escape to show controls again.
 
 The [assessment](../src/observer/composition.ts) uses the actual site, terrain mask, luminous intervals, received peak, fragment peaks and sampled directions. Framing is an estimate of the luminous path inside a stationary perspective camera. Very narrow gaps, brief fragments and individual rays can differ from the sampled estimate. The preview omits interface markers and path guides. It shows the current device’s rendering, with its own motion preferences, landscape quality and environmental flashes.
 
@@ -57,9 +64,9 @@ The [assessment](../src/observer/composition.ts) uses the actual site, terrain m
 
 ## Share a copy
 
-Select **Share scenario** for a named sky or **My scenarios → More actions → Export saved sky**. The review reads the saved revision. To include unsaved edits, save them before sharing. Changing the public title leaves the saved name alone.
+Select **Share scenario** for a named sky or choose **Share** beside its entry in **Library**. **More actions → Export saved sky** opens the same review. The review reads the saved revision. To include unsaved edits, save them before sharing. Changing the public title leaves the saved name alone.
 
-**Choose another location** edits the observer in the file. Enter signed latitude, signed longitude and elevation. Check **Preview shared sky** for the new horizon, timing and contrast. A nearby change can move a fireball outside a portrait frame. Moving overseas can put it below the horizon. Type a new camera, choose **Frame meteor**, or look around and select **Use this view**. **Use in file** returns to review with the proposed camera and a framing report. Editing the location again clears the review and resets the proposed framing.
+**Choose another location** edits the observer in the file. Enter signed latitude, signed longitude and elevation. Check **Preview** for the new horizon, timing and contrast. A nearby change can move a fireball outside a portrait frame. Moving overseas can put it below the horizon. Type a new camera, choose **Frame meteor**, or look around and select **Use preview camera**. **Use in file** returns to review with the proposed camera and a framing report. Editing the location again clears the review and resets the proposed framing.
 
 **A different site cannot guarantee anonymity.** Anyone with the file can read the included coordinates. Check the public title, meteor names, recoverable source locations and explicit entry points. A creative aurora can retain an exact anchor at a previous observer site even while off. The optional exclusion removes the entire disabled creative configuration from the file. Moving the observer leaves all remaining anchors and meteors geographically fixed. The saved sky and workspace stay local and unchanged.
 
@@ -67,6 +74,7 @@ Choose **Download file**. A recipient can use **Explore → My scenarios → Ope
 
 ## Implementation and verification
 
+- [Timeline layout](../src/observer/linkedTimeline.ts) maps chronological cards to entry times. [LinkedTimeline](../src/components/LinkedTimeline.vue) shares selection and placement across the scientific event views. The preview cursor can move independently of the schedule.
 - [Opening capture and replay](../src/observer/useObserver.ts) and the [library controller](../src/observer/useScenarioLibrary.ts) distinguish intentional opening changes from camera motion. The [store](../src/persistence/index.ts) checks the expected revision on both the ordinary update and explicit opening update.
 - [Preview](../src/observer/scenarioPreview.ts) has its own clock and bounded worker coverage. [Opening preparation](../src/observer/scenarioActivation.ts) shares the presentation code and reuses matching authored solutions. Only one native canvas draws. A temporary landscape uses a reversible texture swap. Cancel, retry and teardown release borrowed state and temporary resources. The preview never installs a sky, takes a library session or writes a checkpoint.
 - [Shared-copy preparation](../src/observer/sharedScenario.ts) derives the reviewed copy from the saved record with original compatibility stamps. The ordinary file encoder validates it again. Versions 1–3 remain readable. For the original atmosphere, omitting an inactive aurora restores format 2 for authored skies or 1 for plain ones. A [Phase B sky](scenario-storage.md#clear-sky-compatibility) always retains format 4 and its atmosphere revision, even if the creator leaves the aurora out of the file.

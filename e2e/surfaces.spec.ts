@@ -1,3 +1,4 @@
+import { setupTab } from './setupRoutes'
 import { openActivity } from './observationRoutes'
 import { flightPreview, openTool } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
@@ -15,8 +16,11 @@ async function open(p: Page, touch = false) {
   await p.goto('/')
   await expect(p).toHaveTitle(/Emberwane/)
   await run('Pause', 'Observation settings')
+  await setupTab(p, 'Sky & display')
   await p.getByRole('combobox', { name: 'Landscape', exact: true }).selectOption('mountain-valley')
+  await setupTab(p, 'Start')
   await field(p, 'Start time (UTC)').fill('08:01:26')
+  await setupTab(p, 'Meteors')
   await field(p, 'Show Geminid flights').check()
   await field(p, 'Sky model').selectOption('thermal')
   await run('Restart observation')
