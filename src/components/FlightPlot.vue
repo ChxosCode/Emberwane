@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import GraphTools from './GraphTools.vue'
+import { useGraphVisit } from '../observer/graphVisit'
 import { useShortcuts } from '../observer/shortcuts'
 import { createPointerGesture } from '../observer/pointerGesture'
 import { graphZoomStep, minimumSpanMs } from '../observer/flightZoom'
@@ -11,7 +13,7 @@ import type { FlightSystem } from '../simulation/fragmentation/types'
 import { releaseName } from '../observer/breakup'
 import {
   ChevronDown,
-  Maximize2,
+  PanelBottomOpen,
   Minimize2,
   Minus,
   MoveUpRight,
@@ -58,6 +60,7 @@ import {
   type PlotSeries,
 } from '../observer/plot'
 
+const graph = useGraphVisit()
 const shortcuts = useShortcuts()
 const props = defineProps<{
   solutions: readonly FlightSolution[]
@@ -744,8 +747,11 @@ function key(e: KeyboardEvent) {
             <ZoomOut :size="16" aria-hidden="true" />
           </button>
           <slot />
+          <GraphTools v-if="!graph.visiting" />
           <button
             data-resize-editor
+            v-if="!graph.visiting"
+            class="plot-size"
             :aria-label="shrinkAction"
             :title="shrinkAction"
             @click="emit('toggleSize', 'tiny')"
@@ -754,13 +760,16 @@ function key(e: KeyboardEvent) {
           </button>
           <button
             data-resize-editor
+            v-if="!graph.visiting"
+            class="plot-size"
             :aria-label="expandAction"
             :title="expandAction"
             @click="emit('toggleSize', 'large')"
           >
-            <component :is="expanded ? Minimize2 : Maximize2" :size="16" aria-hidden="true" />
+            <component :is="expanded ? Minimize2 : PanelBottomOpen" :size="16" aria-hidden="true" />
           </button>
           <button
+            v-if="!graph.visiting"
             class="close-graph"
             data-resize-editor
             aria-label="Close graph"
@@ -856,6 +865,7 @@ function key(e: KeyboardEvent) {
           </button>
           <span v-if="expanded && !detached" class="temporary">Temporary</span>
           <button
+            v-if="!graph.visiting"
             class="dock-switch"
             data-resize-editor
             :aria-label="dockAction + ' graph'"
@@ -871,6 +881,8 @@ function key(e: KeyboardEvent) {
           </button>
         </div>
       </div>
+      <!-- A WebKit press can focus the surrounding HUD before click.
+           Keep focus in the zoom toolbar until Done, Escape or a real exit. -->
       <div
         v-if="zooming"
         ref="zoomRow"
@@ -878,6 +890,7 @@ function key(e: KeyboardEvent) {
         role="group"
         aria-label="Graph zoom"
         aria-description="Zoom around the cursor from the full flight to a 20 millisecond window."
+        @mousedown.prevent
         @keydown="zoomKey"
       >
         <button
@@ -1637,6 +1650,100 @@ function key(e: KeyboardEvent) {
   .legend.many {
     row-gap: 1px;
     line-height: 1.1;
+  }
+}
+/* The compact pair replaces the desktop size controls. Keep native
+   quantity, readings and zoom operable next to the curve. */
+.plot-head .plot-controls :deep(:is(.pin-graph, [data-visit-graph])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--row);
+  height: var(--row);
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  color: var(--carbon-text);
+  padding: 0;
+  border-radius: var(--carbon-control);
+}
+.plot-head .plot-controls :deep(.pin-graph[aria-pressed='true']) {
+  background: #283c38;
+  color: #acebd9;
+}
+.plot-head .plot-controls .plot-size {
+  display: none;
+}
+@media (min-width: 761px) and (min-height: 601px) {
+  .plot-head .plot-controls .plot-size {
+    display: inline-flex;
+  }
+}
+@container (max-width: 510px) {
+  .plot-head:not(:has(.zoom-button)) {
+    --row: 30px;
+  }
+  .plot-head:not(:has(.zoom-button)) .picker {
+    min-width: 74px;
+    padding-inline: 4px;
+  }
+}
+@container (max-width: 421px) {
+  .plot-head:not(:has(.zoom-button)) .cursor-reading {
+    display: none;
+  }
+}
+@container (max-height: 119px) {
+  /* Make the second line a single dock action in a strip. The visit
+     restores the full legend and analytical controls with the curve. */
+  .flight-plot:not(.minimized) .plot-info:not(:has(.dock-switch)) {
+    display: none;
+  }
+  .flight-plot:not(.minimized) .plot-info:has(.dock-switch) {
+    position: absolute;
+    right: 0;
+    top: 0;
+    margin: 0;
+  }
+  .flight-plot:not(.minimized) .plot-info > :not(.chart-actions),
+  .flight-plot:not(.minimized) .chart-actions > :not(.dock-switch),
+  .flight-plot:not(.minimized) .dock-switch span {
+    display: none;
+  }
+  .flight-plot:not(.minimized) .plot-head .plot-info .dock-switch {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0;
+  }
+  .flight-plot:not(.minimized) .dock-switch svg {
+    display: block;
+  }
+  .flight-plot:not(.minimized) .plot-head:has(.dock-switch) .plot-actions {
+    padding-right: 32px;
+  }
+
+  .flight-plot:not(.minimized) .plot-head {
+    --row: 30px;
+    margin-top: 2px;
+  }
+  .flight-plot:not(.minimized) .picker span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+@container (max-height:119px) and (max-width:465px) {
+  .plot-head:has(.dock-switch) .cursor-reading {
+    display: none;
+  }
+  .plot-head:has(.dock-switch) .plot-actions {
+    gap: 1px;
+  }
+  .plot-head:has(.dock-switch) .picker {
+    min-width: 60px;
+    flex: 1;
   }
 }
 </style>

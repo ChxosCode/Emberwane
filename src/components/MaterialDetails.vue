@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { decimal } from '../observer/measurements'
 import { computed } from 'vue'
-import { FlaskConical } from '@lucide/vue'
+import { FlaskConical, ChevronRight } from '@lucide/vue'
 import type { Entry } from '../simulation/arrivals'
 import { materialProfiles, type ResolvedMaterial } from '../simulation/materials'
 import { equivalentDiameterM } from '../simulation/physics/body'
@@ -13,8 +13,10 @@ const props = defineProps<{
   model: Model
   trial: Experiment | null
   thermalReason: string | null
+  compositionReason: string | null
+  canCompose: boolean
 }>()
-defineEmits<{ experiment: [] }>()
+defineEmits<{ experiment: []; composition: [] }>()
 const profile = computed(() => materialProfiles[props.material.profileId])
 const thermal = computed(() => props.material.thermal)
 const density = computed(() => thermal.value.bulkDensityKgM3)
@@ -95,6 +97,20 @@ const distribution = computed(() => {
     >
       <FlaskConical :size="15" />{{ trial ? 'Edit experiment' : 'Experiment with material' }}
     </button>
+    <button
+      class="mixture"
+      :disabled="!!compositionReason"
+      :aria-description="
+        compositionReason ??
+        (canCompose
+          ? 'Inspect or edit the element mixture in Emission.'
+          : 'Composition requires a Thermal flight or trial. Choose the model there.')
+      "
+      @click="$emit('composition')"
+    >
+      Composition · Element mixture <ChevronRight :size="15" aria-hidden="true" />
+    </button>
+    <p v-if="!canCompose">Element amounts require a Thermal flight or trial.</p>
     <dl class="original ui-readings">
       <dt>Original diameter</dt>
       <dd>{{ diameter.toFixed(3) }} mm</dd>
@@ -344,6 +360,11 @@ polygon.chosen {
   color: var(--mint);
   background: var(--selected);
 }
+.mixture {
+  width: 100%;
+  margin-top: var(--space-1);
+  white-space: normal;
+}
 h4 {
   border-top: 1px solid var(--line);
   margin-top: var(--space-3);
@@ -363,7 +384,8 @@ p {
   line-height: 1.45;
 }
 @media (pointer: coarse) {
-  .launch {
+  .launch,
+  .mixture {
     min-height: var(--target);
   }
 }

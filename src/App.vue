@@ -21,7 +21,7 @@ import LandscapeTransition from './components/LandscapeTransition.vue'
 import { landscapes } from './landscapes/registry'
 import ConfirmChange from './components/ConfirmChange.vue'
 import WorkspaceExits from './components/WorkspaceExits.vue'
-import { destinations, restoreRoute, type Exit } from './observer/navigation'
+import { destinations, restoreRoute, returnsAtStudyCursor, type Exit } from './observer/navigation'
 import { provideNavigationSurfaces } from './observer/navigationSurfaces'
 import UtilityShelf from './components/UtilityShelf.vue'
 import { provideActionLayout } from './observer/compactLayout'
@@ -42,6 +42,7 @@ import SkyStatus from './components/SkyStatus.vue'
 import ExploreSky from './components/ExploreSky.vue'
 import ObservationHint from './components/ObservationHint.vue'
 import { createOpeningHints, type OpeningHint } from './observer/openingHints'
+import { graphPreferences } from './observer/graphVisit'
 import { flightLayout } from './observer/flightLayout'
 import { summarySelection } from './observer/summaryReadings'
 import ObserverHelp from './components/ObserverHelp.vue'
@@ -61,6 +62,7 @@ import {
   computed,
   nextTick,
   provide,
+  reactive,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -110,7 +112,7 @@ const hidden = ref(false)
 const shortcuts = provideShortcuts()
 const surfaces = provideNavigationSurfaces()
 const shortcut = (label: string, key: string) => shortcutTitle(label, key, shortcuts.value)
-const { compact, short, narrowRail, rail: sideLayout } = provideActionLayout()
+const { compact, studyHeader, short, narrowRail, rail: sideLayout } = provideActionLayout()
 const readingInFront = computed(
   () => compact.value && !!utilities.value?.hasReading && !inspection.inspecting,
 )
@@ -338,10 +340,13 @@ const galaxyNotice = computed(() => {
   if (skyExpanded.value || (compact.value && entriesExpanded.value)) return ''
   return 'Illustrative Milky Way · Retry in Sky conditions'
 })
-const actions = computed(() => destinations(visitOrigin.value))
 const inStudy = computed(() => inspection.trainMode || inspection.recoveryMode)
+const returnsHere = computed(() => (inStudy.value ? returnsAtStudyCursor(inspection) : undefined))
+const actions = computed(() => destinations(visitOrigin.value, returnsHere.value))
+const compactHeader = computed(() => (inStudy.value ? studyHeader.value : compact.value))
 // Presentation belongs to the selected meteor. Each workspace keeps its own
 // arrangement while an inspector is unmounted. No new scenario fields.
+provide(graphPreferences, reactive({ flight: false, train: false, recovery: false }))
 const flightDisplay = ref(flightLayout())
 const trainDisplay = ref(flightLayout(true))
 const recoveryDisplay = ref(flightLayout(true))
@@ -578,7 +583,7 @@ function showMore() {
 
 // Keep an open panel with the focused control when a wide map folds.
 // Otherwise prefer the activity panel, including any in-progress search.
-watch([compact, short, narrowRail], async ([small], [wasSmall]) => {
+watch([compactHeader, compact, short, narrowRail], async ([small], [wasSmall]) => {
   const focused = document.activeElement
   const restore = utilities.value?.beforeReflow(focused)
   if (!small && inspection.inspecting) utilities.value?.closeMore()
@@ -617,6 +622,14 @@ watch(entriesExpanded, (open) => {
       skyPanelRef.value?.resume()
   }
 })
+
+function focusFlightTools() {
+  const buttons = hud.value?.querySelectorAll<HTMLButtonElement>('.flight-tools > button')
+  // A specialist tool can replace the primary controls on a narrow flyout.
+  Array.from(buttons ?? [])
+    .find(availableFocusTarget)
+    ?.focus()
+}
 
 function focusHeader(label: string) {
   const selector =
@@ -675,7 +688,7 @@ function focusSkyToolbar() {
     document
       .querySelector<HTMLButtonElement>('.study-actions button')
       ?.focus({ preventScroll: true })
-  else focusHeader(compact.value ? 'More' : 'Hide controls')
+  else focusHeader(compactHeader.value ? 'More' : 'Hide controls')
 }
 function restoreSkyFocus(previous: HTMLElement | null) {
   if (previous && availableFocusTarget(previous)) {
@@ -855,6 +868,11 @@ function compose(request?: CompositionRequest) {
   composer.value?.show(request)
 }
 provide(composeKey, compose)
+const inspectionSaveDescription = computed(() =>
+  [library.checkpointIssue || library.checkpointStatus, library.inspectionSaveNote]
+    .filter(Boolean)
+    .join(' · '),
+)
 function saveUnderlyingSky() {
   cancelSearch()
   library.begin(library.active ? 'update' : 'create')
@@ -891,7 +909,7 @@ watch(
     if (moreSave) moreSave.focus()
     else if (!document.querySelector('dialog[open]'))
       focusHeader(
-        inspection.inspecting ? (compact.value ? 'More' : 'Save underlying sky') : 'Explore',
+        inspection.inspecting ? (compactHeader.value ? 'More' : 'Save underlying sky') : 'Explore',
       )
   },
 )
@@ -930,7 +948,7 @@ function utilityFallback() {
     document
       .querySelector<HTMLButtonElement>('.study-actions [aria-label="Camera"]')
       ?.focus({ preventScroll: true })
-  else focusHeader(compact.value ? 'More' : 'Help')
+  else focusHeader(compactHeader.value ? 'More' : 'Help')
 }
 function showSettings() {
   if (!settings.value || settings.value.isOpen()) return
@@ -1453,6 +1471,14 @@ onBeforeUnmount(() => {
         training: inspection.trainMode,
       }"
     >
+      <button
+        v-if="inspection.inspecting && !inStudy && !flightDisplay.folded && !utilities?.hasReading"
+        type="button"
+        class="skip-tools ui-button"
+        @click="focusFlightTools"
+      >
+        Skip to flight tools
+      </button>
       <CelestialSelection
         v-if="snapshot && !inspection.inspecting"
         :covered="nav.findOpen || ((compact || narrowSky) && (skyExpanded || entriesExpanded))"
@@ -1503,7 +1529,7 @@ onBeforeUnmount(() => {
               :inspecting="inspection.inspecting"
               :study="inStudy"
               :visiting="!!example && exampleStatus === 'ready'"
-              :compact="compact"
+              :compact="compactHeader"
               :actions="actions"
               @open="cancelSearch"
               @choose="chooseExit"
@@ -1524,7 +1550,7 @@ onBeforeUnmount(() => {
               >
                 <SlidersHorizontal />
               </button>
-              <Teleport defer to="#more-scenario" :disabled="!compact">
+              <Teleport defer to="#more-scenario" :disabled="!compactHeader">
                 <button
                   v-if="!inspection.inspecting && snapshot && library.canSave"
                   type="button"
@@ -1533,7 +1559,7 @@ onBeforeUnmount(() => {
                   aria-haspopup="dialog"
                   @click="saveUnderlyingSky"
                 >
-                  <Save aria-hidden="true" /><span v-if="compact">Save observation</span>
+                  <Save aria-hidden="true" /><span v-if="compactHeader">Save observation</span>
                 </button>
                 <button
                   v-if="!inspection.inspecting && library.active"
@@ -1544,12 +1570,12 @@ onBeforeUnmount(() => {
                   aria-description="Share the saved version. Save changes first to include your edits."
                   @click="shareSavedSky"
                 >
-                  <Share2 aria-hidden="true" /><span v-if="compact">Share saved sky</span>
+                  <Share2 aria-hidden="true" /><span v-if="compactHeader">Share saved sky</span>
                 </button>
               </Teleport>
-              <Teleport defer to="#more-scenario" :disabled="!compact">
+              <Teleport defer to="#more-scenario" :disabled="!compactHeader">
                 <button
-                  v-if="compact && snapshot && !inspection.inspecting"
+                  v-if="compactHeader && snapshot && !inspection.inspecting"
                   type="button"
                   aria-haspopup="dialog"
                   @click="compose()"
@@ -1560,45 +1586,29 @@ onBeforeUnmount(() => {
                   v-if="inspection.inspecting"
                   type="button"
                   class="save-sky"
-                  :class="{ glass: !compact, 'work-alert': !!library.checkpointIssue }"
-                  :aria-description="
-                    library.checkpointIssue || library.checkpointStatus || undefined
-                  "
-                  :title="
-                    ['Save underlying sky', library.checkpointIssue || library.checkpointStatus]
-                      .filter(Boolean)
-                      .join(' · ')
-                  "
+                  :class="{ glass: !compactHeader }"
+                  :aria-description="inspectionSaveDescription"
+                  :title="'Save underlying sky · ' + inspectionSaveDescription"
                   aria-label="Save underlying sky"
                   aria-haspopup="dialog"
                   @click="saveUnderlyingSky"
                 >
-                  <Save aria-hidden="true" /><span v-if="compact">Save underlying sky</span>
-                  <span
-                    v-if="library.checkpointStatus || library.checkpointIssue"
-                    class="work-mark"
-                    aria-hidden="true"
-                    >{{
-                      library.checkpointIssue
-                        ? '!'
-                        : checkpoints?.status.value.phase === 'saved'
-                          ? '✓'
-                          : '…'
-                    }}</span
-                  >
+                  <Save aria-hidden="true" />
+                  <span v-if="compactHeader" class="work-label">
+                    Save underlying sky
+                    <small aria-hidden="true">{{ inspectionSaveDescription }}</small>
+                  </span>
+                  <span v-if="library.checkpointIssue" class="work-mark" aria-hidden="true">!</span>
                 </button>
-                <template v-if="compact && inspection.inspecting">
-                  <span
-                    v-if="library.checkpointStatus || library.checkpointIssue"
-                    class="work-note"
-                    >{{ library.checkpointIssue || library.checkpointStatus }}</span
-                  >
-                  <button type="button" v-if="library.checkpointAction" @click="checkWork">
-                    {{ library.canResolve ? 'Resolve conflict' : library.checkpointAction }}
-                  </button>
-                </template>
+                <button
+                  type="button"
+                  v-if="compactHeader && inspection.inspecting && library.checkpointAction"
+                  @click="checkWork"
+                >
+                  {{ library.canResolve ? 'Resolve conflict' : library.checkpointAction }}
+                </button>
               </Teleport>
-              <template v-if="!compact">
+              <template v-if="!compactHeader">
                 <button
                   v-if="inspection.inspecting"
                   type="button"
@@ -1639,29 +1649,31 @@ onBeforeUnmount(() => {
                   <QuestionMark />
                 </button>
               </template>
-              <Teleport defer to="#more-display" :disabled="!compact">
+              <Teleport defer to="#more-display" :disabled="!compactHeader">
                 <button
-                  :class="{ glass: !compact }"
+                  :class="{ glass: !compactHeader }"
                   :title="shortcut('Hide controls', 'H') + ' · Click sky to restore'"
                   aria-label="Hide controls"
                   @click="hideControls"
                 >
-                  <EyeOff /><span v-if="compact">Hide controls</span>
+                  <EyeOff /><span v-if="compactHeader">Hide controls</span>
                 </button>
                 <button
                   v-if="supportsFullscreen"
-                  :class="{ glass: !compact }"
+                  :class="{ glass: !compactHeader }"
                   :title="shortcut(fullscreen ? 'Exit fullscreen' : 'Fullscreen', 'F')"
                   :aria-label="fullscreen ? 'Exit fullscreen' : 'Fullscreen'"
                   @click="toggleFullscreen"
                 >
                   <Minimize v-if="fullscreen" />
                   <Maximize v-else />
-                  <span v-if="compact">{{ fullscreen ? 'Exit fullscreen' : 'Fullscreen' }}</span>
+                  <span v-if="compactHeader">{{
+                    fullscreen ? 'Exit fullscreen' : 'Fullscreen'
+                  }}</span>
                 </button>
               </Teleport>
               <button
-                v-if="compact || !inspection.inspecting"
+                v-if="compactHeader || !inspection.inspecting"
                 ref="moreButton"
                 class="glass more"
                 aria-label="More"
@@ -2001,6 +2013,7 @@ onBeforeUnmount(() => {
       :held="timeHeld"
       :inspecting="inspection.inspecting"
       :study="relationship.active"
+      :compact="compactHeader"
       @hold="holdCamera"
       @fallback="utilityFallback"
     >
@@ -2031,6 +2044,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.skip-tools,
 .show-controls {
   position: fixed;
   top: var(--top);
@@ -2039,17 +2053,25 @@ onBeforeUnmount(() => {
   min-height: var(--target);
   background: var(--panel);
 }
+.skip-tools {
+  z-index: 6;
+}
+.hud:has(.workspace.graph-visit) .skip-tools {
+  display: none;
+}
+.skip-tools:not(:focus-visible),
 .show-controls:not(:focus-visible) {
   clip-path: inset(50%);
   pointer-events: none;
 }
 .save-sky {
   position: relative;
+  grid-column: 1 / -1;
 }
 .work-mark {
   display: grid;
   place-items: center;
-  color: var(--mint);
+  color: var(--accent);
   font-size: var(--size-note);
   font-weight: 600;
   border-radius: 50%;
@@ -2064,12 +2086,13 @@ onBeforeUnmount(() => {
   bottom: -3px;
   border: 1px solid var(--line-strong);
 }
-.work-alert .work-mark {
-  color: var(--accent);
+.work-label {
+  text-align: left;
 }
-.work-note {
+.work-label small {
+  display: block;
+  margin-top: 3px;
   color: var(--secondary);
-  padding-inline: var(--space-3);
   font-size: var(--size-note);
   overflow-wrap: anywhere;
 }

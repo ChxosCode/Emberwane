@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { createArrivals, entryRegion } from '../simulation/arrivals'
 import { initialObservation } from './examples'
 import {
   describeOrigin,
@@ -7,6 +8,7 @@ import {
   exitsFor,
   interruptedDestination,
   restoreRoute,
+  returnsAtStudyCursor,
 } from './navigation'
 
 it('routes restoration from studies, the Flight shortcuts and an observation with layers off', () => {
@@ -106,3 +108,20 @@ it.each([true, false])(
     })
   },
 )
+
+it('matches the return cue to the inclusive Flight span, even before entry in Recovery', () => {
+  const start = Date.UTC(2026, 11, 14, 8, 1, 26, 533)
+  const site = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
+  const selected = createArrivals(837294).between(start, start + 1, entryRegion(site, 150))[0]!
+  const flightStop = selected.utcMs + 2500
+  for (const [utcMs, here] of [
+    [selected.utcMs - 1, false],
+    [selected.utcMs, true],
+    [flightStop, true],
+    [flightStop + 1, false],
+  ] as const) {
+    const useCursor = returnsAtStudyCursor({ selected, utcMs, flightStop })
+    expect(useCursor).toBe(here)
+    expect(destinations(null, useCursor).flight.hint).toBe(here ? 'This time' : 'Prior time')
+  }
+})

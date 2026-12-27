@@ -154,7 +154,7 @@ test('Flight and study exits stay accessible across the intermediate and compact
     await page.setViewportSize({ width, height })
     await expect(button(page, 'Back to flight')).toBeVisible()
     await checkHeader()
-    const launcher = button(page, width <= 760 ? 'More' : 'Other exits')
+    const launcher = button(page, width < 1200 ? 'More' : 'Other exits')
     await launcher.click()
     const navigation = page.getByRole('group', { name: 'Navigation', exact: true })
     await expect(navigation.getByRole('button').first()).toHaveAccessibleName('Leave example')

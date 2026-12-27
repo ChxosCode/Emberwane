@@ -82,13 +82,22 @@ export function restoreRoute(
     .join(' → ')
 }
 
+// Recovery includes a pre-entry interval. Compare with the actual Flight
+// span, including its short light history, on both sides of the transition.
+export function returnsAtStudyCursor(
+  ui: Pick<FlightInspection, 'utcMs' | 'selected' | 'flightStop'>,
+) {
+  return ui.utcMs >= (ui.selected?.utcMs ?? 0) && ui.utcMs <= ui.flightStop
+}
+
 export interface Destination {
+  readonly hint?: string
   readonly label: string
   readonly detail: string
 }
 export type Destinations = Readonly<Record<Exit, Destination>>
 
-export function destinations(origin: VisitOrigin | null): Destinations {
+export function destinations(origin: VisitOrigin | null, here?: boolean): Destinations {
   return {
     leave: { label: 'Leave example', detail: origin?.summary ?? '' },
     return: {
@@ -104,9 +113,16 @@ export function destinations(origin: VisitOrigin | null): Destinations {
     },
     flight: {
       label: 'Back to flight',
-      detail: origin
-        ? 'Keep this study and return to the paused flight in this example.'
-        : 'Keep this study and return to the paused flight.',
+      ...(here === undefined ? {} : { hint: here ? 'This time' : 'Prior time' }),
+      detail:
+        (origin
+          ? 'Keep this study and return to the paused flight in this example.'
+          : 'Keep this study and return to the paused flight.') +
+        (here === undefined
+          ? ''
+          : here
+            ? ' This time is on the Flight timeline, so the cursor stays here.'
+            : ' This time is outside the Flight timeline, so the previous Flight cursor is restored.'),
     },
   }
 }

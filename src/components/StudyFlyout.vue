@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import GraphVisitBar from './GraphVisitBar.vue'
+import ObserverSwitch from './ObserverSwitch.vue'
+import WindPresets from './WindPresets.vue'
+import { useTrainWind, windProfileLabel } from '../observer/trainWind'
 import { computed, nextTick, onMounted, toRef, useTemplateRef, watch } from 'vue'
 import { ChartSpline, ChevronDown, ChevronUp, Maximize2, Minimize2, X } from '@lucide/vue'
 import type { FlightLayout } from '../observer/flightLayout'
@@ -8,6 +12,7 @@ import type { Terrain } from '../observer/terrain'
 import type { SummarySelection } from '../observer/summaryReadings'
 import { useShortcuts, useShortcutTitle } from '../observer/shortcuts'
 import { useInspectorLayout } from '../observer/useInspectorLayout'
+import { useActionLayout } from '../observer/compactLayout'
 import { usePanelFocus } from '../observer/usePanelFocus'
 import ScientificSummary from './ScientificSummary.vue'
 
@@ -25,8 +30,11 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ switch: [RecoverySlot] }>()
 const ui = props.inspection
+const { studyHeader } = useActionLayout()
 const display = props.display
 const train = props.workspace === 'train'
+const windPending = train ? useTrainWind().pending : undefined
+const windLabel = computed(() => windProfileLabel(ui.trainSettings.wind))
 const name = train ? 'Train settings' : 'Observer settings'
 const shortcut = useShortcutTitle(),
   shortcuts = useShortcuts()
@@ -36,6 +44,7 @@ const graphToggle = useTemplateRef('graphToggle')
 const chart = useTemplateRef('chart')
 const open = props.study ? toRef(props.study, 'panelOpen') : toRef(ui, 'trainPanelOpen')
 const {
+  graph,
   compact,
   rail,
   conditions,
@@ -86,13 +95,15 @@ defineExpose({ toggleGraph, toggleFold, measure })
     class="ui-study carbon-study ui-controls"
     :class="[workspace, layout]"
     :style="{ '--deck': deckHeight + 'px' }"
-    :data-graph-size="display.graphSize"
+    :data-graph-size="graph.size"
     :data-preview="JSON.stringify(ui.preview)"
   >
     <Teleport defer to="#flight-title">
       <div class="flight-identity">
         <strong>{{ compact ? (train ? 'Train' : 'Recovery') : title }}</strong>
-        <small>{{ detail }}</small>
+        <small
+          ><span class="study-shower">{{ ui.shower.singular }} · </span>{{ detail }}</small
+        >
       </div>
     </Teleport>
     <Teleport defer to="#flight-commands">
@@ -108,15 +119,16 @@ defineExpose({ toggleGraph, toggleFold, measure })
         <ChartSpline /><span>Graph</span>
       </button>
     </Teleport>
-    <Teleport defer :to="compact ? '#more-camera' : '#flight-commands'">
-      <div class="study-camera" :class="{ 'in-more': compact }">
-        <slot name="camera" :compact="compact" />
+    <Teleport defer :to="studyHeader ? '#more-camera' : '#flight-commands'">
+      <div class="study-camera" :class="{ 'in-more': studyHeader }">
+        <slot name="camera" :compact="studyHeader" />
       </div>
     </Teleport>
     <slot name="overlay" />
     <div class="study-stack">
       <section
         class="study-flyout"
+        v-show="!graph.visiting"
         :class="train ? 'train-panel' : 'observer-panel'"
         :aria-label="name"
       >
@@ -201,6 +213,17 @@ defineExpose({ toggleGraph, toggleFold, measure })
         class="study-chart"
       >
         <slot name="timeline" :compact="compact" :hide="toggleGraph" />
+        <GraphVisitBar
+          :label="train ? 'Wind' : 'Observer'"
+          :value="study ? study.slot : windLabel"
+          :notice="windPending ? 'Unapplied wind edit' : (study?.notice ?? '')"
+        >
+          <span class="adjust-label">{{
+            study ? 'Observer' : windLabel === 'Custom' ? 'Wind · Custom' : 'Wind'
+          }}</span>
+          <ObserverSwitch v-if="study" :slot-id="study.slot" @switch="emit('switch', $event)" />
+          <WindPresets v-else :inspection="ui" />
+        </GraphVisitBar>
       </div>
     </div>
     <!-- One live timeline owns both plot and transport. Moving or hiding the

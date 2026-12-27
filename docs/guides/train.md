@@ -14,7 +14,7 @@ This example starts with **Enhanced** on. Switch it off and back on while watchi
 
 ## Follow a train from your own meteor
 
-Tap a passing meteor or use **Inspect** beside a featured meteor. In Flight, choose **Tools → After flight**. Choose **Use Thermal** if prompted, wait for the calculation and select **Simulate persistent train**.
+Tap a passing meteor or use **Inspect** beside a featured meteor. In Flight, choose **Tools → Train**. If it is unavailable, open **After flight** for details. Choose **Use Thermal** if prompted, wait for the calculation and select **Simulate persistent train**.
 
 The train needs the vapor released by a Thermal flight or a modified Thermal trial. You can inspect a Thermal prediction while the surrounding observation keeps its original sky model. Selecting a single fragment in Flight still leaves every branch contributing to the train.
 
@@ -24,7 +24,7 @@ The train needs the vapor released by a Thermal flight or a modified Thermal tri
 
 The summary starts with received light, source light and mean drift. Select **Mean drift → Make primary** to follow the effect of wind. Other choices include length, width and the vapor deposited over the whole flight. The graph keeps showing the two sources of emitted light.
 
-Use the arrow beside the tabs or **K** to fold the controls. The summary and graph remain usable. **Graph** or **G** hides and restores the plot. You can also detach the graph or expand the timeline. These choices stay with Train while you visit Flight or Recovery for the same meteor.
+Use the arrow beside the tabs or **K** to fold the controls. The summary and graph remain usable. **Graph** or **G** hides and restores the plot. Choose **Visit graph** beside the curve, then **Wind** to use Still, East or Shear. Custom means the current wind differs from those presets. Opening Wind leaves it unchanged. A preset affects glowing gas only. Use **Editor** or **Folded view** to return. **Pin to playback** keeps the strip by the clock when space permits. The Wind adjustment remembers its own open or closed state until the tab reloads.
 
 Choose **Help → Current view** or **More → Current view** on a phone. With the sky focused, **S** opens the same snapshot. It gives the dominant source of light, separate source and received measurements, and mean drift. The snapshot stays fixed until **Refresh**. Choose **Reading guide** to visit Help and return to the same reading. The graph shows relative light at the source. Distance, extinction, terrain and clouds can change how much reaches the observer.
 
@@ -63,7 +63,7 @@ With the sky focused, **J** steps back and **L** steps forward. Hold Alt for a o
 
 If autosave stops, keep this tab open. Retry when storage is available or use **Review work**. **Keep work** preserves an unavailable autosave. If a separate copy is available, use it to preserve your current edits. Exporting the underlying sky excludes this train study.
 
-**Back to flight** keeps this study. Choose **Tools → After flight → Resume train** to return paused at the saved offset with your camera, speed and path settings. **Reset** in Wind, Deposits or Light restores the default train settings. **End experiment** discards train edits and returns to Flight with your physical trial intact.
+**Back to flight** keeps this study. Zero on the Train graph is flight end. Returning keeps the current instant if it falls inside the Flight timeline. Otherwise it restores the previous Flight cursor. Choose **Tools → Train** to return paused at the saved offset with your camera, speed and path settings. **Reset** in Wind, Deposits or Light restores the default train settings. **End experiment** discards train edits and returns to Flight with your physical trial intact.
 
 The current observation can retain one previous edited meteor in this tab. After a reload, choose **Explore → My scenarios → Resume** beside a Train autosave. It reopens paused at the recorded offset from the end of flight. Use **Restore last experiment** in **Sky → Meteors → Meteor activity** to recover an edited flight, then resume its train. Check the entry time before replacing a stored experiment.
 

@@ -989,9 +989,7 @@ watch(
               time and view.
             </p>
           </div>
-          <p v-if="library.inspecting">
-            Save the underlying sky. Your experiment stays open in this tab.
-          </p>
+          <p v-if="library.inspecting">{{ library.inspectionSaveNote }}</p>
           <p v-else-if="library.recent && (library.page === 'create' || library.currentView)">
             Want to watch the meteor again? Rewind a few seconds before saving.
           </p>

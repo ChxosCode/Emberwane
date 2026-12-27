@@ -2,6 +2,8 @@
 
 **Apply to sky** adds a completed experiment to the working observation. Check [the application and restoration walkthrough](authored-meteors.md#apply-to-sky-in-9c2) for the differences between a private preview, an applied meteor and the generated original. Authored skies can be [named and shared](authored-meteors.md#manage-and-share-in-9c5). Resume restores the private workspace locally. [Edit timing and location](authored-meteors.md#scheduling-and-placement-in-9c3) in Explore. Flight updates preserve both. Source measurements in Entry details describe the generated crossing, even for a relocated meteor.
 
+Choose **Graph** if the chart is hidden. **Visit graph** temporarily gives it the editor space. The value in the return bar opens Mass, Wind or Observer. See [On Demand](carbon-polish.md#p2--scientific-workspaces) for adjustment and pin behavior.
+
 For a standalone walkthrough, open **Help → All guides** or read the [Flight visitor guide](guides/flight.md).
 
 To study the opening meteor, choose **Inspect** just after it crosses the sky. The same action stays beside **Watch again** in **Sky → Meteors → Meteor activity**, even after the timeline moves on. It opens the 110.734 mg Geminid at its Empirical emission peak of 08:01:27.462 UTC. **Back to observation** restores the observation you were using. A much fainter flight peaks 375 ms later and can become **Last meteor**.

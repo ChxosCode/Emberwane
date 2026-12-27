@@ -7,7 +7,7 @@ Recovery illustrates one possible response to light. Its numbers describe the si
 ## Try the Chicago fireball
 
 1. From the sky choose **Explore → Explore a fireball**. This example changes the mass of a Geminid to 1 kg for a hypothetical trial. Wait for the flight to open.
-2. Select **Tools → After flight → Study recovery**. Recovery begins paused at the meteor’s emission peak. If the controls are folded, use the arrow beside the readings to reopen them.
+2. Select **Tools → Observer recovery**. Recovery begins paused at the meteor’s emission peak. If the controls are folded, use the arrow beside the readings to reopen them.
 3. Leave A in **Adaptation** mode. Choose **+5s** to examine the sky five seconds after the flight ends. Look under **More** for time jumps on a small screen.
 4. Open **Target** and select **HIP 760**. Read **Margin at cursor**. Switch to **HIP 104756** without moving time. In this example the first star should already meet the model’s visibility threshold. The second should still fall just below it.
 5. Use **Jump to star recovery** for each star. Expect about two seconds for HIP 760 and thirteen seconds for HIP 104756 under the example settings. The jump moves time. Choose **+5s** again before making another comparison at five seconds.
@@ -19,11 +19,11 @@ For your own meteor, tap a passing streak or choose a featured **Inspect** actio
 
 The summary pairs **Star margin** with **Sensitivity loss**. The status above them describes your target for the selected observer. Select either reading to replace it with **Exposure** or **First return**. First return measures time from flight end. It can differ from the current threshold status as the sky changes.
 
-Use the arrow beside the tabs or **K** to fold the controls. You can still switch between **A** and **B** and change either reading. Use **Graph** or **G** to hide or show the timeline. Changing a summary reading leaves the graph quantity alone.
+Use the arrow beside the tabs or **K** to fold the controls. You can still switch between **A** and **B** and change either reading. Use **Graph** or **G** to hide or show the timeline. Changing a summary reading leaves the graph quantity alone. Choose **Visit graph** beside the curve, then **Observer** to switch A and B. **Editor** or **Folded view** returns to the previous layout. **Pin to playback** keeps the strip by the clock when space permits. The Observer control remembers its own open or closed state until you reload the tab.
 
 ## Separate the camera from the observer
 
-The **camera** determines the part of the sky you see on screen. Use **Camera** or **More → Camera** to enter a direction in degrees. You can also drag with your finger or mouse to turn. Pinch or scroll to zoom. Choose **Center star** in Target to point the camera at your target. None of these actions moves the observer’s gaze.
+The **camera** determines the part of the sky you see on screen. Use **Camera** or **More → Camera** to enter a direction in degrees. You can also drag with your finger or mouse to turn. Pinch or scroll to zoom. Choose **Center star** in Target to point the camera at your target. Use **Target marker** to show or hide the marker. In a compact toolbar, look under **More**. None of these actions moves the observer’s gaze.
 
 The **gaze** is the direction the simulated observer looks throughout the flight. Open **Gaze** and try the following comparison.
 
@@ -55,7 +55,7 @@ Three different instants are worth comparing.
 
 A **magnitude** is a brightness measure. A fainter star has a larger magnitude. If the observer’s effective limit is +6.2 and a star is +6.0, its margin is +0.2. Zero or a positive margin meets the modeled threshold. The marker becomes dashed below threshold.
 
-A starts in **Adaptation**, which includes reduced contrast during the flash and a delayed loss of sensitivity. B starts in **Reference**, which models changing sky contrast without delayed loss or eye glare. **Diagnostic** triples the displayed loss to make subtle differences easier to see. Readings keep the modeled values.
+Choose **Response** for the selected observer. A starts in **Adaptation**, which includes reduced contrast during the flash and a delayed loss of sensitivity. B starts in **Reference**, which models changing sky contrast without delayed loss or eye glare. **Diagnostic** triples the displayed loss to make subtle differences easier to see. Readings keep the modeled values.
 
 Try **Response → Starting state → Recent light**, then choose **Before**. In **Data**, find **What if another meteor appeared?** The fully adapted baseline excludes the starting loss. **At current time** includes it, so the two chances can differ even before the flash. The test uses a hypothetical meteor at gaze and adds no meteor to the sky.
 
@@ -65,9 +65,9 @@ The study uses the selected flight’s physical flash. A visible persistent trai
 
 If autosave stops, keep this tab open. Retry when storage is available or use **Review work**. **Keep work** preserves an unavailable autosave. If a separate copy is available, use it to preserve your current edits. Exporting the underlying sky excludes this observer comparison.
 
-**Back to flight** or **O** keeps the study. Reopen it from **Tools → After flight** to resume paused. If you change mass or breakup, Emberwane recalculates the study and keeps the same offset from the new flight end where possible.
+**Back to flight** or **O** keeps the study. Returning keeps the current instant if it falls inside the Flight timeline. Otherwise it restores the previous Flight cursor. Choose **Tools → Observer recovery** to resume paused. If you change mass or breakup, Emberwane recalculates the study and keeps the same offset from the new flight end where possible.
 
-**Reset** in the observer panel affects the selected slot. **To B** or **To A** copies the current observer into the other slot. Both share one target. **Reset study** restores both observers, the target and the initial timeline.
+**Reset observer A** or **Reset observer B** affects the selected slot. **Copy A to B** or **Copy B to A** copies that observer into the other slot. Both share one target. **Reset study** restores both observers, the target and the initial timeline.
 
 Your current observation can retain one previous edited meteor in this tab. Choose **Restore last experiment** in **Sky → Meteors → Meteor activity**, then reopen Recovery. After a reload, use **Explore → My scenarios → Resume** beside a Recovery autosave to reopen both observers and the selected target, paused. During an example, **View example sky** stays in the visit. **Leave example** restores your earlier sky and can discard edits made during the example. Look in **Other exits** or **More** for additional choices.
 

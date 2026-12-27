@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useShortcuts, useShortcutTitle } from '../observer/shortcuts'
-import { ChevronDown, ChevronUp, ChevronRight, Grid2X2, Eye } from '@lucide/vue'
+import { ChevronDown, ChevronUp, ChevronRight, Grid2X2, Eye, Wind } from '@lucide/vue'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import { flightToolFor, flightTools, toggleTool } from '../observer/flightTools'
 import { useNavigationSurfaces } from '../observer/navigationSurfaces'
@@ -22,7 +22,7 @@ const {
   rail: boolean
   title: string
 }>()
-const emit = defineEmits<{ resize: [size: SheetSize | 'reopen'] }>()
+const emit = defineEmits<{ resize: [size: SheetSize | 'reopen']; train: []; recovery: [] }>()
 const dialog = ref<HTMLDialogElement | null>(null)
 const shortcuts = useShortcuts()
 const shortcut = useShortcutTitle()
@@ -37,8 +37,24 @@ const specialist = computed(() => !!active.value && lightingTools.includes(activ
 const groups = [
   ['Read and compare', flightTools.slice(0, 2)],
   ['Experiment and render', flightTools.slice(2, 6)],
-  ['Beyond the flight', flightTools.slice(6)],
 ] as const
+const afterFlight = flightTools.find((tool) => tool.id === 'after')!
+const studyReason = computed(() => {
+  if (ui.canStudy) return ''
+  if (ui.thermalReason) return ui.thermalReason
+  if (ui.pending.includes('experiment')) return 'Waiting for the experiment result.'
+  if (ui.current === 'experiment' && ui.errors.experiment)
+    return 'The trial failed. Review the result in Experiment.'
+  if (ui.errors.thermal) return 'Thermal failed. Close Tools to review the calculation.'
+  if (ui.pending.includes('thermal')) return 'Waiting for the Thermal result.'
+  return 'Both studies need Thermal. Choose it in After flight.'
+})
+function study(destination: 'train' | 'recovery') {
+  if (!ui.canStudy) return
+  dialog.value?.close()
+  if (destination === 'train') emit('train')
+  else emit('recovery')
+}
 const gain = computed(() =>
   ui.thermal && ui.appearance.illumination.mode === 'inspect'
     ? ui.appearance.illumination.gain
@@ -131,6 +147,52 @@ const { cue, events } = useGrip<SheetSize | 'reopen'>(
       <h2 id="tool-title">Flight tools</h2>
       <PanelClose class="close" label="Close tools" @click="dialog?.close()" />
       <div class="destinations">
+        <section>
+          <h3>
+            <button
+              type="button"
+              :aria-pressed="active === afterFlight"
+              :aria-label="afterFlight.label"
+              aria-description="Study details and Thermal setup"
+              @click="choose(afterFlight, true)"
+            >
+              {{ afterFlight.label }}
+              <span>Details</span><ChevronRight />
+            </button>
+          </h3>
+          <p v-if="studyReason" id="study-reason">{{ studyReason }}</p>
+          <button
+            type="button"
+            aria-label="Train"
+            :aria-describedby="studyReason ? 'study-reason train-summary' : 'train-summary'"
+            :disabled="!ui.canStudy"
+            @click="study('train')"
+          >
+            <Wind />
+            <span
+              >Train<small id="train-summary"
+                >{{ ui.trainEnabled ? 'Resume' : 'Follow' }} the glowing trail and adjust
+                wind.</small
+              ></span
+            >
+            <ChevronRight />
+          </button>
+          <button
+            type="button"
+            aria-label="Observer recovery"
+            :aria-describedby="studyReason ? 'study-reason recovery-summary' : 'recovery-summary'"
+            :disabled="!ui.canStudy"
+            @click="study('recovery')"
+          >
+            <Eye />
+            <span
+              >Observer recovery<small id="recovery-summary"
+                >Compare two observers after the flash.</small
+              ></span
+            >
+            <ChevronRight />
+          </button>
+        </section>
         <section v-for="[label, tools] in groups" :key="label">
           <h3>{{ label }}</h3>
           <button
@@ -236,10 +298,28 @@ dialog[open] {
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
+.destinations section {
+  padding: 0;
+}
+.destinations p {
+  margin: 0 0 6px;
+}
 .destinations h3 {
   margin: 12px 0 6px;
   color: var(--secondary);
   font-size: 13px;
+}
+.destinations h3 button {
+  color: inherit;
+  font-weight: inherit;
+  gap: 4px;
+}
+.destinations h3 span {
+  margin-left: auto;
+  font-weight: 400;
+}
+.destinations h3 svg:last-child {
+  margin: 0;
 }
 .destinations button {
   display: flex;

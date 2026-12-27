@@ -199,7 +199,7 @@ test.describe('Fixed-gaze observer', () => {
     await expect(button(page, 'Jump to peak sensitivity loss')).toContainText(
       'Peak sensitivity loss',
     )
-    await run('To B · Copy observer', 'Observer B', 'Face meteor', 'Response')
+    await run('Copy A to B', 'Observer B', 'Face meteor', 'Response')
     await label(page, 'Starting state').selectOption('bright')
     await run('Before')
     await expect(loss).toHaveText('3')
@@ -226,7 +226,7 @@ test.describe('Fixed-gaze observer', () => {
     await expect(loss).toHaveText('0.5537')
     await page.getByRole('slider', { name: 'Response', exact: true }).press('Home')
     await expect(loss).toHaveText('0')
-    await run('Reset observer', 'Target', 'Custom at gaze')
+    await run('Reset observer A', 'Target', 'Custom at gaze')
     await label(page, 'Magnitude V').press('End')
     const crossing = button(page, 'Jump to star recovery')
     await expect(crossing).toBeDisabled()
@@ -295,7 +295,7 @@ test.describe('Fixed-gaze observer', () => {
       'Target',
       '60 s',
       'Emission peak',
-      'Toggle target marker',
+      'Target marker',
     ]) {
       await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
     }
@@ -364,18 +364,20 @@ test.describe('Recovery on a phone', () => {
     await expect(button(page, 'Observer A settings')).toBeFocused()
     await run('Observer A settings')
     await expect(page.locator('.study-editor')).toBeFocused()
-    await expect(button(page, 'Toggle target marker')).toBeHidden()
+    await expect(button(page, 'Target marker')).toBeHidden()
     await run('Target', 'HIP 104756')
     await expect(page.getByTestId('target-margin')).toHaveText('−0.052 mag')
     await run('Observer B')
     await expect(page.getByTestId('target-margin')).toHaveText(/^\+/)
-    await expect(button(page, 'To A · Copy observer')).toHaveAccessibleDescription('From B to A')
+    await expect(button(page, 'Copy B to A')).toHaveAccessibleDescription(
+      'Copy gaze and response settings. Keep the shared target.',
+    )
     await run('Collapse Observer settings')
     await expect(button(page, 'Observer B settings')).toBeFocused()
     await run('Observer B settings', 'Observer A', 'Collapse Observer settings')
     await expect(button(page, 'Observer A settings')).toBeFocused()
     await run('More')
-    await expect(button(page, 'Toggle target marker')).toBeVisible()
+    await expect(button(page, 'Target marker')).toBeVisible()
     await run('Close more actions', 'Observing conditions')
     await label(page, 'Sky brightness preset').selectOption({ label: 'Urban' })
     await run('Close observer panel')

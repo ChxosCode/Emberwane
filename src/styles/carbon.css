@@ -341,7 +341,7 @@
   display: none;
 }
 @media (max-width: 1119px) {
-  .flight-hud header .exits .primary span,
+  .flight-hud header .exits .primary:not([data-exit='flight']) span,
   .flight-hud header .exits .continue {
     font-size: 0;
   }
@@ -351,7 +351,7 @@
   }
 }
 @media (max-width: 760px), (max-height: 600px) {
-  .flight-hud header .exits .primary span {
+  .flight-hud header .exits .primary:not([data-exit='flight']) span {
     display: none;
   }
   .flight-hud header .exits .glass {
@@ -394,8 +394,37 @@
   }
 }
 
+/* Keep a readable study title and labeled return even on a phone in landscape. */
+@media (max-width: 459px), (max-width: 760px) and (orientation: landscape) {
+  .flight-hud header .exits .primary[data-exit='flight'] {
+    font-size: 12px;
+    padding-inline: 0;
+  }
+  .flight-hud header .exits .primary[data-exit='flight'] :is(svg, .return-rule),
+  .flight-hud:has(.carbon-study) .graph-toggle span,
+  .flight-hud .study-shower {
+    display: none;
+  }
+  .flight-hud:has(.carbon-study) #flight-title {
+    padding-inline: 3px;
+  }
+  .flight-hud:has(.carbon-study) .graph-toggle {
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 365px), (min-width: 560px) and (max-width: 660px) and (orientation: landscape) {
+  .hud.flight-hud:has(.carbon-study) header :is(.tools, .exits) {
+    padding-inline: 2px;
+  }
+  .hud.flight-hud:has(.carbon-study) header .tools button {
+    min-width: 32px;
+    width: 32px;
+  }
+}
+
 /* Retain a shape cue on small segmented controls even without color. */
-.flight-hud .ui-drawer .ui-segments button[aria-pressed='true']::before {
+.flight-hud :is(.ui-drawer, .graph-adjustment) .ui-segments button[aria-pressed='true']::before {
   content: '';
   display: inline-block;
   width: 5px;

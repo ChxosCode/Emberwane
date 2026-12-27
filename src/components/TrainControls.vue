@@ -1,19 +1,16 @@
 <script setup lang="ts">
+import WindPresets from './WindPresets.vue'
+import { useTrainWind, windProfileLabel } from '../observer/trainWind'
 import StudyFeedback from './StudyFeedback.vue'
 import { quantity, type ControlUnit } from '../observer/controlSemantics'
 import { significant } from '../observer/measurements'
 import ValidatedNumber from './ValidatedNumber.vue'
-import {
-  compactRetentionHint,
-  retentionHint,
-  sameSettings,
-  useFeedback,
-} from '../observer/workProtection'
-import { computed, ref, watch } from 'vue'
+import { compactRetentionHint, retentionHint, useFeedback } from '../observer/workProtection'
+import { computed, useTemplateRef, watch } from 'vue'
+import { revealEditor, trackEditorFocus } from '../observer/keyboardViewport'
 import { RotateCcw } from '@lucide/vue'
 import {
   defaultTrain,
-  windProfiles,
   inBand,
   type TrainSettings,
   type TrainRecord,
@@ -24,7 +21,6 @@ import type { FlightInspection } from '../observer/useFlightInspection'
 const props = defineProps<{ inspection: FlightInspection; record: TrainRecord; compact: boolean }>()
 const ui = props.inspection
 const s = computed(() => ui.trainSettings)
-const windNames = { still: 'Still', east: 'East', shear: 'Shear' }
 const nodes = [2, 1, 0] as const
 const components = { eastMS: 'East', northMS: 'North' }
 const symbols = { sodium: 'Na', magnesium: 'Mg', iron: 'Fe', other: 'Other' }
@@ -71,17 +67,36 @@ function format(mg: number) {
 function change(key: Scalar, e: Event) {
   ui.editTrain({ [key]: (e.target as HTMLInputElement).valueAsNumber })
 }
-const windVersion = ref(0)
+const { revision: windVersion, draft, replace } = useTrainWind()
+// The two vector inputs share a row with their correction. Keep the whole
+// row in reach when rotation or the keyboard changes the drawer's height.
+const winds = useTemplateRef('winds')
+watch(winds, (group, _, cleanup) => {
+  const drawer = group?.closest<HTMLElement>('.study-editor')
+  if (!group || !drawer) return
+  cleanup(
+    trackEditorFocus(
+      group,
+      () => {
+        const field = document.activeElement
+        if (
+          field instanceof HTMLElement &&
+          group.contains(field) &&
+          field.closest('.wind-row:has(.correction)')
+        )
+          revealEditor(field)
+      },
+      drawer,
+    ),
+  )
+})
 const { feedback, notify, clearFeedback } = useFeedback()
 watch(() => ui.trainTab, clearFeedback)
-function chooseWind(key: keyof typeof windProfiles) {
-  windVersion.value++
-  ui.editTrain({ wind: windProfiles[key] })
-}
 function resetTrain() {
-  ui.trainSettings = defaultTrain
-  windVersion.value++
-  notify('Train settings reset')
+  replace(() => {
+    ui.trainSettings = defaultTrain
+    notify('Train settings reset')
+  })
 }
 function changeWind(i: 0 | 1 | 2, key: keyof WindVector, value: number) {
   const wind: [WindVector, WindVector, WindVector] = [...s.value.wind]
@@ -149,18 +164,11 @@ function angle(v: WindVector) {
       <div class="label section">Altitude response</div>
     </template>
     <div v-show="ui.trainTab === 'atmosphere'">
-      <div class="label">Wind profile <span>Synthetic · m/s</span></div>
-      <div class="presets ui-segments">
-        <button
-          v-for="(name, key) in windNames"
-          :key="key"
-          :aria-pressed="sameSettings(s.wind, windProfiles[key])"
-          @click="chooseWind(key)"
-        >
-          {{ name }}
-        </button>
+      <div class="label">
+        Wind profile <span>{{ windProfileLabel(s.wind) }} · Synthetic · m/s</span>
       </div>
-      <div class="winds">
+      <WindPresets :inspection="ui" />
+      <div class="winds" ref="winds">
         <span>Altitude</span><span>Flow</span><span>East</span><span>North</span>
         <div class="wind-row" v-for="i in nodes" :key="i">
           <b class="ui-number">{{ 85 + i * 5 }} km</b>
@@ -200,6 +208,7 @@ function angle(v: WindVector) {
             :max="100"
             :name="direction + ' wind at ' + (85 + i * 5) + ' km'"
             :value="s.wind[i][key]"
+            @draft="draft(key + i, $event)"
             @commit="changeWind(i, key, $event)"
           />
         </div>

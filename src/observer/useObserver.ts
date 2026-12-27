@@ -49,7 +49,7 @@ import type { WorkspaceRequest } from './useWorkspaceModules'
 import { provideStars } from './useStars'
 import { useReducedMotion } from './useReducedMotion'
 import { provideProtection, sameSettings, useFeedback } from './workProtection'
-import { describeOrigin, exampleConfirmation } from './navigation'
+import { describeOrigin, exampleConfirmation, returnsAtStudyCursor } from './navigation'
 import { defaultTrain } from '../simulation/trains'
 import {
   computed,
@@ -1964,8 +1964,9 @@ export function useObserver(
   // cursor only inside the flight's interval, otherwise resume the parked one.
   function resumeFlight(saved: FlightBookmark, source: 'train' | 'recovery' | 'cancel') {
     flightBookmark = null
-    inspection.panel =
-      source === 'train' || (source === 'recovery' && saved.panel === 'after') ? null : saved.panel
+    // Direct study launches park the editor in use. The dedicated After
+    // flight launcher still returns to Watch once a study has opened.
+    inspection.panel = source !== 'cancel' && saved.panel === 'after' ? null : saved.panel
     inspection.follow = saved.follow
     inspection.paths = saved.paths
     inspection.showComponents = saved.components
@@ -1973,7 +1974,7 @@ export function useObserver(
     rate.value = saved.rate
     Object.assign(view, saved.view)
     const at = inspection.utcMs
-    const useCursor = source !== 'cancel' && at >= inspection.start && at <= inspection.flightStop
+    const useCursor = source !== 'cancel' && returnsAtStudyCursor(inspection)
     const utcMs = useCursor ? at : saved.utcMs
     if (reconstructed) {
       heldDirectionAt = utcMs

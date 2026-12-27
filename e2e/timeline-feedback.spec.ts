@@ -12,7 +12,9 @@ test('Train explains only a range change that jumps to flight end', async ({ pag
   const zoomIn = button(p, 'First 30 seconds')
   const zoomOut = button(p, 'All 15 minutes')
   const scrubber = p.getByLabel('Time after flight', { exact: true })
-  await expect(zoomIn).toHaveAccessibleDescription('Showing all 15 minutes after flight end.')
+  await expect(zoomIn).toHaveAccessibleDescription(
+    'Showing all 15 minutes. First 30 seconds moves the cursor to flight end.',
+  )
   await expect(zoomIn).not.toHaveAttribute('aria-pressed')
   const bounds = await scrubber.boundingBox()
   await zoomIn.tap()
@@ -23,7 +25,7 @@ test('Train explains only a range change that jumps to flight end', async ({ pag
   await expect(zoomOut).not.toHaveAttribute('aria-pressed')
   await expect(age).toHaveText('+0.000 s')
   await expect(scrubber).toHaveAttribute('aria-valuetext', 'At flight end')
-  await expect(cue(p)).toHaveText('Moved to end')
+  await expect(cue(p)).toHaveText('At flight end')
   await expect(cue(p)).toBeInViewport({ ratio: 1 })
   expect(await scrubber.boundingBox()).toEqual(bounds)
   await button(p, 'Forward 1 second').tap()

@@ -5,7 +5,7 @@ import { quantity, unitName } from '../observer/controlSemantics'
 import { trackEditorFocus } from '../observer/keyboardViewport'
 import { sameSettings } from '../observer/sameSettings'
 import { obstructionFor, type Terrain } from '../observer/terrain'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { List, RotateCcw, Repeat } from '@lucide/vue'
 import type { Entry } from '../simulation/arrivals'
 import type { FlightObserver } from '../simulation/flights/observer'
@@ -19,6 +19,10 @@ import {
 } from '../simulation/visibility/sightings'
 import { initialExperiment } from '../observer/useSolutions'
 import type { FlightInspection } from '../observer/useFlightInspection'
+import { useTrialDrafts } from '../observer/workspaceDrafts'
+import FlightMass from './FlightMass.vue'
+import MeteorApply from './MeteorApply.vue'
+import MeteorActions from './MeteorActions.vue'
 import ExperimentImpact from './ExperimentImpact.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
 
@@ -29,6 +33,7 @@ const props = defineProps<{
   observer: FlightObserver
   optics: Environment
   terrain: Terrain
+  receivedMag: number | null
 }>()
 const emit = defineEmits<{ replay: []; peak: [model: Model] }>()
 // Flight can change extinction locally. The Apply review deliberately uses
@@ -38,7 +43,7 @@ const conditions = computed<Environment['conditions']>((previous) => {
   const current = props.optics.conditions
   return previous && sameSettings(previous, current) ? previous : current
 })
-const readMagnitude = computed(() => {
+const readReceived = computed(() => {
   const location = site.value
   const settings = conditions.value
   const observer = props.observer
@@ -46,27 +51,26 @@ const readMagnitude = computed(() => {
   const blocked = obstructionFor(props.terrain)
   // Reuse Flight's whole-event assessment. Repeated mass edits can keep the
   // same reference solution even as the active trial changes.
-  const cache = new WeakMap<FlightSolution, number>()
+  const cache = new WeakMap<FlightSolution, Pick<Sighting, 'receivedMag' | 'receivedMs'>>()
   return (solution: FlightSolution) => {
     if (!solution.light.peak) return null
     let value = cache.get(solution)
     if (value === undefined) {
       const assessment = solution === props.inspection.active ? props.readAssessment() : null
       value =
-        assessment?.receivedMag ??
+        assessment ??
         assessSolution(
           solution,
           observer,
           environmentAtPeak(solution, location, settings, shower),
           blocked,
-        ).receivedMag
+        )
       cache.set(solution, value)
     }
-    return Number.isFinite(value) ? value : null
+    return Number.isFinite(value.receivedMag) ? value : null
   }
 })
 const controls = [
-  ['massMg', 'Mass', 'mg', ...experimentLimits.massMg, null],
   ['densityKgM3', 'Bulk density', 'kg/m³', ...experimentLimits.densityKgM3, 1],
   ['speedKmS', 'Air-relative speed at entry', 'km/s', ...experimentLimits.speedKmS, 0.01],
   ['heatMJkg', 'Heat of ablation', 'MJ/kg', ...experimentLimits.heatMJkg, 0.1],
@@ -75,23 +79,26 @@ const controls = [
 const original = computed(() => initialExperiment(props.entry, props.inspection.resolvedProfile))
 const values = computed(() => props.inspection.trial ?? original.value)
 const applied = computed(() => props.inspection.lastSuccessfulTrial ?? original.value)
-const drafts = ref(new Set<keyof Experiment>())
-defineExpose({ hasDraft: computed(() => drafts.value.size > 0) })
-const resetVersion = ref(0)
-const massVersion = ref(0)
+const drafts = useTrialDrafts()
+const showResult = computed(
+  () =>
+    !drafts.any &&
+    (props.inspection.trialStatus === 'ready' || props.inspection.trialStatus === 'idle'),
+)
 // Use the entry's full precision, or the applied mass when editing an
 // authored meteor. A preset changes just this field, including after a draft.
 const presets = computed(() => {
   const source = props.inspection.applied?.definition.experiment.massMg ?? original.value.massMg
+  const baseline = props.inspection.applied ? 'Applied' : 'Original'
   return [50, null, 316, 1000]
     .filter((mass) => mass !== source)
     .map((mass) => ({
       value: mass ?? source,
-      label: mass === null ? 'Original' : decimal(mass),
+      label: mass === null ? baseline : decimal(mass),
     }))
 })
 function setMass(mass: number) {
-  if (drafts.value.delete('massMg')) massVersion.value++
+  drafts.clear('experiment', 'massMg')
   if (mass !== values.value.massMg) update('massMg', mass)
 }
 const panel = useTemplateRef('panel')
@@ -119,23 +126,15 @@ watch(panel, (root, _, onCleanup) => {
   onCleanup(trackEditorFocus(root, reveal, drawer))
 })
 
-function setDraft(key: keyof Experiment, editing: boolean) {
-  if (editing) drafts.value.add(key)
-  else drafts.value.delete(key)
-}
-function clearDrafts() {
-  drafts.value.clear()
-  resetVersion.value++
-}
 function restorePrevious() {
-  clearDrafts()
+  drafts.clear('experiment')
+  drafts.clear('breakup')
   props.inspection.restorePreviousTrial()
 }
 const { resetExperiment } = useProtection()
 const { notify, feedback } = useFeedback()
 function resetTrial() {
-  resetExperiment(!!drafts.value.size, () => {
-    clearDrafts()
+  resetExperiment(drafts.any, () => {
     props.inspection.resetTrial()
     notify(
       props.inspection.applied
@@ -146,7 +145,7 @@ function resetTrial() {
 }
 function level(key: keyof Experiment, lo: number, hi: number) {
   const v = values.value[key]
-  return key === 'massMg' ? Math.log(v / lo) / Math.log(hi / lo) : (v - lo) / (hi - lo)
+  return (v - lo) / (hi - lo)
 }
 function sliderText([key, , unit]: (typeof controls)[number]) {
   const value = values.value[key]
@@ -159,8 +158,8 @@ function update(key: keyof Experiment, value: number) {
 function sliding(e: Event, field: (typeof controls)[number]) {
   const [key, , , lo, hi, step] = field
   const x = (e.target as HTMLInputElement).valueAsNumber / 1000
-  // A fixed mass increment would round adjacent logarithmic ticks together near 0.01 mg.
-  const value = step === null ? lo * (hi / lo) ** x : Math.round((lo + x * (hi - lo)) / step) * step
+  drafts.clear('experiment', key)
+  const value = Math.round((lo + x * (hi - lo)) / step) * step
   update(key, Math.min(hi, Math.max(lo, Number(value.toPrecision(7)))))
 }
 </script>
@@ -175,13 +174,87 @@ function sliding(e: Event, field: (typeof controls)[number]) {
       <p class="experiment-status" role="status">{{ feedback }}</p>
     </template>
     <template v-else>
+      <FlightMass :ui="inspection" />
+      <div class="presets" role="group" aria-label="Mass presets in milligrams">
+        <button
+          v-for="preset in presets"
+          :key="preset.value"
+          type="button"
+          :aria-pressed="!drafts.mass && values.massMg === preset.value"
+          :aria-description="quantity(Number(preset.value.toPrecision(7)), 'mg')"
+          :title="quantity(Number(preset.value.toPrecision(7)), 'mg')"
+          @click="setMass(preset.value)"
+        >
+          {{ preset.label }}
+        </button>
+      </div>
+      <div class="result-area">
+        <ExperimentImpact
+          v-if="showResult"
+          :ui="inspection"
+          :received-mag="receivedMag"
+          :read-received="readReceived"
+          @peak="emit('peak', $event)"
+        />
+        <div v-if="drafts.any" class="experiment-status draft">
+          {{
+            drafts.breakup ? 'Unapplied edits in Breakup. Finish or restore them there.' : draftHint
+          }}
+        </div>
+        <div v-else-if="inspection.trialStatus === 'failed'" class="experiment-status failed">
+          Calculation failed. {{ inspection.errors.experiment }}
+        </div>
+        <div v-else-if="inspection.trialStatus === 'calculating'" class="experiment-status">
+          Calculating…
+        </div>
+        <div v-if="inspection.trialStatus === 'failed'" class="actions">
+          <button
+            v-if="!inspection.atSolverLimit('experiment')"
+            :disabled="drafts.any"
+            @click="inspection.retryTrial()"
+          >
+            Retry
+          </button>
+          <button
+            v-else-if="inspection.trialBreakup"
+            :disabled="drafts.any"
+            @click="inspection.panel = 'breakup'"
+          >
+            Edit breakup
+          </button>
+          <button @click="restorePrevious">Restore previous settings</button>
+        </div>
+        <MeteorApply v-if="!showResult" :ui="inspection" :draft="drafts.any" />
+      </div>
+      <MeteorActions :ui="inspection" :draft="drafts.any" secondary />
+      <div class="primary-actions">
+        <button
+          aria-label="Reset entire experiment"
+          title="Reset entire experiment"
+          @click="resetTrial"
+        >
+          <RotateCcw :size="15" aria-hidden="true" /><span>Reset</span>
+        </button>
+        <button @click="inspection.panel = 'summary'">
+          <List :size="16" aria-hidden="true" />Readings
+        </button>
+      </div>
+      <div v-if="!drafts.any && inspection.trialStatus === 'ready'" class="experiment-status">
+        Experiment ready · 1,210 W zero point
+      </div>
+      <div
+        v-else-if="!drafts.any && inspection.trialStatus === 'idle'"
+        class="experiment-status"
+        :role="feedback ? 'status' : undefined"
+      >
+        {{ feedback || 'Adjust a value to compare with the original.' }}
+      </div>
       <template v-for="field in controls" :key="field[0]">
-        <div class="field" :class="{ mass: field[0] === 'massMg' }">
+        <div class="field">
           <ValidatedNumber
             draft-scope="investigation"
             draft-editor="experiment"
             :draft-field="field[0]"
-            :key="resetVersion + (field[0] === 'massMg' ? massVersion : 0)"
             compact-range
             :name="field[1]"
             :unit="field[2]"
@@ -191,7 +264,6 @@ function sliding(e: Event, field: (typeof controls)[number]) {
             :exact="values[field[0]] !== original[field[0]]"
             :applied="applied[field[0]]"
             @commit="update(field[0], $event)"
-            @draft="setDraft(field[0], $event)"
           />
           <input
             type="range"
@@ -205,78 +277,6 @@ function sliding(e: Event, field: (typeof controls)[number]) {
             @input="sliding($event, field)"
           />
         </div>
-
-        <template v-if="field[0] === 'massMg'">
-          <div class="presets" role="group" aria-label="Mass presets in milligrams">
-            <button
-              v-for="preset in presets"
-              :key="preset.value"
-              type="button"
-              :aria-pressed="!drafts.has('massMg') && values.massMg === preset.value"
-              :aria-description="quantity(Number(preset.value.toPrecision(7)), 'mg')"
-              :title="quantity(Number(preset.value.toPrecision(7)), 'mg')"
-              @click="setMass(preset.value)"
-            >
-              {{ preset.label }}
-            </button>
-          </div>
-          <div class="result-area">
-            <ExperimentImpact
-              v-if="inspection.panel === 'experiment'"
-              v-show="!drafts.size"
-              :ui="inspection"
-              :read-magnitude="readMagnitude"
-              @peak="emit('peak', $event)"
-            />
-            <div v-if="drafts.size" class="experiment-status draft">{{ draftHint }}</div>
-            <div v-else-if="inspection.trialStatus === 'failed'" class="experiment-status failed">
-              Calculation failed. {{ inspection.errors.experiment }}
-            </div>
-            <div v-else-if="inspection.trialStatus === 'calculating'" class="experiment-status">
-              Calculating…
-            </div>
-            <div v-if="inspection.trialStatus === 'failed'" class="actions">
-              <button
-                v-if="!inspection.atSolverLimit('experiment')"
-                :disabled="!!drafts.size"
-                @click="inspection.retryTrial()"
-              >
-                Retry
-              </button>
-              <button
-                v-else-if="inspection.trialBreakup"
-                :disabled="!!drafts.size"
-                @click="inspection.panel = 'breakup'"
-              >
-                Edit breakup
-              </button>
-              <button @click="restorePrevious">Restore previous settings</button>
-            </div>
-          </div>
-          <div class="primary-actions">
-            <button
-              aria-label="Reset entire experiment"
-              title="Reset entire experiment"
-              @click="resetTrial"
-            >
-              <RotateCcw :size="15" aria-hidden="true" /><span>Reset</span>
-            </button>
-            <button @click="inspection.panel = 'summary'">
-              <List :size="16" aria-hidden="true" />Readings
-            </button>
-            <slot />
-          </div>
-          <div v-if="!drafts.size && inspection.trialStatus === 'ready'" class="experiment-status">
-            Experiment ready · 1,210 W zero point
-          </div>
-          <div
-            v-else-if="!drafts.size && inspection.trialStatus === 'idle'"
-            class="experiment-status"
-            :role="feedback ? 'status' : undefined"
-          >
-            {{ feedback || 'Adjust a value to compare with the original.' }}
-          </div>
-        </template>
       </template>
       <button
         class="material"
@@ -290,7 +290,9 @@ function sliding(e: Event, field: (typeof controls)[number]) {
         Authored {{ inspection.shower.singular }} · Reset returns to the applied version. New edits
         stay private until you update the meteor.
       </p>
-      <p v-else>Thermal trial · Changes are private until applied. {{ retentionHint }}</p>
+      <p v-else>
+        Private trials stay out of scenario saves until applied to the sky. {{ retentionHint }}
+      </p>
       <button
         v-if="inspection.material"
         type="button"
@@ -306,7 +308,7 @@ function sliding(e: Event, field: (typeof controls)[number]) {
       </button>
       <button
         class="loop"
-        :disabled="!!drafts.size || inspection.trialStatus !== 'ready'"
+        :disabled="drafts.any || inspection.trialStatus !== 'ready'"
         @click="emit('replay')"
       >
         <Repeat :size="15" />Loop experiment
@@ -340,14 +342,14 @@ p,
   align-content: center;
   min-height: 108px;
 }
-.mass:has([aria-invalid='true']) ~ .result-area {
+.flight-mass:has([aria-invalid='true']) ~ .result-area {
   min-height: 0;
 }
 .field {
   margin-block: 5px;
 }
-.field.mass {
-  margin-top: 0;
+.flight-mass {
+  margin-bottom: 5px;
 }
 .presets {
   display: flex;
@@ -376,43 +378,10 @@ p,
   font-family: var(--font-mono);
   padding-inline: 8px;
 }
-.mass :deep(label) {
-  font-weight: 600;
-}
-.mass :deep(small) {
-  margin-left: 4px;
-  font-weight: 400;
-}
 input[type='range'] {
   width: 100%;
   display: block;
   height: 30px;
-}
-/* Keep the logarithmic slider between the label and precise value.
-   The number field still owns the full-width correction below that row. */
-@supports (grid-template-columns: subgrid) {
-  @container (min-width: 240px) {
-    .field.mass {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) max(116px, 42%);
-      column-gap: 8px;
-    }
-    .mass :deep(.number-field.inline) {
-      grid-column: 1 / -1;
-      grid-row: 1;
-      grid-template-columns: subgrid;
-    }
-    .mass :deep(.number-field.inline input) {
-      grid-column: 3;
-      grid-row: 1;
-    }
-    .mass input[type='range'] {
-      grid-column: 2;
-      grid-row: 1;
-      align-self: start;
-      height: var(--control-height);
-    }
-  }
 }
 .material {
   flex-wrap: wrap;
@@ -433,34 +402,19 @@ input[type='range'] {
   gap: 6px;
   margin-block: var(--space-2);
 }
+.primary-actions button {
+  flex: 1;
+}
 .primary-actions {
   padding-bottom: 10px;
   margin-bottom: 12px;
   border-bottom: 1px solid var(--line);
-}
-.primary-actions :slotted(.author) {
-  --target: var(--control-height);
-  flex: 1 1 114px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.primary-actions :slotted(.author:has(> :nth-child(2))) {
-  flex-basis: 100%;
 }
 .actions button {
   flex: 1;
 }
 .loop {
   width: 100%;
-}
-@container (max-width: 338px) {
-  .primary-actions > button:first-child {
-    min-width: var(--control-height);
-  }
-  .primary-actions > button:first-child span {
-    display: none;
-  }
 }
 @media (pointer: coarse) {
   input[type='range'] {

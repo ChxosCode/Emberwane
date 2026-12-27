@@ -37,3 +37,22 @@ describe('Flight graph placement', () => {
     })
   })
 })
+
+it('keeps pin intent independent from visibility, prior placement and deliberate docking', () => {
+  const state = flightLayout(true)
+  toggleDock(state)
+  state.pinned = true
+  expect(graphSeparate(state)).toBe(false)
+  state.shown = false
+  expect(state.pinned).toBe(true)
+  state.shown = true
+  state.pinned = false
+  expect(graphSeparate(state)).toBe(true)
+  state.pinned = true
+  toggleDock(state)
+  expect(state).toEqual(flightLayout(true))
+  state.pinned = true
+  toggleGraphSize(state, 'large')
+  expect(state.pinned).toBe(false)
+  expect(graphSeparate(state)).toBe(true)
+})

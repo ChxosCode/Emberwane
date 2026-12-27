@@ -118,13 +118,34 @@ const terms = [
             meteor at best contrast. Choose a time from the list to inspect an exact event.
           </p>
           <p v-if="inspection.inspecting && !inspection.recoveryMode && !inspection.trainMode">
-            Choose <strong>Zoom</strong> on the Flight graph to adjust the time span around the
-            cursor. Full restores the whole flight. Done or Escape closes the controls. If you
-            changed the span, press Play when you are ready to resume.
+            If the graph is hidden, choose <strong>Graph</strong> first. Use
+            <strong>Zoom</strong> beside playback or the magnifier on the compact graph.
+            <strong>Full</strong> restores the whole flight. Done or Escape closes the controls. If
+            you changed the span, press Play when you are ready to resume.
           </p>
           <p>
             With controls hidden, press Tab to reveal <strong>Show controls</strong>. Press Enter or
             Space to restore the interface. You can also tap the sky or press Escape.
+          </p>
+        </details>
+        <details v-if="inspection.inspecting">
+          <summary>Visit the graph and return</summary>
+          <p>
+            Choose <strong>Graph</strong> to reveal the chart. <strong>Visit graph</strong> is the
+            outward arrows beside the curve. Choose the value beside the return button to show or
+            hide its control. Flight needs a trial in <strong>Experiment</strong> before Mass can
+            change here.
+          </p>
+          <p>
+            <strong>Editor</strong> or <strong>Folded view</strong> returns with the same chart and
+            cursor. Each workspace remembers its own adjustment until you reload this tab.
+            <strong>Pin to playback</strong> moves the strip by the clock. Choose the pin again to
+            restore the previous placement.
+          </p>
+          <p>
+            Escape restores an unfinished number in the focused field, then closes the adjustment,
+            then returns from the graph. Physical and Breakup drafts stay with this meteor through
+            tool changes. Finish them before changing meteors.
           </p>
         </details>
         <details v-if="inspection.inspecting">
@@ -158,15 +179,17 @@ const terms = [
           </p>
           <p>
             <strong>Reset study</strong> restores the original comparison at the emission peak. Use
-            <strong>Reset observer</strong> for just one slot.
+            <strong>Reset observer A</strong> or <strong>Reset observer B</strong> for the selected
+            slot. Choose <strong>Response</strong> first to change that observer’s mode.
+            <strong>Target marker</strong> toggles the star label.
           </p>
         </details>
         <details v-else-if="inspection.trainMode">
           <summary>Read the train graph</summary>
           <p>
-            The graph shows relative light at the source. <strong>Data</strong> accounts for
-            distance, extinction and terrain. Above 1× only the selected meteor plays against the
-            moving sky.
+            Zero on the graph is flight end. The graph shows relative light at the source.
+            <strong>Data</strong> accounts for distance, extinction and terrain. Above 1× only the
+            selected meteor plays against the moving sky.
           </p>
           <p>
             <strong>End experiment</strong> discards train settings. Use
@@ -179,13 +202,16 @@ const terms = [
             Start with <strong>Watch</strong> for readings and nearby entries. Choose
             <strong>Models</strong> to compare predictions or <strong>Experiment</strong> to try a
             change privately. <strong>Tools</strong> opens detailed readings, emission, appearance,
-            illumination and the studies after flight.
+            illumination and the studies after flight. Choose <strong>Tools → Train</strong> or
+            <strong>Tools → Observer recovery</strong>. Use <strong>After flight</strong> for
+            Thermal setup.
           </p>
           <p>
             <strong>Fold</strong> keeps your draft and leaves the graph usable.
-            <strong>Graph</strong> shows or hides the chart. Expanding the timeline lifts it out of
-            the editor until you restore its size. Choose <strong>Keep detached</strong> or
-            <strong>Detach</strong> to keep it separate. <strong>Attach</strong> brings it back.
+            <strong>Graph</strong> shows or hides the chart. On desktop, expanding the timeline
+            lifts it out of the editor until you restore its size. Choose
+            <strong>Keep detached</strong> or <strong>Detach</strong> to keep it separate.
+            <strong>Attach</strong> brings it back.
           </p>
           <p>
             Use <strong>Chart readings</strong> to read values at the cursor. Choose a model to keep
@@ -204,6 +230,8 @@ const terms = [
           <p v-if="inspection.panel === 'experiment'">
             Try masses from 0.01 mg to 1 kg and bulk densities from 100 to 8,000 kg/m³. The mass
             slider is logarithmic. Type an exact value for finer control.
+            <strong>Material → Composition · Element mixture</strong> opens the emission editor
+            without changing color or the graph.
           </p>
           <p v-if="inspection.panel === 'emission'">
             With Material composition, raise <strong>Line limit</strong> above 0% in Spectrum to see
@@ -562,10 +590,10 @@ const terms = [
         <details v-if="map">
           <summary>Save a sky and open it again</summary>
           <p v-if="inspection.inspecting">
-            Choose <strong>Save underlying sky</strong> in the toolbar or More. This saves the
-            observation that Back to observation would restore. Unapplied trials, Train and Recovery
-            settings stay separate from the saved sky. Return to observation before opening another
-            sky.
+            The autosave keeps private work. Choose <strong>Save underlying sky</strong> in the
+            toolbar or More. This saves the observation that Back to observation would restore.
+            Unapplied trials, Train and Recovery settings stay separate from the saved sky. Return
+            to observation before opening another sky.
           </p>
           <p v-else>
             Rewind before a meteor you want to see again. Choose

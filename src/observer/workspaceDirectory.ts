@@ -16,13 +16,13 @@ export function statusText(status?: CheckpointStatus) {
     return 'Current edits are only in this tab. Your next edit starts autosaving.'
   switch (status?.phase) {
     case 'pending':
-      return 'Changes pending'
+      return 'Private work pending'
     case 'saving':
-      return 'Saving work…'
+      return 'Saving private work…'
     case 'saved':
       return status.modifiedAt === null
-        ? 'Work autosaved'
-        : autosavedAt({ modifiedAt: status.modifiedAt })
+        ? 'Private work autosaved'
+        : autosavedAt({ modifiedAt: status.modifiedAt }, 'Autosaved private work ·')
     default:
       return ''
   }

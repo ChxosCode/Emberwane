@@ -2,13 +2,13 @@
 
 This is the first live implementation of the D2 Flyout. It follows [Carbon Neutral observation](carbon-neutral.md) on the Milestone 9 branch. The [visitor guide](guides/flight.md) walks through a comparison. [Inspection](inspection.md) covers the other scientific controls and limitations.
 
-[Carbon II.C](carbon-studies.md) extends D2 with configurable scientific summaries and independent Train and Recovery layouts.
+[Carbon II.C](carbon-studies.md) extends D2 with configurable scientific summaries and independent Train and Recovery layouts. [Carbon polish P2](carbon-polish.md) adds graph visits, on-demand adjustments and direct study entry.
 
 ## A quick review
 
 1. Choose **Explore → Inspect a Geminid**. Watch opens paused at the Thermal peak, 08:01:27.711 UTC. Graph starts hidden. Check the playback clock, immediate way back and the reference-field result.
 2. Open **Experiment** and choose **316** mg. The original emits about 1,480 W at the cursor. The trial emits 3,887 W at the same time and reaches 4,162 W another 61.4 ms later. The 2.86× comparison concerns the brightest received light over each flight at the observer. It uses different measurements from the two power values at the cursor.
-3. Choose **Peak detail** for a closer look. Enter 0.009 mg. Fold the editor, enlarge the graph, restore its size and reopen the editor. The invalid text belongs to the draft. It cannot replace the applied calculation. Choose **Restore value** to recover 316 mg.
+3. Choose **Peak detail** for a closer look. Enter 0.009 mg. Fold the editor, choose **Visit graph**, open **Mass** and return with **Folded view**. Reopen the editor. The invalid text belongs to the draft. It cannot replace the applied calculation. Choose **Restore value** to recover 316 mg.
 4. Choose **Detach**, then resize the plot or hide and show it. Reattach it. Try folding during playback. These layout choices preserve the current time range and playback intent.
 5. Open **Apply to sky** and review the original and proposed event. Cancel to keep the trial private, or apply it and try **Undo meteor change**. Saving the underlying sky and resuming a private study are still separate actions.
 

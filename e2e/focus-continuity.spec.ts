@@ -55,9 +55,11 @@ for (const [example, action, cursor] of [
       // focused inside the dialog through the short-screen boundaries.
       for (const [w, h, sizes] of [
         [
-          761,
+          1200,
           800,
           [
+            [1199, 800],
+            [761, 800],
             [760, 800],
             [390, 501],
             [390, 500],
@@ -65,9 +67,10 @@ for (const [example, action, cursor] of [
           ],
         ],
         [
-          844,
+          1200,
           601,
           [
+            [1200, 600],
             [844, 600],
             [700, 421],
             [700, 420],

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useWorkspaceDrafts } from '../observer/workspaceDrafts'
+import { useNumberDraft } from '../observer/workspaceDrafts'
 import type { EditorDraft } from '../persistence/workspace'
 import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { quantity, unitName } from '../observer/controlSemantics'
@@ -32,18 +32,11 @@ const emit = defineEmits<{
 }>()
 const id = useId()
 const field = useTemplateRef('field')
-const draft = ref<string | null>(null)
-const take = useWorkspaceDrafts(props.draftScope, () =>
-  draft.value === null
-    ? []
-    : [{ editor: props.draftEditor, field: props.draftField, text: draft.value }],
-)
+const draft = useNumberDraft(props.draftScope, props.draftEditor, props.draftField)
 const invalid = ref(false)
 const notice = ref('')
 watch(invalid, (value) => emit('invalidChange', value))
-const restored = take(props.draftEditor, props.draftField)
-if (restored !== undefined) {
-  draft.value = restored
+if (draft.value !== null) {
   onMounted(() => {
     // Use the same native constraints as a live edit, without dispatching a
     // commit, moving focus or marking an unsubmitted value as applied.
@@ -140,14 +133,16 @@ watch(
   { flush: 'post' },
 )
 
-// A slider edit or a reset replaces only this field's uncommitted text.
-watch(() => props.value, cancel)
+// A second view of a trial field reflects edits without a second commit.
+// A slider edit or a reset replaces only that field's raw text.
+if (props.draftEditor !== 'experiment' && props.draftEditor !== 'breakup')
+  watch(() => props.value, cancel)
 watch(
-  () => [props.min, props.max],
+  [draft, () => props.min, () => props.max],
   () => {
     notice.value = ''
     const input = field.value?.querySelector('input')
-    if (input && draft.value !== null) invalid.value = !input.validity.valid
+    if (input) invalid.value = draft.value !== null && !input.validity.valid
   },
   { flush: 'post' },
 )

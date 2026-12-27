@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import GraphVisitBar from './GraphVisitBar.vue'
+import FlightMass from './FlightMass.vue'
+import { useTrialDrafts } from '../observer/workspaceDrafts'
 import MeteorActions from './MeteorActions.vue'
 import { authoredLabel } from '../observer/authoredSky'
 import { useLandscape } from '../observer/useLandscape'
@@ -143,7 +146,7 @@ const step = computed({
 const drawer = useTemplateRef('drawer')
 const feedbackTarget = useTemplateRef('modelFeedback')
 const railFeedback = useTemplateRef('railFeedback')
-const { compact, rail, narrowRail, editing, layout, size, resize, toggleFold, deckHeight } =
+const { graph, compact, rail, narrowRail, editing, layout, size, resize, toggleFold, deckHeight } =
   useFlightLayout(ui, display, root, drawer)
 // The active result and its recovery actions can change the usable scroll
 // area even when the outer editor and timeline have not moved.
@@ -158,7 +161,22 @@ watch(
 )
 usePanelFocus(drawer, () => ui.panel, 'Tools')
 const breakupPanel = useTemplateRef('breakupPanel')
-const experimentPanel = useTemplateRef('experimentPanel')
+const trialDrafts = useTrialDrafts()
+const massValue = computed(() => {
+  const mass = ui.trial?.massMg ?? ui.originalTrial?.massMg
+  return mass === undefined ? 'Unavailable' : Number(mass.toPrecision(7)) + ' mg'
+})
+const massNotice = computed(() => {
+  if (ui.trialStatus === 'failed') return 'Trial failed'
+  if (ui.trialStatus === 'calculating') return 'Calculating…'
+  if (trialDrafts.massInvalid) return 'Invalid · last applied'
+  if (trialDrafts.any) return 'Unapplied edit'
+  return ''
+})
+function showComposition() {
+  ui.setEmissionTab('composition')
+  ui.panel = 'emission'
+}
 async function showHistory() {
   ui.panel = 'breakup'
   resize('reopen')
@@ -595,7 +613,7 @@ const rise = computed(() =>
     class="workspace ui-controls"
     :class="layout"
     :data-preview="JSON.stringify(ui.preview)"
-    :data-graph-size="display.graphSize"
+    :data-graph-size="graph.size"
     :style="{ '--deck': deckHeight + 'px', '--tone': modelColors[ui.current] }"
   >
     <Teleport defer to="#flight-title">
@@ -724,7 +742,7 @@ const rise = computed(() =>
     </template>
 
     <div class="flight-stack">
-      <div class="flyout">
+      <div class="flyout" v-show="!graph.visiting">
         <ScientificSummary
           v-if="ui.panel || folded"
           workspace="flight"
@@ -753,6 +771,8 @@ const rise = computed(() =>
           :rail="rail"
           :title="title"
           @resize="resize"
+          @train="emit('train')"
+          @recovery="emit('recovery')"
         />
         <FlightCalculationStatus
           :inspection="ui"
@@ -760,7 +780,7 @@ const rise = computed(() =>
           :editing="editing"
           :trial-editor="trialEditor"
           :model-feedback="folded ? null : (railFeedback ?? feedbackTarget)"
-          :draft="!!(experimentPanel?.hasDraft || breakupPanel?.hasDraft)"
+          :draft="trialDrafts.any"
         />
         <div
           v-if="!ui.panel && !folded"
@@ -1068,6 +1088,9 @@ const rise = computed(() =>
             :entry="entry"
             :trial="ui.trial"
             :thermal-reason="ui.experimentReason"
+            :composition-reason="ui.thermalReason"
+            :can-compose="!!ui.thermal"
+            @composition="showComposition"
             @experiment="ui.panel = 'experiment'"
           />
           <fieldset
@@ -1119,7 +1142,7 @@ const rise = computed(() =>
             <RestoreExperiment v-if="restoreLabel" :label="restoreLabel" @click="emit('restore')" />
             <fieldset class="experiment-fields" :disabled="ui.canRevertThermal && !ui.trial">
               <ExperimentPanel
-                ref="experimentPanel"
+                :received-mag="receivedMag"
                 :read-assessment="readAssessment"
                 :optics="optics"
                 :terrain="terrain"
@@ -1128,9 +1151,7 @@ const rise = computed(() =>
                 :entry="entry"
                 @replay="loopTrial"
                 @peak="emit('peak', $event)"
-              >
-                <MeteorActions :ui="ui" :draft="!!experimentPanel?.hasDraft" />
-              </ExperimentPanel>
+              />
             </fieldset>
           </template>
           <FlightDetails
@@ -1173,7 +1194,7 @@ const rise = computed(() =>
               (ui.trial && (ui.panel === 'emission' || ui.panel === 'appearance'))
             "
             :ui="ui"
-            :draft="!!(experimentPanel?.hasDraft || breakupPanel?.hasDraft)"
+            :draft="trialDrafts.any"
           />
           <div
             v-if="ui.panel === 'info' && !rail"
@@ -1188,7 +1209,7 @@ const rise = computed(() =>
           v-model:metric="metric"
           :zooming="zooming"
           :inactive="graphHidden || !display.shown"
-          :graph-size="display.graphSize"
+          :graph-size="graph.size"
           :detached="display.detached"
           @toggle-dock="toggleDock(display)"
           @toggle-size="toggleGraphSize(display, $event)"
@@ -1232,6 +1253,9 @@ const rise = computed(() =>
             <ZoomIn :size="16" />
           </button>
         </FlightPlot>
+        <GraphVisitBar label="Mass" :value="massValue" :notice="massNotice">
+          <FlightMass :ui="ui" compact />
+        </GraphVisitBar>
       </div>
     </div>
     <div class="deck ui-deck">
@@ -1935,7 +1959,7 @@ const rise = computed(() =>
 .compact-flight:not(.side-editor) {
   --sheet-room: calc(var(--room) - clamp(52px, 15dvh, 156px));
 }
-.compact-flight.editor-expanded:not(.side-editor) {
+.compact-flight:is(.editor-expanded, .graph-visit):not(.side-editor) {
   --sheet-room: var(--room);
 }
 .compact-flight:not(.side-editor) .flight-stack,
@@ -2031,11 +2055,11 @@ const rise = computed(() =>
   .compact-flight:not(.side-editor) {
     --sheet-room: var(--room);
   }
-  .compact-flight:not(.side-editor).editor-open .flight-chart {
+  .compact-flight:not(.side-editor).editor-open:not(.graph-visit) .flight-chart {
     max-height: 100px;
   }
 }
-:root[data-keyboard='inspection'] .workspace .flight-chart {
+:root[data-keyboard='inspection'] .workspace:not(.graph-visit) .flight-chart {
   display: none;
 }
 :root[data-keyboard='inspection'] .workspace .flyout,
@@ -2176,7 +2200,7 @@ const rise = computed(() =>
     --plot: clamp(110px, 35dvh, 146px);
   }
   .workspace.side-editor .flight-stack,
-  .workspace.compact-flight:not(.side-editor).editor-open .flight-stack {
+  .workspace.compact-flight:not(.side-editor, .graph-visit).editor-open .flight-stack {
     overflow-y: auto;
     scrollbar-width: thin;
     overscroll-behavior: contain;
@@ -2215,7 +2239,8 @@ const rise = computed(() =>
   .workspace.editor-open .flyout:has(.drawer [aria-invalid='true']) .scientific-summary {
     display: none;
   }
-  .workspace.editor-open.side-editor:has(.drawer [aria-invalid='true']) .flight-chart {
+  .workspace.editor-open.side-editor:not(.graph-visit):has(.drawer [aria-invalid='true'])
+    .flight-chart {
     max-height: 98px;
   }
 }

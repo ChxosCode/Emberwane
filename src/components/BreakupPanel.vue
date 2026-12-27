@@ -6,7 +6,7 @@ import {
   useFeedback,
   useProtection,
 } from '../observer/workProtection'
-import { hasWorkspaceDrafts } from '../observer/workspaceDrafts'
+import { useTrialDrafts } from '../observer/workspaceDrafts'
 
 import ValidatedNumber from './ValidatedNumber.vue'
 import { significant, standalone } from '../observer/measurements'
@@ -25,10 +25,9 @@ import type { FragmentSettings, FragmentMode, TriggerKind } from '../simulation/
 const { inspection: ui } = defineProps<{ inspection: FlightInspection }>()
 const emit = defineEmits<{ seek: [time: number]; center: []; replay: [] }>()
 const system = computed(() => ui.active?.system)
-const editing = ref(!system.value || hasWorkspaceDrafts('investigation', 'breakup'))
-const drafts = ref(new Set<string>())
+const drafts = useTrialDrafts()
+const editing = ref(!system.value || drafts.breakup)
 defineExpose({
-  hasDraft: computed(() => drafts.value.size > 0),
   showHistory() {
     editing.value = false
   },
@@ -37,19 +36,16 @@ const settings = computed(() => ui.breakup)
 const modes: FragmentMode[] = ['split', 'dust', 'erosion', 'combined']
 const { resetExperiment } = useProtection()
 const { feedback, notify } = useFeedback()
-const version = ref(0)
-function clearDrafts() {
-  drafts.value.clear()
-  version.value++
+function restorePrevious() {
+  drafts.clear('experiment')
+  drafts.clear('breakup')
+  ui.restorePreviousTrial()
 }
-function draft(key: string, editing: boolean) {
-  if (editing) drafts.value.add(key)
-  else drafts.value.delete(key)
-}
-const ready = computed(() => !drafts.value.size && ui.trialStatus === 'ready')
+const ready = computed(() => !drafts.any && ui.trialStatus === 'ready')
 const selection = computed(() => ui.selectedBranch)
 const status = computed(() => {
-  if (drafts.value.size) return draftHint
+  if (drafts.experiment) return 'Unapplied edits in Physical. Finish or restore them there.'
+  if (drafts.breakup) return draftHint
   switch (ui.trialStatus) {
     case 'calculating':
       return 'Calculating trial…'
@@ -78,12 +74,12 @@ function patch(data: Partial<FragmentSettings>) {
   change({ ...settings.value, ...data })
 }
 function setMode(e: Event) {
-  clearDrafts()
+  drafts.clear('breakup')
   const value = (e.target as HTMLSelectElement).value
   change(value === 'intact' ? null : breakupDefaults(value as FragmentMode))
 }
 function setTrigger(e: Event) {
-  drafts.value.delete('threshold')
+  drafts.clear('breakup', 'threshold')
   const trigger = (e.target as HTMLSelectElement).value as TriggerKind
   patch({ trigger, threshold: triggerLabels[trigger].initial })
 }
@@ -155,14 +151,13 @@ function timedSplit() {
   change({ ...breakupDefaults('split'), trigger: 'time', threshold: 1.15 })
 }
 function resetBreakup() {
-  clearDrafts()
+  drafts.clear('breakup')
   if (ui.applied) ui.editBreakup(ui.applied.definition.breakup)
   else ui.resetBreakup()
   notify(ui.applied ? 'Applied breakup restored' : 'Original breakup restored')
 }
 function resetTrial() {
-  resetExperiment(!!drafts.value.size, () => {
-    clearDrafts()
+  resetExperiment(drafts.any, () => {
     ui.resetTrial()
     notify(
       ui.applied
@@ -188,7 +183,6 @@ const activeCount = computed(
 )
 function showHistoryTab() {
   editing.value = false
-  clearDrafts()
 }
 </script>
 <template>
@@ -227,7 +221,7 @@ function showHistoryTab() {
         </label>
         <template
           v-for="field in fields"
-          :key="field.key + version + (field.key === 'threshold' ? settings.trigger : '')"
+          :key="field.key + (field.key === 'threshold' ? settings.trigger : '')"
         >
           <h4 v-if="field.key === 'fraction'">Mass release</h4>
           <h4 v-else-if="field.key === 'erosion'">Erosion rate and timing</h4>
@@ -245,7 +239,6 @@ function showHistoryTab() {
             :min="field.min"
             :max="field.max"
             :integer="field.step === 1"
-            @draft="draft(field.key, $event)"
             @commit="patch({ [field.key]: $event / (field.percent ? 100 : 1) })"
           />
         </template>
@@ -275,7 +268,7 @@ function showHistoryTab() {
       </button>
       <div
         class="status experiment-status"
-        :class="{ error: drafts.size || ui.trialStatus === 'failed' }"
+        :class="{ error: drafts.any || ui.trialStatus === 'failed' }"
       >
         {{ status }}
       </div>
@@ -405,13 +398,13 @@ function showHistoryTab() {
         <button
           v-if="!ui.atSolverLimit('experiment')"
           class="wide"
-          :disabled="!!drafts.size"
+          :disabled="drafts.any"
           @click="ui.retryTrial"
         >
           Retry
         </button>
         <button v-else-if="!editing" class="wide" @click="editing = true">Edit breakup</button>
-        <button class="wide" @click="ui.restorePreviousTrial">Restore previous settings</button>
+        <button class="wide" @click="restorePrevious">Restore previous settings</button>
       </template>
       <p>Reset breakup keeps your physical inputs. {{ compactRetentionHint }}</p>
       <div class="bottom">

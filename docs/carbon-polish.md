@@ -2,12 +2,12 @@
 
 The local M9 branch keeps the existing sky, science, storage formats and Carbon presentation. The product audit identified 42 findings. The working plan assigns 36 to three implementation passes and reserves six for user evidence. Integrated verification checks the results together.
 
-| Pass | Scope                                                                | Status                                                                                   |
-| ---- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| P1   | Interaction correctness, trust and recovery · 12 findings, five High | Verified locally, pending review                                                         |
-| P2   | Scientific workspaces · 14 findings, five High                       | Planned. On Demand with a separate adjustment preference for Flight, Train and Recovery. |
-| P3   | Observation, discovery and creation · 10 findings, two High          | Planned                                                                                  |
-| P4   | Integrated verification of the 36 changes on one revision            | Pending P2 and P3                                                                        |
+| Pass | Scope                                                                | Status                           |
+| ---- | -------------------------------------------------------------------- | -------------------------------- |
+| P1   | Interaction correctness, trust and recovery · 12 findings, five High | Verified locally, pending review |
+| P2   | Scientific workspaces · 14 findings, five High                       | Verified locally, pending review |
+| P3   | Observation, discovery and creation · 10 findings, two High          | Planned                          |
+| P4   | Integrated verification of the 36 changes on one revision            | Pending P3                       |
 
 ## P1 · Interaction correctness, trust and recovery
 
@@ -45,6 +45,35 @@ The local M9 branch keeps the existing sky, science, storage formats and Carbon 
 - All 57 packaged Chromium cases passed on the local root build using Metal. The browser report recorded zero resize errors. Across 42 accessibility scans, the scanner reported zero violations. All 16 contrast checks requiring separate measurements passed. All six local Chromium journeys under `/Emberwane/` passed.
 - The rail check sampled 99 browser, size and text combinations in Chromium, WebKit and Firefox, including a Firefox minimum font of 20 px. Separate Chromium and WebKit checks covered opening, sharing and keyboard traversal. These checks leave the combined P4 qualification pending.
 
+## P2 · Scientific workspaces
+
+**K · On Demand** is the temporary graph view. [Flight](guides/flight.md), [Train](guides/train.md) and [Recovery](guides/recovery.md) use the same controls for entering, pinning and returning. Their individual scientific editors and time semantics remain distinct.
+
+### Try it
+
+1. Choose **Explore → Inspect a Geminid → Experiment → 316**. The cursor stays at 08:01:27.711 UTC. The trial emits **3,887 W** at that instant and peaks at **4,162 W** at +1.240 s. Received light is −0.67 mag at the cursor and reaches −0.77 mag at +1.246 s.
+2. Choose **Visit graph** beside the curve. Open **Mass**, type **0.001** and hide the adjustment. The graph still describes the applied mass. Choose **Editor**, switch to Models and return to Experiment. Correct the unfinished field with **Restore value**.
+3. Select **Pin to playback**, fold the editor and visit the graph again. Move the cursor. **Folded view** should return with the changed time, accessible reopening control and pinned strip.
+4. Try **Tools → Train**. Leave Wind closed. Use **Back to flight → Tools → Observer recovery** and expand Observer. Revisit all three. Each remembers its own choice. A different meteor starts its own inspection and a reload clears the three choices.
+
+### Layout and interaction contracts
+
+- **SC02, AX-02** · [Graph visits](../src/observer/graphVisit.ts) keep the existing plot, clock and editor mounted. The layout remembers the origin, including scroll and folded state. Only an explicit pin moves a strip beside playback. Removing it restores the earlier placement. Detach or Attach replaces an incompatible pin. The graph can stay explicitly hidden. Very small viewports can scroll or temporarily yield space to a correction without changing a preference.
+- **SC01, AX-04** · Study headers prioritize the study and Back to flight. Less frequent commands move to More on narrower screens. Tab to **Skip to flight tools** and press Enter while the editor is available. More places the utilities after Close. Native input handling and single-key shortcut opt-out still apply.
+- **SC03, SC05, SC06** · The two direct study commands keep the existing Thermal requirements. Use After flight for details. Center gaze and Target marker are distinct from the editor tabs. Response identifies the selected mode before its settings. Copy names both slots. The observer reset names one slot. Train time zero means flight end. Back uses the current cursor within the Flight interval and otherwise restores the prior Flight cursor.
+
+### Experiments and saving
+
+- **SC07, CP04** · The [draft registry](../src/observer/workspaceDrafts.ts) owns one investigation draft per Physical or Breakup field. The [same mass control](../src/components/FlightMass.vue) serves both views. Layout gestures do not submit raw text. Compatible drafts can return through private Resume. A reset, incompatible edit, new investigation or departure can end a draft. The one-step meteor restore retains calculated inputs separately.
+- **CR-03, SC04, SC08** · [Experiment results](../src/components/ExperimentImpact.vue) name the Thermal or applied baseline, the cursor, the emitted peak and whole-flight received peak. The eligible action beside the peak opens the existing meteor review. Private autosave can retain a trial. Applying changes the working sky. An explicit save updates the library. A new draft or unfinished calculation cannot become a confirmed meteor.
+- **SC09, CP03** · Material links to **Composition · Element mixture** without changing the graph, color or model. Help starts from the hidden Watch graph and describes the controls by visible label and icon. **G** controls visibility, **K** folds the editor and **P** seeks the emission peak. Escape handles an open menu, Zoom or an active field correction first, then the adjustment and the graph visit.
+
+### Verification
+
+[Graph visits](../e2e/graph-visit.spec.ts), [draft and worker checks](../e2e/trial-drafts.spec.ts), [study controls](../e2e/study-actions.spec.ts) and [keyboard and save journeys](../e2e/flight-tools.spec.ts) use the running application. The small-screen coverage includes 568 × 320 and 320 × 440, enlarged text, keyboard panning, rotation, folded and detached views. These are emulated viewports. At 320 × 256 an open adjustment can temporarily replace the curve. Closing the adjustment restores the time axis. P4 remains the combined qualification pass. No new scenario or private checkpoint fields, persistence formats, scientific models or dependencies were introduced.
+
+Local checks on December 27, 2026 passed 2,082 unit cases, the production build, licensing, lint and strict type checking. The broad Chromium run found one high-zoom correction failure in 289 cases. Its regression passed after the fix. Subsequent overlapping selections passed all 91 focused journeys, 19 graph, draft and reflow checks, 57 packaged Chromium cases and 24 packaged WebKit cases. The worker-count fixture ran separately on the development server. Opening, pinning and returning without committing a field did not start another trial calculation.
+
 ## Remaining evidence
 
-Revisit OB-04 (featured replay), OB-09 (parallel panels), OB-11 (desktop More), CR-09 (Resume summary), OB-13 (return from hidden controls) and OB-14 (loading feedback) only if observation of real use or measured delays justify a change. The newcomer study, physical device testing, longer cloud qualification and Gold D remain deferred. P1 does not authorize publishing or merging into main.
+Revisit OB-04 (featured replay), OB-09 (parallel panels), OB-11 (desktop More), CR-09 (Resume summary), OB-13 (return from hidden controls) and OB-14 (loading feedback) only if observation of real use or measured delays justify a change. The newcomer study, physical device testing, longer cloud qualification and Gold D remain deferred. Publishing and merging into main require separate approval.

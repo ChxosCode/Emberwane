@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ObserverSwitch from './ObserverSwitch.vue'
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef } from 'vue'
 import {
   Activity,
@@ -72,7 +73,6 @@ const { cue, events } = useGrip(
 )
 const ui = props.inspection
 const study = computed(() => props.study)
-const slots = ['A', 'B'] as const
 const reopenName = computed(
   () =>
     props.reopenLabel ??
@@ -334,18 +334,7 @@ onBeforeUnmount(() => {
   >
     <slot />
     <div v-if="study" class="observer-row">
-      <div class="observer-switch" role="group" aria-label="Observer comparison">
-        <button
-          v-for="slot in slots"
-          :key="slot"
-          type="button"
-          :aria-label="'Observer ' + slot"
-          :aria-pressed="study.slot === slot"
-          @click="emit('switch', slot)"
-        >
-          {{ slot }}
-        </button>
-      </div>
+      <ObserverSwitch :slot-id="study.slot" @switch="emit('switch', $event)" />
       <div class="star-name">
         <strong>{{ study.target.hip ? 'HIP ' + study.target.hip : 'Test star' }}</strong>
         <small>{{ study.settings.mode }}</small>
@@ -504,22 +493,6 @@ button:enabled:hover,
   align-items: center;
   gap: 12px;
   padding: 9px 14px 3px;
-}
-.observer-switch {
-  display: flex;
-  gap: 3px;
-  padding: 3px;
-  background: var(--carbon-deep);
-  border-radius: 5px;
-}
-.observer-switch button {
-  width: 33px;
-  min-height: 32px;
-  font-weight: 600;
-}
-.scientific-summary .observer-row .observer-switch button[aria-pressed='true'] {
-  background: var(--carbon-main);
-  color: var(--carbon-ink);
 }
 .star-name {
   display: grid;
@@ -822,10 +795,6 @@ button:enabled:hover,
   .observer-row {
     padding: 6px 10px 1px;
     gap: 9px;
-  }
-  .observer-switch button {
-    width: 36px;
-    min-height: 34px;
   }
   .star-name strong {
     font-size: 13px;

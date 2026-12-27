@@ -4,7 +4,6 @@ import { Ellipsis, Move, ScanEye, CircleQuestionMark, Pause, Play } from '@lucid
 import CurrentView from './CurrentView.vue'
 import PanelClose from './PanelClose.vue'
 import { availableFocusTarget, useCompactPanel } from '../observer/usePanelFocus'
-import { useActionLayout } from '../observer/compactLayout'
 import { useShortcuts } from '../observer/shortcuts'
 import type { ViewSnapshot } from '../observer/readingSummary'
 
@@ -13,10 +12,10 @@ const props = defineProps<{
   playing: boolean
   held: boolean
   inspecting: boolean
+  compact: boolean
   study: boolean
 }>()
 const emit = defineEmits<{ hold: [boolean]; fallback: [] }>()
-const { compact } = useActionLayout()
 const shortcuts = useShortcuts()
 const narrow = useCompactPanel('(max-width: 900px), (max-height: 600px)')
 const tools = [
@@ -34,7 +33,7 @@ const title = computed(() =>
 const destinations = computed(() =>
   tools.filter(({ id }) => {
     if (props.study) return id === 'camera'
-    return id !== 'more' || !props.inspecting || compact.value
+    return id !== 'more' || !props.inspecting || props.compact
   }),
 )
 const status = computed(() =>
@@ -94,7 +93,7 @@ function close(restoreFocus = true) {
     void nextTick(() => {
       if (active.value) return
       if (snapshot.value) reading.value?.focus()
-      else if (camera && !compact.value && previous?.getAttribute('aria-label') === 'More') {
+      else if (camera && !props.compact && previous?.getAttribute('aria-label') === 'More') {
         restore(document.querySelector<HTMLElement>('.hud button[aria-label="Camera"]'))
       } else restore(previous)
     })
@@ -273,20 +272,37 @@ defineExpose({
   >
     <div id="utility-reading"></div>
     <div class="utility-frame">
+      <div class="utility-head">
+        <h2 id="utility-title">{{ title }}</h2>
+        <span id="utility-status"
+          ><component :is="status === 'Playing' ? Play : Pause" :size="12" aria-hidden="true" />{{
+            status
+          }}</span
+        >
+        <PanelClose
+          class="utility-close"
+          :label="'Close ' + title.toLowerCase()"
+          @click="close()"
+        />
+      </div>
+      <nav v-if="destinations.length > 1" aria-label="Utilities" class="utility-nav">
+        <button
+          v-for="item in destinations"
+          :key="item.id"
+          :data-name="item.name"
+          type="button"
+          :aria-current="item.id === active ? 'page' : undefined"
+          :aria-keyshortcuts="shortcuts && item.id === 'view' ? 'S' : undefined"
+          :aria-description="
+            item.id === 'view' && snapshot ? 'Return to captured reading' : undefined
+          "
+          @click="show(item.id)"
+        >
+          <component :is="item.icon" :size="17" aria-hidden="true" />
+          <span>{{ item.name }}</span>
+        </button>
+      </nav>
       <div class="utility-main">
-        <div class="utility-head">
-          <h2 id="utility-title">{{ title }}</h2>
-          <span id="utility-status"
-            ><component :is="status === 'Playing' ? Play : Pause" :size="12" aria-hidden="true" />{{
-              status
-            }}</span
-          >
-          <PanelClose
-            class="utility-close"
-            :label="'Close ' + title.toLowerCase()"
-            @click="close()"
-          />
-        </div>
         <div v-if="cameraVisited" v-show="active === 'camera'" class="utility-content">
           <slot name="camera" />
         </div>
@@ -308,23 +324,6 @@ defineExpose({
           <div id="more-display"><strong>Display</strong></div>
         </div>
       </div>
-      <nav v-if="destinations.length > 1" aria-label="Utilities" class="utility-nav">
-        <button
-          v-for="item in destinations"
-          :key="item.id"
-          :data-name="item.name"
-          type="button"
-          :aria-current="item.id === active ? 'page' : undefined"
-          :aria-keyshortcuts="shortcuts && item.id === 'view' ? 'S' : undefined"
-          :aria-description="
-            item.id === 'view' && snapshot ? 'Return to captured reading' : undefined
-          "
-          @click="show(item.id)"
-        >
-          <component :is="item.icon" :size="17" aria-hidden="true" />
-          <span>{{ item.name }}</span>
-        </button>
-      </nav>
     </div>
   </dialog>
 </template>
@@ -357,8 +356,12 @@ defineExpose({
   background: transparent;
   backdrop-filter: none;
 }
+/* Keep the utility destinations next in the Tab order after Close,
+   whether they sit above the actions or on the right. */
 .utility-frame {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   max-height: var(--room);
   border-radius: inherit;
   overflow: hidden;
@@ -366,7 +369,9 @@ defineExpose({
   box-shadow: var(--carbon-shadow);
 }
 .utility-main {
-  flex: 1;
+  grid-column: 1;
+  grid-row: -2;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -407,6 +412,8 @@ h2 {
   width: 100%;
 }
 .utility-nav {
+  grid-row: 1 / -1;
+  grid-column: 2;
   display: flex;
   flex-direction: column;
   padding: 6px;
@@ -529,13 +536,12 @@ h2 {
     width: calc(100vw - 24px);
   }
   .utility-frame {
-    flex-direction: column-reverse;
-  }
-  .utility-main {
-    min-height: 0;
-    flex: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
   }
   .utility-nav {
+    grid-row: 1;
+    grid-column: 1;
     border-left: none;
     border-bottom: 1px solid var(--line);
     width: 100%;

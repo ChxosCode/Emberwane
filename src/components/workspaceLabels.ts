@@ -19,9 +19,9 @@ export function showerName(id: string) {
 // Use a fixed local wall time. The sky uses simulated UTC, and a relative
 // autosave age would need updating while someone reads a long list.
 let wallTime: Intl.DateTimeFormat | undefined
-export function autosavedAt(work: Pick<WorkspaceSummary, 'modifiedAt'>) {
+export function autosavedAt(work: Pick<WorkspaceSummary, 'modifiedAt'>, prefix = 'Autosaved') {
   wallTime ??= new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-  return 'Autosaved ' + wallTime.format(work.modifiedAt) + ' local'
+  return prefix + ' ' + wallTime.format(work.modifiedAt) + ' local'
 }
 
 // Use a short, stable portion of the local identity, never a list position

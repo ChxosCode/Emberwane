@@ -8,6 +8,7 @@ import type { ReadingSection } from '../observer/readingSummary'
 import { trainLightStatus, trainSnapshot } from '../observer/studyInterpretation'
 import { computed, useTemplateRef, onMounted } from 'vue'
 import { Scan, Sun, Spline, Crosshair, Plus, Minus } from '@lucide/vue'
+import { provideTrainWind } from '../observer/trainWind'
 import TrainControls from './TrainControls.vue'
 import TrainMetrics from './TrainMetrics.vue'
 import TrainTimeline from './TrainTimeline.vue'
@@ -40,6 +41,7 @@ const playing = defineModel<boolean>('playing', { required: true })
 const rate = defineModel<number>('rate', { required: true })
 const conditions = defineModel<Conditions>('conditions', { required: true })
 const ui = props.inspection
+provideTrainWind()
 const model = computed(() => (ui.current === 'experiment' ? 'Experiment' : 'Thermal'))
 const tabs: Record<TrainTab, string> = {
   atmosphere: 'Wind',
@@ -86,7 +88,7 @@ function choose(e: Event) {
     ref="flyout"
     workspace="train"
     title="Persistent train"
-    :detail="ui.shower.singular + ' · ' + model"
+    :detail="model"
     :inspection="ui"
     :selection="selection"
     :display="display"

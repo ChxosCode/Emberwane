@@ -255,6 +255,16 @@ export function useScenarioLibrary(
     get inspecting() {
       return observer.inspection.inspecting
     },
+    get inspectionSaveNote() {
+      const flight = observer.inspection
+      if (flight.appliedMatch)
+        return 'Save includes the applied meteor. Study settings stay private.'
+      if (flight.applied)
+        return 'Save keeps the applied version. Use Update meteor in Experiment first to include changes.'
+      if (flight.trial)
+        return 'Save includes the sky only. Use Apply to sky in Experiment first to include this trial.'
+      return 'Save includes the sky only. Studies stay private.'
+    },
     get opening() {
       if (this.page === 'update' && source?.link.record && !this.replacingOpening) {
         return { ...source.sky, opening: source.link.record.scenario.opening }

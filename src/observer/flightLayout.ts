@@ -9,6 +9,7 @@ export type FlightLayout = { -readonly [K in keyof FlightEditor]: FlightEditor[K
   shown: boolean
   dismissed: boolean
   detached: boolean
+  pinned: boolean
   graphSize: GraphSize
   sheet: Exclude<SheetSize, 'collapsed'>
 }
@@ -17,6 +18,7 @@ export function flightLayout(shown = false): FlightLayout {
     shown,
     dismissed: false,
     detached: false,
+    pinned: false,
     graphSize: 'normal',
     folded: false,
     sheet: 'intermediate',
@@ -26,12 +28,14 @@ export function flightLayout(shown = false): FlightLayout {
 }
 
 export function graphSeparate(layout: FlightLayout) {
-  return layout.detached || layout.graphSize === 'large'
+  return !layout.pinned && (layout.detached || layout.graphSize === 'large')
 }
 export function toggleDock(layout: FlightLayout) {
+  layout.pinned = false
   layout.detached = !layout.detached
   if (!layout.detached && layout.graphSize === 'large') layout.graphSize = 'normal'
 }
 export function toggleGraphSize(layout: FlightLayout, size: Exclude<GraphSize, 'normal'>) {
+  layout.pinned = false
   layout.graphSize = layout.graphSize === size ? 'normal' : size
 }

@@ -1,3 +1,4 @@
+import { provideGraphVisit } from './graphVisit'
 import { computed, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import type { FlightInspection } from './useFlightInspection'
 import { createInspectorPreview } from './view'
@@ -27,14 +28,18 @@ export function useInspectorLayout(
   const { compact, rail } = useActionLayout()
   const conditions = computed(() => ui.panel === 'conditions')
   const folded = computed(() => !conditions.value && !(open.value ?? !display.folded))
+  const graph = provideGraphVisit(ui.trainMode ? 'train' : 'recovery', display, root, folded)
   const size = computed<SheetSize>(() => (folded.value ? 'collapsed' : display.sheet))
+  watch([() => ui.panel, () => ui.selected?.id, () => ui.editorRevision], () => graph.leave(false))
   const layout = computed(() => ({
     'study-compact': compact.value,
     'side-editor': rail.value,
     'editor-folded': folded.value,
     'editor-expanded': size.value === 'expanded' && !rail.value,
     'graph-shown': display.shown,
-    separate: display.shown && graphSeparate(display),
+    'graph-visit': graph.visiting,
+    'graph-pinned': graph.pinned,
+    separate: display.shown && !graph.visiting && graphSeparate(display),
   }))
   function focusHandle() {
     const handle = root.value?.querySelector<HTMLElement>(
@@ -57,6 +62,7 @@ export function useInspectorLayout(
     if (changed) void nextTick(focusHandle)
   }
   function toggleFold() {
+    graph.leave(false)
     resize(folded.value ? 'reopen' : 'collapsed')
   }
   const { events, cue } = useGrip<SheetSize | 'reopen'>(
@@ -94,7 +100,10 @@ export function useInspectorLayout(
     const bottom = bounds.bottom - deck.getBoundingClientRect().top
     const beside = !compact.value || rail.value
     const lifted =
-      display.shown && graphSeparate(display) && !rail.value && !compact.value && plot?.offsetHeight
+      !graph.visiting &&
+      (graph.pinned ||
+        (display.shown && graphSeparate(display) && !rail.value && !compact.value)) &&
+      plot?.offsetHeight
     deckHeight.value = deck.offsetHeight
     ui.preview = preview(bounds.width, bounds.height, bottom, {
       header: Math.max(0, (tools?.bottom ?? bounds.top) - bounds.top + 4),
@@ -140,6 +149,7 @@ export function useInspectorLayout(
   watch([layout, deckHeight, () => display.graphSize], measure, { flush: 'post' })
   watch([compact, rail], async () => {
     const focused = document.activeElement
+    if (graph.visiting) return
     if (!(focused instanceof HTMLElement) || !root.value?.contains(focused)) return
     await nextTick()
     if (!focused.getClientRects().length || focused.closest('[inert]')) focusHandle()
@@ -154,6 +164,7 @@ export function useInspectorLayout(
     window.visualViewport?.removeEventListener('scroll', schedule)
   })
   return {
+    graph,
     compact,
     rail,
     conditions,

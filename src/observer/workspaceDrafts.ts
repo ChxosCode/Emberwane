@@ -1,19 +1,35 @@
-import { inject, onMounted, onScopeDispose, provide, watch, type InjectionKey } from 'vue'
+import {
+  computed,
+  inject,
+  onMounted,
+  onScopeDispose,
+  provide,
+  ref,
+  shallowReactive,
+  watch,
+  type InjectionKey,
+} from 'vue'
 import type { EditorDraft } from '../persistence/workspace'
 import { sameSettings } from './workProtection'
 import { showerKey } from '../simulation/showers'
+import { experimentLimits } from '../simulation/solutions/experiment'
 import type { SetupDraft } from './setupDraft'
 
 type Context = 'observation' | 'investigation'
 type Scope = Context | 'current'
 type Reader = () => readonly EditorDraft[]
 type Editor = EditorDraft['editor']
+type TrialEditor = Extract<Editor, 'experiment' | 'breakup'>
 
-// Editors retain ownership of raw text. Read only on explicit capture, with
-// distinct buckets for parked map controls and active scientific controls.
+// Most editors own their raw text. Physical and breakup drafts stay in the
+// investigation bucket while their inputs move between tools and the graph.
+// That keeps one source of truth for validation, Apply and private capture.
 export function createDraftRegistry(inspecting: () => boolean) {
   const readers = new Map<Reader, Scope>()
-  const pending: Record<Context, EditorDraft[]> = { observation: [], investigation: [] }
+  const pending = shallowReactive<Record<Context, EditorDraft[]>>({
+    observation: [],
+    investigation: [],
+  })
   let stagedSetup: SetupDraft | undefined
   function contextOf(scope: Scope): Context {
     return scope === 'current' ? (inspecting() ? 'investigation' : 'observation') : scope
@@ -31,8 +47,7 @@ export function createDraftRegistry(inspecting: () => boolean) {
     return Object.freeze(drafts)
   }
 
-  // A restored field stays capturable until its editor claims it. From then on
-  // the mounted editor owns correction, validation, Escape and dismissal.
+  // Restored trial fields stay here. Other editors claim theirs on mount.
   function restore(context: Context, rows: readonly EditorDraft[], setup?: SetupDraft) {
     pending[context] = rows.map((row) => Object.freeze({ ...row }))
     if (context === 'observation') stagedSetup = setup
@@ -58,6 +73,19 @@ export function createDraftRegistry(inspecting: () => boolean) {
   function has(context: Context, editor: Editor) {
     return pending[context].some((row) => row.editor === editor)
   }
+  function trialText(editor: TrialEditor, field: string) {
+    return (
+      pending.investigation.find((row) => row.editor === editor && row.field === field)?.text ??
+      null
+    )
+  }
+  function writeTrial(editor: TrialEditor, field: string, text: string | null) {
+    if (trialText(editor, field) === text) return false
+    const rows = pending.investigation.filter((row) => row.editor !== editor || row.field !== field)
+    if (text !== null) rows.push(Object.freeze({ editor, field, text }))
+    pending.investigation = rows
+    return true
+  }
   function backup() {
     const observation = capture('observation')
     const investigation = capture('investigation')
@@ -78,7 +106,7 @@ export function createDraftRegistry(inspecting: () => boolean) {
       restore('investigation', unclaimed('investigation', investigation))
     }
   }
-  return { register, capture, restore, clear, take, takeSetup, has, backup }
+  return { register, capture, restore, clear, take, takeSetup, has, backup, trialText, writeTrial }
 }
 
 const key: InjectionKey<ReturnType<typeof createDraftRegistry>> = Symbol('workspace drafts')
@@ -93,6 +121,65 @@ export function provideWorkspaceDrafts(inspecting: () => boolean) {
 export const draftActivity: InjectionKey<(editing: boolean) => void> = Symbol(
   'workspace draft activity',
 )
+
+export function useTrialDrafts() {
+  const registry = inject(key)!
+  const activity = inject(draftActivity, null)
+  return {
+    get experiment() {
+      return registry.has('investigation', 'experiment')
+    },
+    get breakup() {
+      return registry.has('investigation', 'breakup')
+    },
+    get any() {
+      return this.experiment || this.breakup
+    },
+    get massText() {
+      return registry.trialText('experiment', 'massMg')
+    },
+    get mass() {
+      return this.massText !== null
+    },
+    get massInvalid() {
+      const text = this.massText
+      if (text === null) return false
+      // This is only the folded indicator. The native field still owns
+      // validation and commits, including when a draft is restored.
+      const [lo, hi] = experimentLimits.massMg
+      const value = Number(text)
+      return !(value >= lo && value <= hi)
+    },
+    clear(editor: TrialEditor, field?: string) {
+      if (field !== undefined) {
+        if (!registry.writeTrial(editor, field, null)) return
+      } else {
+        if (!registry.has('investigation', editor)) return
+        registry.clear('investigation', editor)
+      }
+      activity?.(false)
+    },
+  }
+}
+
+export function useNumberDraft(scope: Scope, editor: Editor, field: string) {
+  if (scope === 'investigation' && (editor === 'experiment' || editor === 'breakup')) {
+    const registry = inject(key)!
+    const activity = inject(draftActivity, null)
+    return computed({
+      get: () => registry.trialText(editor, field),
+      set(text: string | null) {
+        if (registry.writeTrial(editor, field, text)) activity?.(text !== null)
+      },
+    })
+  }
+  const text = ref<string | null>(null)
+  const take = useWorkspaceDrafts(scope, () =>
+    text.value === null ? [] : [{ editor, field, text: text.value }],
+  )
+  text.value = take(editor, field) ?? null
+  return text
+}
 
 export function useWorkspaceDrafts(scope: Scope, read: Reader, form = false) {
   const registry = inject(key, null)

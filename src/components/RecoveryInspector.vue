@@ -90,7 +90,7 @@ function resetStudy() {
     ref="flyout"
     workspace="recovery"
     title="Observer recovery"
-    :detail="ui.shower.singular + ' · ' + (ui.current === 'experiment' ? 'Experiment' : 'Thermal')"
+    :detail="ui.current === 'experiment' ? 'Experiment' : 'Thermal'"
     :inspection="ui"
     :selection="selection"
     :display="display"
@@ -165,10 +165,10 @@ function resetStudy() {
         :title="shortcut('Center gaze', 'R')"
         @click="s.centerGaze"
       >
-        <LocateFixed />Gaze
+        <LocateFixed />Center gaze
       </button>
-      <button :aria-pressed="s.showTarget" aria-label="Toggle target marker" @click="mark">
-        <Star />Target
+      <button :aria-pressed="s.showTarget" aria-label="Target marker" @click="mark">
+        <Star />Target marker
       </button>
       <button
         class="ui-icon"

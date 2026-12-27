@@ -748,7 +748,7 @@
   .carbon-study.study-compact .study-flyout {
     flex-shrink: 0;
     overflow: auto;
-    max-height: min(340px, max(175px, var(--room) - var(--plot) - 6px));
+    max-height: min(340px, max(146px, var(--room) - var(--plot)));
   }
   .carbon-study.study-compact:not(.graph-shown) .study-flyout,
   .carbon-study.editor-expanded.study-compact .study-flyout {
@@ -853,5 +853,31 @@
   }
   .carbon-study.study-compact .study-chart {
     height: 150px;
+  }
+}
+
+/* Short studies keep the editor, A/B and time axis together. Fold the
+   editor or hide the graph to bring the measurement strip back. */
+@media (max-height: 460px), (max-width: 365px) and (max-height: 600px) {
+  .carbon-study.study-compact.graph-shown:not(.editor-folded, .editor-expanded)
+    .scientific-summary
+    .strip {
+    display: none;
+  }
+  .carbon-study.study-compact .study-editor {
+    scroll-padding-block: 2px;
+  }
+  .carbon-study.study-compact .wind-row .correction {
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+    line-height: 1.25;
+    margin: 0;
+  }
+  .carbon-study.study-compact .wind-row .correction button {
+    flex: none;
+    width: 76px;
+    white-space: normal;
+    padding-inline: 4px;
   }
 }

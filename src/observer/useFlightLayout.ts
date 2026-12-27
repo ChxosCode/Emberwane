@@ -1,3 +1,4 @@
+import { provideGraphVisit } from './graphVisit'
 import { computed, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { flightToolFor } from './flightTools'
 import { useActionLayout } from './compactLayout'
@@ -16,8 +17,15 @@ export function useFlightLayout(
   drawer: ElementRef,
 ) {
   const { compact, rail, narrowRail } = useActionLayout()
+  const graph = provideGraphVisit(
+    'flight',
+    display,
+    root,
+    computed(() => display.folded),
+  )
   const size = computed(() => (display.folded ? 'collapsed' : display.sheet))
   const editing = computed(() => !!ui.panel && !display.folded)
+  watch([() => ui.panel, () => ui.selected?.id, () => ui.editorRevision], () => graph.leave(false))
   const layout = computed(() => ({
     'compact-flight': compact.value,
     'side-editor': rail.value,
@@ -25,7 +33,9 @@ export function useFlightLayout(
     'editor-folded': display.folded,
     'editor-expanded': size.value === 'expanded' && !rail.value,
     'graph-shown': display.shown,
-    separate: display.shown && graphSeparate(display),
+    'graph-visit': graph.visiting,
+    'graph-pinned': graph.pinned,
+    separate: display.shown && !graph.visiting && graphSeparate(display),
   }))
   let scroll = 0
   function resize(next: SheetSize | 'reopen') {
@@ -46,6 +56,7 @@ export function useFlightLayout(
     }
   }
   function toggleFold() {
+    graph.leave(false)
     resize(display.folded ? 'reopen' : 'collapsed')
   }
   useNavigationSurface(
@@ -107,14 +118,18 @@ export function useFlightLayout(
     const bottom = bounds.bottom - deck.getBoundingClientRect().top
     deckHeight.value = deck.offsetHeight
     const beside = rail.value || !compact.value
-    const panel = editor.getBoundingClientRect()
+    const panel = (graph.visiting && chart ? chart : editor).getBoundingClientRect()
     const plot = chart?.getBoundingClientRect()
-    const lifted = display.shown && graphSeparate(display) && !!plot?.height
+    const lifted =
+      !graph.visiting &&
+      (graph.pinned || (display.shown && graphSeparate(display))) &&
+      !!plot?.height
     const gap = compact.value ? 4 : 8
     const top = Math.max(0, header + gap)
     const occupiedBottom = Math.max(
       bottom,
       !beside ? bounds.bottom - panel.top : 0,
+      !beside && plot?.height ? bounds.bottom - plot.top : 0,
       lifted && plot ? bounds.bottom - plot.top : 0,
     )
     const left = beside ? panel.right - bounds.left + gap : 0
@@ -176,5 +191,5 @@ export function useFlightLayout(
     window.visualViewport?.removeEventListener('scroll', schedule)
     cancelAnimationFrame(frame)
   })
-  return { compact, rail, narrowRail, size, editing, layout, resize, toggleFold, deckHeight }
+  return { graph, compact, rail, narrowRail, size, editing, layout, resize, toggleFold, deckHeight }
 }

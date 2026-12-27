@@ -2,7 +2,7 @@
 
 Flight lets you stop a meteor in midair. You can examine its last few milliseconds, compare predictions for the same incoming particle or change its mass and watch a hypothetical flight.
 
-**After editing**, check the autosave status beside Save underlying sky or in More. In this tab, **Restore last experiment** returns to one previous edited meteor. After a reload, look under **Explore → My scenarios → Private work** and choose **Resume** to reopen your autosave paused. **Open** starts at the saved opening. Choosing a model or moving the time cursor is safe while you explore.
+**After editing**, check the private autosave status in **More → Work** or **Save underlying sky**. Autosaving keeps unfinished work in this browser. An explicit save keeps the observation and any applied meteors. In this tab, **Restore last experiment** returns to one previous edited meteor. After a reload, look under **Explore → My scenarios → Private work** and choose **Resume** to reopen your autosave paused. **Open** starts at the saved opening. Choosing a model or moving the time cursor is safe while you explore.
 
 ## Compare two predictions in one minute
 
@@ -34,7 +34,11 @@ Select a secondary reading and choose **Make primary** to bring it forward. Choo
 
 **Watch** opens with the graph hidden. Choose **Graph** or press **G** to show or hide it. **Fold** or **K** sets aside the editor while keeping its draft. Fold and graph visibility work independently. The clock keeps its current play or pause state.
 
-**Expand timeline** temporarily moves the chart outside the editor. Restore its size to bring it back. Use **Keep detached** while expanded or **Detach** at normal size to leave it floating. **Attach** puts it back below the editor. On phones, a detached chart sits above the editor in portrait and beside it in landscape. If the keyboard covers the available room, finish typing to reveal the graph again.
+Choose **Visit graph** (outward arrows) beside the curve to use the editor space for the chart. **Mass** shows the current value. Select it to edit a trial or choose **Hide mass** to give the space back. For a first trial, return to **Experiment → Physical** and change a value or choose **Start Thermal trial**. Opening the adjustment leaves the model unchanged.
+
+Use **Editor** or **Folded view** to return with the current cursor, range and edits. Each workspace remembers whether its adjustment was open until you reload the tab. At high magnification, scroll within the panel or finish typing to see the full graph again.
+
+**Pin to playback** keeps the strip above the clock when space permits. Select the pin again to restore its previous placement. **Detach** and **Attach** set a new placement. On desktop **Expand timeline** lifts the graph temporarily. **Keep detached** leaves it floating when you restore the size. To reach the editor with the keyboard, Tab to **Skip to flight tools** and press Enter.
 
 - Drag the graph to pause and seek. The horizontal scale measures seconds from the original atmospheric crossing at 120 km. The UTC clock gives the corresponding instant in the sky.
 - Choose **Zoom** by the playback options or the magnifying glass beside **Chart readings** on a phone. Use **+** and **−** to change the time span around the cursor. **Full** restores the whole flight. Choose **Done** to keep the new range, then **Play** when ready. Closing without a change restores the previous play state.
@@ -63,13 +67,13 @@ Detection covers the whole event. **Watching best path** assumes you look at the
 ## Try a heavier particle
 
 1. In the Geminid example, open **Experiment → Physical**.
-2. Choose the **316** mg preset. At the original Thermal peak the trial emits about 3,887 W. Choose **Peak detail** to compare the curves without moving the clock. The new peak reaches about 4,162 W another 61.4 ms later. Select that peak to jump to it.
+2. Choose the **316** mg preset. At the original Thermal peak the trial emits about 3,887 W. The received magnitude at this cursor is −0.67. The brightest received light across the entire flight is −0.77 mag, at +1.246 s. Choose **Peak detail** to compare the curves without moving the clock. If space is tight, choose **Visit graph** first. The new peak reaches about 4,162 W another 61.4 ms later. Select that peak to jump to it.
 3. Compare the new light curve with Thermal. Change the graph to remaining mass. At the same time, how much of each body survives?
 4. In **Breakup**, try a split. Selecting a fragment changes its graph and measurements. The other fragments still contribute to the event’s light and detection. **Reset breakup** restores the original breakup rule and keeps your edited physical values.
 
 In **Tools**, **Emission** explores color and elemental composition. **Appearance** compares exposure and optics in slots A and B. **Illumination** explores the flash on the sky and ground. Element, illumination and surface graphs describe one solution. For these quantities the model rows compare **Emitted power at cursor**. Use **Chart readings** for the graph’s own units.
 
-**Enhanced** boosts displayed light 40×. Physical measurements and detection stay unchanged. **Tools → After flight** opens the glowing train and observer recovery studies. Select **Use Thermal** if prompted.
+**Enhanced** boosts displayed light 40×. Physical measurements and detection stay unchanged. Choose **Tools → Train** or **Tools → Observer recovery**. Open **After flight** for details and **Use Thermal** if needed. In **Experiment → Material**, **Composition · Element mixture** opens the corresponding emission editor. Browsing keeps the graph, color and physical model unchanged.
 
 ## Apply a meteor to the sky
 
@@ -99,7 +103,7 @@ When you leave an edited meteor, choose **Restore last experiment** from **Sky �
 
 ## Troubleshooting
 
-- **Invalid value?** Correct it within the displayed range or choose **Restore value**. Escape reverts the field draft. Invalid text stays in the editor.
+- **Invalid value?** Correct it within the displayed range or choose **Restore value**. In the focused field, Escape restores the applied value. Physical and Breakup drafts follow this meteor across tools, folding, rotation and graph visits. In a visit the next Escape closes the adjustment, then another returns to the editor. If a menu or Zoom is open, Escape closes it first. A successful private autosave can retain compatible drafts for Resume. Finish edits before changing meteor or leaving inspection. A reset or incompatible breakup choice can clear them.
 - **Last Thermal result?** Readings belong to the previous calculation. Try **Retry Thermal** after an interruption or choose **Revert settings**.
 - **Trial failed?** Retry an interrupted calculation. If it reached a limit, simplify breakup or choose **Restore previous settings**.
 - **Nothing visible?** Check the flight time. A model may have ended, the terrain may block it or the particle may emit no light. A dash indicates an unavailable reading.

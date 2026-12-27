@@ -57,6 +57,7 @@ export interface ScenarioLibraryController {
   opening: Scenario | null
   recent: boolean
   inspecting: boolean
+  readonly inspectionSaveNote: string
   demo: boolean
   error: string
   conflict: boolean

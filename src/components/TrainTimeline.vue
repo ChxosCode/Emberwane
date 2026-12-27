@@ -35,7 +35,7 @@ function toggle() {
   zoom.value = !zoom.value
   if (zoom.value && (age.value < 0 || age.value > span.value)) {
     seek(0)
-    stamp.value?.moved(props.record.endMs, 'Moved to end')
+    stamp.value?.moved(props.record.endMs, 'At flight end')
   } else stamp.value?.clearFeedback()
 }
 watch(age, (ms) => {
@@ -90,7 +90,9 @@ const current = computed(() => {
         :aria-description="
           zoom
             ? 'Showing the first 30 seconds after flight end.'
-            : 'Showing all 15 minutes after flight end.'
+            : age < 0 || age > 30000
+              ? 'Showing all 15 minutes. First 30 seconds moves the cursor to flight end.'
+              : 'Showing all 15 minutes after flight end.'
         "
         @click="toggle"
       >

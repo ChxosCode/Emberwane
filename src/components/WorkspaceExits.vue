@@ -49,8 +49,11 @@ watch(menu, () => dialog.value?.close(), { flush: 'sync' })
     >
       <component :is="icons[primary]" :size="16" aria-hidden="true" />
       <span>
-        <small v-if="visiting && study">Example</small>
         {{ actions[primary].label }}
+        <small v-if="study"
+          ><span v-if="visiting">Example<span class="return-rule"> · </span></span
+          ><span :class="{ 'return-rule': visiting }">{{ actions[primary].hint }}</span></small
+        >
       </span>
     </button>
     <button

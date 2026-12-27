@@ -1,0 +1,372 @@
+.graph-visit {
+  --visit-room: calc(100dvh - var(--base) - var(--fly-top));
+}
+.graph-visit.side-editor {
+  --visit-room: calc(100dvh - var(--pad-top) - var(--pad-bottom));
+}
+/* The live curve, reading controls and playback stay mounted throughout.
+   A graph visit borrows the editor column. Pinning moves the same strip. */
+:is(.flight-chart, .study-chart) .pin-graph[aria-pressed='true'] {
+  background: #283c38;
+  color: #acebd9;
+}
+:is(.flight-chart, .study-chart) :is([data-visit-graph], .pin-graph) svg {
+  flex: none;
+}
+:is(.graph-visit, .compact-flight, .study-compact)
+  :is(.plot-controls, .study-plot-actions)
+  button.plot-size {
+  display: none;
+}
+.hud :is(.workspace, .carbon-study).graph-visit :is(.flight-stack, .study-stack) {
+  max-height: var(--visit-room);
+  overflow: visible;
+}
+.hud :is(.workspace, .carbon-study).graph-visit :is(.flight-chart, .study-chart) {
+  height: min(var(--visit-room), max(410px, 65dvh));
+  min-height: 0;
+  max-height: var(--visit-room);
+  border-radius: var(--carbon-radius);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+:is(.workspace, .carbon-study).side-editor.graph-visit :is(.flight-chart, .study-chart) {
+  height: var(--visit-room);
+}
+:is(.workspace, .carbon-study).graph-visit :is(.flight-plot, .study-timeline) {
+  flex: 1;
+  min-height: 100px;
+  height: auto;
+}
+.visit-bar {
+  flex: none;
+  background: var(--carbon-panel);
+  min-width: 0;
+  font-size: 13px;
+  color: var(--carbon-text);
+  border-radius: 0 0 var(--carbon-radius) var(--carbon-radius);
+}
+.visit-actions,
+.graph-adjustment {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-top: 1px solid var(--line);
+}
+.visit-actions {
+  padding: 4px;
+  justify-content: space-between;
+}
+.visit-actions button {
+  background: var(--carbon-field);
+  color: var(--carbon-text);
+  min-height: var(--carbon-row);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--carbon-control);
+  min-width: 0;
+  gap: 4px;
+  padding: 4px 7px;
+  line-height: 1.25;
+  font-size: 13px;
+  font-weight: 560;
+}
+.visit-actions button svg {
+  flex: none;
+}
+.visit-actions [data-graph-return] {
+  max-width: 36%;
+}
+.visit-actions .pin-graph {
+  background: none;
+  width: var(--carbon-row);
+  flex: none;
+}
+.visit-actions [data-adjust-graph] {
+  text-align: left;
+  justify-content: space-between;
+  flex: 1;
+  max-width: 195px;
+}
+.visit-actions .ui-number {
+  color: var(--carbon-soft);
+  margin-inline-start: 5px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.visit-actions small {
+  color: var(--carbon-warning);
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.visit-actions button:hover {
+  background: var(--carbon-hover);
+}
+.visit-actions button:focus-visible,
+.graph-adjustment button:focus-visible {
+  background: var(--carbon-focus);
+  color: var(--carbon-focus-text);
+}
+.visit-actions button:focus-visible :is(.ui-number, small) {
+  color: inherit;
+}
+.graph-adjustment {
+  padding: 5px 9px;
+  gap: 10px;
+}
+.graph-adjustment .adjust-label {
+  font-weight: 600;
+}
+.graph-adjustment :is(.presets, .observer-switch) {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.graph-adjustment :is(.presets, .observer-switch) button {
+  flex: 1;
+  padding-inline: 3px;
+  min-height: var(--carbon-row);
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .workspace.compact-flight.editor-open:not(
+      .separate,
+      .graph-pinned,
+      .graph-visit
+    )[data-graph-size='normal'] {
+    --plot: clamp(114px, 17.5dvh, 154px);
+  }
+}
+@media (max-height: 460px), (max-width: 365px) and (max-height: 600px) {
+  .workspace.compact-flight.editor-open:not(
+      .graph-visit,
+      .separate,
+      .graph-pinned
+    )[data-graph-size='normal'] {
+    --plot: 90px;
+  }
+  .workspace.compact-flight.editor-open:not(.graph-visit, .separate, .graph-pinned) .flight-chart {
+    max-height: 90px;
+  }
+  @media (min-height: 301px) {
+    .workspace.compact-flight.editor-open:not(.graph-visit) .drawer {
+      min-height: min(100px, 32dvh);
+    }
+    .workspace.compact-flight.editor-open:not(.graph-visit) :is(.flight-stack, .flyout) {
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .workspace.compact-flight.editor-open:not(.graph-visit) .flyout {
+      min-height: min(156px, var(--room));
+    }
+    .workspace.compact-flight.editor-open:not(.graph-visit)
+      .flyout:has(.drawer[data-panel='experiment'])
+      .scientific-summary {
+      display: none;
+    }
+  }
+  .visit-actions button,
+  .graph-adjustment :is(.presets, .observer-switch) button {
+    min-height: 35px;
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  .visit-actions {
+    gap: 3px;
+    padding: 3px;
+  }
+  .graph-adjustment {
+    padding-block: 3px;
+  }
+}
+:is(.workspace, .carbon-study).graph-pinned {
+  --pin-height: 108px;
+}
+:is(.workspace, .carbon-study).graph-pinned :is(.flight-chart, .study-chart) {
+  position: fixed;
+  height: var(--pin-height);
+  max-height: var(--pin-height);
+  bottom: var(--base);
+  left: var(--desk-left);
+  right: var(--desk-right);
+  margin-inline: auto;
+  width: min(740px, 100% - var(--desk-left) - var(--desk-right));
+  z-index: 3;
+  pointer-events: auto;
+  background: var(--carbon-deep);
+  border-radius: var(--carbon-radius);
+  box-shadow: var(--carbon-shadow);
+}
+.hud
+  :is(.workspace, .carbon-study).graph-pinned:not(.side-editor)
+  :is(.flight-stack, .study-stack) {
+  max-height: calc(var(--room) - var(--pin-height) - var(--space));
+}
+.hud
+  :is(.workspace.compact-flight, .carbon-study.study-compact).graph-pinned:not(.side-editor)
+  :is(.flight-stack, .study-stack) {
+  bottom: calc(var(--base) + var(--pin-height) + var(--space));
+  max-height: min(45dvh, var(--room) - var(--pin-height) - var(--space));
+}
+.hud
+  :is(.workspace.compact-flight, .carbon-study.study-compact).graph-pinned.editor-expanded:not(
+    .side-editor
+  )
+  :is(.flight-stack, .study-stack) {
+  max-height: calc(var(--room) - var(--pin-height) - var(--space));
+}
+:is(.workspace, .carbon-study).graph-pinned.side-editor :is(.flight-chart, .study-chart) {
+  left: calc(var(--desk-left) + var(--column) + 10px);
+  width: auto;
+}
+@media (max-height: 460px) {
+  :is(.workspace, .carbon-study).graph-pinned {
+    --pin-height: 90px;
+  }
+}
+/* When the keyboard occupies the sky, the edit and its correction take
+   priority. Scroll to the plot at extreme zoom without losing the exit. */
+.graph-visit .visit-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--carbon-panel);
+}
+@media (max-height: 300px) {
+  /* At very high zoom an explicit adjustment replaces the plot. Keeping
+     the field mounted protects focus and the correction during a resize. */
+  .hud .graph-visit:has(.graph-adjustment) :is(.flight-plot, .study-timeline) {
+    display: none;
+  }
+  .hud .graph-visit .visit-bar {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    margin-top: auto;
+    min-height: 0;
+  }
+  .hud .graph-visit .visit-actions {
+    flex: none;
+  }
+  .hud .graph-visit .graph-adjustment {
+    overflow-y: auto;
+    align-items: start;
+    --control-height: 36px;
+  }
+  .graph-adjustment .flight-mass .correction button {
+    min-height: 34px;
+  }
+  .hud .workspace.graph-visit .flight-plot {
+    min-height: 78px;
+  }
+}
+@media (max-width: 559px) and (max-height: 300px) {
+  /* Match the short Flight column's 4px inset. Leave a gap above the
+     first field even with touch-sized buttons in the header. */
+  .hud.flight-hud:has(.workspace.graph-visit) > header {
+    --carbon-row: 39px;
+    padding-top: max(4px, var(--visible-top));
+  }
+}
+:root[data-keyboard='inspection'] .workspace.graph-visit .flight-stack {
+  max-height: var(--visit-room);
+}
+:root[data-keyboard='inspection'] .graph-visit .visit-bar {
+  display: contents;
+}
+:root[data-keyboard='inspection'] .graph-visit :is(.graph-adjustment, .visit-actions) {
+  flex: none;
+  z-index: 1;
+}
+:root[data-keyboard='inspection'] .graph-visit .graph-adjustment {
+  scroll-margin-bottom: 56px;
+}
+:root[data-keyboard='inspection']
+  :is(.workspace, .carbon-study).graph-pinned:not(.side-editor)
+  :is(.flight-stack, .study-stack) {
+  bottom: var(--base);
+  max-height: var(--room);
+}
+/* A study has a second time-range row. Reserve both rows while editing
+   and keep the time ticks outside the plot's hit area. */
+.carbon-study.study-compact:not(.graph-visit, .separate, .graph-pinned)[data-graph-size='normal'] {
+  --plot: clamp(145px, 19dvh, 164px);
+}
+.carbon-study.study-compact:not(.graph-visit) .study-timeline .chart-tools :is(button, select) {
+  height: 34px;
+  min-height: 34px;
+}
+.carbon-study.study-compact:not(.graph-visit) .study-timeline {
+  gap: 3px;
+  padding-block: 4px;
+}
+.carbon-study.study-compact:not(.graph-visit) .study-timeline .key {
+  display: none;
+}
+@media (max-height: 460px) {
+  .carbon-study.study-compact:not(
+      .graph-visit,
+      .separate,
+      .graph-pinned
+    )[data-graph-size='normal'] {
+    --plot: 118px;
+  }
+  .carbon-study.study-compact:not(.graph-visit) .study-timeline .chart-tools :is(button, select) {
+    min-height: 30px;
+    height: 30px;
+  }
+}
+.carbon-study.graph-pinned .study-timeline {
+  padding-block: 4px;
+  gap: 3px;
+}
+.carbon-study.graph-pinned .study-timeline .key {
+  display: none;
+}
+.carbon-study.graph-pinned .study-timeline .chart-tools {
+  flex-wrap: nowrap;
+}
+@container (max-width:510px) {
+  .carbon-study.graph-pinned .study-timeline .chart-tools select {
+    flex: 1;
+    min-width: 66px;
+  }
+  .carbon-study.graph-pinned .study-timeline .chart-tools :is(.caption, .windows) {
+    display: none;
+  }
+  .carbon-study.graph-pinned .study-timeline .chart-tools button.range {
+    order: 0;
+  }
+}
+
+:root[data-keyboard='inspection'] .workspace.graph-visit .flight-plot {
+  min-height: 66px;
+}
+:root[data-keyboard='inspection'] .workspace.graph-visit .visit-actions button {
+  min-height: 36px;
+}
+:root[data-keyboard='inspection'][data-short-keyboard]
+  .workspace.graph-visit:has(.graph-adjustment)
+  .flight-plot {
+  display: none;
+}
+:root[data-keyboard='inspection'][data-short-keyboard] .workspace.graph-visit .flight-chart {
+  max-height: var(--available-height);
+  height: auto;
+}
+
+/* Leave a complete result and action in view when touch-sized controls
+   occupy more of a laptop-height column. Keep the full desktop plot
+   when there is room, even at coarse pointer sizes. */
+@media (min-width: 761px) and (min-height: 601px) {
+  .workspace.editor-open.graph-shown:not(
+      .separate,
+      .graph-visit,
+      .graph-pinned
+    )[data-graph-size='normal']:has(.drawer[data-panel='experiment']) {
+    --plot: clamp(120px, 100dvh - 349px - 6 * var(--carbon-row), 224px);
+  }
+}

@@ -32,7 +32,10 @@ const shower = computed(() => ui.shower)
     </template>
     <template v-else-if="ui.trainMode">
       <h3>Persistent train</h3>
-      <p>Drag the graph to follow the vapor. The clock measures time from flight end.</p>
+      <p>
+        Choose <strong>Graph</strong> if the chart is hidden. Drag to follow the vapor. Zero is
+        flight end.
+      </p>
       <p>
         Open <strong>Wind</strong> to change the drift. Choose <strong>Fit</strong> to frame the
         train.
@@ -53,8 +56,9 @@ const shower = computed(() => ui.shower)
             trial to finish before replaying.
           </p>
           <p>
-            The original sky stays unchanged. This tab can restore one previous edited meteor per
-            observation. After a reload, look for <strong>Resume work</strong> in Explore.
+            Use <strong>Apply to sky</strong> to review a change to the working sky. Save the sky
+            separately. A private autosave can resume an unfinished trial. This tab can also restore
+            one previous edited meteor per observation.
           </p>
         </template>
       </template>
@@ -89,8 +93,8 @@ const shower = computed(() => ui.shower)
           its original sky model.
         </p>
         <p v-else-if="tool.id === 'after'">
-          Follow glowing vapor in <strong>Persistent train</strong> or compare two simulated
-          observers in <strong>Study recovery</strong>.
+          Follow glowing vapor in <strong>Simulate persistent train</strong> or compare two
+          simulated observers in <strong>Study recovery</strong>.
         </p>
         <p v-else>
           Choose <strong>Physical</strong> to illuminate the sky. Pin a direction to measure its
@@ -108,8 +112,8 @@ const shower = computed(() => ui.shower)
       </template>
       <template v-else>
         <p>
-          Drag the graph to pause and scrub. Choose <strong>Emission peak</strong> to find maximum
-          emitted light.
+          Watch starts with the graph hidden. Choose <strong>Graph</strong>, then drag the curve to
+          pause and scrub. <strong>Emission peak</strong> jumps to maximum emitted light.
         </p>
         <p>
           See the brightness at your site in
@@ -170,6 +174,12 @@ const shower = computed(() => ui.shower)
       Select a reading in the editor summary to replace it. Choosing a reading already on display
       swaps the two positions. Fold the editor to keep the readings in view. Use
       <strong>Graph</strong> to hide or bring back the chart independently.
+    </p>
+    <p v-if="ui.inspecting">
+      Choose <strong>Visit graph</strong> beside the curve. Select
+      <strong>{{ ui.trainMode ? 'Wind' : ui.recoveryMode ? 'Observer' : 'Mass' }}</strong> to show
+      the adjustment. <strong>Editor</strong> or <strong>Folded view</strong> returns with your
+      edits. <strong>Pin to playback</strong> keeps the strip by the clock when it fits.
     </p>
     <p v-if="example">
       <strong>Leave example</strong> returns to your previous sky. Look in

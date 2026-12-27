@@ -254,74 +254,6 @@ function resetWithFeedback() {
       </div>
       <p>Illuminance is instantaneous. Exposure accumulates through the cursor time.</p>
     </template>
-    <template v-else-if="s.tab === 'response'">
-      <template v-if="settings.mode === 'reference'">
-        <p>Reference has no delayed loss or eye glare. Select Adaptation to edit the response.</p>
-      </template>
-      <template v-else>
-        <label class="heading"
-          >Starting state
-          <select aria-label="Starting state" :value="start" @change="preset">
-            <option v-for="(title, key) in initial" :key="key" :value="key">{{ title }}</option>
-          </select>
-        </label>
-        <label
-          v-for="[key, title, min, max, step, unit, scale] in parameters"
-          :key="key"
-          class="slider"
-        >
-          {{ title }}
-          <input
-            type="range"
-            :aria-label="title"
-            :aria-valuetext="quantity(Number((settings[key] * scale).toFixed(2)), unit)"
-            :min="min"
-            :max="max"
-            :step="step"
-            :value="settings[key] * scale"
-            :style="{ '--level': (100 * (settings[key] * scale - min)) / (max - min) + '%' }"
-            @input="s.adjust({ [key]: number($event) / scale })"
-            @change="s.flush"
-          />
-          <b class="ui-number">{{ Number((settings[key] * scale).toFixed(2)) }}{{ unit }}</b>
-        </label>
-        <label class="check"
-          ><input
-            type="checkbox"
-            aria-label="Eye glare"
-            :checked="settings.glare"
-            @change="s.edit({ glare: !settings.glare })"
-          />Eye glare</label
-        >
-        <p>
-          {{ glareRange && settings.glare ? 'Within 1°, glare is capped. ' : '' }}Starting loss is
-          assumed at entry. Decay times and strength are illustrative.
-        </p>
-      </template>
-      <div class="heading rule">
-        <strong>Peak sensitivity loss</strong
-        ><span>{{ eyeValue(history.peakDeficitMag) }} mag</span>
-      </div>
-      <button
-        aria-label="Within 0.05 mag · Jump to observer recovery"
-        :aria-description="
-          history.recoveredMs === null
-            ? 'Within 0.05 magnitudes of baseline sensitivity throughout'
-            : 'Return to within 0.05 magnitudes of baseline sensitivity, ' +
-              timeFromFlightEnd(history.recoveredMs - history.endMs)
-        "
-        :disabled="!!s.notice || history.recoveredMs === null"
-        @click="emit('seek', history.recoveredMs!)"
-      >
-        Within 0.05 mag
-        {{
-          history.recoveredMs === null
-            ? 'throughout'
-            : ageLabel(history.recoveredMs - history.endMs)
-        }}
-      </button>
-      <p>This measures sensitivity recovery. A particular star can return earlier or later.</p>
-    </template>
     <template v-else-if="s.tab === 'target'">
       <div class="heading"><strong>Catalog star</strong><span>Shared by both observers</span></div>
       <div class="row group ui-segments">
@@ -447,7 +379,7 @@ function resetWithFeedback() {
         </p>
       </template>
     </template>
-    <template v-else>
+    <template v-else-if="s.tab === 'readings'">
       <div class="heading"><strong>Light at fixed gaze</strong><span>At cursor</span></div>
       <dl class="ui-readings">
         <dt>Ambient</dt>
@@ -508,26 +440,97 @@ function resetWithFeedback() {
         {{ title }}
       </button>
     </div>
-    <p v-if="settings.mode === 'reference'">Sky contrast only. No delayed loss or eye glare.</p>
+    <p v-if="settings.mode === 'reference' && s.tab !== 'response'">
+      Sky contrast only. No delayed loss or eye glare.
+    </p>
     <p v-else-if="settings.mode === 'diagnostic'" class="warn">
       Only the displayed sensitivity loss is tripled. Readings keep the modeled values.
     </p>
-    <p v-else>Illustrative sensitivity and glare at a fixed gaze.</p>
+    <p v-else-if="settings.mode !== 'reference'">
+      Illustrative sensitivity and glare at a fixed gaze.
+    </p>
+    <template v-if="s.tab === 'response'">
+      <template v-if="settings.mode === 'reference'">
+        <p>Reference has no delayed loss or eye glare. Select Adaptation to edit the response.</p>
+      </template>
+      <template v-else>
+        <label class="heading"
+          >Starting state
+          <select aria-label="Starting state" :value="start" @change="preset">
+            <option v-for="(title, key) in initial" :key="key" :value="key">{{ title }}</option>
+          </select>
+        </label>
+        <label
+          v-for="[key, title, min, max, step, unit, scale] in parameters"
+          :key="key"
+          class="slider"
+        >
+          {{ title }}
+          <input
+            type="range"
+            :aria-label="title"
+            :aria-valuetext="quantity(Number((settings[key] * scale).toFixed(2)), unit)"
+            :min="min"
+            :max="max"
+            :step="step"
+            :value="settings[key] * scale"
+            :style="{ '--level': (100 * (settings[key] * scale - min)) / (max - min) + '%' }"
+            @input="s.adjust({ [key]: number($event) / scale })"
+            @change="s.flush"
+          />
+          <b class="ui-number">{{ Number((settings[key] * scale).toFixed(2)) }}{{ unit }}</b>
+        </label>
+        <label class="check"
+          ><input
+            type="checkbox"
+            aria-label="Eye glare"
+            :checked="settings.glare"
+            @change="s.edit({ glare: !settings.glare })"
+          />Eye glare</label
+        >
+        <p>
+          {{ glareRange && settings.glare ? 'Within 1°, glare is capped. ' : '' }}Starting loss is
+          assumed at entry. Decay times and strength are illustrative.
+        </p>
+      </template>
+      <div class="heading rule">
+        <strong>Peak sensitivity loss</strong
+        ><span>{{ eyeValue(history.peakDeficitMag) }} mag</span>
+      </div>
+      <button
+        aria-label="Within 0.05 mag · Jump to observer recovery"
+        :aria-description="
+          history.recoveredMs === null
+            ? 'Within 0.05 magnitudes of baseline sensitivity throughout'
+            : 'Return to within 0.05 magnitudes of baseline sensitivity, ' +
+              timeFromFlightEnd(history.recoveredMs - history.endMs)
+        "
+        :disabled="!!s.notice || history.recoveredMs === null"
+        @click="emit('seek', history.recoveredMs!)"
+      >
+        Within 0.05 mag
+        {{
+          history.recoveredMs === null
+            ? 'throughout'
+            : ageLabel(history.recoveredMs - history.endMs)
+        }}
+      </button>
+      <p>This measures sensitivity recovery. A particular star can return earlier or later.</p>
+    </template>
     <p v-if="inspection.trainEnabled">Visible train light is excluded from this flash study.</p>
     <div class="row group rule">
       <button
-        aria-label="Reset observer"
+        aria-description="Reset this observer’s gaze and response. Keep the target and the other observer."
         :title="'Reset observer ' + s.slot"
         @click="resetWithFeedback"
       >
-        <RotateCcw />Reset
+        <RotateCcw />Reset observer {{ s.slot }}
       </button>
       <button
-        :aria-label="'To ' + s.other + ' · Copy observer'"
-        :aria-description="'From ' + s.slot + ' to ' + s.other"
+        aria-description="Copy gaze and response settings. Keep the shared target."
         @click="copy"
       >
-        <Copy />{{ 'To ' + s.other }}
+        <Copy />Copy {{ s.slot }} to {{ s.other }}
       </button>
       <button
         aria-label="Wide"

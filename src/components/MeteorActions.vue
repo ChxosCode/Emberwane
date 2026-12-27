@@ -1,15 +1,20 @@
 <script setup lang="ts">
+import MeteorApply from './MeteorApply.vue'
 import { inject } from 'vue'
 import { Telescope, Undo2 } from '@lucide/vue'
 import { meteorActionsKey } from '../observer/meteorActions'
 import type { FlightInspection } from '../observer/useFlightInspection'
 
-defineProps<{ ui: FlightInspection; draft: boolean }>()
+defineProps<{ ui: FlightInspection; draft: boolean; secondary?: boolean }>()
 const actions = inject(meteorActionsKey)!
-const { state, canApply, appliedVisibility } = actions
+const { state, appliedVisibility } = actions
 </script>
 <template>
-  <section v-if="!ui.experimentReason" class="author" aria-label="Meteor in observation">
+  <section
+    v-if="!ui.experimentReason && (!secondary || ui.applied || state.notice || state.undo)"
+    class="author"
+    aria-label="Meteor in observation"
+  >
     <p v-if="ui.applied" class="applied">
       <bdi v-if="ui.applied.definition.name">{{ ui.applied.definition.name }} · </bdi
       >{{ ui.applied.definition.role === 'replacement' ? 'Replacement' : 'Independent meteor' }} ·
@@ -23,32 +28,7 @@ const { state, canApply, appliedVisibility } = actions
     >
       {{ state.notice }}
     </p>
-    <button
-      v-if="!ui.trial && ui.originalTrial"
-      :disabled="draft"
-      class="ui-button"
-      @click="ui.experiment(ui.originalTrial)"
-    >
-      Start Thermal trial
-    </button>
-    <button
-      v-else-if="ui.trialStatus === 'ready' && ui.current !== 'experiment'"
-      class="ui-button"
-      @click="ui.activate('experiment')"
-    >
-      View experiment
-    </button>
-    <button
-      v-else
-      :class="ui.appliedMatch ? 'ui-button' : 'ui-primary'"
-      :disabled="!canApply || draft"
-      aria-haspopup="dialog"
-      @click="actions.review"
-    >
-      {{
-        ui.applied ? (ui.appliedMatch ? 'Review applied meteor' : 'Update meteor') : 'Apply to sky'
-      }}
-    </button>
+    <MeteorApply v-if="!secondary" :ui="ui" :draft="draft" />
     <template v-if="ui.applied">
       <button
         v-if="!ui.appliedMatch"

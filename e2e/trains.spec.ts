@@ -198,7 +198,7 @@ test.describe('Atmospheric replay', () => {
     await page.keyboard.press('Shift+l')
     await expect(age).toHaveText('+1:02')
     await expect(button(page, 'First 30 seconds')).toHaveAccessibleDescription(
-      'Showing all 15 minutes after flight end.',
+      'Showing all 15 minutes. First 30 seconds moves the cursor to flight end.',
     )
     await page.keyboard.press('j')
     await expect(age).toHaveText('+0:52')

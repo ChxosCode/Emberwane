@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import MeteorApply from './MeteorApply.vue'
 import { Crosshair } from '@lucide/vue'
 import { flightSubject } from '../observer/flightReadings'
 import { decimal, magnitude, significant, standalone } from '../observer/measurements'
 import { modelLabels } from '../observer/plot'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import type { FlightSolution, Model } from '../simulation/solutions'
+import type { Sighting } from '../simulation/visibility/sightings'
 
-const { ui, readMagnitude } = defineProps<{
+const { ui, readReceived, receivedMag } = defineProps<{
   ui: FlightInspection
-  readMagnitude: (solution: FlightSolution) => number | null
+  receivedMag: number | null
+  readReceived: (solution: FlightSolution) => Pick<Sighting, 'receivedMag' | 'receivedMs'> | null
 }>()
 const emit = defineEmits<{ peak: [model: Model] }>()
 
@@ -27,10 +30,12 @@ const result = computed(() => {
 })
 // Received light depends on the whole flight and site. Keep both assessments
 // independent of the moving cursor and the selected fragmentation branch.
-const before = computed(() => baseline.value && readMagnitude(baseline.value))
-const after = computed(() =>
-  result.value === baseline.value ? before.value : result.value && readMagnitude(result.value),
+const reference = computed(() => baseline.value && readReceived(baseline.value))
+const received = computed(() =>
+  result.value === baseline.value ? reference.value : result.value && readReceived(result.value),
 )
+const before = computed(() => reference.value?.receivedMag)
+const after = computed(() => received.value?.receivedMag)
 const source = computed(() => (ui.applied ? 'Applied meteor' : 'Thermal'))
 const change = computed(() => {
   const a = before.value
@@ -57,39 +62,43 @@ const offset = computed(() => {
   return decimal(Math.abs(delta), 1) + ' ms ' + (delta > 0 ? 'ahead' : 'ago')
 })
 const elapsed = (time: number) => ((time - ui.start) / 1000).toFixed(3) + ' s'
+const receivedAt = computed(
+  () => received.value && 'Peak received at ' + elapsed(received.value.receivedMs) + ' after entry',
+)
 </script>
 
 <template>
   <section v-if="result && subject" class="impact" aria-label="Experiment results">
-    <div class="change" :title="'Brightest received over the whole flight · ' + source">
-      <span class="ui-sr-only"
-        >Brightest received over the whole flight. {{ source
-        }}{{ change ? ' to trial' : '' }}.</span
-      >
-      <template v-if="after != null">
-        <span>
-          <strong>{{
-            change ?? (ui.trial && !ui.appliedMatch ? 'Brightest received' : source + ' prediction')
-          }}</strong>
-          <small v-if="change"> vs {{ source }}</small>
-        </span>
-        <span class="number">
-          <template v-if="change">{{ magnitude(before) }} → </template>{{ magnitude(after) }} mag
-        </span>
-      </template>
-      <template v-else-if="!result.light.peak">This meteor produces no visible light.</template>
-      <template v-else>The horizon or terrain hides this meteor.</template>
+    <div class="change" v-if="after != null" :title="receivedAt || undefined">
+      <b>Peak received · whole flight</b>
+      <span class="number">
+        <template v-if="change">{{ magnitude(before) }} → </template>{{ magnitude(after) }} mag
+      </span>
+      <span class="ui-sr-only">{{ receivedAt }}</span>
     </div>
-    <small v-if="ui.current !== model"
-      >Showing {{ modelLabels[model] }} · Sky shows {{ modelLabels[ui.current] }}</small
-    >
-    <small v-else-if="ui.selectedBranch">Power and peak · {{ flightSubject(ui) }}</small>
+    <div v-if="after != null" class="change">
+      <strong v-if="change">{{ change }}</strong>
+      <small v-if="change">{{ source }} → Trial</small>
+      <small v-else-if="ui.trial && !ui.appliedMatch"
+        >Trial · No visible {{ source }} baseline</small
+      >
+      <small v-else>{{ source }} prediction</small>
+    </div>
+    <p v-else-if="!result.light.peak">This meteor produces no visible light.</p>
+    <p v-else>The horizon or terrain hides this meteor.</p>
+    <small v-if="ui.current !== model">
+      Showing {{ modelLabels[model] }} · Sky shows {{ modelLabels[ui.current] }}
+    </small>
+    <small v-else-if="ui.selectedBranch">Cursor and emission peak · {{ flightSubject(ui) }}</small>
+    <div class="cursor">
+      <small>At cursor</small>
+      <b class="number">{{ power }}</b>
+      <time class="number">+{{ elapsed(ui.utcMs) }}</time>
+      <span v-if="ui.current === model" class="number" title="Received at cursor">
+        <small>Received</small> {{ magnitude(receivedMag) }} mag
+      </span>
+    </div>
     <div class="comparison">
-      <div class="cursor">
-        <small>At cursor</small>
-        <b class="number">{{ power }}</b>
-        <time class="number">+{{ elapsed(ui.utcMs) }}</time>
-      </div>
       <button
         class="seek"
         :aria-label="'Jump to ' + model + ' emission peak'"
@@ -117,61 +126,62 @@ const elapsed = (time: number) => ((time - ui.start) / 1000).toFixed(3) + ' s'
         </span>
         <Crosshair :size="16" aria-hidden="true" />
       </button>
+      <MeteorApply :ui="ui" :draft="false" />
     </div>
   </section>
+  <MeteorApply v-else :ui="ui" :draft="false" />
 </template>
 
 <style scoped>
 .impact {
-  padding-block: 9px 10px;
+  padding-block: 6px;
   border-block: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 .change,
+.cursor,
 .comparison {
   display: flex;
-  gap: 5px 10px;
-  justify-content: space-between;
+  gap: 3px 8px;
   align-items: center;
+  flex-wrap: wrap;
+  font-size: var(--size-note);
 }
 .change {
-  flex-wrap: wrap;
-  margin-bottom: 7px;
+  justify-content: space-between;
 }
 strong {
-  color: #98e2c1;
-  font-weight: 600;
-}
-.comparison {
-  margin-top: 4px;
-}
-.cursor,
-.seek span {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
+  color: var(--mint);
+  font-weight: 550;
 }
 .cursor {
-  flex: 0 0 25%;
+  margin-block: 5px;
+}
+.cursor time {
+  margin-right: auto;
+}
+.cursor small {
+  font-family: var(--font-ui);
 }
 small,
 .cursor time {
   color: var(--secondary);
-  font-size: var(--size-axis);
+  font-size: var(--size-note);
 }
 .number {
   font: 500 var(--size-note)/1.25 var(--font-mono);
 }
-.cursor b {
-  font-size: var(--size-title);
-  font-weight: 600;
-}
 .seek {
   min-width: 0;
-  flex: 1;
-  padding: 9px 10px;
+  flex: 1 1 205px;
+  padding: 5px 8px;
   justify-content: space-between;
   text-align: left;
+}
+.seek span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
 }
 .seek span + span {
   text-align: right;
@@ -179,31 +189,34 @@ small,
 .seek svg {
   flex: none;
 }
-@container (max-width: 340px) {
+@container (max-width: 370px) {
+  .cursor {
+    column-gap: 5px;
+  }
   .comparison {
     gap: 6px;
   }
   .seek {
-    padding: 8px 5px;
+    flex-basis: 165px;
+    padding-inline: 5px;
   }
   .seek svg {
     display: none;
   }
-  .cursor b {
-    font-size: var(--size-body);
+  .comparison button[aria-haspopup='dialog'] {
+    max-width: 128px;
+    padding-inline: 5px;
   }
 }
-@container (max-width: 264px) {
-  .seek {
-    display: grid;
-    gap: 3px;
-    flex: 1 1 auto;
+@container (max-width: 300px) {
+  .comparison button[aria-haspopup='dialog'] {
+    max-width: none;
   }
-  .seek span + span {
-    text-align: left;
+  .comparison button {
+    flex-basis: 100%;
   }
-  .cursor {
-    flex-basis: 40%;
+  .cursor time {
+    order: 3;
   }
 }
 </style>

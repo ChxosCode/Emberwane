@@ -11,6 +11,9 @@ export function shouldCommitDraft(event: Event) {
       event.relatedTarget.closest('[data-resize-editor]')
     )
       return false
+    // WebKit can send focus to the surrounding HUD on a button click or
+    // tap. The pressed layout control still owns this blur in that case.
+    if (document.querySelector('[data-resize-editor]:active')) return false
     if (document.querySelector('dialog[data-interruption][open]')) return false
   }
   return true

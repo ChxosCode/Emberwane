@@ -5,6 +5,29 @@ import { defaultConditions } from '../simulation/visibility/environment'
 import { setupDraft } from './setupDraft'
 import { createDraftRegistry, locationDrafts, setupDrafts } from './workspaceDrafts'
 
+it('owns one raw trial value per field, including empty text, until correction or a new investigation', () => {
+  const registry = createDraftRegistry(() => true)
+  const mass = { editor: 'experiment', field: 'massMg', text: '0.001' } as const
+  const count = { editor: 'breakup', field: 'count', text: '' } as const
+  registry.restore('investigation', [mass, count])
+  const undo = registry.backup()
+  expect(registry.trialText('breakup', 'count')).toBe('')
+  expect(registry.writeTrial('experiment', 'massMg', '0.001')).toBe(false)
+  expect(registry.writeTrial('experiment', 'massMg', '-1')).toBe(true)
+  const saved = registry.capture('investigation')
+  expect(saved).toEqual([count, { ...mass, text: '-1' }])
+  expect(registry.capture('observation')).toEqual([])
+  registry.clear('investigation', 'breakup')
+  expect(registry.capture('investigation')).toEqual([{ ...mass, text: '-1' }])
+  registry.writeTrial('experiment', 'massMg', null)
+  expect(registry.capture('investigation')).toEqual([])
+  undo()
+  expect(registry.capture('investigation')).toEqual([mass, count])
+  registry.restore('investigation', [])
+  expect(registry.trialText('experiment', 'massMg')).toBeNull()
+  expect(saved).toEqual([count, { ...mass, text: '-1' }])
+})
+
 it('reads only the requested workspace on demand, detaches its strings and retires closed editors', () => {
   let inspecting = false
   const registry = createDraftRegistry(() => inspecting)
