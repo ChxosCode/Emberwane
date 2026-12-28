@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronsLeftRight,
   CircleHelp,
+  ChartLine,
   Columns2,
   Eye,
   EyeOff,
@@ -26,7 +27,19 @@ import { terrainBlocks } from '../../../src/landscapes/obstruction'
 import { cloudDirection, createCloudOptics } from '../../../src/simulation/clouds/direct'
 import { cloudPreset } from '../../../src/simulation/clouds/config'
 import { groups, scenes, names } from './scenes'
-import { methods, sample, type Method } from './bridge'
+import {
+  historicalModes,
+  methods,
+  sample,
+  studyTimes,
+  type HistoricalMode,
+  type Hold,
+  type Method,
+} from './bridge'
+import { activityAt } from '../../../src/astronomy/comets/activity'
+import ActivityGraph from './ActivityGraph.vue'
+import ComparisonPanel from './ComparisonPanel.vue'
+import { graphValue, type Measurement } from './graph'
 import { LunarStatus, useStudy } from './study'
 import { step, bookmarks } from './transport'
 import { historicalMarks, historyScenes, relocate } from './history'
@@ -46,12 +59,21 @@ const clouds = study.clouds
 const refPlate = useTemplateRef('refPlate')
 const controls = useTemplateRef('controls')
 const observer = useTemplateRef('observer')
+const compare = useTemplateRef('compare')
+const graphButton = useTemplateRef('graphButton')
+const graphOpen = ref(false)
+const metric = ref<Measurement>('magnitude')
 const help = useTemplateRef('help')
 const heading = useTemplateRef('heading')
 const hidden = ref(false)
-type Panel = 'sky' | 'help' | 'site'
+type Panel = 'sky' | 'help' | 'site' | 'compare'
 const panel = ref<Panel | null>(null)
-const titles = { sky: 'Sky controls', help: 'Study guide', site: 'Location' }
+const titles = {
+  sky: 'Sky controls',
+  help: 'Study guide',
+  site: 'Location',
+  compare: 'Compare appearances',
+}
 const history = computed(() => study.scene.history)
 const landmarks = computed(() => historicalMarks(study.scene))
 const full = ref(!!document.fullscreenElement)
@@ -60,8 +82,25 @@ const trouble = ref('')
 const mark = ref(false)
 const aspect = ref(innerWidth / innerHeight)
 const scale = [72, 32, 12, 2]
+const clocks = computed(() => studyTimes(study.utcMs, settings.hold))
+const skyHeld = computed(() => settings.hold?.kind === 'sky')
+const activity = computed(() =>
+  history.value ? activityAt(history.value.id, clocks.value.appearance) : null,
+)
+const modeTitle = computed(() =>
+  settings.split
+    ? settings.swapped
+      ? 'Fixed / Evolving'
+      : 'Evolving / Fixed'
+    : settings.mode === 'fixed'
+      ? 'Fixed Hybrid · ' + study.scene.id
+      : historicalModes[settings.mode],
+)
+function stamp(utc: number) {
+  return new Date(utc).toISOString().slice(0, 19).replace('T', ' ') + ' UTC'
+}
 const target = computed(() =>
-  sample(study.scene, settings.freeze ? study.scene.anchorUtcMs : study.utcMs),
+  sample(study.scene, settings.freeze ? study.scene.anchorUtcMs : clocks.value.sky),
 )
 const position = computed(() => target.value?.position)
 const comparisonId = computed(
@@ -75,7 +114,7 @@ const shownId = computed(() => moment.value ?? study.scene.id)
 const beam = computed(() => clouds.field && createCloudOptics(clouds.field))
 const pass = computed(() => {
   if (blocked.value || below.value || !target.value || !beam.value) return null
-  const percent = 100 * beam.value.ray(cloudDirection(target.value.head.axis), study.utcMs)
+  const percent = 100 * beam.value.ray(cloudDirection(target.value.head.axis), clocks.value.sky)
   return percent < 0.1 ? '<0.1%' : percent > 99.9 ? '>99.9%' : percent.toFixed(1) + '%'
 })
 const head = computed(() => {
@@ -115,6 +154,21 @@ function toggleSplit() {
   if (settings.split && settings.primary === settings.secondary)
     settings.secondary = settings.primary === 'C' ? 'B' : 'C'
 }
+function mode(next: HistoricalMode) {
+  settings.mode = next
+  settings.split = false
+}
+function hold(kind: Hold['kind'] | null) {
+  if (kind === settings.hold?.kind) kind = null
+  settings.hold = kind ? { kind, utcMs: study.utcMs } : null
+  if (kind && !settings.split) settings.mode = 'evolving'
+  if (kind) gestures.reset()
+}
+function graph(on: boolean) {
+  panel.value = null
+  graphOpen.value = on
+  if (!on) void nextTick(() => graphButton.value?.focus({ preventScroll: true }))
+}
 function aim(fov?: number) {
   if (!below.value && target.value) {
     study.view.azimuth = target.value.az
@@ -149,7 +203,14 @@ function openPanel(kind: Panel | null, restore = true) {
   if (panel.value) void nextTick(() => heading.value?.focus({ preventScroll: true }))
   else if (restore)
     void nextTick(() =>
-      (last === 'sky' ? controls : last === 'site' ? observer : help).value?.focus({
+      (last === 'sky'
+        ? controls
+        : last === 'site'
+          ? observer
+          : last === 'compare'
+            ? compare
+            : help
+      ).value?.focus({
         preventScroll: true,
       }),
     )
@@ -216,6 +277,7 @@ function key(e: KeyboardEvent) {
   if (k === 'escape') {
     if (panel.value) openPanel(null)
     else if (hidden.value) toggleHidden()
+    else if (graphOpen.value) graph(false)
     else if (settings.split) toggleSplit()
     else return
     e.preventDefault()
@@ -230,8 +292,21 @@ function key(e: KeyboardEvent) {
     return
   if (e.repeat && !k.startsWith('arrow') && !'+-='.includes(k)) return
   const deg = study.view.fov / 15
+  if (skyHeld.value && (k.startsWith('arrow') || ['t', 'f', '0', '+', '-', '='].includes(k))) return
   if (k.startsWith('arrow')) settings.follow = false
-  if (history.value && ['a', 'b', 'c', 'o', 's', 'x'].includes(k)) return
+  if (history.value && ['a', 'b', 'c', 'e', 'o', 'x', 's', 'g'].includes(k)) {
+    if (k === 'e') mode('evolving')
+    if (k === 'c') mode('fixed')
+    if (k === 'o') mode('sky')
+    if (k === 's') toggleSplit()
+    if (k === 'x' && settings.split) settings.swapped = !settings.swapped
+    if (k === 'g') {
+      hidden.value = false
+      graph(!graphOpen.value)
+    }
+    e.preventDefault()
+    return
+  }
   switch (k) {
     case '[':
     case ']':
@@ -338,11 +413,11 @@ onBeforeUnmount(() => {
       aria-description="Drag or use arrows to look around. Pinch or use plus and minus to zoom. Tap the sky or press H to restore hidden controls."
       :aria-busy="skyBusy"
       @pointerdown="gestures.pointerdown"
-      @pointermove="gestures.pointermove"
+      @pointermove="!skyHeld && gestures.pointermove($event)"
       @pointerup="gestures.pointerup"
       @pointercancel="gestures.pointercancel"
       @lostpointercapture="gestures.lostpointercapture"
-      @wheel="gestures.wheel"
+      @wheel="!skyHeld && gestures.wheel($event)"
     />
     <div v-if="study.error" role="alert" class="load carbon-box">
       {{ study.error }} <button class="carbon-primary" @click="study.retry">Retry</button>
@@ -359,14 +434,19 @@ onBeforeUnmount(() => {
     <button v-if="hidden" class="carbon-box carbon-button restore-tools" @click="toggleHidden">
       <Eye />Show controls
     </button>
-    <div v-else class="comet-hud" :class="{ 'has-panel': panel }" :inert="!study.ready">
+    <div
+      v-else
+      class="comet-hud"
+      :class="{ 'has-panel': panel, 'with-graph': graphOpen && history, historical: history }"
+      :inert="!study.ready"
+    >
       <div v-if="marker && mark" class="target-ring" :style="marker" aria-hidden="true"></div>
       <div class="headings">
         <div v-if="history" class="scene carbon-box historical-scene">
           <span class="refcode">{{ new Date(history.perihelionUtcMs).getUTCFullYear() }}</span>
           <span
             ><strong>{{ history.name }}</strong
-            ><small>Fixed Hybrid · {{ study.scene.id }}</small></span
+            ><small>{{ modeTitle }}</small></span
           >
           <ChevronDown :size="16" />
           <select
@@ -414,6 +494,7 @@ onBeforeUnmount(() => {
           <button
             ref="observer"
             class="carbon-button"
+            :disabled="skyHeld"
             :aria-expanded="panel === 'site'"
             @click="openPanel('site')"
           >
@@ -422,19 +503,29 @@ onBeforeUnmount(() => {
           <button
             class="carbon-button"
             title="Follow comet (T)"
+            :disabled="skyHeld"
             :aria-pressed="settings.follow"
             @click="settings.follow = !settings.follow"
           >
             <Scan />Follow
           </button>
-          <a
+          <button
+            ref="compare"
             class="carbon-button"
-            title="Open the original comparison in a new tab"
-            :href="'?phase=b&scene=' + comparisonId"
-            target="_blank"
-            rel="noopener"
-            >Phase B<ArrowUpRight
-          /></a>
+            :aria-expanded="panel === 'compare'"
+            @click="openPanel('compare')"
+          >
+            <Columns2 />Compare
+          </button>
+          <button
+            ref="graphButton"
+            class="carbon-button"
+            title="Activity graph (G)"
+            :aria-expanded="graphOpen"
+            @click="graph(!graphOpen)"
+          >
+            <ChartLine />Activity
+          </button>
         </div>
         <div
           v-else
@@ -504,6 +595,16 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <div class="actions carbon-box">
+          <a
+            v-if="history"
+            class="carbon-button"
+            title="Open the original comparison in a new tab"
+            :href="'?phase=b&scene=' + comparisonId"
+            target="_blank"
+            rel="noopener"
+            aria-label="Phase B"
+            ><span>Phase B</span><b class="short-b">B</b><ArrowUpRight
+          /></a>
           <button
             v-if="!history"
             class="carbon-button"
@@ -553,6 +654,20 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="sky-room">
+        <button
+          class="held-time carbon-box"
+          v-if="settings.hold && !panel"
+          aria-label="Release hold"
+          :aria-description="
+            (skyHeld ? 'Sky held' : 'Appearance held') + ' at ' + stamp(settings.hold.utcMs)
+          "
+          title="Release hold and link both times"
+          @click="hold(null)"
+        >
+          <span
+            >{{ skyHeld ? 'Sky held' : 'Appearance held' }} · {{ stamp(settings.hold.utcMs) }}</span
+          ><X :size="14" />
+        </button>
         <div
           class="split-slider"
           v-if="settings.split"
@@ -580,7 +695,18 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div class="panel-scroll" :key="panel">
-            <template v-if="panel === 'site'">
+            <ComparisonPanel
+              v-if="panel === 'compare'"
+              :settings="settings"
+              :reference="study.scene.id"
+              :sky-utc="stamp(clocks.sky)"
+              :appearance-utc="stamp(clocks.appearance)"
+              @mode="mode"
+              @hold="hold"
+              @split="toggleSplit"
+              @swap="settings.swapped = !settings.swapped"
+            />
+            <template v-else-if="panel === 'site'">
               <ObserverSiteForm :site="study.scene.site" :busy="skyBusy" @apply="changeSite" />
               <p>Applying pauses at this UTC. The camera stays fixed unless Follow is on.</p>
             </template>
@@ -590,6 +716,40 @@ onBeforeUnmount(() => {
                 {{ study.scene.site.name }} ·
                 {{ study.scene.site.elevationM.toLocaleString('en-US') }} m
               </p>
+              <template v-if="activity">
+                <p class="caution" v-if="settings.hold">
+                  Sky · {{ stamp(clocks.sky) }}<br />Appearance · {{ stamp(clocks.appearance) }}
+                </p>
+                <details class="activity-details">
+                  <summary>Evolving · {{ graphValue('magnitude', activity.magnitude) }}</summary>
+                  <dl>
+                    <dt>Scattering included</dt>
+                    <dd>{{ graphValue('scatteringMag', activity.scatteringMag) }}</dd>
+                    <dt>Coma diameter</dt>
+                    <dd>{{ (activity.comaDiameterDeg * 60).toFixed(1) }}′</dd>
+                    <dt>Condensation</dt>
+                    <dd>{{ activity.condensation.toFixed(1) }} / 9</dd>
+                    <dt>Dust activity</dt>
+                    <dd>{{ graphValue('dustActivity', activity.dustActivity) }}</dd>
+                    <dt>Gas activity</dt>
+                    <dd>{{ graphValue('gasActivity', activity.gasActivity) }}</dd>
+                    <dt>Dust extent</dt>
+                    <dd>{{ fmt(activity.dustLengthDeg) }}</dd>
+                    <dt>Plasma extent</dt>
+                    <dd>{{ fmt(activity.plasmaLengthDeg) }}</dd>
+                  </dl>
+                  <p>
+                    Estimated coma magnitude before local extinction.
+                    {{
+                      activity.evidence === 'constrained'
+                        ? 'A visual check is within five days.'
+                        : 'No visual check within five days.'
+                    }}
+                    Activity is relative to this comet. Tail scales describe the illustration.
+                    Visibility depends on local conditions.
+                  </p>
+                </details>
+              </template>
               <dl v-if="target">
                 <dt>Head azimuth</dt>
                 <dd>{{ fmt(target.az) }}</dd>
@@ -636,84 +796,89 @@ onBeforeUnmount(() => {
               </div>
               <p v-if="history">
                 JPL Horizons · {{ history.solution }}. Angles are airless. Anti-solar angle runs
-                east from celestial north. Tail shape and source brightness use the fixed
-                {{ study.scene.id }} illustration.
+                east from celestial north. The evolving model uses estimated light and provisional
+                tails.
               </p>
               <p v-else>
                 Hold the comet’s plate direction and detail while the sky and weather move.
               </p>
               <h3>Environment</h3>
-              <label class="select-row"
-                >Terrain<select
-                  aria-label="Terrain"
-                  :value="study.landscape"
-                  :disabled="clouds.pending"
-                  @change="
-                    study.setLandscape(
-                      ($event.target as HTMLSelectElement).value as
-                        'open-prairie' | 'mountain-valley',
-                    )
-                  "
+              <p v-if="skyHeld">Release Hold sky to change the surroundings.</p>
+              <fieldset class="sky-conditions" :disabled="skyHeld">
+                <label class="select-row"
+                  >Terrain<select
+                    aria-label="Terrain"
+                    :value="study.landscape"
+                    :disabled="clouds.pending"
+                    @change="
+                      study.setLandscape(
+                        ($event.target as HTMLSelectElement).value as
+                          'open-prairie' | 'mountain-valley',
+                      )
+                    "
+                  >
+                    <option value="open-prairie">Open Prairie</option>
+                    <option value="mountain-valley">Mountain Valley</option>
+                  </select></label
                 >
-                  <option value="open-prairie">Open Prairie</option>
-                  <option value="mountain-valley">Mountain Valley</option>
-                </select></label
-              >
-              <label class="select-row"
-                >Clouds<select
-                  aria-label="Clouds"
-                  :value="weather"
-                  :disabled="clouds.pending"
-                  @change="changeWeather"
+                <label class="select-row"
+                  >Clouds<select
+                    aria-label="Clouds"
+                    :value="weather"
+                    :disabled="clouds.pending"
+                    @change="changeWeather"
+                  >
+                    <option value="off">Off</option>
+                    <option value="sparse">Sparse</option>
+                    <option value="scattered">Scattered</option>
+                    <option value="broken">Broken</option>
+                  </select></label
                 >
-                  <option value="off">Off</option>
-                  <option value="sparse">Sparse</option>
-                  <option value="scattered">Scattered</option>
-                  <option value="broken">Broken</option>
-                </select></label
-              >
-              <div class="gap" v-if="clouds.enabled">
-                <button
-                  class="carbon-button"
-                  :disabled="clouds.pending || below || blocked || !!clouds.current.regions.length"
-                  @click="placeGap"
-                >
-                  Clear at head
+                <div class="gap" v-if="clouds.enabled">
+                  <button
+                    class="carbon-button"
+                    :disabled="
+                      clouds.pending || below || blocked || !!clouds.current.regions.length
+                    "
+                    @click="placeGap"
+                  >
+                    Clear at head
+                  </button>
+                  <button
+                    class="carbon-button"
+                    :disabled="clouds.pending || !clouds.current.regions.length"
+                    @click="clouds.edit({ kind: 'clear' }, 'Clearing removed.')"
+                  >
+                    Remove gap
+                  </button>
+                </div>
+                <p v-if="clouds.saved?.regions.length">
+                  Gap pinned to the local sky. The comet can move beyond it.
+                </p>
+                <div class="switches">
+                  <label
+                    ><input
+                      type="checkbox"
+                      :checked="study.sunlight"
+                      @change="study.setSource('sunlight', !study.sunlight)"
+                    />Sunlight</label
+                  >
+                  <label
+                    ><input
+                      type="checkbox"
+                      :checked="study.moonlight"
+                      @change="study.setSource('moonlight', !study.moonlight)"
+                    />Moonlight</label
+                  >
+                </div>
+                <p>
+                  These switches change local sky light. The comet retains its own illumination.
+                  Clouds attenuate different parts of the tail independently.
+                </p>
+                <button class="carbon-button reset" @click="study.reset" :disabled="clouds.pending">
+                  Restore scene
                 </button>
-                <button
-                  class="carbon-button"
-                  :disabled="clouds.pending || !clouds.current.regions.length"
-                  @click="clouds.edit({ kind: 'clear' }, 'Clearing removed.')"
-                >
-                  Remove gap
-                </button>
-              </div>
-              <p v-if="clouds.saved?.regions.length">
-                Gap pinned to the local sky. The comet can move beyond it.
-              </p>
-              <div class="switches">
-                <label
-                  ><input
-                    type="checkbox"
-                    :checked="study.sunlight"
-                    @change="study.setSource('sunlight', !study.sunlight)"
-                  />Sunlight</label
-                >
-                <label
-                  ><input
-                    type="checkbox"
-                    :checked="study.moonlight"
-                    @change="study.setSource('moonlight', !study.moonlight)"
-                  />Moonlight</label
-                >
-              </div>
-              <p>
-                These switches change local sky light. The comet retains its own illumination.
-                Clouds attenuate different parts of the tail independently.
-              </p>
-              <button class="carbon-button reset" @click="study.reset" :disabled="clouds.pending">
-                Restore scene
-              </button>
+              </fieldset>
             </template>
             <template v-else>
               <template v-if="history">
@@ -732,9 +897,14 @@ onBeforeUnmount(() => {
                   the horizon as it sets. Dragging the sky releases Follow.
                 </p>
                 <p>
-                  The head and anti-solar direction use JPL Horizons. Each comet keeps one Hybrid
-                  illustration across its dates. Local light and clouds change its visibility. Phase
-                  B opens the original comparisons at their reference sites.
+                  Compare switches between Evolving, Fixed Hybrid, Sky only and a draggable split.
+                  Hold one date for a controlled comparison. Release the hold to link both times
+                  again.
+                </p>
+                <p>
+                  Activity shows the model at the clock time. Magnitudes are estimates before
+                  atmospheric extinction. Higher on the graph means brighter. The coma evolves while
+                  the dust fan still uses a scaled template. Phase B opens the original comparisons.
                 </p>
               </template>
               <template v-else>
@@ -768,6 +938,12 @@ onBeforeUnmount(() => {
                   <dd>− / + 1 day</dd>
                   <dt>T</dt>
                   <dd>Follow</dd>
+                  <dt>G</dt>
+                  <dd>Activity graph</dd>
+                  <dt>E / C / O</dt>
+                  <dd>Evolving / fixed / sky</dd>
+                  <dt>S / X</dt>
+                  <dd>Split / swap</dd>
                 </template>
                 <template v-else>
                   <dt>A / B / C / O</dt>
@@ -809,7 +985,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="under">
         <div v-if="history && status && !panel" class="compact-status carbon-box">{{ status }}</div>
-        <div class="lens carbon-box" role="group" aria-label="Camera">
+        <div v-if="!skyHeld" class="lens carbon-box" role="group" aria-label="Camera">
           <button
             class="carbon-icon"
             aria-label="Center head"
@@ -841,6 +1017,11 @@ onBeforeUnmount(() => {
         <div class="reading carbon-box" v-if="target">
           <span v-if="settings.freeze" class="caution">Held · {{ study.scene.id }}</span>
           <span :class="{ caution: status }">{{ status || study.scene.site.name }}</span>
+          <span
+            v-if="activity && (settings.split || settings.mode === 'evolving')"
+            class="magnitude"
+            >{{ graphValue('magnitude', activity.magnitude) }}</span
+          >
           <span>Head {{ fmt(target.alt) }}</span>
           <span
             >Sun
@@ -854,7 +1035,16 @@ onBeforeUnmount(() => {
           >
         </div>
       </div>
-      <HistoricalTime v-if="history" :study="study" :landmarks="landmarks" />
+      <template v-if="history">
+        <ActivityGraph
+          v-if="graphOpen"
+          v-model="metric"
+          :study="study"
+          :held-utc-ms="settings.hold?.kind === 'appearance' ? settings.hold.utcMs : null"
+          @close="graph(false)"
+        />
+        <HistoricalTime :study="study" :landmarks="landmarks" />
+      </template>
       <TimeControls v-else :study="study" />
     </div>
     <ReferencePlate v-if="!history" ref="refPlate" :study="study" />

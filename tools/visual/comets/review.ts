@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util'
 import { chromium, expect } from '@playwright/test'
 import { references, type PlateId } from './reference.ts'
 import { reviewHistory } from './reviewHistory.ts'
+import { reviewEvolution } from './reviewEvolution.ts'
 import type { Study } from './study'
 import { listenForResizeErrors } from '../../release/resizeDiagnostics.ts'
 
@@ -109,7 +110,8 @@ try {
     const instant = await p.evaluate(() => window.cometStudy.utcMs)
     assert.equal(instant, Date.parse(references[id].utc))
   }
-  await reviewHistory(p, url, snap)
+  await reviewEvolution(p, url, snap, rgb)
+  await reviewHistory(p, new URL('?phase=c1', url), snap)
   await p.goto(new URL('?phase=b', url).href)
   await p.waitForFunction(() => window.cometStudy?.ready)
   await expect(p).toHaveTitle('Emberwane · Comet study')
@@ -271,7 +273,7 @@ try {
   assert.deepEqual(faults, [])
   report.completed = true
   console.log(
-    'Historical dates, sites, Follow, replay, ten Phase B sightlines, split, environment and reference checked.',
+    'Evolution, activity graph, both holds, dates, sites, Follow, replay, Phase B, split, environment and reference checked.',
     folder,
   )
 } finally {

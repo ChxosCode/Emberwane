@@ -1,0 +1,162 @@
+import { strict as assert } from 'node:assert'
+import { expect, type Page } from '@playwright/test'
+import { references } from './reference.ts'
+
+export async function reviewEvolution(
+  p: Page,
+  url: URL,
+  snap: (label: string) => Promise<Buffer>,
+  rgb: (a: Buffer, b: Buffer, from?: number, to?: number) => Promise<number>,
+) {
+  const sky = p.getByLabel('Night sky', { exact: true })
+  const btn = (name: string) => p.getByRole('button', { name, exact: true })
+  const menu = (name: string) => p.getByRole('combobox', { name, exact: true })
+  const tap = async (...labels: string[]) => {
+    for (const name of labels) await btn(name).click()
+  }
+  const act = async (key: string) => {
+    await sky.press(key)
+    await p.evaluate(() => window.cometStudy.settle())
+  }
+  const utc = () => p.evaluate(() => window.cometStudy.utcMs)
+  const pose = () => p.evaluate(() => ({ ...window.cometStudy.view }))
+  const jump = async (id: string) => {
+    await menu('Jump to').selectOption(id)
+    await p.evaluate(() => window.cometStudy.settle())
+  }
+  const change = async (id: string) => {
+    await menu('Comet').selectOption(id)
+    await p.waitForFunction(
+      (name) => window.cometStudy.ready && window.cometStudy.scene.history?.id === name,
+      id,
+    )
+  }
+  const image = async (label: string) => {
+    await act('h')
+    const frame = await snap(label)
+    await act('h')
+    return frame
+  }
+  await p.goto(url.href)
+  await p.waitForFunction(() => window.cometStudy?.ready)
+  await expect(p).toHaveTitle('Emberwane · Comet study')
+  await expect(p.locator('vite-error-overlay')).toHaveCount(0)
+  await expect(p.getByText('Evolving', { exact: true })).toBeVisible()
+  await snap('evolution-opening')
+  const origin = await utc()
+  const first = await image('evolving-H1')
+  await act('c')
+  const fixed = await image('fixed-H1')
+  await act('o')
+  const empty = await image('empty-H1')
+  assert((await rgb(first, fixed)) > 0 && (await rgb(first, empty)) > 0)
+  await tap('Compare', 'Split', 'Close panel')
+  const split = await image('evolution-split')
+  assert.equal(await rgb(first, split, 0, 638), 0)
+  assert.equal(await rgb(fixed, split, 642), 0)
+  await act('x')
+  const swapped = await image('evolution-swapped')
+  assert.equal(await rgb(fixed, swapped, 0, 638), 0)
+  assert.equal(await rgb(first, swapped, 642), 0)
+  await act('e')
+  assert.equal(await utc(), origin)
+  await tap('Activity')
+  const graph = p.getByRole('slider', { name: 'Activity time' })
+  await expect(graph).toBeVisible()
+  await snap('evolution-H1-chart')
+  await graph.press('ArrowRight')
+  assert.equal(await utc(), origin + 86400000)
+  await graph.press('ArrowLeft')
+  assert.equal(await utc(), origin)
+  await expect(menu('Graph measurement').locator('option')).toHaveCount(10)
+  for (const { value } of await menu('Graph measurement')
+    .locator('option')
+    .evaluateAll((opts) => opts.map((o) => ({ value: (o as HTMLOptionElement).value })))) {
+    await menu('Graph measurement').selectOption(value)
+    await expect(graph).toHaveAttribute('aria-valuetext', /UTC/)
+    assert.equal(await utc(), origin)
+  }
+  await menu('Graph measurement').selectOption('magnitude')
+  await tap('Observation records')
+  const rows = p.getByRole('dialog').locator('.record')
+  await expect(rows).toHaveCount(20)
+  await rows.first().click()
+  assert.notEqual(await utc(), origin)
+  assert(!(await p.evaluate(() => window.cometStudy.playing)))
+  await jump('H1')
+  await tap('Close activity graph', 'Compare', 'Hold sky', 'Close panel')
+  const camera = await pose()
+  await act('ArrowRight')
+  await act('+')
+  await tap('Next week')
+  assert.deepEqual(await pose(), camera)
+  assert.equal(await utc(), origin + 7 * 86400000)
+  await expect(btn('Location')).toBeDisabled()
+  await expect(btn('Release hold')).toContainText('Sky held')
+  const changed = await image('evolution-sky-held')
+  assert((await rgb(first, changed)) > 0)
+  await act('o')
+  assert.equal(await rgb(empty, await image('sky-held-alone')), 0, 'Sky advanced under hold')
+  await act('e')
+  await tap('Release hold')
+  const linked = await image('evolution-week')
+  assert((await rgb(changed, linked)) > 0)
+  await tap('Previous week', 'Compare', 'Hold appearance', 'Close panel', 'Next week')
+  const held = await image('appearance-held')
+  assert((await rgb(held, linked)) > 0)
+  await tap('Activity')
+  await expect(p.locator('.activity-graph .held')).toBeVisible()
+  await snap('evolution-held-chart')
+  await tap('Close activity graph', 'Release hold')
+  assert.equal(await rgb(linked, await image('appearance-relinked')), 0)
+  await tap('Previous week')
+  assert.equal(await rgb(first, await image('evolution-H1-return')), 0)
+  // A short accelerated replay must recover the precise state of the
+  // evolving plasma and coma, including a subsecond endpoint.
+  await menu('Playback speed').selectOption('3600')
+  await tap('Play')
+  await p.waitForFunction((start) => window.cometStudy.utcMs > start + 1_800_000, origin)
+  await tap('Pause')
+  const stopped = await utc()
+  const paused = await image('evolution-paused')
+  await p.evaluate(() => {
+    const s = window.cometStudy
+    s.replayWindow(s.elapsedMs - 2_400_000, s.elapsedMs)
+  })
+  await p.waitForFunction(() => !window.cometStudy.replaying)
+  assert.equal(await utc(), stopped)
+  assert.equal(await rgb(paused, await image('evolution-replayed')), 0)
+  await jump('H1')
+  await tap('2°')
+  await snap('evolution-H1-detail')
+  await change('neowise')
+  await jump('N1')
+  await tap('Follow')
+  await snap('evolution-N1')
+  await tap('Follow', 'Reset view')
+  await jump('N4')
+  await tap('Compare', 'Hold sky', 'Close panel')
+  const n4 = await image('evolving-N4')
+  await act('End')
+  const faded = await image('late-neowise')
+  await act('o')
+  const plain = await image('end-control')
+  assert((await rgb(faded, plain)) < (await rgb(n4, plain)) * 0.02, 'NEOWISE retains a bright head')
+  await act('e')
+  await jump('N4')
+  assert.equal(await rgb(n4, await image('evolution-N4-return')), 0)
+  await change('mcnaught')
+  await expect(btn('Release hold')).toHaveCount(0)
+  assert.equal(await utc(), Date.parse(references.M2.utc))
+  await tap('Activity')
+  await snap('evolution-M2')
+  await menu('Graph measurement').selectOption('scatteringMag')
+  await act('h')
+  await act('h')
+  await expect(menu('Graph measurement')).toHaveValue('scatteringMag')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await snap('evolution-portrait')
+  await p.setViewportSize({ width: 568, height: 320 })
+  await snap('evolution-landscape')
+  await p.setViewportSize({ width: 1280, height: 800 })
+}

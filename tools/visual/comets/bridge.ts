@@ -10,6 +10,9 @@ import type { Scene } from './scenes'
 
 export const methods = { A: 'Analytical', B: 'Particles', C: 'Hybrid', off: 'Sky only' }
 export type Method = keyof typeof methods
+export const historicalModes = { evolving: 'Evolving', fixed: 'Fixed Hybrid', sky: 'Sky only' }
+export type HistoricalMode = keyof typeof historicalModes
+export type Hold = { kind: 'appearance' | 'sky'; utcMs: number }
 export interface Settings {
   primary: Method
   secondary: Method
@@ -17,9 +20,38 @@ export interface Settings {
   divider: number
   freeze: boolean
   follow: boolean
+  mode: HistoricalMode
+  swapped: boolean
+  hold: Hold | null
 }
-export function settings(): Settings {
-  return { primary: 'C', secondary: 'B', split: false, divider: 0.5, freeze: false, follow: false }
+export function settings(mode: HistoricalMode = 'evolving'): Settings {
+  return {
+    primary: 'C',
+    secondary: 'B',
+    split: false,
+    divider: 0.5,
+    freeze: false,
+    follow: false,
+    mode,
+    swapped: false,
+    hold: null,
+  }
+}
+
+export function studyTimes(utcMs: number, hold: Hold | null) {
+  return {
+    sky: hold?.kind === 'sky' ? hold.utcMs : utcMs,
+    appearance: hold?.kind === 'appearance' ? hold.utcMs : utcMs,
+  }
+}
+
+// Synchronize the two samples once per draw. The observer draws the sky at
+// the chosen time, while the transport, replay stop and graph use cursor UTC.
+export let lightUtcMs = 0
+export function beginFrame(utcMs: number) {
+  const times = studyTimes(utcMs, comparison?.settings.hold ?? null)
+  lightUtcMs = times.appearance
+  return times.sky
 }
 
 // Keep the GPU, Follow and observer-facing measurements on the same sample.
@@ -66,7 +98,12 @@ export function sample(scene: Scene, at: number) {
 // Run immediately before the camera is sent to the renderer, including on
 // the last frame of a replay. Following never changes the observer or FOV.
 export function followHead(camera: View, utcMs: number) {
-  if (!comparison?.settings.follow || !comparison.scene.history) return false
+  if (
+    !comparison?.settings.follow ||
+    !comparison.scene.history ||
+    comparison.settings.hold?.kind === 'sky'
+  )
+    return false
   const target = sample(comparison.scene, utcMs)
   if (!target) return false
   const altitude = Math.max(0, target.alt)

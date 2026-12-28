@@ -6,8 +6,12 @@ import {
   RedFormat,
   Vector2,
   Vector3,
+  Vector4,
 } from 'three'
-import { comparison, sample, type Method } from './bridge'
+import { comparison, sample, lightUtcMs, type Method } from './bridge'
+import { activityAt } from '../../../src/astronomy/comets/activity'
+import { comaProfile, tailLight } from './evolution'
+import evolution from './evolution.glsl?raw'
 import { dustMap, dustSample } from './dust'
 import { references, type PlateId } from './reference'
 import type { Vec3 } from '../../../src/astronomy/vector'
@@ -50,6 +54,12 @@ export function createCometStudy() {
     cometTime: { value: 0 },
     dustLength: { value: 1 },
     cometDust: { value: dust },
+    comaFlux: { value: 0 },
+    comaSigma: { value: new Vector4() },
+    comaWeight: { value: new Vector4() },
+    tailProfile: { value: new Vector4() },
+    shellPhase: { value: 0 },
+    ionPhase: { value: 0 },
   }
   let loaded: PlateId | undefined
   function update(time: number) {
@@ -77,7 +87,24 @@ export function createCometStudy() {
     x.applyAxisAngle(uniforms.cometAxis.value, a)
     y.applyAxisAngle(uniforms.cometAxis.value, a)
     uniforms.cometKind.value = id.startsWith('N') ? 0 : id.startsWith('H') ? 1 : 2
-    uniforms.cometMethods.value.set(method[s.primary], method[s.secondary])
+    if (scene.history) {
+      const single = s.mode === 'sky' ? 0 : s.mode === 'fixed' ? 3 : 4
+      uniforms.cometMethods.value.set(s.split ? (s.swapped ? 3 : 4) : single, s.swapped ? 4 : 3)
+      if (s.split || single === 4) {
+        const a = activityAt(scene.history.id, lightUtcMs)
+        if (!a) return
+        const shape = comaProfile(a)
+        const tail = tailLight(a)
+        uniforms.comaFlux.value = a.comaFlux
+        uniforms.comaSigma.value.set(...shape.sigma)
+        uniforms.comaWeight.value.set(...shape.weights)
+        uniforms.tailProfile.value.set(a.dustLengthDeg, a.plasmaLengthDeg, tail.dust, tail.plasma)
+        // Wrap the shell phase only. Ion waves use nonintegral frequencies.
+        uniforms.shellPhase.value =
+          (((a.days * 24) / (a.id === 'neowise' ? 7.5 : 11)) % 1) * 2 * Math.PI
+        uniforms.ionPhase.value = a.days * 24 * 1.9
+      }
+    } else uniforms.cometMethods.value.set(method[s.primary], method[s.secondary])
     uniforms.cometSplit.value = s.split ? s.divider : -1
     uniforms.cometStrength.value = light[id]
     // Only the plasma threads change internally. Use small UTC-relative
@@ -90,7 +117,7 @@ export function createCometStudy() {
   return {
     uniforms,
     update,
-    shader: shader.replace('/* DUST_MAP */', dustSample),
+    shader: shader.replace('/* DUST_MAP */', dustSample).replace('/* EVOLUTION */', evolution),
     dispose: () => dust.dispose(),
   }
 }

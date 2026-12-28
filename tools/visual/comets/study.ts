@@ -24,7 +24,14 @@ export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
     replayAtRate: true,
     ...(!legacy && { rates: historicalSpeeds }),
     settings: (s, prev) =>
-      prev ? { ...prev, freeze: false, follow: !!s.relocation && prev.follow } : settings(),
+      prev
+        ? {
+            ...prev,
+            freeze: false,
+            hold: s.relocation && prev.hold?.kind === 'appearance' ? prev.hold : null,
+            follow: !!s.relocation && prev.follow,
+          }
+        : settings(search.get('phase') === 'c1' ? 'fixed' : 'evolving'),
     configure,
   })
   Object.assign(window, { cometStudy: study })

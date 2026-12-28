@@ -4,7 +4,9 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-**[Comets · Phase C.1](docs/comet-catalog.md).** Run `npm run study:comets:live` and open `http://127.0.0.1:5197/`. Choose a comet, select the UTC clock to change the date and use **Location** to observe from your own coordinates. **Follow** tracks the head. Positions and orientations change continuously across the supported months. The Hybrid appearance stays fixed for each comet. The viewer is separate from the main app.
+**[Comets · Phase C.2.1](docs/comet-activity.md).** Run `npm run study:comets:live` and open `http://127.0.0.1:5197/`. Choose **Activity** to scrub through the evolving coma, or **Compare → Hold sky** to keep the stars and camera still. **Split** compares Evolving with Fixed Hybrid. The study uses observation-based brightness estimates and illustrated tail scales. The main application remains separate.
+
+**[Comets · Phase C.1](docs/comet-catalog.md).** Choose **Compare → Fixed Hybrid** or open `http://127.0.0.1:5197/?phase=c1` for the original fixed model. Select the UTC clock to change the date and use **Location** to observe from your own coordinates. **Follow** tracks the head.
 
 **[Comets · Phase B](docs/comet-prototypes.md).** Use **Phase B** in the historical viewer or open `http://127.0.0.1:5197/?phase=b`. Start with Hale-Bopp at 32°, switch **A / B / C** or drag the **Split** divider. Try **M3** at 600× to watch McNaught set. This local research viewer runs separately from the application.
 

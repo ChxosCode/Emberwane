@@ -1,12 +1,12 @@
 # Comets · Phase C.1 — Historical catalog and astronomical positioning
 
-**December 28, 2026 · Research viewer ready for review.** Choose an observation time and a terrestrial site within one of three historical apparitions. The calculated head moves against the stars, and the illustrated tails rotate with the projected anti-solar direction. Changing location updates the topocentric geometry and sky.
+**December 28, 2026 · Position study complete.** Choose an observation time and a terrestrial site within one of three historical apparitions. The calculated head moves against the stars, and the illustrated tails rotate with the projected anti-solar direction. Changing location updates the topocentric geometry and sky.
 
-**Fixed Hybrid** identifies the Phase B illustration used throughout each apparition. Tail shape, angular extent, central concentration, plasma detail and source brightness stay fixed. Local light, terrain and cloud cover still affect what appears. These images cannot establish historical brightness, detectability or the measured length of a tail. [C.2](roadmap.md#14-comets) will address activity and appearance.
+**Fixed Hybrid** identifies the Phase B illustration used throughout each apparition. Tail shape, angular extent, central concentration, plasma detail and source brightness stay fixed. Local light, terrain and cloud cover still affect what appears. These images cannot establish historical brightness, detectability or the measured length of a tail. The [C.2.1 study](comet-activity.md) adds an evolving model alongside this reference.
 
 ## Start a study
 
-Run `npm run study:comets:live` from the project root and open `http://127.0.0.1:5197/`. The default is Hale-Bopp in California at 03:28 UTC on March 30, 1997, paused at a 32° vertical field. The viewer uses a locally built snapshot. Restart the command after editing a study file. Control+C stops it.
+Run `npm run study:comets:live` from the project root and open `http://127.0.0.1:5197/?phase=c1` for Fixed Hybrid. The default is Hale-Bopp in California at 03:28 UTC on March 30, 1997, paused at a 32° vertical field. The viewer uses a locally built snapshot. Restart the command after editing a study file. Control+C stops it.
 
 | Comet                 | Supported UTC dates, inclusive | Fixed model | Perihelion UTC | Closest to Earth UTC |
 | --------------------- | ------------------------------ | ----------- | -------------- | -------------------- |
@@ -26,13 +26,13 @@ These dates define 424 days of position data. Each interval begins at midnight a
 
 ### Three observations to try
 
-Append these queries to the local address. The historical links reuse the original observer, clock and framing. The same Hybrid model stays active for all dates of that comet.
+Use these queries at the local root. The historical links reuse the original observer, clock and framing. The same Hybrid model stays active for all dates of that comet.
 
-| Query                | Comparison                                                                                                                                                                |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `?comet=hale-bopp`   | Step a week with a fixed camera and return. Repeat with Follow on. Compare the background stars and head altitude.                                                        |
-| `?phase=c1&scene=N2` | Open Sky and step two successive days at 03:30 UTC in Duluth. The anti-solar angle passes from approximately 349° through 356° to 3° without reversing direction.         |
-| `?phase=c1&scene=M3` | Start at Paranal at 00:10 UTC on January 18, 2007. Play at 600× or jump to M4. The head sets, and dust remains above the horizon. Try the same instant from The Entrance. |
+| Query                       | Comparison                                                                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `?phase=c1&comet=hale-bopp` | Step a week with a fixed camera and return. Repeat with Follow on. Compare the background stars and head altitude.                                                        |
+| `?phase=c1&scene=N2`        | Open Sky and step two successive days at 03:30 UTC in Duluth. The anti-solar angle passes from approximately 349° through 356° to 3° without reversing direction.         |
+| `?phase=c1&scene=M3`        | Start at Paranal at 00:10 UTC on January 18, 2007. Play at 600× or jump to M4. The head sets, and dust remains above the horizon. Try the same instant from The Entrance. |
 
 Use `?phase=b` to open the original study. Old `?scene=M3` links still select Phase B. The standalone Phase A book is unchanged. No study controls are added to the main app. The research viewer neither reads nor writes personal scenarios.
 

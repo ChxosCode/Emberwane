@@ -12,12 +12,24 @@ export function cometStudy(): Plugin {
     transform(source, id) {
       if (id.endsWith('/src/observer/useObserver.ts')) {
         bound.add('time')
-        const live = inject(
+        let live = inject(
           observeStudy(source),
+          '    if (skyTime) sampleMap(time)',
+          `    const transportTime = time
+    if(skyTime){
+      const display = beginFrame(skyTime.utc(time))
+      if(display !== skyTime.utc(time)) time=(display-skyTime.utc(0))/1000
+      sampleMap(time)
+    }`,
+        )
+        live = inject(live, 'presented(skyTime.utc(time))', 'presented(skyTime.utc(transportTime))')
+        live = inject(live, '    return time\n  }', '    return transportTime\n  }')
+        live = inject(
+          live,
           '    if (dirty) {\n      const preview = relationship.active',
           '    if (skyTime && followHead(view, skyTime.utc(time))) dirty = true\n    if (dirty) {\n      const preview = relationship.active',
         )
-        return "import { followHead } from '../../tools/visual/comets/bridge'\n" + live
+        return "import { beginFrame, followHead } from '../../tools/visual/comets/bridge'\n" + live
       }
       if (id.endsWith('/src/renderer/renderer.ts')) {
         bound.add('diagnostics')
