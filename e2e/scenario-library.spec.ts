@@ -389,7 +389,15 @@ for (const [guide, slider] of [
       await expect(time).toBeVisible()
       const value = await time.getAttribute('aria-valuetext')
       await click(p, 'Save underlying sky')
-      await expect(dialog(p, 'Save scenario')).toContainText(/this (tab|session)/i)
+      // Library storage outlives this tab. Flight and the fireball guide both
+      // have an unapplied trial, while the guided Train has only study settings.
+      const review = dialog(p, 'Save scenario')
+      await expect(review).toContainText('Stored in this browser.')
+      await expect(review).toContainText(
+        slider === 'Time after flight'
+          ? 'Save includes the sky only. Studies stay private.'
+          : 'Save includes the sky only. Use Apply to sky in Experiment first to include this trial.',
+      )
       await save(p, guide)
       await expect(time).toHaveAttribute('aria-valuetext', value!)
       if (slider === 'Flight time') await expect(mass).toHaveValue('316')

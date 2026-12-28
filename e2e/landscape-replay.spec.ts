@@ -21,7 +21,8 @@ async function openValley(p: Page) {
   await choice(p).selectOption(valley)
   await click(p, 'Restart observation')
   await openSubject(p, 'Observation')
-  await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
+  // In Observation, only Landscape names the installed terrain. Sky conditions reports visibility.
+  await expect(button(p, 'Landscape')).toContainText('Mountain Valley')
 }
 async function enter(p: Page) {
   await p.goto('/')
@@ -84,7 +85,7 @@ test('the same selected southern Geminid is hidden by the trees and returns with
   await expect(p.getByTestId('reference')).toHaveText('Obscured')
   await click(p, 'View example sky')
   await openSubject(p, 'Observation')
-  await expect(button(p, 'Sky conditions')).toContainText('Open Prairie')
+  await expect(button(p, 'Landscape')).toContainText('Open Prairie')
   await click(p, 'Leave example')
   await expect(button(p, 'Explore')).toContainText('Geminids')
   await expect(button(p, 'Play')).toBeVisible()
@@ -240,7 +241,7 @@ test('a failed guided launch keeps the old observation and the download can be r
   await click(p, 'Other exits', 'Leave example')
   await expect(clock).toContainText('08:03:10')
   await openSubject(p, 'Observation')
-  await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
+  await expect(button(p, 'Landscape')).toContainText('Mountain Valley')
 })
 test('a failed guided change holds the 10× sky until cancel or retry and return', async ({
   page: p,
@@ -283,7 +284,7 @@ test('a failed guided change holds the 10× sky until cancel or retry and return
   await expect(utc).toHaveAttribute('datetime', '2026-12-14T08:03:20.000Z')
   await expect(speed).toHaveValue('10')
   await openSubject(p, 'Observation')
-  await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
+  await expect(button(p, 'Landscape')).toContainText('Mountain Valley')
   await p.clock.fastForward(1000)
   await expect(utc).toHaveAttribute('datetime', '2026-12-14T08:03:30.000Z')
 })
@@ -353,7 +354,7 @@ test('a live switch holds running playback until publication and restores the pa
   await expect(button(p, 'Play')).toBeVisible()
   await expect(clock).toBeVisible()
   await openSubject(p, 'Observation')
-  await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
+  await expect(button(p, 'Landscape')).toContainText('Mountain Valley')
   await click(p, 'Return to demo', 'Discard and continue')
   await expect(button(p, 'Explore')).toContainText('Demo shower')
 })
