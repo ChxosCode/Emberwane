@@ -2,12 +2,12 @@
 
 The local M9 branch keeps the existing sky, science, storage formats and Carbon presentation. The product audit identified 42 findings. The working plan assigns 36 to three implementation passes and reserves six for user evidence. Integrated verification checks the results together.
 
-| Pass | Scope                                                                | Status                           |
-| ---- | -------------------------------------------------------------------- | -------------------------------- |
-| P1   | Interaction correctness, trust and recovery · 12 findings, five High | Verified locally, pending review |
-| P2   | Scientific workspaces · 14 findings, five High                       | Verified locally, pending review |
-| P3   | Observation, discovery and creation · 10 findings, two High          | Verified locally, pending review |
-| P4   | Integrated verification of the 36 changes on one revision            | Pending review of P3             |
+| Pass | Scope                                                                | Status                                 |
+| ---- | -------------------------------------------------------------------- | -------------------------------------- |
+| P1   | Interaction correctness, trust and recovery · 12 findings, five High | 12 reviewed                            |
+| P2   | Scientific workspaces · 14 findings, five High                       | 12 reviewed, SC01 and AX-02 reopened   |
+| P3   | Observation, discovery and creation · 10 findings, two High          | 9 reviewed, OB-12 reopened             |
+| P4   | Integrated verification of the 36 changes on one revision            | Review required · one additional issue |
 
 ## P1 · Interaction correctness, trust and recovery
 
@@ -43,7 +43,7 @@ The local M9 branch keeps the existing sky, science, storage formats and Carbon 
 - The standalone engineering run passed lint, formatting, 2,078 unit cases, licensing, strict type checking and the production build. Three calculation suites had timed out during concurrent browser rendering. The standalone run used the original limits.
 - A 352-case Chromium regression run covered the changed navigation selectors. A focused 115-case run covered the integrated interactions after layout corrections. The selections overlap. Nine packaged guide and navigation checks include the final recovery routes with flights on and off.
 - All 57 packaged Chromium cases passed on the local root build using Metal. The browser report recorded zero resize errors. Across 42 accessibility scans, the scanner reported zero violations. All 16 contrast checks requiring separate measurements passed. All six local Chromium journeys under `/Emberwane/` passed.
-- The rail check sampled 99 browser, size and text combinations in Chromium, WebKit and Firefox, including a Firefox minimum font of 20 px. Separate Chromium and WebKit checks covered opening, sharing and keyboard traversal. These checks leave the combined P4 qualification pending.
+- The rail check sampled 99 browser, size and text combinations in Chromium, WebKit and Firefox, including a Firefox minimum font of 20 px. Separate Chromium and WebKit checks covered opening, sharing and keyboard traversal. See the combined P4 review below for the additional conditions tested.
 
 ## P2 · Scientific workspaces
 
@@ -70,7 +70,7 @@ The local M9 branch keeps the existing sky, science, storage formats and Carbon 
 
 ### Verification
 
-[Graph visits](../e2e/graph-visit.spec.ts), [draft and worker checks](../e2e/trial-drafts.spec.ts), [study controls](../e2e/study-actions.spec.ts) and [keyboard and save journeys](../e2e/flight-tools.spec.ts) use the running application. The small-screen coverage includes 568 × 320 and 320 × 440, enlarged text, keyboard panning, rotation, folded and detached views. These are emulated viewports. At 320 × 256 an open adjustment can temporarily replace the curve. Closing the adjustment restores the time axis. P4 remains the combined qualification pass. No new scenario or private checkpoint fields, persistence formats, scientific models or dependencies were introduced.
+[Graph visits](../e2e/graph-visit.spec.ts), [draft and worker checks](../e2e/trial-drafts.spec.ts), [study controls](../e2e/study-actions.spec.ts) and [keyboard and save journeys](../e2e/flight-tools.spec.ts) use the running application. The small-screen coverage includes 568 × 320 and 320 × 440, enlarged text, keyboard panning, rotation, folded and detached views. These are emulated viewports. At 320 × 256 an open adjustment can temporarily replace the curve. Closing the adjustment restores the time axis. No new scenario or private checkpoint fields, persistence formats, scientific models or dependencies were introduced.
 
 Local checks on December 27, 2026 passed 2,082 unit cases, the production build, licensing, lint and strict type checking. The broad Chromium run found one high-zoom correction failure in 289 cases. Its regression passed after the fix. Subsequent overlapping selections passed all 91 focused journeys, 19 graph, draft and reflow checks, 57 packaged Chromium cases and 24 packaged WebKit cases. The worker-count fixture ran separately on the development server. Opening, pinning and returning without committing a field did not start another trial calculation.
 
@@ -97,11 +97,54 @@ Local checks on December 27, 2026 passed 2,082 unit cases, the production build,
 
 **CP05** · Help, shortcuts and the four standalone [visitor guides](../README.md#help-and-visitor-guides) use the visible terms. **Default** restores summary readings only. **Reset observer A** or **Reset observer B** applies to one observer. **Reset study** restores the comparison. The [discovery and guidance journeys](../e2e/discovery-intent.spec.ts) exercise these actions from desktop and phone layouts.
 
-The [season checks](../e2e/season-guidance.spec.ts) cross an actual stream boundary and rewind. The [environment checks](../e2e/atmosphere-controls.spec.ts) cover separate undo and restore effects, hidden-layer focus and staged changes. P3 adds no new simulation model, saved field, dependency or hosted behavior. P4 remains the separate integrated review of all 36 implementation findings.
+The [season checks](../e2e/season-guidance.spec.ts) cross an actual stream boundary and rewind. The [environment checks](../e2e/atmosphere-controls.spec.ts) cover separate undo and restore effects, hidden-layer focus and staged changes. P3 adds no new simulation model, saved field, dependency or hosted behavior. P4 reviews all 36 implementation findings together.
 
 Local verification on December 27, 2026 passed 2,105 unit cases, lint, strict type checking, formatting, the license audit and the production build. The 303 broader Chromium checks and 43 focused checks overlap. The packaged application passed 57 Chromium and 26 WebKit cases. All 42 packaged accessibility scans reported zero violations. The 16 contrast checks that needed separate measurements passed.
 
 The package verifier requires the shared layer script and stylesheet for P3. Earlier weather builds retain their separate dice icon module. Tests cover both inventories. The local root and `/Emberwane/` builds passed file and standalone guide checks. Browser sizes emulate devices. Physical phones and native screen reader listening remain untested.
+
+## P4 · Integrated verification and review
+
+**December 27, 2026 · Review required.** The application under review is `91853694be84d9593bbf4b9411dd7c3c11975971` on the local M9 branch. The pre-polish comparison uses `2d87448`. P4 changes verification and documentation only. The reference root build contains 80 files, totaling 9,599,788 bytes. Its SHA-256 inventory digest is `bd80e4620565e2788e8700ebafe66a4ce3f2912cda341d64af054e0cf3fc135c`.
+
+The 23 scripted audit journeys ran through 15 packaged browser cases, including a first authored meteor from the current sky, a seven-second opening, same-name copies, file review, import in a second profile, private recovery and a missing catalog. All completed. The local review packet links each journey and all 36 implementation findings to named tests and original and current visuals. Reopened findings override a passing test of a narrower condition. Reviewed means a local technical review. Product approval remains open.
+
+### Review first
+
+| Finding                                            | Reproduction and result                                                                                                                                                                                                                                                                         | What to verify next                                                                                                                                                            |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| AX-02 · High                                       | At 568 × 320 with a 20 px Firefox minimum, visit the graph in a 316 mg trial. Enter 0.001 in Mass and press Tab. Restore value has keyboard focus but the footer covers all 87 px. Centering reveals 51 px. Enter restores 316 mg.                                                              | Keep the entire focused correction visible. Give it space from the graph when necessary and retain the time and return action. Check forward and reverse navigation.           |
+| OB-12 · New constraint on the original Low finding | At 568 × 320 with the same minimum, choose Find → Perseids → Set up Perseids here. Only 10 of 34 px of Latitude and Longitude are visible, even after scrolling. The original 390 px preview and narrow navigation rail still work.                                                             | Give the form room for the active label, value and error together. Compact the surrounding summary before shrinking the field area. Treat this as a usability blocker.         |
+| SC01 · High                                        | At 844 × 390 with 47 px side insets and standard text, Train gets 13 of 35 px and Recovery gets 16 of 64 px. At 1280 × 720 and a 20 px minimum, the Train title disappears. Back to flight remains available.                                                                                   | Keep the study name and return action ahead of secondary actions as the usable width changes. Include insets, font minimum and text spacing in the check.                      |
+| P4-01 · Additional Medium finding                  | With Primary reading open, rotate from portrait to 844 × 390, then apply the 47 px side insets. The picker stays at x = 12 in Flight, Train and Recovery. Swapping cutout sides at a fixed width can leave 47 px inside the reserved area. Center taps still select a reading and return focus. | Recheck placement when only an inset or anchor position changes. Cover both event orders, choice, scroll, focus and time. Keep the [rotation check](../e2e/safe-area.spec.ts). |
+
+In the [Firefox focus journey](../e2e/reading-focus.spec.ts), after typing an invalid Mass, folding Experiment and opening Current view, forward Tab can return from the browser at playback and skip the header. The stock loop failed twice. All 78 stops sampled in a separate traversal from the actual reading were visible. Shift+Tab reached the header, Escape restored More and both the cursor and draft survived. The original AX-01 hidden-control issue did not recur. Verify browser re-entry on a physical keyboard before changing focus behavior.
+
+### Evidence and limits
+
+The screen review covered 14 viewport sizes from 320 × 440 through 1920 × 1080, including short landscape and the 760, 768 and 780 px transitions. Its 373 main cases include 102 stress views. Additional probes cover text minimums, zoom, focus, safe areas and the settled fireball. All 857 sampled standard-text control centers were exposed in the main matrix. The 142 standard scientific views each had one timeline. The [draft and worker check](../e2e/trial-drafts.spec.ts) confirmed a single calculation for a committed trial. These counts overlap other checks.
+
+At 200% Firefox site zoom the page reflowed and keyboard Pause worked. A pointer check hit the canvas and remains unresolved. The smallest Linked Strip controls measured 23 × 31 px. A 320 × 440 text override clipped part of Activity. In Share and Recovery, keyboard focus could expose the clipped controls. The 20 px browser minimum and page style overrides were tested separately from zoom. No physical phone, mobile keyboard, voice control or screen reader session was run.
+
+The [private checkpoint](scenario-storage.md) restored an invalid seed once storage had committed it. Two immediate reload attempts missed the pending edit. The final write at page hide is best effort. The saved version remained available.
+
+### Verification record
+
+| Check                         | Local result                                                                                                                                                                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering                   | 2,105 Vitest cases across 311 files, lint, formatting, licensing, strict type checking and root build passed.                                                                                                                |
+| Development                   | Initial Chromium run on `9185369` passed 666 of 678. The unfiltered rerun on `ec66667` passed 676 of 678. Both runs used three workers with no skips or retries. P4-01 failed in both.                                       |
+| Packaged root                 | 57 of 57 passed. The dedicated accessibility command passed 50 development and eight packaged cases. The packaged suite included 42 scans with zero reported violations and 16 passing contrast measurements.                |
+| Assets and local project path | Both landscapes, survey, shaders and four downloadable guides passed. The separate `/Emberwane/` build passed engineering and all six mounted browser cases. Restoring the root build reproduced all 80 files byte for byte. |
+| Focused engines               | Chromium 31 of 31, WebKit 31 of 31, Firefox 30 of 31. The Firefox focus caveat above remains. These selections are separate from formal browser qualification.                                                               |
+
+The 165 distinct browser cases linked to the original findings and audit journeys passed on the combined application. Selections overlap. The initial unfiltered run found ten outdated expectations. The verification-only change `ec66667` checks the animated [Help frame](../e2e/grip-motion.spec.ts), the [Landscape row](../e2e/landscape-replay.spec.ts) in Observation, and the [browser storage and private study explanation](../e2e/scenario-library.spec.ts). No product logic, timers or test limits changed. The 30-second compact sweep timed out under load and took 12.2 seconds alone. The picker also passed on isolated repeat, but changing the order of the resize and inset updates reproduced the defect. Neither full run reported a resize loop.
+
+The second run passed all ten revised cases but caught a test race on [return from a study](../e2e/flight-tools.spec.ts). At 375 × 667, the loading dialog and the workspace behind it briefly supplied two DOM matches for Back to flight. A deliberate delay confirmed that only the modal action was exposed to accessibility APIs, focus and hit testing. The corrected test waits for playback in the chosen study and a single exit. It passed three concurrent focused runs. There was no third full run. The development gate remains open.
+
+Four alternating pairs on an Apple M5 in headless Chromium compared startup and a combined Mountain Valley sky with aurora, sparse clouds and three authored meteors. Median survey readiness was about 875 ms in both builds. After file review, opening the combined sky took 311 ms before and 308 ms after polish. Aurora editing opened 1.75 ms later in the median pair. Initial response bodies grew by 25.2 KiB. These local checks measure short browser operations and submission times. Physical display latency and sustained mobile performance remain unmeasured.
+
+Review the three reopened items and P4-01 together. Preserve the single timeline, the explicit pin, independent graph preferences, the location disclosure and the verified scientific and storage behavior. The retrospective and deployment-readiness review remain separate decisions.
 
 ## Remaining evidence
 

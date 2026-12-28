@@ -96,8 +96,14 @@ test('both direct studies are visible on a phone and return to the initiating ed
     await expect(destination).toBeEnabled()
     await expect(destination).toBeInViewport({ ratio: 0.99 })
     await destination.tap()
-    await expect(region(page, workspace)).toBeFocused()
-    await button(page, 'Back to flight').tap()
+    // The HUD switches names before the lazy inspector is ready. A loading
+    // dialog can offer its own Back to flight action to cancel the transition.
+    const study = region(page, workspace)
+    const play = action === 'Train' ? 'Play train' : 'Play recovery'
+    await expect(study.getByRole('button', { name: play, exact: true })).toBeVisible()
+    await expect(study).toBeFocused()
+    await expect(button(page, 'Back to flight')).toHaveCount(1)
+    await study.getByRole('button', { name: 'Back to flight', exact: true }).tap()
     await expect(region(page, 'Models')).toBeVisible()
     await expectFlightModel(page, 'thermal')
   }
