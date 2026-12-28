@@ -2,11 +2,11 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**Current priority · Review [P5](carbon-polish.md#p5--targeted-corrective-polish) on the [Milestone 9 branch](roadmap.md).** Atmospheric work through [E.3](cloud-integration.md#tester-readiness) and the completed Carbon interface remain local on `codex/m9-scenarios-and-aurora`. Integration into main and publication to Pages are on hold.
+**December 27, 2026 · [Retrospective complete](milestone-9-retrospective.md).** The original 9A–9I scope reached local qualification at `4dbc017`. The retrospective covers the wider branch through `702644c`, including [atmospheric integration](cloud-integration.md) and [Carbon polish](carbon-polish.md). Discuss readiness for a limited tester build next. Integration into main and publication to Pages remain separate decisions.
 
-**December 27, 2026 · Targeted corrective polish.** P5 addresses the four P4 layout findings in Observation, Flight, Train and Recovery. Review the focused checks before the retrospective. Physical device checks and the six research items remain deferred.
+**December 27, 2026 · Targeted corrective polish.** P5 addresses the four P4 layout findings in Observation, Flight, Train and Recovery. The focused checks passed on `702644c`. Physical device checks and the six research items remain deferred.
 
-**December 27, 2026 · Integrated verification.** All 23 scripted audit journeys completed on the combined application. P4 reopened AX-02 for hidden correction focus, OB-12 for the short observation form and SC01 for study identity. P4-01 recorded a separate picker placement problem when the screen inset changes after rotation.
+**December 27, 2026 · Integrated verification.** All 23 scripted audit journeys completed on the combined application. P4 reopened AX-02 for hidden correction focus, OB-12 for the short observation form and SC01 for study identity. P4-01 recorded a separate picker placement problem when the screen inset changed after rotation.
 
 **December 27, 2026 · Observation, discovery and creation.** P3 separates guided visits from configuring a shower at your own site, carries seasonal status into the live sky, opens a path to the first authored meteor and aligns live atmospheric controls.
 
@@ -22,9 +22,9 @@
 
 **December 21, 2026 · Milestone 9 complete on the feature branch.** [Compose a night](scenario-composition.md) from the live sky or try **Explore → Winter’s Last Light** on `codex/m9-scenarios-and-aurora`. See [9I verification](#9i-verification). The default sky starts with aurora off. Named saves remain explicit. Main and the hosted tester build are unchanged. Gold D remains deferred.
 
-**December 22, 2026 · Flight redesign.** [Carbon II.B](carbon-flight.md) applies the approved D2 layout to live Flight, private experiments and chart analysis. Train, Recovery and dedicated dialogs remain available. [GitHub Pages](https://chxoscode.github.io/Emberwane/) now serves the tester build from `216dd93`. [Verification and deployment](carbon-flight.md#verification-and-tester-deployment) cover the local and hosted checks.
+**December 22, 2026 · Flight redesign.** [Carbon II.B](carbon-flight.md) applies the approved D2 layout to live Flight, private experiments and chart analysis. Train, Recovery and dedicated dialogs remain available. The tester deployment published `216dd93` to [GitHub Pages](https://chxoscode.github.io/Emberwane/). [Verification and deployment](carbon-flight.md#verification-and-tester-deployment) cover the local and hosted checks.
 
-**December 22, 2026 · Observation redesign.** The local [Carbon Neutral implementation](carbon-neutral.md) follows 9I. Use **Sky → View all** for the current composition and **Find** for objects, authored entries, controls and guided visits. Scenario still owns opening previews. The Milestone 9 retrospective remains pending.
+**December 22, 2026 · Observation redesign.** The local [Carbon Neutral implementation](carbon-neutral.md) follows 9I. Use **Sky → View all** for the current composition and **Find** for objects, authored entries, controls and guided visits. Scenario still owns opening previews. The [retrospective](milestone-9-retrospective.md) covers the subsequent work.
 
 ## What success looks like
 
@@ -36,17 +36,17 @@ This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sk
 
 ## Progress
 
-| Phase                                                                                                   | Status      | Implementation and verification                                                                                                            |
-| ------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| [9A · Scenario architecture and simulation state](scenario-architecture.md)                             | Complete    | [9A.5 verified](#9a5-verification) capture, activation and replay for both showers, including previously unseen crossings.                 |
-| [9B · Scenario library and persistence](#9b-scenario-library-and-persistence)                           | Complete    | [9B.6 verified](#9b6-verification) independent workspaces, portable scenarios, failed imports and compatibility with the 9B.4 application. |
-| [9C · Authored meteors and experiment application](#9c-authored-meteors-and-experiment-application)     | Complete    | [9C.6 verified](#9c6-verification) authored replay, configuration changes, overlap, resource bounds and upgrade from 9C.4.                 |
-| [9D · Multi-event playback and illumination](#9d-multi-event-playback-and-illumination)                 | Complete    | [Verified](#9d-verification) off-camera lighting, direct seeks, overlap and recovery across both landscapes.                               |
-| [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Complete    | [Prototype B approved](#9e-verification) for its folded geometry, overhead perspective and moving depth.                                   |
-| [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Implemented | [Geographic rendering](#9f-verification) provides the visual foundation. Keep the viewer available for artistic comparisons.               |
-| [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Complete    | [Verified](#9g-verification) live editing, background contrast, ambient terrain, replay, library, file transfer and autosaves.             |
-| [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Complete    | [Compose](scenario-composition.md), preview, exchange and remix a night across desktop and phone layouts.                                  |
-| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Complete    | [Qualified locally](#9i-verification) across three engines and on the reference desktop. Physical device testing remains deferred.         |
+| Phase                                                                                                   | Status   | Implementation and verification                                                                                                            |
+| ------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| [9A · Scenario architecture and simulation state](scenario-architecture.md)                             | Complete | [9A.5 verified](#9a5-verification) capture, activation and replay for both showers, including previously unseen crossings.                 |
+| [9B · Scenario library and persistence](#9b-scenario-library-and-persistence)                           | Complete | [9B.6 verified](#9b6-verification) independent workspaces, portable scenarios, failed imports and compatibility with the 9B.4 application. |
+| [9C · Authored meteors and experiment application](#9c-authored-meteors-and-experiment-application)     | Complete | [9C.6 verified](#9c6-verification) authored replay, configuration changes, overlap, resource bounds and upgrade from 9C.4.                 |
+| [9D · Multi-event playback and illumination](#9d-multi-event-playback-and-illumination)                 | Complete | [Verified](#9d-verification) off-camera lighting, direct seeks, overlap and recovery across both landscapes.                               |
+| [9E · Aurora visual research and artistic direction](#9e-aurora-visual-research-and-artistic-direction) | Complete | [Prototype B approved](#9e-verification) for its folded geometry, overhead perspective and moving depth.                                   |
+| [9F · Aurora simulation and rendering](#9f-aurora-simulation-and-rendering)                             | Complete | [Geographic rendering](#9f-verification) provides the visual foundation. Keep the viewer available for artistic comparisons.               |
+| [9G · Aurora controls and environmental interaction](#9g-aurora-controls-and-environmental-interaction) | Complete | [Verified](#9g-verification) live editing, background contrast, ambient terrain, replay, library, file transfer and autosaves.             |
+| [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Complete | [Compose](scenario-composition.md), preview, exchange and remix a night across desktop and phone layouts.                                  |
+| [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Complete | [Qualified locally](#9i-verification) across three engines and on the reference desktop. Physical device testing remains deferred.         |
 
 Use this table for delivery status. Record each material decision, verification result, revision and remaining issue in the [progress log](#progress-log). The [roadmap](roadmap.md) owns product direction and the [backlog](feature-backlog.md) retains ideas beyond the agreed scope.
 
@@ -736,6 +736,8 @@ Review scientific consistency, file compatibility, import failures, privacy, rea
 
 ## End-to-end replay exercise
 
+The [9I results](scenario-qualification.md#interaction-and-science) cover independent browser engines on one Mac. The second physical device in step 2 remains outstanding. The [retrospective](milestone-9-retrospective.md#which-evidence-travels-forward) distinguishes that evidence from later weather and interface checks.
+
 1. Save a seeded aurora and two overlapping authored fireballs. Give one a fixed UTC and the other an offset from the scenario start. Leave an unrelated study unfinished.
 2. Open the file in a fresh browser on a second device. Verify the intended opening, exactly two events, both flashes and the same broad auroral structure. Check that the private study is absent.
 3. Watch, rewind, turn away and seek directly to the overlap. Compare event times, geometry, emitted light, terrain response and sighting results at matching instants.
@@ -747,7 +749,7 @@ Review scientific consistency, file compatibility, import failures, privacy, rea
 
 Keep [8C–8E](milestone-8.md) deferred. Ordinary persistent trains belong to [M10](roadmap.md#10-natural-observation-and-persistent-trains), shower editing to [M11](roadmap.md#11-meteor-shower-creator), and concurrent generated showers and storms to [M12](roadmap.md#12-meteor-artistry-and-storms). Lighting every generated meteor remains a [separate idea](feature-backlog.md#315-meteor-and-fireball-illumination).
 
-Additional auroral systems, live space weather, clouds, new landscapes, audio, cinematic capture, accounts, cloud storage, WebGPU migration and a general timeline editor are outside M9. [Gold D](gold/gold-d.md) remains an independent release decision.
+Clouds were outside the original 9A–9I brief. The branch subsequently brought part of [M15](roadmap.md#15-living-environments) forward through [Phase E.3](cloud-integration.md#tester-readiness), including illumination from eligible generated Thermal flights in weather-configured skies. Additional auroral systems, live space weather, new landscapes, audio, cinematic capture, accounts, cloud storage, WebGPU migration and a general timeline editor remain outside M9. [Gold D](gold/gold-d.md) remains an independent release decision.
 
 ## Progress log
 
@@ -783,4 +785,8 @@ Additional auroral systems, live space weather, clouds, new landscapes, audio, c
 | 2026-12-21 | [9H implemented](#9h-verification) on `e3fd533`. Scenario composition, cross-device preview, shareable copies and Winter’s Last Light.                                                                                               | Review the combined experience before 9I integration, optimization and qualification.        |
 | 2026-12-21 | [9I verified](#9i-verification) on `4dbc017`. Milestone 9 is complete on the feature branch.                                                                                                                                         | Review the branch and decide separately about integration and deployment.                    |
 | 2026-12-22 | [Carbon Neutral](carbon-neutral.md#local-verification) implemented locally after 9I, from `1c4bde2` through `1436b93`. Verified observation controls, recovery, distribution, replay and pacing.                                     | Review the working interface before the retrospective. Publishing remains separate.          |
-| 2026-12-22 | [Carbon II.B](carbon-flight.md) implemented on the M9 branch. Verified the D2 Flight workspace and scientific controls. Published `216dd93` to GitHub Pages for testing.                                                             |
+| 2026-12-22 | [Carbon II.B](carbon-flight.md) implemented on the M9 branch. Verified the D2 Flight workspace and scientific controls. Published `216dd93` to GitHub Pages for testing.                                                             | Continue atmospheric research separately from the original 9I baseline.                      |
+| 2026-12-26 | [Atmosphere and clouds](cloud-integration.md) through E.3 at `85fddfa`. Integrated one evolving low cloud layer, direct transmission, observer visibility and persistent weather.                                                    | Keep long-duration weather and hardware measurements open.                                   |
+| 2026-12-27 | [Carbon II.C](carbon-studies.md), [II.D](carbon-dialogs.md) and [II.E](carbon-utilities.md) completed through `2d87448`.                                                                                                             | Review the whole product across workspaces.                                                  |
+| 2026-12-27 | [P1–P5](carbon-polish.md) through `702644c`. Revisited three audit findings and the additional measurement picker defect.                                                                                                            | Retain six questions for user evidence.                                                      |
+| 2026-12-27 | [Retrospective](milestone-9-retrospective.md) completed through `702644c`. The original 9I qualification and later focused evidence have distinct scopes.                                                                            | Discuss tester readiness. No merge or publication authorized.                                |

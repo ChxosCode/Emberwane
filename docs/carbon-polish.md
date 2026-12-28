@@ -8,7 +8,7 @@ The local M9 branch keeps the existing sky, science, storage formats and Carbon 
 | P2   | Scientific workspaces · 14 findings, five High                       | 12 reviewed, two revisited in P5       |
 | P3   | Observation, discovery and creation · 10 findings, two High          | 9 reviewed, one revisited in P5        |
 | P4   | Integrated verification of the 36 changes on one revision            | Three reopened, one additional finding |
-| P5   | Targeted corrective polish · AX-02, OB-12, SC01 and P4-01            | Verified locally, pending review       |
+| P5   | Targeted corrective polish · AX-02, OB-12, SC01 and P4-01            | Verified locally · see retrospective   |
 
 ## P1 · Interaction correctness, trust and recovery
 
@@ -160,7 +160,7 @@ P5 starts at `9272490` and addresses only the four layout problems recorded abov
 - The packaged comparison repeated the P4 checks on localhost. At 568 × 320 with a 20 px Firefox minimum, both coordinate fields exposed 34 of 34 px and Flight’s focused Restore value exposed 62 of 62 px. At 1280 × 720 both study names fit. At 844 × 390 with 47 px side insets, the rotated picker aligned at x = 47 px. All 24 picker positions across the three workspaces were within the safe area.
 - Supplemental Chromium, Firefox and WebKit checks exercised enlarged text, wider spacing, keyboard focus and simulated viewport changes. At 320 × 256, Mass and Restore value can take turns in the scroll area. The tightest study headers can hide secondary hints to retain the name and the return action.
 
-These are focused browser results. P4’s two unfiltered runs remain on record. Physical phones, native mobile keyboards, screen reader listening, Firefox’s forward Tab re-entry and pointer behavior at 200% Firefox zoom remain outside this pass. The retrospective, release-readiness review and deployment remain separate decisions.
+These are focused browser results. P4’s two unfiltered runs remain on record. Physical phones, native mobile keyboards, screen reader listening, Firefox’s forward Tab re-entry and pointer behavior at 200% Firefox zoom remain outside this pass. The [Milestone 9 retrospective](milestone-9-retrospective.md) covers the completed pass. Release-readiness review and deployment remain separate decisions.
 
 ## Remaining evidence
 

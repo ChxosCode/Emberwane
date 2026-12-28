@@ -74,4 +74,4 @@ Against the [9I baseline](scenario-qualification.md), the nine HTML-linked JS an
 
 Both sustained aurora runs averaged 60 submissions/s. The p95 frame interval moved from 18.2 to 19.5 ms for northern curtains and from 18.7 to 19.6 ms for the creative storm. Neither run had gaps over 33.3 ms. The 32-fireball stress case reached 41.09/s, then recovered to 60.15/s. The three landscape and study cycles recorded no long tasks. Median Flight, Train and Recovery openings took 812, 66 and 341 ms respectively.
 
-These are local desktop engine and emulated viewport results. Physical device checks, the newcomer study, Gold D, the retrospective and publishing remain separate. The measurement runs cover this change and do not constitute full release qualification.
+These are local desktop engine and emulated viewport results. The [retrospective](milestone-9-retrospective.md) places this assessment alongside later evidence. Physical device checks, the newcomer study, Gold D and publishing remain separate. The measurement runs cover this change and do not constitute full release qualification.
