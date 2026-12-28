@@ -2,7 +2,7 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 27, 2026 · [Retrospective complete](milestone-9-retrospective.md).** The original 9A–9I scope reached local qualification at `4dbc017`. The retrospective covers the wider branch through `702644c`, including [atmospheric integration](cloud-integration.md) and [Carbon polish](carbon-polish.md). Discuss readiness for a limited tester build next. Integration into main and publication to Pages remain separate decisions.
+**December 27, 2026 · [Retrospective complete](milestone-9-retrospective.md).** The original 9A–9I scope reached local qualification at `4dbc017`. The retrospective covers the wider branch through `702644c`, including [atmospheric integration](cloud-integration.md) and [Carbon polish](carbon-polish.md). The owner subsequently selected [Comets](roadmap.md#14-comets) for exploration. Tester readiness, integration into main and publication to Pages remain on hold.
 
 **December 27, 2026 · Targeted corrective polish.** P5 addresses the four P4 layout findings in Observation, Flight, Train and Recovery. The focused checks passed on `702644c`. Physical device checks and the six research items remain deferred.
 

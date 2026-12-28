@@ -60,7 +60,7 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 **Partial today.** One generated shower and multiple [authored meteors](authored-meteors.md#scheduling-and-placement-in-9c3) can share a sky. One [auroral system](aurora-controls.md) can join them. Choose a fixed UTC date and time or an offset from the scenario start for each authored event. Rewinding, changing the opening view or resuming private work preserves that schedule. Moving the observer leaves applied meteors fixed in place. Relocation and duplication are explicit creative actions.
 
-**Proposed beyond M9.** Extend scheduling to fictional eclipses, comets, stellar explosions, unlikely alignments and storms as those systems become available. [Worldbuilding](roadmap.md#18-fictional-skies-and-worldbuilding) could combine them on an invented world. Apply the [same rule for overrides](roadmap.md#two-equally-valid-approaches) throughout. For example, extending a simulated totality should change supported daylight and terrain responses. An artistic tint alone leaves the calculated light unchanged.
+**Proposed beyond M9.** Extend scheduling to fictional eclipses, stellar explosions, unlikely alignments and storms as those systems become available. [Fictional comets](#313-extreme-comet-apparitions) remain outside the current observation work. [Worldbuilding](roadmap.md#18-fictional-skies-and-worldbuilding) could combine them on an invented world. Apply the [same rule for overrides](roadmap.md#two-equally-valid-approaches) throughout. For example, extending a simulated totality should change supported daylight and terrain responses. An artistic tint alone leaves the calculated light unchanged.
 
 ### 3.20 Expanded sandbox controls
 
@@ -154,13 +154,13 @@ Separate the first disk and light study from detailed corona, prominence, diamon
 
 #### 2.3 Comets
 
-**Proposed · M14.** Follow a persistent object over hours, days or months. Resolve its orbit at the requested date, use the observer’s location and Sun direction, and keep it available when the observer turns away. A compact bright center is usually the [inner coma](https://science.nasa.gov/learn/basics-of-space-flight/chapter1-3/). Resolving the solid nucleus would require an explicitly illustrative close-up.
+**In progress · [M14](roadmap.md#14-comets).** [Phase A research](comets.md) covers NEOWISE, Hale-Bopp and McNaught. Date, time and observer site determine which supported apparitions are present. The proposed interaction follows [star identification](sky-navigation.md#identify-find-and-frame) with Find, Center, Details and Current view. A compact bright center is usually the [inner coma](https://science.nasa.gov/learn/basics-of-space-flight/chapter1-3/). The research illustrations are separate from the production sky.
 
-Model the [dust and ion tails](https://science.nasa.gov/solar-system/comets/facts/) separately. The [solar wind shapes the ion tail](https://science.nasa.gov/learning-resources/science-activation/helio-and-you-comets-the-sun-and-you/), which points generally away from the Sun. Dust can form a broad curved tail. Project both into the observer’s sky. Distinguish a sourced trajectory from uncertain brightness and activity. Explore coma size, brightness, color, activity, outbursts and fragmentation. Allow authored paths for invented comets. Check the same apparition by direct seek and continuous playback over several nights.
+Model the [dust and ion tails](https://science.nasa.gov/solar-system/comets/facts/) separately. The [solar wind shapes the ion tail](https://science.nasa.gov/learning-resources/science-activation/helio-and-you-comets-the-sun-and-you/), which points generally away from the Sun. Dust can form a broad curved tail. Project both into the observer’s sky. Distinguish a sourced trajectory from uncertain brightness and activity. Prefer historically supported appearance and visible changes in the observer’s sky. Check the same apparition by direct seek and continuous playback over several nights.
 
 #### 3.13 Extreme comet apparitions
 
-**Proposed extension of 2.3.** Use the same object and activity history for exceptionally long or multiple tails, a luminous coma, separated fragments and dramatic close approaches. Distinguish a documented orbit, a Great Comet-inspired illustration and an unconstrained encounter. Test how a tail extending offscreen behaves when its head is behind the viewer.
+**Deferred creative extension of 2.3.** Naturally exceptional comets such as McNaught belong to the observing study. Retain a comet editor, fictional paths and direct visual controls here as separate ideas. Use the same object and activity history for exceptionally long or multiple tails, a luminous coma, separated fragments and dramatic close approaches. Distinguish a documented orbit, a Great Comet-inspired illustration and an unconstrained encounter. Test how a tail extending offscreen behaves when its head is behind the viewer.
 
 #### 2.8 Artificial satellites
 

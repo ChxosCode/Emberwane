@@ -4,6 +4,8 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
+**[Comets · Phase A](docs/comets.md).** Run `npm run study:comets` and open `release-evidence/comet-study/Comets.html`. Compare 16 original offline sky plates for NEOWISE, Hale-Bopp and McNaught at matched scales. The study uses dated positions and illustrative light. Live comet observation is future work.
+
 **[Milestone 9 retrospective](docs/milestone-9-retrospective.md).** See what changed across Scenarios and Aurora, atmosphere and clouds, and Carbon Neutral. The review covers the local M9 branch through P5. Tester deployment remains a separate decision.
 
 **[Phase E · Clouds in the working sky](docs/cloud-integration.md#creative-controls).** Run `npm run dev`, choose **Sky → Atmosphere → Edit clouds** and select a preset. Tune the weather, regenerate the pattern or preview a drifting cloud or pinned gap in **Placements**. Open **Conditions** to measure light transmission. After turning the camera, choose **Refresh conditions** to sample the new direction. Save and share the result with the sky. **Cloud quality** stays local to this device.
