@@ -40,7 +40,9 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 **Carbon Neutral on the M9 branch.** Use **Sky** for live controls, **Find** for objects and tools, and **Scenario** for the opening and its preview. The observation title opens **Observation settings**. [Browse the live sky](docs/guides/observation.md#browse-the-live-sky) for a quick tour.
 
-**[Carbon polish P4 · Integrated review](docs/carbon-polish.md#p4--integrated-verification-and-review).** The combined application completed 23 scripted audit journeys. Larger text and screen cutouts still affect field visibility, study titles and the measurement picker. The local review remains open.
+**[Carbon polish P5 · Targeted corrective polish](docs/carbon-polish.md#p5--targeted-corrective-polish).** With larger text, the observation form and Flight graph give the active field and its correction more room. Train and Recovery keep the study name and return action visible. The measurement picker follows changes to the screen’s safe area.
+
+**[Carbon polish P4 · Integrated review](docs/carbon-polish.md#p4--integrated-verification-and-review).** The combined application completed 23 scripted audit journeys. The review identified four layout problems addressed in P5.
 
 **[Carbon polish P3 · Observation, discovery and creation](docs/carbon-polish.md).** Search “Perseids” in **Find**. Visit the August example or review a start at your own site. To create a meteor, open **Scenario → Meteors** and follow the inspection offered there.
 

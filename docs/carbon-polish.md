@@ -5,9 +5,10 @@ The local M9 branch keeps the existing sky, science, storage formats and Carbon 
 | Pass | Scope                                                                | Status                                 |
 | ---- | -------------------------------------------------------------------- | -------------------------------------- |
 | P1   | Interaction correctness, trust and recovery · 12 findings, five High | 12 reviewed                            |
-| P2   | Scientific workspaces · 14 findings, five High                       | 12 reviewed, SC01 and AX-02 reopened   |
-| P3   | Observation, discovery and creation · 10 findings, two High          | 9 reviewed, OB-12 reopened             |
-| P4   | Integrated verification of the 36 changes on one revision            | Review required · one additional issue |
+| P2   | Scientific workspaces · 14 findings, five High                       | 12 reviewed, two revisited in P5       |
+| P3   | Observation, discovery and creation · 10 findings, two High          | 9 reviewed, one revisited in P5        |
+| P4   | Integrated verification of the 36 changes on one revision            | Three reopened, one additional finding |
+| P5   | Targeted corrective polish · AX-02, OB-12, SC01 and P4-01            | Verified locally, pending review       |
 
 ## P1 · Interaction correctness, trust and recovery
 
@@ -105,7 +106,7 @@ The package verifier requires the shared layer script and stylesheet for P3. Ear
 
 ## P4 · Integrated verification and review
 
-**December 27, 2026 · Review required.** The application under review is `91853694be84d9593bbf4b9411dd7c3c11975971` on the local M9 branch. The pre-polish comparison uses `2d87448`. P4 changes verification and documentation only. The reference root build contains 80 files, totaling 9,599,788 bytes. Its SHA-256 inventory digest is `bd80e4620565e2788e8700ebafe66a4ce3f2912cda341d64af054e0cf3fc135c`.
+**December 27, 2026 · Baseline for P5.** The application under review is `91853694be84d9593bbf4b9411dd7c3c11975971` on the local M9 branch. The pre-polish comparison uses `2d87448`. P4 changes verification and documentation only. The reference root build contains 80 files, totaling 9,599,788 bytes. Its SHA-256 inventory digest is `bd80e4620565e2788e8700ebafe66a4ce3f2912cda341d64af054e0cf3fc135c`.
 
 The 23 scripted audit journeys ran through 15 packaged browser cases, including a first authored meteor from the current sky, a seven-second opening, same-name copies, file review, import in a second profile, private recovery and a missing catalog. All completed. The local review packet links each journey and all 36 implementation findings to named tests and original and current visuals. Reopened findings override a passing test of a narrower condition. Reviewed means a local technical review. Product approval remains open.
 
@@ -144,7 +145,22 @@ The second run passed all ten revised cases but caught a test race on [return fr
 
 Four alternating pairs on an Apple M5 in headless Chromium compared startup and a combined Mountain Valley sky with aurora, sparse clouds and three authored meteors. Median survey readiness was about 875 ms in both builds. After file review, opening the combined sky took 311 ms before and 308 ms after polish. Aurora editing opened 1.75 ms later in the median pair. Initial response bodies grew by 25.2 KiB. These local checks measure short browser operations and submission times. Physical display latency and sustained mobile performance remain unmeasured.
 
-Review the three reopened items and P4-01 together. Preserve the single timeline, the explicit pin, independent graph preferences, the location disclosure and the verified scientific and storage behavior. The retrospective and deployment-readiness review remain separate decisions.
+## P5 · Targeted corrective polish
+
+P5 starts at `9272490` and addresses only the four layout problems recorded above. It preserves the simulation, stored data, trial values and playback rules.
+
+- **AX-02 · Flight.** In a graph visit, the Mass correction scrolls independently of the return bar. When the adjustment is open, the field shows its range and applied value once. The collapsed control still identifies an invalid draft. [Keyboard checks](../e2e/graph-visit.spec.ts) cover Tab in both directions, restoring 316 mg and returning to the editor at the same instant.
+- **OB-12 · Observation.** The form measures the space available for a label, input and inline correction. When space runs short it can scroll the surrounding controls with the fields, keeping the restart action and preview pinned where they fit. [The site correction journey](../e2e/observation-field-fit.spec.ts) rotates with a draft, restores the latitude and checks that focus returns to the input.
+- **SC01 · Train and Recovery.** Header layout responds to the space left by the editor and display cutouts. Secondary controls move into **More** when the full toolbar would crowd the study name. On very narrow screens the name and **Back to flight** can share a column. [Header checks](../e2e/study-actions.spec.ts) cover both studies.
+- **P4-01 · Measurement picker.** While a picker is open, two invisible corner measurements let its existing resize observer detect changes in each screen inset. This also works when the cutout changes sides without a viewport resize. [The safe-area cases](../e2e/safe-area.spec.ts) exercise both event orders, focus on a scrolled choice and selection in all three scientific workspaces.
+
+### Focused verification · December 27, 2026
+
+- The engineering check passed lint, formatting, 2,105 unit cases, dependency notices, strict type checking and the root build. All 89 focused Chromium cases passed without retries, skips or resize-loop reports. Five automated accessibility scans in those journeys reported zero violations.
+- The packaged comparison repeated the P4 checks on localhost. At 568 × 320 with a 20 px Firefox minimum, both coordinate fields exposed 34 of 34 px and Flight’s focused Restore value exposed 62 of 62 px. At 1280 × 720 both study names fit. At 844 × 390 with 47 px side insets, the rotated picker aligned at x = 47 px. All 24 picker positions across the three workspaces were within the safe area.
+- Supplemental Chromium, Firefox and WebKit checks exercised enlarged text, wider spacing, keyboard focus and simulated viewport changes. At 320 × 256, Mass and Restore value can take turns in the scroll area. The tightest study headers can hide secondary hints to retain the name and the return action.
+
+These are focused browser results. P4’s two unfiltered runs remain on record. Physical phones, native mobile keyboards, screen reader listening, Firefox’s forward Tab re-entry and pointer behavior at 200% Firefox zoom remain outside this pass. The retrospective, release-readiness review and deployment remain separate decisions.
 
 ## Remaining evidence
 

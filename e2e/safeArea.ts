@@ -33,9 +33,14 @@ export async function open(page: Page, example?: string) {
 
 export async function emulateScreen(page: Page) {
   const session = await page.context().newCDPSession(page)
-  return async ({ width, height, insets }: typeof landscape) => {
-    await page.setViewportSize({ width, height })
+  return async (
+    { width, height, insets }: typeof landscape,
+    update: 'viewport-first' | 'insets-first' | 'insets-only' = 'viewport-first',
+  ) => {
+    if (update === 'viewport-first') await page.setViewportSize({ width, height })
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets })
+    if (update === 'insets-first') await page.setViewportSize({ width, height })
+    if (update === 'insets-only') expect(page.viewportSize()).toEqual({ width, height })
 
     // A cutout won't affect elementFromPoint in emulation. Check both the
     // full bounds and the actual tap target, including after the edge changes.

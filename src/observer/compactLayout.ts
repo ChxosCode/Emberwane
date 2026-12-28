@@ -1,10 +1,11 @@
-import { inject, onBeforeUnmount, provide, ref, type InjectionKey, type Ref } from 'vue'
+import { computed, inject, onBeforeUnmount, provide, ref, type InjectionKey, type Ref } from 'vue'
 
 // One breakpoint for the main navigation and the inspection workspaces.
 export const compactQuery = '(max-width: 760px), (max-height: 600px)'
 const actionLayout: InjectionKey<{
   compact: Ref<boolean>
   studyHeader: Ref<boolean>
+  studyOverflow: Ref<boolean>
   short: Ref<boolean>
   rail: Ref<boolean>
   narrowRail: Ref<boolean>
@@ -22,16 +23,19 @@ export function provideActionLayout() {
   )
   const side = window.matchMedia('(orientation: landscape) and (min-width: 560px)')
   const narrow = window.matchMedia('(max-width: 630px)')
+  const tablet = ref(false)
+  const studyOverflow = ref(false)
   const layout = {
     compact: ref(false),
-    studyHeader: ref(false),
+    studyHeader: computed(() => tablet.value || studyOverflow.value),
+    studyOverflow,
     short: ref(false),
     rail: ref(false),
     narrowRail: ref(false),
   }
   function update() {
     layout.compact.value = header.matches
-    layout.studyHeader.value = header.matches || study.matches
+    tablet.value = header.matches || study.matches
     layout.short.value = camera.matches
     layout.rail.value = header.matches && side.matches
     layout.narrowRail.value = layout.rail.value && narrow.matches

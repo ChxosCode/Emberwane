@@ -2,7 +2,7 @@
 
 **Working roadmap · December 27, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. [Milestone 9 — Scenarios and Aurora](milestone-9.md) is [qualified locally](scenario-qualification.md#local-qualification-results) on a separate feature branch. Milestones 10–18 are flexible proposals with no delivery dates.
 
-**Next priority · Review [Carbon polish P4](carbon-polish.md#p4--integrated-verification-and-review) locally.** Of the 36 implementation findings, 33 passed technical review and three need revision. A separate safe-area issue affects the reading picker. Six decisions still await user evidence. Complete the polish review before the retrospective. The Milestone 9 branch includes atmospheric development through [E.3](cloud-integration.md#tester-readiness) and the [shared Carbon controls](carbon-utilities.md). Keep the combined candidate local for the retrospective and tester review. Integration into main and publishing to GitHub Pages require separate approval.
+**Next priority · Review [Carbon polish P5](carbon-polish.md#p5--targeted-corrective-polish) locally.** P5 addresses the three reopened findings and the additional reading picker issue. Six decisions still await user evidence. Complete the polish review before the retrospective. The Milestone 9 branch includes atmospheric development through [E.3](cloud-integration.md#tester-readiness) and the [shared Carbon controls](carbon-utilities.md). Integration into main and publishing to GitHub Pages require separate approval.
 
 [Observation and navigation](carbon-neutral.md) and [D2 Flight](carbon-flight.md) established the direction.
 

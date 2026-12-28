@@ -169,7 +169,8 @@ const massValue = computed(() => {
 const massNotice = computed(() => {
   if (ui.trialStatus === 'failed') return 'Trial failed'
   if (ui.trialStatus === 'calculating') return 'Calculating…'
-  if (trialDrafts.massInvalid) return 'Invalid · last applied'
+  // The open field already shows the range and last applied value.
+  if (trialDrafts.massInvalid) return graph.expanded ? '' : 'Invalid · last applied'
   if (trialDrafts.any) return 'Unapplied edit'
   return ''
 })

@@ -235,6 +235,30 @@
   bottom: 0;
   background: var(--carbon-panel);
 }
+/* Keep the area available to Mass separate from the return bar. Native
+   focus scrolling cannot see that a sticky footer covers a correction. */
+.flight-chart .visit-bar {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.flight-chart .visit-actions {
+  flex: none;
+}
+.flight-chart .graph-adjustment {
+  overflow-y: auto;
+  align-items: start;
+}
+@media (max-height: 460px) {
+  .flight-chart .graph-adjustment {
+    padding-block: 2px;
+  }
+  /* Let "Hide mass" fit on one line beside Editor at larger text sizes. */
+  .flight-chart .visit-bar:has(.correction) [data-adjust-graph] svg {
+    display: none;
+  }
+}
 @media (max-height: 300px) {
   /* At very high zoom an explicit adjustment replaces the plot. Keeping
      the field mounted protects focus and the correction during a resize. */

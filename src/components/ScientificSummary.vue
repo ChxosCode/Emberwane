@@ -252,6 +252,7 @@ function position() {
   const h = picker.offsetHeight
   const start = below >= h ? box.bottom + 6 : above >= h ? box.top - h - 6 : y + (height - h) / 2
   picker.style.top = Math.max(y, Math.min(y + height - h, start)) + 'px'
+  picker.querySelector('.choice:focus-visible')?.scrollIntoView({ block: 'nearest' })
 }
 let resize: ResizeObserver | undefined
 let opener: HTMLElement | null = null
@@ -266,6 +267,9 @@ async function open(i: number, event: MouseEvent) {
   picker.querySelector<HTMLElement>('button[aria-pressed="true"]')?.focus({ preventScroll: true })
   resize = new ResizeObserver(position)
   resize.observe(root.value)
+  // A cutout can move the summary without resizing it. Watch both corners
+  // separately so a left/right swap still registers at the same usable width.
+  for (const corner of picker.querySelectorAll('.safe-corner')) resize.observe(corner)
   window.addEventListener('resize', position)
   window.visualViewport?.addEventListener('resize', position)
   window.visualViewport?.addEventListener('scroll', position)
@@ -414,6 +418,8 @@ onBeforeUnmount(() => {
       @close="end"
       @keydown="move"
     >
+      <span aria-hidden="true" class="safe-corner top-left" />
+      <span aria-hidden="true" class="safe-corner bottom-right" />
       <div v-if="selected" class="pick-head">
         <h2 :id="id + '-title'">
           {{ index === 0 ? 'Primary reading' : readingLabels[selected][0] }}
@@ -681,6 +687,20 @@ button:enabled:hover,
 .picker[open] {
   display: flex;
   flex-direction: column;
+}
+.safe-corner {
+  position: absolute;
+  inset: 0 auto auto 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.top-left {
+  width: var(--picker-left);
+  height: var(--picker-top);
+}
+.bottom-right {
+  width: var(--picker-right);
+  height: var(--picker-bottom);
 }
 .pick-head {
   padding: 2px 3px 6px 9px;

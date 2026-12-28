@@ -128,3 +128,50 @@ test('a folded measurement picker stays inside the safe area through rotation', 
   await expect(lead).toHaveAccessibleName(/Deposited mass/)
   await expect(page.getByTestId('train-age')).toHaveText('+1:00')
 })
+
+for (const [workspace, guide, collapse, reading] of [
+  ['Flight', 'Inspect a Geminid', 'Collapse Experiment', 'Added light'],
+  ['Train', 'Follow a persistent train', 'Collapse Train settings', 'Deposited mass'],
+  ['Recovery', 'Explore a fireball', 'Collapse Observer settings', 'First return'],
+] as const) {
+  test(`${workspace} picker follows inset-only changes with a scrolled choice focused`, async ({
+    page,
+  }) => {
+    await open(page, guide)
+    if (workspace === 'Flight') await tap(page, 'Edit experiment')
+    if (workspace === 'Recovery') await tap(page, 'Tools', 'Observer recovery')
+    await tap(page, collapse)
+    const screen = await emulateScreen(page)
+    await screen(portrait)
+    const summary = page.getByRole('region', { name: 'Flyout summary' })
+    const lead = summary.getByRole('button', { name: /^Primary measurement/ })
+    await lead.tap()
+    const picker = page.getByRole('dialog', { name: 'Primary reading' })
+    const choice = picker.getByRole('button', { name: reading, exact: true })
+    const right = { ...landscape, insets: { ...landscape.insets, left: 0, right: 59 } }
+    const left = { ...landscape, insets: { ...landscape.insets, left: 59, right: 0 } }
+    const rotated = await screen(right, 'insets-first')
+    await rotated.reading(picker)
+    await page.keyboard.press('End')
+    await expect(choice).toBeFocused()
+    await rotated.controls(choice)
+    // Let the cutout change independently of resize and move back the other
+    // way. Merely staying clear of the edge won't catch a stale anchor.
+    const bottom = { ...right, insets: { ...right.insets, bottom: 50 } }
+    for (const side of [left, right, bottom]) {
+      const safe = await screen(side, 'insets-only')
+      await safe.reading(picker)
+      await expect
+        .poll(async () =>
+          Math.abs((await summary.boundingBox())!.x - (await picker.boundingBox())!.x),
+        )
+        .toBeLessThan(1)
+      await safe.controls('Close measurements', choice)
+      await expect(choice).toBeFocused()
+    }
+    await page.keyboard.press('Enter')
+    await expect(picker).toBeHidden()
+    await expect(lead).toBeFocused()
+    await expect(lead).toHaveAccessibleName('Primary measurement 1, ' + reading)
+  })
+}

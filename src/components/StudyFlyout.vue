@@ -3,7 +3,16 @@ import GraphVisitBar from './GraphVisitBar.vue'
 import ObserverSwitch from './ObserverSwitch.vue'
 import WindPresets from './WindPresets.vue'
 import { useTrainWind, windProfileLabel } from '../observer/trainWind'
-import { computed, nextTick, onMounted, toRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  toRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { ChartSpline, ChevronDown, ChevronUp, Maximize2, Minimize2, X } from '@lucide/vue'
 import type { FlightLayout } from '../observer/flightLayout'
 import type { FlightInspection } from '../observer/useFlightInspection'
@@ -30,7 +39,9 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ switch: [RecoverySlot] }>()
 const ui = props.inspection
-const { studyHeader } = useActionLayout()
+const { studyHeader, studyOverflow } = useActionLayout()
+const studyName = useTemplateRef('studyName')
+const stackedName = ref(false)
 const display = props.display
 const train = props.workspace === 'train'
 const windPending = train ? useTrainWind().pending : undefined
@@ -86,7 +97,44 @@ watch(
       chart.value?.querySelector<HTMLElement>('select,button')?.scrollIntoView({ block: 'nearest' })
   },
 )
-onMounted(measure)
+// Browser font minimums and wider text spacing can outgrow a desktop header.
+// Remember the room needed with the camera controls present. Measuring only
+// the newly available space after moving them to More would cause a loop.
+let headerObserver: ResizeObserver | undefined
+let headerFrame = 0
+onMounted(() => {
+  measure()
+  const name = studyName.value!
+  const label = name.parentElement!
+  const header = name.closest('header')!
+  let needed = 0
+  let nameWidth = 0
+  function fit() {
+    if (!name.offsetWidth) return
+    if (studyOverflow.value || stackedName.value) {
+      if (header.clientWidth < needed && name.offsetWidth >= nameWidth) return
+      studyOverflow.value = false
+      stackedName.value = false
+    }
+    if (label.clientWidth < name.offsetWidth) {
+      nameWidth = name.offsetWidth
+      needed = header.scrollWidth + nameWidth - label.clientWidth
+      if (studyHeader.value) stackedName.value = true
+      else studyOverflow.value = true
+    }
+  }
+  headerObserver = new ResizeObserver(() => {
+    cancelAnimationFrame(headerFrame)
+    headerFrame = requestAnimationFrame(fit)
+  })
+  for (const el of [name, label, header]) headerObserver.observe(el)
+  fit()
+})
+onBeforeUnmount(() => {
+  headerObserver?.disconnect()
+  cancelAnimationFrame(headerFrame)
+  studyOverflow.value = false
+})
 defineExpose({ toggleGraph, toggleFold, measure })
 </script>
 <template>
@@ -99,8 +147,12 @@ defineExpose({ toggleGraph, toggleFold, measure })
     :data-preview="JSON.stringify(ui.preview)"
   >
     <Teleport defer to="#flight-title">
-      <div class="flight-identity">
-        <strong>{{ compact ? (train ? 'Train' : 'Recovery') : title }}</strong>
+      <div class="flight-identity" :class="{ 'stacked-study': stackedName }">
+        <strong
+          ><span ref="studyName">{{
+            compact ? (train ? 'Train' : 'Recovery') : title
+          }}</span></strong
+        >
         <small
           ><span class="study-shower">{{ ui.shower.singular }} · </span>{{ detail }}</small
         >

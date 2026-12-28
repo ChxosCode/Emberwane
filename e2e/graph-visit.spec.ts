@@ -157,6 +157,49 @@ test('short viewports keep the peak action, time axis and correction unobscured'
     await expect.poll(() => p.locator('.drawer').evaluate((e) => e.scrollTop)).toBe(top)
   }
 })
+test('enlarged Mass correction clears the graph actions in both tab directions', async ({
+  page: p,
+}) => {
+  await start(p)
+  await click(p, 'Visit graph')
+  await adjust(p).press('Enter')
+  const utc = await stamp(p).getAttribute('aria-valuetext')
+  const restore = button(p, 'Restore value')
+  const error = p.locator('.graph-adjustment .validation-error')
+  const full =
+    p.context().browser()?.browserType().name() === 'webkit' && process.platform === 'darwin'
+  const tab = full ? 'Alt+Tab' : 'Tab'
+  await p.addStyleTag({ content: '*{font-size:max(20px,1rem)!important}' })
+  for (const size of [short, { width: 320, height: 440 }]) {
+    await p.setViewportSize(size)
+    await mass(p).fill('0.001')
+    await mass(p).press(tab)
+    await expect(restore).toBeFocused()
+    // Check the actual hit area before a locator click could scroll it into view.
+    await exposed(p, restore, mass(p), error, 'Back to editor', 'Play', stamp(p))
+    await p.keyboard.press('Shift+' + tab)
+    await expect(mass(p)).toBeFocused()
+    await exposed(p, mass(p), restore)
+    await p.keyboard.press(tab)
+    await p.keyboard.press('Enter')
+    await expect(mass(p)).toHaveValue('316')
+    await expect(stamp(p)).toHaveAttribute('aria-valuetext', utc!)
+  }
+  // At extreme zoom the field and remedy can take turns in the scroll area.
+  await mass(p).fill('0.001')
+  await p.setViewportSize({ width: 320, height: 256 })
+  await mass(p).press(tab)
+  await expect(restore).toBeFocused()
+  await exposed(p, restore, 'Back to editor')
+  await p.keyboard.press('Shift+' + tab)
+  await expect(mass(p)).toBeFocused()
+  await exposed(p, mass(p))
+  await p.keyboard.press('Escape')
+  await p.setViewportSize(phone)
+  await click(p, 'Back to editor')
+  await expect(button(p, 'Visit graph')).toBeFocused()
+  await expect(mass(p)).toHaveValue('316')
+})
 test('the adjustment survives a panned keyboard and a temporarily constrained chart', async ({
   page: p,
 }) => {

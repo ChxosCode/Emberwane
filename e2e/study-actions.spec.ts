@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
+import { emulateScreen, landscape } from './safeArea'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const flight = (p: Page) => p.getByLabel('Flight time', { exact: true })
@@ -10,6 +11,35 @@ async function launch(page: Page, train = false) {
   await run(page, 'Pause', 'Explore', train ? 'Follow a persistent train' : 'Inspect a Geminid')
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20000 })
   if (!train) await expect(flight(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
+}
+
+async function expectStudyHeader(page: Page, train: boolean) {
+  const back = button(page, 'Back to flight')
+  const title = page.locator('#flight-title strong')
+  await expect(title).toHaveText(train ? /train/i : /recovery/i)
+  await expect(back).toBeInViewport({ ratio: 1 })
+  await expect(back).toContainText('Back to flight')
+  const labels = page.locator('#flight-title strong, [data-exit="flight"] > span')
+  await expect
+    .poll(
+      () =>
+        labels.evaluateAll((els) =>
+          els.map((el) => {
+            const node = el as HTMLElement
+            const rect = node.getBoundingClientRect()
+            return (
+              rect.width > 0 &&
+              rect.height > 0 &&
+              rect.top >= 0 &&
+              node.scrollWidth <= node.clientWidth + 1 &&
+              parseFloat(getComputedStyle(node).fontSize) > 0
+            )
+          }),
+        ),
+      { message: 'Header labels at ' + page.viewportSize()?.width },
+    )
+    .toEqual([true, true])
+  await expect(page.locator('header .tools')).toBeInViewport({ ratio: 1 })
 }
 test.use({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
 
@@ -26,8 +56,6 @@ for (const hasTouch of [true, false]) {
           await page.keyboard.press('o')
         }
         await expect(button(page, train ? 'Play train' : 'Play recovery')).toBeVisible()
-        const back = button(page, 'Back to flight')
-        const title = page.locator('#flight-title strong')
         for (const [width, height] of [
           [320, 568],
           [560, 320],
@@ -42,30 +70,8 @@ for (const hasTouch of [true, false]) {
           [1280, 800],
         ] as const) {
           await page.setViewportSize({ width, height })
-          await expect(title).toHaveText(train ? /train/i : /recovery/i)
-          await expect(back).toBeInViewport({ ratio: 1 })
-          await expect(back).toContainText('Back to flight')
+          await expectStudyHeader(page, train)
           await expect(button(page, width < 1200 ? 'More' : 'Other exits')).toBeVisible()
-          const labels = page.locator('#flight-title strong, [data-exit="flight"] > span')
-          await expect
-            .poll(
-              () =>
-                labels.evaluateAll((els) =>
-                  els.map((el) => {
-                    const node = el as HTMLElement
-                    const rect = node.getBoundingClientRect()
-                    return (
-                      rect.width > 0 &&
-                      rect.height > 0 &&
-                      node.scrollWidth <= node.clientWidth + 1 &&
-                      parseFloat(getComputedStyle(node).fontSize) > 0
-                    )
-                  }),
-                ),
-              { message: 'Header labels at ' + width },
-            )
-            .toEqual([true, true])
-          await expect(page.locator('header .tools')).toBeInViewport({ ratio: 1 })
         }
       }
     })
@@ -143,6 +149,53 @@ test('custom wind remains distinct and an invalid draft survives a cancelled pre
 
 test.describe('Compact controls', () => {
   test.use({ hasTouch: true })
+  for (const train of [true, false]) {
+    test(`${train ? 'Train' : 'Recovery'} moves controls before clipping the study name`, async ({
+      page,
+    }) => {
+      await launch(page, train)
+      if (!train) await page.keyboard.press('o')
+      await expect(button(page, train ? 'Play train' : 'Play recovery')).toBeVisible()
+      const screen = await emulateScreen(page)
+      const safe = await screen(landscape)
+      await expectStudyHeader(page, train)
+      await safe.controls('Back to flight', 'Graph', 'More')
+      await safe.reading(page.locator('#flight-title strong'))
+      await screen({ width: 1280, height: 720, insets: { left: 0, right: 0, top: 0, bottom: 0 } })
+      const camera = button(page, train ? 'Original path' : 'Target marker')
+      const more = button(page, 'More')
+      await camera.focus()
+      const spacing = await page.addStyleTag({
+        content:
+          '* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important }',
+      })
+      await expect(more).toBeFocused()
+      await expectStudyHeader(page, train)
+      await more.press('Enter')
+      await expect(camera).toBeFocused()
+      await spacing.evaluate((style) => style.parentNode?.removeChild(style))
+      await expect(more).toHaveCount(0)
+      await expect(camera).toBeFocused()
+      await expectStudyHeader(page, train)
+      const large = await page.addStyleTag({ content: '* { font-size: 20px !important }' })
+      for (const [width, height] of [
+        [1280, 720],
+        [568, 320],
+        [320, 440],
+      ] as const) {
+        await page.setViewportSize({ width, height })
+        await expect(more).toBeVisible()
+        await expectStudyHeader(page, train)
+      }
+      await page.setViewportSize({ width: 1920, height: 1080 })
+      await expect(camera).toBeVisible()
+      await expectStudyHeader(page, train)
+      await large.evaluate((style) => style.parentNode?.removeChild(style))
+      await run(page, 'Back to flight')
+      await expect(page.getByRole('region', { name: 'Flight inspection' })).toBeFocused()
+      await expect(button(page, 'Other exits')).toBeVisible()
+    })
+  }
   test('short and narrow studies keep a whole wind correction and focused response above playback', async ({
     page,
   }) => {

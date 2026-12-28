@@ -2,9 +2,11 @@
 
 [Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**Current priority · Review the [P4 findings](carbon-polish.md#p4--integrated-verification-and-review) on the [Milestone 9 branch](roadmap.md).** Atmospheric work through [E.3](cloud-integration.md#tester-readiness) and the completed Carbon interface remain local on `codex/m9-scenarios-and-aurora`. Integration into main and publication to Pages are on hold.
+**Current priority · Review [P5](carbon-polish.md#p5--targeted-corrective-polish) on the [Milestone 9 branch](roadmap.md).** Atmospheric work through [E.3](cloud-integration.md#tester-readiness) and the completed Carbon interface remain local on `codex/m9-scenarios-and-aurora`. Integration into main and publication to Pages are on hold.
 
-**December 27, 2026 · Integrated verification.** All 23 scripted audit journeys completed on the combined application. Reopen AX-02 for hidden correction focus, OB-12 for the short observation form and SC01 for study identity. P4-01 records a separate picker placement problem when the screen inset changes after rotation. Review these before the retrospective.
+**December 27, 2026 · Targeted corrective polish.** P5 addresses the four P4 layout findings in Observation, Flight, Train and Recovery. Review the focused checks before the retrospective. Physical device checks and the six research items remain deferred.
+
+**December 27, 2026 · Integrated verification.** All 23 scripted audit journeys completed on the combined application. P4 reopened AX-02 for hidden correction focus, OB-12 for the short observation form and SC01 for study identity. P4-01 recorded a separate picker placement problem when the screen inset changes after rotation.
 
 **December 27, 2026 · Observation, discovery and creation.** P3 separates guided visits from configuring a shower at your own site, carries seasonal status into the live sky, opens a path to the first authored meteor and aligns live atmospheric controls.
 

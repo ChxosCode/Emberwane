@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { quantity } from '../observer/controlSemantics'
+import { trackEditorFocus } from '../observer/keyboardViewport'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import { useTrialDrafts } from '../observer/workspaceDrafts'
 import { experimentLimits } from '../simulation/solutions/experiment'
@@ -18,6 +19,20 @@ const sliderText = computed(() =>
   quantity(exact.value ? mass.value : Number(mass.value.toPrecision(7)), 'mg'),
 )
 
+// At extreme zoom the field and correction may need to take turns in
+// the adjustment's own scroll area, including after a keyboard pan.
+const root = useTemplateRef('root')
+watch(root, (el, _, onCleanup) => {
+  const area = compact && el?.closest<HTMLElement>('.graph-adjustment')
+  if (!el || !area) return
+  const reveal = () => {
+    const focus = document.activeElement
+    if (focus && el.contains(focus) && area.scrollHeight > area.clientHeight)
+      focus.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+  onCleanup(trackEditorFocus(el, reveal, area))
+})
+
 function update(value: number) {
   if (!settings.value || ui.experimentReason || (compact && !ui.trial)) return
   drafts.clear('experiment', 'massMg')
@@ -31,7 +46,7 @@ function slide(e: Event) {
 }
 </script>
 <template>
-  <div class="flight-mass" :class="{ compact }">
+  <div ref="root" class="flight-mass" :class="{ compact }">
     <p v-if="ui.experimentReason">{{ ui.experimentReason }}</p>
     <p v-else-if="!settings || (compact && !ui.trial)">
       Open Experiment to start a Thermal trial before adjusting mass here.
@@ -149,12 +164,6 @@ input[type='range'] {
   margin-bottom: 0;
   line-height: 1.24;
 }
-.compact :deep(.correction button) {
-  width: 70px;
-  padding-inline: 3px;
-  white-space: normal;
-  font-size: var(--size-note);
-}
 @media (max-height: 420px) {
   .field :deep(.correction) {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -169,5 +178,13 @@ input[type='range'] {
     white-space: normal;
     font-size: var(--size-note);
   }
+}
+.compact :deep(.correction button) {
+  min-width: 70px;
+  width: min-content;
+  overflow-wrap: normal;
+  padding-inline: 3px;
+  white-space: normal;
+  font-size: var(--size-note);
 }
 </style>

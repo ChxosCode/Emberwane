@@ -89,17 +89,58 @@ provide(showerContext, shower)
 // private checkpoint read unfinished fields even in an inactive section.
 watch(fields, (root, _, cleanup) => {
   if (!root) return
-  cleanup(
-    trackEditorFocus(root, () => {
-      const input = document.activeElement
-      if (input instanceof HTMLInputElement && root.contains(input)) revealEditor(input)
-    }),
-  )
+  // Browser minimum fonts can wrap the header and the action at the same
+  // viewport width. Measure what a pinned layout would leave for editing,
+  // independently of which element currently scrolls.
+  const form = root.closest('form')!
+  const overview = form.querySelector<HTMLElement>('.preview')!
+  const footer = form.querySelector<HTMLElement>('.submit-area')!
+  const rows = [...root.querySelectorAll<HTMLElement>('.field')]
+  const reveal = () => {
+    const field = document.activeElement
+    if (
+      field instanceof HTMLElement &&
+      root.contains(field) &&
+      field.matches('input, :focus-visible')
+    )
+      revealEditor(field)
+  }
+  const measure = () => {
+    if (!form.clientHeight || !root.getClientRects().length) return
+    const available = form.clientHeight - footer.offsetHeight
+    // Allow one labeled field on any tab, including the full inline
+    // correction on Start, plus the scroll clearance on each side.
+    const required = Math.max(64, ...rows.map((row) => row.offsetHeight)) + 8
+    const action = available >= required
+    const pinPreview = available - overview.offsetHeight >= required
+    form.classList.toggle('scroll-form', available - root.offsetTop < required)
+    form.classList.toggle('pinned-action', action)
+    form.classList.toggle('pinned-preview', pinPreview)
+    form.style.setProperty('--action-space', action ? footer.offsetHeight + 'px' : '0px')
+    form.style.setProperty('--preview-space', pinPreview ? overview.offsetHeight + 'px' : '0px')
+    reveal()
+  }
+  measure()
+  // Changing the scroll container also resizes the editor focus observer.
+  let frame = 0
+  const fit = new ResizeObserver(() => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(measure)
+  })
+  for (const el of [form, ...form.children, ...rows]) if (el !== root) fit.observe(el)
+  cleanup(() => {
+    cancelAnimationFrame(frame)
+    fit.disconnect()
+  })
+  cleanup(trackEditorFocus(root, reveal))
 })
 function selectTab(section: Section) {
   summary.value?.collapse()
   tab.value = section
-  void nextTick(() => fields.value?.scrollTo(0, 0))
+  void nextTick(() => {
+    fields.value?.scrollTo(0, 0)
+    fields.value?.closest('form')?.scrollTo(0, 0)
+  })
 }
 
 const aurora = useAurora()
@@ -1031,18 +1072,26 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
     padding-block: 9px;
   }
 }
-/* Under high magnification the header, fields and actions cannot all
-   remain pinned. Use one keyboard-scrollable surface instead. */
-@media (max-height: 330px) and (max-width: 559px) {
-  :root:not([data-short-keyboard]) .setup-form {
-    display: block;
-    overflow: auto;
-    overscroll-behavior: contain;
-    scroll-padding-block: 8px;
-  }
-  .settings-body {
-    overflow: visible;
-  }
+/* Share one scroll area when the full correction cannot fit between the
+   fixed controls. Let the action scroll too if it would cover the row. */
+:root:not([data-short-keyboard]) .setup-form.scroll-form {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: calc(4px + var(--preview-space)) calc(4px + var(--action-space));
+}
+:root:not([data-short-keyboard]) .scroll-form .settings-body {
+  overflow: visible;
+}
+:root:not([data-short-keyboard]) .scroll-form.pinned-preview :deep(.preview) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+:root:not([data-short-keyboard]) .scroll-form.pinned-action .submit-area {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
 }
 @media (max-height: 350px) {
   .setup-tabs {
@@ -1071,7 +1120,11 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
   }
 }
 /* When the keyboard leaves only a few rows, share the preview's heading
-   with the original close button. Keep focus and the dialog name intact. */
+   with the original close button. In landscape, reclaim the space left
+   by the rail so the error and restart action can fit on one line. */
+:root[data-short-keyboard] .carbon-dialog :deep(.cw-side) {
+  --cw-col: min(490px, 100vw - var(--cw-left) - var(--cw-right));
+}
 :root[data-short-keyboard] .setup-form :is(.cw-head h2, .cw-fold, .setup-tabs) {
   display: none;
 }
@@ -1120,6 +1173,6 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
   min-height: 35px;
   padding: 2px 6px;
   font-size: 12px;
-  max-width: 130px;
+  max-width: clamp(130px, 40vw, 220px);
 }
 </style>
