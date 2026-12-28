@@ -1,13 +1,14 @@
 import { MS_PER_DAY } from '../../../src/astronomy/time'
+import type { VisualEstimate } from '../../../src/astronomy/comets/photometry'
 
 export const measurements = {
   magnitude: 'Coma magnitude',
   scatteringMag: 'Scattering Δ',
-  dustActivity: 'Dust activity',
-  gasActivity: 'Gas activity',
+  dustActivity: 'Dust index',
+  gasActivity: 'Gas index',
   comaDiameterDeg: 'Coma diameter',
-  dustLengthDeg: 'Dust extent',
-  plasmaLengthDeg: 'Plasma extent',
+  dustLengthDeg: 'Dust scale',
+  plasmaLengthDeg: 'Plasma scale',
   rAu: 'Sun distance',
   deltaAu: 'Earth distance',
   phaseDeg: 'Phase angle',
@@ -23,7 +24,44 @@ export function graphDates(start: number, end: number, records: readonly number[
 }
 
 const magnitudeScale = (key: Measurement) => key === 'magnitude' || key === 'scatteringMag'
-const relative = (key: Measurement) => key === 'gasActivity' || key === 'dustActivity'
+export const relative = (key: Measurement) => key === 'gasActivity' || key === 'dustActivity'
+
+// Magnitudes run backwards. Compute the discrepancy before rounding the
+// checked and modeled values independently for display.
+export function magnitudeDifference(predicted: number, reported: number) {
+  const difference = predicted - reported
+  const amount = Math.abs(difference).toFixed(1)
+  return amount === '0.0'
+    ? 'Within 0.05 mag'
+    : 'Model ' + amount + ' mag ' + (difference < 0 ? 'brighter' : 'fainter')
+}
+
+export function sampleSummary(o: VisualEstimate) {
+  const count = o.estimateCount
+  if (count === 1) return 'Single estimate'
+  const summary = [
+    'Median · ' + count + ' estimates',
+    o.observerCount === 1 ? '1 observer' : o.observerCount + ' observers',
+  ]
+  if (o.observerDays !== o.observerCount) summary.push(o.observerDays + ' observer-days')
+  return summary.join(' · ')
+}
+
+// ICQ magnitude method and instrument are distinct fields. These are the
+// methods in the selected sample, aggregated across all contributors.
+const methodNames: Record<string, string> = {
+  B: 'Out-of-focus comparison',
+  G: 'Filtered CCD',
+  I: 'In focus',
+  M: 'Morris',
+  O: 'Out of focus',
+  S: 'Sidgwick',
+  V: 'V-band photometry',
+}
+export function observingMethod(o: VisualEstimate) {
+  const methods = o.methods.map((code) => methodNames[code] ?? 'ICQ ' + code)
+  return [o.instruments.join(', '), methods.join(', ')].filter(Boolean).join(' · ')
+}
 
 export function visualMagnitude(value: number) {
   return (

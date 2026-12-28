@@ -4,7 +4,7 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-**[Comets · Phase C.2.1](docs/comet-activity.md).** Run `npm run study:comets:live` and open `http://127.0.0.1:5197/`. Choose **Activity** to scrub through the evolving coma, or **Compare → Hold sky** to keep the stars and camera still. **Split** compares Evolving with Fixed Hybrid. The study uses observation-based brightness estimates and illustrated tail scales. The main application remains separate.
+**[Comets · Phase C.2.1](docs/comet-activity.md).** Run `npm run study:comets:live` and open `http://127.0.0.1:5197/`. Choose **Activity** to scrub through the evolving coma. Switch between **Compact** and **Expand** without changing the camera. Choose **Records** to inspect the historical checks, or **Compare → Hold sky** to keep the stars and camera still. **Split** compares Evolving with Fixed Hybrid. The study uses observation-based brightness estimates and illustrated tail scales. The main application remains separate.
 
 **[Comets · Phase C.1](docs/comet-catalog.md).** Choose **Compare → Fixed Hybrid** or open `http://127.0.0.1:5197/?phase=c1` for the original fixed model. Select the UTC clock to change the date and use **Location** to observe from your own coordinates. **Follow** tracks the head.
 

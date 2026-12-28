@@ -1,9 +1,40 @@
 import { expect, it } from 'vitest'
-import { graphDates, graphOffset, graphScale, graphValue } from './graph'
+import {
+  graphDates,
+  graphOffset,
+  graphScale,
+  graphValue,
+  magnitudeDifference,
+  observingMethod,
+  sampleSummary,
+} from './graph'
 import { MS_PER_DAY } from '../../../src/astronomy/time'
 import { cometCatalog } from '../../../src/astronomy/comets/catalog'
 import { activityAt } from '../../../src/astronomy/comets/activity'
 import { observations } from '../../../src/astronomy/comets/photometry'
+
+it('describes comparison direction using the original numbers and distinguishes sparse checks', () => {
+  const corrected = observations.find((o) => o.utcMs === Date.parse('2007-01-22T18:56:09Z'))!
+  expect(corrected.magnitude).toBe(0.8)
+  expect(sampleSummary(corrected)).toBe('Median · 3 estimates · 2 observers · 3 observer-days')
+  expect(observingMethod(corrected)).toBe('Unaided eye · In focus')
+  const model = activityAt(corrected.id, corrected.utcMs)!
+  expect(magnitudeDifference(model.magnitude, corrected.magnitude)).toBe('Model 1.2 mag brighter')
+  expect(magnitudeDifference(0.16, 0.04)).toBe('Model 0.1 mag fainter')
+  expect(magnitudeDifference(-2.05, -2.06)).toBe('Within 0.05 mag')
+  expect(sampleSummary({ ...corrected, estimateCount: 1, observerCount: 1, observerDays: 1 })).toBe(
+    'Single estimate',
+  )
+  expect(
+    sampleSummary(observations.find((o) => o.utcMs === Date.parse('1997-03-18T05:16:48Z'))!),
+  ).toBe('Median · 3 estimates · 1 observer')
+  for (const s of observations) {
+    expect(s.observerCount).toBeGreaterThan(0)
+    expect(s.observerDays).toBeGreaterThanOrEqual(s.observerCount)
+    expect(s.estimateCount).toBeGreaterThanOrEqual(s.observerDays)
+    expect(s.instruments.length).toBeGreaterThan(0)
+  }
+})
 
 it('samples the closed interval and includes off-grid observations exactly once', () => {
   const step = MS_PER_DAY / 4

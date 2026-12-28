@@ -695,3 +695,33 @@
   background: var(--carbon-focus);
   outline: none;
 }
+
+/* The one-line graph shares the lens row, leaving a low head in view. */
+@media (min-height: 701px) and (min-width: 900px) {
+  .comet-hud.compact-graph {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+  }
+  .comet-hud.compact-graph .sky-room {
+    align-self: stretch;
+  }
+  .comet-hud.compact-graph :is(.headings, .sky-room, .timeline) {
+    grid-column: 1/-1;
+  }
+  .comet-hud.compact-graph .reading {
+    display: none;
+  }
+}
+/* Short screens have very little room between the horizon and playback. */
+@media (min-width: 526px) and (max-height: 700px), (min-width: 526px) and (max-width: 899px) {
+  .comet-hud.compact-graph:not(.has-panel) {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .comet-hud.compact-graph:not(.has-panel) .activity-graph {
+    grid-row: 2;
+  }
+  .comet-hud.compact-graph:not(.has-panel) .under {
+    display: none;
+  }
+}

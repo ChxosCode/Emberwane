@@ -62,6 +62,10 @@ const observer = useTemplateRef('observer')
 const compare = useTemplateRef('compare')
 const graphButton = useTemplateRef('graphButton')
 const graphOpen = ref(false)
+const compactChoice = ref<boolean>()
+const lowHead = ref(false)
+const shortView = ref(innerHeight <= 540)
+const compactGraph = computed(() => compactChoice.value ?? (shortView.value || lowHead.value))
 const metric = ref<Measurement>('magnitude')
 const help = useTemplateRef('help')
 const heading = useTemplateRef('heading')
@@ -169,6 +173,30 @@ function graph(on: boolean) {
   graphOpen.value = on
   if (!on) void nextTick(() => graphButton.value?.focus({ preventScroll: true }))
 }
+// Activation temporarily visits the start of the catalog. Measure only
+// after the requested sky is ready, and never resize while scrubbing.
+let measuredScene: typeof study.scene | undefined
+watch(
+  [graphOpen, () => study.scene, () => study.ready],
+  () => {
+    if (!graphOpen.value) {
+      measuredScene = undefined
+      return
+    }
+    if (
+      !study.ready ||
+      !study.scene.history ||
+      compactChoice.value !== undefined ||
+      measuredScene === study.scene
+    )
+      return
+    measuredScene = study.scene
+    const point = head.value && skyProjection(study.view, head.value, aspect.value)
+    // Reserve room for the full graph, timeline and touch controls.
+    lowHead.value = !!point && ((1 + point.y) * innerHeight) / 2 < 290
+  },
+  { flush: 'post' },
+)
 function aim(fov?: number) {
   if (!below.value && target.value) {
     study.view.azimuth = target.value.az
@@ -252,6 +280,7 @@ function dismissNotice() {
 }
 function adjustViewport() {
   aspect.value = innerWidth / innerHeight
+  shortView.value = innerHeight <= 540
   full.value = !!document.fullscreenElement
 }
 async function fullscreen() {
@@ -437,7 +466,12 @@ onBeforeUnmount(() => {
     <div
       v-else
       class="comet-hud"
-      :class="{ 'has-panel': panel, 'with-graph': graphOpen && history, historical: history }"
+      :class="{
+        'has-panel': panel,
+        'with-graph': graphOpen && history,
+        'compact-graph': graphOpen && history && compactGraph,
+        historical: history,
+      }"
       :inert="!study.ready"
     >
       <div v-if="marker && mark" class="target-ring" :style="marker" aria-hidden="true"></div>
@@ -729,13 +763,13 @@ onBeforeUnmount(() => {
                     <dd>{{ (activity.comaDiameterDeg * 60).toFixed(1) }}′</dd>
                     <dt>Condensation</dt>
                     <dd>{{ activity.condensation.toFixed(1) }} / 9</dd>
-                    <dt>Dust activity</dt>
+                    <dt>Dust index · % of peak</dt>
                     <dd>{{ graphValue('dustActivity', activity.dustActivity) }}</dd>
-                    <dt>Gas activity</dt>
+                    <dt>Gas index · % of peak</dt>
                     <dd>{{ graphValue('gasActivity', activity.gasActivity) }}</dd>
-                    <dt>Dust extent</dt>
+                    <dt>Dust scale</dt>
                     <dd>{{ fmt(activity.dustLengthDeg) }}</dd>
-                    <dt>Plasma extent</dt>
+                    <dt>Plasma scale</dt>
                     <dd>{{ fmt(activity.plasmaLengthDeg) }}</dd>
                   </dl>
                   <p>
@@ -745,8 +779,9 @@ onBeforeUnmount(() => {
                         ? 'A visual check is within five days.'
                         : 'No visual check within five days.'
                     }}
-                    Activity is relative to this comet. Tail scales describe the illustration.
-                    Visibility depends on local conditions.
+                    Each provisional index scales tail brightness relative to its own peak for this
+                    comet. Actual production rates are unknown here. Angular scales describe the
+                    illustration. Local conditions determine how far you can see.
                   </p>
                 </details>
               </template>
@@ -903,8 +938,10 @@ onBeforeUnmount(() => {
                 </p>
                 <p>
                   Activity shows the model at the clock time. Magnitudes are estimates before
-                  atmospheric extinction. Higher on the graph means brighter. The coma evolves while
-                  the dust fan still uses a scaled template. Phase B opens the original comparisons.
+                  atmospheric extinction. Higher on the magnitude graph means brighter. Compact and
+                  Expand change the graph height without moving the camera. Dust and gas indices are
+                  provisional brightness controls. The coma evolves while the dust fan still uses a
+                  scaled template. Phase B opens the original comparisons.
                 </p>
               </template>
               <template v-else>
@@ -1039,6 +1076,8 @@ onBeforeUnmount(() => {
         <ActivityGraph
           v-if="graphOpen"
           v-model="metric"
+          :compact="compactGraph"
+          @resize="compactChoice = !compactGraph"
           :study="study"
           :held-utc-ms="settings.hold?.kind === 'appearance' ? settings.hold.utcMs : null"
           @close="graph(false)"

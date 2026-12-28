@@ -1,13 +1,13 @@
 # Comets · Phase C.2.1 — Activity, photometry and coma evolution
 
-**December 28, 2026 · Ready for visual review.** Evolving is now the default in the [historical viewer](comet-catalog.md). Coma brightness, size and structure, dust scale and ion filaments change with astronomical time across all 424 supported days. **Fixed Hybrid** retains the previous appearance. This research build leaves the main application, scenarios and production sky untouched.
+**December 28, 2026 · Refinement complete.** Evolving is now the default in the [historical viewer](comet-catalog.md). Coma brightness, size and structure, dust scale and ion filaments change with astronomical time across all 424 supported days. **Fixed Hybrid** retains the previous appearance. This research build leaves the main application, scenarios and production sky untouched.
 
 ## Try the comparison
 
 Run `npm run study:comets:live` and open `http://127.0.0.1:5197/`. The historical observer and date controls work as in C.1. Add `?phase=c1` for Fixed Hybrid or `?phase=b` for the three original [rendering prototypes](comet-prototypes.md).
 
 1. **Hale-Bopp.** At the opening, choose **2°** to center the coma. Open **Compare → Hold sky**, close the panel and choose **Activity**. Change dates with the graph. Compare the compact center and faint arcs in March and April with the diffuse coma in June.
-2. **NEOWISE.** Select NEOWISE. Open **Compare → Hold sky** at the N4 example. Choose **Dust extent** in Activity, then compare July 7, July 18 and August 20. Switch to **Coma magnitude**. The most extensive illustrated plume and brightest head occur at different times. A sufficiently faint comet can disappear. **Sky → Locate head** marks its direction when above the skyline and inside the field.
+2. **NEOWISE.** Select NEOWISE. Open **Compare → Hold sky** at the N4 example. Choose **Dust scale** in Activity, then compare July 7, July 18 and August 20. Switch to **Coma magnitude**. The most extensive illustrated plume and brightest head occur at different times. A sufficiently faint comet can disappear. **Sky → Locate head** marks its direction when above the skyline and inside the field.
 3. **McNaught.** Choose McNaught and hold the sky at M2. Inspect **Scattering Δ** around January 14, 2007. Compare the light curve with the dust extent in late January and early February. Release the hold to return to the historical sky. Open `?phase=c2&scene=M3` for Paranal and jump to M4 to see dust remain above the horizon after the head sets.
 
 ### Comparison controls
@@ -27,9 +27,11 @@ A hold creates an artificial comparison. **Compare** lists both timestamps. The 
 
 ### Reading Activity
 
-The ten measurements cover apparent coma magnitude, additional scattering, relative dust and gas activity, angular coma diameter, projected dust and plasma extent, geocentric and heliocentric distance, and phase angle. Position-related graph values describe the Earth-center trajectory. Sky readings use the selected site. Higher points on the magnitude plot are brighter. Activity percentages are relative to each comet's own peak and do not imply measured rates of mass loss.
+Activity opens compact for a low head or a short viewport. **Expand** restores the full graph with axis labels. **Compact** keeps a smaller, seekable plot. The graph does not resize while scrubbing. A manual choice lasts for this viewer session, including when switching comets. Neither size changes the camera, clock, hold or measurement. On a narrow view, use **Follow** before holding the sky if the head is outside the frame.
 
-Drag across the plot to seek. Focus its slider and use arrows for one day, Shift with arrows or Page Up / Down for a week, Home / End for the supported limits. **Records** opens the visual estimates with sources, dates and model values. Selecting a record pauses at its representative UTC and keeps the current observer. Closing without selection restores prior playback. The diamond markers are separate checks. **Near check** means a marker is within five days of the cursor. It does not quantify uncertainty.
+The ten measurements cover apparent coma magnitude, additional scattering, relative dust and gas activity, angular coma diameter, projected dust and plasma extent, geocentric and heliocentric distance, and phase angle. Position-related graph values describe the Earth-center trajectory. Sky readings use the selected site. Higher points on the magnitude plot are brighter. **Dust index** and **Gas index** are provisional brightness multipliers relative to each component’s own peak for that comet. **Dust scale** and **Plasma scale** are angular parameters of the illustration. Treat these as appearance targets. Reusing the indices as material production rates would risk counting the persistence of older dust twice.
+
+Drag across the plot to seek. Focus its slider and use arrows for one day, Shift with arrows or Page Up / Down for a week, Home / End for the supported limits. **Records** shows the source, date, estimates, observers, instrument and method context and the difference between the unrounded model and report. A smaller magnitude is brighter. A single estimate is distinguished from a median. Amber text flags a single observer even when several measurements contribute. Selecting a record pauses at its representative UTC and keeps the current observer. Closing without selection restores prior playback. The diamond markers are separate checks. **Near check** means a marker is within five days of the cursor. It does not quantify uncertainty.
 
 ## Model boundaries
 
@@ -54,7 +56,9 @@ npm run review:comets
 
 The browser command expects the live server. It creates a new ignored evidence folder and runs the [evolution comparison](../tools/visual/comets/reviewEvolution.ts), the fixed historical cases and the original Phase B checks. Use `-- --url http://127.0.0.1:5197/ --out <new-directory>` for an alternate local server or destination.
 
-The [activity tests](../tools/visual/comets/activity.test.ts) scan each apparition hourly, integrate the radial light profiles across different diameters and resolutions, exercise the two clocks and check dated behavior. The [visual checks](../tools/visual/comets/photometry.test.ts) compare 58 historical summaries. Their mean absolute differences were 0.19 magnitude for Hale-Bopp, 0.25 for NEOWISE and 0.55 for McNaught. Some original observations may also have contributed to the published fits. These discrepancies describe the selected samples.
+The [activity tests](../tools/visual/comets/activity.test.ts) scan each apparition hourly, integrate the radial light profiles across different diameters and resolutions, exercise the two clocks and check dated behavior. The [visual checks](../tools/visual/comets/photometry.test.ts) compare 58 historical summaries. Their mean absolute differences were 0.19 magnitude for Hale-Bopp, 0.25 for NEOWISE and 0.58 for McNaught after [correcting the signed input and checking the decline](comet-photometry.md#mcnaught-after-maximum). Some original observations may also have contributed to the published fits. These discrepancies describe the selected samples.
+
+The refinement pass checked the signed importer, regenerated the archived medians, and exercised the photometry and graph tests. Chromium and WebKit checks covered compact and expanded graphs, switching comets, the corrected record jump, measurement selection, keyboard stepping and the held sky at desktop and simulated touch sizes. The following broader results are from the original C.2.1 implementation.
 
 The local Chromium run checks both split directions against full images, verifies that the held sky stays identical, exercises date changes under both holds and tests exact replay at 3,600×. WebKit covers graph controls, source records, focus and simulated touch. Firefox provides a further layout and interaction check. Physical devices, historical dust dynamics and sustained performance remain outside this review.
 

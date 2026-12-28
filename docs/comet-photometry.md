@@ -24,9 +24,13 @@ C.2.1 uses a bounded empirical approximation to the excess light. A smoothstep f
 
 Graph markers come from the following [numerical summaries](../src/astronomy/comets/data/photometryChecks.ts). Their magnitudes never control the curve. A marker within five days flags nearby evidence for the graph. That label is a proximity indicator, with no statistical confidence implied. Some markers represent a single estimate, particularly near McNaught's difficult daylight peak. Times represent medians of fractional UT dates. Their conversion to seconds for navigation does not increase source precision.
 
-- **Hale-Bopp.** The April 1997 _International Comet Quarterly_ tabulation in the [NASA technical report](https://ntrs.nasa.gov/api/citations/19980018179/downloads/19980018179.pdf#page=59) supplies printed pages 103–105, 107–129 on alternate pages and 130–134. Printed page 103 corresponds to PDF page 59. For each selected page the first three numeric 1997 visual magnitude entries were read manually, skipping blanks, limits, colon-marked entries and nuclear estimates (method N). The marker holds the median magnitude and median time of those entries. This convenient page sample ends on April 23. The later fit has no local comparison markers.
-- **NEOWISE and McNaught.** The [NEOWISE log](https://www.shopplaza.nl/astro/cometobs/20F3OBS.HTM), [McNaught log](https://www.shopplaza.nl/astro/cometobs/06P1OBS.HTM) and [observer key](https://www.shopplaza.nl/astro/cometobs/KEYOBS.HTM) identify the observing reports. The preparation tool rejects limits, colon-marked magnitudes and nuclear estimates. Multiple reports from one observer on a UT day contribute one median value. The marker then takes the median magnitude and representative date across these observer-days.
+- **Hale-Bopp.** The April 1997 _International Comet Quarterly_ tabulation in the [NASA technical report](https://ntrs.nasa.gov/api/citations/19980018179/downloads/19980018179.pdf#page=59) supplies printed pages 103–105, 107–129 on alternate pages and 130–134. Printed page 103 corresponds to PDF page 59. For each selected page the first three numeric 1997 visual magnitude entries were read manually, skipping blanks, limits, colon-marked entries and method N (nucleus or condensation). The marker holds the median magnitude and median time of those entries. This convenient page sample ends on April 23. The later fit has no local comparison markers.
+- **NEOWISE and McNaught.** The [NEOWISE log](https://www.shopplaza.nl/astro/cometobs/20F3OBS.HTM), [McNaught log](https://www.shopplaza.nl/astro/cometobs/06P1OBS.HTM) and [observer key](https://www.shopplaza.nl/astro/cometobs/KEYOBS.HTM) identify the observing reports. The preparation tool accepts an optional leading plus or minus sign and rejects limits, colon-marked magnitudes and method N. Multiple reports from one observer on a UT day contribute one median value. The marker then takes the median magnitude and representative date across these observer-days.
 - NEOWISE uses seven-day groups starting June 1, two-day groups from July 6 and seven-day groups from August 3. McNaught uses seven-day groups starting December 1, one-day groups from January 5, three-day groups from January 21 and seven-day groups from February 1. A new interval ends the previous group. Only the rapid one-day sampling interval accepts groups with fewer than two observer-days. Instrument and observer effects remain in the data.
+
+Each marker retains the number of estimates, distinct observers and observer-days. An observer-day is one person on one UT day. In the logs, multiple estimates in that group contribute one median to a multi-day summary. The ICQ markers retain their original three-entry page medians. The instrument and method lists give the union of the contributing [ICQ codes](https://pdssbn.astro.umd.edu/holdings/pds4-compil-comet:halebopp-v1.0/document/icqkeys.pdf). They cannot reconstruct which instrument belongs to a particular method.
+
+The refinement restored the explicit `+0.8` magnitude on [January 22.789 UT](https://www.shopplaza.nl/astro/cometobs/06P1OBS.HTM). The January 21–23 group now contains three observer-days from two observers. Its median changes from +0.5 to +0.8 mag, with a representative UTC time on January 22 in place of January 23. The other 57 dates and magnitudes are unchanged. This shifts the McNaught comparison mean absolute error from 0.55 to 0.58 mag. A marker can change the five-day proximity label, but never the modeled light.
 
 ### Measured discrepancies
 
@@ -36,9 +40,26 @@ The [tests](../tools/visual/comets/photometry.test.ts) compare predicted minus r
 | --------- | ------: | ---------: | ------------------: | ---------------------: | ----------------------------: |
 | Hale-Bopp |      20 |      +0.07 |                0.19 |                   0.66 |                         −0.66 |
 | NEOWISE   |      21 |      −0.03 |                0.25 |                   0.62 |                         +0.82 |
-| McNaught  |      17 |      −0.30 |                0.55 |                   1.24 |                         −5.54 |
+| McNaught  |      17 |      −0.32 |                0.58 |                   1.24 |                         −5.54 |
 
 McNaught is the least certain case. Keep its differences visible in review, especially near perihelion. The tests also check hourly continuity through all 424 catalog days, the bounds of the extra high-phase response and a single inverse-square observer-distance term. Regression tolerances protect the current model and do not certify its scientific accuracy.
+
+## McNaught after maximum
+
+**Decision for the refinement pass.** Keep the published decline and the bounded forward-scattering adjustment. The six January 18–28 medians are all fainter than the model, with a mean difference of 0.89 mag. Just two observers contribute. The extra scattering term is already zero throughout this interval. Changing that term would affect the peak without explaining this discrepancy.
+
+For a sensitivity check, add up to +0.50 mag to the current estimate. With d the fractional January UT day (February 4 = 35), let t be the smaller of (d − 16)/4 and (35 − d)/9, clamped to [0,1]. The trial adds 0.50 × t² × (3 − 2t). This speeds the initial decline, holds the offset on January 20–26 and returns to the published curve by February 4. It was evaluated offline only. Each row below uses mean absolute differences in magnitudes before rounding.
+
+| Comparison                                                    | Current | Faster fade |
+| ------------------------------------------------------------- | ------: | ----------: |
+| Six January 18–28 viewer medians                              |    0.89 |        0.44 |
+| All 17 McNaught viewer medians                                |    0.58 |        0.43 |
+| Five same-observer 7×50 estimates from Florianópolis          |    0.72 |        0.72 |
+| Nine additional Brazilian observer-days, including those five |    0.47 |        0.63 |
+
+The trial was motivated by the first group, so improvement there is expected. For a separate comparison, use the [REA Brasil log](https://rea-brasil.org/cometas/observ06p1.htm) for January 18–28. Take one starred estimate per observer-day, keeping the 7×50 measurement when multiple instruments were used. The dates are 18.94 and 20.93 (Boiçucanga, 10×50), 20.96 (São Paulo, 11×80), 24.95 (Araçatuba, unaided), and 23.94, 24.95, 26.33, 27.32 and 28.33 (Florianópolis, 7×50). Use the listed magnitudes at their fractional UT days without a second extinction correction. The log explicitly describes atmospheric corrections at several sites. The last three 7×50 reports were made only 3.6°–5° above the horizon. The two final January dates in this series favor the current model.
+
+[Mattiazzo’s account](https://www.yp-connect.net/~mmatti/_private/2006p1_mcnaught.htm) places the comet around −1 mag on January 18 and +1 mag on January 24, also suggesting a possible faster decline. Those date-level descriptions lack precise measurement times and were kept out of the numerical comparison. The samples overlap in dates and may overlap the underlying published fits. Differing observing methods, apertures and low elevations make a universal correction premature. The external comparisons remain outside the viewer markers and have no effect on dust brightness.
 
 ## Reproduction and attribution
 
@@ -47,6 +68,7 @@ The original reports, PDF and source pages remain outside the repository. The re
 Save the two linked observation logs as `neowise.html` and `mcnaught.html` in an external cache. The [offline reduction](../tools/visual/comets/photometry.py) includes the page-level medians from the ICQ tabulation. It requires Python 3.9 or later and has no package dependencies.
 
 ```sh
+python3 tools/visual/comets/test_photometry.py
 python3 tools/visual/comets/photometry.py --cache /path/to/cache
 npm test -- tools/visual/comets/photometry.test.ts --silent=false --reporter=verbose
 ```

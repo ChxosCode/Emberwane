@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, useId, useTemplateRef } from 'vue'
-import { List, X } from '@lucide/vue'
+import { ChevronsDownUp, ChevronsUpDown, List, X } from '@lucide/vue'
 import { activityAt } from '../../../src/astronomy/comets/activity'
 import { observations } from '../../../src/astronomy/comets/photometry'
 import {
@@ -8,15 +8,23 @@ import {
   graphOffset,
   graphScale,
   graphValue,
+  magnitudeDifference,
   measurements,
+  observingMethod,
+  relative,
+  sampleSummary,
   visualMagnitude,
   type Measurement,
 } from './graph'
 import { shiftDays } from './historicalTime'
 import type { Study } from './study'
 
-const { study, heldUtcMs } = defineProps<{ study: Study; heldUtcMs?: number | null }>()
-const emit = defineEmits<{ close: [] }>()
+const { study, heldUtcMs, compact } = defineProps<{
+  study: Study
+  heldUtcMs?: number | null
+  compact: boolean
+}>()
+const emit = defineEmits<{ close: []; resize: [] }>()
 const help = useId()
 const sourceTitle = useId()
 const sourceDescription = useId()
@@ -36,11 +44,17 @@ const records = computed(() =>
   observations
     .filter((o) => o.id === apparition.value.id && o.utcMs >= start.value && o.utcMs <= end.value)
     .sort((a, b) => a.utcMs - b.utcMs)
-    .map((record) => ({
-      ...record,
-      day: new Date(record.utcMs).toISOString().slice(0, 10),
-      model: graphValue('magnitude', activityAt(record.id, record.utcMs)!.magnitude),
-    })),
+    .map((record) => {
+      const predicted = activityAt(record.id, record.utcMs)!.magnitude
+      return {
+        ...record,
+        day: new Date(record.utcMs).toISOString().slice(0, 10),
+        model: graphValue('magnitude', predicted),
+        difference: magnitudeDifference(predicted, record.magnitude),
+        summary: sampleSummary(record),
+        context: observingMethod(record),
+      }
+    }),
 )
 const roles = computed(() => [...new Set(records.value.map((o) => o.role))])
 const roleLabels = { check: 'Check', fit: 'Fit' }
@@ -79,6 +93,8 @@ const reading = computed(() =>
 const confidence = computed(() => {
   if (!current.value) return 'Unavailable'
   if (magnitude.value) return current.value.evidence === 'constrained' ? 'Near check' : 'Estimated'
+  if (relative(key.value)) return 'Of model peak'
+  if (key.value === 'dustLengthDeg' || key.value === 'plasmaLengthDeg') return 'Illustrative'
   return ['rAu', 'deltaAu', 'phaseDeg'].includes(key.value) ? 'Calculated' : 'Modeled'
 })
 const detail = computed(() =>
@@ -133,6 +149,7 @@ function visit(t: number) {
 <template>
   <section
     class="activity-graph carbon-box"
+    :class="{ compact }"
     aria-label="Activity graph"
     @keydown.esc.stop="emit('close')"
   >
@@ -159,6 +176,16 @@ function visit(t: number) {
         @click="openSources"
       >
         <List /><span>Records</span>
+      </button>
+      <button
+        class="carbon-button size-toggle"
+        :aria-label="compact ? 'Expand activity graph' : 'Compact activity graph'"
+        :title="compact ? 'Expand activity graph' : 'Compact activity graph'"
+        :aria-expanded="!compact"
+        @click="emit('resize')"
+      >
+        <ChevronsUpDown v-if="compact" /><ChevronsDownUp v-else />
+        <span>{{ compact ? 'Expand' : 'Compact' }}</span>
       </button>
       <button
         class="carbon-icon"
@@ -219,13 +246,16 @@ function visit(t: number) {
         >╌ Held {{ date.format(heldUtcMs) }} · cursor UTC</span
       >
       <template v-else>
+        <span v-if="relative(key)" class="index-note">Provisional brightness index</span>
         <span v-if="magnitude" class="narrow-legend">
           <template v-for="role of roles" :key="role"
             ><i :class="role"></i>{{ roleLabels[role] }}</template
           >
           · Brighter ↑</span
         >
-        <span :class="{ 'wide-date': magnitude }">{{ date.format(study.utcMs) }} UTC</span>
+        <span :class="{ 'wide-date': magnitude || relative(key) }"
+          >{{ date.format(study.utcMs) }} UTC</span
+        >
       </template>
       <span>{{ date.format(end) }}</span>
     </div>
@@ -233,8 +263,9 @@ function visit(t: number) {
       >Arrows step one day. Shift steps a week. Home and End reach the limits. The cursor reports
       the study clock.
       <template v-if="heldUtcMs != null">Appearance held at {{ stamp(heldUtcMs) }}.</template>
-      <template v-if="key === 'dustActivity' || key === 'gasActivity'"
-        >Relative activity for this apparition.</template
+      <template v-if="relative(key)"
+        >Provisional tail brightness relative to its modeled peak for this comet. Production rates
+        are unknown.</template
       >
       <template v-if="key === 'scatteringMag'"
         >Additional adjustment already included in the coma magnitude.</template
@@ -260,39 +291,31 @@ function visit(t: number) {
         <strong>{{ apparition.name }} · apparent magnitude</strong>
         <p>
           The line estimates coma brightness before local extinction using published VdS curves.
-          Diamonds compare visual estimates with the model. “Near check” means a record falls within
-          five days of the cursor.
+          Diamonds compare historical estimates with the model. “Near check” means a record falls
+          within five days of the cursor.
           <template v-if="roles.includes('fit')"
             >Circles mark observations used in the fit.</template
           >
         </p>
         <p>
-          Each UTC date represents a median observation time. Choose a record to pause at that time
-          from your current site.
+          Choose a date to pause at its representative UTC. Differences use unrounded values. Amber
+          marks one observer, even with repeat estimates. One observer-day groups one person’s
+          reports on a UTC day. Atmospheric corrections vary.
         </p>
       </div>
       <button
         v-for="(o, i) in records"
         :key="i"
         class="carbon-button record"
-        :aria-label="
-          'Pause at ' +
-          o.day +
-          ' UTC, ' +
-          roleLabels[o.role] +
-          ' ' +
-          visualMagnitude(o.magnitude) +
-          ', model ' +
-          o.model.replace('≈', 'about ') +
-          ', ' +
-          o.source
-        "
         @click="visit(o.utcMs)"
       >
-        <span><i :class="o.role"></i>{{ o.day }}</span>
+        <span><i :class="o.role"></i><span class="ui-sr-only">Pause at</span>{{ o.day }} UTC</span>
         <b>{{ roleLabels[o.role] }} {{ visualMagnitude(o.magnitude) }}</b>
         <span>Model {{ o.model }}</span>
-        <span>{{ o.source }}</span>
+        <span class="delta">{{ o.difference }}</span>
+        <span class="origin">{{ o.source }}</span>
+        <span class="sample" :class="{ sparse: o.observerCount === 1 }">{{ o.summary }}</span>
+        <span>{{ o.context }}</span>
       </button>
       <p v-if="!records.length" class="source-copy">No records available for this apparition.</p>
     </dialog>
@@ -313,7 +336,7 @@ function visit(t: number) {
 .source-head,
 .legend span,
 .graph-footer span,
-.record span:first-child {
+.record > span:first-child {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -461,7 +484,7 @@ i,
   }
 }
 dialog {
-  width: min(500px, 94vw);
+  width: min(570px, 94vw);
   pointer-events: auto;
   overscroll-behavior: contain;
   padding-inline: 12px;
@@ -486,12 +509,32 @@ dialog {
 .record {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto 1fr auto;
   justify-items: start;
   text-align: left;
-  gap: 3px 6px;
-  padding: 8px 6px;
+  gap: 4px 10px;
+  padding: 10px 8px;
   font-size: 13px;
+  white-space: normal;
+}
+.record b {
+  justify-self: center;
+}
+.record .delta {
+  grid-column: 1/3;
+}
+.record .origin {
+  justify-self: end;
+  color: var(--carbon-soft);
+  font-size: 12px;
+}
+.record .sample {
+  grid-column: 1/-1;
+  color: var(--carbon-soft);
+  font-size: 12px;
+}
+.record .sparse {
+  color: var(--carbon-warning);
 }
 .record:nth-child(odd) {
   background: var(--carbon-field);
@@ -503,15 +546,48 @@ dialog {
 .record span:nth-child(3) {
   justify-self: end;
 }
-@container activity (min-width:590px) {
+.compact .legend,
+.compact .graph-footer,
+.compact .horizontal span {
+  display: none;
+}
+.compact .graph {
+  height: 34px;
+  margin: 6px 8px;
+}
+.compact .trace i {
+  width: 5px;
+  height: 5px;
+}
+/* Desktop and short landscape keep the scrubber and readout on one row. */
+@media (min-width: 526px) {
+  .activity-graph.compact {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-block: 3px;
+  }
+  .compact .graph-header {
+    display: contents;
+  }
+  .compact .graph {
+    flex: 1 1 auto;
+    min-width: 64px;
+  }
+  .compact .graph-header button {
+    order: 1;
+  }
+}
+@container activity (min-width:690px) {
   .graph-footer .narrow-legend {
     display: none;
   }
 }
-@container activity (max-width:589px) {
+@container activity (max-width:689px) {
   .legend,
   .graph-footer .wide-date,
-  .records span {
+  .records span,
+  .size-toggle span {
     display: none;
   }
   .graph-header {
@@ -528,15 +604,18 @@ dialog {
   .value span {
     font-size: 12px;
   }
+  .compact .graph-header select {
+    width: 139px;
+  }
 }
-@container activity (max-width:310px) {
+@container activity (max-width:369px) {
   .graph-header select {
     width: 130px;
     font-size: 12px;
   }
   .graph-header .carbon-button,
   .graph-header .carbon-icon {
-    min-width: 38px;
+    min-width: 35px;
   }
   .graph-footer {
     font-size: 11px;
@@ -545,6 +624,21 @@ dialog {
   }
   .graph-footer span {
     gap: 4px;
+  }
+}
+@container activity (max-width:310px) {
+  .graph-header select,
+  .compact .graph-header select {
+    width: 132px;
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+  .value span {
+    font-size: 11px;
+  }
+  .graph-header .carbon-button,
+  .graph-header .carbon-icon {
+    min-width: 30px;
   }
 }
 @media (max-height: 500px) {
@@ -560,16 +654,32 @@ dialog {
     line-height: 1.2;
   }
 }
-@media (max-width: 410px) {
+@media (max-width: 490px) {
   .record {
     grid-template-columns: 1fr auto;
   }
-  .record span:first-child {
+  .record .origin {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .record > span:first-child {
+    grid-column: 1;
+  }
+  .record b {
+    justify-self: start;
+  }
+}
+@media (max-width: 370px) {
+  .record .origin {
+    grid-row: auto;
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+  .record > span:first-child {
     grid-column: 1/-1;
   }
-  .record span:last-child {
-    grid-row: 3;
-    grid-column: 1/-1;
+  .activity-graph {
+    padding-inline: 4px;
   }
 }
 </style>
