@@ -4,7 +4,9 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-**[Comets · Phase B](docs/comet-prototypes.md).** Run `npm run study:comets:live` and open `http://127.0.0.1:5197/`. Start with Hale-Bopp at 32°, switch **A / B / C** or drag the **Split** divider. Try **M3** at 600× to watch McNaught set. This local research viewer runs separately from the application.
+**[Comets · Phase C.1](docs/comet-catalog.md).** Run `npm run study:comets:live` and open `http://127.0.0.1:5197/`. Choose a comet, select the UTC clock to change the date and use **Location** to observe from your own coordinates. **Follow** tracks the head. Positions and orientations change continuously across the supported months. The Hybrid appearance stays fixed for each comet. The viewer is separate from the main app.
+
+**[Comets · Phase B](docs/comet-prototypes.md).** Use **Phase B** in the historical viewer or open `http://127.0.0.1:5197/?phase=b`. Start with Hale-Bopp at 32°, switch **A / B / C** or drag the **Split** divider. Try **M3** at 600× to watch McNaught set. This local research viewer runs separately from the application.
 
 **[Comets · Phase A](docs/comets.md).** Run `npm run study:comets` and open `release-evidence/comet-study/Comets.html`. Compare 16 original offline sky plates for NEOWISE, Hale-Bopp and McNaught at matched scales. The study uses dated positions and illustrative light.
 

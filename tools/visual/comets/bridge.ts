@@ -1,5 +1,12 @@
-import type { PlateId } from './reference'
+import { KM_PER_AU } from 'astronomy-engine'
+import { cometPosition, type CometReading } from '../../../src/astronomy/comets'
+import { DEG } from '../../../src/astronomy/frames'
+import { observeAt } from '../../../src/astronomy/observation'
+import { dot } from '../../../src/astronomy/vector'
+import type { View } from '../../../src/observer/view'
+import { view } from './geometry'
 import { cometAt } from './motion'
+import type { Scene } from './scenes'
 
 export const methods = { A: 'Analytical', B: 'Particles', C: 'Hybrid', off: 'Sky only' }
 export type Method = keyof typeof methods
@@ -9,19 +16,62 @@ export interface Settings {
   split: boolean
   divider: number
   freeze: boolean
+  follow: boolean
 }
 export function settings(): Settings {
-  return { primary: 'C', secondary: 'B', split: false, divider: 0.5, freeze: false }
+  return { primary: 'C', secondary: 'B', split: false, divider: 0.5, freeze: false, follow: false }
 }
 
-// Keep the GPU draw and observer-facing measurements on the same sample.
-export let comparison: { id: PlateId; settings: Settings } | null = null
-export function configure(id: PlateId, values: Settings) {
-  comparison = { id, settings: { ...values } }
+// Keep the GPU, Follow and observer-facing measurements on the same sample.
+export let comparison: { scene: Scene; settings: Settings } | null = null
+export function configure(scene: Scene, values: Settings) {
+  comparison = { scene, settings: { ...values } }
   return null
 }
-let last: { id: PlateId; at: number; head: ReturnType<typeof cometAt> } | undefined
-export function sample(id: PlateId, at: number) {
-  if (last?.id !== id || last.at !== at) last = { id, at, head: cometAt(id, at) }
+
+type Sightline = Pick<
+  NonNullable<ReturnType<typeof cometAt>>,
+  'head' | 'az' | 'alt' | 'away' | 'r' | 'delta' | 'sun' | 'elongation'
+> & { position?: CometReading }
+
+function sightline(scene: Scene, at: number): Sightline | null {
+  if (!scene.history) return cometAt(scene.id, at)
+  const sky = observeAt({ site: scene.site, epochUtcMs: at }, 0)
+  const p = cometPosition(scene.history, sky)
+  if (!p) return null
+  const head = view(p.azimuthDeg, p.altitudeDeg)
+  const away = p.antiSunEnu
+    ? Math.atan2(dot(p.antiSunEnu, head.right), dot(p.antiSunEnu, head.up)) / DEG
+    : 0
+  return {
+    head,
+    az: p.azimuthDeg,
+    alt: p.altitudeDeg,
+    away,
+    r: p.heliocentricKm / KM_PER_AU,
+    delta: p.distanceKm / KM_PER_AU,
+    sun: sky.sun,
+    elongation: p.elongationDeg,
+    position: p,
+  }
+}
+
+// Site changes create a new shot even at the exact same UTC and comet ID.
+let last: { scene: Scene; at: number; head: Sightline | null } | undefined
+export function sample(scene: Scene, at: number) {
+  if (last?.scene !== scene || last.at !== at) last = { scene, at, head: sightline(scene, at) }
   return last.head
+}
+
+// Run immediately before the camera is sent to the renderer, including on
+// the last frame of a replay. Following never changes the observer or FOV.
+export function followHead(camera: View, utcMs: number) {
+  if (!comparison?.settings.follow || !comparison.scene.history) return false
+  const target = sample(comparison.scene, utcMs)
+  if (!target) return false
+  const altitude = Math.max(0, target.alt)
+  if (camera.azimuth === target.az && camera.altitude === altitude) return false
+  camera.azimuth = target.az
+  camera.altitude = altitude
+  return true
 }

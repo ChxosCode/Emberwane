@@ -55,9 +55,10 @@ export function createCometStudy() {
   function update(time: number) {
     uniforms.cometStrength.value = 0
     if (!comparison) return
-    const { id, settings: s } = comparison
+    const { scene, settings: s } = comparison
+    const { id } = scene
     const at = s.freeze ? Date.parse(references[id].utc) : time
-    const obj = sample(id, at)
+    const obj = sample(scene, at)
     if (!obj) return
     if (loaded !== id) {
       const map = dustMap(id)
@@ -81,7 +82,10 @@ export function createCometStudy() {
     uniforms.cometStrength.value = light[id]
     // Only the plasma threads change internally. Use small UTC-relative
     // phases so fractional playback remains stable on all shader backends.
-    uniforms.cometTime.value = (at - motionRange(id).startUtcMs) / 600000
+    // C.1 holds the study model fixed at its reference appearance, including
+    // the filaments. Only angular placement, orientation and local optics vary.
+    const detailUtc = scene.history ? Date.parse(references[id].utc) : at
+    uniforms.cometTime.value = (detailUtc - motionRange(id).startUtcMs) / 600000
   }
   return {
     uniforms,

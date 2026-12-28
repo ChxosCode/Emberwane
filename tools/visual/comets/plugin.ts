@@ -12,7 +12,12 @@ export function cometStudy(): Plugin {
     transform(source, id) {
       if (id.endsWith('/src/observer/useObserver.ts')) {
         bound.add('time')
-        return observeStudy(source)
+        const live = inject(
+          observeStudy(source),
+          '    if (dirty) {\n      const preview = relationship.active',
+          '    if (skyTime && followHead(view, skyTime.utc(time))) dirty = true\n    if (dirty) {\n      const preview = relationship.active',
+        )
+        return "import { followHead } from '../../tools/visual/comets/bridge'\n" + live
       }
       if (id.endsWith('/src/renderer/renderer.ts')) {
         bound.add('diagnostics')

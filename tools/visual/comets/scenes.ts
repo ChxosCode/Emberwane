@@ -3,6 +3,9 @@ import { createScenario, openingAt } from '../../../src/scenarios'
 import { ids, plate } from './geometry'
 import { references } from './reference'
 import { motionRange } from './motion'
+import type { ScenarioSky, ScenarioOpening, ScenarioValues } from '../../../src/scenarios'
+import type { Apparition } from '../../../src/astronomy/comets'
+import type { NamedSite } from './observerForm'
 
 export const names = {
   N1: 'First light',
@@ -34,16 +37,28 @@ export const scenes = ids.map((id) => {
     view: { azimuth: cameraAz, altitude: cameraAlt, fov: 32 },
   }
 })
-export type Scene = (typeof scenes)[number]
+export type Scene = Omit<(typeof scenes)[number], 'site'> & {
+  site: NamedSite
+  history?: Apparition
+  relocation?: {
+    opening: ScenarioOpening
+    landscapeId: ScenarioSky['landscapeId']
+    conditions: ScenarioSky['conditions']
+    clouds: ScenarioValues['clouds']
+    utcMs: number
+  }
+}
 export function studyScenario(scene: Scene) {
   const basis = guideScenario()
+  const saved = scene.relocation
   const { latitudeDeg, longitudeDeg, elevationM } = scene.site
   const result = createScenario({
     sky: {
       ...basis.sky,
       site: { latitudeDeg, longitudeDeg, elevationM },
       epochUtcMs: scene.startUtcMs,
-      landscapeId: 'open-prairie',
+      landscapeId: saved?.landscapeId ?? 'open-prairie',
+      conditions: saved?.conditions ?? basis.sky.conditions,
       atmosphere: 2,
     },
     presentation: {
@@ -56,7 +71,9 @@ export function studyScenario(scene: Scene) {
       twinkling: false,
       appearance: 'natural',
     },
-    opening: openingAt(scene.startUtcMs, scene.view),
+    ...(saved?.clouds && { clouds: saved.clouds }),
+    opening:
+      saved?.opening ?? openingAt(scene.history ? scene.anchorUtcMs : scene.startUtcMs, scene.view),
   })
   if (!result.ok) throw Error(result.issues.map((x) => x.message).join(' '))
   return result.scenario

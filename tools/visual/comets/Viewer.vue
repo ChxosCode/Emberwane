@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import {
   ArrowLeftRight,
+  ArrowUpRight,
   ChevronDown,
   ChevronsLeftRight,
   CircleHelp,
@@ -14,6 +15,8 @@ import {
   Minimize,
   RotateCcw,
   SlidersHorizontal,
+  MapPin,
+  Scan,
   X,
 } from '@lucide/vue'
 import { skyGestures } from '../../../src/observer/gestures'
@@ -26,6 +29,11 @@ import { groups, scenes, names } from './scenes'
 import { methods, sample, type Method } from './bridge'
 import { LunarStatus, useStudy } from './study'
 import { step, bookmarks } from './transport'
+import { historicalMarks, historyScenes, relocate } from './history'
+import { shiftDays } from './historicalTime'
+import HistoricalTime from './HistoricalTime.vue'
+import ObserverSiteForm from './ObserverSiteForm.vue'
+import type { NamedSite } from './observerForm'
 import type { PlateId } from './reference'
 import ReferencePlate from './ReferencePlate.vue'
 import TimeControls from './TimeControls.vue'
@@ -37,10 +45,15 @@ const settings = study.settings
 const clouds = study.clouds
 const refPlate = useTemplateRef('refPlate')
 const controls = useTemplateRef('controls')
+const observer = useTemplateRef('observer')
 const help = useTemplateRef('help')
 const heading = useTemplateRef('heading')
 const hidden = ref(false)
-const panel = ref<'sky' | 'help' | null>(null)
+type Panel = 'sky' | 'help' | 'site'
+const panel = ref<Panel | null>(null)
+const titles = { sky: 'Sky controls', help: 'Study guide', site: 'Location' }
+const history = computed(() => study.scene.history)
+const landmarks = computed(() => historicalMarks(study.scene))
 const full = ref(!!document.fullscreenElement)
 const canExpand = document.fullscreenEnabled
 const trouble = ref('')
@@ -48,7 +61,13 @@ const mark = ref(false)
 const aspect = ref(innerWidth / innerHeight)
 const scale = [72, 32, 12, 2]
 const target = computed(() =>
-  sample(study.scene.id, settings.freeze ? study.scene.anchorUtcMs : study.utcMs),
+  sample(study.scene, settings.freeze ? study.scene.anchorUtcMs : study.utcMs),
+)
+const position = computed(() => target.value?.position)
+const comparisonId = computed(
+  () =>
+    landmarks.value.find((m) => m.utcMs === study.utcMs && m.label.length === 2)?.label ??
+    study.scene.id,
 )
 const trackMarks = computed(() => bookmarks(study.scene))
 const moment = computed(() => trackMarks.value.find((m) => m.utcMs === study.utcMs)?.id)
@@ -68,7 +87,7 @@ const blocked = computed(
 )
 const below = computed(() => !target.value || target.value.alt < 0)
 const marker = computed(() => {
-  if (!head.value || below.value || blocked.value || !mark.value) return null
+  if (!head.value || below.value || blocked.value) return null
   const q = skyProjection(study.view, head.value, aspect.value)
   if (!q || Math.abs(q.x) > 1 || Math.abs(q.y) > 1) return null
   return { left: (q.x + 1) * 50 + '%', top: (1 - q.y) * 50 + '%' }
@@ -78,7 +97,7 @@ const status = computed(() =>
     ? 'Head below horizon'
     : blocked.value
       ? 'Head behind terrain'
-      : mark.value && !marker.value
+      : (history.value || mark.value) && !marker.value
         ? 'Head outside view'
         : '',
 )
@@ -104,6 +123,7 @@ function aim(fov?: number) {
   if (fov !== undefined) study.view.fov = fov
 }
 function resetView() {
+  settings.follow = false
   study.resetView()
   mark.value = false
 }
@@ -112,22 +132,45 @@ function change(e: Event) {
   mark.value = false
   void study.select(id)
 }
-function openPanel(kind: 'sky' | 'help' | null, restore = true) {
+function changeComet(e: Event) {
+  const next = historyScenes.find((s) => s.history?.id === (e.target as HTMLSelectElement).value)
+  if (!next) return
+  panel.value = null
+  mark.value = false
+  void study.select(next.id)
+}
+async function changeSite(site: NamedSite) {
+  await relocate(study, site)
+  if (!study.error && panel.value === 'site') openPanel(null)
+}
+function openPanel(kind: Panel | null, restore = true) {
   const last = panel.value
   panel.value = last === kind ? null : kind
   if (panel.value) void nextTick(() => heading.value?.focus({ preventScroll: true }))
   else if (restore)
-    void nextTick(() => (last === 'sky' ? controls : help).value?.focus({ preventScroll: true }))
+    void nextTick(() =>
+      (last === 'sky' ? controls : last === 'site' ? observer : help).value?.focus({
+        preventScroll: true,
+      }),
+    )
 }
 function toggleHidden() {
   panel.value = null
   hidden.value = !hidden.value
   canvas.value?.focus({ preventScroll: true })
 }
-const gestures = skyGestures(study.view, () => {
-  if (hidden.value) toggleHidden()
-  else if (panel.value) openPanel(null, false)
-})
+const gestures = skyGestures(
+  study.view,
+  () => {
+    if (hidden.value) toggleHidden()
+    else if (panel.value) openPanel(null, false)
+  },
+  undefined,
+  undefined,
+  (intent) => {
+    if (intent === 'pan') settings.follow = false
+  },
+)
 const weather = computed(() => (clouds.enabled ? cloudPreset(clouds.current) : 'off'))
 function changeWeather(e: Event) {
   const value = (e.target as HTMLSelectElement).value
@@ -187,7 +230,18 @@ function key(e: KeyboardEvent) {
     return
   if (e.repeat && !k.startsWith('arrow') && !'+-='.includes(k)) return
   const deg = study.view.fov / 15
+  if (k.startsWith('arrow')) settings.follow = false
+  if (history.value && ['a', 'b', 'c', 'o', 's', 'x'].includes(k)) return
   switch (k) {
+    case '[':
+    case ']':
+      if (!history.value) return
+      shiftDays(study, k === '[' ? -1 : 1)
+      break
+    case 't':
+      if (!history.value) return
+      settings.follow = !settings.follow
+      break
     case 'a':
     case 'b':
     case 'c':
@@ -306,9 +360,27 @@ onBeforeUnmount(() => {
       <Eye />Show controls
     </button>
     <div v-else class="comet-hud" :class="{ 'has-panel': panel }" :inert="!study.ready">
-      <div v-if="marker" class="target-ring" :style="marker" aria-hidden="true"></div>
+      <div v-if="marker && mark" class="target-ring" :style="marker" aria-hidden="true"></div>
       <div class="headings">
-        <div class="scene carbon-box">
+        <div v-if="history" class="scene carbon-box historical-scene">
+          <span class="refcode">{{ new Date(history.perihelionUtcMs).getUTCFullYear() }}</span>
+          <span
+            ><strong>{{ history.name }}</strong
+            ><small>Fixed Hybrid · {{ study.scene.id }}</small></span
+          >
+          <ChevronDown :size="16" />
+          <select
+            aria-label="Comet"
+            :value="history.id"
+            @change="changeComet"
+            :disabled="clouds.pending"
+          >
+            <option v-for="s in historyScenes" :key="s.id" :value="s.history?.id">
+              {{ s.name }} · {{ s.designation }}
+            </option>
+          </select>
+        </div>
+        <div v-else class="scene carbon-box">
           <span class="refcode">{{ shownId }}</span>
           <span
             ><strong>{{ study.scene.name }}</strong
@@ -334,6 +406,38 @@ onBeforeUnmount(() => {
           </select>
         </div>
         <div
+          v-if="history"
+          class="techniques historical-actions carbon-box"
+          role="group"
+          aria-label="Historical observation"
+        >
+          <button
+            ref="observer"
+            class="carbon-button"
+            :aria-expanded="panel === 'site'"
+            @click="openPanel('site')"
+          >
+            <MapPin />Location
+          </button>
+          <button
+            class="carbon-button"
+            title="Follow comet (T)"
+            :aria-pressed="settings.follow"
+            @click="settings.follow = !settings.follow"
+          >
+            <Scan />Follow
+          </button>
+          <a
+            class="carbon-button"
+            title="Open the original comparison in a new tab"
+            :href="'?phase=b&scene=' + comparisonId"
+            target="_blank"
+            rel="noopener"
+            >Phase B<ArrowUpRight
+          /></a>
+        </div>
+        <div
+          v-else
           class="techniques carbon-box"
           role="group"
           :aria-label="settings.split ? 'Left method' : 'Rendering method'"
@@ -401,6 +505,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="actions carbon-box">
           <button
+            v-if="!history"
             class="carbon-button"
             aria-label="Phase A reference"
             title="Phase A reference"
@@ -465,21 +570,21 @@ onBeforeUnmount(() => {
             @input="settings.divider = ($event.target as HTMLInputElement).valueAsNumber / 100"
           />
         </div>
-        <aside
-          class="comet-panel carbon-box"
-          v-if="panel"
-          :aria-label="panel === 'sky' ? 'Sky controls' : 'Study guide'"
-        >
+        <aside class="comet-panel carbon-box" v-if="panel" :aria-label="titles[panel]">
           <div class="panel-title">
             <h2 ref="heading" tabindex="-1">
-              {{ panel === 'sky' ? 'Sky controls' : 'Study guide' }}
+              {{ titles[panel] }}
             </h2>
             <button aria-label="Close panel" class="carbon-icon" @click="openPanel(null)">
               <X />
             </button>
           </div>
-          <div class="panel-scroll">
-            <template v-if="panel === 'sky'">
+          <div class="panel-scroll" :key="panel">
+            <template v-if="panel === 'site'">
+              <ObserverSiteForm :site="study.scene.site" :busy="skyBusy" @apply="changeSite" />
+              <p>Applying pauses at this UTC. The camera stays fixed unless Follow is on.</p>
+            </template>
+            <template v-else-if="panel === 'sky'">
               <h3>{{ study.scene.designation }} · {{ study.scene.name }}</h3>
               <p>
                 {{ study.scene.site.name }} ·
@@ -500,16 +605,43 @@ onBeforeUnmount(() => {
                 <dd>{{ target.delta.toFixed(3) }} au</dd>
                 <dt>Sun distance</dt>
                 <dd>{{ target.r.toFixed(3) }} au</dd>
+                <template v-if="position">
+                  <dt>Right ascension · ICRF</dt>
+                  <dd>{{ fmt(position.raDeg) }}</dd>
+                  <dt>Declination · ICRF</dt>
+                  <dd>{{ fmt(position.decDeg) }}</dd>
+                  <dt>Phase angle</dt>
+                  <dd>{{ fmt(position.phaseDeg) }}</dd>
+                  <dt>Anti-solar angle</dt>
+                  <dd>
+                    {{
+                      position.antiSunPositionAngleDeg === null
+                        ? 'Undefined'
+                        : fmt(position.antiSunPositionAngleDeg)
+                    }}
+                  </dd>
+                  <dt>Motion against stars</dt>
+                  <dd>{{ position.motionDegPerHour.toFixed(4) }}°/h</dd>
+                  <dt>Sun altitude</dt>
+                  <dd>{{ fmt(target.sun.altitudeDeg) }}</dd>
+                </template>
               </dl>
               <p v-if="status" class="caution">{{ status }}. The tail can still be visible.</p>
               <div class="switches">
                 <label><input type="checkbox" v-model="mark" />Locate head</label>
-                <label
+                <label v-if="!history"
                   ><input type="checkbox" v-model="settings.freeze" />Hold comet at
                   {{ study.scene.id }}</label
                 >
               </div>
-              <p>Hold the comet’s plate direction and detail while the sky and weather move.</p>
+              <p v-if="history">
+                JPL Horizons · {{ history.solution }}. Angles are airless. Anti-solar angle runs
+                east from celestial north. Tail shape and source brightness use the fixed
+                {{ study.scene.id }} illustration.
+              </p>
+              <p v-else>
+                Hold the comet’s plate direction and detail while the sky and weather move.
+              </p>
               <h3>Environment</h3>
               <label class="select-row"
                 >Terrain<select
@@ -584,29 +716,67 @@ onBeforeUnmount(() => {
               </button>
             </template>
             <template v-else>
-              <h3>Compare the same sky</h3>
-              <p>
-                <b>A · Analytical</b> uses smooth curved profiles. <b>B · Particles</b> projects
-                grains from a sequence of releases. <b>C · Hybrid</b> combines that density with a
-                shaped dust envelope. Off shows the sky alone.
-              </p>
-              <p>
-                Try H1 at 32° for the two tails, N3 → N4 for twilight, and M3 → M4 at 600× for the
-                setting fan. The plate buttons on the timeline seek without moving your camera.
-              </p>
-              <p>
-                Positions use short JPL Horizons windows. Brightness, dust history, ion motion and
-                landscapes are illustrations. Phase A shows the original static plate. Match
-                reference restores its instant and framing.
-              </p>
+              <template v-if="history">
+                <h3>Historical sky · {{ history.name }}</h3>
+                <p>
+                  {{ new Date(history.startUtcMs).toISOString().slice(0, 10) }} to
+                  {{ new Date(history.untilUtcMs - 1).toISOString().slice(0, 10) }} UTC
+                </p>
+                <p>
+                  Choose the clock to enter a date or Jump to visit perihelion, closest approach or
+                  a reference time. Jump keeps the observer site. Choosing another comet opens its
+                  example.
+                </p>
+                <p>
+                  Use Location to move the observer. Follow tracks the head in azimuth and stops at
+                  the horizon as it sets. Dragging the sky releases Follow.
+                </p>
+                <p>
+                  The head and anti-solar direction use JPL Horizons. Each comet keeps one Hybrid
+                  illustration across its dates. Local light and clouds change its visibility. Phase
+                  B opens the original comparisons at their reference sites.
+                </p>
+              </template>
+              <template v-else>
+                <h3>Compare the same sky</h3>
+                <p>
+                  <b>A · Analytical</b> uses smooth curved profiles. <b>B · Particles</b> projects
+                  grains from a sequence of releases. <b>C · Hybrid</b> combines that density with a
+                  shaped dust envelope. Off shows the sky alone.
+                </p>
+                <p>
+                  Try H1 at 32° for the two tails, N3 → N4 for twilight, and M3 → M4 at 600× for the
+                  setting fan. The plate buttons on the timeline seek without moving your camera.
+                </p>
+                <p>
+                  Positions use short JPL Horizons windows. Brightness, dust history, ion motion and
+                  landscapes are illustrations. Phase A shows the original static plate. Match
+                  reference restores its instant and framing.
+                </p>
+                <a
+                  class="carbon-button"
+                  :href="'?phase=c1&scene=' + shownId"
+                  target="_blank"
+                  rel="noopener"
+                  >Explore historical dates <ArrowUpRight
+                /></a>
+              </template>
               <h3>Shortcuts</h3>
               <dl>
-                <dt>A / B / C / O</dt>
-                <dd>Left or single</dd>
-                <dt>Shift + key</dt>
-                <dd>Right side</dd>
-                <dt>S / X</dt>
-                <dd>Split / swap</dd>
+                <template v-if="history">
+                  <dt>[ / ]</dt>
+                  <dd>− / + 1 day</dd>
+                  <dt>T</dt>
+                  <dd>Follow</dd>
+                </template>
+                <template v-else>
+                  <dt>A / B / C / O</dt>
+                  <dd>Left or single</dd>
+                  <dt>Shift + key</dt>
+                  <dd>Right side</dd>
+                  <dt>S / X</dt>
+                  <dd>Split / swap</dd>
+                </template>
                 <dt>Space / R</dt>
                 <dd>Play / replay</dd>
                 <dt>J / L</dt>
@@ -638,6 +808,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <div class="under">
+        <div v-if="history && status && !panel" class="compact-status carbon-box">{{ status }}</div>
         <div class="lens carbon-box" role="group" aria-label="Camera">
           <button
             class="carbon-icon"
@@ -676,15 +847,16 @@ onBeforeUnmount(() => {
             {{
               fmt(
                 settings.freeze
-                  ? (sample(study.scene.id, study.utcMs)?.sun.altitudeDeg ?? 0)
+                  ? (sample(study.scene, study.utcMs)?.sun.altitudeDeg ?? 0)
                   : target.sun.altitudeDeg,
               )
             }}</span
           >
         </div>
       </div>
-      <TimeControls :study="study" />
+      <HistoricalTime v-if="history" :study="study" :landmarks="landmarks" />
+      <TimeControls v-else :study="study" />
     </div>
-    <ReferencePlate ref="refPlate" :study="study" />
+    <ReferencePlate v-if="!history" ref="refPlate" :study="study" />
   </main>
 </template>

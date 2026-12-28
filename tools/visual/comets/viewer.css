@@ -532,3 +532,43 @@
     visibility: hidden;
   }
 }
+.comet-hud .historical-scene .refcode {
+  font-size: 12px;
+  width: 44px;
+}
+.comet-hud .historical-actions .carbon-button {
+  text-decoration: none;
+  white-space: nowrap;
+}
+.comet-hud .historical-actions [aria-expanded='true'] {
+  background: var(--carbon-selected);
+}
+.comet-hud .compact-status {
+  display: none;
+}
+@media (max-width: 760px), (max-height: 500px) {
+  .comet-hud .compact-status {
+    display: block;
+    position: absolute;
+    bottom: calc(159px + var(--gap-y));
+    padding: 6px 10px;
+    color: var(--carbon-warning);
+    font-size: 12px;
+  }
+  .comet-hud .historical-actions .carbon-button {
+    font-size: 13px;
+    gap: 5px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 660px) and (max-height: 500px), (max-width: 350px) {
+  .comet-hud .historical-actions .carbon-button svg {
+    display: none;
+  }
+}
+@media (min-width: 526px) and (max-height: 500px) {
+  .comet-hud .compact-status {
+    bottom: 72px;
+    right: 0;
+  }
+}

@@ -60,6 +60,7 @@ interface Programme<S extends Shot, T extends object> {
   /** Limit a study backed by a finite set of sightlines to its sampled UTC range. */
   endUtc?: (scene: S) => number
   replayAtRate?: boolean
+  rates?: readonly number[]
   siteOf: (shot: S) => ObserverSite
   scenario: (shot: S) => Parameters<ReturnType<typeof useObserver>['activateScenario']>[0]
   settings: (shot: S, previous?: T) => T
@@ -92,9 +93,20 @@ export function useSkyStudy<S extends Shot, T extends object>(
   const failed = ref('')
   const playback = createReplay(programme.replayAtRate)
   const replaying = ref(false)
-  let retryScene: S['id'] | undefined
+  let retryScene: S | undefined
   let disposed = false
 
+  // A long seek or a move to a different hemisphere can hide the Moon
+  // before its texture arrives. The renderer only uploads it on a visible
+  // lunar frame, so waiting on a hidden map would lock out the next seek.
+  const lunarStatus = computed(() => {
+    const state = maps.value?.lunar.status.value
+    if (state !== 'loading' && state !== 'fallback') return state
+    const env = sky.currentOptics()
+    return env?.conditions.moonlight && env.moon.altitudeDeg >= -env.moon.diameterDeg / 2
+      ? state
+      : 'idle'
+  })
   const error = computed(() => {
     if (sky.graphics.value.stage === 'failure')
       return 'Could not draw the sky. Check WebGL 2 and retry.'
@@ -103,7 +115,7 @@ export function useSkyStudy<S extends Shot, T extends object>(
     if (failed.value) return failed.value
     if (sky.scenery.failure) return sky.scenery.failureHint || 'The landscape could not load.'
     if (sky.galaxyFallback.value) return 'The Milky Way survey could not load.'
-    if (maps.value?.lunar.status.value === 'fallback') return 'The lunar map could not load.'
+    if (lunarStatus.value === 'fallback') return 'The lunar map could not load.'
     return ''
   })
   const loading = computed(
@@ -113,7 +125,7 @@ export function useSkyStudy<S extends Shot, T extends object>(
       !!sky.scenery.pending ||
       (programme.awaitFlight?.(scene.value) === true && sky.preparation.value === 'waiting') ||
       sky.galaxyStatus.value === 'loading' ||
-      maps.value?.lunar.status.value === 'loading',
+      lunarStatus.value === 'loading',
   )
   const busy = computed(() => opening.value || loading.value)
   const ready = computed(() => !busy.value && !error.value)
@@ -160,7 +172,7 @@ export function useSkyStudy<S extends Shot, T extends object>(
     else play()
   }
   function setRate(rate: number) {
-    if (!ready.value || playback.active || !speeds.includes(rate)) return
+    if (!ready.value || playback.active || !(programme.rates ?? speeds).includes(rate)) return
     sky.rate.value = rate
   }
   function replay() {
@@ -210,14 +222,20 @@ export function useSkyStudy<S extends Shot, T extends object>(
   const settle = () => waitForSky(false)
 
   async function select(id: S['id']) {
-    if (opening.value || !sky.ready.value) return
     const next = scenes.find((s) => s.id === id)
     if (!next) throw Error('Unknown study scene.')
+    return openShot(next)
+  }
+
+  // A research observer can move to a site outside the original shots.
+  // Retry the exact request, including its UTC, conditions and framing.
+  async function openShot(next: S) {
+    if (opening.value || !sky.ready.value) return
     const autoplay = active.value ? sky.playing.value : !sky.scenery.reducedMotion
     cancelReplay()
     opening.value = true
     failed.value = ''
-    retryScene = id
+    retryScene = next
     try {
       // Activation constructs and validates the same observation as a file
       // open, without mounting the library or registering any checkpoint.
@@ -268,11 +286,12 @@ export function useSkyStudy<S extends Shot, T extends object>(
     if (sky.graphics.value.stage !== 'ready') return sky.retryGraphics()
     if (sky.scenery.failure) return sky.scenery.retry()
     if (sky.galaxyFallback.value) return maps.value?.galaxy.retry()
-    if (maps.value?.lunar.status.value === 'fallback') return maps.value.lunar.retry()
-    return select(retryScene ?? scene.value.id)
+    if (lunarStatus.value === 'fallback') return maps.value?.lunar.retry()
+    return openShot(retryScene ?? scene.value)
   }
   watch(sky.ready, (loaded) => {
-    if (loaded && !active.value) void select(initial.id)
+    // A deep link may open a different site and time with the same model ID.
+    if (loaded && !active.value) void openShot(initial)
   })
 
   const study = reactive({
@@ -300,6 +319,7 @@ export function useSkyStudy<S extends Shot, T extends object>(
     elapsedMs,
     replaying,
     select,
+    openShot,
     setLandscape,
     toggle,
     replay,

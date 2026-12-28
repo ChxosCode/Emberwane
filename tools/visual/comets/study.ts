@@ -2,21 +2,30 @@ import { onBeforeUnmount, type Ref } from 'vue'
 import { useSkyStudy } from '../useSkyStudy'
 import { configure, settings, type Settings } from './bridge'
 import { scenes, studyScenario, type Scene } from './scenes'
+import { historicalSpeeds } from './historicalTime'
+import { historicOpening, historyScenes } from './history'
 
 export { LunarStatus } from '../useSkyStudy'
 
 export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
-  const id = new URLSearchParams(location.search).get('scene')
+  const search = new URLSearchParams(location.search)
+  const id = search.get('scene')
+  // Preserve Phase B links to individual plates.
+  const legacy = search.get('phase') === 'b' || (!!id && !search.has('phase'))
   const study = useSkyStudy<Scene, Settings>(canvas, {
-    initial: scenes.find((s) => s.id === id) ?? scenes.find((s) => s.id === 'H1')!,
-    scenes,
+    initial: legacy
+      ? (scenes.find((s) => s.id === id) ?? scenes.find((s) => s.id === 'H1')!)
+      : historicOpening(search.get('comet'), id),
+    scenes: legacy ? scenes : historyScenes,
     siteOf: (s) => s.site,
     scenario: studyScenario,
-    openingUtc: (s) => s.anchorUtcMs,
+    openingUtc: (s) => s.relocation?.utcMs ?? s.anchorUtcMs,
     endUtc: (s) => s.endUtcMs,
     replayAtRate: true,
-    settings: (_s, prev) => (prev ? { ...prev, freeze: false } : settings()),
-    configure: (s, v) => configure(s.id, v),
+    ...(!legacy && { rates: historicalSpeeds }),
+    settings: (s, prev) =>
+      prev ? { ...prev, freeze: false, follow: !!s.relocation && prev.follow } : settings(),
+    configure,
   })
   Object.assign(window, { cometStudy: study })
   onBeforeUnmount(() => Reflect.deleteProperty(window, 'cometStudy'))

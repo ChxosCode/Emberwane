@@ -112,7 +112,7 @@ Comets belong alongside stars and planets. The following are requirements for la
 
 ## Handoff to Phase B
 
-The [Phase B study](comet-prototypes.md) carries forward the following review criteria. Use the same reference moments and three matched fields across candidate techniques. Start from the normal sky before enabling annotations. Compare a simple analytical tail, a projected dust distribution and a hybrid under identical conditions. These are candidates for review. No implementation approach has been selected.
+The [Phase B study](comet-prototypes.md) carries forward the following review criteria. Use the same reference moments and three matched fields across candidate techniques. Start from the normal sky before enabling annotations. Compare a simple analytical tail, a projected dust distribution and a hybrid under identical conditions. The subsequent review selected the Hybrid approach for [Phase C.1](comet-catalog.md).
 
 | Test                               | What would justify carrying a technique forward                                                                                                                                                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -6,6 +6,7 @@ import { resolve, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium, expect } from '@playwright/test'
 import { references, type PlateId } from './reference.ts'
+import { reviewHistory } from './reviewHistory.ts'
 import type { Study } from './study'
 import { listenForResizeErrors } from '../../release/resizeDiagnostics.ts'
 
@@ -108,7 +109,8 @@ try {
     const instant = await p.evaluate(() => window.cometStudy.utcMs)
     assert.equal(instant, Date.parse(references[id].utc))
   }
-  await p.goto(url.href)
+  await reviewHistory(p, url, snap)
+  await p.goto(new URL('?phase=b', url).href)
   await p.waitForFunction(() => window.cometStudy?.ready)
   await expect(p).toHaveTitle('Emberwane · Comet study')
   await expect(p.locator('vite-error-overlay')).toHaveCount(0)
@@ -269,7 +271,7 @@ try {
   assert.deepEqual(faults, [])
   report.completed = true
   console.log(
-    'Ten sightlines, three distinct methods, split, drag, framing, replay, environment and reference checked.',
+    'Historical dates, sites, Follow, replay, ten Phase B sightlines, split, environment and reference checked.',
     folder,
   )
 } finally {
