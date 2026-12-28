@@ -4,19 +4,43 @@ import { configure, settings, type Settings } from './bridge'
 import { scenes, studyScenario, type Scene } from './scenes'
 import { historicalSpeeds } from './historicalTime'
 import { historicOpening, historyScenes } from './history'
+import { dustStudy, redrawDust } from './dustStatus'
+import { references } from './reference'
+import { DEG } from '../../../src/astronomy/frames'
 
 export { LunarStatus } from '../useSkyStudy'
 
 export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
   const search = new URLSearchParams(location.search)
   const id = search.get('scene')
+  const phase = search.get('phase')
   // Preserve Phase B links to individual plates.
-  const legacy = search.get('phase') === 'b' || (!!id && !search.has('phase'))
+  const legacy = phase === 'b' || (!!id && !phase)
+  const mode = phase === 'c1' ? 'fixed' : phase === 'c2' ? 'evolving' : 'refined'
+  // The desktop M2 plate looks 10° to the right of the head. Frame the
+  // whole opening once, keeping the head above transport on small screens.
+  // Never chase an observer's camera on resize, seek or split.
+  function opening(s: Scene): Scene {
+    if (mode !== 'refined' || s.anchorUtcMs !== Date.parse(references.M2.utc)) return s
+    const tangent = Math.tan((s.view.fov * DEG) / 2)
+    const inset = innerWidth <= 525 ? 180 : innerHeight <= 500 ? 94 : 145
+    const azimuth = Math.min(
+      s.view.azimuth,
+      references.M2.az + Math.atan((0.6 * tangent * innerWidth) / innerHeight) / DEG,
+    )
+    const altitude = Math.min(
+      s.view.altitude,
+      references.M2.alt + Math.atan(tangent * Math.max(0, 1 - (2 * inset) / innerHeight)) / DEG,
+    )
+    return { ...s, view: { ...s.view, azimuth, altitude } }
+  }
   const study = useSkyStudy<Scene, Settings>(canvas, {
     initial: legacy
       ? (scenes.find((s) => s.id === id) ?? scenes.find((s) => s.id === 'H1')!)
-      : historicOpening(search.get('comet'), id),
-    scenes: legacy ? scenes : historyScenes,
+      : opening(
+          historicOpening(search.get('comet') ?? (mode === 'refined' ? 'mcnaught' : null), id),
+        ),
+    scenes: legacy ? scenes : historyScenes.map(opening),
     siteOf: (s) => s.site,
     scenario: studyScenario,
     openingUtc: (s) => s.relocation?.utcMs ?? s.anchorUtcMs,
@@ -31,11 +55,16 @@ export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
             hold: s.relocation && prev.hold?.kind === 'appearance' ? prev.hold : null,
             follow: !!s.relocation && prev.follow,
           }
-        : settings(search.get('phase') === 'c1' ? 'fixed' : 'evolving'),
+        : settings(mode),
     configure,
   })
-  Object.assign(window, { cometStudy: study })
-  onBeforeUnmount(() => Reflect.deleteProperty(window, 'cometStudy'))
+  redrawDust.value = () => study.redraw()
+  Object.assign(window, { cometStudy: study, dustStudy })
+  onBeforeUnmount(() => {
+    redrawDust.value = null
+    Reflect.deleteProperty(window, 'cometStudy')
+    Reflect.deleteProperty(window, 'dustStudy')
+  })
   return study
 }
 export type Study = ReturnType<typeof useStudy>

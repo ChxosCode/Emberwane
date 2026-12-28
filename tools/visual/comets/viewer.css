@@ -600,6 +600,43 @@
 .comet-hud .held-time:hover {
   background: var(--carbon-field);
 }
+.comet-hud .dust-notice {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(300px, 100%);
+  padding: 7px 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.comet-hud .dust-notice[role='status'] {
+  color: var(--carbon-soft);
+  pointer-events: none;
+}
+.comet-hud .dust-notice[role='alert'] {
+  color: var(--carbon-warning);
+}
+.comet-hud .sky-room:has(.held-time) .dust-notice {
+  top: calc(var(--carbon-row) + 7px);
+}
+@media (max-width: 760px), (max-height: 500px) {
+  .comet-hud.has-panel .dust-notice {
+    display: none;
+  }
+  .comet-hud .historical-actions .carbon-button {
+    min-width: 0;
+    padding-inline: clamp(4px, 2.5vw - 4px, 8px);
+  }
+}
+@media (max-width: 350px), (max-width: 640px) and (max-height: 500px) {
+  .comet-hud.historical .historical-actions .carbon-button {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+}
 .comet-hud .sky-conditions {
   padding: 0;
   margin: 0;

@@ -49,7 +49,7 @@ float plasma(vec2 p, float pixel, float method, bool hale) {
 vec3 cometLight(vec3 base,vec3 d,float pixel,float skyMag,float loss){
   float m=cometSplit>=0. && gl_FragCoord.x>=cometSplit*cometWidth ? cometMethods.y : cometMethods.x;
   float z=dot(d,cometAxis);
-  if(m<.5 || cometStrength<=0. || z<.69 || d.y<=0.)return base;
+  if(m<.5 || cometStrength<=0. || z<(m>4.5?cos(radians(max(34.,dustCoverage))):.69) || d.y<=0.)return base;
   vec2 q=vec2(dot(d,cometRight),dot(d,cometUp));
   float v=length(q);
   float r=degrees(atan(v,z));
@@ -57,7 +57,9 @@ vec3 cometLight(vec3 base,vec3 d,float pixel,float skyMag,float loss){
   vec2 p=q*(r/max(v,1e-7));
   bool neo=cometKind<.5, fan=cometKind>1.5, hale=!neo&&!fan;
   vec3 emission;
-  if (m>3.5) {
+  if (m>4.5) {
+    emission=historicalLight(p,r,footprint,fan,neo,hale,m>5.5);
+  } else if (m>3.5) {
     emission=evolvingLight(p,r,footprint,fan,neo,hale);
   } else {
     float tail;

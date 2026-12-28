@@ -10,7 +10,7 @@ From the project root, with the locked dependencies installed, run the following
 npm run study:comets:live
 ```
 
-Open `http://127.0.0.1:5197/?phase=b` in a WebGL 2 browser. The root now opens Phase C.1. Use `?scene=M3` for a specific starting view. If the port is busy, append `-- --port 0` to the command and use the printed address. Leave the terminal running during review. Control+C stops it. Restart the command after changing a study file. Each launch builds a temporary local snapshot without publishing anything.
+Open `http://127.0.0.1:5197/?phase=b` in a WebGL 2 browser. The root opens [C.2.2](comet-dust.md). Use `?scene=M3` for a specific starting view. If the port is busy, append `-- --port 0` to the command and use the printed address. Leave the terminal running during review. Control+C stops it. Restart the command after changing a study file. Each launch builds a temporary local snapshot without publishing anything.
 
 ## A short comparison
 

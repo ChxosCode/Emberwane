@@ -1,10 +1,10 @@
 # Comets · Phase C.2.1 — Activity, photometry and coma evolution
 
-**December 28, 2026 · Refinement complete.** Evolving is now the default in the [historical viewer](comet-catalog.md). Coma brightness, size and structure, dust scale and ion filaments change with astronomical time across all 424 supported days. **Fixed Hybrid** retains the previous appearance. This research build leaves the main application, scenarios and production sky untouched.
+**December 28, 2026 · Refinement complete.** Evolving remains available alongside [C.2.2](comet-dust.md) in the [historical viewer](comet-catalog.md). Coma brightness, size and structure, dust scale and ion filaments change with astronomical time across all 424 supported days. **Fixed Hybrid** retains the previous appearance. This research build leaves the main application, scenarios and production sky untouched.
 
 ## Try the comparison
 
-Run `npm run study:comets:live` and open `http://127.0.0.1:5197/`. The historical observer and date controls work as in C.1. Add `?phase=c1` for Fixed Hybrid or `?phase=b` for the three original [rendering prototypes](comet-prototypes.md).
+Run `npm run study:comets:live` and open `http://127.0.0.1:5197/?phase=c2`. The historical observer and date controls work as in C.1. Use `?phase=c1` for Fixed Hybrid or `?phase=b` for the three original [rendering prototypes](comet-prototypes.md).
 
 1. **Hale-Bopp.** At the opening, choose **2°** to center the coma. Open **Compare → Hold sky**, close the panel and choose **Activity**. Change dates with the graph. Compare the compact center and faint arcs in March and April with the diffuse coma in June.
 2. **NEOWISE.** Select NEOWISE. Open **Compare → Hold sky** at the N4 example. Choose **Dust scale** in Activity, then compare July 7, July 18 and August 20. Switch to **Coma magnitude**. The most extensive illustrated plume and brightest head occur at different times. A sufficiently faint comet can disappear. **Sky → Locate head** marks its direction when above the skyline and inside the field.
@@ -23,7 +23,7 @@ Run `npm run study:comets:live` and open `http://127.0.0.1:5197/`. The historica
 | Hold sky         | Capture the current sky UTC and lock the camera. Stars, terrain, weather time, comet position and orientation stay in place. The clock and graph move the appearance alone.           |
 | Linked           | Return both samples to the current UTC. The hold label above the sky also releases the hold. Changing comet clears a hold.                                                            |
 
-A hold creates an artificial comparison. **Compare** lists both timestamps. The graph always reads the moving cursor. **Sky** reports direction for the sky instant and the estimated evolving head for the appearance instant. A hold brings Evolving into view unless already comparing both models. The fixed illustration remains fixed. Camera and location changes are unavailable during Hold sky. Manual controls resume on release.
+A hold creates an artificial comparison. **Compare** lists both timestamps. The graph always reads the moving cursor. **Sky** reports direction for the sky instant and the estimated evolving head for the appearance instant. A hold keeps an active historical rendering. From a single fixed or sky-only view it selects Evolving. The fixed illustration remains fixed. Camera and location changes are unavailable during Hold sky. Manual controls resume on release.
 
 ### Reading Activity
 
@@ -45,7 +45,7 @@ The [appearance profiles](../src/astronomy/comets/activity.ts) are sparse, manua
 
 The [display model](../tools/visual/comets/evolution.ts) apportions flux relative to a zero-magnitude source between four normalized Gaussian profiles. Their widths change with angular diameter and concentration. The pixel footprint broadens each lobe before normalization. The [shader](../tools/visual/comets/evolution.glsl) adds uneven jets and arcs with zero angular mean on each ring. This conserves the head's input signal on the tangent plane before display compression. Pixel sampling, local sky contrast, foreground attenuation and display mapping affect the rendered image. The simulation never adds an independent bright dot as the head fades.
 
-The pattern uses illustrative 7.5-hour and 11-hour shell cycles, and a separate outward traveling plasma pattern tied to absolute time. They illustrate variations in the inner coma and tail. They do not identify the spin period at a particular date or reconstruct the solar wind. The current dust renderer rescales a deterministic Phase B hybrid map and its envelope. The two angular scales are provisional model inputs, independent of the measurable length seen by an observer. [C.2.2](roadmap.md#14-comets) owns historical grain releases, changing dust curvature, irregular striae and further plasma refinement.
+The pattern uses illustrative 7.5-hour and 11-hour shell cycles, and a separate outward traveling plasma pattern tied to absolute time. They illustrate variations in the inner coma and tail. They do not identify the spin period at a particular date or reconstruct the solar wind. The Evolving dust renderer rescales a deterministic Phase B hybrid map and its envelope. The two angular scales are provisional model inputs, independent of the measurable length seen by an observer. [C.2.2](comet-dust.md) adds historical grain releases, changing dust curvature, irregular striae and further plasma refinement.
 
 ## Verification
 

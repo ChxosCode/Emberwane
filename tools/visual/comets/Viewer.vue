@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   ChevronsLeftRight,
+  Blend,
   CircleHelp,
   ChartLine,
   Columns2,
@@ -31,6 +32,7 @@ import {
   historicalModes,
   methods,
   sample,
+  sides,
   studyTimes,
   type HistoricalMode,
   type Hold,
@@ -41,6 +43,7 @@ import ActivityGraph from './ActivityGraph.vue'
 import ComparisonPanel from './ComparisonPanel.vue'
 import { graphValue, type Measurement } from './graph'
 import { LunarStatus, useStudy } from './study'
+import { dustStudy } from './dustStatus'
 import { step, bookmarks } from './transport'
 import { historicalMarks, historyScenes, relocate } from './history'
 import { shiftDays } from './historicalTime'
@@ -91,11 +94,21 @@ const skyHeld = computed(() => settings.hold?.kind === 'sky')
 const activity = computed(() =>
   history.value ? activityAt(history.value.id, clocks.value.appearance) : null,
 )
+const pair = computed(() => sides(settings))
+const hasDust = computed(
+  () => !!history.value && pair.value.some((id) => id === 'historical' || id === 'refined'),
+)
+const hasActivity = computed(() => hasDust.value || pair.value.includes('evolving'))
+const labels = {
+  refined: 'Refined',
+  historical: 'Dust',
+  evolving: 'Evolving',
+  fixed: 'Fixed',
+  sky: 'Sky',
+}
 const modeTitle = computed(() =>
   settings.split
-    ? settings.swapped
-      ? 'Fixed / Evolving'
-      : 'Evolving / Fixed'
+    ? pair.value.map((id) => labels[id]).join(' / ')
     : settings.mode === 'fixed'
       ? 'Fixed Hybrid · ' + study.scene.id
       : historicalModes[settings.mode],
@@ -153,19 +166,37 @@ function choose(which: 'primary' | 'secondary', m: Method) {
   if (settings[other] === m) settings[other] = settings[which]
   settings[which] = m
 }
+// O is a quick view of the background. Returning to a split restores the
+// pair under study. Selecting Sky only in Compare includes it in the pair.
+let previousMode: HistoricalMode | null = null
 function toggleSplit() {
+  if (previousMode) {
+    settings.mode = previousMode
+    previousMode = null
+  }
   settings.split = !settings.split
   if (settings.split && settings.primary === settings.secondary)
     settings.secondary = settings.primary === 'C' ? 'B' : 'C'
 }
-function mode(next: HistoricalMode) {
+function mode(next: HistoricalMode, shortcut = false) {
+  const current = previousMode ?? settings.mode
+  previousMode = shortcut && next === 'sky' ? current : null
+  if (settings.other === next && !previousMode) {
+    settings.other = current
+    if (!settings.split || shortcut) settings.swapped = !settings.swapped
+  }
   settings.mode = next
-  settings.split = false
+  if (shortcut) settings.split = false
+}
+function compareWith(other: HistoricalMode) {
+  previousMode = null
+  settings.other = other
+  settings.split = true
 }
 function hold(kind: Hold['kind'] | null) {
   if (kind === settings.hold?.kind) kind = null
   settings.hold = kind ? { kind, utcMs: study.utcMs } : null
-  if (kind && !settings.split) settings.mode = 'evolving'
+  if (kind && !settings.split && !hasActivity.value) mode('evolving')
   if (kind) gestures.reset()
 }
 function graph(on: boolean) {
@@ -323,10 +354,12 @@ function key(e: KeyboardEvent) {
   const deg = study.view.fov / 15
   if (skyHeld.value && (k.startsWith('arrow') || ['t', 'f', '0', '+', '-', '='].includes(k))) return
   if (k.startsWith('arrow')) settings.follow = false
-  if (history.value && ['a', 'b', 'c', 'e', 'o', 'x', 's', 'g'].includes(k)) {
-    if (k === 'e') mode('evolving')
-    if (k === 'c') mode('fixed')
-    if (k === 'o') mode('sky')
+  if (history.value && ['a', 'b', 'c', 'e', 'o', 'x', 's', 'g', 'd', 'v'].includes(k)) {
+    if (k === 'v') mode('refined', true)
+    if (k === 'd') mode('historical', true)
+    if (k === 'e') mode('evolving', true)
+    if (k === 'c') mode('fixed', true)
+    if (k === 'o') mode('sky', true)
     if (k === 's') toggleSplit()
     if (k === 'x' && settings.split) settings.swapped = !settings.swapped
     if (k === 'g') {
@@ -440,7 +473,7 @@ onBeforeUnmount(() => {
       tabindex="0"
       aria-label="Night sky"
       aria-description="Drag or use arrows to look around. Pinch or use plus and minus to zoom. Tap the sky or press H to restore hidden controls."
-      :aria-busy="skyBusy"
+      :aria-busy="skyBusy || (hasDust && dustStudy.pending)"
       @pointerdown="gestures.pointerdown"
       @pointermove="!skyHeld && gestures.pointermove($event)"
       @pointerup="gestures.pointerup"
@@ -549,7 +582,16 @@ onBeforeUnmount(() => {
             :aria-expanded="panel === 'compare'"
             @click="openPanel('compare')"
           >
-            <Columns2 />Compare
+            <Blend />Compare
+          </button>
+          <button
+            class="carbon-button"
+            :aria-pressed="settings.split"
+            title="Split comparison (S)"
+            aria-label="Split"
+            @click="toggleSplit"
+          >
+            <Columns2 />Split
           </button>
           <button
             ref="graphButton"
@@ -688,6 +730,17 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="sky-room">
+        <div
+          v-if="hasDust && !skyBusy && (dustStudy.error || dustStudy.pending)"
+          class="dust-notice carbon-box"
+          :role="dustStudy.error ? 'alert' : 'status'"
+        >
+          <template v-if="dustStudy.error">
+            {{ dustStudy.error }}
+            <button class="carbon-primary" @click="dustStudy.retry()">Retry</button>
+          </template>
+          <template v-else>Preparing dust…</template>
+        </div>
         <button
           class="held-time carbon-box"
           v-if="settings.hold && !panel"
@@ -736,6 +789,8 @@ onBeforeUnmount(() => {
               :sky-utc="stamp(clocks.sky)"
               :appearance-utc="stamp(clocks.appearance)"
               @mode="mode"
+              @other="compareWith"
+              @diagnostic="settings.diagnostic = $event"
               @hold="hold"
               @split="toggleSplit"
               @swap="settings.swapped = !settings.swapped"
@@ -755,7 +810,7 @@ onBeforeUnmount(() => {
                   Sky · {{ stamp(clocks.sky) }}<br />Appearance · {{ stamp(clocks.appearance) }}
                 </p>
                 <details class="activity-details">
-                  <summary>Evolving · {{ graphValue('magnitude', activity.magnitude) }}</summary>
+                  <summary>Coma model · {{ graphValue('magnitude', activity.magnitude) }}</summary>
                   <dl>
                     <dt>Scattering included</dt>
                     <dd>{{ graphValue('scatteringMag', activity.scatteringMag) }}</dd>
@@ -767,7 +822,7 @@ onBeforeUnmount(() => {
                     <dd>{{ graphValue('dustActivity', activity.dustActivity) }}</dd>
                     <dt>Gas index · % of peak</dt>
                     <dd>{{ graphValue('gasActivity', activity.gasActivity) }}</dd>
-                    <dt>Dust scale</dt>
+                    <dt>Dust scale · Evolving</dt>
                     <dd>{{ fmt(activity.dustLengthDeg) }}</dd>
                     <dt>Plasma scale</dt>
                     <dd>{{ fmt(activity.plasmaLengthDeg) }}</dd>
@@ -779,9 +834,9 @@ onBeforeUnmount(() => {
                         ? 'A visual check is within five days.'
                         : 'No visual check within five days.'
                     }}
-                    Each provisional index scales tail brightness relative to its own peak for this
-                    comet. Actual production rates are unknown here. Angular scales describe the
-                    illustration. Local conditions determine how far you can see.
+                    Indices are relative to this comet’s own peak. They are not production rates.
+                    The dust scale applies to the Evolving template. Refined Hybrid and Historical
+                    dust project earlier releases. Local conditions determine how far you can see.
                   </p>
                 </details>
               </template>
@@ -831,8 +886,7 @@ onBeforeUnmount(() => {
               </div>
               <p v-if="history">
                 JPL Horizons · {{ history.solution }}. Angles are airless. Anti-solar angle runs
-                east from celestial north. The evolving model uses estimated light and provisional
-                tails.
+                east from celestial north. Brightness and tail structure are estimates.
               </p>
               <p v-else>
                 Hold the comet’s plate direction and detail while the sky and weather move.
@@ -932,16 +986,17 @@ onBeforeUnmount(() => {
                   the horizon as it sets. Dragging the sky releases Follow.
                 </p>
                 <p>
-                  Compare switches between Evolving, Fixed Hybrid, Sky only and a draggable split.
-                  Hold one date for a controlled comparison. Release the hold to link both times
-                  again.
+                  Compare shows the rendering options and dust diagnostics. Split places two
+                  renderings on the same sky. Drag the divider or swap sides to inspect the fan.
+                  Hold one date to isolate changes and release the hold to link both times again.
                 </p>
                 <p>
                   Activity shows the model at the clock time. Magnitudes are estimates before
                   atmospheric extinction. Higher on the magnitude graph means brighter. Compact and
                   Expand change the graph height without moving the camera. Dust and gas indices are
-                  provisional brightness controls. The coma evolves while the dust fan still uses a
-                  scaled template. Phase B opens the original comparisons.
+                  provisional. Only Evolving uses a scaled dust template. Historical dust shows the
+                  reconstructed distribution. Refined Hybrid shapes that distribution for viewing.
+                  Phase B opens the original comparisons.
                 </p>
               </template>
               <template v-else>
@@ -977,8 +1032,10 @@ onBeforeUnmount(() => {
                   <dd>Follow</dd>
                   <dt>G</dt>
                   <dd>Activity graph</dd>
+                  <dt>V / D</dt>
+                  <dd>Refined Hybrid / historical dust</dd>
                   <dt>E / C / O</dt>
-                  <dd>Evolving / fixed / sky</dd>
+                  <dd>Evolving / fixed / sky preview</dd>
                   <dt>S / X</dt>
                   <dd>Split / swap</dd>
                 </template>
@@ -1054,11 +1111,9 @@ onBeforeUnmount(() => {
         <div class="reading carbon-box" v-if="target">
           <span v-if="settings.freeze" class="caution">Held · {{ study.scene.id }}</span>
           <span :class="{ caution: status }">{{ status || study.scene.site.name }}</span>
-          <span
-            v-if="activity && (settings.split || settings.mode === 'evolving')"
-            class="magnitude"
-            >{{ graphValue('magnitude', activity.magnitude) }}</span
-          >
+          <span v-if="activity && hasActivity" class="magnitude">{{
+            graphValue('magnitude', activity.magnitude)
+          }}</span>
           <span>Head {{ fmt(target.alt) }}</span>
           <span
             >Sun

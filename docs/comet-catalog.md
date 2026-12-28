@@ -6,7 +6,7 @@
 
 ## Start a study
 
-Run `npm run study:comets:live` from the project root and open `http://127.0.0.1:5197/?phase=c1` for Fixed Hybrid. The default is Hale-Bopp in California at 03:28 UTC on March 30, 1997, paused at a 32° vertical field. The viewer uses a locally built snapshot. Restart the command after editing a study file. Control+C stops it.
+Run `npm run study:comets:live` from the project root and open `http://127.0.0.1:5197/?phase=c1` for Fixed Hybrid. This C.1 link opens Hale-Bopp in California at 03:28 UTC on March 30, 1997, paused at a 32° vertical field. The viewer uses a locally built snapshot. Restart the command after editing a study file. Control+C stops it.
 
 | Comet                 | Supported UTC dates, inclusive | Fixed model | Perihelion UTC | Closest to Earth UTC |
 | --------------------- | ------------------------------ | ----------- | -------------- | -------------------- |
@@ -60,7 +60,7 @@ npm test -- tools/visual/comets --silent=false --reporter=verbose
 npm run review:comets
 ```
 
-The last command requires the local viewer and Playwright Chromium. The [historical review](../tools/visual/comets/reviewHistory.ts) runs first, followed by the complete Phase B comparison. It writes to a fresh ignored evidence folder. Use `-- --url http://127.0.0.1:5197/ --out <new-directory>` for custom locations.
+The last command requires the local viewer and Playwright Chromium. It runs the [dust](comet-dust.md) and [activity](comet-activity.md) reviews before the [historical position review](../tools/visual/comets/reviewHistory.ts) and Phase B comparison. It writes to a fresh ignored evidence folder. Use `-- --url http://127.0.0.1:5197/ --out <new-directory>` for custom locations.
 
 For an intentional data refresh, use a new cache directory and add `--fetch` to retrieve missing tables. Follow the [JPL service policy](https://ssd-api.jpl.nasa.gov/doc/index.php) and [API specification](https://ssd-api.jpl.nasa.gov/doc/horizons.html). Requests are sequential. The tool stops on a source mismatch. Review changes before explicitly using `--write` to replace the tracked samples and site fixtures. Neither command is part of ordinary application startup or builds.
 

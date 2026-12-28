@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util'
 import { chromium, expect } from '@playwright/test'
 import { references, type PlateId } from './reference.ts'
 import { reviewHistory } from './reviewHistory.ts'
+import { reviewDust } from './reviewDust.ts'
 import { reviewEvolution } from './reviewEvolution.ts'
 import type { Study } from './study'
 import { listenForResizeErrors } from '../../release/resizeDiagnostics.ts'
@@ -110,7 +111,8 @@ try {
     const instant = await p.evaluate(() => window.cometStudy.utcMs)
     assert.equal(instant, Date.parse(references[id].utc))
   }
-  await reviewEvolution(p, url, snap, rgb)
+  await reviewDust(p, url, snap, rgb)
+  await reviewEvolution(p, new URL('?phase=c2', url), snap, rgb)
   await reviewHistory(p, new URL('?phase=c1', url), snap)
   await p.goto(new URL('?phase=b', url).href)
   await p.waitForFunction(() => window.cometStudy?.ready)
@@ -273,7 +275,7 @@ try {
   assert.deepEqual(faults, [])
   report.completed = true
   console.log(
-    'Evolution, activity graph, both holds, dates, sites, Follow, replay, Phase B, split, environment and reference checked.',
+    'Historical dust, cold seeks, evolution, activity graph, both holds, dates, sites, Follow, replay, Phase B, split, environment and reference checked.',
     folder,
   )
 } finally {

@@ -8,7 +8,9 @@ import {
   Vector3,
   Vector4,
 } from 'three'
-import { comparison, sample, lightUtcMs, type Method } from './bridge'
+import { comparison, sample, lightUtcMs, sides, type Method, type HistoricalMode } from './bridge'
+import { dustTextures } from './dustTextures'
+import refined from './refined.glsl?raw'
 import { activityAt } from '../../../src/astronomy/comets/activity'
 import { comaProfile, tailLight } from './evolution'
 import evolution from './evolution.glsl?raw'
@@ -18,6 +20,13 @@ import type { Vec3 } from '../../../src/astronomy/vector'
 import shader from './comet.glsl?raw'
 
 const method: Record<Method, number> = { off: 0, A: 1, B: 2, C: 3 }
+const historical: Record<HistoricalMode, number> = {
+  sky: 0,
+  fixed: 3,
+  evolving: 4,
+  historical: 5,
+  refined: 6,
+}
 // Matched study exposures, independent of the Horizons magnitude formula.
 // Share the same source and grain distribution through each continuous track.
 const light: Record<PlateId, number> = {
@@ -37,12 +46,14 @@ function world(target: Vector3, v: Vec3) {
 }
 
 export function createCometStudy() {
+  const maps = dustTextures()
   const dust = new DataTexture(new Uint8Array(1), 1, 1, RedFormat)
   dust.magFilter = LinearFilter
   dust.minFilter = LinearMipmapLinearFilter
   dust.generateMipmaps = true
   dust.needsUpdate = true
   const uniforms = {
+    ...maps.uniforms,
     cometAxis: { value: new Vector3() },
     cometRight: { value: new Vector3() },
     cometUp: { value: new Vector3() },
@@ -70,7 +81,10 @@ export function createCometStudy() {
     const at = s.freeze ? Date.parse(references[id].utc) : time
     const obj = sample(scene, at)
     if (!obj) return
-    if (loaded !== id) {
+    const [left, right] = sides(s)
+    const useTemplate =
+      !scene.history || [left, right].some((m) => m === 'fixed' || m === 'evolving')
+    if (useTemplate && loaded !== id) {
       const map = dustMap(id)
       if (loaded === undefined) dust.dispose()
       dust.image = { data: map.data, width: map.width, height: map.height }
@@ -88,9 +102,18 @@ export function createCometStudy() {
     y.applyAxisAngle(uniforms.cometAxis.value, a)
     uniforms.cometKind.value = id.startsWith('N') ? 0 : id.startsWith('H') ? 1 : 2
     if (scene.history) {
-      const single = s.mode === 'sky' ? 0 : s.mode === 'fixed' ? 3 : 4
-      uniforms.cometMethods.value.set(s.split ? (s.swapped ? 3 : 4) : single, s.swapped ? 4 : 3)
-      if (s.split || single === 4) {
+      uniforms.cometMethods.value.set(historical[left], historical[right])
+      const level = Math.max(historical[left], historical[right])
+      if (level >= 5 && obj.position) {
+        const angle =
+          (obj.position.antiSunPositionAngleDeg ?? 0) - obj.position.negativeVelocityGeocentricDeg
+        maps.update(
+          { id: scene.history.id, site: scene.site, utcMs: lightUtcMs },
+          s.diagnostic,
+          (angle * Math.PI) / 180,
+        )
+      } else maps.hide()
+      if (level >= 4) {
         const a = activityAt(scene.history.id, lightUtcMs)
         if (!a) return
         const shape = comaProfile(a)
@@ -107,8 +130,7 @@ export function createCometStudy() {
     } else uniforms.cometMethods.value.set(method[s.primary], method[s.secondary])
     uniforms.cometSplit.value = s.split ? s.divider : -1
     uniforms.cometStrength.value = light[id]
-    // Only the plasma threads change internally. Use small UTC-relative
-    // phases so fractional playback remains stable on all shader backends.
+    // Use small UTC-relative phases for the original Phase B plasma threads.
     // C.1 holds the study model fixed at its reference appearance, including
     // the filaments. Only angular placement, orientation and local optics vary.
     const detailUtc = scene.history ? Date.parse(references[id].utc) : at
@@ -117,7 +139,12 @@ export function createCometStudy() {
   return {
     uniforms,
     update,
-    shader: shader.replace('/* DUST_MAP */', dustSample).replace('/* EVOLUTION */', evolution),
-    dispose: () => dust.dispose(),
+    shader: shader
+      .replace('/* DUST_MAP */', dustSample)
+      .replace('/* EVOLUTION */', evolution + '\n' + refined),
+    dispose: () => {
+      maps.dispose()
+      dust.dispose()
+    },
   }
 }

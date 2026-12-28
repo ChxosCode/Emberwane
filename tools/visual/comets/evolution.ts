@@ -15,8 +15,8 @@ export function comaProfile(a: CometActivity) {
   }
 }
 
-// Separate from the integrated coma photometry. Provisional projected
-// tail scales preserve the Hybrid density map until the C.2.2 dust study.
+// Separate from the integrated coma photometry. Only the C.2.1 template
+// uses the dust gain. All three evolving methods share the plasma gain.
 export function tailLight(a: CometActivity) {
   const hale = a.id === 'hale-bopp',
     fan = a.id === 'mcnaught'

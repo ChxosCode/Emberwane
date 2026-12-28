@@ -10,7 +10,13 @@ import type { Scene } from './scenes'
 
 export const methods = { A: 'Analytical', B: 'Particles', C: 'Hybrid', off: 'Sky only' }
 export type Method = keyof typeof methods
-export const historicalModes = { evolving: 'Evolving', fixed: 'Fixed Hybrid', sky: 'Sky only' }
+export const historicalModes = {
+  refined: 'Refined Hybrid',
+  historical: 'Historical dust',
+  evolving: 'Evolving',
+  fixed: 'Fixed Hybrid',
+  sky: 'Sky only',
+}
 export type HistoricalMode = keyof typeof historicalModes
 export type Hold = { kind: 'appearance' | 'sky'; utcMs: number }
 export interface Settings {
@@ -21,6 +27,8 @@ export interface Settings {
   freeze: boolean
   follow: boolean
   mode: HistoricalMode
+  other: HistoricalMode
+  diagnostic: 'off' | 'age' | 'synchrones' | 'syndynes' | 'axes'
   swapped: boolean
   hold: Hold | null
 }
@@ -33,9 +41,16 @@ export function settings(mode: HistoricalMode = 'evolving'): Settings {
     freeze: false,
     follow: false,
     mode,
-    swapped: false,
+    other: mode === 'evolving' ? 'fixed' : 'evolving',
+    diagnostic: 'off',
+    swapped: mode === 'fixed',
     hold: null,
   }
+}
+
+export function sides(s: Settings): [HistoricalMode, HistoricalMode] {
+  if (!s.split) return [s.mode, s.mode]
+  return s.swapped ? [s.other, s.mode] : [s.mode, s.other]
 }
 
 export function studyTimes(utcMs: number, hold: Hold | null) {
