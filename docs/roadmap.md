@@ -2,7 +2,7 @@
 
 **Working roadmap · December 28, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. The [Milestone 9 retrospective](milestone-9-retrospective.md) covers Scenarios and Aurora, the subsequent Carbon redesign and atmospheric development through P5. Future milestone order remains flexible. Comets is the next selected feature.
 
-**[Comets · Phase A](comets.md) · Research complete, visual review open.** The next feature is [M14](#14-comets), selected ahead of the other proposals. Compare NEOWISE, Hale-Bopp and McNaught in the offline study before deciding how to prototype them. The local branch `codex/m14-comets` starts at `2e8bde8` on M9.
+**[Comets · Phase B](comet-prototypes.md) · Interactive prototypes ready for review.** [M14](#14-comets) is the current feature. Compare the three techniques on ten historical views before choosing which to carry forward. The local branch `codex/m14-comets` starts at `2e8bde8` on M9.
 
 **Tester deployment is on hold.** The [original 9I qualification](scenario-qualification.md#local-qualification-results) applies to `4dbc017`. The [focused P5 results](carbon-polish.md#focused-verification--december-27-2026) apply to `702644c`. Revisit a current candidate when testing resumes. Integration into main and publication to GitHub Pages require separate approval. [Six research questions](carbon-polish.md#remaining-evidence) remain open.
 
@@ -64,7 +64,7 @@ The [shared shower architecture](showers.md) and [Perseids](perseids/observing.m
 | [11](#11-meteor-shower-creator)                     | Meteor Shower Creator                     | Create or duplicate a shower and tune its radiant, activity and populations.                      |
 | [12](#12-meteor-artistry-and-storms)                | Meteor Artistry and Storms                | Reuse designs, shape light curves and combine streams during an exceptional storm.                |
 | [13](#13-event-discovery-and-lunar-eclipses)        | Event Discovery and Lunar Eclipses        | Find a viewing window, follow Earth’s shadow across the Moon and create a variation.              |
-| [14](#14-comets)                                    | Comets · **Research**                     | Choose a date and site, find a known comet and follow its appearance.                             |
+| [14](#14-comets)                                    | Comets · **Prototypes**                   | Choose a date and site, find a known comet and follow its appearance.                             |
 | [15](#15-living-environments)                       | Living Environments                       | Watch clouds change the light reaching the observer and landscape.                                |
 | [16](#16-solar-eclipses-and-transits)               | Solar Eclipses and Transits               | Experience totality or follow a small silhouette across the Sun.                                  |
 | [17](#17-cinematography-and-capture)                | Cinematography and Capture                | Compose a photograph, composite or film from a saved sky.                                         |
@@ -199,14 +199,14 @@ Watch Earth’s shadow cross the [mapped lunar surface](moon-and-atmosphere.md#l
 
 ## 14. Comets
 
-**[Phase A](comets.md) complete for review.** Observe [known comets](feature-backlog.md#23-comets) from the ground by choosing a date, time and site. Identify a comet like a star, find it by name or designation and inspect its direction, distance, history and visibility. An observing date or a temporary guided visit would make historic apparitions discoverable. Preserve the distinction between calculated positions and estimated brightness.
+**[Phase B](comet-prototypes.md) ready for review.** The intended experience is to observe [known comets](feature-backlog.md#23-comets) from the ground by choosing a date, time and site. Identify a comet like a star, find it by name or designation and inspect its direction, distance, history and visibility. An observing date or a temporary guided visit would make historic apparitions discoverable. Preserve the distinction between calculated positions and estimated brightness.
 
-The first references are NEOWISE in July 2020, Hale-Bopp in 1997 and McNaught in January 2007. The study covers fixed instants. The current simulator has no comet layer. The [creative extension](feature-backlog.md#313-extreme-comet-apparitions), arbitrary placement and a comet editor are outside the selected scope.
+The first references are NEOWISE in July 2020, Hale-Bopp in 1997 and McNaught in January 2007. The study covers eight short historical windows in a separate viewer. The main application still has no comet layer. The [creative extension](feature-backlog.md#313-extreme-comet-apparitions), arbitrary placement and a comet editor are outside the selected scope.
 
 | Phase | Scope                                                                                          | State            |
 | ----- | ---------------------------------------------------------------------------------------------- | ---------------- |
-| A     | [Scientific research and artistic direction](comets.md) · 16 offline plates and ten sightlines | Ready for review |
-| B     | Compare rendering techniques in a dedicated interactive viewer                                 | Proposed next    |
+| A     | [Scientific research and artistic direction](comets.md) · 16 offline plates and ten sightlines | Reviewed         |
+| B     | [Interactive prototypes](comet-prototypes.md) · analytical, particles and hybrid               | Ready for review |
 | C     | Historical catalog, observer-relative positions and evolution                                  | Proposed         |
 | D     | Environmental visibility, integration and performance                                          | Proposed         |
 | E     | Application integration, identification, information cards and discovery                       | Proposed         |

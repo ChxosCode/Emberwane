@@ -1,6 +1,6 @@
 # Comets · Phase A — Scientific research and artistic direction
 
-**December 28, 2026 · Research complete, visual review open.** [M14](roadmap.md#14-comets) follows the M9 retrospective on the local branch `codex/m14-comets`, based on `2e8bde8`. This study covers three historical apparitions. It supplies static visual targets, observing evidence and a test for later rendering techniques. The application still has its M9 sky.
+**December 28, 2026 · Direction reviewed. See the [Phase B interactive viewer](comet-prototypes.md).** [M14](roadmap.md#14-comets) follows the M9 retrospective on the local branch `codex/m14-comets`, based on `2e8bde8`. This study covers three historical apparitions. It supplies static visual targets, observing evidence and a test for later rendering techniques. The application still has its M9 sky.
 
 ## Review the plates
 
@@ -17,7 +17,7 @@ Open `release-evidence/comet-study/Comets.html` directly. The book embeds all 16
 3. Compare N3 with N4 and M3 with M4. Look for gradual loss of the faint edge and the parts of the fan that remain above the skyline. The notes under each pair distinguish observer reports from artistic decisions.
 4. In **Field notes**, compare the head’s location, the Sun’s altitude and the viewing geometry. The scale bar in the comparison refers to the center of each rectilinear frame. Angles stretch toward its edges.
 
-**Recommended direction.** Judge discoverability at the usual wide field and use photographs to guide structure at higher magnification. Preserve a dense central brightening, a softer surrounding coma and uneven fading into the background. A faint, hard-to-find NEOWISE and an immediately striking McNaught should both be possible within the same visual treatment. Keep the reviewed plates as controls throughout Phase B.
+**Adopted for the prototype comparison.** Judge discoverability at the usual wide field and use photographs to guide structure at higher magnification. Preserve a dense central brightening, a softer surrounding coma and uneven fading into the background. A faint, hard-to-find NEOWISE and an immediately striking McNaught should both be possible within the same visual treatment. Keep the reviewed plates as controls throughout Phase B.
 
 ## Reference observations and artistic choices
 
@@ -112,7 +112,7 @@ Comets belong alongside stars and planets. The following are requirements for la
 
 ## Handoff to Phase B
 
-Use the same reference moments and three matched fields across candidate techniques. Start from the normal sky before enabling annotations. Compare a simple analytical tail, a projected dust distribution and a hybrid under identical conditions. These are candidates for review. No implementation approach has been selected.
+The [Phase B study](comet-prototypes.md) carries forward the following review criteria. Use the same reference moments and three matched fields across candidate techniques. Start from the normal sky before enabling annotations. Compare a simple analytical tail, a projected dust distribution and a hybrid under identical conditions. These are candidates for review. No implementation approach has been selected.
 
 | Test                               | What would justify carrying a technique forward                                                                                                                                                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -130,4 +130,4 @@ On December 28, 2026, the ten sampled rows matched the six cached Horizons respo
 
 - Opened the standalone file offline in Playwright Chromium 160, Firefox 162 and WebKit 27.2. Each loaded 16 distinct illustrations, switched the three scales, showed head markers, enlarged a plate and returned keyboard focus on Escape. Checked widths from 320 to 1420 CSS pixels, including short landscape. No external requests or page errors were observed. These were desktop browser engines.
 - The 13 new geometry cases passed. The project engineering check passed 2,118 unit tests, lint, formatting, license verification, strict types and production build. All 80 built application files matched the previous P5 inventory. The existing Vite entry-size warning remains.
-- Review the chosen contrast and structure before Phase B. Continuous animation, device performance, historical photometric accuracy and in-app comet interactions have not been tested in Phase A.
+- Phase A covers static illustrations. Its checks exclude animation, device performance, historical photometric accuracy and in-app comet interactions.

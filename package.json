@@ -75,6 +75,8 @@
     "study:clouds": "node tools/visual/clouds/serve.ts",
     "study:aurora": "node tools/visual/aurora/serve.ts",
     "study:comets": "node tools/visual/comets/build.ts",
+    "study:comets:live": "node tools/visual/comets/serve.ts",
+    "review:comets": "node tools/visual/comets/review.ts",
     "study:visual": "npm run baseline -- --study",
     "study:grass": "npm run baseline -- --grass",
     "review:landscapes": "node tools/visual/landscapeReview.mjs",

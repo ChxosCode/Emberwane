@@ -1,0 +1,690 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  ArrowLeftRight,
+  ChevronDown,
+  ChevronsLeftRight,
+  CircleHelp,
+  Columns2,
+  Eye,
+  EyeOff,
+  Image,
+  LocateFixed,
+  Maximize,
+  Minimize,
+  RotateCcw,
+  SlidersHorizontal,
+  X,
+} from '@lucide/vue'
+import { skyGestures } from '../../../src/observer/gestures'
+import { skyProjection } from '../../../src/observer/celestialGeometry'
+import { stepZoom, turn } from '../../../src/observer/view'
+import { terrainBlocks } from '../../../src/landscapes/obstruction'
+import { cloudDirection, createCloudOptics } from '../../../src/simulation/clouds/direct'
+import { cloudPreset } from '../../../src/simulation/clouds/config'
+import { groups, scenes, names } from './scenes'
+import { methods, sample, type Method } from './bridge'
+import { LunarStatus, useStudy } from './study'
+import { step, bookmarks } from './transport'
+import type { PlateId } from './reference'
+import ReferencePlate from './ReferencePlate.vue'
+import TimeControls from './TimeControls.vue'
+import './viewer.css'
+
+const canvas = useTemplateRef('canvas')
+const study = useStudy(canvas)
+const settings = study.settings
+const clouds = study.clouds
+const refPlate = useTemplateRef('refPlate')
+const controls = useTemplateRef('controls')
+const help = useTemplateRef('help')
+const heading = useTemplateRef('heading')
+const hidden = ref(false)
+const panel = ref<'sky' | 'help' | null>(null)
+const full = ref(!!document.fullscreenElement)
+const canExpand = document.fullscreenEnabled
+const trouble = ref('')
+const mark = ref(false)
+const aspect = ref(innerWidth / innerHeight)
+const scale = [72, 32, 12, 2]
+const target = computed(() =>
+  sample(study.scene.id, settings.freeze ? study.scene.anchorUtcMs : study.utcMs),
+)
+const trackMarks = computed(() => bookmarks(study.scene))
+const moment = computed(() => trackMarks.value.find((m) => m.utcMs === study.utcMs)?.id)
+const shownId = computed(() => moment.value ?? study.scene.id)
+const beam = computed(() => clouds.field && createCloudOptics(clouds.field))
+const pass = computed(() => {
+  if (blocked.value || below.value || !target.value || !beam.value) return null
+  const percent = 100 * beam.value.ray(cloudDirection(target.value.head.axis), study.utcMs)
+  return percent < 0.1 ? '<0.1%' : percent > 99.9 ? '>99.9%' : percent.toFixed(1) + '%'
+})
+const head = computed(() => {
+  if (!target.value) return null
+  return { azimuthDeg: target.value.az, altitudeDeg: target.value.alt }
+})
+const blocked = computed(
+  () => !!(head.value && study.terrain && terrainBlocks(study.terrain, head.value)),
+)
+const below = computed(() => !target.value || target.value.alt < 0)
+const marker = computed(() => {
+  if (!head.value || below.value || blocked.value || !mark.value) return null
+  const q = skyProjection(study.view, head.value, aspect.value)
+  if (!q || Math.abs(q.x) > 1 || Math.abs(q.y) > 1) return null
+  return { left: (q.x + 1) * 50 + '%', top: (1 - q.y) * 50 + '%' }
+})
+const status = computed(() =>
+  below.value
+    ? 'Head below horizon'
+    : blocked.value
+      ? 'Head behind terrain'
+      : mark.value && !marker.value
+        ? 'Head outside view'
+        : '',
+)
+const skyBusy = computed(() => study.busy || clouds.pending)
+function fmt(x: number) {
+  return x.toFixed(2).replace('-', '−') + '°'
+}
+function choose(which: 'primary' | 'secondary', m: Method) {
+  const other = which === 'primary' ? 'secondary' : 'primary'
+  if (settings[other] === m) settings[other] = settings[which]
+  settings[which] = m
+}
+function toggleSplit() {
+  settings.split = !settings.split
+  if (settings.split && settings.primary === settings.secondary)
+    settings.secondary = settings.primary === 'C' ? 'B' : 'C'
+}
+function aim(fov?: number) {
+  if (!below.value && target.value) {
+    study.view.azimuth = target.value.az
+    study.view.altitude = target.value.alt
+  }
+  if (fov !== undefined) study.view.fov = fov
+}
+function resetView() {
+  study.resetView()
+  mark.value = false
+}
+function change(e: Event) {
+  const id = (e.target as HTMLSelectElement).value as PlateId
+  mark.value = false
+  void study.select(id)
+}
+function openPanel(kind: 'sky' | 'help' | null, restore = true) {
+  const last = panel.value
+  panel.value = last === kind ? null : kind
+  if (panel.value) void nextTick(() => heading.value?.focus({ preventScroll: true }))
+  else if (restore)
+    void nextTick(() => (last === 'sky' ? controls : help).value?.focus({ preventScroll: true }))
+}
+function toggleHidden() {
+  panel.value = null
+  hidden.value = !hidden.value
+  canvas.value?.focus({ preventScroll: true })
+}
+const gestures = skyGestures(study.view, () => {
+  if (hidden.value) toggleHidden()
+  else if (panel.value) openPanel(null, false)
+})
+const weather = computed(() => (clouds.enabled ? cloudPreset(clouds.current) : 'off'))
+function changeWeather(e: Event) {
+  const value = (e.target as HTMLSelectElement).value
+  if (value === 'off' || value === 'sparse' || value === 'scattered' || value === 'broken')
+    void clouds.change(value)
+}
+function placeGap() {
+  if (!head.value || below.value || blocked.value) return
+  void clouds.edit(
+    { kind: 'place', type: 'clearing', radius: 1.3, direction: head.value, drift: false },
+    'Clearing placed.',
+  )
+}
+
+function dismissNotice() {
+  trouble.value = ''
+  clouds.cancel()
+}
+function adjustViewport() {
+  aspect.value = innerWidth / innerHeight
+  full.value = !!document.fullscreenElement
+}
+async function fullscreen() {
+  trouble.value = ''
+  try {
+    if (full.value) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    trouble.value = 'Fullscreen unavailable in this browser.'
+  }
+}
+function key(e: KeyboardEvent) {
+  if (
+    e.defaultPrevented ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.metaKey ||
+    e.isComposing ||
+    document.querySelector('dialog[open]')
+  )
+    return
+  const k = e.key.toLowerCase()
+  if (k === 'escape') {
+    if (panel.value) openPanel(null)
+    else if (hidden.value) toggleHidden()
+    else if (settings.split) toggleSplit()
+    else return
+    e.preventDefault()
+    return
+  }
+  if (
+    !study.ready ||
+    clouds.pending ||
+    e.target instanceof HTMLInputElement ||
+    e.target instanceof HTMLSelectElement
+  )
+    return
+  if (e.repeat && !k.startsWith('arrow') && !'+-='.includes(k)) return
+  const deg = study.view.fov / 15
+  switch (k) {
+    case 'a':
+    case 'b':
+    case 'c':
+    case 'o':
+      choose(
+        e.shiftKey && settings.split ? 'secondary' : 'primary',
+        k === 'o' ? 'off' : (k.toUpperCase() as Method),
+      )
+      break
+    case 's':
+      toggleSplit()
+      break
+    case 'x':
+      if (settings.split) choose('primary', settings.secondary)
+      else return
+      break
+    case 'r':
+      study.replay()
+      break
+    case 'j':
+    case 'l':
+      step(study, k === 'j' ? -1 : 1, e.shiftKey)
+      break
+    case ' ':
+      if (e.target instanceof HTMLButtonElement) return
+      study.toggle()
+      break
+    case 'home':
+      study.seek(0)
+      break
+    case 'end':
+      study.seek(study.scene.endUtcMs - study.scene.startUtcMs)
+      break
+    case 'arrowup':
+      turn(study.view, 0, deg)
+      break
+    case 'arrowdown':
+      turn(study.view, 0, -deg)
+      break
+    case 'arrowleft':
+      turn(study.view, -deg, 0)
+      break
+    case 'arrowright':
+      turn(study.view, deg, 0)
+      break
+    case '+':
+    case '=':
+    case '-':
+      stepZoom(study.view, k === '-' ? 3 : -3)
+      break
+    case '0':
+      resetView()
+      break
+    case 'f':
+      aim()
+      break
+    case 'h':
+      toggleHidden()
+      break
+    case '?':
+      hidden.value = false
+      openPanel('help')
+      break
+    default:
+      return
+  }
+  e.preventDefault()
+}
+watch(
+  () => study.scene.id,
+  () => {
+    trouble.value = ''
+  },
+)
+onMounted(() => {
+  window.addEventListener('keydown', key)
+  window.addEventListener('resize', adjustViewport)
+  document.addEventListener('fullscreenchange', adjustViewport)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', key)
+  window.removeEventListener('resize', adjustViewport)
+  document.removeEventListener('fullscreenchange', adjustViewport)
+})
+</script>
+<template>
+  <main class="comet-view carbon-surface" aria-label="Comet study">
+    <LunarStatus />
+    <canvas
+      ref="canvas"
+      :key="study.canvasKey"
+      tabindex="0"
+      aria-label="Night sky"
+      aria-description="Drag or use arrows to look around. Pinch or use plus and minus to zoom. Tap the sky or press H to restore hidden controls."
+      :aria-busy="skyBusy"
+      @pointerdown="gestures.pointerdown"
+      @pointermove="gestures.pointermove"
+      @pointerup="gestures.pointerup"
+      @pointercancel="gestures.pointercancel"
+      @lostpointercapture="gestures.lostpointercapture"
+      @wheel="gestures.wheel"
+    />
+    <div v-if="study.error" role="alert" class="load carbon-box">
+      {{ study.error }} <button class="carbon-primary" @click="study.retry">Retry</button>
+    </div>
+    <div v-else-if="skyBusy" role="status" class="load carbon-box">
+      {{ clouds.pending ? 'Preparing clouds…' : 'Preparing the sky…' }}
+    </div>
+    <div
+      v-if="settings.split && !hidden"
+      class="boundary"
+      aria-hidden="true"
+      :style="{ left: 100 * settings.divider + '%' }"
+    ></div>
+    <button v-if="hidden" class="carbon-box carbon-button restore-tools" @click="toggleHidden">
+      <Eye />Show controls
+    </button>
+    <div v-else class="comet-hud" :class="{ 'has-panel': panel }" :inert="!study.ready">
+      <div v-if="marker" class="target-ring" :style="marker" aria-hidden="true"></div>
+      <div class="headings">
+        <div class="scene carbon-box">
+          <span class="refcode">{{ shownId }}</span>
+          <span
+            ><strong>{{ study.scene.name }}</strong
+            ><small>{{
+              settings.freeze
+                ? 'Held at ' + study.scene.id
+                : moment
+                  ? names[moment]
+                  : study.scene.site.name
+            }}</small></span
+          >
+          <ChevronDown :size="16" />
+          <select aria-label="Scene" :value="shownId" @change="change" :disabled="clouds.pending">
+            <optgroup v-for="g in groups" :key="g.name" :label="g.name + ' · ' + g.designation">
+              <option
+                v-for="s in scenes.filter((s) => s.name === g.name)"
+                :value="s.id"
+                :key="s.id"
+              >
+                {{ s.id }} · {{ s.label }}
+              </option>
+            </optgroup>
+          </select>
+        </div>
+        <div
+          class="techniques carbon-box"
+          role="group"
+          :aria-label="settings.split ? 'Left method' : 'Rendering method'"
+        >
+          <div v-if="settings.split" class="pair">
+            <label
+              >Left<b aria-hidden="true"
+                >{{ settings.primary === 'off' ? 'Off' : settings.primary
+                }}<ChevronDown :size="14" /></b
+              ><select
+                aria-label="Left rendering"
+                :value="settings.primary"
+                @change="choose('primary', ($event.target as HTMLSelectElement).value as Method)"
+              >
+                <option v-for="(n, k) in methods" :key="k" :value="k">
+                  {{ k === 'off' ? n : k + ' · ' + n }}
+                </option>
+              </select></label
+            >
+            <button
+              class="carbon-icon"
+              aria-label="Swap sides"
+              title="Swap sides (X)"
+              @click="choose('primary', settings.secondary)"
+            >
+              <ArrowLeftRight />
+            </button>
+            <label
+              >Right<b aria-hidden="true"
+                >{{ settings.secondary === 'off' ? 'Off' : settings.secondary
+                }}<ChevronDown :size="14" /></b
+              ><select
+                aria-label="Right rendering"
+                :value="settings.secondary"
+                @change="choose('secondary', ($event.target as HTMLSelectElement).value as Method)"
+              >
+                <option v-for="(n, k) in methods" :key="k" :value="k">
+                  {{ k === 'off' ? n : k + ' · ' + n }}
+                </option>
+              </select></label
+            >
+          </div>
+          <template v-else
+            ><button
+              v-for="(name, k) in methods"
+              :key="k"
+              class="carbon-button"
+              :aria-pressed="settings.primary === k"
+              :aria-label="k === 'off' ? 'Off' : k + ' · ' + name"
+              :title="methods[k]"
+              @click="choose('primary', k)"
+            >
+              <b>{{ k === 'off' ? 'Off' : k }}</b><span v-if="k !== 'off'">{{ name }}</span>
+            </button></template
+          >
+          <button
+            class="carbon-button divide"
+            :aria-pressed="settings.split"
+            title="Split comparison (S)"
+            aria-label="Split"
+            @click="toggleSplit"
+          >
+            <Columns2 />Split
+          </button>
+        </div>
+        <div class="actions carbon-box">
+          <button
+            class="carbon-button"
+            aria-label="Phase A reference"
+            title="Phase A reference"
+            @click="refPlate?.show()"
+          >
+            <Image /><span>Phase A</span>
+          </button>
+          <button
+            ref="controls"
+            class="carbon-button"
+            title="Sky controls"
+            aria-label="Sky controls"
+            :aria-expanded="panel === 'sky'"
+            @click="openPanel('sky')"
+          >
+            <SlidersHorizontal /><span>Sky</span>
+          </button>
+          <button
+            ref="help"
+            class="carbon-icon"
+            title="Study guide (?)"
+            aria-label="Study guide"
+            :aria-expanded="panel === 'help'"
+            @click="openPanel('help')"
+          >
+            <CircleHelp />
+          </button>
+          <button
+            v-if="canExpand"
+            class="carbon-icon fullscreen"
+            :title="full ? 'Exit fullscreen' : 'Fullscreen'"
+            :aria-label="full ? 'Exit fullscreen' : 'Fullscreen'"
+            @click="fullscreen"
+          >
+            <Minimize v-if="full" /><Maximize v-else />
+          </button>
+          <button
+            class="carbon-icon"
+            title="Hide controls (H)"
+            aria-label="Hide controls"
+            @click="toggleHidden"
+          >
+            <EyeOff />
+          </button>
+        </div>
+      </div>
+      <div class="sky-room">
+        <div
+          class="split-slider"
+          v-if="settings.split"
+          :style="{ '--split': settings.divider * 100 + '%' }"
+        >
+          <span class="thumb"><ChevronsLeftRight /></span>
+          <input
+            aria-label="Split position"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            :value="Math.round(settings.divider * 100)"
+            :aria-valuetext="Math.round(settings.divider * 100) + '% from left'"
+            @input="settings.divider = ($event.target as HTMLInputElement).valueAsNumber / 100"
+          />
+        </div>
+        <aside
+          class="comet-panel carbon-box"
+          v-if="panel"
+          :aria-label="panel === 'sky' ? 'Sky controls' : 'Study guide'"
+        >
+          <div class="panel-title">
+            <h2 ref="heading" tabindex="-1">
+              {{ panel === 'sky' ? 'Sky controls' : 'Study guide' }}
+            </h2>
+            <button aria-label="Close panel" class="carbon-icon" @click="openPanel(null)">
+              <X />
+            </button>
+          </div>
+          <div class="panel-scroll">
+            <template v-if="panel === 'sky'">
+              <h3>{{ study.scene.designation }} · {{ study.scene.name }}</h3>
+              <p>
+                {{ study.scene.site.name }} ·
+                {{ study.scene.site.elevationM.toLocaleString('en-US') }} m
+              </p>
+              <dl v-if="target">
+                <dt>Head azimuth</dt>
+                <dd>{{ fmt(target.az) }}</dd>
+                <dt>Head altitude</dt>
+                <dd>{{ fmt(target.alt) }}</dd>
+                <template v-if="pass"
+                  ><dt>Cloud transmission at head</dt>
+                  <dd>{{ pass }}</dd></template
+                >
+                <dt>Solar elongation</dt>
+                <dd>{{ fmt(target.elongation) }}</dd>
+                <dt>Earth distance</dt>
+                <dd>{{ target.delta.toFixed(3) }} au</dd>
+                <dt>Sun distance</dt>
+                <dd>{{ target.r.toFixed(3) }} au</dd>
+              </dl>
+              <p v-if="status" class="caution">{{ status }}. The tail can still be visible.</p>
+              <div class="switches">
+                <label><input type="checkbox" v-model="mark" />Locate head</label>
+                <label
+                  ><input type="checkbox" v-model="settings.freeze" />Hold comet at
+                  {{ study.scene.id }}</label
+                >
+              </div>
+              <p>Hold the comet’s plate direction and detail while the sky and weather move.</p>
+              <h3>Environment</h3>
+              <label class="select-row"
+                >Terrain<select
+                  aria-label="Terrain"
+                  :value="study.landscape"
+                  :disabled="clouds.pending"
+                  @change="
+                    study.setLandscape(
+                      ($event.target as HTMLSelectElement).value as
+                        'open-prairie' | 'mountain-valley',
+                    )
+                  "
+                >
+                  <option value="open-prairie">Open Prairie</option>
+                  <option value="mountain-valley">Mountain Valley</option>
+                </select></label
+              >
+              <label class="select-row"
+                >Clouds<select
+                  aria-label="Clouds"
+                  :value="weather"
+                  :disabled="clouds.pending"
+                  @change="changeWeather"
+                >
+                  <option value="off">Off</option>
+                  <option value="sparse">Sparse</option>
+                  <option value="scattered">Scattered</option>
+                  <option value="broken">Broken</option>
+                </select></label
+              >
+              <div class="gap" v-if="clouds.enabled">
+                <button
+                  class="carbon-button"
+                  :disabled="clouds.pending || below || blocked || !!clouds.current.regions.length"
+                  @click="placeGap"
+                >
+                  Clear at head
+                </button>
+                <button
+                  class="carbon-button"
+                  :disabled="clouds.pending || !clouds.current.regions.length"
+                  @click="clouds.edit({ kind: 'clear' }, 'Clearing removed.')"
+                >
+                  Remove gap
+                </button>
+              </div>
+              <p v-if="clouds.saved?.regions.length">
+                Gap pinned to the local sky. The comet can move beyond it.
+              </p>
+              <div class="switches">
+                <label
+                  ><input
+                    type="checkbox"
+                    :checked="study.sunlight"
+                    @change="study.setSource('sunlight', !study.sunlight)"
+                  />Sunlight</label
+                >
+                <label
+                  ><input
+                    type="checkbox"
+                    :checked="study.moonlight"
+                    @change="study.setSource('moonlight', !study.moonlight)"
+                  />Moonlight</label
+                >
+              </div>
+              <p>
+                These switches change local sky light. The comet retains its own illumination.
+                Clouds attenuate different parts of the tail independently.
+              </p>
+              <button class="carbon-button reset" @click="study.reset" :disabled="clouds.pending">
+                Restore scene
+              </button>
+            </template>
+            <template v-else>
+              <h3>Compare the same sky</h3>
+              <p>
+                <b>A · Analytical</b> uses smooth curved profiles. <b>B · Particles</b> projects
+                grains from a sequence of releases. <b>C · Hybrid</b> combines that density with a
+                shaped dust envelope. Off shows the sky alone.
+              </p>
+              <p>
+                Try H1 at 32° for the two tails, N3 → N4 for twilight, and M3 → M4 at 600× for the
+                setting fan. The plate buttons on the timeline seek without moving your camera.
+              </p>
+              <p>
+                Positions use short JPL Horizons windows. Brightness, dust history, ion motion and
+                landscapes are illustrations. Phase A shows the original static plate. Match
+                reference restores its instant and framing.
+              </p>
+              <h3>Shortcuts</h3>
+              <dl>
+                <dt>A / B / C / O</dt>
+                <dd>Left or single</dd>
+                <dt>Shift + key</dt>
+                <dd>Right side</dd>
+                <dt>S / X</dt>
+                <dd>Split / swap</dd>
+                <dt>Space / R</dt>
+                <dd>Play / replay</dd>
+                <dt>J / L</dt>
+                <dd>− / + 1 min</dd>
+                <dt>Shift + J / L</dt>
+                <dd>− / + 10 min</dd>
+                <dt>Home / End</dt>
+                <dd>Time bounds</dd>
+                <dt>Arrows / + −</dt>
+                <dd>Turn / zoom</dd>
+                <dt>F / 0</dt>
+                <dd>Center / reset</dd>
+                <dt>H / Esc</dt>
+                <dd>Hide / return</dd>
+              </dl>
+              <p>
+                Drag to look around. Pinch or scroll to zoom. Tap the sky to restore hidden
+                controls.
+              </p>
+            </template>
+          </div>
+        </aside>
+      </div>
+      <div v-if="trouble || clouds.error" role="alert" class="notice carbon-box">
+        {{ trouble || clouds.error }}
+        <button v-if="clouds.canRetry" class="carbon-button" @click="clouds.retry">Retry</button
+        ><button class="carbon-icon" @click="dismissNotice" aria-label="Dismiss">
+          <X />
+        </button>
+      </div>
+      <div class="under">
+        <div class="lens carbon-box" role="group" aria-label="Camera">
+          <button
+            class="carbon-icon"
+            aria-label="Center head"
+            :disabled="below"
+            title="Center head (F)"
+            @click="aim()"
+          >
+            <LocateFixed />
+          </button>
+          <button
+            v-for="d in scale"
+            :key="d"
+            class="carbon-button"
+            :aria-pressed="Math.abs(study.view.fov - d) < 0.01"
+            :title="d + '° vertical field'"
+            @click="aim(d)"
+          >
+            {{ d }}°
+          </button>
+          <button
+            class="carbon-icon"
+            title="Reset view (0)"
+            aria-label="Reset view"
+            @click="resetView"
+          >
+            <RotateCcw />
+          </button>
+        </div>
+        <div class="reading carbon-box" v-if="target">
+          <span v-if="settings.freeze" class="caution">Held · {{ study.scene.id }}</span>
+          <span :class="{ caution: status }">{{ status || study.scene.site.name }}</span>
+          <span>Head {{ fmt(target.alt) }}</span>
+          <span
+            >Sun
+            {{
+              fmt(
+                settings.freeze
+                  ? (sample(study.scene.id, study.utcMs)?.sun.altitudeDeg ?? 0)
+                  : target.sun.altitudeDeg,
+              )
+            }}</span
+          >
+        </div>
+      </div>
+      <TimeControls :study="study" />
+    </div>
+    <ReferencePlate ref="refPlate" :study="study" />
+  </main>
+</template>

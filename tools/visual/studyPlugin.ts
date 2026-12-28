@@ -22,6 +22,8 @@ export function observeStudy(source: string) {
       `
         if (studyStop !== null && skyTime && skyTime.utc(time) >= studyStop) {
           time = skyTime.seek(studyStop, now)
+          // The stopped clock can otherwise reuse a slightly earlier frame.
+          dirty = true
           studyStop = null
           clock.setTransport(false, rate.value, now)
           playing.value = false

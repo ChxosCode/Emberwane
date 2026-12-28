@@ -13,7 +13,7 @@ import { references, type PlateId } from './reference'
 export const ids = Object.keys(references) as PlateId[]
 export type Field = 72 | 32 | 12
 
-function view(azimuthDeg: number, altitudeDeg: number) {
+export function view(azimuthDeg: number, altitudeDeg: number) {
   return {
     axis: horizontalToEnu({ azimuthDeg, altitudeDeg }),
     right: horizontalToEnu({ azimuthDeg: azimuthDeg + 90, altitudeDeg: 0 }),

@@ -57,13 +57,16 @@ interface Programme<S extends Shot, T extends object> {
   /** A study can open on a measured instant, independent of ordinary replay. */
   awaitFlight?: (scene: S) => boolean
   openingUtc?: (scene: S, settings: T) => number | undefined
+  /** Limit a study backed by a finite set of sightlines to its sampled UTC range. */
+  endUtc?: (scene: S) => number
+  replayAtRate?: boolean
   siteOf: (shot: S) => ObserverSite
   scenario: (shot: S) => Parameters<ReturnType<typeof useObserver>['activateScenario']>[0]
   settings: (shot: S, previous?: T) => T
   configure: (shot: S, settings: T) => AuroraDisplay | null
 }
 
-// Both comparison viewers use the same observation, transport and asset gates.
+// Comparison viewers use the same observation, transport and asset gates.
 // Each supplies its own immutable shots and local (never persisted) controls.
 export function useSkyStudy<S extends Shot, T extends object>(
   canvas: Ref<HTMLCanvasElement | null>,
@@ -87,7 +90,7 @@ export function useSkyStudy<S extends Shot, T extends object>(
   const active = ref(false)
   const opening = ref(false)
   const failed = ref('')
-  const playback = createReplay()
+  const playback = createReplay(programme.replayAtRate)
   const replaying = ref(false)
   let retryScene: S['id'] | undefined
   let disposed = false
@@ -130,18 +133,31 @@ export function useSkyStudy<S extends Shot, T extends object>(
     if (rate !== null) sky.rate.value = rate
     replaying.value = false
   }
+  function endUtc() {
+    return programme.endUtc?.(scene.value) ?? null
+  }
+  function limit(offset: number) {
+    const start = scene.value.startUtcMs
+    return Math.min(endUtc() ?? Infinity, start + Math.max(0, offset))
+  }
   function seek(offset: number) {
     if (!ready.value || !Number.isFinite(offset)) return
     cancelReplay()
-    const target = scene.value.startUtcMs + Math.max(0, offset)
+    const target = limit(offset)
     sky.seekFlight(target)
     utcMs.value = target
+  }
+  function play() {
+    const end = endUtc()
+    if (end !== null && utcMs.value >= end) seek(0)
+    sky.holdStudyAt(end)
+    sky.playing.value = true
   }
   function toggle() {
     if (!ready.value) return
     cancelReplay()
     if (sky.playing.value) sky.seekFlight(utcMs.value)
-    else sky.playing.value = true
+    else play()
   }
   function setRate(rate: number) {
     if (!ready.value || playback.active || !speeds.includes(rate)) return
@@ -151,17 +167,18 @@ export function useSkyStudy<S extends Shot, T extends object>(
     startReplay(elapsedMs.value, sky.playing.value)
   }
   function replayWindow(fromMs: number, toMs: number) {
-    if (Number.isFinite(fromMs) && Number.isFinite(toMs) && fromMs >= 0 && toMs > fromMs)
-      startReplay(toMs, false, fromMs)
+    const to = endUtc() === null ? toMs : limit(toMs) - scene.value.startUtcMs
+    if (Number.isFinite(fromMs) && Number.isFinite(toMs) && fromMs >= 0 && to > fromMs)
+      startReplay(to, false, fromMs)
   }
   function startReplay(endMs: number, resume: boolean, fromMs?: number) {
     if (!ready.value) return
     const interval = playback.start(endMs, resume, sky.rate.value)
     if (!interval) return
     replaying.value = true
-    sky.rate.value = 1
+    if (!programme.replayAtRate) sky.rate.value = 1
     const start = scene.value.startUtcMs
-    sky.holdStudyAt(interval.pauseAtMs === null ? null : start + interval.pauseAtMs)
+    sky.holdStudyAt(interval.pauseAtMs === null ? endUtc() : start + interval.pauseAtMs)
     // seekFlight's autoplay path needs an inspected solution. Pause the
     // observation for the seek, then resume after the transport watcher
     // has seen that pause, including a replay requested while already live.
@@ -196,7 +213,7 @@ export function useSkyStudy<S extends Shot, T extends object>(
     if (opening.value || !sky.ready.value) return
     const next = scenes.find((s) => s.id === id)
     if (!next) throw Error('Unknown study scene.')
-    const play = active.value ? sky.playing.value : !sky.scenery.reducedMotion
+    const autoplay = active.value ? sky.playing.value : !sky.scenery.reducedMotion
     cancelReplay()
     opening.value = true
     failed.value = ''
@@ -223,10 +240,11 @@ export function useSkyStudy<S extends Shot, T extends object>(
       if (target !== undefined && !disposed) {
         // Seek after activation so neither its saved camera nor autoplay
         // can replace this first paused frame before the controls appear.
-        sky.seekFlight(target)
-        utcMs.value = target
+        const openingTime = limit(target - next.startUtcMs)
+        sky.seekFlight(openingTime)
+        utcMs.value = openingTime
         await waitForSky(true)
-      } else if (play && !disposed) sky.playing.value = true
+      } else if (autoplay && !disposed) play()
     } catch (cause) {
       if (!error.value)
         failed.value = cause instanceof Error ? cause.message : 'The selected sky could not load.'
@@ -267,6 +285,7 @@ export function useSkyStudy<S extends Shot, T extends object>(
     playing: sky.playing,
     view: sky.view,
     terrain: sky.terrain,
+    clouds: sky.clouds,
     sunlight: computed(() => sky.conditions.value.sunlight),
     moonlight: computed(() => sky.conditions.value.moonlight),
     setSource(key: 'sunlight' | 'moonlight', on: boolean) {
