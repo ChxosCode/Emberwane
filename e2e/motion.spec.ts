@@ -3,7 +3,7 @@ import { expect, test, type Page } from '../tools/release/browser'
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' })
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
-const back = (p: Page) => button(p, 'Back to view')
+const back = (p: Page) => button(p, 'Return to previous view')
 async function openMap(p: Page) {
   const epoch = new Date('2026-01-01T00:00:00.000Z')
   await p.clock.install({ time: epoch })

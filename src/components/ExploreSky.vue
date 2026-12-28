@@ -211,8 +211,12 @@ watch(
   () => close(),
 )
 let holding = false
-function show() {
+function show(event?: MouseEvent) {
   if (!chooser.value || chooser.value.open) return
+  // Give the native dialog a return target on browsers that leave focus
+  // on the sky after a pointer click. A rail handoff has its own opener.
+  if (event?.currentTarget instanceof HTMLButtonElement)
+    event.currentTarget.focus({ preventScroll: true })
   selected.value = 'All'
   chooser.value.showModal()
   holding = true

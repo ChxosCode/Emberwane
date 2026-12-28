@@ -20,6 +20,7 @@ import {
 import { landscapes } from '../landscapes/registry'
 import { useLandscape } from '../observer/useLandscape'
 import { useAurora } from '../observer/useAurora'
+import { conditionsSummary } from '../observer/conditionPresets'
 import { useCelestial } from '../observer/useCelestial'
 import { useShortcutTitle } from '../observer/shortcuts'
 import { decimal, magnitude } from '../observer/measurements'
@@ -104,16 +105,17 @@ const body = useTemplateRef('body')
 const panel = useTemplateRef('panel')
 const shortcutBar = useTemplateRef('shortcutBar')
 const composition = useTemplateRef('composition')
+const conditionControls = useTemplateRef('conditionControls')
 const visitedConditions = ref(false)
-let entryOpener: HTMLElement | null = null
 const cameFromFind = computed(() => history.value.at(-1)?.page === 'find')
-const backLabel = computed(() =>
-  cameFromFind.value
-    ? 'Back to results'
-    : history.value.at(-1)?.cloudTab
-      ? 'Back to Clouds'
-      : 'Back to sky map',
-)
+const parentTitle = computed(() => {
+  const previous = history.value.at(-1)
+  if (!previous) return skyTitles.highlights
+  if (previous.page === 'find') return 'results'
+  if (previous.cloudTab) return skyTitles.clouds
+  return skyTitles[previous.page]
+})
+const backLabel = computed(() => 'Back to ' + parentTitle.value)
 const foldLabel = computed(() =>
   inComposition.value ? composition.value?.selectedLabel || 'In this sky' : skyTitles[page.value],
 )
@@ -175,13 +177,14 @@ function focusPage() {
   panel.value?.focus({ preventScroll: true })
 }
 
-function go(target: SkyPage) {
-  if (target !== 'aurora') entryOpener = null
+function go(target: SkyPage, event?: MouseEvent) {
   if (target === 'overview') {
     section.value = null
     composition.value?.reset()
   }
-  const active = document.activeElement
+  // WebKit does not always move focus to a clicked button. Save the
+  // launcher while the event is active, before the page changes.
+  const active = event?.currentTarget ?? document.activeElement
   routes.open(
     target,
     active instanceof HTMLElement && active !== document.body ? active : null,
@@ -199,14 +202,14 @@ function go(target: SkyPage) {
     focusPage()
   })
 }
-async function openDestination(destination: string) {
+async function openDestination(destination: string, event?: MouseEvent) {
   const target = skyDestination(destination)
   if (!target) return
-  go(target)
+  go(target, event)
   if (target === 'clouds')
     cloudTab.value = destination === 'cloudPlacements' ? 'placements' : 'weather'
-  if (destination !== 'cloudWind' && destination !== 'cloudQuality') return
-  if (destination === 'cloudWind') await loadClouds()
+  if (destination === 'cloudWind' || destination === 'cloudSeed') await loadClouds()
+  if (destination === 'auroraSeed') await loadAurora()
   await nextTick()
   if (
     page.value !== target ||
@@ -215,9 +218,29 @@ async function openDestination(destination: string) {
     document.querySelector('dialog[open]')
   )
     return
-  const focus = panel.value?.querySelector<HTMLElement>(
-    destination === 'cloudWind' ? '[data-cloud-wind], [data-cloud-start]' : '#cloud-quality',
-  )
+  if (
+    destination === 'brightness' ||
+    destination === 'clarity' ||
+    destination === 'landscape' ||
+    destination === 'referenceObserver' ||
+    destination === 'observerSeed'
+  ) {
+    conditionControls.value?.focusCondition(destination)
+    return
+  }
+  // Find opens a control, never a layer. When switched off, leave the
+  // named enable button focused beside the preset and activation hint.
+  const selectors: Record<string, string> = {
+    cloudWind: '[data-cloud-wind], [data-cloud-start]',
+    cloudSeed: '[data-cloud-seed], [data-cloud-start]',
+    auroraSeed: aurora.config.enabled ? '.sky-aurora .seed input' : '.sky-aurora .layer-toggle',
+    cloudQuality: '#cloud-quality',
+  }
+  const selector = selectors[destination]
+  if (!selector) return
+  const focus = panel.value?.querySelector<HTMLElement>(selector)
+  const details = focus?.closest('details')
+  if (details) details.open = true
   if (focus && availableFocusTarget(focus)) {
     focus.focus({ preventScroll: true })
     focus.scrollIntoView({ block: 'nearest' })
@@ -246,14 +269,10 @@ function openMeteor(id: string) {
   go('overview')
   void nextTick(() => composition.value?.selectMeteor(id))
 }
-function openFind() {
-  go('find')
+function openFind(event?: MouseEvent) {
+  go('find', event)
 }
 function openAurora() {
-  // Explore returns focus to its trigger as the modal closes.
-  const origin = document.activeElement
-  if (origin instanceof HTMLElement && origin.matches('[aria-label="Explore"]'))
-    entryOpener = origin
   go('aurora')
 }
 function openHighlights() {
@@ -309,11 +328,7 @@ function back() {
       return
     if (previous.position) composition.value?.restoreEditorScroll(previous.scroll)
     else if (body.value) body.value.scrollTop = previous.scroll
-    const external = entryOpener
-    entryOpener = null
-    if (external && availableFocusTarget(external)) {
-      external.focus({ preventScroll: true })
-    } else if (previous.opener && availableFocusTarget(previous.opener)) {
+    if (previous.opener && availableFocusTarget(previous.opener)) {
       previous.opener.focus({ preventScroll: true })
     } else focusPage()
   })
@@ -398,7 +413,9 @@ defineExpose({
     aria-label="Sky map details"
     :class="{ folded: !expanded, 'sky-composition': inComposition, 'sky-search': page === 'find' }"
   >
-    <div v-show="page === 'find'" class="carbon-search-host"><slot name="find" /></div>
+    <div v-show="page === 'find'" class="carbon-search-host">
+      <slot name="find" :back-label="backLabel" />
+    </div>
     <div v-show="inComposition" class="navigator-host">
       <CarbonComposition
         ref="composition"
@@ -407,6 +424,7 @@ defineExpose({
         :section="section"
         :visible="visible && expanded && inComposition"
         :from-find="cameFromFind"
+        :parent-title="parentTitle"
         @section="section = $event"
         @back="back"
         @close="close"
@@ -421,6 +439,7 @@ defineExpose({
         class="carbon-icon"
         type="button"
         :aria-label="backLabel"
+        :title="backLabel"
         @click="back"
       >
         <ArrowLeft aria-hidden="true" />
@@ -465,31 +484,22 @@ defineExpose({
           class="settings-link"
           aria-label="Sky conditions"
           :aria-description="
+            conditionsSummary(conditions) +
+            ' · ' +
             landscapes[landscape.id].name +
-            ' · Landscape, sky appearance, sky brightness and observer settings'
+            ' · Reference observer and appearance'
           "
-          @click="go('conditions')"
+          @click="go('conditions', $event)"
         >
           <SlidersHorizontal :size="17" />
           <span
-            >Sky conditions<small>{{ landscapes[landscape.id].name }}</small
+            >Sky conditions<small
+              >{{ conditionsSummary(conditions) }} · {{ landscapes[landscape.id].name }}</small
             ><small
               >{{ decimal(optics.zenith.skyMag, 1, true) }} mag/arcsec² · Limit
               {{ magnitude(optics.zenith.limit, 1) }} mag</small
             >
-            <small
-              v-if="!conditions.sunlight || !conditions.moonlight || conditions.limit !== null"
-              class="override"
-              >{{
-                [
-                  !conditions.sunlight && 'Forced night',
-                  !conditions.moonlight && 'Moon off',
-                  conditions.limit !== null && 'Manual limit',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              }}</small
-            >
+            <small v-if="conditions.limit !== null" class="override">Manual limit</small>
           </span>
           <ChevronRight :size="15" />
         </button>
@@ -499,7 +509,7 @@ defineExpose({
           class="carbon-button sky-row"
           aria-label="Edit clouds"
           aria-description="Weather, wind, clouds and clearings"
-          @click="go('clouds')"
+          @click="go('clouds', $event)"
         >
           <SlidersHorizontal :size="17" aria-hidden="true" />
           Edit clouds
@@ -510,7 +520,7 @@ defineExpose({
           class="settings-link aurora-link"
           aria-label="Aurora"
           :aria-description="auroraSummary + ' · Adjust placement, movement, light and color.'"
-          @click="go('aurora')"
+          @click="go('aurora', $event)"
         >
           <Waves :size="17" aria-hidden="true" />
           Aurora
@@ -519,10 +529,10 @@ defineExpose({
         </button>
       </div>
       <div v-show="page === 'stars'" class="carbon-page">
-        <button type="button" class="carbon-button sky-row" @click="go('guides')">
+        <button type="button" class="carbon-button sky-row" @click="go('guides', $event)">
           <Sparkles aria-hidden="true" />Sky guides<ChevronRight aria-hidden="true" />
         </button>
-        <button type="button" class="carbon-button sky-row" @click="go('display')">
+        <button type="button" class="carbon-button sky-row" @click="go('display', $event)">
           <MoonStar aria-hidden="true" />Sky display<ChevronRight aria-hidden="true" />
         </button>
         <button type="button" class="carbon-button sky-row" @click="openFind">
@@ -547,7 +557,13 @@ defineExpose({
             >
               <Telescope aria-hidden="true" />Time &amp; place<ChevronRight aria-hidden="true" />
             </button>
-            <button type="button" class="carbon-button sky-row" @click="go('display')">
+            <button
+              type="button"
+              class="carbon-button sky-row"
+              aria-label="Landscape"
+              :aria-description="landscapes[landscape.id].name"
+              @click="openDestination('landscape', $event)"
+            >
               <Mountain aria-hidden="true" />Landscape<small>{{
                 landscapes[landscape.id].name
               }}</small
@@ -557,10 +573,11 @@ defineExpose({
               type="button"
               class="carbon-button sky-row"
               aria-label="Sky conditions"
-              @click="go('conditions')"
+              :aria-description="conditionsSummary(conditions)"
+              @click="go('conditions', $event)"
             >
               <SlidersHorizontal aria-hidden="true" />Sky conditions<small>{{
-                landscapes[landscape.id].name
+                conditionsSummary(conditions)
               }}</small
               ><ChevronRight aria-hidden="true" />
             </button>
@@ -661,7 +678,7 @@ defineExpose({
               v-if="mixed"
               type="button"
               class="carbon-button sky-row"
-              @click="go('overview')"
+              @click="go('overview', $event)"
             >
               <Sparkles aria-hidden="true" />Authored meteors<ChevronRight aria-hidden="true" />
             </button>
@@ -684,6 +701,7 @@ defineExpose({
             :class="{ 'display-only': live === 'display' }"
           >
             <ConditionsPanel
+              ref="conditionControls"
               map
               v-model="conditions"
               :optics="optics"
@@ -692,7 +710,7 @@ defineExpose({
             />
             <template v-if="live === 'display'">
               <CloudQuality />
-              <button type="button" class="carbon-button sky-row" @click="go('conditions')">
+              <button type="button" class="carbon-button sky-row" @click="go('conditions', $event)">
                 Sky conditions<ChevronRight aria-hidden="true" />
               </button>
               <button
@@ -717,7 +735,7 @@ defineExpose({
               :app="app"
               :available="optics.conditions.atmosphere === 2"
               :visible="visible && expanded && live === 'clouds'"
-              @quality="openDestination('cloudQuality')"
+              @quality="openDestination('cloudQuality', $event)"
               @locate="revealObject"
             />
             <div v-else-if="live === 'clouds'" class="editor-loading">

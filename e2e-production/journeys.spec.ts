@@ -277,7 +277,7 @@ test('find Castor, center Gemini and return to the original camera', async ({ pa
   await page.getByRole('searchbox', { name: 'Search sky' }).fill('HIP 36850')
   await click(page, 'Castor', 'Center Castor', 'Show Gemini')
   await expect(page.getByRole('region', { name: 'Selected object' })).toContainText('Constellation')
-  await click(page, 'Back to view')
+  await click(page, 'Return to previous view')
   await expect(page.getByTestId('azimuth')).toHaveText('349°')
   await expect(utc(page)).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
 })

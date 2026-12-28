@@ -5,7 +5,6 @@ import {
   LocateFixed,
   MapPin,
   RotateCcw,
-  Waves,
   ChevronRight,
   Layers,
   Sun,
@@ -21,6 +20,7 @@ import { auroraPresets, type AuroraPreset } from '../simulation/aurora/config'
 import { magneticCoordinates } from '../simulation/aurora/magnetic'
 import type { Environment } from '../simulation/visibility/environment'
 import AuroraRange from './AuroraRange.vue'
+import LiveLayerHeader from './LiveLayerHeader.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
 
 const props = defineProps<{ site: ObserverSite; optics: Environment; visible: boolean }>()
@@ -95,19 +95,24 @@ function find() {
 
 <template>
   <div class="aurora" role="group" aria-label="Aurora controls">
-    <button
-      type="button"
-      class="entries enable"
-      aria-label="Aurora"
-      :aria-pressed="config.enabled"
-      @click="aurora.patch({ enabled: !config.enabled })"
+    <LiveLayerHeader
+      layer="Aurora"
+      :enabled="config.enabled"
+      :modified="aurora.modified"
+      @toggle="aurora.patch({ enabled: !config.enabled })"
     >
-      <Waves :size="18" aria-hidden="true" /> <span class="name">Aurora</span>
-      <small>{{ config.enabled ? 'On' : 'Off' }}</small>
-      <i aria-hidden="true"></i>
-    </button>
-    <label class="choice">
-      <span>Preset<small v-if="aurora.modified">Modified</small></span>
+      <template #action>
+        <button
+          type="button"
+          class="carbon-button"
+          :disabled="!aurora.saved"
+          title="Restore aurora preset values including seed and distance. Keep placement mode, bearing and anchor."
+          aria-description="Restores aurora settings including seed and distance. Placement mode, bearing, anchor and clouds stay unchanged."
+          @click="restorePreset"
+        >
+          <RotateCcw :size="15" aria-hidden="true" />Restore preset
+        </button>
+      </template>
       <select
         class="ui-field"
         aria-label="Aurora preset"
@@ -116,7 +121,7 @@ function find() {
       >
         <option v-for="(name, id) in auroraPresets" :key="id" :value="id">{{ name }}</option>
       </select>
-    </label>
+    </LiveLayerHeader>
     <p v-if="!config.enabled" class="notice">
       Turn on Aurora to use these settings, or choose another preset to start a new display.
     </p>
@@ -140,7 +145,16 @@ function find() {
         </button>
       </div>
       <div v-if="visible && config.enabled" class="notice">
-        <p>{{ aurora.status }}</p>
+        <p :class="{ warning: aurora.outsideOval }">{{ aurora.status }}</p>
+        <button
+          v-if="aurora.outsideOval"
+          type="button"
+          class="carbon-primary place"
+          aria-description="Switch placement from the oval to Creative and aim the curtains toward this view. Activity stays the same."
+          @click="placeHere"
+        >
+          <MapPin aria-hidden="true" :size="16" />Place here · Creative
+        </button>
       </div>
       <AuroraRange
         v-if="placement.kind === 'oval'"
@@ -398,29 +412,12 @@ function find() {
     </div>
     <div class="actions">
       <button
-        type="button"
-        class="carbon-button reset"
-        aria-label="Restore preset"
-        @click="restorePreset"
-      >
-        <RotateCcw aria-hidden="true" />Restore
-      </button>
-      <button
         v-if="config.enabled && visible && aurora.target"
         type="button"
         class="carbon-button find-aurora"
         @click="find"
       >
         <LocateFixed aria-hidden="true" />Find aurora
-      </button>
-      <button
-        v-if="config.enabled && placement.kind === 'oval'"
-        type="button"
-        class="carbon-button place"
-        aria-description="Switch to Creative and place curtains toward this view."
-        @click="placeHere"
-      >
-        <MapPin aria-hidden="true" />Place here
       </button>
       <button type="button" class="carbon-primary" @click="emit('back')">Done</button>
     </div>
@@ -433,7 +430,6 @@ function find() {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.enable,
 .seed,
 .color,
 .actions,
@@ -442,29 +438,11 @@ summary {
   align-items: center;
   gap: 8px;
 }
-.aurora .enable {
-  width: 100%;
-  min-height: var(--carbon-row);
-  color: var(--carbon-text);
-  font-size: 16px;
-  font-weight: 570;
-  margin-bottom: 7px;
-}
-.enable small {
-  margin-left: auto;
-  font-weight: 400;
-}
-.aurora .enable i {
-  margin-left: 0;
-}
 .choice {
   display: grid;
   align-items: center;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   column-gap: 8px;
-}
-.choice small {
-  display: block;
 }
 .ui-field {
   width: 100%;
@@ -489,6 +467,13 @@ p {
 }
 .notice p {
   margin: 0;
+}
+.notice .warning {
+  color: var(--carbon-warning);
+}
+.notice .place {
+  width: 100%;
+  margin-top: 2px;
 }
 
 .seed {
@@ -571,17 +556,22 @@ details p + p,
   padding-inline: 5px;
   font-size: 13px;
 }
-.actions .find-aurora,
-.actions .place {
+.actions .find-aurora {
   background: var(--carbon-field);
   padding-inline: 9px;
 }
-.actions .reset {
-  margin-right: auto;
+.actions .carbon-primary {
+  margin-left: auto;
 }
 .actions svg {
   width: 16px;
   height: 16px;
+}
+@media (max-height: 360px) {
+  .editor > .ui-segments,
+  .editor > .notice {
+    margin-block: 2px;
+  }
 }
 @media (max-width: 360px), (max-height: 600px) and (max-width: 640px) {
   .actions {

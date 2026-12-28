@@ -31,6 +31,7 @@ import { compositionEntries, compositionOrigin } from './compositionTrack'
 import { skyTitles, type CarbonSection } from './skyRoutes'
 import CarbonSequence from './CarbonSequence.vue'
 import CarbonMeteor from './CarbonMeteor.vue'
+import FirstMeteor from '../FirstMeteor.vue'
 
 const props = defineProps<{
   app: Observer
@@ -38,13 +39,14 @@ const props = defineProps<{
   section: CarbonSection | null
   visible: boolean
   fromFind?: boolean
+  parentTitle: string
 }>()
 const emit = defineEmits<{
   section: [value: CarbonSection | null]
   back: []
   close: []
   fold: []
-  find: []
+  find: [event: MouseEvent]
   compose: []
 }>()
 const app = props.app
@@ -84,7 +86,7 @@ const paneTitle = computed(() =>
         : 'Overview',
 )
 const parentLabel = computed(() =>
-  props.fromFind ? 'results' : stackDetail.value ? 'In this sky' : 'Sky',
+  stackDetail.value && !props.fromFind ? 'In this sky' : props.parentTitle,
 )
 const opening = app.scenarioOpening
 const eventStamp = computed(() => meteorTime(origin.value))
@@ -275,7 +277,7 @@ defineExpose({
         type="button"
         class="carbon-icon"
         aria-label="Find objects and controls"
-        @click="emit('find')"
+        @click="emit('find', $event)"
       >
         <Search :size="17" aria-hidden="true" />
       </button>
@@ -320,13 +322,13 @@ defineExpose({
           </button>
         </div>
         <section class="events" aria-label="Authored meteors">
-          <div class="caption">
+          <div v-if="items.length" class="caption">
             <strong>Authored meteors</strong
             ><span :title="'Entry from ' + anchor">{{
               compact ? 'Entry from ' + anchor : 'Entry'
             }}</span>
           </div>
-          <p v-if="!items.length" class="note">No authored meteors in this sky.</p>
+          <FirstMeteor v-if="!items.length && visible" />
           <p v-if="items.length >= meteorLimit - 4" class="note">
             {{ items.length }} of {{ meteorLimit }} slots used.
           </p>
@@ -590,6 +592,9 @@ defineExpose({
   padding: 7px 6px;
   border-block: 1px solid var(--carbon-line);
   margin-block: 7px;
+}
+.events .first-meteor {
+  margin-inline: 8px;
 }
 .caption {
   margin: 2px 8px 4px;

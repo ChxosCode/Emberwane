@@ -418,7 +418,12 @@ onBeforeUnmount(() => {
         <h2 :id="id + '-title'">
           {{ index === 0 ? 'Primary reading' : readingLabels[selected][0] }}
         </h2>
-        <button type="button" aria-label="Restore default strip" @click="reset">
+        <button
+          type="button"
+          aria-description="Restore the default readings for this workspace"
+          title="Restore default readings"
+          @click="reset"
+        >
           <RotateCcw aria-hidden="true" :size="14" />Default
         </button>
         <button type="button" aria-label="Close measurements" @click="close">

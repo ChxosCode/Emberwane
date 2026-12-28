@@ -87,7 +87,7 @@ test('the center reticle identifies a planet and selection survives an example',
   // The closed Explore dialog also contains a Leave button during launch. Wait for the ready-state exit.
   await p.locator('button[aria-label="Leave example"]:visible').click()
   await expect(selected(p)).toContainText('Jupiter')
-  await click(p, 'Back to view')
+  await click(p, 'Return to previous view')
   await expect(p.getByTestId('azimuth')).toHaveText('349°')
 })
 

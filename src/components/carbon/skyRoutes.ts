@@ -24,12 +24,18 @@ export const skyTitles: Record<SkyPage, string> = {
 // can also appear beside the composition, without becoming a second page.
 export const skyDestinations = {
   aurora: 'aurora',
+  auroraSeed: 'aurora',
   clouds: 'clouds',
+  cloudSeed: 'clouds',
   cloudWind: 'clouds',
   cloudPlacements: 'clouds',
   cloudQuality: 'display',
   display: 'display',
   conditions: 'conditions',
+  brightness: 'conditions',
+  clarity: 'conditions',
+  referenceObserver: 'conditions',
+  observerSeed: 'conditions',
   guides: 'guides',
   observation: 'place',
   landscape: 'display',
@@ -57,7 +63,7 @@ interface SkyReturn {
 }
 
 // Lives exactly as long as the mounted observation. History is local to one
-// panel, independent of the camera's Back to view and the scenario library.
+// panel, independent of the camera's Return to previous view and the scenario library.
 export function useSkyPages() {
   const page = shallowRef<SkyPage>('highlights')
   const history = shallowRef<readonly SkyReturn[]>([])

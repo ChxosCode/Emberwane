@@ -148,10 +148,15 @@ test('a marker in an out-of-season shower opens the applied entry, then the same
   await observationTitle(p).click()
   const settings = p.getByRole('dialog', { name: 'Observation settings' })
   await chooseShower(p, 'PER')
+  await expect(settings).toContainText('No generated Perseids at this start.')
+  await expect(settings).toContainText('Authored meteors keep their schedules.')
   await setupTab(p, 'Meteors')
   await settings.getByRole('checkbox', { name: 'Show entry markers' }).check()
   await click(p, 'Restart observation', 'Discard and continue')
   await expect(settings).toHaveCount(0)
+  await expect(observationTitle(p)).toHaveAccessibleDescription(
+    /No generated meteors now.*Authored meteors/,
+  )
   await click(p, 'Perseids activity')
   await expect(
     p.getByText(/The Perseids are out of season. This sky contains authored meteors/),

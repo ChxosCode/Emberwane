@@ -98,7 +98,7 @@ export async function observation(
   await appearance.selectOption('detailed')
   await expect(appearance).toHaveValue('detailed')
   await button('Done').click()
-  await button('Back to sky map').click()
+  await button('Back to Sky').click()
   await button('Stars & planets').click()
   await button('Sky guides').click()
   const figures = page.getByRole('group', { name: 'Constellation figures' })

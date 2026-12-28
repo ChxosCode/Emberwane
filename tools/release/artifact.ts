@@ -221,7 +221,12 @@ export function checkDistribution(
     // In II.C the arrow is bundled with the shared summary.
     if (transport === 'TimelineAge') required.add('arrow-up.js')
     required.add('copy.js')
-    required.add('dices.js')
+    // P3's shared controls now contain the dice icon used by both
+    // deferred editors. Earlier builds shipped the icon by itself.
+    if (existsSync(join(sourceRoot, 'src/components/LiveLayerHeader.vue'))) {
+      required.add('LiveLayerHeader.js')
+      required.add('LiveLayerHeader.css')
+    } else required.add('dices.js')
   }
   if (existsSync(join(sourceRoot, 'src/components/ScenarioPanel.vue'))) {
     required.add('ScenarioPanel.js')

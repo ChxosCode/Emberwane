@@ -51,6 +51,7 @@ import {
 } from '../observer/composition'
 import PanelClose from './PanelClose.vue'
 import CarbonWorkspace from './CarbonWorkspace.vue'
+import FirstMeteor from './FirstMeteor.vue'
 import WorkspaceFold from './WorkspaceFold.vue'
 import LinkedTimeline from './LinkedTimeline.vue'
 import OpeningTransport from './OpeningTransport.vue'
@@ -728,7 +729,7 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
             v-if="opening && (!file || prepared)"
             v-show="page !== 'edit' || tab === 'meteor' || showingAll || !linked"
           >
-            <div class="row">
+            <div class="row" v-if="editing || events.length || author.state.undo">
               <component :is="editing ? 'h3' : 'h4'" class="section-heading">
                 {{
                   events.length && !showingAll
@@ -750,11 +751,12 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
                 Manage
               </button>
             </div>
-            <p v-if="!events.length">
+            <FirstMeteor v-if="!events.length && !editing" @leave="go()" />
+            <p v-else-if="!events.length">
               {{
                 file
                   ? 'No authored meteors in this file.'
-                  : 'Inspect a meteor and choose Apply to sky from a completed experiment.'
+                  : 'Return to Scenario to inspect a meteor for editing.'
               }}
             </p>
             <template v-else>

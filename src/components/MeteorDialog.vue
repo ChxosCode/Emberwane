@@ -5,6 +5,8 @@ import { ArrowLeft, Sparkles, Telescope, Undo2 } from '@lucide/vue'
 import { useCarbonWorkspace, type VisualEvent } from '../observer/carbonWorkspace'
 import type { AuthoredId, AuthoredMeteor } from '../scenarios/meteors'
 import CarbonWorkspace from './CarbonWorkspace.vue'
+import FirstMeteor from './FirstMeteor.vue'
+import { useFirstMeteor } from '../observer/firstMeteor'
 import LinkedTimeline from './LinkedTimeline.vue'
 import WorkspaceFold from './WorkspaceFold.vue'
 import type { AppliedMeteor } from '../observer/authoredSky'
@@ -25,6 +27,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ park: [form: PlacementForm, changed: boolean] }>()
 const rail = useCarbonWorkspace()
+const { example } = useFirstMeteor()
 const placement = useTemplateRef('placement')
 const workspace = useTemplateRef('workspace')
 const actions = inject(meteorActionsKey)!
@@ -288,7 +291,7 @@ watch(
           <template v-if="state.page === 'list'">
             <p v-if="state.error" role="alert">{{ state.error }}</p>
             <p v-if="state.notice" role="status">{{ state.notice }}</p>
-            <p v-if="!events.length">No authored meteors remain in this sky.</p>
+            <FirstMeteor v-if="!events.length" @leave="actions.close" />
             <p v-else class="summary">{{ meteorSummary(events) }}</p>
             <p v-if="events.length">Entry times are measured from the opening.</p>
             <p v-if="events.length >= meteorLimit - 4" class="accent">
@@ -587,8 +590,13 @@ watch(
             </p>
             <p v-if="preview?.unchanged">This version is already in the sky.</p>
             <p>
-              This changes the working sky only. Save the sky separately to include this meteor in
-              your scenario. Exports include its source and location.
+              {{
+                example
+                  ? 'Your previous sky stays unchanged.'
+                  : 'This changes the working sky only.'
+              }}
+              Save the sky separately to include this meteor in your scenario. Exports include its
+              source and location.
             </p>
           </template>
           <p role="alert" v-else>{{ preview?.issue }}</p>
@@ -598,7 +606,11 @@ watch(
           <p v-if="state.error" role="alert">{{ state.error }} Your sky is unchanged.</p>
           <div class="row">
             <button ref="cancelButton" class="ui-button" @click="cancel(true)">Cancel</button>
+            <small id="example-scope" v-if="example && state.page === 'review'"
+              >This example only</small
+            >
             <button
+              :aria-describedby="example && state.page === 'review' ? 'example-scope' : undefined"
               :class="destructive ? 'ui-button ui-danger' : 'ui-primary'"
               :disabled="
                 state.busy ||
@@ -738,6 +750,13 @@ article .row button {
 }
 .bottom .row {
   width: 100%;
+}
+#example-scope {
+  flex: 1 1 72px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--carbon-soft);
+  overflow-wrap: anywhere;
 }
 label.name {
   display: grid;

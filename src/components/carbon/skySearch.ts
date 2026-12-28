@@ -1,3 +1,4 @@
+import { showerRegistry } from '../../simulation/showers'
 import { examples, type ExampleId } from '../../observer/examples'
 import { meteorTime } from '../../observer/meteorSummary'
 import type { SkyChoice } from '../../observer/useCelestial'
@@ -5,7 +6,16 @@ import type { AuthoredId, ResolvedMeteor } from '../../scenarios/meteors/types'
 import type { skyDestinations } from './skyRoutes'
 
 export type Destination =
-  keyof typeof skyDestinations | 'settings' | 'camera' | 'scenario' | 'activity' | 'library'
+  | keyof typeof skyDestinations
+  | 'speed'
+  | 'help'
+  | 'simulationSeed'
+  | 'replay'
+  | 'settings'
+  | 'camera'
+  | 'scenario'
+  | 'activity'
+  | 'library'
 type Match = {
   key: string
   name: string
@@ -16,36 +26,138 @@ export type SearchResult = Match &
   (
     | { kind: 'object'; target: SkyChoice }
     | { kind: 'control'; destination: Destination }
+    | { kind: 'setup'; showerId: string }
     | { kind: 'meteor'; id: AuthoredId }
-    | { kind: 'visit'; example: ExampleId }
+    | { kind: 'visit'; example: ExampleId; hint?: string }
   )
 
-const destinations: ReadonlyArray<readonly [Destination, string, string]> = [
-  ['overview', 'In this sky', 'view all composition authored meteors sequence'],
-  ['meteors', 'Meteor shower', 'flights entry markers paths spectral enhancement glow'],
-  ['activity', 'Meteor activity', 'sightings local all sky find a meteor'],
-  ['aurora', 'Aurora settings', 'northern lights southern lights curtains sky bands'],
+// Ambiguous verbs start with observation-wide controls. Keep aliases
+// separate from the explanatory text so a subtitle cannot steal Enter.
+const destinations: ReadonlyArray<
+  readonly [destination: Destination, name: string, aliases: string, detail: string]
+> = [
+  [
+    'settings',
+    'Observation settings',
+    'change switch choose shower configure set up setup restart location date time start utc',
+    'Change shower, start time or site',
+  ],
+  [
+    'observation',
+    'Time & place',
+    'astronomy current details date site location utc',
+    'Read the current sky and site',
+  ],
+  [
+    'speed',
+    'Playback speed',
+    'simulation rate faster slower accelerate',
+    'Choose a rate beside the clock',
+  ],
+  [
+    'help',
+    'Help and guides',
+    'instructions shortcuts controls learn documentation downloads',
+    'Using this view, shortcuts and downloads',
+  ],
+  ['meteors', 'Meteor shower', 'meteors flights entry markers paths spectral enhancement glow', ''],
+  [
+    'activity',
+    'Meteor activity',
+    'meteors sightings local all sky find a meteor',
+    'Inspect a flight or search for one',
+  ],
+  [
+    'overview',
+    'In this sky',
+    'view all composition authored meteors sequence',
+    'Review the working sky and authored meteors',
+  ],
+  ['aurora', 'Aurora settings', 'northern lights southern lights curtains sky bands', ''],
   [
     'clouds',
     'Cloud settings',
-    'clouds weather cloud cover coverage amount size formation vertical growth development seed regenerate',
+    'clouds weather cloud cover coverage amount size formation vertical growth development regenerate',
+    '',
   ],
-  ['cloudWind', 'Cloud wind', 'clouds weather speed direction travel heading drift'],
+  [
+    'cloudWind',
+    'Cloud wind',
+    'clouds weather speed direction travel heading drift',
+    'Speed and direction of the clouds',
+  ],
   [
     'cloudPlacements',
     'Cloud placements',
     'clouds weather add cloud place clearing clear a gap move locate pin',
+    'Add a cloud or clear a gap',
   ],
-  ['cloudQuality', 'Cloud quality', 'clouds rendering resolution performance balanced detail high'],
-  ['landscape', 'Landscape', 'terrain mountain valley open prairie'],
-  ['conditions', 'Sky conditions', 'light pollution extinction visibility observer'],
-  ['guides', 'Sky guides', 'identify constellations labels'],
-  ['display', 'Sky display', 'stars planets milky way twinkling'],
-  ['observation', 'Time & place', 'astronomy details date site location'],
-  ['settings', 'Observation settings', 'restart setup observer location date time shower'],
-  ['camera', 'Camera', 'zoom aim field of view bearing'],
-  ['scenario', 'Scenario', 'opening composition preview'],
-  ['library', 'My scenarios', 'library saved skies import share'],
+  [
+    'cloudQuality',
+    'Cloud quality',
+    'clouds rendering resolution performance balanced detail high',
+    'Sky display · This device',
+  ],
+  [
+    'landscape',
+    'Landscape',
+    'terrain mountain valley open prairie',
+    'Choose the scene and horizon',
+  ],
+  [
+    'brightness',
+    'Sky brightness',
+    'light pollution moonless darkness dark sky',
+    'Brightness preset and moonless sky',
+  ],
+  [
+    'clarity',
+    'Atmospheric clarity',
+    'extinction transparency haze',
+    'Atmospheric extinction and visibility',
+  ],
+  [
+    'referenceObserver',
+    'Reference observer',
+    'sightings field observer direction limiting magnitude',
+    'Field direction and detection settings',
+  ],
+  ['conditions', 'Sky conditions', 'visibility moonlight', 'Visibility and reference observer'],
+  ['guides', 'Sky guides', 'identify constellations labels', 'Constellation figures and names'],
+  [
+    'display',
+    'Sky display',
+    'appearance stars planets milky way twinkling',
+    'Appearance of stars and the Milky Way',
+  ],
+  ['camera', 'Camera', 'zoom aim field of view bearing', 'Aim or change the field of view'],
+  [
+    'replay',
+    'Replay featured meteor',
+    'watch again replay featured',
+    'Restore its framing and play at 1×',
+  ],
+  [
+    'simulationSeed',
+    'Simulation seed',
+    'meteor shower random regenerate',
+    'Generated meteors · Review before restart',
+  ],
+  ['observerSeed', 'Observer seed', 'reference sightings random', 'Simulated reference sightings'],
+  ['auroraSeed', 'Aurora seed', 'auroral curtains random', 'Pattern of the aurora'],
+  ['cloudSeed', 'Cloud seed', 'clouds weather random', 'Pattern of the weather'],
+  [
+    'scenario',
+    'Scenario',
+    'opening composition preview',
+    'Review the opening or change its framing',
+  ],
+  [
+    'library',
+    'My scenarios',
+    'library saved skies import share',
+    'Open a saved sky or resume private work',
+  ],
 ]
 const visits = (Object.keys(examples) as ExampleId[]).map((example) => ({
   example,
@@ -56,7 +168,7 @@ const visits = (Object.keys(examples) as ExampleId[]).map((example) => ({
 // Catalog identifiers have their own matching rules. User titles can contain
 // arbitrary Unicode, including scripts and symbols absent from that catalog.
 function normalize(text: string) {
-  return text.normalize('NFC').toLowerCase().trim()
+  return text.normalize('NFC').toLowerCase().trim().replace(/\s+/gu, ' ')
 }
 
 export function findInObservation(
@@ -66,28 +178,71 @@ export function findInObservation(
   events: readonly ResolvedMeteor[],
   active: boolean,
   clouds = 'Off',
+  available: { featured: boolean; opening: boolean; cloudEditing?: boolean } = {
+    featured: false,
+    opening: false,
+  },
 ): SearchResult[] {
   const q = normalize(query)
-  const words = q.split(/\s+/u)
+  const words = q.split(' ')
   const matches = (name: string) => {
     const haystack = normalize(name)
     return words.every((word) => haystack.includes(word))
   }
   const entries: SearchResult[] = []
-  const subtitles: Partial<Record<Destination, string>> = {
-    meteors: shower,
-    aurora,
-    clouds,
-    cloudWind: 'Speed and direction',
-    cloudPlacements: 'Add a cloud or clear a gap',
-    cloudQuality: 'Sky display · This device',
+  // A full name or singular shower name is unambiguous. A constellation
+  // or a partial catalog designation (Gemini, α Gem) stays a normal search.
+  const setupIntent = /^(?:change|set ?up|configure) /.test(q)
+  const subject = q
+    .replace(/^(?:watch|change (?:shower )?to|set ?up|configure) (?:the )?/, '')
+    .replace(/ here$/, '')
+    .replace(/ (?:meteor )?shower$/, '')
+  const stream = subject
+    ? showerRegistry.list.find((s) => [s.name, s.singular].some((n) => normalize(n) === subject))
+    : undefined
+  const primary =
+    stream &&
+    visits.find(
+      (v) => examples[v.example].action === 'watch' && examples[v.example].shower.id === stream.id,
+    )
+  if (stream) {
+    entries.push({
+      kind: 'setup',
+      key: 'setup:' + stream.id,
+      showerId: stream.id,
+      name: 'Set up ' + stream.name + ' here',
+      subtitle: 'Review the date and site before starting',
+      group: stream.name,
+    })
+    if (primary) {
+      const visit: SearchResult = {
+        ...primary,
+        key: 'visit:' + primary.example,
+        kind: 'visit',
+        group: stream.name,
+        hint: 'Temporary visit · ' + primary.subtitle.split('.')[0],
+      }
+      if (setupIntent) entries.push(visit)
+      else entries.unshift(visit)
+    }
   }
-  for (const [destination, name, aliases] of destinations) {
-    if (!active && destination === 'activity') continue
-    const subtitle = subtitles[destination] ?? ''
+  const live: Partial<Record<Destination, string>> = { meteors: shower, aurora, clouds }
+  for (const [destination, name, aliases, detail] of destinations) {
+    if (
+      (!active && destination === 'activity') ||
+      (!available.featured && destination === 'replay')
+    )
+      continue
+    if (
+      available.cloudEditing === false &&
+      ['cloudPlacements', 'cloudSeed', 'cloudWind'].includes(destination)
+    )
+      continue
+    const opening = destination === 'scenario' && available.opening
+    const subtitle = opening ? 'Review or replay this sky’s opening' : (live[destination] ?? detail)
     if (
       q
-        ? !matches([name, aliases, subtitle].join(' '))
+        ? !matches([name, aliases, live[destination], opening ? 'replay' : ''].join(' '))
         : !['aurora', 'overview', 'meteors', 'clouds'].includes(destination)
     )
       continue
@@ -118,6 +273,7 @@ export function findInObservation(
     })
   }
   for (const visit of visits) {
+    if (visit === primary) continue
     if (
       q
         ? !matches(visit.name + ' example explore')

@@ -18,6 +18,7 @@ const { inspection, map, example } = defineProps<{
   map: boolean
   example: ExampleId | null
   featured: boolean
+  outOfSeason: boolean
   actions: Destinations
   resetDescription: string
 }>()
@@ -80,6 +81,7 @@ const terms = [
           :inspection="inspection"
           :map="map"
           :featured="featured"
+          :out-of-season="outOfSeason"
           :example="example"
           :actions="actions"
         />
@@ -304,6 +306,11 @@ const terms = [
               <strong>Watch Perseids</strong> for August. Choose <strong>Leave example</strong> to
               return.
             </p>
+            <p v-if="map">
+              In <strong>Find</strong>, search for a shower by name. Choose
+              <strong>Watch</strong> for a temporary example or <strong>Set up</strong> to review
+              that shower at your site. Cancel keeps the current sky.
+            </p>
             <p v-if="example">Your previous sky · {{ actions.leave.detail }}</p>
             <p>
               <strong>Explore → Custom observation</strong> opens
@@ -315,8 +322,9 @@ const terms = [
             </p>
             <p>
               Activity compares the incoming stream with its peak. Check the viewing conditions and
-              enable flights to see streaks. You can still choose an inactive date. On short
-              screens, expand <strong>Details</strong> for the full preview.
+              enable flights to see streaks. <strong>Out of season</strong> means no generated
+              meteors at this time. Authored meteors keep their schedules. A quiet minute alone can
+              occur even at peak. Expand the preview with the chevron for more detail.
             </p>
             <p>
               Enter commits a number. Escape restores an unfinished edit. Close settings to keep
@@ -351,6 +359,10 @@ const terms = [
               default. Use <strong>Follow wind</strong> to change either.
             </p>
             <p>
+              <strong>Undo weather edit</strong> reverses the last weather or placement change.
+              Going back keeps live changes.
+            </p>
+            <p>
               Compare Cloud conditions with Current view at the same time and camera direction. Each
               reading stays fixed until you refresh it.
             </p>
@@ -366,12 +378,15 @@ const terms = [
             <p>
               The auroral oval uses approximate magnetic coordinates and simulated activity. If it’s
               out of sight, raise <strong>Simulated Kp</strong> or choose
-              <strong>Place here</strong> for a creative display. Creative curtains stay at their
-              anchor until you move them in <strong>Placement details</strong>. A shared file
-              includes the anchor even with the display off.
+              <strong>Place here · Creative</strong> to put curtains at your site. You can choose
+              <strong>Creative</strong> at any time. Creative curtains stay at their anchor until
+              you move them in <strong>Placement details</strong>. A shared file includes the anchor
+              even with the display off.
             </p>
             <p>
-              Try <strong>Movement</strong> at 0% to freeze the curtains. Change the aurora seed and
+              <strong>Restore preset</strong> restores the aurora values, including seed and
+              distance. It keeps the placement mode, creative anchor and bearing. Try
+              <strong>Movement</strong> at 0% to freeze the curtains. Change the aurora seed and
               replay the same meteor against a different background.
             </p>
           </details>
@@ -403,15 +418,16 @@ const terms = [
               identifies an object. Tab reaches Center or Frame.
             </p>
             <p>
-              Find also lists controls, authored meteors and guided examples. Use
-              <strong>Visit example</strong> to start a visit.
+              Try “speed” for playback or cloud wind. “Seed” finds the meteor simulation, reference
+              observer, aurora and weather settings. Use
+              <strong>Visit example</strong> to start a temporary visit.
               <strong>Back to results</strong> restores your search.
             </p>
             <p>
               Center turns once at the current zoom. Frame fits a constellation.
-              <strong>Back to view</strong> restores the last settled direction and zoom without
-              moving the clock. If you interrupt the return by dragging or zooming, choose
-              <strong>Back to view</strong> again to finish it.
+              <strong>Return to previous view</strong> restores the last settled direction and zoom
+              without moving the clock. If you interrupt the return by dragging or zooming, choose
+              <strong>Return to previous view</strong> again to finish it.
             </p>
             <p>
               Tap a visible object to identify it. Meteors take priority. Use
@@ -436,7 +452,12 @@ const terms = [
               <template v-if="inspection.inspecting"
                 >Open <strong>Observing conditions</strong>.</template
               >
-              <template v-else>Open <strong>Sky → Atmosphere → Sky conditions</strong>.</template>
+              <template v-else
+                >Open <strong>Sky → Atmosphere → Sky conditions</strong>. Use
+                <strong>Visibility</strong> for brightness and clarity,
+                <strong>Observer</strong> for detection settings and <strong>Appearance</strong> for
+                the scene and sky display.</template
+              >
               Choose <strong>Natural</strong> for subtle colors or <strong>Detailed</strong> to
               bring out faint stars and dark lanes of dust in the Milky Way.
             </p>
@@ -510,9 +531,11 @@ const terms = [
         <details v-if="map">
           <summary>Apply a meteor to the sky</summary>
           <p>
-            Inspect a meteor, open Experiment and adjust a value. When the trial is ready, choose
-            <strong>Apply to sky</strong>. Replace the original or keep both events. A separate
-            meteor starts five seconds later by default.
+            From an empty <strong>Scenario → Meteors</strong> list, inspect the suggested meteor or
+            use <strong>Meteor activity</strong> to find one. A temporary example has its own sky.
+            In Flight, open <strong>Experiment</strong> and adjust a value. When the trial is ready,
+            choose <strong>Apply to sky</strong>. Replace the original or keep both events. A
+            separate meteor starts five seconds later by default.
           </p>
           <p>
             <strong>Watch in sky</strong> frames the applied meteor at 1×. Use

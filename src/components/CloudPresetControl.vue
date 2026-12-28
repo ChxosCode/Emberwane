@@ -26,6 +26,7 @@ function choose(e: Event) {
   <section class="weather-control" aria-label="Cloud cover" :aria-busy="clouds.pending">
     <label class="toggle">
       <Cloud :size="17" aria-hidden="true" /> Clouds
+      <small aria-hidden="true">{{ clouds.enabled ? 'On' : 'Off' }}</small>
       <input
         type="checkbox"
         aria-label="Clouds"
@@ -48,7 +49,7 @@ function choose(e: Event) {
           </option>
         </select>
       </label>
-      <small v-else>Off · {{ preset ? cloudPresets[preset].name : 'Custom' }} retained</small>
+      <small v-else>{{ preset ? cloudPresets[preset].name : 'Custom' }} retained</small>
       <small v-if="clouds.saved.regions.length"
         >{{ clouds.saved.regions.length }} local placements retained across presets.</small
       >
@@ -106,11 +107,14 @@ function choose(e: Event) {
   min-height: var(--carbon-row);
   flex-wrap: wrap;
 }
-.toggle input {
+.toggle {
+  cursor: pointer;
+}
+.toggle small {
   margin-left: auto;
-  accent-color: var(--carbon-main);
-  width: 18px;
-  height: 18px;
+}
+.toggle input {
+  margin: 0;
 }
 .choice {
   color: var(--carbon-soft);

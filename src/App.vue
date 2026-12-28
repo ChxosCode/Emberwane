@@ -95,6 +95,7 @@ import CarbonFooter from './components/carbon/CarbonFooter.vue'
 import { skyGestures } from './observer/gestures'
 import CloudPlacement from './components/CloudPlacement.vue'
 import { useObserver } from './observer/useObserver'
+import { provideFirstMeteor } from './observer/firstMeteor'
 import {
   type View,
   initialView,
@@ -107,6 +108,7 @@ import {
 
 const props = defineProps<{ start?: ObservationStart; manualCheckpoints?: boolean }>()
 const canvas = ref<HTMLCanvasElement | null>(null)
+const transport = useTemplateRef('transport')
 const settings = ref<InstanceType<typeof ObservationDialog> | null>(null)
 const hidden = ref(false)
 const shortcuts = provideShortcuts()
@@ -182,6 +184,10 @@ const observer = useObserver(canvas, startInDemo, props.start, {
   },
 })
 provide(meteorActionsKey, observer.authoring)
+provideFirstMeteor(observer, {
+  practice: (accept) => launch('inspect', accept),
+  activity: showActivity,
+})
 provide(eventFramesKey, observer.thumbnails.request)
 const {
   nav,
@@ -532,6 +538,15 @@ function openControl(destination: Destination) {
   switch (destination) {
     case 'settings':
       return showSettings()
+    case 'simulationSeed':
+      return showSettings(undefined, 'seed')
+    case 'speed':
+      return transport.value?.focusRate()
+    case 'help':
+      return showHelp()
+    case 'replay':
+      if (featured.value) replayFeatured(featured.value)
+      return
     case 'camera':
       return showCamera()
     case 'library':
@@ -950,13 +965,13 @@ function utilityFallback() {
       ?.focus({ preventScroll: true })
   else focusHeader(compactHeader.value ? 'More' : 'Help')
 }
-function showSettings() {
+function showSettings(showerId?: string, destination?: 'seed') {
   if (!settings.value || settings.value.isOpen()) return
   if (scenery.intent === 'live') scenery.cancel()
-  if (!prepareTerrain(() => showSettings())) return
+  if (!prepareTerrain(() => showSettings(showerId, destination))) return
   cancelSearch()
   holdSettings(true)
-  settings.value.show(observationSetup(), scenarioOpening.value)
+  settings.value.show(observationSetup(), scenarioOpening.value, showerId, destination)
 }
 function configure(setup: ObservationSetup, keepOpening = false) {
   const chosen = keepOpening ? scenarioOpening.value : null
@@ -1488,13 +1503,17 @@ onBeforeUnmount(() => {
       <header>
         <CarbonHeader
           :inspecting="inspection.inspecting"
+          :entries="entriesEnabled"
+          :flights="inspection.flightsEnabled"
+          :out-of-season="entryWindow?.activity === 0"
+          :authored="inspection.authored.events.length > 0"
           :name="observationName"
           :date="observationDate"
           :mapped="!!snapshot"
           :compact="compact"
           :expanded="skyExpanded"
           :covered="skyExpanded || entriesExpanded || readingInFront"
-          @settings="showSettings"
+          @settings="showSettings()"
           @toggle="toggleSky"
           @find="skyPanelRef?.openFind()"
           @scenario="compose()"
@@ -1515,7 +1534,7 @@ onBeforeUnmount(() => {
               @restart="
                 (which) => (which === 'physics' ? inspection.restartCalculation() : retrySky())
               "
-              @settings="showSettings"
+              @settings="showSettings()"
               @aurora="skyPanelRef?.openAurora()"
               @compose="compose()"
               @open="openExplore"
@@ -1733,7 +1752,7 @@ onBeforeUnmount(() => {
           ref="skyPanelRef"
           :app="observer"
           :title="observationName"
-          @settings="showSettings"
+          @settings="showSettings()"
           @activity="showActivity"
           v-if="snapshot && optics"
           :mixed="!!inspection.authored.events.length"
@@ -1772,8 +1791,13 @@ onBeforeUnmount(() => {
           @look="look"
           @demo="protectSky(returnToDemo)"
         >
-          <template #find>
+          <template #find="{ backLabel }">
             <SkyFinder
+              :back-label="backLabel"
+              :cloud-editing="optics.conditions.atmosphere === 2"
+              :featured="!!featured"
+              :opening="!!scenarioOpening"
+              @setup="showSettings($event)"
               :clouds="observer.clouds.label"
               :sky="inspection.authored"
               :active="entriesEnabled || inspection.flightsEnabled"
@@ -1788,6 +1812,7 @@ onBeforeUnmount(() => {
           </template>
         </SkyPanel>
         <CarbonFooter
+          ref="transport"
           v-if="!inspection.inspecting"
           :view="view"
           :minimum="cameraMinimum"
@@ -1964,7 +1989,7 @@ onBeforeUnmount(() => {
       ref="composer"
       :app="observer"
       :library="library"
-      @settings="showSettings"
+      @settings="showSettings()"
       @aurora="skyPanelRef?.openAurora()"
     />
     <ObservationDialog
@@ -2030,6 +2055,7 @@ onBeforeUnmount(() => {
       </template>
       <template #help="{ visible }">
         <ObserverHelp
+          :out-of-season="entryWindow?.activity === 0"
           :visible="visible"
           :featured="!!featured"
           :actions="actions"

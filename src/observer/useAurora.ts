@@ -31,7 +31,12 @@ const key: InjectionKey<ReturnType<typeof provideAurora>> = Symbol('aurora')
 export function locateAurora(env: Environment, utcMs: number, blocked: Hooks['blocked']) {
   const cfg = env.conditions.aurora
   const field = cfg && auroraPair(cfg, env.sky.site, utcMs, env.conditions.extinction)
-  const absent = (status: string) => ({ target: null, status, light: null })
+  const absent = (status: string, outsideOval = false) => ({
+    target: null,
+    status,
+    light: null,
+    outsideOval,
+  })
   if (!field || (!cfg?.green && !cfg?.violet && !cfg?.red))
     return absent('No emission. Check brightness, coverage and emission.')
   const { before, after, mix } = field
@@ -70,22 +75,23 @@ export function locateAurora(env: Environment, utcMs: number, blocked: Hooks['bl
       target = direction
     }
   }
-  if (!target)
-    return absent(
-      clouded
-        ? 'Clouds hide the display.'
-        : hidden
-          ? 'The landscape hides the display.'
-          : cfg.placement.kind === 'oval'
-            ? 'The active oval is out of sight. Raise Kp or place curtains here.'
-            : 'The display is out of sight. Relocate it or check the emission settings.',
-    )
+  if (!target) {
+    if (clouded) return absent('Clouds hide the display.')
+    if (hidden) return absent('The landscape hides the display.')
+    if (cfg.placement.kind === 'oval')
+      return absent(
+        'The oval is out of sight at Kp ' + cfg.kp + '. Raise Kp or switch to Creative placement.',
+        true,
+      )
+    return absent('The display is out of sight. Relocate it or check the emission settings.')
+  }
   const light = env.sample(target, utcMs)
   if (light.skyMag < 13.5 && light.sunFraction > 0.5)
     return absent('Daylight overwhelms the aurora. Try a darker time.')
   const influence = light.auroraFraction
   return {
     target,
+    outsideOval: false,
     light,
     status:
       influence < 0.15
@@ -118,7 +124,7 @@ export function provideAurora(hooks: Hooks) {
     const sky = hooks.sky()
     return config.value.enabled && sky
       ? locateAurora(sky, hooks.instant(), hooks.blocked)
-      : { status: 'Off', target: null, light: null }
+      : { status: 'Off', target: null, light: null, outsideOval: false }
   }
   const reading = computed(read)
   function install(next?: AuroraConfig) {
@@ -217,6 +223,9 @@ export function provideAurora(hooks: Hooks) {
     },
     get status() {
       return reading.value.status
+    },
+    get outsideOval() {
+      return reading.value.outsideOval
     },
     get target() {
       return reading.value.target

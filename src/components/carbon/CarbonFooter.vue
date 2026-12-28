@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { Crosshair, Minus, Move, Plus } from '@lucide/vue'
 import CompassStrip from '../CompassStrip.vue'
 import TransportBar from '../TransportBar.vue'
@@ -22,6 +22,8 @@ const fov = defineModel<number>('fov', { required: true })
 const rate = defineModel<number>('rate', { required: true })
 const playing = defineModel<boolean>('playing', { required: true })
 const shortcut = useShortcutTitle()
+const transport = useTemplateRef('transport')
+defineExpose({ focusRate: () => transport.value?.focusRate() })
 const fieldOfView = computed(() => Number(fov.value.toFixed(fov.value < 10 ? 1 : 0)))
 function step(direction: -1 | 1) {
   emit('navigate')
@@ -51,6 +53,7 @@ function step(direction: -1 | 1) {
       </div>
     </div>
     <TransportBar
+      ref="transport"
       :numerical="numerical"
       v-model:playing="playing"
       v-model:rate="rate"

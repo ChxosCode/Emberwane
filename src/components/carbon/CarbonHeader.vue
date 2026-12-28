@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { ChevronDown, Clapperboard, Layers, Search } from '@lucide/vue'
 import { useShortcutTitle } from '../../observer/shortcuts'
+import { meteorStatus } from '../../observer/activityReadings'
 
 const props = defineProps<{
   inspecting: boolean
@@ -11,10 +12,15 @@ const props = defineProps<{
   covered: boolean
   name: string
   date: string
+  entries: boolean
+  flights: boolean
+  outOfSeason: boolean
+  authored: boolean
 }>()
 defineEmits<{ settings: []; toggle: []; find: []; scenario: [] }>()
 const shortcut = useShortcutTitle()
 const stamp = computed(() => props.date.split('·').at(-1)?.trim())
+const status = computed(() => (props.mapped ? meteorStatus(props) : null))
 </script>
 
 <template>
@@ -22,14 +28,21 @@ const stamp = computed(() => props.date.split('·').at(-1)?.trim())
     <button
       type="button"
       class="carbon-button settings"
-      :aria-label="name + ' · Observation settings'"
-      :aria-description="date"
-      :title="shortcut('Observation settings', 'M')"
+      :aria-label="[name, status?.label, 'Observation settings'].filter(Boolean).join(' · ')"
+      :aria-description="status ? date + '. ' + status.detail : date"
+      :title="
+        [shortcut('Observation settings', 'M'), status && date, status?.detail]
+          .filter(Boolean)
+          .join(' · ')
+      "
       aria-haspopup="dialog"
       @click="$emit('settings')"
     >
-      <span>
-        <strong>{{ name }}</strong>
+      <span :class="{ 'with-state': status }">
+        <span class="title-line">
+          <strong>{{ name }}</strong>
+          <span v-if="status" class="activity-state">{{ status.label }}</span>
+        </span>
         <small v-if="date">{{ date }}</small>
       </span>
       <ChevronDown aria-hidden="true" :size="15" />
@@ -120,6 +133,33 @@ const stamp = computed(() => props.date.split('·').at(-1)?.trim())
 .settings span {
   min-width: 0;
 }
+/* The status can borrow the date's row when enlarged text makes the
+   title too wide. The settings action still describes the site and date. */
+.with-state {
+  font-size: 15.5px;
+  max-height: 2lh;
+  overflow: hidden;
+}
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 7px;
+}
+.title-line strong {
+  flex: none;
+  max-width: 100%;
+}
+.settings .activity-state {
+  color: var(--carbon-warning);
+  font-size: 12px;
+  font-weight: 550;
+  flex: none;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .settings :is(strong, small) {
   display: block;
   text-overflow: ellipsis;
@@ -138,7 +178,7 @@ const stamp = computed(() => props.date.split('·').at(-1)?.trim())
   color: var(--carbon-soft);
   font-variant-numeric: tabular-nums;
 }
-.settings:focus-visible small {
+.settings:focus-visible :is(small, .activity-state) {
   color: inherit;
 }
 .settings svg,
@@ -278,7 +318,8 @@ const stamp = computed(() => props.date.split('·').at(-1)?.trim())
   .observation-actions {
     flex: none;
   }
-  .settings strong {
+  .settings strong,
+  .with-state {
     font-size: 14px;
   }
   .settings small {

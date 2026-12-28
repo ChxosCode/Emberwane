@@ -60,7 +60,8 @@ it.each([
   'CloudEditor.js',
   'CloudEditor.css',
   'copy.js',
-  'dices.js',
+  'LiveLayerHeader.js',
+  'LiveLayerHeader.css',
 ])('requires the reviewed %s only for a cloud-capable build', (name) => {
   const dir = temporary()
   mkdirSync(join(dir, 'assets'))
@@ -91,6 +92,23 @@ it.each(['js', 'css'])(
     expect(() => check(old)).toThrow(/Unreviewed/)
   },
 )
+
+it('requires the standalone dice icon only before the shared live layer header', () => {
+  const previous = temporary()
+  mkdirSync(join(previous, 'src/components'), { recursive: true })
+  writeFileSync(join(previous, 'src/components/CloudEditor.vue'), '<template />')
+  writeFileSync(join(previous, 'src/components/StudyTransport.vue'), '<template />')
+  const dir = temporary()
+  mkdirSync(join(dir, 'assets'))
+  writeFileSync(join(dir, 'index.html'), '<!doctype html>')
+  const check = (source?: string) => checkDistribution(dir, inventory(dir), '/', source)
+  expect(() => check(previous)).toThrow('dices.js')
+  writeFileSync(join(dir, 'assets/dices-12345678.js'), 'export {}')
+  expect(() => check(previous)).toThrow(/^Missing required assets:/)
+  expect(() => check()).toThrow(/Unreviewed/)
+  writeFileSync(join(dir, 'assets/LiveLayerHeader-12345678.js'), 'export {}')
+  expect(() => check(previous)).toThrow(/Unreviewed/)
+})
 
 it('requires the separate arrow only for the earlier cloud editor', () => {
   const previous = temporary()

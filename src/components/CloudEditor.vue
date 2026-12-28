@@ -30,6 +30,7 @@ import {
 import { regionLimit } from '../simulation/clouds/weather'
 import { estimateOpenSky } from '../simulation/clouds/edit'
 import CloudRange from './CloudRange.vue'
+import LiveLayerHeader from './LiveLayerHeader.vue'
 
 const { app, available, visible } = defineProps<{
   app: Observer
@@ -37,7 +38,7 @@ const { app, available, visible } = defineProps<{
   visible: boolean
 }>()
 const tab = defineModel<'weather' | 'placements'>('tab', { required: true })
-const emit = defineEmits<{ quality: []; locate: [] }>()
+const emit = defineEmits<{ quality: [event: MouseEvent]; locate: [] }>()
 const c = app.clouds
 const quality = useCloudQuality()
 const preset = computed(() => cloudPreset(c.current))
@@ -194,29 +195,40 @@ function accept() {
 
 <template>
   <section aria-label="Cloud controls" class="cloud-editor">
-    <div class="row">
-      <label class="enabled"
-        ><Cloud :size="17" aria-hidden="true" />Clouds
-        <input
-          type="checkbox"
-          aria-label="Enable clouds"
-          :data-cloud-start="!c.saved?.enabled ? '' : undefined"
-          :checked="c.enabled"
-          :disabled="!available"
-          @change="c.pending ? c.cancel() : c.change(c.enabled ? 'off' : 'on')"
-        />
-      </label>
-      <small v-if="c.editing && !c.aim" class="preview-label">Preview</small>
-      <button
-        class="carbon-button"
-        type="button"
-        aria-label="Undo weather edit"
-        :disabled="!c.canUndo || c.pending || c.editing"
-        @click="c.undo"
+    <LiveLayerHeader
+      layer="Clouds"
+      :enabled="c.enabled"
+      :disabled="!available"
+      :preview="c.editing && !c.aim"
+      @toggle="c.pending ? c.cancel() : c.change(c.enabled ? 'off' : 'on')"
+    >
+      <template #action>
+        <button
+          v-if="available"
+          class="carbon-button"
+          type="button"
+          :disabled="!c.canUndo || c.pending || c.editing"
+          aria-description="Revert the most recent cloud or placement edit."
+          @click="c.undo"
+        >
+          <Undo2 :size="15" aria-hidden="true" />Undo weather edit
+        </button>
+      </template>
+      <select
+        class="ui-field"
+        aria-label="Weather preset"
+        :value="appliedPreset"
+        @change="choose"
+        :disabled="c.pending"
       >
-        <Undo2 aria-hidden="true" />Undo
-      </button>
-    </div>
+        <option v-if="!appliedPreset" value="" disabled>
+          {{ c.saved?.enabled ? 'Custom' : 'Choose a preset…' }}
+        </option>
+        <option v-for="(option, key) in cloudPresets" :key="key" :value="key">
+          {{ option.name }}
+        </option>
+      </select>
+    </LiveLayerHeader>
     <small v-if="!available"
       >Save this sky and choose Save a copy → Use new atmosphere to enable clouds.</small
     >
@@ -253,34 +265,6 @@ function accept() {
         >Very little open sky at last check. Try a clearing or reduce coverage.</small
       >
       <template v-if="tab === 'weather'">
-        <div class="row weather-preset">
-          <label
-            >Preset
-            <select
-              class="ui-field"
-              aria-label="Weather preset"
-              :value="appliedPreset"
-              @change="choose"
-              :disabled="c.pending"
-            >
-              <option v-if="!appliedPreset" value="" disabled>
-                {{ c.saved?.enabled ? 'Custom' : 'Choose a preset…' }}
-              </option>
-              <option v-for="(option, key) in cloudPresets" :key="key" :value="key">
-                {{ option.name }}
-              </option>
-            </select>
-          </label>
-          <button
-            v-if="c.saved?.enabled"
-            type="button"
-            class="carbon-button action"
-            :disabled="c.pending || !c.current.coverage"
-            @click="regenerate"
-          >
-            <Dices aria-hidden="true" />Regenerate
-          </button>
-        </div>
         <small v-if="!c.saved?.enabled">
           <template v-if="c.saved">
             Turn on Clouds to resume
@@ -330,6 +314,14 @@ function accept() {
           <small v-if="!c.current.coverage"
             >Manual only keeps your placements. Add a cloud in Placements.</small
           >
+          <button
+            type="button"
+            class="carbon-button action"
+            :disabled="c.pending || !c.current.coverage"
+            @click="regenerate"
+          >
+            <Dices aria-hidden="true" />Regenerate
+          </button>
           <details class="secondary">
             <summary>
               Weather seed <span>{{ c.current.seed }}</span>
@@ -338,6 +330,7 @@ function accept() {
               <input
                 v-model="seedText"
                 class="ui-field"
+                data-cloud-seed
                 aria-label="Weather seed"
                 type="text"
                 inputmode="numeric"
@@ -375,7 +368,7 @@ function accept() {
           type="button"
           class="carbon-button row quality"
           aria-label="Cloud quality"
-          @click="emit('quality')"
+          @click="emit('quality', $event)"
         >
           Cloud quality <span>{{ cloudQualityLabels[quality.value] }}</span><ChevronRight
             aria-hidden="true"
@@ -592,15 +585,6 @@ function accept() {
   container-type: inline-size;
 }
 @container (max-width:282px) {
-  .weather-preset button.action svg {
-    display: none;
-  }
-  .weather-preset button.action {
-    min-width: 95px;
-    white-space: nowrap;
-    padding-inline: 3px;
-    font-size: 13px;
-  }
   .tabs button.carbon-button {
     gap: 3px;
     font-size: 13px;
@@ -624,7 +608,6 @@ function accept() {
   font: 400 14px/1.38 var(--carbon-sans);
 }
 .row,
-.enabled,
 .movement,
 summary {
   display: flex;
@@ -633,16 +616,10 @@ summary {
   flex-wrap: wrap;
   justify-content: space-between;
 }
-.enabled,
 .follow,
 summary {
   min-height: var(--carbon-row);
   cursor: pointer;
-}
-.enabled {
-  font-weight: 550;
-  justify-content: flex-start;
-  gap: 10px;
 }
 input[type='checkbox'] {
   width: 18px;
@@ -672,29 +649,10 @@ input[type='checkbox'] {
 .action {
   background: var(--carbon-field);
 }
-.weather-preset label {
-  display: grid;
-  gap: 4px;
-  flex: 1;
-  min-width: min(130px, 100%);
-  font-size: 13px;
-  color: var(--carbon-soft);
-}
-.weather-preset {
-  align-items: flex-end;
-}
-.weather-preset select {
-  height: var(--carbon-row);
-  padding-block: 0;
-}
-.weather-preset select,
 .seed input {
   min-width: 0;
   min-height: var(--carbon-row);
   width: 100%;
-}
-.weather-preset .action {
-  flex: 1;
 }
 .seed {
   gap: 5px;

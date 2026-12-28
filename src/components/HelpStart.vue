@@ -9,6 +9,7 @@ const { inspection: ui } = defineProps<{
   inspection: FlightInspection
   map: boolean
   featured: boolean
+  outOfSeason: boolean
   example: ExampleId | null
   actions: Destinations
 }>()
@@ -137,8 +138,9 @@ const shower = computed(() => ui.shower)
     <template v-else-if="!ui.flightsEnabled">
       <h3>Explore the sky</h3>
       <p>
-        In <strong>Sky → Meteors</strong>, turn on <strong>{{ shower.singular }} flights</strong> to
-        see streaks and inspect meteors.
+        In <strong>Sky → Meteors</strong>, turn on
+        <strong>{{ ui.authored.events.length ? 'Meteor' : shower.singular }} flights</strong> to see
+        streaks and inspect meteors.
       </p>
       <p>
         Use <strong>Find</strong> to locate a star, constellation or control. Choose
@@ -147,7 +149,16 @@ const shower = computed(() => ui.shower)
     </template>
     <template v-else>
       <h3>Observing the {{ shower.name }}</h3>
-      <template v-if="featured">
+      <template v-if="outOfSeason">
+        <p>
+          The {{ shower.name }} are out of season. Select the sky title, then
+          <strong>Use peak date</strong> to review another date at this site.
+        </p>
+        <p v-if="ui.authored.events.length">
+          Authored meteors keep their schedules. Use <strong>Sky → View all</strong> to find them.
+        </p>
+      </template>
+      <template v-else-if="featured">
         <p>
           Missed it? Choose <strong>{{ shower.name }} activity → Watch again</strong> beside
           playback.
@@ -167,13 +178,14 @@ const shower = computed(() => ui.shower)
       </template>
       <p v-if="!example">
         Try <strong>Explore → Watch {{ shower.id === 'PER' ? 'Geminids' : 'Perseids' }}</strong> to
-        visit another shower.
+        visit another shower. Or search in <strong>Find</strong> to set it up here.
       </p>
     </template>
     <p v-if="ui.inspecting">
       Select a reading in the editor summary to replace it. Choosing a reading already on display
-      swaps the two positions. Fold the editor to keep the readings in view. Use
-      <strong>Graph</strong> to hide or bring back the chart independently.
+      swaps the two positions. <strong>Default</strong> restores only this summary. Fold the editor
+      to keep the readings in view. Use <strong>Graph</strong> to hide or bring back the chart
+      independently.
     </p>
     <p v-if="ui.inspecting">
       Choose <strong>Visit graph</strong> beside the curve. Select

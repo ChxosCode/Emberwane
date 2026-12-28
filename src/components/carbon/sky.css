@@ -315,15 +315,12 @@
   padding-bottom: 4px;
   border-bottom: 1px solid var(--carbon-line);
 }
-.carbon-sky .carbon-page .back {
-  display: none;
-}
 .carbon-sky .carbon-page :is(.conditions, .aurora) {
   border: none;
   padding-bottom: 0;
 }
 .carbon-sky .conditions .heading {
-  justify-content: flex-end;
+  justify-content: space-between;
 }
 .carbon-sky .conditions .done {
   margin-bottom: 7px;
@@ -493,42 +490,6 @@
   }
 }
 
-/* A panel header already names the editor except in the wide Split view. */
-.carbon-sky:not(.sky-composition) .aurora {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: 10px;
-  align-items: center;
-}
-.carbon-sky:not(.sky-composition) .aurora > :is(.editor, .actions, .notice) {
-  grid-column: 1 / -1;
-}
-.carbon-sky:not(.sky-composition) .aurora > .enable {
-  margin: 0;
-}
-.carbon-sky:not(.sky-composition) .aurora > .enable :is(.name, svg) {
-  display: none;
-}
-@media (max-width: 939px), (max-height: 600px) {
-  .carbon-sky.sky-composition .aurora {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: 10px;
-    align-items: center;
-  }
-  .carbon-sky.sky-composition .aurora > :is(.editor, .actions, .notice) {
-    grid-column: 1 / -1;
-  }
-  .carbon-sky.sky-composition .aurora > .enable {
-    margin: 0;
-  }
-  .carbon-sky.sky-composition .aurora > .enable :is(.name, svg) {
-    display: none;
-  }
-  .carbon-sky .aurora > .choice {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
-  }
-}
 .carbon-sky .conditions .range span {
   color: var(--carbon-text);
   font-family: var(--carbon-mono);
@@ -549,7 +510,7 @@
   justify-content: space-between;
   min-height: var(--carbon-row);
 }
-.carbon-sky .display-only .stars label.check input {
+.carbon-sky :is(.display-only .stars label.check, .weather-control .toggle) input {
   appearance: none;
   width: 32px;
   height: 18px;
@@ -561,19 +522,19 @@
   display: flex;
   align-items: center;
 }
-.carbon-sky .display-only .stars label.check input:checked {
+.carbon-sky :is(.display-only .stars label.check, .weather-control .toggle) input:checked {
   background: var(--carbon-main);
   color: var(--carbon-ink);
   justify-content: flex-end;
 }
-.carbon-sky .display-only .stars label.check input::before {
+.carbon-sky :is(.display-only .stars label.check, .weather-control .toggle) input::before {
   content: '';
   border-radius: 50%;
   background: currentColor;
   width: 12px;
   height: 12px;
 }
-.carbon-sky .display-only .stars label.check:has(:focus-visible) {
+.carbon-sky :is(.display-only .stars label.check, .weather-control .toggle):has(:focus-visible) {
   background: var(--carbon-focus);
   color: var(--carbon-focus-text);
 }
@@ -589,13 +550,13 @@
   font-size: 13px;
 }
 @media (forced-colors: active) {
-  .carbon-sky .display-only .stars label.check input {
+  .carbon-sky :is(.display-only .stars label.check, .weather-control .toggle) input {
     appearance: auto;
     width: 18px;
     height: 18px;
     padding: 0;
   }
-  .carbon-sky .display-only .stars label.check input::before {
+  .carbon-sky :is(.display-only .stars label.check, .weather-control .toggle) input::before {
     content: none;
   }
 }

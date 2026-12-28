@@ -30,7 +30,7 @@ test('Escape leaves a nested setting, then its own panel, before leaving the vis
   await click(page, date, 'Atmosphere', 'Sky conditions')
   await page.getByRole('slider', { name: 'Field azimuth' }).press('Escape')
   await expect(button(page, 'Sky conditions')).toBeFocused()
-  await click(page, 'Back to sky map', 'Stars & planets', 'Sky guides')
+  await click(page, 'Back to Sky', 'Stars & planets', 'Sky guides')
   // Focus is now outside both panels, so close the one used most recently.
   await button(page, 'Play').focus()
   await page.keyboard.down('Escape')
@@ -61,7 +61,7 @@ test('dismissing the previous view leaves the example and camera in place', asyn
   await escape(page)
   await expect(button(page, 'Dismiss previous view')).toBeVisible()
   await escape(page)
-  await expect(button(page, 'Back to view')).toHaveCount(0)
+  await expect(button(page, 'Return to previous view')).toHaveCount(0)
   await expect(page.getByTestId('azimuth')).toHaveText(bearing)
   await expect(button(page, 'Leave example')).toBeVisible()
   await expect(button(page, 'Sky map 14 Dec 2026')).toBeFocused()

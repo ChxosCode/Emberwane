@@ -6,8 +6,8 @@ The local M9 branch keeps the existing sky, science, storage formats and Carbon 
 | ---- | -------------------------------------------------------------------- | -------------------------------- |
 | P1   | Interaction correctness, trust and recovery · 12 findings, five High | Verified locally, pending review |
 | P2   | Scientific workspaces · 14 findings, five High                       | Verified locally, pending review |
-| P3   | Observation, discovery and creation · 10 findings, two High          | Planned                          |
-| P4   | Integrated verification of the 36 changes on one revision            | Pending P3                       |
+| P3   | Observation, discovery and creation · 10 findings, two High          | Verified locally, pending review |
+| P4   | Integrated verification of the 36 changes on one revision            | Pending review of P3             |
 
 ## P1 · Interaction correctness, trust and recovery
 
@@ -73,6 +73,35 @@ The local M9 branch keeps the existing sky, science, storage formats and Carbon 
 [Graph visits](../e2e/graph-visit.spec.ts), [draft and worker checks](../e2e/trial-drafts.spec.ts), [study controls](../e2e/study-actions.spec.ts) and [keyboard and save journeys](../e2e/flight-tools.spec.ts) use the running application. The small-screen coverage includes 568 × 320 and 320 × 440, enlarged text, keyboard panning, rotation, folded and detached views. These are emulated viewports. At 320 × 256 an open adjustment can temporarily replace the curve. Closing the adjustment restores the time axis. P4 remains the combined qualification pass. No new scenario or private checkpoint fields, persistence formats, scientific models or dependencies were introduced.
 
 Local checks on December 27, 2026 passed 2,082 unit cases, the production build, licensing, lint and strict type checking. The broad Chromium run found one high-zoom correction failure in 289 cases. Its regression passed after the fix. Subsequent overlapping selections passed all 91 focused journeys, 19 graph, draft and reflow checks, 57 packaged Chromium cases and 24 packaged WebKit cases. The worker-count fixture ran separately on the development server. Opening, pinning and returning without committing a field did not start another trial calculation.
+
+## P3 · Observation, discovery and creation
+
+### Choose a shower and a start
+
+- **OB-02** · In **Find**, type “Perseids”. **Watch Perseids** offers an August visit in Chicago. **Visit example** begins it. **Set up Perseids here** opens the existing draft without restarting. A named object or radiant still precedes controls in catalog results. “Speed” distinguishes playback from cloud motion. “Seed” separates generated meteors, observer reports, aurora and weather. A featured replay is offered only while that event is available.
+- **OB-01 and OB-12** · On the December sky, stage Perseids. **Use peak date** shows the calculated UTC date for the selected year and keeps the site and time of day. **Use Chicago preset** replaces all three. The start remains explicit. A deliberately inactive date is valid. The title follows the simulated stream through playback and rewind, independently of the count in a local minute. Authored events retain their schedules. **Markers only** and **Meteors off** report layer choices.
+- **OB-08** · The Back arrow names the parent stored in the current panel’s history. **Back to results** restores the query, selected row and scroll position. **Return to previous view** uses the camera’s separate history. A pointer action records its actual launcher even when the browser leaves keyboard focus elsewhere.
+
+### Create a first meteor
+
+- **CR-02** · Open **Scenario → Meteors** or **Sky → View all**. The empty list uses an eligible featured or local crossing. A quiet minute offers **Meteor activity → Find a meteor**. When the current sky cannot support a trial, the explanation and temporary example stay together. A warning protects parked drafts. Practice changes apply to the example only.
+- The [first meteor route](../src/observer/firstMeteor.ts) reads the existing minute and checks model and material support. Browsing does not start a search or calculate an experimental flight. The [authoring journey](../e2e/first-meteor.spec.ts) applies and saves a 316 mg meteor, then verifies that Resume recovers a private 710 mg edit without changing the saved version.
+
+### Adjust the environment
+
+- **OB-03** · In Chicago, enable Aurora at Kp 3. If the oval is out of sight, **Place here · Creative** appears beside the explanation and simulated Kp remains adjustable. Geographic placement changes only on request. Terrain, cloud, daylight and emission limits retain their own explanations.
+- **OB-05** · The live editors share a switch, a preset row and timing feedback. Back keeps live edits. **Undo weather edit** reverses the last weather or placement change. **Restore preset** restores aurora parameters while keeping the placement mode, anchor and bearing.
+- **OB-06 and OB-07** · **Sky → Observation** separates the landscape name from the brightness and clarity summary. **Sky conditions** has jumps for Visibility, Observer and Appearance. Find can focus the actual field or a disabled layer’s switch without applying a change. Observation settings stages choices until the explicit start action.
+
+### Guidance and checks
+
+**CP05** · Help, shortcuts and the four standalone [visitor guides](../README.md#help-and-visitor-guides) use the visible terms. **Default** restores summary readings only. **Reset observer A** or **Reset observer B** applies to one observer. **Reset study** restores the comparison. The [discovery and guidance journeys](../e2e/discovery-intent.spec.ts) exercise these actions from desktop and phone layouts.
+
+The [season checks](../e2e/season-guidance.spec.ts) cross an actual stream boundary and rewind. The [environment checks](../e2e/atmosphere-controls.spec.ts) cover separate undo and restore effects, hidden-layer focus and staged changes. P3 adds no new simulation model, saved field, dependency or hosted behavior. P4 remains the separate integrated review of all 36 implementation findings.
+
+Local verification on December 27, 2026 passed 2,105 unit cases, lint, strict type checking, formatting, the license audit and the production build. The 303 broader Chromium checks and 43 focused checks overlap. The packaged application passed 57 Chromium and 26 WebKit cases. All 42 packaged accessibility scans reported zero violations. The 16 contrast checks that needed separate measurements passed.
+
+The package verifier requires the shared layer script and stylesheet for P3. Earlier weather builds retain their separate dice icon module. Tests cover both inventories. The local root and `/Emberwane/` builds passed file and standalone guide checks. Browser sizes emulate devices. Physical phones and native screen reader listening remain untested.
 
 ## Remaining evidence
 

@@ -20,7 +20,7 @@ The [D.2.5 viewer](cloud-interaction.md) remains available separately for diagno
 
 Turn on **Clouds** to start with Scattered or resume your previous setup. You can also choose a preset directly while clouds are off. **Choose a preset…** means weather is inactive. **Custom** means the active values differ from every preset. Finding **Cloud wind** while clouds are off focuses the switch without changing the sky.
 
-Coverage runs from Manual only to Heavy broken. Formation size is 1.4–4.5 km, vertical growth is 0–100%, and wind travels at 0–30 m/s toward the indicated bearing. Zero speed stops translation while formations continue to evolve. Regenerate changes the seed alone. Expand **Weather seed** to copy or apply an integer from 0 to 999999. **Undo** restores the last accepted weather edit in this visit, including a reset. Switching observations clears that one step.
+Coverage runs from Manual only to Heavy broken. Formation size is 1.4–4.5 km, vertical growth is 0–100%, and wind travels at 0–30 m/s toward the indicated bearing. Zero speed stops translation while formations continue to evolve. Regenerate changes the seed alone. Expand **Weather seed** to copy or apply an integer from 0 to 999999. **Undo weather edit** restores the last accepted weather edit in this visit, including a reset. Switching observations clears that one step.
 
 The [controller](../src/observer/observationWeather.ts) holds the applied configuration separately from a slider or placement preview. Input previews borrow the existing animation frame and avoid invalidating visibility reports. One finished gesture verifies the resulting frame, records one undo step and publishes a single configuration change for checkpoints. A canceled preview leaves the committed sky and camera intact.
 
@@ -30,7 +30,7 @@ Choose **Add cloud** or **Clear a gap**. A first placement on a previously uncon
 
 The clock holds the displayed instant while the [placement surface](../src/components/CloudPlacement.vue) borrows its own camera. Tap to aim, drag to aim at the center, pinch or scroll to zoom. Keyboard users can aim with arrows, use Shift for larger steps and zoom with plus or minus. The ring estimates the transverse radius at mid-height. The rendered bank shows the actual variation. Place or Enter keeps the framing and selects the edit. Cancel or Escape restores the original view. Playback returns to its previous state.
 
-Manage up to eight clouds and clearings. Size uses a nonlinear slider for small radii. A clearing takes priority over additions. Locate aims at the current position and supports Back to view. Move keeps the existing shape identity. An out-of-sight placement can be moved or removed.
+Manage up to eight clouds and clearings. Size uses a nonlinear slider for small radii. A clearing takes priority over additions. Locate aims at the current position and supports **Return to previous view**. Move keeps the existing shape identity. An out-of-sight placement can be moved or removed.
 
 ### Reading conditions
 

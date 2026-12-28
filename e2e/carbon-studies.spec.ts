@@ -77,7 +77,7 @@ test('M swaps independent Flight values without applying edits, scrubbing or sel
   await p.keyboard.press('g')
   await expect(time).toBeHidden()
   await lead(p).click()
-  await button(p, 'Restore default strip').click()
+  await button(p, 'Default').click()
   await expectOrder(p, ['power', 'mag', 'height'])
   await expect(time).toBeHidden()
   await expect(time).toHaveAttribute('aria-valuetext', utc!)

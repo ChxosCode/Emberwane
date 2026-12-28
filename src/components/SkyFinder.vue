@@ -24,7 +24,15 @@ import {
   type SearchResult,
 } from './carbon/skySearch'
 
-const props = defineProps<{ sky: AuthoredSky; active: boolean; clouds: string }>()
+const props = defineProps<{
+  sky: AuthoredSky
+  active: boolean
+  clouds: string
+  backLabel: string
+  featured: boolean
+  opening: boolean
+  cloudEditing: boolean
+}>()
 const emit = defineEmits<{
   back: []
   close: []
@@ -33,6 +41,7 @@ const emit = defineEmits<{
   meteor: [id: string]
   control: [destination: Destination]
   visit: [example: ExampleId]
+  setup: [showerId: string]
 }>()
 const nav = useCelestial()
 const shower = useShower()
@@ -50,6 +59,7 @@ const actions = computed(() =>
         props.sky.events,
         props.active,
         props.clouds,
+        { featured: props.featured, opening: props.opening, cloudEditing: props.cloudEditing },
       )
     : [],
 )
@@ -108,6 +118,9 @@ watch(
 function choose(item: SearchResult, aim = false) {
   returnKey = activeKey.value = item.key
   returnScroll = resultsBox.value?.scrollTop ?? 0
+  // Enter from the query and pointer activation in WebKit both need a
+  // stable launcher for native dialogs and for Back to results.
+  focusRow(current.value, true)
   if (item.kind === 'visit') {
     preview.value = preview.value === item.example ? null : item.example
     if (preview.value)
@@ -116,7 +129,11 @@ function choose(item: SearchResult, aim = false) {
           ?.querySelector<HTMLButtonElement>('.visit')
           ?.scrollIntoView({ block: 'nearest' }),
       )
-  } else if (item.kind === 'object') emit('object', item.target, aim)
+    return
+  }
+  preview.value = null
+  if (item.kind === 'setup') emit('setup', item.showerId)
+  else if (item.kind === 'object') emit('object', item.target, aim)
   else if (item.kind === 'control') emit('control', item.destination)
   else emit('meteor', item.id)
 }
@@ -168,7 +185,13 @@ function close() {
 <template>
   <section class="carbon-find" role="search" aria-label="Find in sky" @keydown.stop="browse">
     <div class="find-top">
-      <button class="carbon-icon" type="button" aria-label="Back to sky map" @click="dismiss">
+      <button
+        class="carbon-icon"
+        type="button"
+        :aria-label="preview ? 'Back to results' : backLabel"
+        :title="preview ? 'Back to results' : backLabel"
+        @click="dismiss"
+      >
         <ArrowLeft aria-hidden="true" />
       </button>
       <div class="search ui-focus">
@@ -182,7 +205,7 @@ function close() {
           autocapitalize="off"
           spellcheck="false"
           placeholder="Find objects and controls"
-          aria-describedby="finder-hint"
+          :aria-describedby="nav.results.length ? 'finder-hint' : undefined"
           aria-controls="sky-results"
         />
         <button
@@ -199,7 +222,7 @@ function close() {
         <X aria-hidden="true" />
       </button>
     </div>
-    <div id="finder-hint">
+    <div v-if="nav.results.length" id="finder-hint">
       Select for details <span><LocateFixed :size="14" aria-hidden="true" /> Center</span>
       <span><Scan :size="14" aria-hidden="true" /> Frame</span>
     </div>
@@ -225,13 +248,18 @@ function close() {
               :tabindex="current === i ? 0 : -1"
               @click="choose(result)"
             >
-              <SlidersHorizontal v-if="result.kind === 'control'" :size="17" aria-hidden="true" />
+              <SlidersHorizontal
+                v-if="result.kind === 'control' || result.kind === 'setup'"
+                :size="17"
+                aria-hidden="true"
+              />
               <Diamond v-if="result.kind === 'meteor'" :size="16" aria-hidden="true" />
               <Compass v-if="result.kind === 'visit'" :size="17" aria-hidden="true" />
               <span class="name"
                 >{{ result.name }}
                 <small class="subtitle" :id="'sky-result-' + i">
-                  <span>{{ result.kind === 'visit' ? 'Temporary visit' : result.subtitle }}</span>
+                  <span v-if="result.kind === 'visit'">{{ result.hint ?? 'Temporary visit' }}</span>
+                  <span v-else>{{ result.subtitle }}</span>
                   <span v-if="result.kind === 'object'" class="status">{{
                     position(result.target)
                   }}</span>

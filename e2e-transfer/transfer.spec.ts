@@ -314,7 +314,7 @@ async function create(p: Page, c: Transfer, path: string) {
     const terrain = p.getByRole('combobox', { name: 'Landscape', exact: true })
     await terrain.selectOption(c.landscapeId)
     await expect(terrain).toHaveAttribute('aria-busy', 'false')
-    await click(p, 'Back to sky map')
+    await click(p, 'Back to Atmosphere')
     await expect(button(p, 'Sky conditions')).toContainText('Mountain Valley')
   }
   await activity(p, c)

@@ -199,11 +199,11 @@ const firstReading = computed(() => {
         type="button"
         class="back ui-button"
         @click="nav.back()"
-        title="Back to view"
-        aria-label="Back to view"
+        title="Return to previous view"
+        aria-label="Return to previous view"
       >
         <Undo2 :size="16" aria-hidden="true" /><span>{{
-          state === 'back' ? 'Back to view' : 'Back'
+          state === 'back' ? 'Return to previous view' : 'Previous view'
         }}</span>
       </button>
       <button

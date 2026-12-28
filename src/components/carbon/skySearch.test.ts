@@ -43,7 +43,6 @@ describe('Find in observation', () => {
       'cloud size',
       'coverage',
       'vertical growth',
-      'cloud seed',
     ]) {
       expect(
         findInObservation(term, 'Geminids', 'Off', [], false, 'Scattered · 2 placements'),
@@ -57,6 +56,7 @@ describe('Find in observation', () => {
     }
   })
   it.each([
+    ['cloud seed', 'cloudSeed'],
     ['cloud wind', 'cloudWind'],
     ['wind direction', 'cloudWind'],
     ['add cloud', 'cloudPlacements'],
@@ -92,4 +92,59 @@ describe('Find in observation', () => {
     )
     expect(list[0]).toMatchObject({ key: 'object:radiant', kind: 'object', target: radiant })
   })
+})
+
+describe('Find destinations by intent', () => {
+  const actions = (q: string, available = { featured: true, opening: false }) =>
+    findInObservation(q, 'Geminids', 'Off', [], true, 'Off', available)
+  it.each([
+    'Perseids',
+    ' perseid ',
+    'Perseids meteor shower',
+    'Watch Perseids',
+    'set up Perseids here',
+  ])('pairs a reversible visit and site-preserving setup for %s', (query) => {
+    const list = actions(query)
+    expect(list).toContainEqual(
+      expect.objectContaining({ kind: 'visit', example: 'watchPerseids' }),
+    )
+    expect(list).toContainEqual(expect.objectContaining({ kind: 'setup', showerId: 'PER' }))
+    expect(new Set(list.map((r) => r.key)).size).toBe(list.length)
+  })
+  it('keeps partial constellation queries separate', () => {
+    for (const term of ['Gemini', 'Perseus', 'α Gem', 'Polaris', 'Gem', ''])
+      expect(actions(term).some((r) => r.kind === 'setup')).toBe(false)
+  })
+  it.each([
+    ['speed', ['speed', 'cloudWind']],
+    ['seed', ['simulationSeed', 'observerSeed', 'auroraSeed', 'cloudSeed']],
+    ['time', ['settings', 'observation']],
+    ['change shower', ['settings']],
+    ['meteors', ['meteors', 'activity', 'overview']],
+    ['brightness', ['brightness']],
+    ['help', ['help']],
+    ['playback', ['speed']],
+  ] as const)('scopes %s without ambiguous blank subtitles', (term, expected) => {
+    const results = actions(term).filter((r) => r.kind === 'control')
+    expect(results.map((r) => r.destination)).toEqual(expected)
+    expect(results.every((r) => r.subtitle.length > 0)).toBe(true)
+  })
+  it('offers only replays present in this sky', () => {
+    expect(actions('replay')).toMatchObject([{ destination: 'replay' }])
+    expect(actions('replay', { featured: false, opening: false })).toEqual([])
+    expect(actions('replay', { featured: false, opening: true })).toMatchObject([
+      { destination: 'scenario', subtitle: expect.stringMatching(/replay/) },
+    ])
+  })
+})
+it('keeps explicit setup requests first and does not offer missing weather editors', () => {
+  const result = findInObservation('Set  up Perseids here', 'Geminids', 'Off', [], true)
+  expect(result[0]).toMatchObject({ kind: 'setup', showerId: 'PER' })
+  const limited = { featured: false, opening: false, cloudEditing: false }
+  for (const q of ['wind speed', 'weather seed', 'add cloud']) {
+    expect(findInObservation(q, 'Geminids', 'Off', [], true, 'Off', limited)).toEqual([])
+  }
+  expect(findInObservation('Clouds', 'Geminids', 'Off', [], true, 'Off', limited)[0]).toMatchObject(
+    { destination: 'clouds' },
+  )
 })

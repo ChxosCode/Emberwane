@@ -139,3 +139,23 @@ it('finds only unobstructed regions, preserves the creative anchor and resets th
   })
   expect(editor.modified).toBe(false)
 })
+
+it('offers a creative placement only for an out-of-sight oval and leaves its settings untouched', async () => {
+  const app = await start()
+  app.playing.value = false
+  await settle()
+  const editor = app.auroraUI
+  expect(editor.outsideOval).toBe(false)
+  editor.patch({ enabled: true })
+  const previous = editor.config
+  expect(editor.outsideOval).toBe(true)
+  expect(editor.status).toContain('out of sight at Kp 3')
+  expect(editor.config).toEqual(previous)
+  editor.place()
+  expect(editor.outsideOval).toBe(false)
+  expect({ ...editor.config, placement: previous.placement }).toEqual(previous)
+  const sky = app.optics.value!
+  expect(locateAurora(sky, sky.sky.utcMs, () => true).outsideOval).toBe(false)
+  editor.patch({ placement: { kind: 'oval' }, brightness: 0 })
+  expect(editor.outsideOval).toBe(false)
+})

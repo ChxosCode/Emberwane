@@ -153,7 +153,10 @@ async function findMeteor() {
   find('sighting', props.windowData.utcMs, props.windowData.epochUtcMs)
 }
 const seasonAdvice = computed(
-  () => 'Choose a date near the ' + (shower.value.guide.peakLabel ?? 'shower peak') + '.',
+  () =>
+    'For the ' +
+    (shower.value.guide.peakLabel ?? 'shower peak') +
+    ', select the sky title and choose “Use peak date”.',
 )
 const lowerMassAvailable = computed(() => minimumMg.value > shower.value.massThresholds[0]!)
 // Field of view and ambient light never affect the physical entry count.

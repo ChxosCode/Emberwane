@@ -20,9 +20,9 @@ The train needs the vapor released by a Thermal flight or a modified Thermal tri
 
 ## Read the train at one instant
 
-**Light** and **Data** show the observation’s cloud setting. To try a different sky, set clouds in **Sky → Atmosphere → Edit clouds** before inspecting a meteor. The wind here moves glowing gas independently of the clouds.
+**Light** and **Data** show the observation’s cloud setting. To try a different sky, set clouds in **Sky → Atmosphere → Edit clouds** before inspecting a meteor. The wind here moves glowing gas independently of the clouds. In observation, search “speed” in **Find** for playback speed or cloud wind. Neither changes the Train wind profile.
 
-The summary starts with received light, source light and mean drift. Select **Mean drift → Make primary** to follow the effect of wind. Other choices include length, width and the vapor deposited over the whole flight. The graph keeps showing the two sources of emitted light.
+The summary starts with received light, source light and mean drift. Select **Mean drift → Make primary** to follow the effect of wind. Other choices include length, width and the vapor deposited over the whole flight. Choose **Default** in the reading picker to restore the Train summary. This leaves wind and timing alone. The graph keeps showing the two sources of emitted light.
 
 Use the arrow beside the tabs or **K** to fold the controls. The summary and graph remain usable. **Graph** or **G** hides and restores the plot. Choose **Visit graph** beside the curve, then **Wind** to use Still, East or Shear. Custom means the current wind differs from those presets. Opening Wind leaves it unchanged. A preset affects glowing gas only. Use **Editor** or **Folded view** to return. **Pin to playback** keeps the strip by the clock when space permits. The Wind adjustment remembers its own open or closed state until the tab reloads.
 

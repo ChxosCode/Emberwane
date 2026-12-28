@@ -162,7 +162,7 @@ test('a creative anchor stays disclosed while off and the saved copy stays separ
     .poll(async () => (await rows(page)).named[0]?.snapshot.scenario.aurora, { timeout: 15000 })
     .toEqual(working)
   expect((await rows(page)).named[0]?.version).toBe(4)
-  await click(page, 'Back to sky map', 'Explore', 'My scenarios')
+  await click(page, 'Back to Sky', 'Explore', 'My scenarios')
   const row = page.getByRole('group', { name: 'Valley', exact: true })
   await expect(row).toContainText('Saved sky · Aurora off')
   await expect(row).toContainText('Working sky · Creative aurora')

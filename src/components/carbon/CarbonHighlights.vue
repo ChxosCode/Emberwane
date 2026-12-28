@@ -7,7 +7,7 @@ import showerArt from '../../assets/highlights/shower.jpg?no-inline'
 import auroraArt from '../../assets/highlights/aurora.jpg?no-inline'
 
 const props = defineProps<{ shower: string; count: number; clouds: string }>()
-const emit = defineEmits<{ open: [page: SkyPage] }>()
+const emit = defineEmits<{ open: [page: SkyPage, event: MouseEvent] }>()
 const aurora = useAurora()
 const subjects = [
   { page: 'place', icon: MapPin, title: 'Observation', hint: 'Time, location & landscape' },
@@ -27,12 +27,12 @@ const subjects = [
     <div class="sky-summary">
       <div class="sky-list-title">
         <strong>In this sky</strong>
-        <button type="button" class="carbon-button all" @click="emit('open', 'overview')">
+        <button type="button" class="carbon-button all" @click="emit('open', 'overview', $event)">
           View all <ChevronRight :size="15" aria-hidden="true" />
         </button>
       </div>
       <div class="sky-previews">
-        <button type="button" class="sky-preview" @click="emit('open', 'shower')">
+        <button type="button" class="sky-preview" @click="emit('open', 'shower', $event)">
           <img :src="showerArt" loading="lazy" decoding="async" alt="" />
           <b>{{ props.shower }}</b><small>Meteor shower</small>
         </button>
@@ -42,7 +42,7 @@ const subjects = [
           class="sky-preview"
           aria-label="Aurora"
           :aria-description="auroraPresets[aurora.config.preset]"
-          @click="emit('open', 'aurora')"
+          @click="emit('open', 'aurora', $event)"
         >
           <img :src="auroraArt" loading="lazy" decoding="async" alt="" />
           <b>Aurora</b><small>{{ auroraPresets[aurora.config.preset] }}</small>
@@ -52,7 +52,7 @@ const subjects = [
         v-if="count"
         type="button"
         class="carbon-button summary-link"
-        @click="emit('open', 'overview')"
+        @click="emit('open', 'overview', $event)"
       >
         <ListVideo :size="17" aria-hidden="true" />Authored meteors
         <small>{{ count }} {{ count === 1 ? 'entry' : 'entries' }}</small>
@@ -63,7 +63,7 @@ const subjects = [
         type="button"
         class="carbon-button summary-link"
         :aria-description="clouds"
-        @click="emit('open', 'clouds')"
+        @click="emit('open', 'clouds', $event)"
       >
         <Cloud :size="17" aria-hidden="true" />Clouds
         <small aria-hidden="true">{{ clouds }}</small>
@@ -79,7 +79,7 @@ const subjects = [
         class="carbon-button subject"
         :aria-label="title"
         :aria-description="hint"
-        @click="emit('open', page)"
+        @click="emit('open', page, $event)"
       >
         <component :is="icon" :size="18" aria-hidden="true" />
         <span

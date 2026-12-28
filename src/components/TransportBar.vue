@@ -1,9 +1,16 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useShortcutTitle } from '../observer/shortcuts'
 import { ChevronDown, Pause, Play } from '@lucide/vue'
 import { elapsedTime } from '../observer/playback'
 
 const shortcut = useShortcutTitle()
+const speed = useTemplateRef('speed')
+defineExpose({
+  focusRate() {
+    speed.value?.focus({ preventScroll: true })
+  },
+})
 const playing = defineModel<boolean>('playing', { required: true })
 const rate = defineModel<number>('rate', { required: true })
 defineProps<{ seconds: number; utcMs: number | null; numerical: boolean }>()
@@ -74,7 +81,7 @@ defineEmits<{ skip: [delta: number] }>()
     }}</time>
     <label class="rate ui-focus" title="Playback speed">
       {{ rate }}× <ChevronDown :size="14" :stroke-width="2" />
-      <select v-model.number="rate" aria-label="Playback speed">
+      <select ref="speed" v-model.number="rate" aria-label="Playback speed">
         <option
           v-for="speed in utcMs !== null ? mapRates : [0.25, 0.5, 1, 2, 5, 10]"
           :key="speed"
@@ -158,6 +165,12 @@ time small {
 }
 .rate:hover {
   background: var(--carbon-hover);
+}
+/* When Find hands off to the native select, pointer users need the same
+   location cue as people arriving by keyboard. */
+.rate:focus-within {
+  background: var(--carbon-focus);
+  color: var(--carbon-focus-text);
 }
 #activity-launcher:not(:empty) {
   display: flex;

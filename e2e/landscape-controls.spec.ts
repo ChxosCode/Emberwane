@@ -142,6 +142,8 @@ test.describe('compact landscape controls', () => {
     await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
     await button(p, 'Atmosphere').tap()
     await button(p, 'Sky conditions').tap()
+    await button(p, 'Appearance').tap()
+    await expect(land(p)).toBeFocused()
     await expect(land(p)).toBeInViewport({ ratio: 1 })
     await sky(p).getByText('Landscape details', { exact: true }).tap()
     const bearing = p.getByRole('slider', { name: 'Horizon bearing' })

@@ -17,7 +17,7 @@ For your own meteor, tap a passing streak or choose a featured **Inspect** actio
 
 ## Keep the comparison in view
 
-The summary pairs **Star margin** with **Sensitivity loss**. The status above them describes your target for the selected observer. Select either reading to replace it with **Exposure** or **First return**. First return measures time from flight end. It can differ from the current threshold status as the sky changes.
+The summary pairs **Star margin** with **Sensitivity loss**. The status above them describes your target for the selected observer. Select either reading to replace it with **Exposure** or **First return**. **Default** in the picker restores only the summary readings. First return measures time from flight end. It can differ from the current threshold status as the sky changes.
 
 Use the arrow beside the tabs or **K** to fold the controls. You can still switch between **A** and **B** and change either reading. Use **Graph** or **G** to hide or show the timeline. Changing a summary reading leaves the graph quantity alone. Choose **Visit graph** beside the curve, then **Observer** to switch A and B. **Editor** or **Folded view** returns to the previous layout. **Pin to playback** keeps the strip by the clock when space permits. The Observer control remembers its own open or closed state until you reload the tab.
 
@@ -67,7 +67,7 @@ If autosave stops, keep this tab open. Retry when storage is available or use **
 
 **Back to flight** or **O** keeps the study. Returning keeps the current instant if it falls inside the Flight timeline. Otherwise it restores the previous Flight cursor. Choose **Tools → Observer recovery** to resume paused. If you change mass or breakup, Emberwane recalculates the study and keeps the same offset from the new flight end where possible.
 
-**Reset observer A** or **Reset observer B** affects the selected slot. **Copy A to B** or **Copy B to A** copies that observer into the other slot. Both share one target. **Reset study** restores both observers, the target and the initial timeline.
+Open **Response**. **Reset observer A** or **Reset observer B** resets the selected observer’s gaze and response. It keeps the target and the other observer. **Copy A to B** or **Copy B to A** copies that observer into the other slot. Both share one target. **Reset study** resets both observers, the target, camera and timeline. It returns to the emission peak, paused.
 
 Your current observation can retain one previous edited meteor in this tab. Choose **Restore last experiment** in **Sky → Meteors → Meteor activity**, then reopen Recovery. After a reload, use **Explore → My scenarios → Resume** beside a Recovery autosave to reopen both observers and the selected target, paused. During an example, **View example sky** stays in the visit. **Leave example** restores your earlier sky and can discard edits made during the example. Look in **Other exits** or **More** for additional choices.
 

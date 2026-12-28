@@ -1,5 +1,16 @@
 import { expect, it } from 'vitest'
-import { activityLabel, expectedLabel, fieldDirection } from './activityReadings'
+import { activityLabel, expectedLabel, fieldDirection, meteorStatus } from './activityReadings'
+
+it('distinguishes a disabled layer from a dormant stream without hiding authored events', () => {
+  const active = { flights: true, entries: false, outOfSeason: false, authored: false }
+  expect(meteorStatus(active)).toBeNull()
+  expect(meteorStatus({ ...active, entries: true, authored: true })).toBeNull()
+  expect(meteorStatus({ ...active, flights: false })?.label).toBe('Meteors off')
+  const idle = { ...active, outOfSeason: true }
+  expect(meteorStatus(idle)?.label).toBe('Out of season')
+  expect(meteorStatus({ ...idle, authored: true })?.detail).toContain('Authored meteors')
+  expect(meteorStatus({ ...idle, flights: false, entries: true })?.label).toBe('Markers only')
+})
 
 it('keeps exact zero distinct from small activity and small expected counts', () => {
   expect([0, 1e-8, 0.00099, 0.001, 0.961, 1].map(activityLabel)).toEqual([

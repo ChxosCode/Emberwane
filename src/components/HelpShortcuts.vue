@@ -108,14 +108,14 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
       <dd>Shift + J / L</dd>
     </template>
     <template v-else>
-      <dt>Observation settings</dt>
+      <dt>Observation settings · sky title</dt>
       <dd>M</dd>
       <template v-if="map">
-        <dt>Find objects, meteors, controls and examples</dt>
+        <dt>Find objects, showers, controls and examples</dt>
         <dd>N</dd>
         <dt>Entry markers</dt>
         <dd>G</dd>
-        <dt>{{ ui.shower.singular }} flights</dt>
+        <dt>{{ ui.authored.events.length ? 'Meteor' : ui.shower.singular }} flights</dt>
         <dd>V</dd>
         <template v-if="ui.flightsEnabled"
           ><dt>Inspect last meteor in view</dt>

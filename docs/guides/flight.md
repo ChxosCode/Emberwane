@@ -28,7 +28,7 @@ Choose **Reading guide** to check a term and close Help to return to the same ca
 
 Open **Tools → Emission → Composition**. The large summary reading shows emitted power at the cursor. Received magnitude and altitude sit beside it. Choose **Altitude**, then **Na · relative** to follow sodium under Thermal. Changing a reading leaves the graph, playback and color settings alone. Choose **Plot line emission** to change the graph separately.
 
-Select a secondary reading and choose **Make primary** to bring it forward. Choosing an existing reading swaps positions. **Restore default strip** restores just these readings. You can still choose measurements after folding the editor. The arrow beside the readings reopens it.
+Select a secondary reading and choose **Make primary** to bring it forward. Choosing an existing reading swaps positions. **Default** restores only the readings in this summary. Your trial and graph stay as they are. You can still choose measurements after folding the editor. The arrow beside the readings reopens it.
 
 ## Move through a flight
 
@@ -76,6 +76,8 @@ In **Tools**, **Emission** explores color and elemental composition. **Appearanc
 **Enhanced** boosts displayed light 40×. Physical measurements and detection stay unchanged. Choose **Tools → Train** or **Tools → Observer recovery**. Open **After flight** for details and **Use Thermal** if needed. In **Experiment → Material**, **Composition · Element mixture** opens the corresponding emission editor. Browsing keeps the graph, color and physical model unchanged.
 
 ## Apply a meteor to the sky
+
+From an empty **Scenario → Meteors** list, choose the offered inspection. If there is no eligible local entry, **Meteor activity → Find a meteor** searches beyond the current minute. **Try a temporary example** opens a separate sky. Applying there changes that example only. Leave it to return to the original sky.
 
 1. In **Experiment**, change a physical value or choose **Start Thermal trial**. Correct unfinished values and wait for the calculation. Select **Apply to sky**.
 2. Review the entire meteor, even when inspecting one fragment. **Replace original meteor** keeps the original crossing time and location. **Add as a separate meteor** keeps both, five seconds apart by default. Choose the same time for intentional overlap or ten seconds for a longer gap.

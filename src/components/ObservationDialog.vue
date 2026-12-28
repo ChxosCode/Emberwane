@@ -4,7 +4,7 @@ import { weatherLabel } from '../observer/observationWeather'
 import { resolveOpeningTime } from '../scenarios/time'
 import { setupDrafts, useStagedSetup, useWorkspaceDrafts } from '../observer/workspaceDrafts'
 import { computed, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue'
-import { CalendarDays, ChevronDown, MapPin, SlidersHorizontal, Sparkles } from '@lucide/vue'
+import { ChevronDown, SlidersHorizontal, Sparkles } from '@lucide/vue'
 import CarbonWorkspace from './CarbonWorkspace.vue'
 import WorkspaceFold from './WorkspaceFold.vue'
 import { useCarbonWorkspace } from '../observer/carbonWorkspace'
@@ -71,6 +71,7 @@ const flightToggle = useTemplateRef('flightToggle')
 const observerInvalid = shallowRef(false)
 const simulationInvalid = shallowRef(false)
 const selector = useTemplateRef('selector')
+const advanced = useTemplateRef('advanced')
 const landscape = useLandscape()
 const activating = computed(
   () =>
@@ -110,6 +111,22 @@ const year = computed(() => Number(draft.value?.location.date.slice(0, 4)))
 const peakDate = computed(() =>
   year.value >= 1900 && year.value <= 2100 ? peakDateUtc(shower.value, year.value) : null,
 )
+const peakLabel = computed(() => peakDate.value && setupDate(Date.parse(peakDate.value)))
+const inactive = computed(() => preview.value?.assessment.season === 'inactive')
+const peakDescription = computed(() =>
+  peakLabel.value
+    ? (inactive.value ? 'Out of season · ' : '') +
+      'Peak ' +
+      peakLabel.value +
+      ' · Keeps your UTC time and location.'
+    : 'Choose a date from 1900 through 2100.',
+)
+const chicago = computed(() => {
+  const ms = guide.value.chicagoUtcMs
+  return ms === undefined
+    ? null
+    : { date: setupDate(ms), time: new Date(ms).toISOString().slice(11, 16) + ' UTC' }
+})
 const consequences = computed(() => setupConsequences(props, preview.value))
 const seedError = computed(() =>
   observerInvalid.value
@@ -145,7 +162,12 @@ const nextOpening = computed(() => {
     return ''
   }
 })
-function show(setup: ObservationSetup, chosen: ScenarioOpening | null = null) {
+function show(
+  setup: ObservationSetup,
+  chosen: ScenarioOpening | null = null,
+  showerId?: string,
+  destination?: 'seed',
+) {
   if (dialog.value?.open) return
   const continuing = parked.value && !!draft.value
   if (!continuing) {
@@ -154,6 +176,12 @@ function show(setup: ObservationSetup, chosen: ScenarioOpening | null = null) {
     draft.value = takeSetup?.() ?? setupDraft(setup)
     tab.value = 'start'
   }
+  // Find selects an existing row in the same draft as the radio buttons.
+  // Preserve parked fields, including invalid text and per-shower choices.
+  const choice = draft.value?.choices.find((c) => c.shower.id === showerId)
+  if (choice && draft.value) draft.value.current = choice
+  if (destination === 'seed') selectTab('meteors')
+  else if (choice) selectTab('start')
   if (!continuing || !opening.value) keepOpening.value = !!chosen
   opening.value = chosen
   parked.value = false
@@ -162,9 +190,19 @@ function show(setup: ObservationSetup, chosen: ScenarioOpening | null = null) {
   dialog.value?.showModal()
   void nextTick(() => {
     if (!continuing) fields.value?.scrollTo(0, 0)
-    const target = continuing
-      ? dialog.value?.querySelector<HTMLElement>('.setup-tabs [aria-pressed=true]')
-      : selector.value?.querySelector<HTMLElement>('input:checked')
+    if (destination === 'seed' && advanced.value) {
+      advanced.value.open = true
+      const input = advanced.value.querySelector<HTMLInputElement>('input')
+      if (input) {
+        input.focus({ preventScroll: true })
+        revealEditor(input)
+      }
+      return
+    }
+    const target =
+      continuing && !choice
+        ? dialog.value?.querySelector<HTMLElement>('.setup-tabs [aria-pressed=true]')
+        : selector.value?.querySelector<HTMLElement>('input:checked')
     target?.focus({ preventScroll: true })
   })
 }
@@ -296,6 +334,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
         </div>
         <ObservationPreview
           ref="summary"
+          :peak-label="peakLabel"
           :preview="preview"
           :result="consequences"
           :radiant-label="
@@ -394,49 +433,41 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
             </details>
             <ObservationFields ref="locationEditor" :location="draft.location">
               <div class="shortcuts">
-                <button
-                  type="button"
-                  class="ui-button"
-                  aria-describedby="peak-help"
-                  :disabled="!peakDate"
-                  @click="usePeakDate"
-                >
-                  <CalendarDays :size="15" />Use peak date
-                </button>
-                <button
-                  type="button"
-                  v-if="guide.chicagoUtcMs !== undefined"
-                  class="ui-button"
-                  aria-describedby="chicago-help"
-                  @click="useChicago"
-                >
-                  <MapPin :size="15" />Use Chicago preset
-                </button>
+                <p v-if="inactive" class="season-remedy">
+                  No generated {{ shower.name }} at this start.<template v-if="meteorCount">
+                    Authored meteors keep their schedules.</template
+                  >
+                </p>
+                <div>
+                  <button
+                    type="button"
+                    :class="inactive ? 'ui-primary' : 'ui-button'"
+                    aria-label="Use peak date"
+                    :aria-description="peakDescription"
+                    :disabled="!peakDate"
+                    @click="usePeakDate"
+                  >
+                    Use peak date
+                    <small v-if="peakLabel">{{ peakLabel }}</small>
+                  </button>
+                  <small>{{ peakLabel ? 'Keeps site and UTC time' : peakDescription }}</small>
+                </div>
+                <div v-if="chicago">
+                  <button
+                    type="button"
+                    class="ui-button"
+                    aria-label="Use Chicago preset"
+                    :aria-description="
+                      chicago.date + ' · ' + chicago.time + '. Replaces location, date and time.'
+                    "
+                    @click="useChicago"
+                  >
+                    Use Chicago preset
+                    <small>{{ chicago.date }} · {{ chicago.time }}</small>
+                  </button>
+                  <small>Replaces site and time</small>
+                </div>
               </div>
-              <small class="ui-sr-only" id="peak-help">
-                <template v-if="peakDate"
-                  ><template v-if="preview?.assessment.season === 'inactive'"
-                    >Out of season · </template
-                  >Peak {{ setupDate(Date.parse(peakDate)) }} · Keeps your UTC time and
-                  location.</template
-                >
-                <template v-else
-                  >Choose a valid date from 1900 through 2100 to find the peak.</template
-                >
-              </small>
-              <p>
-                Peak date keeps the site and UTC time.
-                <template v-if="guide.chicagoUtcMs !== undefined"
-                  >Chicago sets both and uses {{ setupDate(guide.chicagoUtcMs) }} at
-                  {{ new Date(guide.chicagoUtcMs).toISOString().slice(11, 16) }} UTC.<span
-                    id="chicago-help"
-                    hidden
-                    >{{ setupDate(guide.chicagoUtcMs) }} ·
-                    {{ new Date(guide.chicagoUtcMs).toISOString().slice(11, 16) }} UTC. Replaces
-                    location, date and time.</span
-                  ></template
-                >
-              </p>
             </ObservationFields>
             <label v-if="opening" class="entries">
               <input
@@ -499,7 +530,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
               />
               <span>Show entry markers<small>Diagnostic crossings at 120 km altitude.</small></span>
             </label>
-            <details>
+            <details ref="advanced">
               <summary>
                 <span>Advanced shower settings</span>
                 <small :class="{ error: simulationInvalid }">{{
@@ -556,7 +587,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
                   ? 'Its creative anchor stays fixed when you change sites.'
                   : 'The oval follows magnetic geography at the selected site.'
               }}
-              Edit in Sky map after applying.
+              Edit in Sky → Atmosphere after applying.
             </p>
             <details>
               <summary>
@@ -782,6 +813,9 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
+.settings-body > [data-setup='start'] {
+  gap: 8px;
+}
 /* The section grid already separates the reused sky controls. */
 .settings-body :deep(.landscape.staged),
 .settings-body :deep(.sky-model) {
@@ -856,12 +890,37 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
   align-items: stretch;
   gap: 8px;
 }
+.shortcuts .season-remedy {
+  grid-column: 1 / -1;
+  color: var(--carbon-warning);
+  font-size: 13px;
+  font-weight: 550;
+}
+.shortcuts {
+  row-gap: 4px;
+}
+.shortcuts > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 4px;
+  text-align: center;
+}
 .shortcuts button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: var(--carbon-row);
+  gap: 1px;
   font-weight: 550;
   font-size: 13px;
   padding: 4px;
   white-space: normal;
   letter-spacing: -0.2px;
+}
+.shortcuts button small {
+  color: inherit;
+  font-weight: 450;
 }
 .fields label {
   display: grid;
@@ -928,16 +987,19 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
   .fields {
     grid-template-columns: minmax(0, 1fr);
   }
-  .shortcuts button svg {
-    display: none;
-  }
 }
 @media (max-height: 600px), (max-width: 760px) {
   .setup-form {
     --inset: 12px;
   }
+  .settings-body {
+    padding-block: 8px;
+  }
   .settings-body > section {
     gap: 8px;
+  }
+  .settings-body > [data-setup='start'] {
+    gap: 6px;
   }
 }
 @media (max-height: 600px) {

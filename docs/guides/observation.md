@@ -13,9 +13,11 @@ Try **Rewind 10 seconds** after turning the camera. Rewind keeps your new direct
 
 ## Visit the Perseids and come back
 
-Open **Explore → Watch Perseids**. The example takes you to August in Chicago. Look high in the south for a streak across Pegasus about seven seconds after playback starts. Use **Watch again** beside the featured meteor in **Sky → Meteors → Meteor activity** to repeat the crossing.
+Open **Explore → Watch Perseids**. From **Find**, type “Perseids”, select **Watch Perseids**, then **Visit example**. The example takes you to August in Chicago. Look high in the south for a streak across Pegasus about seven seconds after playback starts. Use **Watch again** beside the featured meteor in **Sky → Meteors → Meteor activity** to repeat the crossing.
 
 Choose **Leave example** to recover your original sky, camera and playback state. You can find this action in **Explore** or, on a phone, **More**. If you inspected the Perseid, **View example sky** takes you back to August. **Leave example** takes you all the way back to your original observation. Look under **Other exits** if you see several ways back.
+
+To stay at your site, use **Find → Set up Perseids here** instead. This opens a draft with your current site and configured start. Review the date before starting. **Cancel** returns to your search. If you are visiting an example, the draft starts from that example. Leave it first to use your earlier site.
 
 **Explore** holds playback while you choose. Filter examples with **Watch**, **Investigate** or **Compare**. Choose **All** to see the full list again. **Help** leaves playback running.
 
@@ -26,7 +28,8 @@ In an astronomical observation, use the workspace buttons to move between **Expl
 Open **Sky** to see the highlights. Choose the current shower or an active aurora for its controls. **Browse by subject** includes effects that are off. Opening Sky leaves a playing sky running and a paused sky paused.
 
 - **Sky → View all** lists the contents of the working sky. On a large screen, select a row to see its details alongside the list. On a phone, the details replace the list. Choose **In this sky** to go back.
-- **Find** searches celestial objects, authored meteors, controls and temporary visits. Try “Geminids” for the radiant, shower controls and a guided example. Select the example to read about it, then **Visit example** to start it. **Back to results** restores the search.
+- **Find** searches celestial objects, authored meteors, controls and temporary visits. Try “Geminids” for the radiant, shower controls and a guided example. Select the example to read about it, then **Visit example** to start it. **Back to results** restores the query and selected row. The left arrow returns to the parent you came from. The undo arrow on an object card returns the camera to its previous view.
+- Search “time” to choose between **Observation settings** for changes and **Time & place** for current readings. Search “speed” for **Playback speed** beside the clock or **Cloud wind**. Try “seed” to choose which system to change. **Help and guides** opens the instructions. **Replay featured meteor** appears when the featured event is available.
 - Use the minus button to fold an editor and the named shortcut to reopen it. Unfinished fields stay with that observation. On a phone, close the open panel to reveal the Sky, Find and Scenario buttons again.
 
 ## Read the current sky
@@ -45,9 +48,9 @@ On the Local entries or All sky timeline, press Enter or Space to inspect the ti
 - Drag the sky with a mouse or finger. Your position stays fixed as you turn. Scroll or pinch the sky to zoom. A smaller field of view shows less sky in greater detail. To enlarge the controls, use browser zoom or pinch outside the sky and graph. On very short screens, close the Sky or activity panel to see the camera controls again. After pinching, lift both fingers before dragging again.
 - Use **Play** or **Pause** and the two 10-second buttons. With the sky focused, Space plays or pauses, **J** goes back and **L** goes forward. The arrow keys turn the camera. **R** resets the view without moving the clock.
 - Press **H** to hide or show controls. Tap the sky, press Escape or press Tab and activate **Show controls** to bring the interface back. Press **?** for Help. You can disable single-key shortcuts under **Help → Keyboard shortcuts**.
-- Choose **Sky → Observation → Landscape** to change the scene. **Sky → Atmosphere → Sky conditions** changes light pollution, clarity and moonlight. **Sky → Stars & planets** gives access to sky guides and display options.
+- Choose **Sky → Observation → Landscape** to change the scene. **Sky → Atmosphere → Sky conditions** offers **Visibility** for brightness and clarity, **Observer** for the reference observer and **Appearance** for the landscape and sky. **Applies live** means the changes stay when you go back. In Observation settings, **On restart** means your choices are still a draft. **Sky → Stars & planets** gives access to sky guides and display options.
 
-For a sky without meteors, choose **Explore → Explore the night sky**. Open **Find** or press **N**, search for Castor and select the result. **Back to view** returns to your last settled direction and zoom. If you start to return and then drag or zoom, you can still choose **Back to view** again. Try **Explore → View the Milky Way** for a dark sky in Chile.
+For a sky without meteors, choose **Explore → Explore the night sky**. Open **Find** or press **N**, search for Castor and select the result. **Return to previous view** returns to your last settled direction and zoom. If you start to return and then drag or zoom, you can still choose **Return to previous view** again. Try **Explore → View the Milky Way** for a dark sky in Chile.
 
 **Explore → Fictional demo** shows frequent streaks in a synthetic sky with an elapsed clock. Practice turning and rewinding here. Choose a real shower in Explore for dated observations and Flight measurements. If you opened the demo directly with `?demo` and started an astronomical observation, **Sky → Observation → Return to demo** restores that demo session.
 
@@ -57,7 +60,7 @@ Open **Sky → Atmosphere** and switch **Clouds** on to start with Scattered or 
 
 In **Weather**, try Sparse for wider openings, Broken for larger banks or Heavy broken for more cover. **Coverage** describes the generated pattern. The amount of open sky varies as the clouds move. Adjust **Formation size** and **Vertical growth** to shape the banks. Wind direction shows where the clouds travel. At zero wind, clouds can still grow and fade.
 
-Choose **Regenerate** to try a different weather seed while keeping your placements and meteor shower. **Undo** reverses the last weather edit. For a sky made entirely of your own placements, choose **Manual only**.
+Choose **Regenerate** to try a different weather seed while keeping your placements and meteor shower. **Undo weather edit** reverses the last cloud or placement change. It leaves aurora settings alone. For a sky made entirely of your own placements, choose **Manual only**.
 
 ### Make an opening for a meteor
 
@@ -78,13 +81,13 @@ Save the scenario to share your weather, including any settings kept while off. 
 
 1. Open **Explore → Aurora** or **Sky → Atmosphere → Aurora**. Turn it on. The sky keeps its position, time and playback. Meteor flights can be off.
 2. Try **Draped curtains**. The **Auroral oval** follows approximate magnetic geography. Increase **Simulated Kp** to expand it toward the equator. These are simulated conditions, with no live forecast. An active oval can be beyond the horizon or washed out by daylight.
-3. **Find aurora** turns toward a strong, unobstructed region. On a small screen the panel folds to reveal the sky. Select **Place here** or **Creative** to arrange curtains at your current site toward the camera. **Placement details → Relocate here** moves that anchor explicitly.
+3. **Find aurora** turns toward a strong, unobstructed region. On a small screen the panel folds to reveal the sky. When the oval is out of sight, **Place here · Creative** places curtains at your current site toward the camera. You can also choose **Creative** at any time. **Placement details → Relocate here** moves that anchor explicitly.
 4. Adjust **Activity**, **Coverage** and **Brightness**. **Movement** at zero freezes only the aurora. Adjust **Structure**, **Movement details** and **Simulated emission** for finer control. **Seed** changes the auroral pattern independently of the meteor shower.
 5. Try **Color and appearance → Custom palette**. The visual tint also reaches the landscape. The palette, glow, ray detail and local rendering quality leave scientific readings unchanged.
 
 Automatic detection responds to the modeled brightness along each meteor's path. A manual stellar limit holds that threshold fixed. The visible sky still changes. Turn Aurora off for a clear comparison. Turning it back on restores your settings.
 
-**Restore** resets the selected preset while keeping a creative anchor and its bearing. Changing the observer location leaves that anchor in place. Changing showers keeps the aurora. Save the sky explicitly to keep a named opening. An edited aurora also participates in private autosaves.
+**Restore preset** restores the aurora settings, including seed and distance. It keeps the placement mode, creative anchor and bearing. Clouds stay unchanged. Changing the observer location leaves that anchor in place. Changing showers keeps the aurora. Save the sky explicitly to keep a named opening. An edited aurora also participates in private autosaves.
 
 ## Set up your own observation
 
@@ -94,10 +97,12 @@ Select the observation title at the upper left, press **M** or choose **Explore 
 2. Choose **Use peak date** to change just the date within the chosen year. Times are in UTC, even when your device shows AM and PM. Use negative latitude for south and negative longitude for west.
 3. For a known starting point, **Use Chicago preset** replaces the site and sets 08:00 UTC on December 14, 2026 for Geminids or August 13, 2026 for Perseids. The guided Watch examples start at different times to frame particular meteors.
 4. Choose **Meteors** to turn on flights and select the sky model. Start with **Empirical**. Each shower keeps its own choices while you edit. Choose **Sky & display** for the landscape, sky conditions and display settings.
-5. Read the preview above the tabs. Activity is a fraction of the stream’s peak. The radiant is where the paths appear to spread from. Open **Preview details** to check the Sun, Moon and radiant or to see more warnings.
+5. Read the preview above the tabs. Activity is a fraction of the stream’s peak. The radiant is where the paths appear to spread from. Open the preview with its chevron to check the Sun, Moon and radiant or to see more warnings.
 6. Check the start time before pressing **Restart observation**. Even unchanged settings restart at that time and reset speed to 1×. If offered, **Keep scenario opening** carries the chosen opening into the new sky. A relative opening follows the new start. **Start custom observation** ends the example and replaces the previous observation. Cancel to keep your sky.
 
 ## What the model can tell you
+
+**Out of season** by the sky title means this shower generates no meteors at the displayed time. The indicator follows the clock in both directions. You can leave the date as it is to watch authored events. **Markers only** and **Meteors off** describe your layer switches. Even near peak, a minute can have no local entries.
 
 The simulation uses observed shower patterns to generate repeatable events. The sky represents a possible observation. Activity as a percentage of peak describes the incoming stream. Daylight, terrain and where you look affect what you might see.
 
@@ -128,7 +133,9 @@ This site can store your observation location, unfinished fields and study setti
 
 ## Watch an authored meteor
 
-In Flight, edit a physical experiment and choose **Apply to sky** to replace the original or add another meteor. Apply changes the current sky. Save separately in Explore. A private autosave can contain a newer working version.
+To make your first meteor, open **Scenario → Meteors** or **Sky → View all**. Choose **Inspect featured meteor** or **Inspect local meteor** when offered. In a quiet minute choose **Meteor activity → Find a meteor**. If the shower is inactive, set a peak date or use **Try a temporary example**. Changes made in an example stay with that example.
+
+In Flight, open **Experiment → Physical**, try **316** mg, then choose **Apply to sky** beside the result. Review whether to replace the original or add another meteor. Confirm to change the working sky. **Save underlying sky** keeps the applied meteor. A private autosave can contain a later unfinished edit.
 
 Choose **Sky → View all** and select an authored meteor. Selection leaves the camera and clock alone. Diamonds on this sequence mark entries. The filled diamond marks your selection and the upright line marks the current time. Offsets use the opening, or the observation start if no opening is set. Check **Schedule** for the rule that sets the actual entry time.
 

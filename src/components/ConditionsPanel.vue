@@ -9,7 +9,7 @@ import { computed, ref, useId, useTemplateRef } from 'vue'
 import { useGalaxy } from '../observer/useGalaxy'
 import { useLunarSurface } from '../observer/useLunarSurface'
 import { useStars } from '../observer/useStars'
-import { ArrowLeft, LocateFixed, RotateCcw, Moon, Sun } from '@lucide/vue'
+import { LocateFixed, RotateCcw, Moon, Sun } from '@lucide/vue'
 import LandscapeSelect from './LandscapeSelect.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
 import {
@@ -24,6 +24,21 @@ import { chanceLabel } from '../observer/flightVisibility'
 
 const props = defineProps<{ optics: Environment | null; staged?: boolean; map?: boolean }>()
 const settings = defineModel<Conditions>({ required: true })
+const body = useTemplateRef('body')
+const destinations = {
+  landscape: '[data-landscape] select',
+  brightness: '[data-brightness]',
+  clarity: '[data-clarity]',
+  referenceObserver: '[data-observer-limit]:enabled, [data-observer-sensitivity]',
+  observerSeed: '.final .number-field input',
+} as const
+function focusCondition(name: keyof typeof destinations) {
+  const element = body.value?.querySelector<HTMLElement>(destinations[name])
+  if (!element || !element.getClientRects().length) return
+  element.focus({ preventScroll: true })
+  element.scrollIntoView({ block: 'center', inline: 'nearest' })
+}
+defineExpose({ focusCondition })
 const stars = useStars()
 const { status: lunarStatus, retry: retryMoon } = useLunarSurface()
 const moonToggle = useTemplateRef('moonToggle')
@@ -72,6 +87,7 @@ const track = (value: number, min: number, max: number) => ({
 
 <template>
   <div
+    ref="body"
     class="conditions"
     :class="{ scientific: !staged && !map }"
     role="group"
@@ -79,70 +95,31 @@ const track = (value: number, min: number, max: number) => ({
   >
     <LandscapeSelect v-if="!staged && !map" :radiant="optics?.sky.radiant ?? null" />
     <div class="heading">
-      <span v-if="staged">At the selected start time</span>
+      <small v-if="staged">On restart · At the selected start time</small>
       <strong v-else-if="!map">Observing conditions</strong>
-      <button v-else class="back" @click="$emit('back')">
-        <ArrowLeft :size="16" />Back to sky map
-      </button>
+      <small v-else>Applies live</small>
       <button
         type="button"
-        title="Restore sky brightness, clarity and observer defaults. Landscape and sky appearance stay unchanged."
+        title="Restore brightness, clarity, sunlight, moonlight and reference observer defaults. Keep landscape and appearance."
+        aria-description="Restores brightness, clarity, sunlight, moonlight and reference observer defaults. Keeps landscape and appearance."
         aria-label="Reset conditions"
         @click="reset"
       >
-        <RotateCcw :size="15" />Reset
+        <RotateCcw :size="15" aria-hidden="true" />Reset conditions
       </button>
     </div>
-    <LandscapeSelect v-if="map" :radiant="optics?.sky.radiant ?? null" />
-    <div v-if="!staged" class="stars">
-      <div class="fields">
-        <div class="appearance">
-          <label>
-            Sky appearance
-            <select
-              class="ui-field"
-              aria-label="Sky appearance"
-              :aria-describedby="appearanceHint"
-              v-model="stars.appearance"
-            >
-              <option value="natural">Natural</option>
-              <option value="detailed">Detailed</option>
-            </select>
-          </label>
-          <label class="check"><input type="checkbox" v-model="stars.planets" />Planets</label>
-        </div>
-        <div>
-          <label class="check"
-            ><input
-              ref="galaxyToggle"
-              type="checkbox"
-              v-model="stars.milkyWay"
-              :aria-describedby="showGalaxyStatus ? galaxyHint : undefined"
-            />Milky Way</label
-          >
-          <label class="check"><input type="checkbox" v-model="stars.twinkling" />Twinkling</label>
-        </div>
-      </div>
-      <small :id="appearanceHint"
-        >Natural keeps colors subtle. Detailed brings out faint stars and Milky Way dust
-        lanes.</small
+    <div v-if="map || staged" class="jumps" role="group" aria-label="Jump to condition group">
+      <button type="button" @click="focusCondition('brightness')">Visibility</button>
+      <button
+        type="button"
+        aria-label="Reference observer"
+        @click="focusCondition('referenceObserver')"
       >
-      <div v-if="showGalaxyStatus" class="galaxy-status">
-        <small :id="galaxyHint" role="status">{{
-          galaxyStatus === 'loading' ? 'Loading Milky Way…' : 'Illustrative Milky Way'
-        }}</small>
-        <button
-          v-if="galaxyStatus === 'fallback'"
-          type="button"
-          class="ui-button"
-          aria-label="Retry Milky Way"
-          @click="retryMilkyWay"
-        >
-          Retry
-        </button>
-      </div>
+        Observer
+      </button>
+      <button v-if="map" type="button" @click="focusCondition('landscape')">Appearance</button>
     </div>
-    <h3 v-if="!staged && !map" class="section">Visibility at zenith</h3>
+    <h3 class="section">Visibility at zenith</h3>
     <dl v-if="optics" class="ui-readings">
       <dt>Zenith sky <small>mag/arcsec²</small></dt>
       <dd data-testid="zenith-sky">{{ decimal(optics.zenith.skyMag, 2, true) }}</dd>
@@ -160,23 +137,12 @@ const track = (value: number, min: number, max: number) => ({
       <dd data-testid="zenith-limit">{{ decimal(optics.zenith.limit, 2, true) }}</dd>
     </dl>
     <small v-else>Enter a valid location and UTC start to see sky readings.</small>
-    <small v-if="optics?.clouds"
-      >Clouds reduce direct light even with a manual stellar limit.</small
-    >
-    <small v-if="optics?.conditions.aurora"
-      >Auroral brightness varies across the sky.
-      {{
-        manual
-          ? 'The manual limit keeps the detection threshold fixed.'
-          : 'Automatic limits include the local glow.'
-      }}
-      Adjust Aurora in Sky → Atmosphere.</small
-    >
     <h3 v-if="!staged && !map" class="section">Sky brightness and clarity</h3>
     <div class="fields presets">
       <label
         >Sky brightness preset<select
           class="ui-field"
+          data-brightness
           aria-label="Sky brightness preset"
           :value="presets.some((p) => p.skyMag === settings.skyMag) ? settings.skyMag : ''"
           @change="set({ skyMag: selectValue($event) })"
@@ -188,6 +154,7 @@ const track = (value: number, min: number, max: number) => ({
       <label
         >Clarity<select
           class="ui-field"
+          data-clarity
           aria-label="Atmospheric clarity"
           :value="clarity.some((p) => p.k === settings.extinction) ? settings.extinction : ''"
           @change="set({ extinction: selectValue($event) })"
@@ -225,6 +192,18 @@ const track = (value: number, min: number, max: number) => ({
         @input="set({ extinction: numberValue($event) })"
       />
     </label>
+    <small v-if="optics?.clouds"
+      >Clouds reduce direct light even with a manual stellar limit.</small
+    >
+    <small v-if="optics?.conditions.aurora"
+      >Auroral brightness varies across the sky.
+      {{
+        manual
+          ? 'The manual limit keeps the detection threshold fixed.'
+          : 'Automatic limits include the local glow.'
+      }}
+      Adjust Aurora in Sky → Atmosphere.</small
+    >
     <div class="celestial">
       <label
         ><input
@@ -310,6 +289,7 @@ const track = (value: number, min: number, max: number) => ({
     <label class="check"
       ><input
         type="checkbox"
+        data-observer-limit
         :disabled="!optics && !manual"
         :checked="manual"
         @change="
@@ -338,6 +318,7 @@ const track = (value: number, min: number, max: number) => ({
     <label class="range" v-else
       >Sensitivity <span>{{ decimal(settings.sensitivity, 1, true) }} mag</span>
       <input
+        data-observer-sensitivity
         aria-label="Visual sensitivity"
         :aria-valuetext="quantity(settings.sensitivity, 'mag', true)"
         type="range"
@@ -385,6 +366,56 @@ const track = (value: number, min: number, max: number) => ({
       >
         <LocateFixed :size="15" />View field
       </button>
+    </div>
+    <h3 v-if="!staged" class="section">Appearance</h3>
+    <LandscapeSelect v-if="map" :radiant="optics?.sky.radiant ?? null" />
+    <div v-if="!staged" class="stars">
+      <div class="fields">
+        <div class="appearance">
+          <label>
+            Sky appearance
+            <select
+              class="ui-field"
+              aria-label="Sky appearance"
+              :aria-describedby="appearanceHint"
+              v-model="stars.appearance"
+            >
+              <option value="natural">Natural</option>
+              <option value="detailed">Detailed</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" v-model="stars.planets" />Planets</label>
+        </div>
+        <div>
+          <label class="check"
+            ><input
+              ref="galaxyToggle"
+              type="checkbox"
+              v-model="stars.milkyWay"
+              :aria-describedby="showGalaxyStatus ? galaxyHint : undefined"
+            />Milky Way</label
+          >
+          <label class="check"><input type="checkbox" v-model="stars.twinkling" />Twinkling</label>
+        </div>
+      </div>
+      <small :id="appearanceHint"
+        >Natural keeps colors subtle. Detailed brings out faint stars and Milky Way dust
+        lanes.</small
+      >
+      <div v-if="showGalaxyStatus" class="galaxy-status">
+        <small :id="galaxyHint" role="status">{{
+          galaxyStatus === 'loading' ? 'Loading Milky Way…' : 'Illustrative Milky Way'
+        }}</small>
+        <button
+          v-if="galaxyStatus === 'fallback'"
+          type="button"
+          class="ui-button"
+          aria-label="Retry Milky Way"
+          @click="retryMilkyWay"
+        >
+          Retry
+        </button>
+      </div>
     </div>
     <button v-if="!staged" class="done ui-primary" @click="$emit('back')">Done</button>
   </div>
@@ -449,17 +480,40 @@ button:disabled {
   cursor: default;
 }
 button:hover:enabled,
-.back,
 .section {
   color: var(--accent);
 }
-.back {
-  font-size: var(--size-body);
-  font-weight: 550;
+.jumps {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
 }
+.jumps button {
+  flex: 1 1 auto;
+  overflow-wrap: normal;
+  padding: 4px;
+  background: var(--control);
+  color: var(--text);
+  font-size: var(--size-note);
+  justify-content: center;
+}
+.heading {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.heading button {
+  color: var(--secondary);
+  font-size: var(--size-note);
+  margin-left: auto;
+}
+
 dl {
   gap: 6px 4px;
   margin: 3px 0 10px;
+}
+.conditions > small {
+  display: block;
+  margin-bottom: 4px;
 }
 small {
   font-size: var(--size-note);

@@ -27,7 +27,7 @@ The [editor defaults](../src/simulation/aurora/config.ts) apply on first use, pr
 
 Saved skies retain their stored settings. [Winter’s Last Light](scenario-composition.md#try-winters-last-light) and the scientific comparisons use fixed Milestone 9 inputs. Choosing **Restore preset** in an older sky applies the current editor values to the working sky.
 
-The oval follows the existing geographic model. **Place here** chooses a creative anchor at the observer site with a bearing based on the current view. The anchor stays fixed through camera, site and landscape changes. **Relocate here** explicitly replaces it. Preset changes keep an existing creative placement. Restore returns to the preset parameters, retaining the anchor and bearing. When the display is absent, the editor distinguishes low emission, a distant region, terrain masking and daylight. It describes moonlight or twilight when either dominates a faint patch.
+The oval follows the existing geographic model. **Place here · Creative** beside the out-of-sight warning chooses a creative anchor at the observer site with a bearing based on the current view. The anchor stays fixed through camera, site and landscape changes. **Relocate here** explicitly replaces it. Preset changes keep an existing creative placement. **Restore preset** returns to the preset parameters, retaining the placement mode, anchor and bearing. When the display is absent, the editor distinguishes low emission, a distant region, terrain masking and daylight. It describes moonlight or twilight when either dominates a faint patch.
 
 ## What changes which readings
 

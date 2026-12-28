@@ -6,6 +6,7 @@ import { activityLabel } from '../observer/activityReadings'
 
 const props = defineProps<{
   preview: SetupPreview | null
+  peakLabel: string | null
   result: ReturnType<typeof setupConsequences>
   radiantLabel: string
   calendarUnavailable: boolean
@@ -41,9 +42,15 @@ defineExpose({
           aria-hidden="true"
         />
         <strong v-if="issue" id="setup-issue">{{ issue }}</strong>
-        <strong v-else role="status" aria-atomic="true" id="setup-issue">{{
-          assessment?.label || 'Meteor flights on'
-        }}</strong>
+        <strong v-else role="status" aria-atomic="true" id="setup-issue">
+          {{ assessment?.label || 'Meteor flights on' }}
+          <span
+            v-if="assessment?.season === 'inactive' && assessment.layers === 'flights' && peakLabel"
+            class="peak-date"
+          >
+            · Peak {{ peakLabel }}
+          </span>
+        </strong>
         <button
           v-if="preview && !issue && assessment?.layers !== 'flights'"
           type="button"
@@ -144,6 +151,17 @@ defineExpose({
 .headline strong {
   font-size: 14px;
 }
+.peak-date {
+  display: none;
+}
+/* A short screen may not initially show the date actions. Keep the
+   calculated alternative with the warning while scrolling the form. */
+@media (max-height: 720px) {
+  .peak-date {
+    display: inline;
+    font-weight: 450;
+  }
+}
 .warning .headline,
 .warning {
   color: var(--carbon-warning);
@@ -211,7 +229,7 @@ defineExpose({
     gap: 10px;
   }
   .values > span:nth-child(n + 3),
-  .overview:has(.enable) .values {
+  .overview:has(.enable, .peak-date) .values {
     display: none;
   }
   .toggle.ui-icon {
@@ -225,6 +243,12 @@ defineExpose({
   }
 }
 @media (max-height: 350px) {
+  .headline strong:has(.peak-date) {
+    font-size: 12px;
+  }
+  .peak-date {
+    white-space: nowrap;
+  }
   .values,
   .headline svg {
     display: none;
@@ -237,6 +261,7 @@ defineExpose({
   padding: 0 6px;
 }
 :root[data-short-keyboard] .values,
+:root[data-short-keyboard] .peak-date,
 :root[data-short-keyboard] .headline svg {
   display: none;
 }

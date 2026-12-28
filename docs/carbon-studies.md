@@ -12,7 +12,7 @@
 
 Flight opens in Watch with the graph hidden. Open an editor to see the summary. Flight and Train stack the supporting pair beside the lead reading. Recovery puts two readings side by side with the observer selector, target and threshold status above them.
 
-- Select any reading to change that position. Choosing one already displayed exchanges positions. **Make primary** exchanges a supporting reading with the lead. **Restore default strip** affects only the current summary.
+- Select any reading to change that position. Choosing one already displayed exchanges positions. **Make primary** exchanges a supporting reading with the lead. **Default** affects only the current summary.
 - A position keeps its meaning as the cursor or model changes. An em dash marks unavailable data. A zero drift and an unlocatable train have different meanings. Thermal-only readings never switch calculation models on your behalf.
 - **K** folds or reopens the editor. The summary stays interactive and preserves drafts. **G** hides or shows the graph independently. Choose **Visit graph** for a temporary full chart and optional Mass, Wind or Observer adjustment. **Editor** or **Folded view** returns you to the starting layout. **Pin to playback** moves the strip to the clock when space allows. Desktop retains independent timeline sizing and detachment.
 - Use the arrow keys or Home and End in the measurement picker. Escape cancels and returns focus. With shortcuts disabled, use the on-screen controls. Compact screens use a bottom sheet or landscape side panel. A keyboard or an invalid field can temporarily take priority over a reading or chart.
