@@ -90,7 +90,7 @@ function navigation(bridge: Bridge) {
   })
   const overlay = shallowRef<GuideFrame | null>(null)
   const centeredRadiant = ref(false)
-  const viewport = shallowRef({ w: 1, h: 1 })
+  const viewport = shallowRef({ w: 1, h: 1, drawingHeight: 1 })
   const maps = shallowRef<CometMaps | null>(null)
   const cometStatus = ref<'off' | 'preparing' | 'ready' | 'failed'>('off')
   let lastEnvironment: Environment | null = null
@@ -109,7 +109,7 @@ function navigation(bridge: Bridge) {
           env: at,
           view: { ...view },
           aspect: box.w / box.h,
-          height: box.h,
+          drawingHeight: box.drawingHeight,
           comets: at === env.value ? comets.value! : directory(at),
           active: active.value,
           display: { ...display },
@@ -121,6 +121,18 @@ function navigation(bridge: Bridge) {
   const selected = computed(() =>
     selectedId.value ? (targets.value?.resolve(selectedId.value) ?? null) : null,
   )
+  // Called on demand when positioning the card. Reuse the same directions
+  // as Frame tail, even if the head is already completely in view.
+  function cometTailPixels() {
+    const comet = comets.value
+    if (!comet?.id || selectedId.value !== comet.id) return []
+    const { w, h } = viewport.value
+    return comet.tailDirections().flatMap((p) => {
+      const q = skyProjection(view, p, w / h)
+      if (!q || Math.abs(q.x) > 1 || Math.abs(q.y) > 1) return []
+      return [{ x: ((q.x + 1) * w) / 2, y: ((1 - q.y) * h) / 2 }]
+    })
+  }
   // Current view samples moving weather between ordinary catalog ticks.
   // Resolve only the requested object, leaving Find and the live selection alone.
   function selectedAt(at: Environment | null) {
@@ -275,12 +287,14 @@ function navigation(bridge: Bridge) {
     avoid: readonly { x: number; y: number }[],
     trace: (NonNullable<GuideSettings['trace']> & { radiant: Horizontal }) | null,
   ) {
-    const surface = canvas.value
-    if (
-      surface &&
-      (surface.clientWidth !== viewport.value.w || surface.clientHeight !== viewport.value.h)
-    ) {
-      viewport.value = { w: surface.clientWidth, h: surface.clientHeight }
+    if (canvas.value) {
+      // CSS dimensions drive layout and touch radii. Use the actual capped
+      // WebGL buffer for optical footprint, including DPR-only resizes.
+      const { clientWidth: w, clientHeight: h, height } = canvas.value
+      const drawingHeight = height || h
+      const box = viewport.value
+      if (w !== box.w || h !== box.h || drawingHeight !== box.drawingHeight)
+        viewport.value = { w, h, drawingHeight }
     }
     const pair = renderer.cometMaps?.() ?? null
     cometStatus.value = renderer.cometStatus?.() ?? 'off'
@@ -362,7 +376,7 @@ function navigation(bridge: Bridge) {
   function pick(renderer: Renderer, x: number, y: number, touch: boolean) {
     const state = targets.value
     if (!canvas.value || !state || bridge.inspecting()) return
-    const { w, h } = viewport.value
+    const { w, h, drawingHeight } = viewport.value
     const radius = touch ? 19 : 10
     const hits = renderer
       .pickStars(x, y, radius, blocked)
@@ -398,7 +412,15 @@ function navigation(bridge: Bridge) {
     if (!closest) {
       // An extended plume is a fallback only. A star inside it, or any
       // other ordinary point hit, retains the existing crowded-field flow.
-      if (comet.id && comet.hitTail(skyDirection(view, (2 * x) / w - 1, 1 - (2 * y) / h, w / h))) {
+      if (
+        comet.id &&
+        comet.hitTail(
+          skyDirection(view, (2 * x) / w - 1, 1 - (2 * y) / h, w / h),
+          view,
+          w / h,
+          drawingHeight,
+        )
+      ) {
         select(comet.id)
         return
       }
@@ -438,6 +460,7 @@ function navigation(bridge: Bridge) {
     classicMarker,
     centeredRadiant,
     cometStatus,
+    cometTailPixels,
     retryComet: () => retry?.(),
     select,
     center,

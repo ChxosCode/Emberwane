@@ -216,12 +216,17 @@ export function hasWorkspaceDrafts(context: Context, editor: Editor) {
 // A valid edit inside Observation settings is still staged until Apply.
 // Store shared options once and keep each shower's inactive choices too.
 // Location fields supply their own raw and last committed strings.
-export function setupDrafts(draft: SetupDraft): EditorDraft[] {
+export function setupDrafts(draft: SetupDraft, includeSearch = true): EditorDraft[] {
   const result: EditorDraft[] = []
   function add(field: string, value: string | boolean | number | null) {
     result.push({ editor: 'setup', field, text: String(value) })
   }
   add('shower', showerKey(draft.current.shower))
+  // Only the working form remembers the request. Looking up a different
+  // comet alone is not an edit to the settings about to be applied.
+  if (includeSearch && draft.requestedComet) add('comet.requested', draft.requestedComet)
+  if (draft.centerComet) add('comet.center', draft.centerComet)
+  if (draft.skipOpening) add('opening.skip', true)
   for (const choice of draft.choices) {
     const id = showerKey(choice.shower)
     for (const key of ['model', 'profile', 'structure', 'minimumMg'] as const)

@@ -21,6 +21,14 @@ import { chanceLabel } from './flightVisibility'
 import { decimal, magnitude } from './measurements'
 import type { View } from './view'
 
+type Row = [string, string]
+export interface CometDetails {
+  readonly introduction: string
+  readonly visibility: readonly Row[]
+  readonly position: readonly Row[]
+  readonly history: readonly Row[]
+}
+
 const history: Record<CometId, string> = {
   'hale-bopp': 'In 1997 observers saw two distinct tails, pale dust and a narrow blue ion stream.',
   mcnaught:
@@ -65,21 +73,45 @@ const contrast = {
   obscured: 'Obscured',
 }
 
-// The contrast *assessment* is independent of camera settings. Picking
-// also needs a lit center. Approximate the central green response of the
-// integrated coma at the displayed angular pixel scale, including twilight.
-function litComa(reading: CometVisibility, a: CometActivity, height: number, fov: number) {
+// Angular width in degrees of the wider of the two pixel derivatives of
+// the normalized sightline, matching the clear and cloudy sky shaders.
+function angularPixel(view: View, p: Horizontal, aspect: number, drawingHeight: number) {
+  const tangent = Math.tan((view.fov * Math.PI) / 360)
+  const center = ((360 / Math.PI) * tangent) / Math.max(1, drawingHeight)
+  const q = skyProjection(view, p, aspect)
+  if (!q || Math.abs(q.x) > 1 || Math.abs(q.y) > 1) return center
+  const x2 = (q.x * aspect * tangent) ** 2
+  const y2 = (q.y * tangent) ** 2
+  return (center * Math.sqrt(1 + Math.max(x2, y2))) / (1 + x2 + y2)
+}
+
+function smooth(low: number, high: number, value: number) {
+  const t = Math.min(1, Math.max(0, (value - low) / (high - low)))
+  return t * t * (3 - 2 * t)
+}
+
+// Approximate integratedLight at the center of the coma, where the jet
+// modulation vanishes. Both rolloffs matter before testing the displayed
+// signal. The aperture assessment in Details stays camera-independent.
+function litComa(reading: CometVisibility, a: CometActivity, pixel: number) {
   const { head } = reading
   if (head.skyMag === null || head.totalTransmission <= 0) return false
   const { sigma, weights } = comaProfile(a)
-  const pixel = ((360 / Math.PI) * Math.tan((fov * Math.PI) / 360)) / Math.max(1, height)
   const density =
     a.comaFlux *
     weights.reduce((n, w, i) => n + w / (2 * Math.PI * (sigma[i]! ** 2 + 0.29 * pixel * pixel)), 0)
   const received = density * head.totalTransmission
   const ratio = (received * 10 ** (0.4 * head.skyMag)) / 12960000
-  const peak = Math.sqrt(0.023 * received) * 2 ** (-0.21 * Math.max(0, 20.4 - head.skyMag))
-  return ratio > 0.003 && peak > 0.012
+  const exposure = 0.023 * received
+  const signal =
+    0.985 *
+    Math.sqrt(exposure) *
+    smooth(0.00007, 0.0019, exposure) *
+    2 ** (-0.21 * Math.max(0, 20.4 - head.skyMag)) *
+    smooth(0.003, 0.08, ratio) *
+    smooth(0, pixel, head.altitudeDeg)
+  // About five code values against a dark sky after display compression.
+  return -Math.expm1(-1.58 * signal) >= 0.02
 }
 
 // A directory is scoped to the current environment, terrain and map pair.
@@ -89,42 +121,47 @@ export function cometDirectory(
   env: Environment,
   blocked: (p: Horizontal) => boolean,
   terrain?: Terrain | null,
-  maps?: CometMaps | null,
+  maps: CometMaps | null = null,
 ) {
   const utcMs = env.sky.utcMs
   const active = archive.find((a) => covers(a, utcMs))
   const head = active ? cometPosition(active, env.sky) : null
   let assessment: CometVisibility | undefined
   let tail: readonly Horizontal[] | undefined
-  function resolve(id: string, view: View, aspect: number, height: number): Target | null {
+  function tailDirections() {
+    return head ? (tail ??= tailPoints(maps, head, env, blocked)) : []
+  }
+  function resolve(id: string, view: View, aspect: number, drawingHeight: number): Target | null {
     const a = archive.find((apparition) => apparition.key === id)
     if (!a) return null
-    const details: [string, string][] = []
-    const cometReadings: [string, string][] = [['Comet designation', a.designation]]
-    const standard = {
-      id,
-      kind: 'comet' as const,
-      comet: a.id,
-      name: a.name,
-      group: 'Comets',
-      cometReadings,
-      subtitle: a.title,
-      details,
-      distanceDeg: null,
-    }
-    const addHistory = () =>
-      details.push(
-        ['Modeled dates', dates(a)],
-        ['Perihelion', date.format(a.perihelionUtcMs) + ' UTC'],
-        ['Closest to Earth', date.format(a.closestUtcMs) + ' UTC'],
-        ['Historical view', history[a.id]],
-        ['Position model', 'JPL Horizons · ' + a.solution],
-        ['Appearance', 'Illustrated dust and plasma'],
-      )
-    if (!head || a !== active) {
-      addHistory()
+    const light: Row[] = []
+    const position: Row[] = []
+    const model: Row[] = [
+      ['Modeled dates', dates(a)],
+      ['Perihelion', date.format(a.perihelionUtcMs) + ' UTC'],
+      ['Closest to Earth', date.format(a.closestUtcMs) + ' UTC'],
+      ['Position model', 'JPL Horizons · ' + a.solution],
+      ['Appearance', 'Illustrated dust and plasma'],
+    ]
+    const introduction = history[a.id]
+    const cometReadings: Row[] = [['Comet designation', a.designation]]
+    const standard = () => {
       return {
-        ...standard,
+        id,
+        kind: 'comet' as const,
+        comet: a.id,
+        name: a.name,
+        group: 'Comets',
+        cometReadings,
+        subtitle: a.title,
+        details: [...light, ...position, ...model, ['Historical view', introduction] as Row],
+        cometDetails: { introduction, visibility: light, position, history: model },
+        distanceDeg: null,
+      }
+    }
+    if (!head || a !== active) {
+      return {
+        ...standard(),
         status: 'Outside modeled dates · ' + dates(a),
         position: null,
         visible: false,
@@ -152,7 +189,9 @@ export function cometDirectory(
     const region = constellationOf(head)
     const center = visibility.head
     const activity = activityAt(a.id, time)!
-    const visible = !blocked(head) && litComa(visibility, activity, height, view.fov)
+    const visible =
+      !blocked(head) &&
+      litComa(visibility, activity, angularPixel(view, head, aspect, drawingHeight))
     const inside = (p: Horizontal) => {
       const q = skyProjection(view, p, aspect)
       return !!q && Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1
@@ -161,20 +200,19 @@ export function cometDirectory(
     if (!status && blocked(head)) status = 'Head behind landscape'
     if (!status && (center.cloudTransmission ?? 1) < 0.95)
       status = visible ? 'Head partly covered by clouds' : 'Head obscured by clouds'
-    if (!status && visibility.contrast === 'difficult')
+    if (!status && (!visible || visibility.contrast === 'difficult'))
       status = (center.skyMag ?? 22) < 15 ? 'Bright sky · Difficult to see' : 'Difficult to see'
     if (!status) status = inside(head) ? 'In view' : 'Above horizon'
     // Tail framing is the alternative to Center when the head is lost.
     // A cropped tail may still occupy the current view with its head offscreen.
-    const points =
-      (!visible || !inside(head)) && maps ? (tail ??= tailPoints(maps, head, env, blocked)) : []
+    const points = !visible || !inside(head) ? tailDirections() : []
     const inView = points.some(inside)
     const vertices = visible && !inView ? [] : points
     if (vertices.length) {
       if (visible) status = 'Head outside view'
       status += ' · ' + (inView ? 'Tail in view' : 'Tail above horizon')
     }
-    details.push(
+    light.push(
       ['Estimated coma', magnitude(visibility.magnitude) + ' mag'],
       [
         'Received coma',
@@ -184,18 +222,20 @@ export function cometDirectory(
       ],
       ['Coma contrast', contrast[visibility.contrast]],
     )
-    cometReadings.push(['Head constellation', region.name], ...details)
-    details.push(['Coma diameter', decimal(visibility.comaDiameterDeg * 60, 1) + '′'])
+    cometReadings.push(['Head constellation', region.name], ...light)
+    light.push(['Coma diameter', decimal(visibility.comaDiameterDeg * 60, 1) + '′'])
     if (center.airLossMag !== null)
-      details.push(['Air extinction', decimal(center.airLossMag, 2) + ' mag'])
+      light.push(['Air extinction', decimal(center.airLossMag, 2) + ' mag'])
     if (center.cloudTransmission !== null && env.clouds)
-      details.push(['Head through clouds', chanceLabel(center.cloudTransmission)])
-    details.push(
+      light.push(['Head through clouds', chanceLabel(center.cloudTransmission)])
+    position.push(
       ['Right ascension', decimal(head.raDeg / 15, 3) + ' h'],
       ['Declination', decimal(head.decDeg, 2) + '°'],
       ['Earth distance', decimal(head.distanceKm / KM_PER_AU, 3) + ' au'],
       ['Sun distance', decimal(head.heliocentricKm / KM_PER_AU, 3) + ' au'],
       ['Solar elongation', decimal(head.elongationDeg, 2) + '°'],
+    )
+    model.push(
       ['Estimate date', date.format(time) + ' UTC'],
       [
         'Brightness model',
@@ -204,9 +244,8 @@ export function cometDirectory(
           : 'No nearby visual report',
       ],
     )
-    addHistory()
     return {
-      ...standard,
+      ...standard(),
       position: head,
       visible,
       vertices,
@@ -223,6 +262,8 @@ export function cometDirectory(
     id: active?.key,
     head,
     resolve,
-    hitTail: (p: Horizontal) => !!(maps && head && tailAt(maps, head, env, blocked, p)),
+    tailDirections,
+    hitTail: (p: Horizontal, view: View, aspect: number, drawingHeight: number) =>
+      !!head && tailAt(maps, head, env, blocked, p, angularPixel(view, p, aspect, drawingHeight)),
   }
 }

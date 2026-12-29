@@ -57,7 +57,7 @@ import {
   type FeaturedMeteor,
   type ObservationStart,
 } from './observer/examples'
-import type { CometId } from './astronomy/comets'
+import { cometCatalog, cometName, type CometId } from './astronomy/comets'
 import type { CometAim } from './observer/cometSuggestion'
 import type { Entry } from './simulation/arrivals'
 import type { ObservationSetup } from './observer/observationSetup'
@@ -490,10 +490,16 @@ function currentView(cameraHeld = false): ViewSnapshot {
   return { stamp, status, sections, context }
 }
 
+const cometTitle = computed(() => cometName(observer.openingComet.value))
+const exampleComet = computed(
+  () => cometCatalog.find((c) => cometExamples[c.id] === example.value)?.id,
+)
 const observationName = computed(() => {
   if (example.value) return examples[example.value].label
   if (!snapshot.value) return 'Demo shower'
-  return library.active?.name ?? library.importedTitle ?? snapshot.value.shower.name
+  return (
+    library.active?.name ?? library.importedTitle ?? cometTitle.value ?? snapshot.value.shower.name
+  )
 })
 const formatDate = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -1513,6 +1519,7 @@ onBeforeUnmount(() => {
       <header>
         <CarbonHeader
           :inspecting="inspection.inspecting"
+          :comet-observation="!!(exampleComet || cometTitle)"
           :entries="entriesEnabled"
           :flights="inspection.flightsEnabled"
           :out-of-season="entryWindow?.activity === 0"
@@ -2010,6 +2017,8 @@ onBeforeUnmount(() => {
     />
     <ObservationDialog
       ref="settings"
+      :opening-comet="observer.openingComet.value"
+      :example-comet="exampleComet"
       :terrain="terrain"
       :saved-name="library.active?.name"
       :has-observation="!!snapshot"

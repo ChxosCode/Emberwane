@@ -318,6 +318,8 @@ export interface ObservationControls {
 export type ObservationBookmark = ShowerConfiguration &
   ObservationPosition &
   ObservationControls & {
+    /** Private opening intent. Independent of the current selection and sky definition. */
+    openingComet?: CometId
     aurora?: import('../simulation/aurora/config').AuroraConfig
     clouds?: import('../simulation/clouds/config').CloudConfig
     authored?: import('./authoredSky').AuthoredSky

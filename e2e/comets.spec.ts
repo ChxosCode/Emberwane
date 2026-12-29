@@ -47,8 +47,15 @@ test('the catalog explains dates and a temporary comet visit restores the origin
   await find(p, 'C/2020 F3')
   await expect(selected(p)).toContainText('Estimated coma')
   await click(p, 'Details')
-  for (const label of ['Earth distance', 'Perihelion', 'Received coma', 'JPL Horizons'])
-    await expect(selected(p)).toContainText(label)
+  const card = selected(p)
+  await expect(card.getByText('Received coma')).toBeVisible()
+  await expect(card.getByText('Earth distance')).toBeHidden()
+  await expect(card.getByText('Perihelion')).toBeHidden()
+  await card.getByText('Position', { exact: true }).click()
+  await expect(card.getByText('Earth distance')).toBeVisible()
+  await card.getByText('History and model').press('Enter')
+  await expect(card.getByText('Perihelion')).toBeVisible()
+  await expect(card.getByText(/JPL Horizons/)).toBeVisible()
   await p.keyboard.press('s')
   await expect(p.getByRole('region', { name: 'Current view', exact: true })).toContainText(
     'NEOWISE',
@@ -80,10 +87,80 @@ test('a local suggestion is a draft until restart, preserves the site and select
   await expect(zoom(p)).toHaveValue('72')
   await expect(button(p, 'Play')).toBeVisible()
   await click(p, 'Close identification')
+  await expect(observationTitle(p)).toHaveAccessibleName('Hale-Bopp · Observation settings')
   await p.mouse.click(640, 400)
   const crowded = p.getByRole('region', { name: 'Identify object' })
   if (await crowded.isVisible()) await crowded.getByRole('button', { name: 'Hale-Bopp' }).click()
   await expect(selected(p)).toContainText('C/1995 O1')
+})
+
+test('Kelso offers the brief McNaught twilight window and keeps the decision in setup', async ({
+  page: p,
+}) => {
+  await click(p, 'Explore', 'Watch Hale-Bopp', 'Pause')
+  await find(p, 'McNaught')
+  await click(p, 'Observe from here…')
+  const dialog = settings(p)
+  const suggestion = dialog.getByRole('region', { name: 'McNaught observing time' })
+  await expect(suggestion).toContainText('Clear-sky contrast · Prominent')
+  await expect(suggestion).toContainText('Brief window')
+  await expect(dialog.getByLabel('Start date (UTC)')).toHaveValue('2007-01-11')
+  await expect(dialog.getByLabel('Start time (UTC)')).toHaveValue(/^01:18/)
+  await expect(time(p)).toHaveAttribute('datetime', /^1997-03-30/)
+  const showers = dialog.getByRole('radiogroup', { name: 'Meteor shower' })
+  await expect(showers).toBeHidden()
+  await dialog.locator('summary').filter({ hasText: 'Meteor shower' }).click()
+  await expect(showers).toBeVisible()
+  await click(p, 'Start custom observation')
+  await expect(time(p)).toHaveAttribute('datetime', '2007-01-11T01:18:00.000Z')
+  await click(p, 'Details')
+  await expect(selected(p)).toContainText('+0.72 mag')
+  await expect(selected(p)).toContainText('Prominent')
+  await click(p, 'Close identification')
+  await expect(observationTitle(p)).toHaveAccessibleName('McNaught · Observation settings')
+  await observationTitle(p).click()
+  const center = dialog.getByLabel('Center McNaught at start')
+  await expect(center).toBeChecked()
+  await center.uncheck()
+  await click(p, 'Go to Library', 'Go to Observation')
+  await expect(center).not.toBeChecked()
+  await click(p, 'Cancel observation settings')
+  await expect(observationTitle(p)).toHaveAccessibleName('McNaught · Observation settings')
+})
+
+test('centering alone survives a detour and keeps a guided sky at its own UTC', async ({
+  page: p,
+}) => {
+  await click(p, 'Explore', 'Watch Hale-Bopp', 'Pause')
+  await observationTitle(p).click()
+  const dialog = settings(p)
+  const center = dialog.getByLabel('Center Hale-Bopp at start')
+  await expect(center).not.toBeChecked()
+  await center.check()
+  await click(p, 'Go to Library', 'Go to Observation')
+  await expect(center).toBeChecked()
+  await expect(dialog.getByLabel('Start date (UTC)')).toHaveValue('1997-03-30')
+  await click(p, 'Close observation settings')
+  await expect(button(p, 'Keep editing')).toBeVisible()
+  await click(p, 'Keep editing', 'Cancel observation settings')
+  await expect(observationTitle(p)).toHaveAccessibleName('Watch Hale-Bopp · Observation settings')
+})
+
+test('Duluth twilight keeps Find available without making empty sky a pointer target', async ({
+  page: p,
+}) => {
+  await click(p, 'Explore', 'Watch NEOWISE', 'Pause')
+  await observationTitle(p).click()
+  const dialog = settings(p)
+  await dialog.getByLabel('Start time (UTC)').fill('02:22:00')
+  await dialog.getByLabel('Center NEOWISE at start').check()
+  await click(p, 'Start custom observation')
+  await expect(selected(p)).toContainText('Difficult to see')
+  await click(p, 'Close identification')
+  await p.mouse.click(640, 400)
+  await expect(selected(p)).toHaveCount(0)
+  await find(p, 'NEOWISE')
+  await expect(button(p, 'Center NEOWISE')).toBeEnabled()
 })
 
 test('after setting, a manually dated Paranal observation can identify and frame the exposed fan', async ({
@@ -127,7 +204,7 @@ test('a dust worker failure retains the coma, then retry recovers without changi
     const send = Worker.prototype.postMessage
     Worker.prototype.postMessage = new Proxy(send, {
       apply(fn, worker, args) {
-        if (args[0]?.request?.id === 'neowise') {
+        if (args[0]?.request?.id === 'hale-bopp') {
           Worker.prototype.postMessage = send
           throw new Error('Test unavailable')
         }
@@ -135,19 +212,48 @@ test('a dust worker failure retains the coma, then retry recovers without changi
       },
     })
   })
-  await click(p, 'Explore', 'Watch NEOWISE', 'Pause')
+  await click(p, 'Explore', 'Watch Hale-Bopp', 'Pause')
   const origin = await time(p).getAttribute('datetime')
-  await expect(button(p, 'Retry tail')).toBeVisible()
-  await find(p, 'NEOWISE')
-  await expect(selected(p)).toContainText('Tail unavailable')
-  await click(p, 'Retry tail')
-  await expect(selected(p)).not.toContainText('Tail unavailable')
-  await expect(selected(p)).not.toContainText('Preparing tail')
+  await expect(button(p, 'Retry dust')).toBeVisible()
+  // The independent plasma filament remains visible and selectable.
+  await p.mouse.click(630, 320)
+  await expect(selected(p)).toContainText('Hale-Bopp')
+  await expect(selected(p)).toContainText('Dust tail unavailable')
+  await click(p, 'Retry dust')
+  await expect(selected(p)).not.toContainText('Dust tail unavailable')
+  await expect(selected(p)).not.toContainText('Preparing dust tail')
   await expect(time(p)).toHaveAttribute('datetime', origin!)
 })
 
 test.describe('compact comet identification', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  for (const [name, x, y] of [
+    ['Hale-Bopp', 114, 423],
+    ['McNaught', 93, 505],
+    ['NEOWISE', 141, 482],
+  ] as const) {
+    test(
+      name + ' opens Details below its rising tail without moving the view',
+      async ({ page: p }) => {
+        await button(p, 'Explore').tap()
+        await button(p, 'Watch ' + name).tap()
+        await button(p, 'Pause').tap()
+        const azimuth = await p.getByTestId('azimuth').textContent()
+        await p.touchscreen.tap(x, y)
+        const card = selected(p)
+        await expect(card).toContainText(name)
+        await expect(card).not.toContainText('Preparing dust')
+        await button(p, 'Details').tap()
+        await expect(card.getByText('Received coma')).toBeInViewport()
+        const box = await card.boundingBox()
+        expect(box!.y).toBeGreaterThan(y + 12)
+        await card.getByText('Position', { exact: true }).tap()
+        await expect(card.getByText('Earth distance')).toBeVisible()
+        expect((await card.boundingBox())!.y).toBeCloseTo(box!.y, 0)
+        await expect(p.getByTestId('azimuth')).toHaveText(azimuth!)
+      },
+    )
+  }
   test('a head tap survives rotation and a canceled change of observing time', async ({
     page: p,
   }) => {

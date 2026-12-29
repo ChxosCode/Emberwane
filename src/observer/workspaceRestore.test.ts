@@ -14,6 +14,8 @@ import { exampleEntry, examples } from './examples'
 import { createFlight } from '../simulation/flights/model'
 import { createScenario } from '../scenarios'
 import { legacySnapshot } from '../persistence/workspace'
+import { cometCatalog, cometPosition } from '../astronomy/comets'
+import { observeAt } from '../astronomy/observation'
 import * as assets from '../renderer/skyAssets'
 const clearHorizon = { width: 1, height: 1, alpha: Uint8Array.of(0) }
 
@@ -25,6 +27,45 @@ async function read(ui: Observer) {
 }
 
 afterEach(() => vi.restoreAllMocks())
+
+it('parks the opening subject independently of selection and restores it only in private work', async () => {
+  const ui = await start()
+  ui.playing.value = false
+  const observation = examples.cometHaleBopp.observation
+  const comet = cometCatalog.find((a) => a.id === 'hale-bopp')!
+  const { azimuthDeg, altitudeDeg } = cometPosition(comet, observeAt(observation, 0))!
+  ui.openMap({ ...ui.observationSetup(), observation }, undefined, {
+    id: comet.id,
+    azimuthDeg,
+    altitudeDeg,
+  })
+  await settle()
+  ui.nav.clear()
+  const saved = await read(ui)
+  expect(saved.observation.navigation).toMatchObject({ celestial: null, openingComet: comet.id })
+  expect(JSON.stringify(saved.scenario)).not.toContain('openingComet')
+  ui.launchExample('cometNeowise')
+  await settle()
+  expect(ui.openingComet.value).toBeUndefined()
+  expect(ui.visitOrigin.value?.name).toBe('Hale-Bopp')
+  ui.leaveExample()
+  await settle()
+  expect(ui.openingComet.value).toBe(comet.id)
+  expect(await ui.activateScenario(saved.scenario)).toMatchObject({ ok: true })
+  expect(ui.openingComet.value).toBeUndefined()
+  const observationState = saved.observation
+  const mismatch = { ...observationState.navigation!, openingComet: 'neowise' as const }
+  expect(
+    await ui.restoreWorkspace({
+      ...saved,
+      observation: { ...observationState, navigation: mismatch },
+    }),
+  ).toMatchObject({ ok: false })
+  expect(ui.openingComet.value).toBeUndefined()
+  expect(await ui.restoreWorkspace(saved)).toMatchObject({ ok: true })
+  expect(ui.openingComet.value).toBe(comet.id)
+  expect(ui.nav.selected).toBeNull()
+})
 
 it.each(['watch', 'watchPerseids', 'moonlit'] as const)(
   'restores %s as a standalone paused visit and keeps its original replay',

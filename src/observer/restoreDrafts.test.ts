@@ -5,7 +5,7 @@ import { sampleWorkspace } from '../persistence/workspaceFixture'
 import { geminidShower, perseidShower, showerKey } from '../simulation/showers'
 import { initialObservation } from './examples'
 import { validateWorkspaceDrafts } from './restoreDrafts'
-import { setupDraft } from './setupDraft'
+import { setupDraft, snapshotSetup } from './setupDraft'
 import { createDraftRegistry, locationDrafts, setupDrafts } from './workspaceDrafts'
 
 const scenario = guideScenario()
@@ -71,6 +71,52 @@ it('retains the full staged form through rollback and another capture until open
   expect(
     rows.find((r) => r.field === 'shower.' + showerKey(perseidShower) + '.minimumMg')?.text,
   ).toBe('0.05')
+})
+
+it('keeps a comet request, camera choice and opening preference private through draft recovery', () => {
+  const restored = validateWorkspaceDrafts(workspace(staged()))!
+  // Legacy drafts have no comet fields and remain readable.
+  expect(restored.requestedComet).toBeUndefined()
+  expect(restored.centerComet).toBeUndefined()
+  expect(restored.skipOpening).toBe(false)
+  const original = setupDrafts(restored, false)
+  restored.requestedComet = 'mcnaught'
+  expect(setupDrafts(restored, false)).toEqual(original)
+  restored.centerComet = 'mcnaught'
+  expect(setupDrafts(restored, false)).not.toEqual(original)
+  restored.skipOpening = true
+  const rows = [...setupDrafts(restored), ...staged().slice(original.length)]
+  const registry = createDraftRegistry(() => false)
+  registry.restore('observation', rows, validateWorkspaceDrafts(workspace(rows)))
+  const draft = registry.takeSetup()!
+  expect(draft).toMatchObject({
+    requestedComet: 'mcnaught',
+    centerComet: 'mcnaught',
+    skipOpening: true,
+  })
+  expect(registry.capture('observation')).toEqual(staged().slice(original.length))
+  expect(registry.take('observation', 'setup', 'latitudeDeg')).toBe('-91')
+  const observation = initialObservation('watch').observation!
+  const committed = snapshotSetup(draft, observation)
+  expect(committed).not.toHaveProperty('centerComet')
+  expect(committed).not.toHaveProperty('requestedComet')
+  expect(committed).not.toHaveProperty('skipOpening')
+  draft.centerComet = undefined
+  const unchecked = validateWorkspaceDrafts(
+    workspace([...setupDrafts(draft), ...staged().slice(original.length)]),
+  )!
+  expect(unchecked.requestedComet).toBe('mcnaught')
+  expect(unchecked.centerComet).toBeUndefined()
+})
+
+it.each([
+  ['comet.requested', 'comet:neowise'],
+  ['comet.center', '__proto__'],
+  ['comet.center', ''],
+  ['opening.skip', '1'],
+])('rejects an invalid private setup row %s = %s', (field, text) => {
+  const rows: EditorDraft[] = [...staged(), { editor: 'setup', field, text }]
+  expect(() => validateWorkspaceDrafts(workspace(rows))).toThrow(RangeError)
 })
 
 it('rejects unknown options, altered inactive shower keys and invalid committed settings', () => {

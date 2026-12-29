@@ -52,3 +52,7 @@ export const cometCatalog: readonly Apparition[] = Object.freeze([
 export function covers(a: Apparition, utcMs: number) {
   return utcMs >= a.startUtcMs && utcMs < a.untilUtcMs
 }
+
+export function cometName(id: CometId | undefined) {
+  return id ? cometCatalog.find((a) => a.id === id)?.name : undefined
+}

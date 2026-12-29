@@ -1,4 +1,5 @@
 import type { CapturedInvestigation } from '../observer/flightCapture'
+import { cometCatalog, covers } from '../astronomy/comets/catalog'
 import type { WorkspaceInputs } from '../observer/workspaceCapture'
 import { minFov, type View } from '../observer/view'
 import { resolveOpeningTime } from '../scenarios/time'
@@ -93,6 +94,7 @@ function navigation(entry: Reader<MeteorRef>) {
     sighting: optional(record({ instant: finite, mag: finite })),
     featured: crossing,
     celestial: nullable(celestial),
+    openingComet: optional(oneOf(...cometCatalog.map((a) => a.id))),
     previousView: nullable(mapView),
     marker: flag,
     framed: flag,
@@ -101,12 +103,14 @@ function navigation(entry: Reader<MeteorRef>) {
   })
 }
 type Navigation = ReturnType<ReturnType<typeof navigation>>
+type OptionalNavigation = 'sighting' | 'openingComet'
 export interface ObservationState {
   readonly utcMs: number
   readonly earliestUtcMs: number
   readonly view: Readonly<View>
   readonly rate: number
-  readonly navigation: (Omit<Navigation, 'sighting'> & Partial<Pick<Navigation, 'sighting'>>) | null
+  readonly navigation:
+    (Omit<Navigation, OptionalNavigation> & Partial<Pick<Navigation, OptionalNavigation>>) | null
   readonly drafts: readonly EditorDraft[]
 }
 
@@ -170,7 +174,9 @@ function observation(sky: Scenario, crossing: Reader<MeteorRef>): Reader<Observa
         path + '.earliestUtcMs',
         'The earlier rewind boundary expires at the configured start.',
       )
-    const { recent, sighting } = result.navigation ?? {}
+    const { recent, sighting, openingComet } = result.navigation ?? {}
+    if (openingComet && !cometCatalog.some((a) => a.id === openingComet && covers(a, start)))
+      invalid(path + '.navigation.openingComet', 'The opening comet is outside its modeled dates.')
     if (sighting && (!recent || sighting.instant < recent.utcMs || sighting.instant > result.utcMs))
       invalid(path + '.navigation.sighting', 'The sighting does not belong to this observation.')
     for (const { editor, field } of result.drafts) {

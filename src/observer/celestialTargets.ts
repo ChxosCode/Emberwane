@@ -1,6 +1,6 @@
 import { constellationAt } from '../astronomy/constellations'
 import type { CometId } from '../astronomy/comets/catalog'
-import { cometDirectory, cometMatches } from './cometTargets'
+import { cometDirectory, cometMatches, type CometDetails } from './cometTargets'
 import { normalizeName, type SkyIdentities } from '../astronomy/identities'
 import {
   eciToEquatorial,
@@ -42,6 +42,7 @@ export interface SkyChoice {
 }
 
 export interface Target extends SkyChoice {
+  readonly cometDetails?: CometDetails
   readonly position: Horizontal | null
   readonly visible: boolean
   readonly vertices: readonly Horizontal[]
@@ -56,7 +57,7 @@ export interface SkyContext {
   aspect: number
   blocked: (p: Horizontal) => boolean
   comets?: ReturnType<typeof cometDirectory>
-  height?: number
+  drawingHeight?: number
 }
 
 export function regionAt(env: Environment, p: Horizontal) {
@@ -120,7 +121,7 @@ export function skyTargets(context: SkyContext) {
     const known = entries.get(id)
     if (known) return known
     if (id.startsWith('comet:')) {
-      const comet = comets.resolve(id, view, aspect, context.height ?? 800)
+      const comet = comets.resolve(id, view, aspect, context.drawingHeight ?? 800)
       if (comet) entries.set(id, comet)
       return comet
     }

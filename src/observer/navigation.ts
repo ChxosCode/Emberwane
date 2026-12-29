@@ -1,4 +1,5 @@
 import { examples, type ExampleId, type ObservationBookmark } from './examples'
+import { cometName } from '../astronomy/comets/catalog'
 import { elapsedTime } from './playback'
 import type { Confirmation } from './workProtection'
 import type { FlightInspection } from './useFlightInspection'
@@ -23,14 +24,17 @@ const date = new Intl.DateTimeFormat('en-GB', {
 
 // The outer observation stays parked across any number of example switches.
 // Give navigation just its description, without handing UI controls the bookmark.
-export function describeOrigin(saved: ObservationBookmark | null): VisitOrigin | null {
+export function describeOrigin(
+  saved: ObservationBookmark | null,
+  title?: string | null,
+): VisitOrigin | null {
   if (!saved) return null
   const { playing, rate } = saved
   const name = !saved.observation
     ? 'Fictional demo'
-    : saved.flights || saved.entries
-      ? saved.shower.name
-      : 'Sky map'
+    : (title ??
+      cometName(saved.openingComet) ??
+      (saved.flights || saved.entries ? saved.shower.name : 'Sky map'))
   const time = saved.observation
     ? date.format(saved.utcMs) + ' · ' + new Date(saved.utcMs).toISOString().slice(11, 19) + ' UTC'
     : elapsedTime(saved.elapsedSeconds)

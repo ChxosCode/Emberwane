@@ -214,6 +214,7 @@ async function prepareWorkspace(
       present(layers, assets) {
         const controls: ObservationBookmark = {
           ...layers.controls,
+          ...(nav?.openingComet && { openingComet: nav.openingComet }),
           observation: { site: sky.site, epochUtcMs: sky.epochUtcMs },
           utcMs: observation.utcMs,
           earliestUtcMs: observation.earliestUtcMs,

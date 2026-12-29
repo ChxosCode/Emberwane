@@ -6,6 +6,8 @@ import type { CometId } from '../astronomy/comets/catalog'
 import { cometExamples, type ExampleId } from '../observer/examples'
 import { useCelestial } from '../observer/useCelestial'
 import { useNavigationSurface } from '../observer/navigationSurfaces'
+import { cometPlacement } from '../observer/cometPlacement'
+import CometReadings from './CometReadings.vue'
 import PanelClose from './PanelClose.vue'
 
 defineProps<{ covered: boolean; fromFind?: boolean; activeExample?: ExampleId | null }>()
@@ -28,15 +30,50 @@ const slim = computed(() => framed.value || magnified.value)
 const opposite = ref(false)
 const hovering = ref(false)
 const bounds = shallowRef<DOMRect | null>(null)
-// In portrait, opening a long disclosure may cover a low head even if
-// the compact card cleared it. Pick the larger side on explicit expansion.
-watch(expanded, (open) => {
-  const frame = nav.overlay
-  if (!open || !apparition.value || !frame || frame.width > 760 || frame.width > frame.height)
+const clearance = ref<number>()
+const cometAnchor = computed(() =>
+  apparition.value
+    ? nav.overlay?.anchors.find((a) => a.selected && a.id === target.value?.id)
+    : undefined,
+)
+const detailsId = computed(() =>
+  target.value?.cometDetails ? 'celestial-details comet-sections' : 'celestial-details',
+)
+function readingComet() {
+  const el = card.value
+  return hovering.value || (!!el && (el.scrollTop > 0 || !!el.querySelector(':focus')))
+}
+
+function placeComet() {
+  const el = card.value,
+    frame = nav.overlay,
+    anchor = cometAnchor.value
+  if (!el || !frame || !anchor) {
+    clearance.value = undefined
     return
-  const anchor = frame.anchors.find((a) => a.selected && a.kind !== 'figure')
-  if (anchor) opposite.value = anchor.y > frame.height / 2
-})
+  }
+  const { width, height } = frame
+  const side = height <= 600 ? width >= 560 : width >= 860
+  const margin = side
+    ? opposite.value
+      ? width - el.offsetLeft - el.offsetWidth
+      : el.offsetLeft
+    : opposite.value
+      ? el.offsetTop
+      : height - el.offsetTop - el.offsetHeight
+  const choice = cometPlacement({
+    width,
+    height,
+    side,
+    margin,
+    anchor,
+    cardWidth: el.offsetWidth,
+    cardHeight: expanded.value && !side ? Math.min(320, el.scrollHeight) : el.offsetHeight,
+    tail: nav.cometTailPixels(),
+  })
+  opposite.value = choice.opposite
+  clearance.value = side ? undefined : choice.edge
+}
 // Measure on resize and docking changes only. At 2°, Castor can fall
 // exactly behind the bottom card when looking toward the radiant.
 watch(card, (el, _, cleanup) => {
@@ -69,10 +106,11 @@ watch(
       point.y > box.bottom + radius
     )
       return
-    // A side placement gives a comet's long tail and its measurements
-    // independent vertical space on desktop. Keep it until a collision.
-    const side =
-      (frame.width >= 560 && frame.height <= 600) || (frame.width >= 860 && apparition.value)
+    if (apparition.value) {
+      if (!readingComet()) placeComet()
+      return
+    }
+    const side = frame.width >= 560 && frame.height <= 600
     const offset = side ? frame.width / 2 - point.x : point.y - frame.height / 2
     if (Math.abs(offset) > 12) opposite.value = offset > 0
   },
@@ -98,6 +136,31 @@ const state = computed(() =>
       : framed.value
         ? 'framed:' + target.value?.id
         : (target.value?.id ?? (nav.canBack ? 'back' : '')),
+)
+
+// Sample the plume on opening, disclosure or rotation. A changing clock
+// must not cause the card to follow the tail while someone is reading.
+watch(
+  [
+    card,
+    state,
+    expanded,
+    () => cometAnchor.value?.id,
+    () => nav.overlay?.width,
+    () => nav.overlay?.height,
+  ],
+  () => {
+    if (apparition.value) placeComet()
+    else clearance.value = undefined
+  },
+  { flush: 'post' },
+)
+watch(
+  () => nav.cometStatus,
+  (status) => {
+    if (status === 'ready' && apparition.value && !readingComet()) placeComet()
+  },
+  { flush: 'post' },
 )
 
 // Follow a committed choice, not the live coordinates. A one-second sky
@@ -156,6 +219,7 @@ const firstReading = computed(() => {
     data-guide-obstacle
     class="celestial-card ui-panel ui-drawer"
     :class="{ 'just-back': state === 'back', slim, magnified, expanded, opposite, apparition }"
+    :style="clearance === undefined ? undefined : { '--comet-edge': clearance + 'px' }"
     @pointermove="hovering = $event.pointerType === 'mouse'"
     @pointerleave="hovering = false"
     tabindex="-1"
@@ -191,10 +255,11 @@ const firstReading = computed(() => {
         aria-label="Details"
         title="Details"
         class="compact-details ui-icon"
-        aria-controls="celestial-details"
+        :aria-controls="detailsId"
         :aria-expanded="expanded"
         @click="expanded = !expanded"
       >
+        <span v-if="apparition" class="detail-label">Details</span>
         <Info aria-hidden="true" />
       </button>
       <button
@@ -260,7 +325,9 @@ const firstReading = computed(() => {
         <span v-if="target.constellation && target.kind !== 'constellation'">{{
           target.constellation
         }}</span>
-        <span v-if="firstReading">{{ firstReading[0] }} {{ firstReading[1] }}</span>
+        <span v-if="firstReading && !(expanded && target.comet)"
+          >{{ firstReading[0] }} {{ firstReading[1] }}</span
+        >
         <span class="status">{{ target.status }}</span>
       </div>
       <small v-if="slim && expanded">{{ target.subtitle }}</small>
@@ -277,7 +344,7 @@ const firstReading = computed(() => {
           class="more"
           type="button"
           :aria-expanded="expanded"
-          aria-controls="celestial-details"
+          :aria-controls="detailsId"
           @click="expanded = !expanded"
         >
           Details <ChevronDown :size="15" aria-hidden="true" />
@@ -286,43 +353,50 @@ const firstReading = computed(() => {
       <small v-if="target.distanceDeg !== null && (!slim || expanded)" class="distance"
         >{{ target.distanceDeg.toFixed(2) }}° from {{ shower.singular }} radiant</small
       >
-      <div v-if="target.comet" class="comet-actions">
-        <small v-if="target.position && nav.cometStatus === 'preparing'" role="status"
-          >Preparing tail…</small
-        >
-        <div v-if="target.position && nav.cometStatus === 'failed'" role="status" class="actions">
-          <small>Tail unavailable.</small>
-          <button type="button" class="ui-button" @click="nav.retryComet()">Retry tail</button>
+      <CometReadings
+        v-if="target.cometDetails"
+        :key="target.id"
+        :expanded="expanded"
+        :readings="target.cometDetails"
+      >
+        <div class="comet-actions">
+          <small v-if="target.position && nav.cometStatus === 'preparing'" role="status"
+            >Preparing dust tail…</small
+          >
+          <div v-if="target.position && nav.cometStatus === 'failed'" role="status" class="actions">
+            <small>Dust tail unavailable.</small>
+            <button type="button" class="ui-button" @click="nav.retryComet()">Retry dust</button>
+          </div>
+          <div v-if="target.position" class="actions">
+            <button
+              type="button"
+              class="ui-button aim"
+              :disabled="!target.canCenter"
+              :aria-label="'Center ' + target.name"
+              @click="center(target.id)"
+            >
+              <LocateFixed :size="16" aria-hidden="true" /> Center
+            </button>
+            <button
+              v-if="target.canFrame"
+              type="button"
+              class="ui-button"
+              @click="nav.frame(target.id)"
+            >
+              <Scan :size="16" aria-hidden="true" /> Frame tail
+            </button>
+            <button
+              v-else-if="target.code && target.constellation"
+              class="ui-button"
+              type="button"
+              @click="nav.showFigure(target.code)"
+            >
+              Show {{ target.constellation }}
+            </button>
+          </div>
         </div>
-        <div v-if="target.position" class="actions">
-          <button
-            type="button"
-            class="ui-button aim"
-            :disabled="!target.canCenter"
-            :aria-label="'Center ' + target.name"
-            @click="center(target.id)"
-          >
-            <LocateFixed :size="16" aria-hidden="true" /> Center
-          </button>
-          <button
-            v-if="target.canFrame"
-            type="button"
-            class="ui-button"
-            @click="nav.frame(target.id)"
-          >
-            <Scan :size="16" aria-hidden="true" /> Frame tail
-          </button>
-          <button
-            v-else-if="target.code && target.constellation"
-            class="ui-button"
-            type="button"
-            @click="nav.showFigure(target.code)"
-          >
-            Show {{ target.constellation }}
-          </button>
-        </div>
-      </div>
-      <dl v-show="expanded" id="celestial-details" class="ui-readings">
+      </CometReadings>
+      <dl v-else v-show="expanded" id="celestial-details" class="ui-readings">
         <template
           v-for="[name, value] in firstReading && !slim ? target.details.slice(1) : target.details"
           :key="name"
@@ -406,7 +480,8 @@ const firstReading = computed(() => {
     filter: drop-shadow(0 1px 1px Canvas);
   }
 }
-.compact-details {
+.compact-details,
+.detail-label {
   display: none;
 }
 .celestial-card {
@@ -539,6 +614,47 @@ dl {
     calc(100dvh - var(--reserve-bottom) - var(--reserve-top)),
     max(185px, 50dvh - var(--reserve-bottom) - 24px)
   );
+}
+@media (max-width: 559px), (min-height: 601px) and (max-width: 859px) {
+  .apparition .compact-details {
+    display: inline-flex;
+  }
+  .apparition .compact-details[aria-expanded='true'] {
+    color: var(--mint);
+    background: var(--selected);
+  }
+  .apparition .more {
+    display: none;
+  }
+  .apparition.expanded .summary {
+    margin-top: 0;
+  }
+  .apparition.expanded .readout {
+    margin-block: var(--space-1);
+  }
+  .celestial-card.apparition {
+    --reserved: var(--reserve-bottom);
+    max-height: min(
+      calc(100dvh - var(--reserve-bottom) - var(--reserve-top)),
+      clamp(128px, calc(var(--comet-edge, 50dvh) - var(--reserved) - 24px), 320px)
+    );
+  }
+  .celestial-card.apparition.opposite {
+    --reserved: var(--reserve-top);
+  }
+}
+@media (min-width: 380px) and (max-width: 859px) and (min-height: 601px) {
+  .apparition .heading:not(:has(.back)) .compact-details {
+    width: auto;
+    padding-inline: var(--space-2);
+  }
+  .apparition .heading:not(:has(.back)) .detail-label {
+    display: inline;
+    font-size: var(--size-note);
+  }
+  .apparition .heading:not(:has(.back)) .detail-label + svg {
+    display: none;
+  }
 }
 @media (min-width: 860px) and (min-height: 601px) {
   .celestial-card.apparition {

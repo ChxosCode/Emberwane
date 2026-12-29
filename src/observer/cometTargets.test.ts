@@ -6,6 +6,7 @@ import { observeAt } from '../astronomy/observation'
 import type { ObserverSite } from '../astronomy/earth'
 import { dustInterval } from '../astronomy/comets/dustGrid'
 import { reconstructDust } from '../astronomy/comets/historicalDust'
+import type { CometMaps } from '../astronomy/comets/tail'
 import { parseCatalog } from '../renderer/catalog'
 import type { createRenderer } from '../renderer/renderer'
 import { defaultConditions, environment } from '../simulation/visibility/environment'
@@ -106,24 +107,21 @@ it.each([view, { azimuth: 359.9, altitude: 3, fov: 2 }, { azimuth: 180, altitude
   },
 )
 
-it('gives an overlapping star priority over the M4 tail and lets keyboard users frame and return', () => {
-  const { site, utc } = references.M4
-  const env = shallowRef(at(site, Date.parse(utc)))
-  const id = 'mcnaught'
-  const { before, after, mix } = dustInterval(id, env.value.sky.utcMs)!
-  const maps = {
-    before: reconstructDust({ id, site, utcMs: before }),
-    after: reconstructDust({ id, site, utcMs: after }),
-    mix,
-  }
-  const camera = { azimuth: 242.8, altitude: 4.66, fov: 32 },
-    initial = { ...camera }
+function navigation(
+  sky: ReturnType<typeof at>,
+  camera: typeof view,
+  maps: CometMaps | null = null,
+) {
+  const surface = { clientWidth: 1280, clientHeight: 800, height: 800 } as HTMLCanvasElement
   const pickStars = vi.fn(() => [] as { hip: number; distance: number }[])
   const renderer = {
     cometMaps: () => maps,
-    cometStatus: () => 'ready',
+    cometStatus: () => (maps ? 'ready' : 'failed'),
     setGuides: () => null,
-    project: () => null,
+    project: (target: Parameters<typeof skyProjection>[1]) => {
+      const q = skyProjection(camera, target, 1.6)
+      return q ? { x: (q.x + 1) * 50, y: (1 - q.y) * 50 } : null
+    },
     pickStars,
   } as unknown as Awaited<ReturnType<typeof createRenderer>>
   const scope = effectScope()
@@ -131,10 +129,10 @@ it('gives an overlapping star priority over the M4 tail and lets keyboard users 
   const nav = scope.run(() =>
     provideCelestial({
       active: ref(false),
-      canvas: shallowRef({ clientWidth: 1280, clientHeight: 800 } as HTMLCanvasElement),
+      canvas: shallowRef(surface),
       view: camera,
       display,
-      env,
+      env: shallowRef(sky),
       obstruction: shallowRef(clear),
       inspecting: () => false,
       move(next, arrived) {
@@ -150,6 +148,90 @@ it('gives an overlapping star priority over the M4 tail and lets keyboard users 
   )!
   nav.attach(catalog)
   nav.render(renderer, [], null)
+  return { nav, pickStars, renderer, surface, scope }
+}
+
+it('ignores the twilight head at Duluth without preventing deliberate selection or centering', () => {
+  const sky = at(references.N4.site, Date.parse('2020-07-15T02:22Z'))
+  const camera = { azimuth: 321.9, altitude: 16.9, fov: 32 }
+  const { nav, scope } = navigation(sky, camera)
+  nav.identifyCenter()
+  expect(nav.selected).toBeNull()
+  nav.select('comet:neowise')
+  expect(nav.selected).toMatchObject({
+    visible: false,
+    canCenter: true,
+    status: 'Bright sky · Difficult to see',
+  })
+  nav.center('comet:neowise')
+  expect(nav.canBack).toBe(true)
+  expect(camera.fov).toBe(32)
+  scope.stop()
+})
+
+it('updates the pick threshold when only drawing resolution changes and keeps the same photometry', () => {
+  const sky = at(references.N4.site, Date.parse('2020-07-15T02:32Z'))
+  const { nav, scope, renderer, surface } = navigation(sky, { ...view })
+  nav.center('comet:neowise')
+  expect(nav.selected?.visible).toBe(false)
+  const details = nav.selected?.details
+  surface.height = 1600
+  nav.render(renderer, [], null)
+  expect(nav.selected?.visible).toBe(true)
+  expect(nav.selected?.details).toEqual(details)
+  nav.clear()
+  nav.identifyCenter()
+  expect(nav.selected?.id).toBe('comet:neowise')
+  scope.stop()
+})
+
+it('picks, projects and frames the rendered plasma even without a dust worker', () => {
+  const { site, utc } = references.H1
+  const camera = { azimuth: 317, altitude: 17, fov: 32 }
+  const { nav, scope, renderer } = navigation(at(site, Date.parse(utc)), camera)
+  expect(nav.cometTailPixels()).toEqual([])
+  // Four rays on the visible filament in the 1280 × 800 guided opening.
+  for (const [x, y] of [
+    [630, 320],
+    [608, 345],
+    [646, 298],
+    [680, 259],
+  ] as const) {
+    nav.pick(renderer, x, y, false)
+    expect(nav.selected?.id).toBe('comet:hale-bopp')
+    nav.clear()
+  }
+  nav.select('comet:hale-bopp')
+  expect(nav.selected?.canFrame).toBe(false)
+  const pixels = nav.cometTailPixels()
+  expect(pixels.length).toBeGreaterThan(1)
+  expect(pixels.every((p) => p.x >= 0 && p.x <= 1280 && p.y >= 0 && p.y <= 800)).toBe(true)
+  expect(pixels.some((p) => p.y < 200)).toBe(true)
+  const cropped = navigation(at(site, Date.parse(utc)), { azimuth: 317, altitude: 24, fov: 5 })
+  cropped.nav.select('comet:hale-bopp')
+  expect(cropped.nav.selected).toMatchObject({
+    canFrame: true,
+    status: 'Head outside view · Tail in view',
+  })
+  cropped.nav.frame('comet:hale-bopp')
+  expect(cropped.nav.canBack).toBe(true)
+  cropped.scope.stop()
+  scope.stop()
+})
+
+it('gives an overlapping star priority over the M4 tail and lets keyboard users frame and return', () => {
+  const { site, utc } = references.M4
+  const sky = at(site, Date.parse(utc))
+  const id = 'mcnaught'
+  const { before, after, mix } = dustInterval(id, sky.sky.utcMs)!
+  const maps = {
+    before: reconstructDust({ id, site, utcMs: before }),
+    after: reconstructDust({ id, site, utcMs: after }),
+    mix,
+  }
+  const camera = { azimuth: 242.8, altitude: 4.66, fov: 32 },
+    initial = { ...camera }
+  const { nav, pickStars, renderer, scope } = navigation(sky, camera, maps)
   pickStars.mockReturnValueOnce([{ hip: 36850, distance: 3 }])
   nav.pick(renderer, 640, 400, true)
   expect(nav.selected?.id).toBe('star:36850')
@@ -161,6 +243,7 @@ it('gives an overlapping star priority over the M4 tail and lets keyboard users 
     canFrame: true,
     status: expect.stringContaining('Tail in view'),
   })
+  expect(nav.cometTailPixels().length).toBeGreaterThan(1)
   expect(camera).toEqual(initial)
   nav.frame(nav.selected!.id)
   expect(camera).not.toEqual(initial)

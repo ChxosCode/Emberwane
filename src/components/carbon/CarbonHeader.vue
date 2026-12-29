@@ -7,6 +7,7 @@ import { meteorStatus } from '../../observer/activityReadings'
 const props = defineProps<{
   inspecting: boolean
   mapped: boolean
+  cometObservation: boolean
   compact: boolean
   expanded: boolean
   covered: boolean
@@ -20,7 +21,9 @@ const props = defineProps<{
 defineEmits<{ settings: []; toggle: []; find: []; scenario: [] }>()
 const shortcut = useShortcutTitle()
 const stamp = computed(() => props.date.split('·').at(-1)?.trim())
-const status = computed(() => (props.mapped ? meteorStatus(props) : null))
+const status = computed(() =>
+  props.mapped && !props.cometObservation ? meteorStatus(props) : null,
+)
 </script>
 
 <template>
@@ -43,7 +46,7 @@ const status = computed(() => (props.mapped ? meteorStatus(props) : null))
           <strong>{{ name }}</strong>
           <span v-if="status" class="activity-state">{{ status.label }}</span>
         </span>
-        <small v-if="date">{{ date }}</small>
+        <small v-if="date">{{ cometObservation && compact ? stamp : date }}</small>
       </span>
       <ChevronDown aria-hidden="true" :size="15" />
     </button>

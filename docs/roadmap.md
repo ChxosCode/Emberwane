@@ -2,7 +2,7 @@
 
 **Working roadmap · December 28, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. The [Milestone 9 retrospective](milestone-9-retrospective.md) covers Scenarios and Aurora, the subsequent Carbon redesign and atmospheric development through P5. Future milestone order remains flexible. Work on historical comets is underway.
 
-**[Comets · Phase E](comet-observation.md) · Implemented locally for review.** [M14](#14-comets) brings three historical apparitions to the main sky, Find, Observation settings and Explore. The local branch `codex/m14-comets` starts at `2e8bde8` on M9.
+**[Comets · Phase E.1](comet-observation.md#phase-e1-review) · Implemented locally for review.** [M14](#14-comets) refines observing windows, comet setup, identification and private workspace continuity. The local branch `codex/m14-comets` starts at `2e8bde8` on M9.
 
 **Tester deployment is on hold.** The [original 9I qualification](scenario-qualification.md#local-qualification-results) applies to `4dbc017`. The [focused P5 results](carbon-polish.md#focused-verification--december-27-2026) apply to `702644c`. Revisit a current candidate when testing resumes. Integration into main and publication to GitHub Pages require separate approval. [Six research questions](carbon-polish.md#remaining-evidence) remain open.
 
@@ -199,7 +199,7 @@ Watch Earth’s shadow cross the [mapped lunar surface](moon-and-atmosphere.md#l
 
 ## 14. Comets
 
-**[Phase E](comet-observation.md) ready for local review.** Choose the date, UTC and site or visit a temporary example. Find a [known comet](feature-backlog.md#23-comets) by name or designation, ask for a suggested time at your site or select a visible head or exposed tail. Details distinguish calculated positions, estimated coma brightness and illustrated structure.
+**[Phase E.1](comet-observation.md#phase-e1-review) ready for local review.** Choose the date, UTC and site or visit a temporary example. Find a [known comet](feature-backlog.md#23-comets) by name or designation, ask for a suggested time at your site or select a visible head or exposed tail. Details distinguish calculated positions, estimated coma brightness and illustrated structure.
 
 The main sky uses the Integrated response from [Phase D](comet-visibility.md) with Refined Hybrid II dust and the [reviewed brightness model](comet-photometry.md#mcnaught-after-maximum). The three windows cover 424 UTC days across Hale-Bopp in 1997, McNaught in 2006–07 and NEOWISE in 2020. The separate research viewer retains comparison controls. The [creative extension](feature-backlog.md#313-extreme-comet-apparitions), arbitrary placement and a comet editor remain outside this scope.
 
@@ -211,7 +211,8 @@ The main sky uses the Integrated response from [Phase D](comet-visibility.md) wi
 | C.2.1 | [Activity, photometry and coma evolution](comet-activity.md) · compact graph and corrected historical checks | Refined            |
 | C.2.2 | [Historical dust dynamics and refined Hybrid rendering](comet-dust.md) · dust cohesion and visual character  | II adopted         |
 | D     | [Environmental visibility, integration and performance](comet-visibility.md)                                 | Integrated adopted |
-| E     | [Observation and discovery](comet-observation.md) · main sky, identification, visits and suggested times     | Local review       |
+| E     | [Observation and discovery](comet-observation.md) · main sky, identification, visits and suggested times     | Integrated locally |
+| E.1   | [Observation quality and interaction refinement](comet-observation.md#phase-e1-review) · E-R01 through E-R07 | Local review       |
 | F     | Historical comparison and integrated verification                                                            | Proposed           |
 
 ## 15. Living Environments

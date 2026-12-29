@@ -1,6 +1,7 @@
 import { observingConditions } from '../simulation/visibility/environment'
 import type { AuroraSettings } from '../simulation/aurora/types'
 import { shallowReactive } from 'vue'
+import type { CometId } from '../astronomy/comets/catalog'
 import { observeAt, type Observation } from '../astronomy/observation'
 import { parseUtc } from '../astronomy/time'
 import { initialChoices, modelReason, showerRegistry, streamMetrics } from '../simulation/showers'
@@ -17,7 +18,7 @@ export function locationFields({ epochUtcMs, site }: Observation) {
 
 /** One dialog visit. Share observing conditions, but keep the physical choices
  * for each shower separate. A fixture may supply a definition outside the catalog. */
-export function setupDraft(setup: ObservationSetup) {
+export function setupDraft(setup: ObservationSetup, openingComet?: CometId) {
   const { shower, observation, conditions, model, profile, structure, minimumMg, ...shared } = setup
   const current = shallowReactive({
     shower,
@@ -40,6 +41,11 @@ export function setupDraft(setup: ObservationSetup) {
   return shallowReactive({
     choices,
     current,
+    // The search target and the choice to point the camera are independent.
+    // Neither belongs to the portable observation or its scientific options.
+    requestedComet: openingComet,
+    centerComet: openingComet,
+    skipOpening: false,
     location: shallowReactive(locationFields(observation)),
     options: shallowReactive({ ...shared, conditions: { ...conditions } }),
   })

@@ -53,17 +53,19 @@ function grains(map: DustFrame, x: number, y: number, radius: number) {
   return taper * (map.id === 'neowise' ? 0.47 : 0.53) * primary
 }
 
-// Resolve the continuous ion spine and its diffuse skirt. Ignore detached
-// fine filaments whose apparent strength depends on pixel footprint.
-function plasma(activity: CometActivity, x: number, y: number) {
+// Match the continuous ion spine and its diffuse skirt in refinedIon.
+// Detached fine filaments alone remain a poor target for identification.
+function plasma(activity: CometActivity, x: number, y: number, pixel: number) {
   const t = y / activity.plasmaLengthDeg
   if (t <= 0 || t >= 1.18) return 0
   const wave = 1.21 * y - activity.days * 24 * 1.9
   const axis =
     0.2 * Math.sin(0.57 * wave) + 0.18 * Math.sin(0.73 * wave + 1.9) + 0.12 * Math.sin(2.1 * wave)
-  const d = x / (0.026 + 0.022 * y + 0.028 * t) - axis
-  const spine = (0.81 + 0.19 * Math.cos(wave)) * Math.exp((-0.5 * d * d) / 0.058)
-  const profile = 0.33 * Math.exp(-0.5 * (0.62 * d) ** 2) + (0.23 * spine) / Math.sqrt(0.058)
+  const width = 0.026 + 0.022 * y + 0.028 * t
+  const d = x / width - axis
+  const variance = 0.058 + ((0.48 * pixel) / width) ** 2
+  const spine = (0.81 + 0.19 * Math.cos(wave)) * Math.exp((-0.5 * d * d) / variance)
+  const profile = 0.33 * Math.exp(-0.5 * (0.62 * d) ** 2) + (0.23 * spine) / Math.sqrt(variance)
   const gap = (Math.sin(wave * 0.31) + 0.62) / 0.18
   const fade = 1 - 0.46 * smooth(0.065, 0.46, t) * Math.exp(-0.5 * gap * gap)
   const gain = activity.id === 'hale-bopp' ? 0.56 : activity.id === 'mcnaught' ? 0.06 : 0.094
@@ -78,16 +80,16 @@ function plasma(activity: CometActivity, x: number, y: number) {
   )
 }
 
-function tail(maps: CometMaps, head: CometReading, env: Environment, blocked: Blocked) {
+function validMaps(maps: CometMaps, head: CometReading, env: Environment) {
   const { before, after, mix } = maps
   const { site, utcMs } = env.sky
   // Guides can use the whole-second snapshot while the renderer interpolates
   // a fractional instant. A map from a previous seek or site is never valid.
-  if (!(mix >= 0 && mix <= 1 && after.utcMs > before.utcMs)) return
+  if (!(mix >= 0 && mix <= 1 && after.utcMs > before.utcMs)) return false
   const at = before.utcMs + mix * (after.utcMs - before.utcMs)
-  if (!(Math.abs(at - head.utcMs) < 1000 && Math.abs(at - utcMs) < 1000)) return
+  if (!(Math.abs(at - head.utcMs) < 1000 && Math.abs(at - utcMs) < 1000)) return false
   const interval = dustInterval(head.id, at)
-  if (!interval || interval.before !== before.utcMs || interval.after !== after.utcMs) return
+  if (!interval || interval.before !== before.utcMs || interval.after !== after.utcMs) return false
   for (const frame of [before, after]) {
     if (
       frame.id !== head.id ||
@@ -97,8 +99,22 @@ function tail(maps: CometMaps, head: CometReading, env: Environment, blocked: Bl
       frame.site.longitudeDeg !== site.longitudeDeg ||
       frame.site.elevationM !== site.elevationM
     )
-      return
+      return false
   }
+  return true
+}
+
+// A null pair means the renderer has no dust yet. Plasma uses the current
+// apparition alone. Never accept an inconsistent sky or stale map pair.
+function tail(
+  maps: CometMaps | null,
+  head: CometReading,
+  env: Environment,
+  blocked: Blocked,
+  pixel = 0,
+) {
+  const { utcMs } = env.sky
+  if (Math.abs(head.utcMs - utcMs) >= 1000 || (maps && !validMaps(maps, head, env))) return
   const activity = activityAt(head.id, head.utcMs)
   const up = head.antiSunEnu
   if (!activity || !up) return
@@ -117,9 +133,12 @@ function tail(maps: CometMaps, head: CometReading, env: Environment, blocked: Bl
   const strength = (p: Horizontal, ray: Vec3, x: number, y: number, r: number, coarse = false) => {
     // Leave the bright inner concentration to normal point identification.
     if (r < activity.comaDiameterDeg * 0.72 || ray.z <= 0) return 0
-    let power = gain * ((1 - mix) * grains(before, x, y, r) + mix * grains(after, x, y, r))
+    let power = maps
+      ? gain *
+        ((1 - maps.mix) * grains(maps.before, x, y, r) + maps.mix * grains(maps.after, x, y, r))
+      : 0
     if (head.id === 'neowise') power *= 0.3 + 0.58 * smooth(0.004, 0.26, power)
-    const ion = plasma(activity, x, y)
+    const ion = plasma(activity, x, y, pixel)
     if (power < 0.0003 && ion < minimum) return 0
     if (
       blocked(p) ||
@@ -154,20 +173,21 @@ function tail(maps: CometMaps, head: CometReading, env: Environment, blocked: Bl
 
 /** Only use an exact tail sightline as a fallback after point hits. */
 export function tailAt(
-  maps: CometMaps,
+  maps: CometMaps | null,
   head: CometReading,
   env: Environment,
   blocked: Blocked,
   p: Horizontal,
+  pixel = 0,
 ) {
-  return p.altitudeDeg > 0 && (tail(maps, head, env, blocked)?.signal(p) ?? 0) >= minimum
+  return p.altitudeDeg > 0 && (tail(maps, head, env, blocked, pixel)?.signal(p) ?? 0) >= minimum
 }
 
 /** Search the angular plane, with finer spacing near the head. Use catalog
  * cloud columns for the search and recheck only finalists at full precision.
  * Return stronger knots first for the label when the head itself is hidden. */
 export function tailPoints(
-  maps: CometMaps,
+  maps: CometMaps | null,
   head: CometReading,
   env: Environment,
   blocked: Blocked,
@@ -180,13 +200,16 @@ export function tailPoints(
     const light = signal(point)
     if (light >= minimum) points.push({ point, light })
   }
-  const extent = Math.max(maps.before.coverageDeg, maps.after.coverageDeg)
+  const dustExtent = maps ? Math.max(maps.before.coverageDeg, maps.after.coverageDeg) : 0
+  const extent = Math.max(dustExtent, 1.18 * activity.plasmaLengthDeg)
   for (let r = Math.max(0.3, activity.comaDiameterDeg); r < extent; r *= 1.5) {
     const z = Math.cos(r * DEG),
       s = Math.sin(r * DEG)
     let best = minimum,
       point: Horizontal | undefined
-    for (let i = 0; i < 64; i++) {
+    // Beyond the available dust, only the anti-solar spine needs a probe.
+    const samples = r < dustExtent ? 64 : 1
+    for (let i = 0; i < samples; i++) {
       const angle = (i * Math.PI) / 32
       const a = Math.sin(angle),
         b = Math.cos(angle)

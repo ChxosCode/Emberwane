@@ -1,4 +1,5 @@
 import { parseUtc } from '../astronomy/time'
+import { cometCatalog } from '../astronomy/comets/catalog'
 import type { EditorDraft, WorkingSnapshot } from '../persistence/workspace'
 import { checkShower, currentCatalog } from '../scenarios/compatibility'
 import type { Scenario, ScenarioIssue } from '../scenarios/types'
@@ -128,6 +129,16 @@ function readSetup(scenario: Scenario, rows: readonly EditorDraft[]): SetupDraft
       draft.choices.find((c) => c.shower === choice.shower)!,
       choice,
     )
+
+  // A user may have changed the date since choosing the target, or still
+  // be typing an invalid date. Check IDs here and visibility at application.
+  const comet = (key: string) => {
+    const id = fields.get(key)
+    return id === undefined ? undefined : (cometCatalog.find((c) => c.id === id)?.id ?? invalid())
+  }
+  draft.requestedComet = comet('comet.requested')
+  draft.centerComet = comet('comet.center')
+  draft.skipOpening = fields.get('opening.skip') === 'true'
 
   // Only canonical strings emitted by setupDrafts can become options. This
   // also rejects coercions such as an empty seed silently becoming zero.

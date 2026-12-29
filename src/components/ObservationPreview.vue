@@ -12,7 +12,13 @@ const props = defineProps<{
   calendarUnavailable: boolean
   seedError: string
   busy: boolean
-  comet?: { name: string; azimuthDeg: number; altitudeDeg: number; status: string } | undefined
+  comet?:
+    | {
+        name: string
+        status: string
+        head?: { altitude: string; azimuth: string; contrast: string }
+      }
+    | undefined
 }>()
 defineEmits<{ enable: [] }>()
 const id = useId()
@@ -43,7 +49,7 @@ defineExpose({
         <component :is="warning ? TriangleAlert : Telescope" :size="16" aria-hidden="true" />
         <strong v-if="issue" id="setup-issue">{{ issue }}</strong>
         <strong v-else-if="comet" role="status" aria-atomic="true" id="setup-issue">
-          {{ comet.name }} · {{ comet.status || comet.altitudeDeg.toFixed(1) + '° ALT' }}
+          {{ comet.name }} · {{ comet.status || comet.head?.altitude + ' ALT' }}
         </strong>
         <strong v-else role="status" aria-atomic="true" id="setup-issue">
           {{ assessment?.label || 'Meteor flights on' }}
@@ -65,13 +71,13 @@ defineExpose({
       </div>
       <div v-if="preview" class="values">
         <span v-if="comet"
-          >Head azimuth<strong>{{ comet.azimuthDeg.toFixed(1) }}°</strong></span
+          >Head azimuth<strong>{{ comet.head?.azimuth ?? '—' }}</strong></span
         >
         <span v-else
           >Activity<strong>{{ activity }}<span class="ui-sr-only"> of peak</span></strong></span
         >
         <span v-if="comet"
-          >Meteors<strong>{{ activity }}<span class="ui-sr-only"> of peak</span></strong></span
+          >Contrast<strong class="contrast">{{ comet.head?.contrast ?? '—' }}</strong></span
         >
         <span v-else
           >Radiant<strong>{{
@@ -105,6 +111,10 @@ defineExpose({
       role="group"
       aria-label="Preview details"
     >
+      <p v-if="comet?.head">
+        {{ comet.name }} · {{ comet.head.azimuth }} AZ · {{ comet.head.altitude }} ALT · Expected
+        coma contrast · {{ comet.head.contrast }}
+      </p>
       <p v-if="assessment?.advice">{{ comet ? 'Meteor shower · ' : '' }}{{ assessment.advice }}</p>
       <p v-if="assessment && assessment.warnings.length > 1" class="warning">
         {{ assessment.warnings.slice(1).join(' · ') }}
@@ -186,6 +196,10 @@ defineExpose({
   font: 500 14px/1.4 var(--carbon-mono);
   letter-spacing: -0.5px;
   color: var(--text);
+}
+.values .contrast {
+  font: 550 13px/1.5 var(--font-ui);
+  overflow-wrap: anywhere;
 }
 .toggle.ui-icon {
   position: absolute;

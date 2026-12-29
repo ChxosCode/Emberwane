@@ -9,7 +9,7 @@ import { quantity, unitName } from '../observer/controlSemantics'
 import { shouldCommitDraft } from '../observer/draftValidation'
 import { revealEditor } from '../observer/keyboardViewport'
 
-const props = defineProps<{ location: SetupDraft['location'] }>()
+const props = defineProps<{ location: SetupDraft['location']; siteFirst: boolean }>()
 const id = useId()
 const chicago = exampleObservation('watch').site
 const atChicago = computed(() => {
@@ -170,6 +170,7 @@ defineExpose({ resetDraft })
 
 <template>
   <span hidden :id="id + '-utc'">All dates and times are UTC.</span>
+  <slot v-if="!siteFirst" name="shower" />
   <template v-for="(group, index) in [rows.slice(0, 2), rows.slice(2)]" :key="index">
     <div v-if="index" class="location-heading">
       <h3><MapPin :size="16" />Observing site</h3>
@@ -209,11 +210,37 @@ defineExpose({ resetDraft })
         </template>
       </div>
     </div>
-    <slot v-if="!index" />
+    <template v-if="!index && !siteFirst">
+      <slot name="center" />
+      <slot name="shortcuts" />
+    </template>
   </template>
   <small :id="id + '-sign'">Use negative coordinates for south and west.</small>
+  <slot v-if="siteFirst" name="center" />
+  <slot name="opening" />
+  <details v-if="siteFirst" class="shower-options">
+    <summary><slot name="showerSummary" /></summary>
+    <div>
+      <slot name="shower" />
+      <slot name="shortcuts" />
+    </div>
+  </details>
 </template>
 <style scoped>
+.shower-options {
+  border-top: 1px solid var(--line);
+}
+.shower-options summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 9px 0;
+}
+.shower-options > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
 .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

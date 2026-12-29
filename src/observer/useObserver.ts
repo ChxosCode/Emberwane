@@ -17,6 +17,7 @@ import { provideGalaxy, protectsCrossing } from './useGalaxy'
 import { createFlight } from '../simulation/flights/model'
 import { provideCelestial, type SavedNavigation } from './useCelestial'
 import type { CometAim } from './cometSuggestion'
+import { cometName, type CometId } from '../astronomy/comets/catalog'
 import { provideRadiantStudy } from './useRadiantStudy'
 import { createCameraMotion } from './cameraMotion'
 import { captureObservation, type ObservationCapture } from './scenarioCapture'
@@ -267,6 +268,7 @@ export function useObserver(
   const entriesEnabled = ref(false)
   const allSky = ref(false)
   const example = ref<ExampleId | null>(null)
+  const openingComet = ref<CometId>()
   const exampleStatus = ref<ExampleStatus>('idle')
   const exampleError = ref('')
   const scenarioOpening = shallowRef<ScenarioOpening | null>(null)
@@ -274,7 +276,11 @@ export function useObserver(
   let checkpoint:
     { depart(): void; configured(custom: boolean): void; unprotected(): boolean } | undefined
   const priorObservation = shallowRef<ObservationBookmark | null>(null)
-  const visitOrigin = computed(() => describeOrigin(priorObservation.value))
+  const visitOrigin = computed(() => {
+    const parked = priorObservation.value
+    const link = parked?.openingComet && links.origin()?.link
+    return describeOrigin(parked, link ? (link.record?.name ?? link.importedTitle) : null)
+  })
   let installing = false
   const seed = ref(opening.seed)
   const minimumMg = ref(opening.minimumMg)
@@ -2134,6 +2140,7 @@ export function useObserver(
       }),
       featured: meteorReference(featured.value?.entry),
       celestial: position.selected,
+      ...(openingComet.value && { openingComet: openingComet.value }),
       previousView: position.previous && { ...position.previous },
       marker: position.marker,
       framed: position.framed,
@@ -2258,6 +2265,7 @@ export function useObserver(
     camera.finish()
     return {
       ...observationControls(),
+      ...(openingComet.value && { openingComet: openingComet.value }),
       ...(skyTime?.bookmark() ?? { observation: null, elapsedSeconds: clock.presentedSeconds }),
       ...configuration.value,
       allSky: allSky.value,
@@ -2320,6 +2328,7 @@ export function useObserver(
         stars.planets = display.planets
       }
       skyAtmosphere.value = saved.atmosphere
+      openingComet.value = saved.openingComet
       shower.value = saved.shower
       conditions.value = saved.conditions
       seed.value = saved.seed
@@ -2757,7 +2766,8 @@ export function useObserver(
     if (unsupported) throw new RangeError(unsupported)
     if (!settings.shower.massThresholds.includes(settings.minimumMg))
       throw new RangeError('Invalid minimum mass for this shower')
-    ask(setupDiscardsWork.value, replacementPrompt(settings.shower.name, true), () => {
+    const nextName = cometName(comet?.id) ?? settings.shower.name
+    ask(setupDiscardsWork.value, replacementPrompt(nextName, true), () => {
       const custom =
         !!example.value ||
         !skyTime ||
@@ -2777,6 +2787,7 @@ export function useObserver(
           endVisit()
           installObservation({
             ...settings,
+            ...(comet && { openingComet: comet.id }),
             ...(auroraUI.saved && { aurora: auroraUI.saved }),
             ...(clouds.saved && settings.atmosphere && { clouds: clouds.saved }),
             ...skyStart(settings.observation),
@@ -3390,6 +3401,7 @@ export function useObserver(
     view,
     allSky,
     example,
+    openingComet,
     exampleStatus,
     exampleError,
     visitOrigin,

@@ -88,8 +88,8 @@ const waiting = computed(
     </template>
     <span v-else-if="message" role="status">{{ message }}</span>
     <template v-else-if="cometFailed">
-      <span role="alert">Comet dust could not load. The rest of the sky is available.</span>
-      <button type="button" class="ui-primary" @click="emit('retryComet')">Retry tail</button>
+      <span role="alert">Dust tail unavailable. The rest of the sky is available.</span>
+      <button type="button" class="ui-primary" @click="emit('retryComet')">Retry dust</button>
     </template>
   </div>
 </template>

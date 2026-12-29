@@ -74,6 +74,29 @@ it('keeps Hale-Bopp’s plasma and dust selectable while leaving the gap alone',
   expect(tailAt(maps, head, env, open, p(320, 20))).toBe(false)
 })
 
+it('retains only the lit plasma of Hale-Bopp while dust is preparing or unavailable', () => {
+  const { head, env, sky } = fixture('H1')
+  const stream = p(318.6, 22.6)
+  expect(tailAt(null, head, env, open, stream)).toBe(true)
+  expect(tailAt(null, head, env, open, p(320.05, 17.71))).toBe(false)
+  expect(tailAt(null, head, env, open, p(320, 20))).toBe(false)
+  expect(tailAt(null, head, env, blocked, stream)).toBe(false)
+  expect(tailPoints(null, head, env, blocked)).toEqual([])
+  const points = tailPoints(null, head, env, open)
+  expect(points.length).toBeGreaterThan(1)
+  expect(points.every((q) => tailAt(null, head, env, open, q))).toBe(true)
+  const field = cloudField(defaultClouds('clear'), sky.utcMs, sky.site.elevationM)
+  const weather = placeRegion(
+    field,
+    'low',
+    'cloud',
+    cloudDirection(horizontalToEnu(stream)),
+    sky.utcMs,
+  )
+  const cloudy = environment(sky, { ...defaultConditions, weather, atmosphere: 2 })
+  expect(tailAt(null, head, cloudy, open, stream)).toBe(false)
+})
+
 it('rejects the faint NEOWISE fringe, empty sky and mismatched map pairs', () => {
   const { maps, head, env } = fixture('N4')
   const plume = p(334.45, 12.64)
@@ -95,4 +118,5 @@ it('offers no tail framing through daylight at Duluth', () => {
   const { maps, head, env } = fixture('N4', Date.parse('2020-07-15T17:00Z'))
   expect(head.altitudeDeg).toBeGreaterThan(0)
   expect(tailPoints(maps, head, env, open)).toEqual([])
+  expect(tailPoints(null, head, env, open)).toEqual([])
 })

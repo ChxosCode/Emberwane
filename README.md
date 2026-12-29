@@ -4,7 +4,7 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-**[Comets · Phase E](docs/comet-observation.md).** In the main app, run `npm run dev` and choose **Explore → Watch NEOWISE**. Try **Find → comets** for Hale-Bopp, McNaught and NEOWISE. Choose **Observe from here…** to review a suggested time for the current site. Click a visible head or bright tail to identify it.
+**[Comets · Phase E.1](docs/comet-observation.md).** In the main app, run `npm run dev` and choose **Explore → Watch NEOWISE**. Try **Find → comets** for Hale-Bopp, McNaught and NEOWISE. Choose **Observe from here…** to compare the suggested clear-sky contrast with the preview at the selected UTC. Brief opportunities are flagged. Click a visible head or bright tail to identify it.
 
 **[Comets · Phase D](docs/comet-visibility.md).** Run `npm run study:comets:live` and open `http://127.0.0.1:5197/`. Choose **Replay twilight** for 45 minutes of NEOWISE at dusk over Duluth in 15 seconds. **Split** compares Integrated with Refined Hybrid II. In **Sky**, use **Read visibility** or **Save reference** before changing clarity, light pollution, landscape or weather. This study runs separately from the application.
 

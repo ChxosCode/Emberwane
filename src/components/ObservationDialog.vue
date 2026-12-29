@@ -41,7 +41,13 @@ import ConditionsPanel from './ConditionsPanel.vue'
 import SkyDisplay from './SkyDisplay.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
 import { cometCatalog, cometPosition, covers, type CometId } from '../astronomy/comets'
-import { suggestCometTime, validCometSite, type CometAim } from '../observer/cometSuggestion'
+import {
+  suggestCometWindow,
+  validCometSite,
+  type CometAim,
+  type CometWindow,
+} from '../observer/cometSuggestion'
+import { assessComet } from '../astronomy/comets/visibility'
 import { terrainBlocks, type Terrain } from '../landscapes/obstruction'
 import type { Conditions } from '../simulation/visibility/environment'
 
@@ -49,6 +55,8 @@ const props = defineProps<
   SetupContext & {
     clouds?: Scenario['clouds']
     terrain: Terrain | null
+    openingComet?: CometId | undefined
+    exampleComet?: CometId | undefined
     preparation: { error: string; progress?: string } | null
     meteorCount: number
     savedName?: string | undefined
@@ -197,7 +205,12 @@ function confidence(model: ShowerModel) {
   return modelInfo(shower.value, model).confidence
 }
 const opening = shallowRef<ScenarioOpening | null>(null)
-const keepOpening = shallowRef(false)
+const keepOpening = computed({
+  get: () => !!opening.value && !draft.value?.skipOpening,
+  set: (keep: boolean) => {
+    if (draft.value) draft.value.skipOpening = !!opening.value && !keep
+  },
+})
 const nextOpening = computed(() => {
   if (!preview.value || !opening.value) return ''
   try {
@@ -207,8 +220,7 @@ const nextOpening = computed(() => {
     return ''
   }
 })
-const requested = shallowRef<CometId>()
-const center = shallowRef<CometId>()
+const requested = computed(() => draft.value?.requestedComet)
 const cometPanel = useTemplateRef('cometPanel')
 const currentTerrain = computed(() =>
   draft.value?.options.landscapeId === landscape.id ? props.terrain : null,
@@ -233,17 +245,35 @@ const proposal = computed(() => {
   const comet = cometCatalog.find((c) => c.id === requested.value)
   if (!form || !comet) return null
   const { latitudeDeg, longitudeDeg, elevationM } = form.location
-  const valid = validCometSite(form.location)
-  const instant = valid
-    ? suggestCometTime(
-        comet,
-        { latitudeDeg, longitudeDeg, elevationM },
-        searchConditions.value!,
-        currentTerrain.value,
-      )
-    : null
-  return { comet, valid, instant }
+  return {
+    comet,
+    site: { latitudeDeg, longitudeDeg, elevationM },
+    conditions: searchConditions.value!,
+    terrain: currentTerrain.value,
+  }
 })
+// A fresh request fills the form synchronously. For subsequent site and
+// condition edits, retire the previous suggestion before deferring the search.
+const suggestion = shallowRef<CometWindow | null>()
+watch(
+  proposal,
+  (input, _, cleanup) => {
+    suggestion.value = undefined
+    if (!input || !validCometSite(input.site)) return
+    const update = () => {
+      suggestion.value = suggestCometWindow(
+        input.comet,
+        input.site,
+        input.conditions,
+        input.terrain,
+      )
+    }
+    if (!dialog.value?.open) return update()
+    const timer = setTimeout(update, 160)
+    cleanup(() => clearTimeout(timer))
+  },
+  { flush: 'sync' },
+)
 const matching = computed(() => {
   const sky = preview.value?.optics.sky
   if (!sky) return null
@@ -262,13 +292,51 @@ const aim = computed((): CometAim | undefined => {
   const target = matching.value
   if (
     !target ||
-    target.comet.id !== center.value ||
+    target.comet.id !== draft.value?.centerComet ||
     target.head.altitudeDeg <= 0 ||
     (keepOpening.value && nextOpening.value)
   )
     return
   const { azimuthDeg, altitudeDeg } = target.head
   return { id: target.comet.id, azimuthDeg, altitudeDeg }
+})
+// The suggested time describes a clear sky. The preview always follows the
+// staged UTC, including current weather and aurora when present.
+const contrastLabels = {
+  prominent: 'Prominent',
+  faint: 'Faint',
+  difficult: 'Difficult',
+  obscured: 'Obscured',
+}
+const cometPreview = computed(() => {
+  const target = matching.value
+  const optics = preview.value?.optics
+  if (!optics || (!requested.value && !aim.value)) return
+  if (!target) {
+    const name = proposal.value?.comet.name
+    return name ? { name, status: 'Outside modeled dates' } : undefined
+  }
+  const { comet, head, status } = target
+  const { site, utcMs } = optics.sky
+  const assessment = assessComet({
+    id: comet.id,
+    site,
+    skyUtcMs: utcMs,
+    appearanceUtcMs: utcMs,
+    conditions: optics.conditions,
+    weather: optics.clouds?.weather ?? null,
+    terrain: currentTerrain.value,
+    probe: head,
+  })
+  return {
+    name: comet.name,
+    status,
+    head: {
+      altitude: head.altitudeDeg.toFixed(1) + '°',
+      azimuth: head.azimuthDeg.toFixed(1) + '°',
+      contrast: assessment ? contrastLabels[assessment.contrast] : '—',
+    },
+  }
 })
 const consequences = computed(() => {
   const result = setupConsequences(props, preview.value)
@@ -282,14 +350,14 @@ const consequences = computed(() => {
 })
 
 function useSuggestedTime() {
-  const selection = proposal.value
-  if (!draft.value || !selection?.instant) return
+  const selection = suggestion.value
+  if (!draft.value || !selection || !requested.value) return
   const iso = new Date(selection.instant).toISOString()
   draft.value.location.date = iso.slice(0, 10)
   draft.value.location.time = iso.slice(11, 19)
   locationEditor.value?.resetDraft('utc')
   keepOpening.value = false
-  center.value = selection.comet.id
+  draft.value.centerComet = requested.value
 }
 function show(
   setup: ObservationSetup,
@@ -300,23 +368,30 @@ function show(
   if (dialog.value?.open) return
   const continuing = parked.value && !!draft.value
   const restored = continuing ? undefined : takeSetup?.()
+  const comet = destination && destination !== 'seed' ? destination : undefined
   if (!continuing) {
-    original = setupDraft(setup)
+    original = setupDraft(setup, props.openingComet)
     observerInvalid.value = simulationInvalid.value = false
-    draft.value = restored ?? setupDraft(setup)
+    const form = restored ?? setupDraft(setup, props.openingComet)
+    // Opening settings from a guided visit offers the same layout but keeps
+    // its original time and framing until the observer chooses otherwise.
+    if (!restored && props.exampleComet) form.requestedComet = props.exampleComet
+    if (comet) form.requestedComet = comet
+    draft.value = form
     tab.value = 'start'
   }
   // Find selects an existing row in the same draft as the radio buttons.
   // Preserve parked fields, including invalid text and per-shower choices.
   const choice = draft.value?.choices.find((c) => c.shower.id === showerId)
-  if (choice && draft.value) draft.value.current = choice
+  if (choice && draft.value) {
+    draft.value.requestedComet = undefined
+    draft.value.current = choice
+  }
   if (destination === 'seed') selectTab('meteors')
   else if (choice) selectTab('start')
-  if (!continuing || !opening.value) keepOpening.value = !!chosen
   opening.value = chosen
-  const comet = destination && destination !== 'seed' ? destination : undefined
-  if (comet) {
-    requested.value = comet
+  if (comet && draft.value) {
+    draft.value.requestedComet = comet
     selectTab('start')
     // Resumed or parked UTC fields can contain raw, uncommitted text.
     // Let the user explicitly replace these with the proposed time.
@@ -328,7 +403,7 @@ function show(
   dialog.value?.showModal()
   void nextTick(() => {
     if (!continuing) fields.value?.scrollTo(0, 0)
-    if (comet && cometPanel.value) {
+    if (cometPanel.value && tab.value === 'start' && (comet || !continuing)) {
       cometPanel.value.focus({ preventScroll: true })
       cometPanel.value.scrollIntoView({ block: 'nearest' })
       return
@@ -351,8 +426,6 @@ function show(
 }
 
 function forget() {
-  requested.value = undefined
-  center.value = undefined
   draft.value = undefined
   original = undefined
   parked.value = false
@@ -370,15 +443,19 @@ const changed = computed(
     !!draft.value &&
     (!original ||
       !!seedError.value ||
-      keepOpening.value !== !!opening.value ||
       !sameSettings(draft.value.location, original.location) ||
-      !sameSettings(setupDrafts(draft.value), setupDrafts(original))),
+      !sameSettings(setupDrafts(draft.value, false), setupDrafts(original, false))),
 )
 function park() {
   if (!draft.value || activating.value) return
-  if (!changed.value) return dismiss()
+  // A title-only visit can be recreated from the active sky. Keep a distinct
+  // Find request (even without a suitable time) without marking it as edited.
+  const distinctSearch =
+    requested.value && requested.value !== (props.exampleComet ?? props.openingComet)
+  if (!changed.value && !distinctSearch) return dismiss()
   parked.value = true
-  rail.dirty.settings = rail.drafts.settings = true
+  rail.drafts.settings = true
+  rail.dirty.settings = changed.value
   dialog.value?.close()
   emit('dismiss')
 }
@@ -491,16 +568,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
           "
           :seed-error="seedError"
           :busy="activating"
-          :comet="
-            matching && (requested || aim)
-              ? {
-                  name: matching.comet.name,
-                  azimuthDeg: matching.head.azimuthDeg,
-                  altitudeDeg: matching.head.altitudeDeg,
-                  status: matching.status,
-                }
-              : undefined
-          "
+          :comet="cometPreview"
           @enable="enableFlights"
         />
         <div
@@ -537,17 +605,26 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
               :aria-label="proposal.comet.name + ' observing time'"
             >
               <h3>{{ proposal.comet.name }} · {{ proposal.comet.designation }}</h3>
-              <template v-if="proposal.instant">
+              <p v-if="!validCometSite(proposal.site)">
+                Check the site coordinates for a suggested time.
+              </p>
+              <p v-else-if="suggestion === undefined">Checking observing times…</p>
+              <template v-else-if="suggestion">
                 <p>
-                  Suggested for this site · {{ setupDate(proposal.instant) }} ·
-                  {{ new Date(proposal.instant).toISOString().slice(11, 16) }} UTC
+                  Suggested for this site · {{ setupDate(suggestion.instant) }} ·
+                  {{ new Date(suggestion.instant).toISOString().slice(11, 16) }} UTC
                 </p>
-                <small
-                  >Uses solar and lunar light, sky brightness and clarity. Clouds may hide the
-                  comet.</small
+                <small role="status" aria-atomic="true">
+                  Clear-sky contrast · {{ contrastLabels[suggestion.contrast] }}
+                  <span v-if="suggestion.shortWindow" class="error brief-window">
+                    Brief window (under 10 min)</span
+                  >
+                </small>
+                <small v-if="clouds || aurora.science"
+                  >Clouds or aurora can reduce visibility.</small
                 >
                 <button
-                  v-if="proposal.instant !== preview?.observation.epochUtcMs"
+                  v-if="suggestion.instant !== preview?.observation.epochUtcMs"
                   type="button"
                   class="ui-button"
                   @click="useSuggestedTime"
@@ -555,149 +632,175 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
                   Use suggested time
                 </button>
               </template>
-              <p v-else-if="!proposal.valid">Check the site coordinates for a suggested time.</p>
               <p v-else>
                 No favorable sampled time here. Try a different site or the temporary example.
               </p>
             </section>
-            <div class="heading">
-              <h3><Sparkles :size="16" />Meteor shower</h3>
-              <small>{{
-                guide.seasonLabel ??
-                (shower.classification === 'synthetic' ? 'Synthetic shower' : 'Annual shower')
-              }}</small>
-            </div>
-            <div class="showers" role="radiogroup" aria-label="Meteor shower" ref="selector">
-              <label v-for="choice in draft.choices" :key="choice.shower.id">
-                <input
-                  name="meteor-shower"
-                  type="radio"
-                  :value="choice.shower.id"
-                  :checked="choice === draft.current"
-                  @change="draft.current = choice"
-                  aria-describedby="season"
-                />
-                <span>{{ choice.shower.name }}</span>
-              </label>
-            </div>
-            <details class="about">
-              <summary aria-label="About this shower" id="season">
-                <span
-                  ><template v-if="guide.peakDatesLabel"
-                    >Peak {{ guide.peakDatesLabel }} · </template
-                  ><template v-if="guide.speedKmS">{{ guide.speedKmS }} km/s · </template
-                  >{{ shower.parentBody ?? shower.source.label }}</span
-                >
-                <ChevronDown :size="14" />
-              </summary>
-              <dl class="ui-readings">
-                <template v-if="shower.parentBody"
-                  ><dt>Parent body</dt>
-                  <dd>{{ shower.parentBody }}</dd></template
-                >
-                <dt>{{ shower.classification === 'annual' ? 'IAU code' : 'Code' }}</dt>
-                <dd>{{ shower.id }}</dd>
-                <template v-if="shower.nominalZhr !== undefined"
-                  ><dt>Nominal peak ZHR</dt>
-                  <dd>{{ shower.nominalZhr }}</dd></template
-                >
-                <template v-if="guide.speedKmS"
-                  ><dt>Typical speed</dt>
-                  <dd>{{ guide.speedKmS }} km/s</dd></template
-                >
-                <dt>Radiant region</dt>
-                <dd>{{ guide.radiantRegion ?? guide.constellation }}</dd>
-                <template v-for="model in models" :key="model"
-                  ><dt>{{ modelLabels[model] }}</dt>
-                  <dd class="confidence">{{ confidence(model) }}</dd></template
-                >
-              </dl>
-              <p v-if="shower.nominalZhr">
-                Activity compares the incoming stream with its modeled peak. ZHR is the hourly rate
-                under ideal conditions with the radiant overhead. Local sightings depend on the sky
-                and observer.
-              </p>
-            </details>
-            <ObservationFields ref="locationEditor" :location="draft.location">
-              <label v-if="matching" class="entries comet-center">
-                <input
-                  type="checkbox"
-                  :checked="!!aim"
-                  @change="center = aim ? undefined : matching.comet.id"
-                  :disabled="matching.head.altitudeDeg <= 0 || (keepOpening && !!nextOpening)"
-                  :aria-label="'Center ' + matching.comet.name + ' at start'"
-                />
-                <span
-                  >Center {{ matching.comet.name }} at start
-                  <small v-if="keepOpening && nextOpening"
-                    >Uncheck Keep scenario opening to use this direction.</small
-                  >
-                  <small v-else
-                    >{{
-                      matching.status ||
-                      'Head altitude ' + matching.head.altitudeDeg.toFixed(1) + '°'
-                    }}
-                    · Keeps zoom</small
-                  >
-                </span>
-              </label>
-              <div class="shortcuts">
-                <p v-if="inactive" class="season-remedy">
-                  No generated {{ shower.name }} at this start.<template v-if="meteorCount">
-                    Authored meteors keep their schedules.</template
-                  >
-                </p>
-                <div>
-                  <button
-                    type="button"
-                    :class="inactive && !proposal && !aim ? 'ui-primary' : 'ui-button'"
-                    aria-label="Use peak date"
-                    :aria-description="peakDescription"
-                    :disabled="!peakDate"
-                    @click="usePeakDate"
-                  >
-                    Use peak date
-                    <small v-if="peakLabel">{{ peakLabel }}</small>
-                  </button>
-                  <small>{{ peakLabel ? 'Keeps site and UTC time' : peakDescription }}</small>
-                </div>
-                <div v-if="chicago">
-                  <button
-                    type="button"
-                    class="ui-button"
-                    aria-label="Use Chicago preset"
-                    :aria-description="
-                      chicago.date + ' · ' + chicago.time + '. Replaces location, date and time.'
-                    "
-                    @click="useChicago"
-                  >
-                    Use Chicago preset
-                    <small>{{ chicago.date }} · {{ chicago.time }}</small>
-                  </button>
-                  <small>Replaces site and time</small>
-                </div>
-              </div>
-            </ObservationFields>
-            <label v-if="opening" class="entries">
-              <input
-                type="checkbox"
-                aria-label="Keep scenario opening"
-                aria-describedby="opening-note"
-                v-model="keepOpening"
-                :disabled="!nextOpening"
-              />
-              <span
-                >Keep scenario opening
-                <small id="opening-note" v-if="!nextOpening"
-                  >Check the new start. This opening cannot be used here.</small
-                >
-                <small id="opening-note" v-else-if="keepOpening"
-                  >{{ opening.time.kind === 'relative' ? 'Follows start' : 'Fixed time' }} ·
-                  {{ nextOpening.replace('.000', '') }}</small
-                >
-                <small id="opening-note" v-else>Starts a separate sky without this opening.</small>
-              </span></label
+            <ObservationFields
+              ref="locationEditor"
+              :location="draft.location"
+              :site-first="!!proposal"
             >
+              <template #showerSummary>
+                Meteor shower
+                <small
+                  >{{ shower.name }} ·
+                  {{
+                    !draft.options.flights && !draft.options.entries
+                      ? 'Off'
+                      : inactive
+                        ? 'Out of season'
+                        : 'Settings and dates'
+                  }}</small
+                >
+              </template>
+              <template #shower>
+                <div class="heading">
+                  <h3><Sparkles :size="16" />Meteor shower</h3>
+                  <small>{{
+                    guide.seasonLabel ??
+                    (shower.classification === 'synthetic' ? 'Synthetic shower' : 'Annual shower')
+                  }}</small>
+                </div>
+                <div class="showers" role="radiogroup" aria-label="Meteor shower" ref="selector">
+                  <label v-for="choice in draft.choices" :key="choice.shower.id">
+                    <input
+                      name="meteor-shower"
+                      type="radio"
+                      :value="choice.shower.id"
+                      :checked="choice === draft.current"
+                      @change="draft.current = choice"
+                      aria-describedby="season"
+                    />
+                    <span>{{ choice.shower.name }}</span>
+                  </label>
+                </div>
+                <details class="about">
+                  <summary aria-label="About this shower" id="season">
+                    <span
+                      ><template v-if="guide.peakDatesLabel"
+                        >Peak {{ guide.peakDatesLabel }} · </template
+                      ><template v-if="guide.speedKmS">{{ guide.speedKmS }} km/s · </template
+                      >{{ shower.parentBody ?? shower.source.label }}</span
+                    >
+                    <ChevronDown :size="14" />
+                  </summary>
+                  <dl class="ui-readings">
+                    <template v-if="shower.parentBody"
+                      ><dt>Parent body</dt>
+                      <dd>{{ shower.parentBody }}</dd></template
+                    >
+                    <dt>{{ shower.classification === 'annual' ? 'IAU code' : 'Code' }}</dt>
+                    <dd>{{ shower.id }}</dd>
+                    <template v-if="shower.nominalZhr !== undefined"
+                      ><dt>Nominal peak ZHR</dt>
+                      <dd>{{ shower.nominalZhr }}</dd></template
+                    >
+                    <template v-if="guide.speedKmS"
+                      ><dt>Typical speed</dt>
+                      <dd>{{ guide.speedKmS }} km/s</dd></template
+                    >
+                    <dt>Radiant region</dt>
+                    <dd>{{ guide.radiantRegion ?? guide.constellation }}</dd>
+                    <template v-for="model in models" :key="model"
+                      ><dt>{{ modelLabels[model] }}</dt>
+                      <dd class="confidence">{{ confidence(model) }}</dd></template
+                    >
+                  </dl>
+                  <p v-if="shower.nominalZhr">
+                    Activity compares the incoming stream with its modeled peak. ZHR is the hourly
+                    rate under ideal conditions with the radiant overhead. Local sightings depend on
+                    the sky and observer.
+                  </p>
+                </details>
+              </template>
+              <template #center>
+                <label v-if="matching" class="entries comet-center">
+                  <input
+                    type="checkbox"
+                    :checked="!!aim"
+                    @change="draft.centerComet = aim ? undefined : matching.comet.id"
+                    :disabled="matching.head.altitudeDeg <= 0 || (keepOpening && !!nextOpening)"
+                    :aria-label="'Center ' + matching.comet.name + ' at start'"
+                  />
+                  <span
+                    >Center {{ matching.comet.name }} at start
+                    <small v-if="keepOpening && nextOpening"
+                      >Uncheck Keep scenario opening to use this direction.</small
+                    >
+                    <small v-else
+                      >{{
+                        matching.status ||
+                        'Head altitude ' + matching.head.altitudeDeg.toFixed(1) + '°'
+                      }}
+                      · Keeps zoom</small
+                    >
+                  </span>
+                </label>
+              </template>
+              <template #shortcuts>
+                <div class="shortcuts">
+                  <p v-if="inactive" class="season-remedy">
+                    No generated {{ shower.name }} at this start.<template v-if="meteorCount">
+                      Authored meteors keep their schedules.</template
+                    >
+                  </p>
+                  <div>
+                    <button
+                      type="button"
+                      :class="inactive && !proposal && !aim ? 'ui-primary' : 'ui-button'"
+                      aria-label="Use peak date"
+                      :aria-description="peakDescription"
+                      :disabled="!peakDate"
+                      @click="usePeakDate"
+                    >
+                      Use peak date
+                      <small v-if="peakLabel">{{ peakLabel }}</small>
+                    </button>
+                    <small>{{ peakLabel ? 'Keeps site and UTC time' : peakDescription }}</small>
+                  </div>
+                  <div v-if="chicago">
+                    <button
+                      type="button"
+                      class="ui-button"
+                      aria-label="Use Chicago preset"
+                      :aria-description="
+                        chicago.date + ' · ' + chicago.time + '. Replaces location, date and time.'
+                      "
+                      @click="useChicago"
+                    >
+                      Use Chicago preset
+                      <small>{{ chicago.date }} · {{ chicago.time }}</small>
+                    </button>
+                    <small>Replaces site and time</small>
+                  </div>
+                </div>
+              </template>
+              <template #opening>
+                <label v-if="opening" class="entries">
+                  <input
+                    type="checkbox"
+                    aria-label="Keep scenario opening"
+                    aria-describedby="opening-note"
+                    v-model="keepOpening"
+                    :disabled="!nextOpening"
+                  />
+                  <span
+                    >Keep scenario opening
+                    <small id="opening-note" v-if="!nextOpening"
+                      >Check the new start. This opening cannot be used here.</small
+                    >
+                    <small id="opening-note" v-else-if="keepOpening"
+                      >{{ opening.time.kind === 'relative' ? 'Follows start' : 'Fixed time' }} ·
+                      {{ nextOpening.replace('.000', '') }}</small
+                    >
+                    <small id="opening-note" v-else
+                      >Starts a separate sky without this opening.</small
+                    >
+                  </span></label
+                >
+              </template>
+            </ObservationFields>
           </section>
           <section v-show="tab === 'meteors'" data-setup="meteors">
             <h3 class="section-heading">Meteor activity</h3>
@@ -917,6 +1020,9 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
 .comet-setup button {
   justify-self: start;
   min-height: var(--carbon-row);
+}
+.brief-window {
+  display: block;
 }
 .comet-center {
   margin-block: 4px;

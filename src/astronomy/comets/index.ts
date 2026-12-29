@@ -5,7 +5,7 @@ import type { SkySnapshot } from '../observation'
 import { add, dot, magnitude, subtract, type Vec3 } from '../vector'
 import { cometCatalog, type Apparition } from './catalog'
 import { trajectoryAt } from './trajectory'
-export { cometCatalog, covers, type Apparition, type CometId } from './catalog'
+export { cometCatalog, cometName, covers, type Apparition, type CometId } from './catalog'
 
 function scale(v: Vec3, by: number) {
   return { x: v.x * by, y: v.y * by, z: v.z * by }
