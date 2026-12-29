@@ -10,20 +10,30 @@ import { DEG } from '../../../src/astronomy/frames'
 
 export { LunarStatus } from '../useSkyStudy'
 
+function openingMode(phase: string | null) {
+  if (phase === 'c1') return 'fixed'
+  if (phase === 'c2') return 'evolving'
+  if (phase === 'c22') return 'refined'
+  return 'refined2'
+}
+
 export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
   const search = new URLSearchParams(location.search)
   const id = search.get('scene')
   const phase = search.get('phase')
   // Preserve Phase B links to individual plates.
   const legacy = phase === 'b' || (!!id && !phase)
-  const mode = phase === 'c1' ? 'fixed' : phase === 'c2' ? 'evolving' : 'refined'
+  const mode = openingMode(phase)
+  const opensFan = mode === 'refined2' || mode === 'refined'
   // The desktop M2 plate looks 10° to the right of the head. Frame the
   // whole opening once, keeping the head above transport on small screens.
   // Never chase an observer's camera on resize, seek or split.
   function opening(s: Scene): Scene {
-    if (mode !== 'refined' || s.anchorUtcMs !== Date.parse(references.M2.utc)) return s
+    if (!opensFan || s.anchorUtcMs !== Date.parse(references.M2.utc)) return s
     const tangent = Math.tan((s.view.fov * DEG) / 2)
-    const inset = innerWidth <= 525 ? 180 : innerHeight <= 500 ? 94 : 145
+    // Include the floating lens row as well as the time controls. The head
+    // sits directly over the left-hand lenses on a short phone display.
+    const inset = innerWidth <= 525 ? 180 : innerHeight <= 500 ? 134 : 145
     const azimuth = Math.min(
       s.view.azimuth,
       references.M2.az + Math.atan((0.6 * tangent * innerWidth) / innerHeight) / DEG,
@@ -37,9 +47,7 @@ export function useStudy(canvas: Ref<HTMLCanvasElement | null>) {
   const study = useSkyStudy<Scene, Settings>(canvas, {
     initial: legacy
       ? (scenes.find((s) => s.id === id) ?? scenes.find((s) => s.id === 'H1')!)
-      : opening(
-          historicOpening(search.get('comet') ?? (mode === 'refined' ? 'mcnaught' : null), id),
-        ),
+      : opening(historicOpening(search.get('comet') ?? (opensFan ? 'mcnaught' : null), id)),
     scenes: legacy ? scenes : historyScenes.map(opening),
     siteOf: (s) => s.site,
     scenario: studyScenario,

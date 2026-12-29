@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { expect, type Page } from '@playwright/test'
 import type { dustStudy } from './dustStatus'
+import { dustFrameBytes } from './dustProtocol.ts'
 import { references } from './reference.ts'
 
 type DustWindow = typeof window & { dustStudy: typeof dustStudy }
@@ -32,6 +33,7 @@ export async function reviewDust(
   url: URL,
   snap: (label: string) => Promise<Buffer>,
   rgb: (a: Buffer, b: Buffer, from?: number, to?: number) => Promise<number>,
+  verifyFan: (loaded: Buffer, pending: Buffer) => Promise<void>,
 ) {
   const sky = p.getByLabel('Night sky', { exact: true })
   const button = (name: string) => p.getByRole('button', { name, exact: true })
@@ -64,10 +66,11 @@ export async function reviewDust(
     })
     assert.equal(stats.error, '')
     assert(stats.ready && stats.count >= 2 && stats.count <= 4)
-    assert.equal(stats.bytes, stats.count * 512 * 512 * 4)
+    assert.equal(stats.bytes, stats.count * dustFrameBytes)
   }
 
-  await p.goto(url.href)
+  const baseline = new URL('?phase=c22', url)
+  await p.goto(baseline.href)
   await p.waitForFunction(() => window.cometStudy?.ready)
   await expect(menu('Comet')).toHaveValue('mcnaught')
   assert.equal(await utc(), Date.parse(references.M2.utc))
@@ -195,7 +198,7 @@ export async function reviewDust(
   }
   // Loading in portrait is distinct from rotating while a camera is parked.
   await p.setViewportSize({ width: 390, height: 844 })
-  await p.goto(url.href)
+  await p.goto(baseline.href)
   await p.waitForFunction(() => window.cometStudy?.ready)
   await ready()
   await tap('Sky controls')
@@ -209,4 +212,63 @@ export async function reviewDust(
   )
   await snap('dust-portrait')
   await p.setViewportSize({ width: 1280, height: 800 })
+
+  await p.goto(url.href)
+  await p.waitForFunction(() => window.cometStudy?.ready)
+  await expect(p).toHaveTitle('Emberwane · Comet study')
+  await expect(p.locator('vite-error-overlay')).toHaveCount(0)
+  await expect(menu('Comet')).toHaveValue('mcnaught')
+  assert.equal(await utc(), Date.parse(references.M2.utc))
+  assert.equal(await p.evaluate(() => window.cometStudy.settings.mode), 'refined2')
+  await ready()
+  await snap('dust-II-opening')
+  const candidate = await image('II-M2')
+  assert((await rgb(candidate, refined)) > 0, 'Missing McNaught refinement')
+  await tap('Split')
+  await ready()
+  const pair = await image('II-split')
+  assert.equal(await rgb(candidate, pair, 0, 638), 0, 'Candidate left side changed')
+  assert.equal(await rgb(refined, pair, 642), 0, 'Reference right side changed')
+  await tap('Compare')
+  await menu('Dust diagnostic').selectOption('primary')
+  await tap('Close panel')
+  await ready()
+  const primary = await image('II-primary')
+  assert((await rgb(primary, pair, 0, 638)) > 0, 'Primary-only left the complete candidate visible')
+  assert.equal(await rgb(primary, pair, 642), 0, 'Primary-only changed the reference')
+  await sky.press('v')
+  await ready()
+  assert.equal(await rgb(refined, await image('II-reference')), 0, 'C.2.2 reference changed')
+  await sky.press('2')
+  await ready()
+  assert.equal(await rgb(candidate, await image('II-return')), 0, 'Candidate did not return')
+
+  // M3 and M4 share hourly knots. Relocate from M2, then jump to M4
+  // directly so the worker must build both missing maps at the new site.
+  await tap('Location')
+  await menu('Reference site').selectOption('M3')
+  await tap('Apply location')
+  await ready()
+  assert.equal(await p.evaluate(() => window.cometStudy.scene.site.name), 'Paranal')
+  // Wait out adjacent prefetch before intercepting the next worker request.
+  await p.waitForFunction(() => (window as DustWindow).dustStudy.count === 4)
+  const view = () => p.evaluate(() => ({ ...window.cometStudy.view }))
+  const beforeJump = await view()
+  const release = await delayDust(p)
+  let pending: Buffer
+  try {
+    await jump('M4')
+    assert.equal(await utc(), Date.parse(references.M4.utc))
+    await expect(button('Center head')).toBeDisabled()
+    assert(await p.evaluate(() => (window as DustWindow).dustStudy.pending))
+    // Keep the same clock, plasma and coma. Only the dust is missing.
+    pending = await image('II-M4-pending')
+  } finally {
+    assert.equal(await release.evaluate((resume) => resume()), 1)
+    await release.dispose()
+  }
+  await ready()
+  assert.equal(await utc(), Date.parse(references.M4.utc))
+  assert.deepEqual(await view(), beforeJump)
+  await verifyFan(await image('II-M4'), pending)
 }

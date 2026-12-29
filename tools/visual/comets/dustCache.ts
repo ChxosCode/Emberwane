@@ -1,7 +1,7 @@
 import { cometCatalog } from '../../../src/astronomy/comets/catalog'
 import { dustInterval } from './dustGrid'
 import {
-  dustSize,
+  dustFrameBytes,
   type DustRequest,
   type DustFrame,
   type DustJob,
@@ -32,7 +32,7 @@ function sameFrame(frame: DustFrame, { id, site, utcMs }: DustRequest) {
     frame.site.longitudeDeg === site.longitudeDeg &&
     frame.site.elevationM === site.elevationM &&
     frame.data instanceof Uint8Array &&
-    frame.data.length === dustSize * dustSize * 4
+    frame.data.length === dustFrameBytes
   )
 }
 

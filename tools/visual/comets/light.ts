@@ -26,6 +26,7 @@ const historical: Record<HistoricalMode, number> = {
   evolving: 4,
   historical: 5,
   refined: 6,
+  refined2: 7,
 }
 // Matched study exposures, independent of the Horizons magnitude formula.
 // Share the same source and grain distribution through each continuous track.

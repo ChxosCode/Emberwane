@@ -1,10 +1,11 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, Vector2 } from 'three'
 import { createDustCache } from './dustCache'
-import { dustSize, historyDays, type DustRequest } from './dustProtocol'
+import { dustSize, historyDays, type DustRequest, type DustFrame } from './dustProtocol'
+import { withGuide } from './historicalDust'
 import { dustStudy, redrawDust } from './dustStatus'
 import type { Settings } from './bridge'
 
-const diagnosticId = { off: 0, age: 1, synchrones: 2, syndynes: 3, axes: 4 }
+const diagnosticId = { off: 0, age: 1, synchrones: 2, syndynes: 3, axes: 4, primary: 5 }
 
 function texture() {
   const image = new DataTexture(new Uint8Array(4 * dustSize * dustSize), dustSize, dustSize)
@@ -26,8 +27,13 @@ export function dustTextures() {
     dustGuide: { value: 0 },
     reverseMotion: { value: new Vector2() },
   }
-  function upload(image: DataTexture, data: Uint8Array) {
-    if (image.image.data === data) return
+  const uploads = new WeakMap<DataTexture, { source: Uint8Array; guide: Settings['diagnostic'] }>()
+  function upload(image: DataTexture, frame: DustFrame, diagnostic: Settings['diagnostic']) {
+    const guide = diagnostic === 'synchrones' || diagnostic === 'syndynes' ? diagnostic : 'off'
+    const last = uploads.get(image)
+    if (last?.source === frame.data && last.guide === guide) return
+    const data = guide === 'off' ? frame.data : withGuide(frame, guide)
+    uploads.set(image, { source: frame.data, guide })
     image.image = { width: dustSize, height: dustSize, data }
     image.needsUpdate = true
   }
@@ -57,15 +63,15 @@ export function dustTextures() {
     dustStudy.coverageDeg = now.coverageDeg
     dustStudy.clippedFraction = now.clippedFraction
     if (
-      uniforms.laterDust.value.image.data === before.data ||
-      uniforms.earlierDust.value.image.data === after.data
+      uploads.get(uniforms.laterDust.value)?.source === before.data ||
+      uploads.get(uniforms.earlierDust.value)?.source === after.data
     ) {
       const old = uniforms.earlierDust.value
       uniforms.earlierDust.value = uniforms.laterDust.value
       uniforms.laterDust.value = old
     }
-    upload(uniforms.earlierDust.value, before.data)
-    upload(uniforms.laterDust.value, after.data)
+    upload(uniforms.earlierDust.value, before, diagnostic)
+    upload(uniforms.laterDust.value, after, diagnostic)
     uniforms.dustCoverage.value = Math.max(before.coverageDeg, after.coverageDeg)
     uniforms.dustRadii.value.set(before.coverageDeg, after.coverageDeg)
     uniforms.dustBlend.value = mix

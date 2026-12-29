@@ -34,6 +34,7 @@ import {
   sample,
   sides,
   studyTimes,
+  usesDust,
   type HistoricalMode,
   type Hold,
   type Method,
@@ -95,24 +96,38 @@ const activity = computed(() =>
   history.value ? activityAt(history.value.id, clocks.value.appearance) : null,
 )
 const pair = computed(() => sides(settings))
-const hasDust = computed(
-  () => !!history.value && pair.value.some((id) => id === 'historical' || id === 'refined'),
+const hasDust = computed(() => !!history.value && pair.value.some(usesDust))
+const canIsolatePrimary = computed(
+  () => history.value?.id === 'mcnaught' && pair.value.includes('refined2'),
 )
+watch(canIsolatePrimary, (available) => {
+  if (!available && settings.diagnostic === 'primary') settings.diagnostic = 'off'
+})
 const hasActivity = computed(() => hasDust.value || pair.value.includes('evolving'))
 const labels = {
+  refined2: 'Refined II',
   refined: 'Refined',
   historical: 'Dust',
   evolving: 'Evolving',
   fixed: 'Fixed',
   sky: 'Sky',
 }
-const modeTitle = computed(() =>
-  settings.split
-    ? pair.value.map((id) => labels[id]).join(' / ')
-    : settings.mode === 'fixed'
-      ? 'Fixed Hybrid · ' + study.scene.id
-      : historicalModes[settings.mode],
-)
+const modeTitle = computed(() => {
+  const primaryOnly = settings.diagnostic === 'primary'
+  if (settings.split)
+    return pair.value
+      .map((id) => {
+        if (id === 'refined2' && primaryOnly) return 'Primary'
+        if (shortView.value && primaryOnly && id === 'refined') return 'I'
+        if (shortView.value && id === 'refined2') return 'II'
+        return labels[id]
+      })
+      .join(' / ')
+  if (primaryOnly) return shortView.value ? 'Primary dust' : 'Primary dust only'
+  if (shortView.value && settings.mode === 'refined2') return labels.refined2
+  if (settings.mode === 'fixed') return 'Fixed Hybrid · ' + study.scene.id
+  return historicalModes[settings.mode]
+})
 function stamp(utc: number) {
   return new Date(utc).toISOString().slice(0, 19).replace('T', ' ') + ' UTC'
 }
@@ -354,7 +369,8 @@ function key(e: KeyboardEvent) {
   const deg = study.view.fov / 15
   if (skyHeld.value && (k.startsWith('arrow') || ['t', 'f', '0', '+', '-', '='].includes(k))) return
   if (k.startsWith('arrow')) settings.follow = false
-  if (history.value && ['a', 'b', 'c', 'e', 'o', 'x', 's', 'g', 'd', 'v'].includes(k)) {
+  if (history.value && ['a', 'b', 'c', 'e', 'o', 'x', 's', 'g', 'd', 'v', '2'].includes(k)) {
+    if (k === '2') mode('refined2', true)
     if (k === 'v') mode('refined', true)
     if (k === 'd') mode('historical', true)
     if (k === 'e') mode('evolving', true)
@@ -785,6 +801,7 @@ onBeforeUnmount(() => {
             <ComparisonPanel
               v-if="panel === 'compare'"
               :settings="settings"
+              :can-isolate-primary="canIsolatePrimary"
               :reference="study.scene.id"
               :sky-utc="stamp(clocks.sky)"
               :appearance-utc="stamp(clocks.appearance)"
@@ -835,8 +852,9 @@ onBeforeUnmount(() => {
                         : 'No visual check within five days.'
                     }}
                     Indices are relative to this comet’s own peak. They are not production rates.
-                    The dust scale applies to the Evolving template. Refined Hybrid and Historical
-                    dust project earlier releases. Local conditions determine how far you can see.
+                    The dust scale applies to the Evolving template. Both Refined Hybrid versions
+                    and Historical dust project earlier releases. Local conditions determine how far
+                    you can see.
                   </p>
                 </details>
               </template>
@@ -995,8 +1013,9 @@ onBeforeUnmount(() => {
                   atmospheric extinction. Higher on the magnitude graph means brighter. Compact and
                   Expand change the graph height without moving the camera. Dust and gas indices are
                   provisional. Only Evolving uses a scaled dust template. Historical dust shows the
-                  reconstructed distribution. Refined Hybrid shapes that distribution for viewing.
-                  Phase B opens the original comparisons.
+                  reconstructed distribution. Refined Hybrid II revises the dust envelope and plasma
+                  detail. Use Refined Hybrid for the original treatment. Phase B opens the original
+                  comparisons.
                 </p>
               </template>
               <template v-else>
@@ -1032,6 +1051,8 @@ onBeforeUnmount(() => {
                   <dd>Follow</dd>
                   <dt>G</dt>
                   <dd>Activity graph</dd>
+                  <dt>2</dt>
+                  <dd>Refined Hybrid II</dd>
                   <dt>V / D</dt>
                   <dd>Refined Hybrid / historical dust</dd>
                   <dt>E / C / O</dt>

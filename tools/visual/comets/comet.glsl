@@ -58,7 +58,7 @@ vec3 cometLight(vec3 base,vec3 d,float pixel,float skyMag,float loss){
   bool neo=cometKind<.5, fan=cometKind>1.5, hale=!neo&&!fan;
   vec3 emission;
   if (m>4.5) {
-    emission=historicalLight(p,r,footprint,fan,neo,hale,m>5.5);
+    emission=historicalLight(p,r,footprint,fan,neo,hale,m>5.5,m>6.5);
   } else if (m>3.5) {
     emission=evolvingLight(p,r,footprint,fan,neo,hale);
   } else {

@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import { ArrowLeftRight, Columns2 } from '@lucide/vue'
 import { computed } from 'vue'
-import { historicalModes, sides, type HistoricalMode, type Hold, type Settings } from './bridge'
+import {
+  historicalModes,
+  sides,
+  usesDust,
+  type HistoricalMode,
+  type Hold,
+  type Settings,
+} from './bridge'
 import { dustStudy } from './dustStatus'
 
 const props = defineProps<{
   settings: Settings
+  canIsolatePrimary: boolean
   reference: string
   skyUtc: string
   appearanceUtc: string
 }>()
 const pair = computed(() => sides(props.settings))
-const hasDust = computed(() => pair.value.some((id) => id === 'refined' || id === 'historical'))
+const hasDust = computed(() => pair.value.some(usesDust))
 defineEmits<{
   mode: [next: HistoricalMode]
   other: [next: HistoricalMode]
@@ -26,7 +34,7 @@ defineEmits<{
     <h3>
       {{ settings.split ? (settings.swapped ? 'Right rendering' : 'Left rendering') : 'Rendering' }}
     </h3>
-    <div class="modes">
+    <div class="modes renderings">
       <button
         v-for="(name, id) in historicalModes"
         :key="id"
@@ -77,8 +85,8 @@ defineEmits<{
     <template v-if="hasDust">
       <h3>Dust reconstruction</h3>
       <p>
-        Historical dust projects earlier releases. Refined Hybrid shapes the same fan. Evolving uses
-        a scaled template.
+        Historical dust projects earlier releases. Refined Hybrid II revises the dust envelope and
+        plasma detail. Evolving uses a scaled template.
       </p>
       <label class="select-row"
         >Dust diagnostic
@@ -92,20 +100,25 @@ defineEmits<{
           "
         >
           <option value="off">Off</option>
+          <option v-if="canIsolatePrimary" value="primary">Primary dust only</option>
           <option value="age">Release age</option>
           <option value="synchrones">Synchrones</option>
           <option value="syndynes">Syndynes</option>
           <option value="axes">Reference axes</option>
         </select>
       </label>
+      <p v-if="settings.diagnostic === 'primary'">
+        Refined Hybrid II omits dust from modeled fragment releases. The original grains, head,
+        plasma and other rendering stay in view.
+      </p>
       <template v-if="settings.diagnostic === 'age' && dustStudy.maxAgeDays">
         <div class="age-key">
           <span>0 d</span><span>{{ dustStudy.maxAgeDays / 8 }} d</span
           ><span>{{ dustStudy.maxAgeDays }} d</span>
         </div>
         <p>
-          Color shows the light-weighted mean time since release. The logarithmic scale gives recent
-          dust more room. Pink marks the oldest releases.
+          Color shows the light-weighted mean time since release before artistic weighting. Both
+          Refined versions use the same dust for this reading. Pink marks the oldest releases.
         </p>
       </template>
       <p v-if="settings.diagnostic === 'axes'">
@@ -200,6 +213,16 @@ defineEmits<{
   font-size: 13px;
   flex: auto;
   padding-inline: 6px;
+}
+.renderings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.comparison .select-row {
+  flex-wrap: wrap;
+}
+.comparison .select-row select {
+  flex: 1 0 min(100%, 160px);
 }
 .modes button[aria-pressed='true'] {
   background: var(--carbon-main);

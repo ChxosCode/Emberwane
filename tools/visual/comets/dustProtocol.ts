@@ -2,6 +2,7 @@ import type { CometId } from '../../../src/astronomy/comets/catalog'
 import type { ObserverSite } from '../../../src/astronomy/earth'
 
 export const dustSize = 512
+export const dustFrameBytes = dustSize * dustSize * 4
 export const historyDays: Record<CometId, number> = { neowise: 60, 'hale-bopp': 120, mcnaught: 60 }
 
 export interface DustRequest {

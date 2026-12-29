@@ -3,8 +3,14 @@ import { cometCatalog, type CometId } from '../../../src/astronomy/comets'
 import { MS_PER_DAY } from '../../../src/astronomy/time'
 import { DEG } from '../../../src/astronomy/frames'
 import { emitDust, population, projection, type Grain } from './dustDynamics'
-import { historyDays, dustSize, type DustRequest } from './dustProtocol'
-import { coordinates, reconstructDust, texelArea } from './historicalDust'
+import { historyDays, dustSize, dustFrameBytes, type DustRequest } from './dustProtocol'
+import {
+  characterWeight,
+  coordinates,
+  reconstructDust,
+  texelArea,
+  withGuide,
+} from './historicalDust'
 import { references } from './reference'
 import { settings, sides } from './bridge'
 import { dustInterval } from './dustGrid'
@@ -87,17 +93,46 @@ it.each(cometCatalog)(
   },
 )
 
-it('reconstructs all channels identically after a distant seek and bounds late loss', () => {
+it('reconstructs NEOWISE without fragment light after a distant seek and bounds late loss', () => {
   const map = reconstructDust(at('neowise'))
   const late = reconstructDust(at('neowise', Date.parse('2020-08-16T12:00Z')))
   expect(late.coverageDeg).toBeGreaterThan(map.coverageDeg)
   expect(late.clippedFraction).toBeLessThan(0.001)
   const channels = [0, 1, 2, 3].map((k) => map.data.some((v, i) => v > 0 && i % 4 === k))
-  expect(channels).toEqual([true, true, true, true])
+  expect(channels).toEqual([true, true, true, false])
   expect(Buffer.compare(map.data, reconstructDust(at('neowise')).data)).toBe(0)
 })
 
-it('starts the new split against Evolving and preserves both historical links', () => {
+it('isolates primary light, fragment light and overlays without overwriting a cached field', () => {
+  const map = reconstructDust(at('mcnaught'))
+  expect(map.data.byteLength).toEqual(dustFrameBytes)
+  const frozen = map.data.slice()
+  const ages = withGuide(map, 'synchrones')
+  const responses = withGuide(map, 'syndynes')
+  expect(Buffer.compare(map.data, frozen)).toBe(0)
+  expect(Buffer.compare(ages, responses)).not.toBe(0)
+  for (const overlay of [ages, responses]) {
+    expect(overlay.some((v, i) => i % 4 === 1 && v > 0)).toBe(true)
+    expect(overlay.some((v, i) => i % 4 !== 1 && v !== frozen[i])).toBe(false)
+  }
+  expect(map.data.some((v, i) => i % 4 === 2 && v > 0 && !frozen[i + 1])).toBe(true)
+  expect(map.data.some((v, i) => i % 4 === 3 && v > 0)).toBe(true)
+})
+
+it('favors a distinct McNaught ridge and allows older NEOWISE material to fade', () => {
+  const grain = { ageDays: 7, beta: 1.3, daughter: false }
+  const primary = characterWeight('mcnaught', grain)
+  expect(primary).toBeGreaterThan(characterWeight('mcnaught', { ...grain, daughter: true }))
+  expect(primary).toBeGreaterThan(characterWeight('mcnaught', { ...grain, beta: 0.7 }))
+  for (const beta of [0.42, 1.63]) {
+    const old = characterWeight('neowise', { ...grain, beta, ageDays: 29 })
+    expect(old).toBeGreaterThan(0)
+    expect(old).toBeLessThan(characterWeight('neowise', { ...grain, beta }))
+  }
+})
+
+it('compares II against the original Refined Hybrid and preserves earlier pairs', () => {
+  expect(sides({ ...settings('refined2'), split: true })).toEqual(['refined2', 'refined'])
   const s = settings('refined')
   expect(sides(s)).toEqual(['refined', 'refined'])
   s.split = true

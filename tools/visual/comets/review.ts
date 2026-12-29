@@ -18,7 +18,11 @@ declare global {
   }
 }
 const { values } = parseArgs({
-  options: { url: { type: 'string', default: 'http://127.0.0.1:5197/' }, out: { type: 'string' } },
+  options: {
+    url: { type: 'string', default: 'http://127.0.0.1:5197/' },
+    out: { type: 'string' },
+    'dust-only': { type: 'boolean', default: false },
+  },
 })
 const url = new URL(values.url)
 assert(
@@ -40,8 +44,15 @@ const browser = await chromium.launch({
 })
 const faults: string[] = []
 const frames: Record<string, Record<string, number>> = {}
-const report = { browser: browser.version(), url: url.href, frames, faults, completed: false }
-try {
+const report = {
+  browser: browser.version(),
+  url: url.href,
+  dustOnly: values['dust-only'],
+  frames,
+  faults,
+  completed: false,
+}
+async function review() {
   const p = await browser.newPage({
     viewport: { width: 1280, height: 800 },
     reducedMotion: 'reduce',
@@ -70,9 +81,16 @@ try {
     await settle()
     return p.screenshot({ path: join(folder, name + '.png') })
   }
-  const rgb = async (image: Buffer, other: Buffer, from = 0, to = 1280) => {
+  const differences = async (
+    image: Buffer,
+    other: Buffer,
+    from = 0,
+    to = 1280,
+    top = 0,
+    bottom?: number,
+  ) => {
     return p.evaluate(
-      async ({ a, b, from, to }) => {
+      async ({ a, b, from, to, top, bottom }) => {
         async function decode(src: string) {
           const img = new Image()
           img.src = src
@@ -82,24 +100,39 @@ try {
           canvas.height = img.naturalHeight
           const ctx = canvas.getContext('2d')!
           ctx.drawImage(img, 0, 0)
-          return ctx.getImageData(from, 0, to - from, canvas.height).data
+          return ctx.getImageData(from, top, to - from, (bottom ?? canvas.height) - top).data
         }
         const [x, y] = await Promise.all([decode(a), decode(b)])
-        let total = 0
-        for (let i = 0; i < x.length; i += 4)
-          total +=
-            Math.abs(x[i]! - y[i]!) +
-            Math.abs(x[i + 1]! - y[i + 1]!) +
-            Math.abs(x[i + 2]! - y[i + 2]!)
-        return total
+        let total = 0,
+          brighter = 0
+        for (let i = 0; i < x.length; i += 4) {
+          const r = x[i]! - y[i]!,
+            g = x[i + 1]! - y[i + 1]!,
+            b = x[i + 2]! - y[i + 2]!
+          total += Math.abs(r) + Math.abs(g) + Math.abs(b)
+          // Five displayed code levels per channel on average, above rounding noise.
+          if (r + g + b >= 3 * 5) brighter++
+        }
+        return { total, brighterFraction: brighter / (x.length / 4) }
       },
       {
         a: 'data:image/png;base64,' + image.toString('base64'),
         b: 'data:image/png;base64,' + other.toString('base64'),
         from,
         to,
+        top,
+        bottom,
       },
     )
+  }
+  const rgb = async (a: Buffer, b: Buffer, from?: number, to?: number) =>
+    (await differences(a, b, from, to)).total
+  // At the fixed 1280×800 M2 framing the Paranal M4 fan crosses this
+  // broad section of sky, roughly 3° to 7° above the geometric horizon.
+  const verifyFan = async (loaded: Buffer, pending: Buffer) => {
+    const fan = await differences(loaded, pending, 640, 960, 500, 600)
+    frames['M4-dust-only'] = fan
+    assert(fan.brighterFraction > 0.5, 'Expected visible dust across most of the M4 sky patch')
   }
   const load = async (id: PlateId) => {
     await menu('Scene').selectOption(id)
@@ -111,7 +144,8 @@ try {
     const instant = await p.evaluate(() => window.cometStudy.utcMs)
     assert.equal(instant, Date.parse(references[id].utc))
   }
-  await reviewDust(p, url, snap, rgb)
+  await reviewDust(p, url, snap, rgb, verifyFan)
+  if (values['dust-only']) return
   await reviewEvolution(p, new URL('?phase=c2', url), snap, rgb)
   await reviewHistory(p, new URL('?phase=c1', url), snap)
   await p.goto(new URL('?phase=b', url).href)
@@ -272,10 +306,15 @@ try {
   await act('h')
   assert.equal(await rgb(restored, await snap('direct-M3')), 0)
   await act('h')
+}
+try {
+  await review()
   assert.deepEqual(faults, [])
   report.completed = true
   console.log(
-    'Historical dust, cold seeks, evolution, activity graph, both holds, dates, sites, Follow, replay, Phase B, split, environment and reference checked.',
+    values['dust-only']
+      ? 'Refined Hybrid II, after-setting dust, historical comparisons and replay checked.'
+      : 'Historical dust, cold seeks, evolution, activity graph, both holds, dates, sites, Follow, replay, Phase B, split, environment and reference checked.',
     folder,
   )
 } finally {
