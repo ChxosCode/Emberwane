@@ -4,6 +4,8 @@ A client-side meteor shower simulator built with strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
+**[Milestone 14 retrospective](docs/milestone-14-retrospective.md).** Historical comets are implemented on the local comets branch. Read what the three apparitions taught us about visibility, discovery, replay and performance, and which questions remain open.
+
 **[Comets · Phase F](docs/comet-qualification.md).** Run `npm run qualify:comets` for the local comparison book, historical checks, browser journeys, temporal comparisons and performance report. The [historical comparison](docs/comet-historical-comparison.md) flags a local direction discrepancy at the extreme polar site. The 4 Mbps cold desktop opening also exceeded the startup target. These accepted limitations remain visible in the automated review (exit 3). The testing site remains unchanged.
 
 **[Comets · Phase E.1](docs/comet-observation.md).** In the main app, run `npm run dev` and choose **Explore → Watch NEOWISE**. Try **Find → comets** for Hale-Bopp, McNaught and NEOWISE. Choose **Observe from here…** to compare the suggested clear-sky contrast with the preview at the selected UTC. Brief opportunities are flagged. Click a visible head or bright tail to identify it.

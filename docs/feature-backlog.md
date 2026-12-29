@@ -118,7 +118,7 @@ Start with curated past and upcoming events, type filters and a jump to the view
 
 ## Celestial events
 
-The working sequence places [discovery and lunar eclipses in M13](roadmap.md#13-event-discovery-and-lunar-eclipses), [comets in M14](roadmap.md#14-comets) and [solar eclipses and transits in M16](roadmap.md#16-solar-eclipses-and-transits). Each could start with a curated case. These are proposals.
+The [M14 retrospective](milestone-14-retrospective.md) covers the three historical comets implemented locally. [Discovery and lunar eclipses in M13](roadmap.md#13-event-discovery-and-lunar-eclipses) and [solar eclipses and transits in M16](roadmap.md#16-solar-eclipses-and-transits) remain proposals.
 
 ### Shadows, overlaps and alignments
 
@@ -157,6 +157,8 @@ Separate the first disk and light study from detailed corona, prominence, diamon
 **Implemented locally · [M14](roadmap.md#14-comets) qualified with limitations.** [Phase A research](comets.md) covers NEOWISE, Hale-Bopp and McNaught. Date, time and observer site determine which supported apparitions are present. [Phase E](comet-observation.md) follows [star identification](sky-navigation.md#identify-find-and-frame) with Find, Center, Details and Current view. A compact bright center is usually the [inner coma](https://science.nasa.gov/learn/basics-of-space-flight/chapter1-3/). The [Phase B viewer](comet-prototypes.md) compares three renderers over short, site-specific time windows. The [Phase C.1 historical viewer](comet-catalog.md) uses the selected Hybrid technique with a local trajectory catalog for arbitrary sites. The [C.2.1 study](comet-activity.md) adds brightness estimates, a changing coma and an activity graph. The [C.2.2 viewer](comet-dust.md) compares reconstructed dust from dated grain releases with the earlier template. The [Phase D study](comet-visibility.md) adds environmental visibility, reference comparisons and performance diagnostics. The main sky uses Integrated with temporary visits, suggested UTCs for the current site and selection of exposed tails. [Phase E.1](comet-observation.md#phase-e1-review) refines the viewing windows, compact identification and private setup recovery.
 
 The renderer models the [dust and ion tails](https://science.nasa.gov/solar-system/comets/facts/) separately. The [solar wind shapes the ion tail](https://science.nasa.gov/learning-resources/science-activation/helio-and-you-comets-the-sun-and-you/), which points generally away from the Sun. Dust can form a broad curved tail. Both are projected into the observer’s sky. [Phase F](comet-qualification.md) compares direct seeks, two nights of accelerated playback and restoration. Retain the existing appearance models. A future shared astronomy review should evaluate [local north near the poles](comet-historical-comparison.md#why-the-extreme-south-differs) consistently for all sky objects. Physical device and native browser qualification remain open.
+
+**Before any catalog expansion.** The supported date ranges are disjoint. Revisit [overlapping apparitions and replay across catalog revisions](milestone-14-retrospective.md#what-remains-open) before extending or revising those ranges. No additional comets are scheduled.
 
 #### 3.13 Extreme comet apparitions
 

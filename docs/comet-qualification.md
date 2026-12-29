@@ -4,6 +4,8 @@ The [historical comparison](comet-historical-comparison.md) covers directions, b
 
 ## Local verdict
 
+See the [Milestone 14 retrospective](milestone-14-retrospective.md) for the product decisions, evidence limits and follow-up recommendations.
+
 The original one-arcminute local-direction criterion is unchanged. All 187 sampled positions through 89° N and S met it. All 15 at 89.98° S missed it. The [raw observations and pole-motion diagnostic](comet-historical-comparison.md#why-the-extreme-south-differs) remain in the science results. The project accepts this specific limitation for local comet qualification. The automated check still flags the raw misses for review. No universal latitude cutoff, hidden correction or change to other sky objects is implied.
 
 The cold desktop opening at 4 Mbps is a separate accepted miss for this milestone. Retain current loading behavior until [release preparation](gold/gold-d.md). The raw gates keep both findings visible and produce a review result. Local acceptance does not qualify native Safari, physical phones, battery use or hosted performance.
