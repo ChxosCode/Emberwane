@@ -120,7 +120,7 @@ const apertures = [
   0.012, 0.025, 0.04, 0.065, 0.1, 0.15, 0.22, 0.32, 0.46, 0.65, 0.9, 1.25, 1.8, 2.4, 3.18,
 ]
 const spokes = 12
-function measureComa(
+function* measureComa(
   head: Horizontal,
   activity: CometActivity,
   read: (direction: Horizontal) => CometSightline,
@@ -174,6 +174,9 @@ function measureComa(
       const threshold = thresholdLux(skySum / openArea, area)
       best = Math.max(best, (received * activity.comaFlux * ZERO_LUX) / threshold)
     }
+    // A live selection can prepare the next whole sky tick one ring per
+    // frame. Only the final return carries a result, in the original order.
+    yield
   }
   const comaTransmission = Math.min(1, received / total)
   // Coarse study labels for the strongest centered aperture. Four times
@@ -196,6 +199,15 @@ function measureComa(
 /** On-demand, camera-independent assessment. The probe describes the
  * foreground along a requested ray, without estimating tail brightness. */
 export function assessComet(input: CometVisibilityInput): CometVisibility | null {
+  const work = cometAssessment(input)
+  let result = work.next()
+  while (!result.done) result = work.next()
+  return result.value
+}
+
+export function* cometAssessment(
+  input: Omit<CometVisibilityInput, 'probe'> & { probe?: Horizontal },
+): Generator<void, CometVisibility | null> {
   const { id, site, skyUtcMs, appearanceUtcMs, conditions, weather, terrain, probe } = input
   const apparition = cometCatalog.find((a) => a.id === id)
   if (!apparition || !covers(apparition, skyUtcMs)) return null
@@ -206,13 +218,14 @@ export function assessComet(input: CometVisibilityInput): CometVisibility | null
   if (!position) return null
   const env = environment(sky, { ...conditions, atmosphere: 2, ...(weather && { weather }) })
   const read = sightlines(env, terrain)
+  const head = read(position)
   return {
     skyUtcMs,
     appearanceUtcMs,
-    head: read(position),
-    probe: read(probe),
+    head,
+    probe: probe ? read(probe) : head,
     magnitude: activity.magnitude,
     comaDiameterDeg: activity.comaDiameterDeg,
-    ...measureComa(position, activity, read),
+    ...(yield* measureComa(position, activity, read)),
   }
 }

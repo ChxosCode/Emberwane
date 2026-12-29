@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Comets · Emberwane field book</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          15px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+        color: #efefeb;
+        background: #111315;
+        --soft: #adb3b9;
+        --line: #393d41;
+        --gold: #f2c794;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: auto;
+        width: min(1580px, 94%);
+      }
+      header,
+      nav,
+      .row,
+      .cluster,
+      .playback,
+      .tag {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      header,
+      .row {
+        justify-content: space-between;
+      }
+      header {
+        padding: 18px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .tag,
+      dt,
+      .kicker,
+      h3 {
+        font:
+          600 11px/1.4 -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--soft);
+      }
+      .tag b,
+      .kicker,
+      #utc {
+        color: var(--gold);
+      }
+      .tag b {
+        padding-right: 12px;
+        margin-right: 4px;
+        border-right: 1px solid var(--line);
+      }
+      button,
+      select {
+        font-weight: 500;
+        line-height: 1.2;
+        font-family: inherit;
+        font-size: 14px;
+        min-height: 38px;
+        color: inherit;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: #262a2d;
+        padding: 8px 13px;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        background: #3d4347;
+      }
+      button[aria-pressed='true'] {
+        color: #111315;
+        background: #eae9e6;
+      }
+      nav button {
+        background: none;
+        font-weight: 600;
+      }
+      :is(button, select, a, input, summary):focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+      }
+      input {
+        accent-color: var(--gold);
+        cursor: pointer;
+        min-width: 0;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(266px, 25%);
+        gap: clamp(20px, 3vw, 50px);
+        align-items: start;
+        margin: 24px 0;
+      }
+      section,
+      aside {
+        min-width: 0;
+      }
+      .frame {
+        position: relative;
+        aspect-ratio: 1.6;
+        overflow: hidden;
+        background: black;
+        border-radius: 6px;
+        --cut: 50%;
+      }
+      .frame img {
+        position: absolute;
+        display: block;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #earlier {
+        clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+      }
+      .frame label {
+        position: absolute;
+        left: var(--cut);
+        inset-block: 0;
+        border-left: 1px solid #f7f4e1;
+        pointer-events: none;
+      }
+      .frame label::before {
+        content: '‹   ›';
+        display: grid;
+        place-items: center;
+        white-space: pre;
+        position: absolute;
+        top: 50%;
+        left: 0;
+        transform: translate(-50%, -50%);
+        color: #fff;
+        background: #101317e6;
+        border: 1px solid #f7f4e1;
+        border-radius: 50%;
+        font-size: 17px;
+        width: 36px;
+        height: 36px;
+      }
+      #split {
+        appearance: none;
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: ew-resize;
+      }
+      .frame:has(input:focus-visible) label {
+        border-width: 3px;
+        border-color: var(--gold);
+      }
+      .frame small {
+        position: absolute;
+        top: 12px;
+        background: #0c1016e0;
+        padding: 4px 9px;
+        border-radius: 3px;
+        font-size: 12px;
+        pointer-events: none;
+      }
+      #left {
+        left: 12px;
+      }
+      #right {
+        right: 12px;
+      }
+      .frames {
+        margin-top: 14px;
+      }
+      .row {
+        margin: 0 0 12px;
+      }
+      #utc {
+        font:
+          13px ui-monospace,
+          monospace;
+      }
+      .actions {
+        margin: 12px 0 14px;
+      }
+      .playback {
+        padding: 13px 0;
+        border-block: 1px solid var(--line);
+      }
+      .playback input {
+        flex: 1 1 110px;
+      }
+      .playback span {
+        font-variant-numeric: tabular-nums;
+        font-size: 13px;
+        color: var(--soft);
+      }
+      .thumbs {
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+        gap: 9px;
+      }
+      .thumbs button {
+        background: transparent;
+        padding: 0;
+        text-align: left;
+        overflow: hidden;
+        border: 0;
+        color: var(--soft);
+        font-size: 12px;
+      }
+      .thumbs button[aria-pressed='true'] {
+        color: var(--gold);
+      }
+      .thumbs img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1.6;
+        object-fit: cover;
+        border-radius: 4px;
+        margin-bottom: 6px;
+      }
+      .thumbs button:hover img {
+        filter: brightness(1.18);
+      }
+      h1 {
+        font:
+          400 clamp(34px, 3.5vw, 64px)/1.04 Georgia,
+          serif;
+        letter-spacing: -0.035em;
+        margin: 9px 0;
+      }
+      h2 {
+        font-size: 20px;
+        font-weight: 550;
+        letter-spacing: -0.025em;
+        line-height: 1.24;
+        margin: 22px 0 8px;
+      }
+      h3 {
+        margin: 22px 0 10px;
+      }
+      p {
+        margin: 0 0 14px;
+        color: #c2c7cc;
+      }
+      dl {
+        border-block: 1px solid var(--line);
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 9px;
+        padding: 15px 0;
+        margin: 20px 0;
+        align-items: baseline;
+      }
+      dt {
+        font-weight: 500;
+        letter-spacing: 0.05em;
+      }
+      dd {
+        font:
+          13px ui-monospace,
+          monospace;
+        text-align: right;
+        margin: 0;
+      }
+      a {
+        color: #d5dce0;
+        text-decoration-color: #828b92;
+        text-underline-offset: 4px;
+      }
+      #links {
+        display: grid;
+        gap: 8px;
+        font-size: 14px;
+      }
+      details {
+        padding: 18px 0 30px;
+        border-top: 1px solid var(--line);
+        color: var(--soft);
+        font-size: 14px;
+      }
+      summary {
+        cursor: pointer;
+        color: #f2f3f3;
+        font-weight: 500;
+        margin-bottom: 12px;
+      }
+      details p {
+        max-width: 890px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 940px) {
+        main {
+          grid-template-columns: 1fr;
+          margin-top: 16px;
+        }
+        aside {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 20px;
+        }
+        .tag {
+          width: 100%;
+          justify-content: center;
+        }
+        header {
+          justify-content: center;
+          gap: 14px;
+        }
+      }
+      @media (max-width: 630px) {
+        aside {
+          display: block;
+        }
+        .thumbs {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        button,
+        select {
+          min-height: 42px;
+          padding: 7px 10px;
+          font-size: 13px;
+        }
+        .frame small {
+          font-size: 11px;
+        }
+        .tag {
+          font-size: 10px;
+        }
+        header {
+          padding-top: 16px;
+          padding-bottom: 12px;
+        }
+        nav {
+          gap: 3px;
+        }
+        .cluster {
+          gap: 5px;
+        }
+        .row {
+          gap: 9px;
+        }
+        .playback button {
+          padding-inline: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="tag"><b>Emberwane</b>Comet field book &nbsp; / &nbsp; 14 F</div>
+      <nav aria-label="Comets">
+        <button data-key="N4-32">NEOWISE</button>
+        <button data-key="H1-32">Hale-Bopp</button>
+        <button data-key="M2-32">McNaught</button>
+      </nav>
+    </header>
+    <main>
+      <section aria-label="Visual comparison">
+        <div class="row">
+          <div class="cluster" id="scales" role="group" aria-label="Vertical field of view"></div>
+          <time id="utc"></time>
+        </div>
+        <div class="frame" id="frame">
+          <img id="sky" alt="Production sky" />
+          <img id="earlier" alt="Comparison sky" />
+          <label for="split" aria-hidden="true"></label>
+          <input
+            type="range"
+            id="split"
+            aria-label="Reveal comparison from the left"
+            min="0"
+            max="100"
+            value="50"
+          />
+          <small id="left"></small><small id="right">Production</small>
+        </div>
+        <div class="row actions">
+          <div class="cluster" id="versions" role="group" aria-label="Compare against"></div>
+          <button id="motion">Play sequence</button>
+        </div>
+        <div class="playback" id="playback" hidden>
+          <button id="play">Pause</button>
+          <input id="time" type="range" min="0" max="30" step="1" aria-label="Observation time" />
+          <span id="elapsed"></span>
+          <button id="exit">Exit</button>
+        </div>
+        <div class="thumbs" id="thumbs" role="group" aria-label="Observations and conditions"></div>
+      </section>
+      <aside>
+        <div>
+          <div class="kicker" id="code"></div>
+          <h1 id="name"></h1>
+          <p id="place"></p>
+          <h2 id="title"></h2>
+          <p id="note"></p>
+          <p id="variant"></p>
+        </div>
+        <div>
+          <dl id="data"></dl>
+          <h3>Observation records</h3>
+          <div id="links"></div>
+        </div>
+      </aside>
+    </main>
+    <details>
+      <summary>How to read these comparisons</summary>
+      <p>
+        Sixteen original Phase A illustrations and four environmental controls share the same camera
+        with their respective main-app views. Drag the divider, use the arrow keys, or choose
+        Production to inspect the entire image. The vertical field control reframes the head at
+        three scales for each featured observation.
+      </p>
+      <p>
+        The production captures came from portable scenario files opened at 1280 × 800 in Chromium.
+        Both the app and the research viewer use the Integrated response. Their uncompressed RGB
+        values agreed at the sampled instants. These visual copies are compressed for offline
+        review. The star survey, terrain and simulated weather illustrate a possible view at each
+        site. The historical sources provide visual context rather than exact pixel targets.
+      </p>
+      <p>
+        Two 31-frame sequences pair discrete production playback samples with Refined Hybrid II at
+        the same UTC. A fixed camera follows changing light at Duluth and the setting comet at
+        Paranal. The replay is a time-lapse sampled in simulation time. It does not measure
+        rendering speed. Coma brightness and the illustration of the tails are separate models.
+      </p>
+      <p>
+        Positions use local data derived from
+        <a href="https://ssd.jpl.nasa.gov/horizons/">NASA/JPL Horizons</a>. The illustrations
+        include stars from David Nash’s
+        <a href="https://github.com/astronexus/HYG-Database/tree/main/hyg/CURRENT">HYG 4.1</a> under
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. All images are
+        Emberwane renders or original illustrations. Only source links need a connection.
+      </p>
+    </details>
+    <script type="application/json" id="payload">
+      "BOOK_DATA"
+    </script>
+    <script>
+      const { records, sequences, images, references } = JSON.parse(
+        document.getElementById('payload').textContent,
+      )
+      const byId = (id) => document.getElementById(id)
+      const info = {
+        N: [
+          'NEOWISE',
+          'C/2020 F3',
+          [
+            [
+              'King · Morning report',
+              'https://skyandtelescope.org/astronomy-news/comet-neowise-delights-at-dawn/',
+            ],
+            [
+              'King · Evening report',
+              'https://skyandtelescope.org/astronomy-news/observing-news/comet-neowise-dazzles-at-dusk/',
+            ],
+          ],
+        ],
+        H: [
+          'Hale-Bopp',
+          'C/1995 O1',
+          [
+            [
+              'Lyzenga · California exposures',
+              'https://www.physics.hmc.edu/faculty/lyzenga/lyzenga_files/halebopp.html',
+            ],
+            [
+              'International Comet Quarterly · April 1997',
+              'https://ntrs.nasa.gov/api/citations/19980018179/downloads/19980018179.pdf#page=49',
+            ],
+          ],
+        ],
+        M: [
+          'McNaught',
+          'C/2006 P1',
+          [
+            ['Seargent · The Entrance', 'https://www.shopplaza.nl/astro/cometobs/06P1OBS.HTM'],
+            ['ESO · Head visible', 'https://www.eso.org/public/images/eso0705g/'],
+            ['ESO · After setting', 'https://www.eso.org/public/images/eso0705f/'],
+          ],
+        ],
+      }
+      const notes = {
+        N1: [
+          'First light',
+          'At dawn, look for a short plume above the northeastern horizon. Compare the apparent length with the later evening observations.',
+        ],
+        N2: [
+          'A July evening',
+          'This UTC corresponds to the evening of July 12 in Duluth. The camera stays fixed for N2 through N4 so the shift against the stars is visible.',
+        ],
+        N3: [
+          'Early twilight',
+          'At the start of this 45-minute interval the head stands higher. Bright twilight makes the plume hard to distinguish.',
+        ],
+        N4: [
+          'Nightfall',
+          'The head has sunk lower since N3. The darker background reveals more of the dust. Look for two subtle bands and a much fainter ion tail.',
+        ],
+        H1: [
+          'Two tails, two materials',
+          'Follow the dark wedge from the bright central concentration. The narrow blue plasma branch climbs more steeply than the warm dust plume.',
+        ],
+        H2: [
+          'One week later',
+          'The California sites and dates differ. Compare the relative directions of the two tails against the same camera bearing.',
+        ],
+        M1: [
+          'The first bend',
+          'Observers at The Entrance described a long curved tail on successive evenings. Trace the bright edge around the fan.',
+        ],
+        M2: [
+          'The great fan',
+          'Irregular streaks rise across the fan. Look at how the warmer low head and the higher dust respond to different lengths of path through the atmosphere.',
+        ],
+        M3: [
+          'Before setting',
+          'At Paranal the head is still above the horizon. Play the sequence to watch the changing extent of the fan at the same camera angle.',
+        ],
+        M4: [
+          'After setting',
+          'The head has set. Higher bands of dust remain visible. The ESO photographs establish the sequence, with the sample times chosen for this study.',
+        ],
+        urban: [
+          'City glow',
+          'Artificial sky brightness increases to 17 mag/arcsec². Compare the contrast of the two materials with the same rural view.',
+        ],
+        cloud: [
+          'A cloud across the head',
+          'A small cloud is pinned along the line of sight. The coma and the higher dust experience different paths.',
+        ],
+        gap: [
+          'Opening a gap',
+          'A clearing in the same cloud restores direct light. Compare the head with the covered case.',
+        ],
+        valley: [
+          'An intervening ridge',
+          'Mountain Valley masks the lower fan. The visible extent depends on the terrain in each direction.',
+        ],
+      }
+      const guidance = {
+        a: 'Phase A was a hand-drawn visual target with simplified terrain and sky. Compare the overall proportions.',
+        ii: 'Refined Hybrid II uses the earlier display response. The same dust history now responds to the local atmosphere.',
+        sky: 'The same observer sky with the comet omitted in the study. Look for the contribution of the comet alone.',
+        app: 'Full production frame. Choose a comparison to bring the divider back.',
+        reference: 'Same time and camera under the default clear rural conditions.',
+      }
+      const names = {
+        a: 'Phase A',
+        ii: 'Hybrid II',
+        sky: 'Sky only',
+        app: 'Production',
+        reference: 'Clear reference',
+      }
+      let item,
+        clip = null,
+        mode = 'ii',
+        timer
+      const date = (utc) => new Date(utc).toISOString().slice(0, 19).replace('T', ' · ') + ' UTC'
+      function toggle(el, active) {
+        el.setAttribute('aria-pressed', String(active))
+      }
+      function buttons(id, options, action, selected) {
+        const parent = byId(id)
+        parent.replaceChildren()
+        for (const [key, title, thumb] of options) {
+          const b = document.createElement('button')
+          if (thumb) {
+            const img = document.createElement('img')
+            img.src = thumb
+            img.alt = ''
+            b.append(img)
+          }
+          b.append(title)
+          toggle(b, key === selected)
+          b.onclick = () => {
+            action(key)
+            if (!b.isConnected) {
+              const target = parent.querySelector('[aria-pressed=true]')
+              target?.focus({ preventScroll: true })
+            }
+          }
+          parent.append(b)
+        }
+      }
+      function divider() {
+        const x = +byId('split').value
+        byId('frame').style.setProperty('--cut', x + '%')
+        byId('left').hidden = mode === 'app' || x < 22
+        byId('right').hidden = mode !== 'app' && x > 78
+      }
+      function frame() {
+        const row = clip ? clip.frames[+byId('time').value] : item
+        byId('utc').textContent = date(row.utc)
+        byId('sky').src = images[row.key + '-app']
+        if (mode !== 'app')
+          byId('earlier').src =
+            images[mode === 'reference' ? item.id + '-32-app' : row.key + '-' + mode]
+        if (clip) {
+          byId('elapsed').textContent = +byId('time').value + 1 + ' / ' + clip.frames.length
+          byId('time').setAttribute('aria-valuetext', date(row.utc))
+        }
+      }
+      function render() {
+        const id = item.id,
+          group = id[0],
+          ref = references[id],
+          primary = group === 'M' ? 'M2' : group === 'N' ? 'N4' : 'H1'
+        const [name, designation, links] = info[group]
+        for (const el of document.querySelectorAll('nav button'))
+          toggle(el, el.dataset.key[0] === group)
+        byId('name').textContent = name
+        byId('code').textContent =
+          designation + '   /   ' + (clip ? clip.from + ' → ' + clip.to : id)
+        byId('place').textContent = ref.site.name + ' · ' + item.fov + '° vertical'
+        const [title, note] = notes[item.treatment === 'reference' ? id : item.treatment]
+        byId('title').textContent = clip
+          ? group === 'M'
+            ? 'The head sets first'
+            : 'From twilight to night'
+          : title
+        byId('note').textContent = clip
+          ? group === 'M'
+            ? 'Thirty minutes at Paranal. The comet sets while the broad fan remains visible.'
+            : 'Forty-five minutes at Duluth. As the head sinks, the sky darkens and the plume emerges.'
+          : note
+        byId('variant').textContent = guidance[mode]
+        byId('data').replaceChildren()
+        const degrees = (x) => x.toFixed(2) + '°'
+        const values = clip
+          ? [
+              ['Sample interval', group === 'M' ? '60 seconds' : '90 seconds'],
+              ['Start UTC', date(clip.frames[0].utc).slice(13, 21)],
+              ['End UTC', date(clip.frames.at(-1).utc).slice(13, 21)],
+            ]
+          : [
+              ['Head altitude', degrees(ref.alt)],
+              ['Head azimuth', degrees(ref.az)],
+              ['Distance', ref.delta.toFixed(3) + ' au'],
+              ['Elongation', degrees(ref.elongation)],
+            ]
+        for (const [key, value] of values) {
+          const dt = document.createElement('dt'),
+            dd = document.createElement('dd')
+          dt.textContent = key
+          dd.textContent = value
+          byId('data').append(dt, dd)
+        }
+        byId('links').replaceChildren(
+          ...links.map(([title, href]) => {
+            const a = document.createElement('a')
+            a.textContent = title
+            a.href = href
+            a.target = '_blank'
+            a.rel = 'noreferrer'
+            return a
+          }),
+        )
+        const modes = clip
+          ? ['ii', 'app']
+          : [item.treatment === 'reference' ? 'a' : 'reference', 'ii', 'sky', 'app']
+        buttons(
+          'versions',
+          modes.map((k) => [k, names[k]]),
+          (k) => {
+            mode = k
+            render()
+          },
+          mode,
+        )
+        byId('scales').hidden = !!clip || id !== primary || item.treatment !== 'reference'
+        buttons(
+          'scales',
+          [72, 32, 12].map((v) => [v, v + '°']),
+          (f) => openCase(primary + '-' + f),
+          item.fov,
+        )
+        byId('motion').hidden = !!clip || group === 'H'
+        byId('playback').hidden = !clip
+        byId('thumbs').hidden = !!clip
+        buttons(
+          'thumbs',
+          records
+            .filter((r) => r.id[0] === group && r.fov === 32)
+            .map((r) => [
+              r.key,
+              notes[r.treatment === 'reference' ? r.id : r.treatment][0],
+              images[r.key + '-app'],
+            ]),
+          openCase,
+          item.key,
+        )
+        for (const el of document.querySelectorAll('#earlier,#frame label,#split'))
+          el.hidden = mode === 'app'
+        byId('left').textContent = names[mode]
+        divider()
+        frame()
+      }
+      function stop() {
+        clearInterval(timer)
+        timer = null
+        byId('play').textContent = 'Play'
+      }
+      function play() {
+        if (timer) {
+          stop()
+          return
+        }
+        if (byId('time').value === '30') byId('time').value = 0
+        byId('play').textContent = 'Pause'
+        timer = setInterval(() => {
+          byId('time').value++
+          frame()
+          if (byId('time').value === '30') stop()
+        }, 160)
+      }
+      function openCase(key) {
+        stop()
+        clip = null
+        item = records.find((r) => r.key === key)
+        mode = item.treatment === 'reference' ? 'ii' : 'reference'
+        render()
+      }
+      for (const b of document.querySelectorAll('nav button'))
+        b.onclick = () => openCase(b.dataset.key)
+      byId('split').oninput = divider
+      byId('time').oninput = () => {
+        stop()
+        frame()
+      }
+      byId('motion').onclick = () => {
+        const first = item.id[0] === 'M' ? 'M3' : 'N3'
+        openCase(first + '-32')
+        clip = sequences.find((c) => c.from === first)
+        byId('time').value = 0
+        render()
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) play()
+      }
+      byId('play').onclick = play
+      byId('exit').onclick = () => openCase(clip.to + '-32')
+      openCase('M2-32')
+    </script>
+  </body>
+</html>

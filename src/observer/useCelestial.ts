@@ -21,6 +21,7 @@ import type { StarPreferences } from './useStars'
 import type { View } from './view'
 import { centerView, fitSky, skyDirection, skyProjection } from './celestialGeometry'
 import { cometDirectory } from './cometTargets'
+import { cometPreview } from './cometPreview'
 import { regionAt, skyTargets, type Target, type SkyChoice } from './celestialTargets'
 
 export type { SkyChoice }
@@ -31,6 +32,7 @@ type Bridge = {
   display: StarPreferences
   active: Ref<boolean>
   inspecting: () => boolean
+  prepareNextTick?: () => boolean
   env: Ref<Environment | null>
   obstruction: Ref<(point: Horizontal) => boolean>
   terrain?: () => Terrain | null
@@ -97,8 +99,10 @@ function navigation(bridge: Bridge) {
   let retry: (() => void) | undefined
   // Cache expensive historical readings across camera changes. A loaded
   // map pair or a new sky tick can change the visible portion of the tail.
+  const preview = cometPreview()
   function directory(at: Environment) {
-    return cometDirectory(at, obstruction.value, bridge.terrain?.(), maps.value)
+    const terrain = bridge.terrain?.() ?? null
+    return cometDirectory(at, obstruction.value, terrain, maps.value, preview.ready(at, terrain))
   }
   const comets = computed(() => (env.value ? directory(env.value) : null))
   function targetsFor(at: Environment | null) {
@@ -314,6 +318,7 @@ function navigation(bridge: Bridge) {
       !data ||
       (!trace && (bridge.inspecting() || !showGuides.value))
     ) {
+      preview.clear()
       overlay.value = renderer.setGuides?.(null) ?? null
       return
     }
@@ -321,6 +326,9 @@ function navigation(bridge: Bridge) {
     const { shower, radiant } = env.value.sky
     const { streamLabel, calendarLabel, constellation, stars } = shower.guide
     const picked = trace ? null : selected.value
+    if (picked?.comet && picked.position && env.value.clouds && bridge.prepareNextTick?.())
+      preview.advance(picked.comet, env.value, bridge.terrain?.() ?? null)
+    else preview.clear()
     const others = state.bodyIds()
     if (showRadiant.value || trace) others.push('radiant')
     if (picked?.kind === 'galactic' || picked?.kind === 'comet') others.push(picked.id)

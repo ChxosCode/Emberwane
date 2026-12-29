@@ -122,11 +122,15 @@ export function cometDirectory(
   blocked: (p: Horizontal) => boolean,
   terrain?: Terrain | null,
   maps: CometMaps | null = null,
+  prepared?: { id: CometId; reading: CometVisibility },
 ) {
   const utcMs = env.sky.utcMs
   const active = archive.find((a) => covers(a, utcMs))
   const head = active ? cometPosition(active, env.sky) : null
-  let assessment: CometVisibility | undefined
+  let assessment =
+    prepared && prepared.id === active?.id && prepared.reading.skyUtcMs === utcMs
+      ? prepared.reading
+      : undefined
   let tail: readonly Horizontal[] | undefined
   function tailDirections() {
     return head ? (tail ??= tailPoints(maps, head, env, blocked)) : []

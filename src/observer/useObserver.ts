@@ -586,6 +586,7 @@ export function useObserver(
   let dirty = true
   const nav = provideCelestial({
     canvas,
+    prepareNextTick: () => clock.running && rate.value <= 1,
     env: optics,
     active,
     view,

@@ -14,6 +14,8 @@ The [public testing build](verification.md#github-pages-testing) runs on GitHub 
 
 Configure the selected host (see [Firebase Hosting configuration](https://firebase.google.com/docs/hosting/full-config) if selected) so browsers revalidate entry HTML and can cache fingerprinted assets for longer. Check the actual response headers and content types for scripts, styles, module workers, fonts, catalogs, binary sky data, landscape images and downloadable guides. Verify missing assets return a genuine 404. Exercise both the default opening and `?demo`.
 
+**Deferred from [Comets F](../comet-qualification.md).** Recheck the five-second cold desktop target at 4 Mbps on the release candidate. Measure the full preloaded JavaScript set, the panorama request and time to the first camera change. Investigate deferring historical trajectory data if the opening is still over budget. Preserve the selected landscape quality, offline operation and first comet visit. The local measurement does not establish hosted load time.
+
 ## D.2 Security and privacy
 
 **High.** Review locked dependencies and current advisories, including build tooling. Record the impact and disposition of each material finding. Inspect the final files for secrets, development artifacts and unintended source exposure.
