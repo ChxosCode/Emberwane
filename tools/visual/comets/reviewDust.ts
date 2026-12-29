@@ -213,7 +213,7 @@ export async function reviewDust(
   await snap('dust-portrait')
   await p.setViewportSize({ width: 1280, height: 800 })
 
-  await p.goto(url.href)
+  await p.goto(new URL('?phase=c22r', url).href)
   await p.waitForFunction(() => window.cometStudy?.ready)
   await expect(p).toHaveTitle('Emberwane · Comet study')
   await expect(p.locator('vite-error-overlay')).toHaveCount(0)

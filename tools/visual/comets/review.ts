@@ -9,6 +9,7 @@ import { references, type PlateId } from './reference.ts'
 import { reviewHistory } from './reviewHistory.ts'
 import { reviewDust } from './reviewDust.ts'
 import { reviewEvolution } from './reviewEvolution.ts'
+import { reviewEnvironment } from './reviewEnvironment.ts'
 import type { Study } from './study'
 import { listenForResizeErrors } from '../../release/resizeDiagnostics.ts'
 
@@ -22,9 +23,11 @@ const { values } = parseArgs({
     url: { type: 'string', default: 'http://127.0.0.1:5197/' },
     out: { type: 'string' },
     'dust-only': { type: 'boolean', default: false },
+    'environment-only': { type: 'boolean', default: false },
   },
 })
 const url = new URL(values.url)
+assert(!(values['dust-only'] && values['environment-only']), 'Choose one study subset')
 assert(
   url.protocol === 'http:' &&
     url.hostname === '127.0.0.1' &&
@@ -48,6 +51,7 @@ const report = {
   browser: browser.version(),
   url: url.href,
   dustOnly: values['dust-only'],
+  environmentOnly: values['environment-only'],
   frames,
   faults,
   completed: false,
@@ -144,6 +148,8 @@ async function review() {
     const instant = await p.evaluate(() => window.cometStudy.utcMs)
     assert.equal(instant, Date.parse(references[id].utc))
   }
+  if (!values['dust-only']) await reviewEnvironment(p, url, snap, rgb)
+  if (values['environment-only']) return
   await reviewDust(p, url, snap, rgb, verifyFan)
   if (values['dust-only']) return
   await reviewEvolution(p, new URL('?phase=c2', url), snap, rgb)
@@ -312,9 +318,11 @@ try {
   assert.deepEqual(faults, [])
   report.completed = true
   console.log(
-    values['dust-only']
-      ? 'Refined Hybrid II, after-setting dust, historical comparisons and replay checked.'
-      : 'Historical dust, cold seeks, evolution, activity graph, both holds, dates, sites, Follow, replay, Phase B, split, environment and reference checked.',
+    values['environment-only']
+      ? 'Integrated twilight, readings, reference environments, clouds, terrain and replay checked.'
+      : values['dust-only']
+        ? 'Refined Hybrid II, after-setting dust, historical comparisons and replay checked.'
+        : 'Historical dust, cold seeks, evolution, activity graph, both holds, dates, sites, Follow, replay, Phase B, split, environment and reference checked.',
     folder,
   )
 } finally {

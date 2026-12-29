@@ -45,7 +45,7 @@ function setup() {
 }
 
 it('requires both knots, then fetches ahead and behind with at most four resident maps', () => {
-  const { cache, pending, reply } = setup()
+  const { cache, pending, reply, invalidate } = setup()
   expect(cache.read(request())).toBeNull()
   reply()
   expect(cache.read(request(0.125))).toBeNull()
@@ -64,6 +64,12 @@ it('requires both knots, then fetches ahead and behind with at most four residen
   reply()
   expect(pending[0]!.request.utcMs).toBe(start - hour)
   reply()
+  expect(invalidate.mock.calls).toEqual([
+    [false, true], // first half of the pending pair
+    [true, true], // the only change requiring a new sky draw
+    [false, true],
+    [false, true],
+  ])
   expect(pending).toHaveLength(0)
   expect(cache.read(request(1))!.before).toBe(pair.after)
   reply()

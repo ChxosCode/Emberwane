@@ -43,8 +43,12 @@ import { activityAt } from '../../../src/astronomy/comets/activity'
 import ActivityGraph from './ActivityGraph.vue'
 import ComparisonPanel from './ComparisonPanel.vue'
 import { graphValue, type Measurement } from './graph'
-import { LunarStatus, useStudy } from './study'
+import { LunarStatus, twilightView, useStudy } from './study'
 import { dustStudy } from './dustStatus'
+import { references } from './reference'
+import { useEnvironmentStudy } from './environmentStudy'
+import VisibilityReading from './VisibilityReading.vue'
+import EnvironmentControls from './EnvironmentControls.vue'
 import { step, bookmarks } from './transport'
 import { historicalMarks, historyScenes, relocate } from './history'
 import { shiftDays } from './historicalTime'
@@ -58,6 +62,7 @@ import './viewer.css'
 
 const canvas = useTemplateRef('canvas')
 const study = useStudy(canvas)
+const experiment = useEnvironmentStudy(study)
 const settings = study.settings
 const clouds = study.clouds
 const refPlate = useTemplateRef('refPlate')
@@ -88,6 +93,7 @@ const full = ref(!!document.fullscreenElement)
 const canExpand = document.fullscreenEnabled
 const trouble = ref('')
 const mark = ref(false)
+const probeMark = ref(false)
 const aspect = ref(innerWidth / innerHeight)
 const scale = [72, 32, 12, 2]
 const clocks = computed(() => studyTimes(study.utcMs, settings.hold))
@@ -96,6 +102,23 @@ const activity = computed(() =>
   history.value ? activityAt(history.value.id, clocks.value.appearance) : null,
 )
 const pair = computed(() => sides(settings))
+const dusk = computed(
+  () =>
+    history.value?.id === 'neowise' &&
+    pair.value.includes('integrated') &&
+    study.scene.site.latitudeDeg === references.N3.site.latitudeDeg &&
+    study.scene.site.longitudeDeg === references.N3.site.longitudeDeg,
+)
+function twilight() {
+  if (!study.ready || !dusk.value || settings.hold || study.replaying || clouds.pending) return
+  settings.follow = false
+  Object.assign(study.view, twilightView())
+  study.replayWindow(
+    Date.parse(references.N3.utc) - study.scene.startUtcMs,
+    Date.parse(references.N4.utc) - study.scene.startUtcMs,
+    180,
+  )
+}
 const hasDust = computed(() => !!history.value && pair.value.some(usesDust))
 const canIsolatePrimary = computed(
   () => history.value?.id === 'mcnaught' && pair.value.includes('refined2'),
@@ -105,6 +128,7 @@ watch(canIsolatePrimary, (available) => {
 })
 const hasActivity = computed(() => hasDust.value || pair.value.includes('evolving'))
 const labels = {
+  integrated: 'Integrated',
   refined2: 'Refined II',
   refined: 'Refined',
   historical: 'Dust',
@@ -118,6 +142,8 @@ const modeTitle = computed(() => {
     return pair.value
       .map((id) => {
         if (id === 'refined2' && primaryOnly) return 'Primary'
+        if (shortView.value && id === 'integrated') return 'D'
+        if (id === 'refined2' && pair.value.includes('integrated')) return 'II'
         if (shortView.value && primaryOnly && id === 'refined') return 'I'
         if (shortView.value && id === 'refined2') return 'II'
         return labels[id]
@@ -268,6 +294,7 @@ function changeComet(e: Event) {
   void study.select(next.id)
 }
 async function changeSite(site: NamedSite) {
+  if (study.replaying) study.seek(study.elapsedMs)
   await relocate(study, site)
   if (!study.error && panel.value === 'site') openPanel(null)
 }
@@ -369,7 +396,8 @@ function key(e: KeyboardEvent) {
   const deg = study.view.fov / 15
   if (skyHeld.value && (k.startsWith('arrow') || ['t', 'f', '0', '+', '-', '='].includes(k))) return
   if (k.startsWith('arrow')) settings.follow = false
-  if (history.value && ['a', 'b', 'c', 'e', 'o', 'x', 's', 'g', 'd', 'v', '2'].includes(k)) {
+  if (history.value && ['a', 'b', 'c', 'e', 'o', 'x', 's', 'g', 'd', 'v', '2', 'i'].includes(k)) {
+    if (k === 'i') mode('integrated', true)
     if (k === '2') mode('refined2', true)
     if (k === 'v') mode('refined', true)
     if (k === 'd') mode('historical', true)
@@ -524,6 +552,16 @@ onBeforeUnmount(() => {
       :inert="!study.ready"
     >
       <div v-if="marker && mark" class="target-ring" :style="marker" aria-hidden="true"></div>
+      <svg
+        v-if="history && probeMark"
+        class="probe-cross"
+        width="28"
+        height="28"
+        viewBox="0 0 28 28"
+        aria-hidden="true"
+      >
+        <path d="M14 1v8m0 10v8M1 14h8m10 0h8" stroke="currentColor" stroke-width="1.5" />
+      </svg>
       <div class="headings">
         <div v-if="history" class="scene carbon-box historical-scene">
           <span class="refcode">{{ new Date(history.perihelionUtcMs).getUTCFullYear() }}</span>
@@ -746,6 +784,31 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="sky-room">
+        <button
+          v-if="
+            !experiment.showing &&
+            !panel &&
+            !graphOpen &&
+            !settings.hold &&
+            dusk &&
+            !study.replaying
+          "
+          class="carbon-box carbon-button twilight"
+          aria-label="Replay twilight"
+          aria-description="Frame NEOWISE from Duluth. Replay 02:45 to 03:30 UTC in 15 seconds and pause."
+          :disabled="skyBusy"
+          @click="twilight"
+        >
+          <RotateCcw aria-hidden="true" /> Replay twilight
+        </button>
+        <button
+          v-if="experiment.showing && !panel && !settings.hold"
+          class="carbon-box carbon-button reference-switch"
+          :disabled="skyBusy"
+          @click="experiment.toggle"
+        >
+          Reference · Show working sky
+        </button>
         <div
           v-if="hasDust && !skyBusy && (dustStudy.error || dustStudy.pending)"
           class="dust-notice carbon-box"
@@ -822,6 +885,15 @@ onBeforeUnmount(() => {
                 {{ study.scene.site.name }} ·
                 {{ study.scene.site.elevationM.toLocaleString('en-US') }} m
               </p>
+              <template v-if="history">
+                <div class="switches">
+                  <label><input type="checkbox" v-model="mark" />Locate head</label>
+                  <label><input type="checkbox" v-model="probeMark" />Mark camera center</label>
+                </div>
+                <VisibilityReading :experiment="experiment" :disabled="skyBusy" />
+                <EnvironmentControls :study="study" :head="head" :experiment="experiment" />
+                <h3>Position and activity</h3>
+              </template>
               <template v-if="activity">
                 <p class="caution" v-if="settings.hold">
                   Sky · {{ stamp(clocks.sky) }}<br />Appearance · {{ stamp(clocks.appearance) }}
@@ -852,9 +924,9 @@ onBeforeUnmount(() => {
                         : 'No visual check within five days.'
                     }}
                     Indices are relative to this comet’s own peak. They are not production rates.
-                    The dust scale applies to the Evolving template. Both Refined Hybrid versions
-                    and Historical dust project earlier releases. Local conditions determine how far
-                    you can see.
+                    The dust scale applies to the Evolving template. Integrated, both Refined Hybrid
+                    versions and Historical dust project earlier releases. Local conditions
+                    determine how far you can see.
                   </p>
                 </details>
               </template>
@@ -895,7 +967,7 @@ onBeforeUnmount(() => {
                 </template>
               </dl>
               <p v-if="status" class="caution">{{ status }}. The tail can still be visible.</p>
-              <div class="switches">
+              <div class="switches" v-if="!history">
                 <label><input type="checkbox" v-model="mark" />Locate head</label>
                 <label v-if="!history"
                   ><input type="checkbox" v-model="settings.freeze" />Hold comet at
@@ -909,83 +981,89 @@ onBeforeUnmount(() => {
               <p v-else>
                 Hold the comet’s plate direction and detail while the sky and weather move.
               </p>
-              <h3>Environment</h3>
-              <p v-if="skyHeld">Release Hold sky to change the surroundings.</p>
-              <fieldset class="sky-conditions" :disabled="skyHeld">
-                <label class="select-row"
-                  >Terrain<select
-                    aria-label="Terrain"
-                    :value="study.landscape"
-                    :disabled="clouds.pending"
-                    @change="
-                      study.setLandscape(
-                        ($event.target as HTMLSelectElement).value as
-                          'open-prairie' | 'mountain-valley',
-                      )
-                    "
+              <template v-if="!history">
+                <h3>Environment</h3>
+                <p v-if="skyHeld">Release Hold sky to change the surroundings.</p>
+                <fieldset class="sky-conditions" :disabled="skyHeld">
+                  <label class="select-row"
+                    >Terrain<select
+                      aria-label="Terrain"
+                      :value="study.landscape"
+                      :disabled="clouds.pending"
+                      @change="
+                        study.setLandscape(
+                          ($event.target as HTMLSelectElement).value as
+                            'open-prairie' | 'mountain-valley',
+                        )
+                      "
+                    >
+                      <option value="open-prairie">Open Prairie</option>
+                      <option value="mountain-valley">Mountain Valley</option>
+                    </select></label
                   >
-                    <option value="open-prairie">Open Prairie</option>
-                    <option value="mountain-valley">Mountain Valley</option>
-                  </select></label
-                >
-                <label class="select-row"
-                  >Clouds<select
-                    aria-label="Clouds"
-                    :value="weather"
-                    :disabled="clouds.pending"
-                    @change="changeWeather"
+                  <label class="select-row"
+                    >Clouds<select
+                      aria-label="Clouds"
+                      :value="weather"
+                      :disabled="clouds.pending"
+                      @change="changeWeather"
+                    >
+                      <option value="off">Off</option>
+                      <option value="sparse">Sparse</option>
+                      <option value="scattered">Scattered</option>
+                      <option value="broken">Broken</option>
+                    </select></label
                   >
-                    <option value="off">Off</option>
-                    <option value="sparse">Sparse</option>
-                    <option value="scattered">Scattered</option>
-                    <option value="broken">Broken</option>
-                  </select></label
-                >
-                <div class="gap" v-if="clouds.enabled">
+                  <div class="gap" v-if="clouds.enabled">
+                    <button
+                      class="carbon-button"
+                      :disabled="
+                        clouds.pending || below || blocked || !!clouds.current.regions.length
+                      "
+                      @click="placeGap"
+                    >
+                      Clear at head
+                    </button>
+                    <button
+                      class="carbon-button"
+                      :disabled="clouds.pending || !clouds.current.regions.length"
+                      @click="clouds.edit({ kind: 'clear' }, 'Clearing removed.')"
+                    >
+                      Remove gap
+                    </button>
+                  </div>
+                  <p v-if="clouds.saved?.regions.length">
+                    Gap pinned to the local sky. The comet can move beyond it.
+                  </p>
+                  <div class="switches">
+                    <label
+                      ><input
+                        type="checkbox"
+                        :checked="study.sunlight"
+                        @change="study.setSource('sunlight', !study.sunlight)"
+                      />Sunlight</label
+                    >
+                    <label
+                      ><input
+                        type="checkbox"
+                        :checked="study.moonlight"
+                        @change="study.setSource('moonlight', !study.moonlight)"
+                      />Moonlight</label
+                    >
+                  </div>
+                  <p>
+                    These switches change local sky light. The comet retains its own illumination.
+                    Clouds attenuate different parts of the tail independently.
+                  </p>
                   <button
-                    class="carbon-button"
-                    :disabled="
-                      clouds.pending || below || blocked || !!clouds.current.regions.length
-                    "
-                    @click="placeGap"
+                    class="carbon-button reset"
+                    @click="study.reset"
+                    :disabled="clouds.pending"
                   >
-                    Clear at head
+                    Restore scene
                   </button>
-                  <button
-                    class="carbon-button"
-                    :disabled="clouds.pending || !clouds.current.regions.length"
-                    @click="clouds.edit({ kind: 'clear' }, 'Clearing removed.')"
-                  >
-                    Remove gap
-                  </button>
-                </div>
-                <p v-if="clouds.saved?.regions.length">
-                  Gap pinned to the local sky. The comet can move beyond it.
-                </p>
-                <div class="switches">
-                  <label
-                    ><input
-                      type="checkbox"
-                      :checked="study.sunlight"
-                      @change="study.setSource('sunlight', !study.sunlight)"
-                    />Sunlight</label
-                  >
-                  <label
-                    ><input
-                      type="checkbox"
-                      :checked="study.moonlight"
-                      @change="study.setSource('moonlight', !study.moonlight)"
-                    />Moonlight</label
-                  >
-                </div>
-                <p>
-                  These switches change local sky light. The comet retains its own illumination.
-                  Clouds attenuate different parts of the tail independently.
-                </p>
-                <button class="carbon-button reset" @click="study.reset" :disabled="clouds.pending">
-                  Restore scene
-                </button>
-              </fieldset>
+                </fieldset>
+              </template>
             </template>
             <template v-else>
               <template v-if="history">
@@ -1002,6 +1080,16 @@ onBeforeUnmount(() => {
                 <p>
                   Use Location to move the observer. Follow tracks the head in azimuth and stops at
                   the horizon as it sets. Dragging the sky releases Follow.
+                </p>
+                <p>
+                  In Integrated at Duluth, Replay twilight frames NEOWISE from 02:45 to 03:30 UTC on
+                  July 15. It plays at 180× and pauses after 15 seconds. Close panels and release
+                  any hold first.
+                </p>
+                <p>
+                  Sky → Read visibility samples the head, coma and camera center on demand. Save a
+                  reference before changing sky conditions to switch back at the same time and
+                  framing. A new site, comet or scene reset clears it.
                 </p>
                 <p>
                   Compare shows the rendering options and dust diagnostics. Split places two
@@ -1051,8 +1139,8 @@ onBeforeUnmount(() => {
                   <dd>Follow</dd>
                   <dt>G</dt>
                   <dd>Activity graph</dd>
-                  <dt>2</dt>
-                  <dd>Refined Hybrid II</dd>
+                  <dt>I / 2</dt>
+                  <dd>Integrated / Refined Hybrid II</dd>
                   <dt>V / D</dt>
                   <dd>Refined Hybrid / historical dust</dd>
                   <dt>E / C / O</dt>

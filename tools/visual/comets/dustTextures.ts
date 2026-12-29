@@ -4,6 +4,7 @@ import { dustSize, historyDays, type DustRequest, type DustFrame } from './dustP
 import { withGuide } from './historicalDust'
 import { dustStudy, redrawDust } from './dustStatus'
 import type { Settings } from './bridge'
+import { cometPerformance } from './renderPolicy'
 
 const diagnosticId = { off: 0, age: 1, synchrones: 2, syndynes: 3, axes: 4, primary: 5 }
 
@@ -17,7 +18,19 @@ function texture() {
 }
 
 export function dustTextures() {
-  const cache = createDustCache(() => redrawDust.value?.())
+  let visible = false
+  let stale = false
+  const cache = createDustCache((changed, built) => {
+    if (built) cometPerformance.builds++
+    // A speculative neighbor updates the readout without waking a parked sky.
+    if (!visible) return
+    const { ms, count, bytes } = cache.stats
+    Object.assign(dustStudy, { ms, count, bytes })
+    if (changed) {
+      stale = true
+      redrawDust.value?.()
+    }
+  })
   const uniforms = {
     earlierDust: { value: texture() },
     laterDust: { value: texture() },
@@ -36,15 +49,21 @@ export function dustTextures() {
     uploads.set(image, { source: frame.data, guide })
     image.image = { width: dustSize, height: dustSize, data }
     image.needsUpdate = true
+    cometPerformance.uploads++
   }
   function hide() {
+    visible = false
+    stale = false
     uniforms.dustCoverage.value = 0
     dustStudy.ready = false
     dustStudy.pending = false
     dustStudy.error = ''
   }
   function update(request: DustRequest, diagnostic: Settings['diagnostic'], angle: number) {
+    visible = true
+    stale = false
     const maps = cache.read(request)
+    if (!maps && !dustStudy.pending && cache.stats.pending) cometPerformance.misses++
     Object.assign(dustStudy, cache.stats, {
       ready: !!maps,
       retry: cache.retry,
@@ -80,6 +99,9 @@ export function dustTextures() {
     uniforms,
     update,
     hide,
+    get stale() {
+      return stale
+    },
     dispose() {
       cache.dispose()
       uniforms.earlierDust.value.dispose()

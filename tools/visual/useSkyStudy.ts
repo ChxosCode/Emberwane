@@ -19,6 +19,7 @@ import { useGalaxy } from '../../src/observer/useGalaxy'
 import { useLunarSurface } from '../../src/observer/useLunarSurface'
 import { useObserver } from '../../src/observer/useObserver'
 import type { View } from '../../src/observer/view'
+import type { Conditions } from '../../src/simulation/visibility/environment'
 import type { ObserverSite } from '../../src/astronomy/earth'
 import type { AuroraDisplay } from '../../src/renderer/aurora'
 import { onTime } from './studyTime'
@@ -54,6 +55,8 @@ interface Shot {
 interface Programme<S extends Shot, T extends object> {
   scenes: readonly S[]
   initial: S
+  /** Restore a deep-linked opening even when its model has a different canonical date. */
+  resetToInitial?: boolean
   /** A study can open on a measured instant, independent of ordinary replay. */
   awaitFlight?: (scene: S) => boolean
   openingUtc?: (scene: S, settings: T) => number | undefined
@@ -178,17 +181,20 @@ export function useSkyStudy<S extends Shot, T extends object>(
   function replay() {
     startReplay(elapsedMs.value, sky.playing.value)
   }
-  function replayWindow(fromMs: number, toMs: number) {
+  function replayWindow(fromMs: number, toMs: number, temporaryRate?: number) {
+    if (temporaryRate !== undefined && !(Number.isFinite(temporaryRate) && temporaryRate > 0))
+      return
     const to = endUtc() === null ? toMs : limit(toMs) - scene.value.startUtcMs
     if (Number.isFinite(fromMs) && Number.isFinite(toMs) && fromMs >= 0 && to > fromMs)
-      startReplay(to, false, fromMs)
+      startReplay(to, false, fromMs, temporaryRate)
   }
-  function startReplay(endMs: number, resume: boolean, fromMs?: number) {
+  function startReplay(endMs: number, resume: boolean, fromMs?: number, temporaryRate?: number) {
     if (!ready.value) return
     const interval = playback.start(endMs, resume, sky.rate.value)
     if (!interval) return
     replaying.value = true
-    if (!programme.replayAtRate) sky.rate.value = 1
+    if (temporaryRate !== undefined) sky.rate.value = temporaryRate
+    else if (!programme.replayAtRate) sky.rate.value = 1
     const start = scene.value.startUtcMs
     sky.holdStudyAt(interval.pauseAtMs === null ? endUtc() : start + interval.pauseAtMs)
     // seekFlight's autoplay path needs an inspected solution. Pause the
@@ -298,6 +304,11 @@ export function useSkyStudy<S extends Shot, T extends object>(
     scene,
     starCatalog: () => sky.recovery.catalog,
     conditions: () => sky.conditions.value,
+    setConditions(
+      patch: Partial<Pick<Conditions, 'extinction' | 'skyMag' | 'sunlight' | 'moonlight'>>,
+    ) {
+      sky.conditions.value = { ...sky.conditions.value, ...patch }
+    },
     settings,
     rate: computed(() => sky.rate.value),
     setRate,
@@ -326,7 +337,10 @@ export function useSkyStudy<S extends Shot, T extends object>(
     replayWindow,
     seek,
     resetView,
-    reset: () => select(scene.value.id),
+    reset: () =>
+      programme.resetToInitial && scene.value.id === initial.id
+        ? openShot(initial)
+        : select(scene.value.id),
     retry,
     redraw,
     settle,

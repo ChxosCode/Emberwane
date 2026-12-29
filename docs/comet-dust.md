@@ -4,7 +4,7 @@
 
 ## Review the sky
 
-Run `npm run study:comets:live`, then open `http://127.0.0.1:5197/`. This is a separate, local WebGL 2 build. It starts paused on McNaught at The Entrance, January 19, 2007 at 10:20 UTC, 32° vertical. A narrow opening keeps the head in frame above the controls. Subsequent resizing leaves the camera alone. The ordinary application, saved skies and public tester site are unchanged.
+Run `npm run study:comets:live`, then open `http://127.0.0.1:5197/?phase=c22r`. The root opens [Phase D](comet-visibility.md). This is a separate, local WebGL 2 build. It starts paused on McNaught at The Entrance, January 19, 2007 at 10:20 UTC, 32° vertical. A narrow opening keeps the head in frame above the controls. Subsequent resizing leaves the camera alone. The ordinary application, saved skies and public tester site are unchanged.
 
 - **Split** or **S** compares Refined Hybrid II on the left with the original Refined Hybrid on the right. Use `?phase=c22` to recover the previous Refined Hybrid and Evolving pair. Drag the divider across the head, or use its slider. **X** swaps sides. **Compare** lets you choose either model and its comparison partner. **H** hides the controls while preserving the split.
 - **Compare → Hold sky** fixes the sky, head direction, orientation and camera. Change the appearance date in **Activity** or on the clock. **Hold appearance** instead freezes the dust distribution, coma and plasma at the selected date while the sky advances. A site change still projects from the new site. These comparisons can combine different dates. **Linked** restores the normal clock.
@@ -22,7 +22,7 @@ Run `npm run study:comets:live`, then open `http://127.0.0.1:5197/`. This is a s
 
 ### Dust cohesion and visual character
 
-II is a candidate for review. The [display weights](../tools/visual/comets/historicalDust.ts) act on the same projected releases as the original. Neither the trajectories, the dated grain populations nor the coma photometry change. Switch methods without advancing time to isolate the differences.
+Refined Hybrid II is the adopted visual baseline for Phase D. The [display weights](../tools/visual/comets/historicalDust.ts) act on the same projected releases as the original. Neither the trajectories, the dated grain populations nor the coma photometry change. Switch methods without advancing time to isolate the differences.
 
 - **McNaught.** Light from the two primary populations builds a continuous arc. The brighter ridge follows grains near β 1.31. The narrower contributions from modeled fragmentation remain separate. **Compare → Dust diagnostic → Primary dust only** removes just those contributions from II. The opposite side stays unchanged. The option clears when leaving McNaught or removing II from view.
 - **Hale-Bopp.** A stronger inner ivory ridge and a soft transverse falloff preserve the gap beside the gas tail. The two secondary plasma strands fade over different distances and vary independently along their length. The central strand and the shell clock continue through these changes.
@@ -73,7 +73,7 @@ npm run review:comets -- --dust-only
 npm test -- tools/visual/comets/historicalDust.test.ts tools/visual/comets/dustCache.test.ts tools/visual/comets/dustGrid.test.ts tools/visual/comets/activity.test.ts
 ```
 
-The 32 focused tests passed. The Chromium M4 check deliberately delays reconstruction at Paranal with the head already set. It compares identical times, framing, plasma and coma. Dust must lift the average RGB value by at least five code levels across more than half of a fixed 320 × 100 pixel patch above the horizon. The local candidate covered 99.93%. This measures the renderer's output only. The optical visibility work remains in Phase D.
+The 32 focused tests passed. The Chromium M4 check deliberately delays reconstruction at Paranal with the head already set. It compares identical times, framing, plasma and coma. Dust must lift the average RGB value by at least five code levels across more than half of a fixed 320 × 100 pixel patch above the horizon. The local candidate covered 99.93%. This measures the renderer's output only. [Phase D](comet-visibility.md) evaluates the environmental response independently.
 
 The matched six-hour sequences use 90 samples per comet, about four minutes apart, holding the sky at M2, H1 and N4. The slower sampling resolves the illustrative filament cycles that the earlier multi-week recording skipped. Additional held-sky checks covered the NEOWISE decline through September. WebKit touch checks covered the comparison and primary isolation at 390 × 844 and 568 × 320. The latter opening now clears the lens controls. Captures and recordings stay outside Git. Physical phone testing remains pending.
 

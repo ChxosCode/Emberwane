@@ -1,22 +1,9 @@
 import type { CometActivity } from '../../../src/astronomy/comets/activity'
 
-// Standard deviations in angular degrees. Each lobe has unit integral
-// on the small tangent plane, including when convolved with the pixel PSF.
-// The inner two share the same light budget as the diffuse outer coma.
-export function comaProfile(a: CometActivity) {
-  const d = a.comaDiameterDeg
-  const c = a.condensation / 9
-  const core = 0.014 + 0.136 * c * c
-  const inner = 0.12 + 0.21 * c
-  const halo = 0.18 + 0.24 * (1 - c)
-  return {
-    sigma: [d * 0.019, d * (0.19 - 0.09 * c), d * 0.26, d * 0.53] as const,
-    weights: [core, inner, 1 - core - inner - halo, halo] as const,
-  }
-}
+export { comaProfile } from '../../../src/astronomy/comets/coma'
 
 // Separate from the integrated coma photometry. Only the C.2.1 template
-// uses the dust gain. All three evolving methods share the plasma gain.
+// uses the dust gain. The evolving methods share the plasma gain.
 export function tailLight(a: CometActivity) {
   const hale = a.id === 'hale-bopp',
     fan = a.id === 'mcnaught'

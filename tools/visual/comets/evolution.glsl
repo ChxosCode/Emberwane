@@ -7,9 +7,9 @@ uniform float comaFlux, shellPhase, ionPhase;
 // Four normalized lobes share a single integrated coma flux. Arc and jet
 // modulation has zero angular mean on each annulus. Preserve light as the
 // pixel footprint grows and suppress features smaller than a pixel.
-vec3 evolvingHead(vec2 p, float r, float pixel, bool hale, bool neo, bool refine) {
+float comaDensity(vec2 p, float r, float pixel, bool hale, bool neo, bool refine) {
   float size=comaSigma.w;
-  if (r>6.*(size+pixel)) return vec3(0.);
+  if (r>6.*(size+pixel)) return 0.;
   vec4 variance=comaSigma*comaSigma+vec4(.29*pixel*pixel);
   vec4 flux=comaWeight*exp((-.5*r*r)/variance)/(6.2831853*variance);
   float u=r/size;
@@ -27,12 +27,19 @@ vec3 evolvingHead(vec2 p, float r, float pixel, bool hale, bool neo, bool refine
   float strength=(hale?.34:neo?.21:.16)*fine;
   float inner=flux.y*(1.+strength*(jet+.59*fan));
   float diffuse=flux.z*(1.+.22*d.y*smoothstep(.03,.4,u)+strength*(.38*fan+.66*arc));
-  float radiance=comaFlux*(flux.x+inner+diffuse+flux.w);
-  // Shared display curve after projection. A zero signal stays zero.
-  float exposure=.023*radiance;
-  float luminance=sqrt(exposure)*smoothstep(.00007,.0019,exposure);
+  return comaFlux*(flux.x+inner+diffuse+flux.w);
+}
+
+vec3 comaTint(float r, bool neo) {
   vec3 outer=neo?vec3(.84,1.,.938):vec3(.87,.98,1.);
-  return mix(vec3(1.,.985,.949),outer,smoothstep(.05,1.,u))*luminance;
+  return mix(vec3(1.,.985,.949),outer,smoothstep(.05,1.,r/comaSigma.w));
+}
+
+vec3 evolvingHead(vec2 p, float r, float pixel, bool hale, bool neo, bool refine) {
+  // Shared display curve after projection. A zero signal stays zero.
+  float exposure=.023*comaDensity(p,r,pixel,hale,neo,refine);
+  float luminance=sqrt(exposure)*smoothstep(.00007,.0019,exposure);
+  return comaTint(r,neo)*luminance;
 }
 
 // The independent plasma clock advances from the apparition's perihelion.

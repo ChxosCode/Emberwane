@@ -38,7 +38,10 @@ function sameFrame(frame: DustFrame, { id, site, utcMs }: DustRequest) {
 
 /** One worker job in flight, no FIFO. Scrubbing replaces the requested window,
  * while ordinary playback updates only the interpolation weight. */
-export function createDustCache(invalidate: () => void, makeWorker = spawn) {
+export function createDustCache(
+  invalidate: (visible: boolean, built: boolean) => void,
+  makeWorker = spawn,
+) {
   const stats = initialStats()
   const maps = new Map<number, DustFrame>()
   let worker: Worker | null = null
@@ -107,13 +110,14 @@ export function createDustCache(invalidate: () => void, makeWorker = spawn) {
     const owner = makeWorker()
     owner.onmessage = ({ data }: MessageEvent<DustReply>) => {
       if (worker !== owner) return
+      const pending = stats.pending
       accept(data)
-      invalidate()
+      invalidate(pending && !stats.pending, 'frame' in data)
     }
     owner.onerror = owner.onmessageerror = () => {
       if (worker !== owner) return
       fail('Dust worker unavailable. Please retry.')
-      invalidate()
+      invalidate(!stats.pending && !!stats.error, false)
     }
     return owner
   }
@@ -130,7 +134,7 @@ export function createDustCache(invalidate: () => void, makeWorker = spawn) {
       worker.postMessage(job)
       timer = setTimeout(() => {
         fail('Dust reconstruction timed out. Please retry.')
-        invalidate()
+        invalidate(!stats.pending && !!stats.error, false)
       }, 30_000)
     } catch {
       fail('Dust worker unavailable. Please retry.')
@@ -172,7 +176,7 @@ export function createDustCache(invalidate: () => void, makeWorker = spawn) {
     stats.error = ''
     prefetch = true
     pump()
-    invalidate()
+    invalidate(true, false)
   }
 
   function dispose() {

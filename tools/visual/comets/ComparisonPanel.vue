@@ -85,8 +85,8 @@ defineEmits<{
     <template v-if="hasDust">
       <h3>Dust reconstruction</h3>
       <p>
-        Historical dust projects earlier releases. Refined Hybrid II revises the dust envelope and
-        plasma detail. Evolving uses a scaled template.
+        Integrated applies local visibility to Refined Hybrid II. Compare the same sky here, or save
+        a reference environment in Sky to switch between conditions.
       </p>
       <label class="select-row"
         >Dust diagnostic
@@ -108,8 +108,8 @@ defineEmits<{
         </select>
       </label>
       <p v-if="settings.diagnostic === 'primary'">
-        Refined Hybrid II omits dust from modeled fragment releases. The original grains, head,
-        plasma and other rendering stay in view.
+        Only Refined Hybrid II omits modeled fragments. The original grains, head, plasma and other
+        rendering stay in view.
       </p>
       <template v-if="settings.diagnostic === 'age' && dustStudy.maxAgeDays">
         <div class="age-key">
@@ -117,8 +117,8 @@ defineEmits<{
           ><span>{{ dustStudy.maxAgeDays }} d</span>
         </div>
         <p>
-          Color shows the light-weighted mean time since release before artistic weighting. Both
-          Refined versions use the same dust for this reading. Pink marks the oldest releases.
+          Color shows the light-weighted mean time since release before artistic weighting. Pink
+          marks the oldest releases.
         </p>
       </template>
       <p v-if="settings.diagnostic === 'axes'">

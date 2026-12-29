@@ -45,9 +45,12 @@ float plasma(vec2 p, float pixel, float method, bool hale) {
 }
 
 /* EVOLUTION */
+/* ENVIRONMENT */
 
 vec3 cometLight(vec3 base,vec3 d,float pixel,float skyMag,float loss){
   float m=cometSplit>=0. && gl_FragCoord.x>=cometSplit*cometWidth ? cometMethods.y : cometMethods.x;
+  // In weather the integrated source is evaluated in the cloud composite.
+  if(m>7.5)return cometWet?base:integratedLight(base,d,pixel,1.);
   float z=dot(d,cometAxis);
   if(m<.5 || cometStrength<=0. || z<(m>4.5?cos(radians(max(34.,dustCoverage))):.69) || d.y<=0.)return base;
   vec2 q=vec2(dot(d,cometRight),dot(d,cometUp));

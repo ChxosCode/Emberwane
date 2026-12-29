@@ -4,14 +4,14 @@ uniform sampler2D earlierDust, laterDust;
 uniform float dustCoverage, dustBlend, dustGuide;
 uniform vec2 reverseMotion, dustRadii;
 
-float shapeDust(sampler2D field,vec2 uv,float level,vec2 layers,bool fan,bool neo) {
+float shapeDust(sampler2D field,vec2 uv,float level,vec2 layers,bool fan,bool neo,bool primaryOnly) {
   // A softer field from the same map joins the narrow releases. Decode
   // each component before adding it. No independent tail length or clock.
   vec2 fine=exp2(layers*(255./9.))-1.;
   vec2 broad=exp2(textureLod(field,uv,max(level,neo?3.65:3.1)).ba*(255./9.))-1.;
   if(fan){
     float primary=mix(fine.x,broad.x,.27);
-    if(dustGuide==5.)return primary;
+    if(primaryOnly)return primary;
     return primary+mix(fine.y,broad.y,.23);
   }
   // Feather across the plume, preserving the longitudinal taper. The
@@ -25,11 +25,11 @@ float shapeDust(sampler2D field,vec2 uv,float level,vec2 layers,bool fan,bool ne
   return mix(fine.x,envelope,neo?.53:.47);
 }
 
-vec2 material(sampler2D field,vec2 uv,float level,bool refine,bool second,bool fan,bool neo) {
+vec2 material(sampler2D field,vec2 uv,float level,bool refine,bool second,bool fan,bool neo,bool primaryOnly) {
   vec4 sampleMap=textureLod(field,uv,level);
   float raw=exp2(sampleMap.r*(255./9.))-1.;
   if(second){
-    raw=shapeDust(field,uv,level,sampleMap.ba,fan,neo);
+    raw=shapeDust(field,uv,level,sampleMap.ba,fan,neo,primaryOnly);
   }else if(refine){
     // Resolve ridges against a broader envelope of the same releases.
     float wide=exp2(textureLod(field,uv,max(2.6,level)).r*(255./9.))-1.;
@@ -39,14 +39,14 @@ vec2 material(sampler2D field,vec2 uv,float level,bool refine,bool second,bool f
   return vec2(raw/8192.,sampleMap.g);
 }
 
-vec3 projectedGrains(vec2 p,float r,float pixel,bool fan,bool neo,bool refine,bool second){
+vec3 projectedGrains(vec2 p,float r,float pixel,bool fan,bool neo,bool refine,bool second,vec3 beam,bool primaryOnly){
   if(dustCoverage<=0. || r>=dustCoverage)return vec3(0.);
   vec2 q=.48*p*inversesqrt(max(1e-10,r));
   // Both knots already share a head-centered, anti-solar frame.
   vec2 scale=inversesqrt(dustRadii);
   vec2 level=max(vec2(0.),log2(190.*pixel*inversesqrt(max(.00001,r))*scale));
-  vec2 a=material(earlierDust,.5+q*scale.x,level.x,refine,second,fan,neo);
-  vec2 b=material(laterDust,.5+q*scale.y,level.y,refine,second,fan,neo);
+  vec2 a=material(earlierDust,.5+q*scale.x,level.x,refine,second,fan,neo,primaryOnly);
+  vec2 b=material(laterDust,.5+q*scale.y,level.y,refine,second,fan,neo,primaryOnly);
   a*=1.-smoothstep(.95,1.,r/dustRadii.x);
   b*=1.-smoothstep(.95,1.,r/dustRadii.y);
   vec2 field=mix(a,b,dustBlend);
@@ -54,7 +54,8 @@ vec3 projectedGrains(vec2 p,float r,float pixel,bool fan,bool neo,bool refine,bo
   // Fixed exposure per apparition, never a per-date stretched histogram.
   float value=field.r*(fan?.38:neo?.34:1.55);
   if(second && neo) value*=mix(.30,.88,smoothstep(.004,.26,value));
-  float luminance=.34*pow(value,.43)*smoothstep(.0003,.005,value);
+  vec3 received=value*beam;
+  vec3 luminance=.34*pow(received,vec3(.43))*smoothstep(.0003,.005,received.g);
   luminance=luminance/(1.+1.13*luminance);
   float edge=smoothstep(0.,max(2.*pixel,.72*comaSigma.w),r);
   if(second) {
@@ -68,7 +69,7 @@ vec3 projectedGrains(vec2 p,float r,float pixel,bool fan,bool neo,bool refine,bo
     age=log2(1.+48.*age)/log2(49.);
     ivory=mix(vec3(.11,.95,1.),vec3(1.,.72,.12),min(1.,2.*age));
     ivory=mix(ivory,vec3(1.,.13,.55),max(0.,2.*age-1.));
-    luminance=1.2*pow(luminance,.62);
+    luminance=1.2*pow(luminance,vec3(.62));
   }
   vec3 signal=ivory*luminance;
   if(dustGuide==2.)signal+=field.g*vec3(.05,.8,1.);
@@ -115,5 +116,5 @@ vec3 historicalLight(vec2 p,float r,float pixel,bool fan,bool neo,bool hale,bool
   float plasmaLight=refine?refinedIon(p,pixel,second):ionLight(p,pixel);
   // Report the common physical age distribution, before II's display weights.
   bool styled=second && dustGuide!=1.;
-  return head+projectedGrains(p,r,pixel,fan,neo,refine,styled)+plasmaLight*vec3(.25,.65,1.);
+  return head+projectedGrains(p,r,pixel,fan,neo,refine,styled,vec3(1.),dustGuide==5.)+plasmaLight*vec3(.25,.65,1.);
 }

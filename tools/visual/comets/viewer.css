@@ -157,6 +157,15 @@
   color: var(--carbon-text);
   font-size: 13px;
 }
+.comet-view .probe-cross {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--carbon-main);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px var(--carbon-ink));
+}
 .comet-view .target-ring {
   position: fixed;
   width: 38px;
@@ -600,6 +609,17 @@
 .comet-hud .held-time:hover {
   background: var(--carbon-field);
 }
+.comet-hud :is(.twilight, .reference-switch) {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 13px;
+  pointer-events: auto;
+}
+.comet-hud .reference-switch {
+  color: var(--carbon-warning);
+  z-index: 1;
+}
 .comet-hud .dust-notice {
   position: absolute;
   top: 0;
@@ -619,7 +639,8 @@
 .comet-hud .dust-notice[role='alert'] {
   color: var(--carbon-warning);
 }
-.comet-hud .sky-room:has(.held-time) .dust-notice {
+.comet-hud .sky-room:has(.held-time, .reference-switch) .dust-notice,
+.comet-hud .sky-room:has(.twilight) .dust-notice[role='alert'] {
   top: calc(var(--carbon-row) + 7px);
 }
 @media (max-width: 760px), (max-height: 500px) {

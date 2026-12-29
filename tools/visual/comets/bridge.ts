@@ -11,6 +11,7 @@ import type { Scene } from './scenes'
 export const methods = { A: 'Analytical', B: 'Particles', C: 'Hybrid', off: 'Sky only' }
 export type Method = keyof typeof methods
 export const historicalModes = {
+  integrated: 'Integrated',
   refined2: 'Refined Hybrid II',
   refined: 'Refined Hybrid',
   historical: 'Historical dust',
@@ -42,7 +43,14 @@ export function settings(mode: HistoricalMode = 'evolving'): Settings {
     freeze: false,
     follow: false,
     mode,
-    other: mode === 'refined2' ? 'refined' : mode === 'evolving' ? 'fixed' : 'evolving',
+    other:
+      mode === 'integrated'
+        ? 'refined2'
+        : mode === 'refined2'
+          ? 'refined'
+          : mode === 'evolving'
+            ? 'fixed'
+            : 'evolving',
     diagnostic: 'off',
     swapped: mode === 'fixed',
     hold: null,
@@ -55,7 +63,7 @@ export function sides(s: Settings): [HistoricalMode, HistoricalMode] {
 }
 
 export function usesDust(id: HistoricalMode) {
-  return id === 'refined2' || id === 'refined' || id === 'historical'
+  return id === 'integrated' || id === 'refined2' || id === 'refined' || id === 'historical'
 }
 
 export function studyTimes(utcMs: number, hold: Hold | null) {

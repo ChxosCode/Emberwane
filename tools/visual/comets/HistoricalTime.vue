@@ -217,6 +217,12 @@ function dismiss() {
         :disabled="study.replaying"
         @change="study.setRate(Number(($event.target as HTMLSelectElement).value))"
       >
+        <option
+          v-if="study.replaying && !historicalSpeeds.includes(study.rate)"
+          :value="study.rate"
+        >
+          {{ study.rate }}×
+        </option>
         <option v-for="rate in historicalSpeeds" :key="rate" :value="rate">{{ rate }}×</option>
       </select>
     </div>
