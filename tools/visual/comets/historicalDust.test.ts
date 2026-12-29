@@ -2,18 +2,28 @@ import { expect, it } from 'vitest'
 import { cometCatalog, type CometId } from '../../../src/astronomy/comets'
 import { MS_PER_DAY } from '../../../src/astronomy/time'
 import { DEG } from '../../../src/astronomy/frames'
-import { emitDust, population, projection, type Grain } from './dustDynamics'
-import { historyDays, dustSize, dustFrameBytes, type DustRequest } from './dustProtocol'
+import {
+  emitDust,
+  population,
+  projection,
+  type Grain,
+} from '../../../src/astronomy/comets/dustDynamics'
+import {
+  historyDays,
+  dustSize,
+  dustFrameBytes,
+  type DustRequest,
+} from '../../../src/astronomy/comets/dustProtocol'
 import {
   characterWeight,
   coordinates,
   reconstructDust,
   texelArea,
   withGuide,
-} from './historicalDust'
+} from '../../../src/astronomy/comets/historicalDust'
 import { references } from './reference'
 import { settings, sides } from './bridge'
-import { dustInterval } from './dustGrid'
+import { dustInterval } from '../../../src/astronomy/comets/dustGrid'
 
 const mark = { 'hale-bopp': references.H1, neowise: references.N4, mcnaught: references.M2 }
 function at(id: CometId, utcMs = Date.parse(mark[id].utc)): DustRequest {

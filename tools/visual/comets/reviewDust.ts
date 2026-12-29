@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { expect, type Page } from '@playwright/test'
 import type { dustStudy } from './dustStatus'
-import { dustFrameBytes } from './dustProtocol.ts'
+import { dustFrameBytes } from '../../../src/astronomy/comets/dustProtocol.ts'
 import { references } from './reference.ts'
 
 type DustWindow = typeof window & { dustStudy: typeof dustStudy }

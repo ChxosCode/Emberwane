@@ -11,7 +11,7 @@ import {
 import { MS_PER_DAY } from '../../../src/astronomy/time'
 import { cometCatalog } from '../../../src/astronomy/comets/catalog'
 import { activityAt } from '../../../src/astronomy/comets/activity'
-import { observations } from '../../../src/astronomy/comets/photometry'
+import { observations } from './observations'
 
 it('describes comparison direction using the original numbers and distinguishes sparse checks', () => {
   const corrected = observations.find((o) => o.utcMs === Date.parse('2007-01-22T18:56:09Z'))!

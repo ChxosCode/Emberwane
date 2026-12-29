@@ -196,6 +196,10 @@ export function checkDistribution(
   unchanged(root, reference)
   // The historical 9B.4 writer predates the lazy authoring dialog.
   const required = new Set(sharedFiles)
+  // Historical sky dates can start the offline comet reconstruction worker.
+  // Preserve the exact inventory for pre-comet upgrade fixtures.
+  if (existsSync(join(sourceRoot, 'src/astronomy/comets/dustWorker.ts')))
+    required.add('dustWorker.js')
   // Older upgrade fixtures predate the deferred aurora editor and renderer bundle.
   if (existsSync(join(sourceRoot, 'src/components/AuroraPanel.vue'))) {
     required.add('AuroraPanel.js')

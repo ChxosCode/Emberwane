@@ -72,7 +72,7 @@ const guides = record({
 const celestial: Reader<string> = (value, path) => {
   const id = identifier(value, path)
   if (
-    !/^(?:sun|moon|radiant|galactic|anticenter|star:[1-9]\d*|constellation:[a-zA-Z]{3}|planet:(?:Mercury|Venus|Mars|Jupiter|Saturn))$/.test(
+    !/^(?:sun|moon|radiant|galactic|anticenter|star:[1-9]\d*|constellation:[a-zA-Z]{3}|planet:(?:Mercury|Venus|Mars|Jupiter|Saturn)|comet:(?:hale-bopp|neowise|mcnaught))$/.test(
       id,
     )
   )

@@ -193,6 +193,7 @@ export function cloudRenderer(
   interaction?: {
     uniforms: Record<string, { value: unknown }> & { weatherLit: { value: boolean } }
     shader: string
+    cometShader?: string
   },
 ) {
   const temporalStudy = studyMode === 'temporal'
@@ -377,6 +378,7 @@ export function cloudRenderer(
       reconstruct,
       spatialStudy ? spatialFilter : '',
       ...(optimizationStudy ? [clearSky, lunar, highlightShader] : []),
+      interaction?.cometShader ?? '',
       composite,
     ].join('\n'),
   )

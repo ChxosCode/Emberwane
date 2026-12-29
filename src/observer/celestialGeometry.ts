@@ -34,6 +34,21 @@ export function skyProjection(view: View, direction: Horizontal, aspect: number)
   return { x, y }
 }
 
+/** Inverse of skyProjection in the stationary observation camera. The
+ * normalized screen origin is at the center, with positive y pointing up. */
+export function skyDirection(view: View, x: number, y: number, aspect: number) {
+  const a = view.azimuth * DEG
+  const b = view.altitude * DEG
+  const size = Math.tan((view.fov * DEG) / 2)
+  const across = x * aspect * size
+  const forward = Math.cos(b) - y * size * Math.sin(b)
+  return enuToHorizontal({
+    x: forward * Math.sin(a) + across * Math.cos(a),
+    y: forward * Math.cos(a) - across * Math.sin(a),
+    z: Math.sin(b) + y * size * Math.cos(b),
+  })
+}
+
 // Keep the azimuth path continuous near the zenith. At the pole roll and
 // azimuth are coupled by this stationary, upright camera. Blend to the
 // shortest yaw path there instead of letting the rig flip mid-turn.

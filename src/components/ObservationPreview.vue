@@ -12,12 +12,16 @@ const props = defineProps<{
   calendarUnavailable: boolean
   seedError: string
   busy: boolean
+  comet?: { name: string; azimuthDeg: number; altitudeDeg: number; status: string } | undefined
 }>()
 defineEmits<{ enable: [] }>()
 const id = useId()
 const expanded = ref(false)
 const assessment = computed(() => props.preview?.assessment)
 const issue = computed(() => (!props.preview ? 'Check your inputs' : props.seedError))
+const warning = computed(
+  () => !!issue.value || (props.comet ? !!props.comet.status : !!assessment.value?.warnings.length),
+)
 const activity = computed(() => (props.preview ? activityLabel(props.preview.activity) : '—'))
 defineExpose({
   collapse: () => {
@@ -31,17 +35,16 @@ defineExpose({
     role="region"
     aria-label="Observation preview"
     class="preview"
-    :class="{ warning: issue || assessment?.warnings.length, expanded }"
+    :class="{ warning, expanded }"
     :inert="busy"
   >
     <div class="overview">
       <div class="headline">
-        <component
-          :is="issue || assessment?.warnings.length ? TriangleAlert : Telescope"
-          :size="16"
-          aria-hidden="true"
-        />
+        <component :is="warning ? TriangleAlert : Telescope" :size="16" aria-hidden="true" />
         <strong v-if="issue" id="setup-issue">{{ issue }}</strong>
+        <strong v-else-if="comet" role="status" aria-atomic="true" id="setup-issue">
+          {{ comet.name }} · {{ comet.status || comet.altitudeDeg.toFixed(1) + '° ALT' }}
+        </strong>
         <strong v-else role="status" aria-atomic="true" id="setup-issue">
           {{ assessment?.label || 'Meteor flights on' }}
           <span
@@ -52,7 +55,7 @@ defineExpose({
           </span>
         </strong>
         <button
-          v-if="preview && !issue && assessment?.layers !== 'flights'"
+          v-if="preview && !comet && !issue && assessment?.layers !== 'flights'"
           type="button"
           class="ui-button enable"
           @click="$emit('enable')"
@@ -61,10 +64,16 @@ defineExpose({
         </button>
       </div>
       <div v-if="preview" class="values">
-        <span
+        <span v-if="comet"
+          >Head azimuth<strong>{{ comet.azimuthDeg.toFixed(1) }}°</strong></span
+        >
+        <span v-else
           >Activity<strong>{{ activity }}<span class="ui-sr-only"> of peak</span></strong></span
         >
-        <span
+        <span v-if="comet"
+          >Meteors<strong>{{ activity }}<span class="ui-sr-only"> of peak</span></strong></span
+        >
+        <span v-else
           >Radiant<strong>{{
             preview.radiant ? preview.radiant.altitudeDeg.toFixed(1) + '°' : '—'
           }}</strong></span
@@ -96,7 +105,7 @@ defineExpose({
       role="group"
       aria-label="Preview details"
     >
-      <p v-if="assessment?.advice">{{ assessment.advice }}</p>
+      <p v-if="assessment?.advice">{{ comet ? 'Meteor shower · ' : '' }}{{ assessment.advice }}</p>
       <p v-if="assessment && assessment.warnings.length > 1" class="warning">
         {{ assessment.warnings.slice(1).join(' · ') }}
       </p>

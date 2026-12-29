@@ -272,6 +272,10 @@ function openMeteor(id: string) {
 function openFind(event?: MouseEvent) {
   go('find', event)
 }
+function findComets(event: MouseEvent) {
+  nav.query = 'comets'
+  openFind(event)
+}
 function openAurora() {
   go('aurora')
 }
@@ -529,6 +533,9 @@ defineExpose({
         </button>
       </div>
       <div v-show="page === 'stars'" class="carbon-page">
+        <button type="button" class="carbon-button sky-row" @click="findComets">
+          <Search aria-hidden="true" />Find comets<ChevronRight aria-hidden="true" />
+        </button>
         <button type="button" class="carbon-button sky-row" @click="go('guides', $event)">
           <Sparkles aria-hidden="true" />Sky guides<ChevronRight aria-hidden="true" />
         </button>

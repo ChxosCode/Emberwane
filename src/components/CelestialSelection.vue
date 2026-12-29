@@ -2,17 +2,20 @@
 import { useShower } from '../observer/shower'
 import { Search, ChevronDown, Crosshair, Info, LocateFixed, Scan, Undo2 } from '@lucide/vue'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import type { CometId } from '../astronomy/comets/catalog'
+import { cometExamples, type ExampleId } from '../observer/examples'
 import { useCelestial } from '../observer/useCelestial'
 import { useNavigationSurface } from '../observer/navigationSurfaces'
 import PanelClose from './PanelClose.vue'
 
-defineProps<{ covered: boolean; fromFind?: boolean }>()
-const emit = defineEmits<{ results: [] }>()
+defineProps<{ covered: boolean; fromFind?: boolean; activeExample?: ExampleId | null }>()
+const emit = defineEmits<{ results: []; visitComet: [id: CometId]; observeComet: [id: CometId] }>()
 const shower = useShower()
 const nav = useCelestial()
 const expanded = ref(false)
 const card = useTemplateRef('card')
 const target = computed(() => nav.selected)
+const apparition = computed(() => !!target.value?.comet && !!target.value.position)
 const framed = computed(() => nav.framed && target.value?.kind === 'constellation')
 // At narrow angles the solar and lunar disks can exceed 200 CSS pixels.
 // Fold the readings into the title without changing the camera or time.
@@ -25,6 +28,15 @@ const slim = computed(() => framed.value || magnified.value)
 const opposite = ref(false)
 const hovering = ref(false)
 const bounds = shallowRef<DOMRect | null>(null)
+// In portrait, opening a long disclosure may cover a low head even if
+// the compact card cleared it. Pick the larger side on explicit expansion.
+watch(expanded, (open) => {
+  const frame = nav.overlay
+  if (!open || !apparition.value || !frame || frame.width > 760 || frame.width > frame.height)
+    return
+  const anchor = frame.anchors.find((a) => a.selected && a.kind !== 'figure')
+  if (anchor) opposite.value = anchor.y > frame.height / 2
+})
 // Measure on resize and docking changes only. At 2°, Castor can fall
 // exactly behind the bottom card when looking toward the radiant.
 watch(card, (el, _, cleanup) => {
@@ -57,9 +69,10 @@ watch(
       point.y > box.bottom + radius
     )
       return
-    // Short landscape uses the sides. The rest use the top and bottom.
-    // Keep a clear placement until the target actually approaches it.
-    const side = frame.width >= 560 && frame.height <= 600
+    // A side placement gives a comet's long tail and its measurements
+    // independent vertical space on desktop. Keep it until a collision.
+    const side =
+      (frame.width >= 560 && frame.height <= 600) || (frame.width >= 860 && apparition.value)
     const offset = side ? frame.width / 2 - point.x : point.y - frame.height / 2
     if (Math.abs(offset) > 12) opposite.value = offset > 0
   },
@@ -124,6 +137,7 @@ const firstReading = computed(() => {
   const t = target.value
   if (
     !t ||
+    !t.position ||
     t.kind === 'constellation' ||
     t.kind === 'radiant' ||
     t.kind === 'galactic' ||
@@ -141,7 +155,7 @@ const firstReading = computed(() => {
     ref="card"
     data-guide-obstacle
     class="celestial-card ui-panel ui-drawer"
-    :class="{ 'just-back': state === 'back', slim, magnified, expanded, opposite }"
+    :class="{ 'just-back': state === 'back', slim, magnified, expanded, opposite, apparition }"
     @pointermove="hovering = $event.pointerType === 'mouse'"
     @pointerleave="hovering = false"
     tabindex="-1"
@@ -250,14 +264,12 @@ const firstReading = computed(() => {
         <span class="status">{{ target.status }}</span>
       </div>
       <small v-if="slim && expanded">{{ target.subtitle }}</small>
-      <div
-        v-if="(!slim || expanded) && target.azimuthDeg !== null && target.altitudeDeg !== null"
-        class="readout"
-      >
-        <span
-          >Az <span class="ui-number">{{ coordinate(target.azimuthDeg, true) }}</span></span
+      <div v-if="(!slim || expanded) && (target.position || target.comet)" class="readout">
+        <span v-if="target.azimuthDeg !== null"
+          >{{ target.comet ? 'Head az' : 'Az' }}
+          <span class="ui-number">{{ coordinate(target.azimuthDeg, true) }}</span></span
         >
-        <span
+        <span v-if="target.altitudeDeg !== null"
           >Alt <span class="ui-number">{{ coordinate(target.altitudeDeg) }}</span></span
         >
         <button
@@ -274,6 +286,42 @@ const firstReading = computed(() => {
       <small v-if="target.distanceDeg !== null && (!slim || expanded)" class="distance"
         >{{ target.distanceDeg.toFixed(2) }}° from {{ shower.singular }} radiant</small
       >
+      <div v-if="target.comet" class="comet-actions">
+        <small v-if="target.position && nav.cometStatus === 'preparing'" role="status"
+          >Preparing tail…</small
+        >
+        <div v-if="target.position && nav.cometStatus === 'failed'" role="status" class="actions">
+          <small>Tail unavailable.</small>
+          <button type="button" class="ui-button" @click="nav.retryComet()">Retry tail</button>
+        </div>
+        <div v-if="target.position" class="actions">
+          <button
+            type="button"
+            class="ui-button aim"
+            :disabled="!target.canCenter"
+            :aria-label="'Center ' + target.name"
+            @click="center(target.id)"
+          >
+            <LocateFixed :size="16" aria-hidden="true" /> Center
+          </button>
+          <button
+            v-if="target.canFrame"
+            type="button"
+            class="ui-button"
+            @click="nav.frame(target.id)"
+          >
+            <Scan :size="16" aria-hidden="true" /> Frame tail
+          </button>
+          <button
+            v-else-if="target.code && target.constellation"
+            class="ui-button"
+            type="button"
+            @click="nav.showFigure(target.code)"
+          >
+            Show {{ target.constellation }}
+          </button>
+        </div>
+      </div>
       <dl v-show="expanded" id="celestial-details" class="ui-readings">
         <template
           v-for="[name, value] in firstReading && !slim ? target.details.slice(1) : target.details"
@@ -283,8 +331,24 @@ const firstReading = computed(() => {
           <dd>{{ value }}</dd>
         </template>
       </dl>
+      <div v-if="target.comet && (expanded || !target.position)" class="actions comet-actions">
+        <button
+          v-if="activeExample !== cometExamples[target.comet]"
+          type="button"
+          class="ui-button"
+          @click="emit('visitComet', target.comet)"
+        >
+          Visit example
+        </button>
+        <button type="button" class="ui-button" @click="emit('observeComet', target.comet)">
+          Observe from here…
+        </button>
+      </div>
       <small v-if="nav.note && (!slim || expanded)" role="status">{{ nav.note }}</small>
-      <div v-if="target.azimuthDeg !== null && (!slim || (magnified && expanded))" class="actions">
+      <div
+        v-if="!target.comet && target.azimuthDeg !== null && (!slim || (magnified && expanded))"
+        class="actions"
+      >
         <button
           v-if="!magnified"
           type="button"
@@ -476,6 +540,21 @@ dl {
     max(185px, 50dvh - var(--reserve-bottom) - 24px)
   );
 }
+@media (min-width: 860px) and (min-height: 601px) {
+  .celestial-card.apparition {
+    --reserve-top: calc(var(--top) + var(--icon-size) + 35px);
+    left: var(--edge);
+    transform: none;
+    width: 356px;
+    max-height: calc(100dvh - var(--reserve-bottom) - var(--reserve-top));
+  }
+  .celestial-card.apparition.opposite {
+    left: auto;
+    right: var(--edge);
+    top: auto;
+    bottom: var(--reserve-bottom);
+  }
+}
 .expanded .heading {
   position: sticky;
   top: calc(-1 * var(--space-3));
@@ -493,6 +572,11 @@ dl {
 }
 .actions button {
   flex: auto;
+}
+.comet-actions button {
+  min-width: 0;
+  white-space: normal;
+  padding-inline: var(--space-1);
 }
 .actions button:first-child {
   flex-shrink: 0;
@@ -568,6 +652,15 @@ dl {
     display: inline;
   }
 }
+/* Carbon moves Sky, Find and Scenario above transport on a phone. Leave
+   a gap to that row and to the compass at either end of a tall viewport. */
+@media (max-width: 559px) and (min-height: 340px),
+  (max-width: 760px) and (orientation: portrait) and (min-height: 340px) {
+  .celestial-card {
+    --reserve-bottom: calc(max(var(--carbon-gap), env(safe-area-inset-bottom)) + 128px);
+    --reserve-top: calc(env(safe-area-inset-top) + 134px);
+  }
+}
 @media (max-height: 680px) and (max-width: 559px) {
   .celestial-card:not(.expanded) .distance {
     display: none;
@@ -585,6 +678,11 @@ dl {
     left: max(var(--edge), env(safe-area-inset-left));
     transform: none;
     width: min(315px, 45vw);
+  }
+  /* The compass moves to the footer here. Use the free row for the
+     measurements without pushing the camera actions below the fold. */
+  .celestial-card.apparition {
+    --reserve-top: calc(70px + env(safe-area-inset-top));
   }
   .celestial-card.just-back {
     width: max-content;

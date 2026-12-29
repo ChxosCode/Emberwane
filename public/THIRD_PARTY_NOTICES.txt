@@ -19,6 +19,12 @@ The following source data and Emberwane adaptations are licensed under [CC BY-SA
 - **Stars** — David Nash (Astronexus) compiled the [HYG 4.1 stellar database](https://github.com/astronexus/HYG-Database/tree/main/hyg/CURRENT). Emberwane selected 8,870 stars, retained positions, brightness and color information, and created an identity table keyed by Hipparcos number. See the [catalog selection](https://github.com/ChxosCode/Emberwane/blob/main/docs/catalog.md).
 - **Constellation figures** — [Stellarium’s team](https://github.com/Stellarium/stellarium/blob/b9c6058dcf7d28cf076b70e28a51a0cc9d7bb954/skycultures/modern/description.md#authors) created the [Modern sky culture](https://github.com/Stellarium/stellarium/blob/b9c6058dcf7d28cf076b70e28a51a0cc9d7bb954/skycultures/modern/index.json). Emberwane extracted constellation codes, names and line sequences, added Latin genitives and two HYG reference positions, and excluded the separately licensed illustrations. See the [navigation data notes](https://github.com/ChxosCode/Emberwane/blob/main/docs/sky-catalog.md).
 
+## Historical comets
+
+- J. D. Giorgini and the JPL Solar System Dynamics Group, [NASA/JPL Horizons On-Line Ephemeris System](https://ssd.jpl.nasa.gov/horizons/), data retrieved 2026-12-28. Emberwane samples and interpolates apparent geocentric positions and geometric heliocentric states for C/1995 O1 (Hale-Bopp), C/2006 P1 (McNaught) and C/2020 F3 (NEOWISE). All calculations run offline.
+- Brightness estimates adapt published fits by the German Comet Section (VdS/FGK) for [Hale-Bopp](https://fg-kometen.vdsastro.de/koj_1997/c1995o1/95o1_aus.htm), [McNaught](https://fg-kometen.vdsastro.de/koj_2006/c2006p1/06p1eaus.htm) and [NEOWISE](https://fg-kometen.vdsastro.de/koj_2020/c2020f3/20f3eaus.htm). Date ranges with nearby reports derive from the April 1997 International Comet Quarterly and the [Comet Observations archive](https://www.shopplaza.nl/astro/cometobs/). Individual records remain outside the app.
+- Tail appearance draws on [Price et al. (2019)](https://doi.org/10.1016/j.icarus.2018.09.013) and [Afghan et al. (2024)](https://doi.org/10.3847/PSJ/ad856b). The coma contrast model adapts [Crumey (2014)](https://doi.org/10.1093/mnras/stu992). Emberwane’s visualizations and visibility estimates are illustrative.
+
 ## Meteor observations
 
 The observational datasets below and Emberwane’s adapted data series are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`licenses/CC-BY-4.0.txt`).

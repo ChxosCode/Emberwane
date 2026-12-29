@@ -1,8 +1,8 @@
 # Emberwane product roadmap
 
-**Working roadmap · December 28, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. The [Milestone 9 retrospective](milestone-9-retrospective.md) covers Scenarios and Aurora, the subsequent Carbon redesign and atmospheric development through P5. Future milestone order remains flexible. Comets is the next selected feature.
+**Working roadmap · December 28, 2026.** The [Gold MVP release scope](gold/README.md#release-scope) is unchanged. [Gold D](gold/gold-d.md) is deferred until production release preparation begins. The [Milestone 9 retrospective](milestone-9-retrospective.md) covers Scenarios and Aurora, the subsequent Carbon redesign and atmospheric development through P5. Future milestone order remains flexible. Work on historical comets is underway.
 
-**[Comets · Phase D](comet-visibility.md) · Implemented locally for review.** [M14](#14-comets) compares Integrated against Refined Hybrid II across changing observing conditions. The local branch `codex/m14-comets` starts at `2e8bde8` on M9.
+**[Comets · Phase E](comet-observation.md) · Implemented locally for review.** [M14](#14-comets) brings three historical apparitions to the main sky, Find, Observation settings and Explore. The local branch `codex/m14-comets` starts at `2e8bde8` on M9.
 
 **Tester deployment is on hold.** The [original 9I qualification](scenario-qualification.md#local-qualification-results) applies to `4dbc017`. The [focused P5 results](carbon-polish.md#focused-verification--december-27-2026) apply to `702644c`. Revisit a current candidate when testing resumes. Integration into main and publication to GitHub Pages require separate approval. [Six research questions](carbon-polish.md#remaining-evidence) remain open.
 
@@ -64,7 +64,7 @@ The [shared shower architecture](showers.md) and [Perseids](perseids/observing.m
 | [11](#11-meteor-shower-creator)                     | Meteor Shower Creator                     | Create or duplicate a shower and tune its radiant, activity and populations.                      |
 | [12](#12-meteor-artistry-and-storms)                | Meteor Artistry and Storms                | Reuse designs, shape light curves and combine streams during an exceptional storm.                |
 | [13](#13-event-discovery-and-lunar-eclipses)        | Event Discovery and Lunar Eclipses        | Find a viewing window, follow Earth’s shadow across the Moon and create a variation.              |
-| [14](#14-comets)                                    | Comets · **Activity and coma**            | Choose a date and site, find a known comet and follow its appearance.                             |
+| [14](#14-comets)                                    | Comets · **Observation and discovery**    | Choose a date and site, find a known comet and follow its appearance.                             |
 | [15](#15-living-environments)                       | Living Environments                       | Watch clouds change the light reaching the observer and landscape.                                |
 | [16](#16-solar-eclipses-and-transits)               | Solar Eclipses and Transits               | Experience totality or follow a small silhouette across the Sun.                                  |
 | [17](#17-cinematography-and-capture)                | Cinematography and Capture                | Compose a photograph, composite or film from a saved sky.                                         |
@@ -199,20 +199,20 @@ Watch Earth’s shadow cross the [mapped lunar surface](moon-and-atmosphere.md#l
 
 ## 14. Comets
 
-**[Phase D](comet-visibility.md) ready for review.** Refined Hybrid II is the adopted visual baseline. The study adds directional atmospheric and cloud transmission, an independent coma assessment and a linked twilight replay. The [post-peak comparison](comet-photometry.md#mcnaught-after-maximum) supports retaining the current brightness law. The intended experience is to observe [known comets](feature-backlog.md#23-comets) from the ground by choosing a date, time and site. Identify a comet like a star, find it by name or designation and inspect its direction, distance, history and visibility. An observing date or a temporary guided visit would make historic apparitions discoverable. Preserve the distinction between calculated positions and estimated brightness.
+**[Phase E](comet-observation.md) ready for local review.** Choose the date, UTC and site or visit a temporary example. Find a [known comet](feature-backlog.md#23-comets) by name or designation, ask for a suggested time at your site or select a visible head or exposed tail. Details distinguish calculated positions, estimated coma brightness and illustrated structure.
 
-The first references are NEOWISE in July 2020, Hale-Bopp in 1997 and McNaught in January 2007. The research viewer supports 424 UTC days across three apparitions and retains the eight original short windows for visual comparison. The main application still has no comet layer. The [creative extension](feature-backlog.md#313-extreme-comet-apparitions), arbitrary placement and a comet editor are outside the selected scope.
+The main sky uses the Integrated response from [Phase D](comet-visibility.md) with Refined Hybrid II dust and the [reviewed brightness model](comet-photometry.md#mcnaught-after-maximum). The three windows cover 424 UTC days across Hale-Bopp in 1997, McNaught in 2006–07 and NEOWISE in 2020. The separate research viewer retains comparison controls. The [creative extension](feature-backlog.md#313-extreme-comet-apparitions), arbitrary placement and a comet editor remain outside this scope.
 
-| Phase | Scope                                                                                                        | State           |
-| ----- | ------------------------------------------------------------------------------------------------------------ | --------------- |
-| A     | [Scientific research and artistic direction](comets.md) · 16 offline plates and ten sightlines               | Reviewed        |
-| B     | [Interactive prototypes](comet-prototypes.md) · analytical, particles and hybrid                             | Hybrid selected |
-| C.1   | [Historical catalog and astronomical positioning](comet-catalog.md) · three apparitions and arbitrary sites  | Complete        |
-| C.2.1 | [Activity, photometry and coma evolution](comet-activity.md) · compact graph and corrected historical checks | Refined         |
-| C.2.2 | [Historical dust dynamics and refined Hybrid rendering](comet-dust.md) · dust cohesion and visual character  | II adopted      |
-| D     | [Environmental visibility, integration and performance](comet-visibility.md)                                 | Local study     |
-| E     | Application integration, identification, information cards and discovery                                     | Proposed        |
-| F     | Historical comparison and integrated verification                                                            | Proposed        |
+| Phase | Scope                                                                                                        | State              |
+| ----- | ------------------------------------------------------------------------------------------------------------ | ------------------ |
+| A     | [Scientific research and artistic direction](comets.md) · 16 offline plates and ten sightlines               | Reviewed           |
+| B     | [Interactive prototypes](comet-prototypes.md) · analytical, particles and hybrid                             | Hybrid selected    |
+| C.1   | [Historical catalog and astronomical positioning](comet-catalog.md) · three apparitions and arbitrary sites  | Complete           |
+| C.2.1 | [Activity, photometry and coma evolution](comet-activity.md) · compact graph and corrected historical checks | Refined            |
+| C.2.2 | [Historical dust dynamics and refined Hybrid rendering](comet-dust.md) · dust cohesion and visual character  | II adopted         |
+| D     | [Environmental visibility, integration and performance](comet-visibility.md)                                 | Integrated adopted |
+| E     | [Observation and discovery](comet-observation.md) · main sky, identification, visits and suggested times     | Local review       |
+| F     | Historical comparison and integrated verification                                                            | Proposed           |
 
 ## 15. Living Environments
 

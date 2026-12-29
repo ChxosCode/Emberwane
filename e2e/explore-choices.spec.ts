@@ -12,6 +12,9 @@ const skies = [
   'Moonlit Geminids',
   'Explore the night sky',
   'View the Milky Way',
+  'Watch NEOWISE',
+  'Watch Hale-Bopp',
+  'Watch McNaught',
   'Fictional demo',
 ]
 const studies = [
@@ -83,9 +86,7 @@ test('the initial Explore destinations follow visual and keyboard order and expl
   await expect(button(page, 'Play')).toBeVisible()
 })
 
-test('all seven playing examples keep the same way back to the initial paused sky', async ({
-  page,
-}) => {
+test('all playing examples keep the same way back to the initial paused sky', async ({ page }) => {
   const initial = await page.getByLabel('Simulation UTC').getAttribute('datetime')
   for (const label of [...watch, ...skies]) {
     await button(page, 'Explore').click()

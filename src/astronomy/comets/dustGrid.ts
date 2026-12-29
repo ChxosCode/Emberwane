@@ -1,11 +1,6 @@
-import {
-  cometCatalog,
-  covers,
-  type Apparition,
-  type CometId,
-} from '../../../src/astronomy/comets/catalog'
-import { trajectoryAt } from '../../../src/astronomy/comets/trajectory'
-import { MS_PER_DAY } from '../../../src/astronomy/time'
+import { cometCatalog, covers, type Apparition, type CometId } from './catalog'
+import { trajectoryAt } from './trajectory'
+import { MS_PER_DAY } from '../time'
 
 const hour = MS_PER_DAY / 24
 const calendar = new Map<Apparition, Map<number, number>>()

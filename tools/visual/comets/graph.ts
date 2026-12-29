@@ -1,5 +1,5 @@
 import { MS_PER_DAY } from '../../../src/astronomy/time'
-import type { VisualEstimate } from '../../../src/astronomy/comets/photometry'
+import type { VisualEstimate } from './observations'
 
 export const measurements = {
   magnitude: 'Coma magnitude',

@@ -1,5 +1,5 @@
-import type { CometId } from '../../../src/astronomy/comets/catalog'
-import type { ObserverSite } from '../../../src/astronomy/earth'
+import type { CometId } from './catalog'
+import type { ObserverSite } from '../earth'
 
 export const dustSize = 512
 export const dustFrameBytes = dustSize * dustSize * 4

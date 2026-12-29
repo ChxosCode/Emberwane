@@ -1,4 +1,6 @@
 import { constellationAt } from '../astronomy/constellations'
+import type { CometId } from '../astronomy/comets/catalog'
+import { cometDirectory, cometMatches } from './cometTargets'
 import { normalizeName, type SkyIdentities } from '../astronomy/identities'
 import {
   eciToEquatorial,
@@ -21,7 +23,10 @@ import type { View } from './view'
 
 export interface SkyChoice {
   readonly id: string
-  readonly kind: 'star' | 'constellation' | 'moon' | 'planet' | 'sun' | 'radiant' | 'galactic'
+  readonly kind:
+    'star' | 'constellation' | 'moon' | 'planet' | 'sun' | 'radiant' | 'galactic' | 'comet'
+  readonly comet?: CometId
+  readonly cometReadings?: readonly (readonly [string, string])[]
   readonly group: string
   readonly name: string
   readonly subtitle: string
@@ -50,6 +55,8 @@ export interface SkyContext {
   view: View
   aspect: number
   blocked: (p: Horizontal) => boolean
+  comets?: ReturnType<typeof cometDirectory>
+  height?: number
 }
 
 export function regionAt(env: Environment, p: Horizontal) {
@@ -95,6 +102,7 @@ export function appearanceMargin(
 const planetCache = new WeakMap<Environment['sky'], ReturnType<typeof planetsAt>>()
 export function skyTargets(context: SkyContext) {
   const { ids, env, active, display, blocked, view, aspect } = context
+  const comets = context.comets ?? cometDirectory(env, blocked)
   const { sky, moon, conditions } = env
   const { shower, radiant } = sky
   const guide = shower.guide
@@ -111,6 +119,11 @@ export function skyTargets(context: SkyContext) {
   function resolve(id: string): Target | null {
     const known = entries.get(id)
     if (known) return known
+    if (id.startsWith('comet:')) {
+      const comet = comets.resolve(id, view, aspect, context.height ?? 800)
+      if (comet) entries.set(id, comet)
+      return comet
+    }
     let kind: SkyChoice['kind'],
       name: string,
       subtitle: string,
@@ -326,6 +339,7 @@ export function skyTargets(context: SkyContext) {
         ])
           include(id, active ? 'Active shower' : 'Shower guide')
       for (const id of bodyIds()) include(id, 'Solar system', true)
+      for (const comet of cometMatches(text, sky.utcMs)) include(comet.key)
       for (const id of ['galactic', 'anticenter']) include(id, 'Milky Way', true)
       for (const star of ids.stars
         .filter((s) => s.proper && s.magnitude <= 2 && rotate(s.direction, sky.eciToEnu).z >= 0)
@@ -346,6 +360,7 @@ export function skyTargets(context: SkyContext) {
                 : []
         if ([obj.name, ...aliases].some((name) => normalizeName(name).startsWith(text))) include(id)
       }
+      for (const comet of cometMatches(text, sky.utcMs)) include(comet.key)
       for (const item of ids.search(query))
         include(item.kind === 'star' ? 'star:' + item.hip : 'constellation:' + item.code)
       // Exact matches should precede longer names, e.g. Gemini before Geminids.
@@ -358,5 +373,5 @@ export function skyTargets(context: SkyContext) {
     }
     return found
   }
-  return { resolve, results, bodyIds }
+  return { resolve, results, bodyIds, comets }
 }

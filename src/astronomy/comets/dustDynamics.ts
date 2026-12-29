@@ -1,11 +1,11 @@
 import { KM_PER_AU } from 'astronomy-engine'
-import { cometCatalog, cometPosition, type CometId } from '../../../src/astronomy/comets'
-import { grainAt } from '../../../src/astronomy/comets/grain'
-import { orbitAt } from '../../../src/astronomy/comets/orbits'
-import { DEG, unrotate } from '../../../src/astronomy/frames'
-import { observeAt } from '../../../src/astronomy/observation'
-import { MS_PER_DAY as day, ttMinusUtcSeconds } from '../../../src/astronomy/time'
-import { add, dot, magnitude, subtract, type Vec3 } from '../../../src/astronomy/vector'
+import { cometCatalog, cometPosition, type CometId } from './index'
+import { grainAt } from './grain'
+import { orbitAt } from './orbits'
+import { DEG, unrotate } from '../frames'
+import { observeAt } from '../observation'
+import { MS_PER_DAY as day, ttMinusUtcSeconds } from '../time'
+import { add, dot, magnitude, subtract, type Vec3 } from '../vector'
 import { historyDays, type DustRequest } from './dustProtocol'
 
 const seconds = 86400

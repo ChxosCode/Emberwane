@@ -11,13 +11,16 @@ import aurora from '../assets/highlights/aurora.jpg?no-inline'
 import type { ExampleId } from '../observer/examples'
 import type { LibrarySummary } from '../persistence'
 
-export const exampleArtwork: Record<ExampleId, string> = {
+export const exampleArtwork: Record<ExampleId, string | undefined> = {
   winter,
   watch: geminids,
   watchPerseids: perseids,
   moonlit: moon,
   sky: geminids,
   galaxy: milky,
+  cometNeowise: undefined,
+  cometHaleBopp: undefined,
+  cometMcnaught: undefined,
   demo: perseids,
   inspect: geminids,
   inspectPerseid: perseids,

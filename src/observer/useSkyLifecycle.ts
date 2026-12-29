@@ -197,6 +197,7 @@ export function useSkyLifecycle(
         },
         ui.openingTerrain,
         assets,
+        ui.invalidate,
       )
       if (run.signal.aborted) {
         built.dispose()

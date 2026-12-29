@@ -1,7 +1,12 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, Vector2 } from 'three'
-import { createDustCache } from './dustCache'
-import { dustSize, historyDays, type DustRequest, type DustFrame } from './dustProtocol'
-import { withGuide } from './historicalDust'
+import { createDustCache } from '../../../src/astronomy/comets/dustCache'
+import {
+  dustSize,
+  historyDays,
+  type DustRequest,
+  type DustFrame,
+} from '../../../src/astronomy/comets/dustProtocol'
+import { withGuide } from '../../../src/astronomy/comets/historicalDust'
 import { dustStudy, redrawDust } from './dustStatus'
 import type { Settings } from './bridge'
 import { cometPerformance } from './renderPolicy'

@@ -48,6 +48,7 @@ import { summarySelection } from './observer/summaryReadings'
 import ObserverHelp from './components/ObserverHelp.vue'
 import { fireballCommand, flightTools, toggleTool } from './observer/flightTools'
 import {
+  cometExamples,
   examples,
   exampleHomeView,
   exampleView,
@@ -56,6 +57,8 @@ import {
   type FeaturedMeteor,
   type ObservationStart,
 } from './observer/examples'
+import type { CometId } from './astronomy/comets'
+import type { CometAim } from './observer/cometSuggestion'
 import type { Entry } from './simulation/arrivals'
 import type { ObservationSetup } from './observer/observationSetup'
 import {
@@ -965,7 +968,7 @@ function utilityFallback() {
       ?.focus({ preventScroll: true })
   else focusHeader(compactHeader.value ? 'More' : 'Help')
 }
-function showSettings(showerId?: string, destination?: 'seed') {
+function showSettings(showerId?: string, destination?: 'seed' | CometId) {
   if (!settings.value || settings.value.isOpen()) return
   if (scenery.intent === 'live') scenery.cancel()
   if (!prepareTerrain(() => showSettings(showerId, destination))) return
@@ -973,17 +976,21 @@ function showSettings(showerId?: string, destination?: 'seed') {
   holdSettings(true)
   settings.value.show(observationSetup(), scenarioOpening.value, showerId, destination)
 }
-function configure(setup: ObservationSetup, keepOpening = false) {
+function configure(setup: ObservationSetup, keepOpening = false, comet?: CometAim) {
   const chosen = keepOpening ? scenarioOpening.value : null
   const apply = () =>
-    openMap(setup, () => {
-      savedPanels = null
-      returnLocal = false
-      homeView.value = initialView
-      if (chosen) observer.applyOpening(chosen)
-      skyExpanded.value = entriesExpanded.value = false
-      settings.value?.dismiss()
-    })
+    openMap(
+      setup,
+      () => {
+        savedPanels = null
+        returnLocal = false
+        homeView.value = initialView
+        if (chosen) observer.applyOpening(chosen)
+        skyExpanded.value = entriesExpanded.value = false
+        settings.value?.dismiss()
+      },
+      comet,
+    )
   // Restarting this same unnamed definition moves the clock and camera.
   // Keep the guard for private drafts, failed writes and experiments.
   const restart =
@@ -1496,9 +1503,12 @@ onBeforeUnmount(() => {
       </button>
       <CelestialSelection
         v-if="snapshot && !inspection.inspecting"
+        :active-example="example"
         :covered="nav.findOpen || ((compact || narrowSky) && (skyExpanded || entriesExpanded))"
         :from-find="!!foundObject"
         @results="returnToResults"
+        @visit-comet="launch(cometExamples[$event], () => skyPanelRef?.suspend())"
+        @observe-comet="showSettings(undefined, $event)"
       />
       <header>
         <CarbonHeader
@@ -1974,6 +1984,12 @@ onBeforeUnmount(() => {
         :timing="skyTiming"
         :navigating="navigating"
         :hidden="hidden || placing"
+        :comet-failed="
+          !!snapshot &&
+          nav.cometStatus === 'failed' &&
+          !(nav.selected?.comet && nav.selected.position)
+        "
+        @retry-comet="nav.retryComet()"
         :message="saveMessage || message || galaxyNotice"
         :work-issue="library.checkpointIssue"
         :work-action="library.checkpointAction"
@@ -1994,6 +2010,7 @@ onBeforeUnmount(() => {
     />
     <ObservationDialog
       ref="settings"
+      :terrain="terrain"
       :saved-name="library.active?.name"
       :has-observation="!!snapshot"
       :clouds="observer.clouds.saved"

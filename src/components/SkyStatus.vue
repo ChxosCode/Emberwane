@@ -17,8 +17,9 @@ const props = defineProps<{
   workAction: string
   inspecting: boolean
   showWaiting: boolean
+  cometFailed?: boolean
 }>()
-const emit = defineEmits<{ retry: []; work: [] }>()
+const emit = defineEmits<{ retry: []; work: []; retryComet: [] }>()
 // A short-lived command result must never replace the only recovery action.
 const interrupted = computed(
   () =>
@@ -44,7 +45,9 @@ const waiting = computed(
 </script>
 <template>
   <div
-    v-if="interrupted || (!hidden && (navigating || waiting || message || workIssue))"
+    v-if="
+      interrupted || (!hidden && (navigating || waiting || message || workIssue || cometFailed))
+    "
     class="sky-status carbon-surface carbon-notice ui-panel"
     :class="{ interrupted, inspecting }"
   >
@@ -83,7 +86,11 @@ const waiting = computed(
           : 'Preparing ' + model + ' sky…'
       }}</span>
     </template>
-    <span v-else role="status">{{ message }}</span>
+    <span v-else-if="message" role="status">{{ message }}</span>
+    <template v-else-if="cometFailed">
+      <span role="alert">Comet dust could not load. The rest of the sky is available.</span>
+      <button type="button" class="ui-primary" @click="emit('retryComet')">Retry tail</button>
+    </template>
   </div>
 </template>
 <style scoped>

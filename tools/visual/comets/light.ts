@@ -11,15 +11,17 @@ import {
 } from 'three'
 import { comparison, sample, lightUtcMs, sides, type Method, type HistoricalMode } from './bridge'
 import { dustTextures } from './dustTextures'
+import refinement from '../../../src/renderer/comets/refined.glsl?raw'
 import refined from './refined.glsl?raw'
 import { activityAt } from '../../../src/astronomy/comets/activity'
 import { comaProfile, tailLight } from './evolution'
+import coma from '../../../src/renderer/comets/evolution.glsl?raw'
 import evolution from './evolution.glsl?raw'
 import { dustMap, dustSample } from './dust'
 import { references, type PlateId } from './reference'
 import type { Vec3 } from '../../../src/astronomy/vector'
 import shader from './comet.glsl?raw'
-import integration from './integrated.glsl?raw'
+import integration from '../../../src/renderer/comets/integrated.glsl?raw'
 import type { AirProfile } from '../../../src/simulation/optics/profile'
 import { cometPerformance, extinctionBands, outsideField, renderTime } from './renderPolicy'
 
@@ -193,7 +195,7 @@ export function createCometStudy() {
   }
   const source = shader
     .replace('/* DUST_MAP */', dustSample)
-    .replace('/* EVOLUTION */', evolution + '\n' + refined)
+    .replace('/* EVOLUTION */', [coma, evolution, refinement, refined].join('\n'))
     .replace('/* ENVIRONMENT */', integration)
   return {
     uniforms,
@@ -209,10 +211,42 @@ export function createCometStudy() {
       focalPx = focal
     },
     shader: source,
-    cloudShader: '#define COMET_WEATHER 1\n' + source,
+    cloudShader:
+      '#define COMET_WEATHER 1\n' +
+      source +
+      `
+vec3 weatherComet(vec3 base,vec3 d,float pixel,float t){
+  float method=cometSplit>=0. && gl_FragCoord.x>=cometSplit*cometWidth ? cometMethods.y : cometMethods.x;
+  return method>7.5 ? integratedLight(base,d,pixel,t) : base;
+}`,
     dispose: () => {
       maps.dispose()
       dust.dispose()
+    },
+  }
+}
+
+// The isolated comparison build swaps only the layer factory. Its controls
+// never register production selection or start another dust worker.
+export function createCometLayer() {
+  const study = createCometStudy()
+  return {
+    ...study,
+    reset: () => {},
+    maps: () => null,
+    status: () => 'off' as const,
+    retry: () => {},
+    update(
+      camera: PerspectiveCamera,
+      wet: boolean,
+      dirty: boolean,
+      _sky: unknown,
+      utcMs: number,
+      playing: boolean,
+      focalPx: number,
+    ) {
+      study.sample(utcMs, playing, focalPx)
+      return study.update(camera, wet, dirty)
     },
   }
 }

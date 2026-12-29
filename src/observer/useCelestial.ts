@@ -15,9 +15,12 @@ import type { GuideFrame, GuideSettings } from '../renderer/guides'
 import type { createRenderer } from '../renderer/renderer'
 import type { Environment } from '../simulation/visibility/environment'
 import { type Horizontal } from '../astronomy/frames'
+import type { CometMaps } from '../astronomy/comets/tail'
+import type { Terrain } from '../landscapes/obstruction'
 import type { StarPreferences } from './useStars'
 import type { View } from './view'
-import { centerView, fitSky, skyProjection } from './celestialGeometry'
+import { centerView, fitSky, skyDirection, skyProjection } from './celestialGeometry'
+import { cometDirectory } from './cometTargets'
 import { regionAt, skyTargets, type Target, type SkyChoice } from './celestialTargets'
 
 export type { SkyChoice }
@@ -30,6 +33,7 @@ type Bridge = {
   inspecting: () => boolean
   env: Ref<Environment | null>
   obstruction: Ref<(point: Horizontal) => boolean>
+  terrain?: () => Terrain | null
   move: (to: View, arrived?: () => void) => View
   cancelMove: () => void
   invalidate: () => void
@@ -87,6 +91,16 @@ function navigation(bridge: Bridge) {
   const overlay = shallowRef<GuideFrame | null>(null)
   const centeredRadiant = ref(false)
   const viewport = shallowRef({ w: 1, h: 1 })
+  const maps = shallowRef<CometMaps | null>(null)
+  const cometStatus = ref<'off' | 'preparing' | 'ready' | 'failed'>('off')
+  let lastEnvironment: Environment | null = null
+  let retry: (() => void) | undefined
+  // Cache expensive historical readings across camera changes. A loaded
+  // map pair or a new sky tick can change the visible portion of the tail.
+  function directory(at: Environment) {
+    return cometDirectory(at, obstruction.value, bridge.terrain?.(), maps.value)
+  }
+  const comets = computed(() => (env.value ? directory(env.value) : null))
   function targetsFor(at: Environment | null) {
     const box = viewport.value
     return ids.value && at
@@ -95,6 +109,8 @@ function navigation(bridge: Bridge) {
           env: at,
           view: { ...view },
           aspect: box.w / box.h,
+          height: box.h,
+          comets: at === env.value ? comets.value! : directory(at),
           active: active.value,
           display: { ...display },
           blocked: obstruction.value,
@@ -182,7 +198,10 @@ function navigation(bridge: Bridge) {
       jump(target, fit.view)
       framed.value = true
       if (fit.partial)
-        note.value = 'Only part of the figure fits above the horizon and inside this view.'
+        note.value =
+          target.kind === 'comet'
+            ? 'Only part of the tail fits in this view.'
+            : 'Only part of the figure fits above the horizon and inside this view.'
     }
   }
   function forgetBack() {
@@ -263,6 +282,17 @@ function navigation(bridge: Bridge) {
     ) {
       viewport.value = { w: surface.clientWidth, h: surface.clientHeight }
     }
+    const pair = renderer.cometMaps?.() ?? null
+    cometStatus.value = renderer.cometStatus?.() ?? 'off'
+    retry = renderer.retryComet
+    if (
+      lastEnvironment !== env.value ||
+      pair?.before !== maps.value?.before ||
+      pair?.after !== maps.value?.after
+    ) {
+      lastEnvironment = env.value
+      maps.value = pair
+    }
     const data = ids.value
     if (
       !env.value ||
@@ -279,13 +309,20 @@ function navigation(bridge: Bridge) {
     const picked = trace ? null : selected.value
     const others = state.bodyIds()
     if (showRadiant.value || trace) others.push('radiant')
-    if (picked?.kind === 'galactic') others.push(picked.id)
+    if (picked?.kind === 'galactic' || picked?.kind === 'comet') others.push(picked.id)
     const objects = others.flatMap((id) => {
       const t = state.resolve(id)
       if (!t) return []
       // A study uses the selected population at the exact cursor, even
       // when the chart's location differs from the primary shower guide.
       const study = id === 'radiant' && trace ? trace.radiant : null
+      if (t.kind === 'comet' && t.canFrame) {
+        const tail = t.vertices.find((p) => {
+          const point = renderer.project(p, true)
+          return point && point.x >= 0 && point.x <= 100 && point.y >= 0 && point.y <= 100
+        })
+        return tail ? [{ id, name: t.name + ' tail', position: tail }] : []
+      }
       const position = study ?? t.position
       if (!position || (study ? study.altitudeDeg < 0 || blocked(study) : !t.visible)) return []
       return [
@@ -331,6 +368,15 @@ function navigation(bridge: Bridge) {
       .pickStars(x, y, radius, blocked)
       .map((h) => ({ id: 'star:' + h.hip, d: h.distance }))
     const ids = state.bodyIds()
+    const comet = state.comets
+    if (comet.id && comet.head) {
+      // Avoid evaluating a full coma and its cloud paths on unrelated taps.
+      const point = renderer.project(comet.head, true)
+      if (point) {
+        const d = Math.hypot(x - (point.x * w) / 100, y - (point.y * h) / 100)
+        if (d <= radius && state.resolve(comet.id)?.visible) hits.push({ id: comet.id, d })
+      }
+    }
     if (showRadiant.value) ids.push('radiant')
     if (selected.value?.kind === 'galactic') ids.push(selected.value.id)
     for (const id of ids) {
@@ -350,6 +396,12 @@ function navigation(bridge: Bridge) {
     hits.sort((a, b) => a.d - b.d)
     const closest = hits[0]
     if (!closest) {
+      // An extended plume is a fallback only. A star inside it, or any
+      // other ordinary point hit, retains the existing crowded-field flow.
+      if (comet.id && comet.hitTail(skyDirection(view, (2 * x) / w - 1, 1 - (2 * y) / h, w / h))) {
+        select(comet.id)
+        return
+      }
       if (identifying.value) {
         note.value = 'No visible object here. Try a brighter point or Find in sky.'
         choiceIds.value = []
@@ -385,6 +437,8 @@ function navigation(bridge: Bridge) {
     centerRegion,
     classicMarker,
     centeredRadiant,
+    cometStatus,
+    retryComet: () => retry?.(),
     select,
     center,
     centerDirection,

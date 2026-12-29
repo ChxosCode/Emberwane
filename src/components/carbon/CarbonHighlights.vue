@@ -17,7 +17,7 @@ const subjects = [
     page: 'stars',
     icon: Sparkles,
     title: 'Stars & planets',
-    hint: 'Sky display, guides & objects',
+    hint: 'Comets, sky display & guides',
   },
 ] as const
 </script>

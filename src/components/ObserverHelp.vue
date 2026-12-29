@@ -410,6 +410,27 @@ const terms = [
             </p>
           </details>
           <details v-if="map">
+            <summary>Observe historical comets</summary>
+            <p>
+              In <strong>Explore</strong>, choose Watch NEOWISE, Watch Hale-Bopp or Watch McNaught.
+              <strong>Leave example</strong> brings back your previous sky. For a view from your own
+              site, search <strong>Find</strong> for “comets” or a designation such as C/2020 F3.
+              Choose <strong>Observe from here…</strong> to review a suggested UTC before starting
+              the observation.
+            </p>
+            <p>
+              Comets appear automatically on supported dates. Try Hale-Bopp in March 1997, McNaught
+              in January 2007 or NEOWISE in July 2020. Tap the head or a distinct part of its tail.
+              A star in front of the tail takes priority. If the head sets,
+              <strong>Frame tail</strong> can bring the exposed plume into view.
+            </p>
+            <p>
+              The estimated magnitude describes the coma around the nucleus. The received value
+              accounts for air, weather and obstruction. A bright sky can make the coma hard to
+              distinguish even when light reaches you. The dust and ion tails are illustrations.
+            </p>
+          </details>
+          <details v-if="map">
             <summary>Find stars and constellations</summary>
             <p>
               Choose <strong>Find</strong
@@ -826,6 +847,12 @@ const terms = [
               rel="noopener noreferrer"
               >CC BY-SA 4.0</a
             >
+          </p>
+          <p class="credit">
+            Historical comet positions and dust launch states derived from
+            <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noopener noreferrer"
+              >NASA/JPL Horizons</a
+            >. Brightness estimates use published German Comet Section analyses.
           </p>
           <p class="credit">
             Milky Way adapted from

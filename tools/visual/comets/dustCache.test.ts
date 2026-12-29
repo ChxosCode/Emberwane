@@ -1,6 +1,11 @@
 import { expect, it, vi } from 'vitest'
-import { createDustCache } from './dustCache'
-import { dustSize, type DustJob, type DustReply, type DustRequest } from './dustProtocol'
+import { createDustCache } from '../../../src/astronomy/comets/dustCache'
+import {
+  dustSize,
+  type DustJob,
+  type DustReply,
+  type DustRequest,
+} from '../../../src/astronomy/comets/dustProtocol'
 
 const hour = 3_600_000
 const start = Date.parse('2007-01-15T03:00Z')

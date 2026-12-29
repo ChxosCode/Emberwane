@@ -1,0 +1,54 @@
+import { expect, test } from '../tools/release/browser'
+import { scanAccessibility } from '../tools/release/accessibility'
+import { openSubject } from '../e2e/observationRoutes'
+
+test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
+test('the mounted app loads historical dust only when needed and keeps the selection through cloud changes', async ({
+  page: p,
+}) => {
+  test.setTimeout(90_000)
+  const workers: string[] = []
+  p.on('worker', (w) => {
+    if (w.url().includes('dustWorker')) workers.push(new URL(w.url()).pathname)
+  })
+  const button = (name: string) => p.getByRole('button', { name, exact: true })
+  const card = p.getByRole('region', { name: 'Selected object' })
+  await p.goto('./')
+  await button('Pause').click()
+  expect(workers).toEqual([])
+  await button('Find').click()
+  await p.getByRole('searchbox').fill('Hale-Bopp')
+  await button('Hale-Bopp').click()
+  await expect(card).toContainText('Outside modeled dates')
+  expect(workers).toEqual([])
+  await button('Visit example').click()
+  await expect(p.getByLabel('Simulation UTC')).toHaveAttribute('datetime', /^1997-03-30T03:28:/)
+  await button('Pause').click()
+  await expect.poll(() => workers.length).toBe(1)
+  expect(workers[0]).toMatch(/^\/Emberwane\/assets\/dustWorker-[\w-]+\.js$/)
+  await p.keyboard.press('n')
+  await p.getByRole('searchbox').fill('C/1995 O1')
+  await p.getByRole('searchbox').press('Enter')
+  await expect(card).toContainText('Hale-Bopp')
+  await expect(card).not.toContainText('Preparing tail')
+  await expect(card).not.toContainText('Tail unavailable')
+  await card.getByRole('button', { name: 'Details' }).click()
+  await expect(card).toContainText('Received coma')
+  await scanAccessibility(p, 'Historical comet card')
+  await button('Center Hale-Bopp').click()
+  await openSubject(p, 'Atmosphere')
+  await p.getByRole('checkbox', { name: 'Clouds', exact: true }).check()
+  await expect(p.getByLabel('Cloud preset', { exact: true })).toHaveValue('scattered', {
+    timeout: 60000,
+  })
+  await button('Close sky controls').click()
+  await expect(card).toContainText('Hale-Bopp')
+  await card.getByRole('button', { name: 'Details' }).click()
+  await expect(card).toContainText('Head through clouds')
+  await button('Leave example').click()
+  // Adding weather is an edit. Only discard the temporary example after
+  // checking that it receives the same protection as other edited skies.
+  await button('Discard and continue').click()
+  await expect(p.getByLabel('Simulation UTC')).toHaveAttribute('datetime', /^2026-12-14/)
+  await expect(button('Play')).toBeVisible()
+})

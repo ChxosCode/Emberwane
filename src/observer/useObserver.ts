@@ -16,6 +16,7 @@ import { provideLunarSurface } from './useLunarSurface'
 import { provideGalaxy, protectsCrossing } from './useGalaxy'
 import { createFlight } from '../simulation/flights/model'
 import { provideCelestial, type SavedNavigation } from './useCelestial'
+import type { CometAim } from './cometSuggestion'
 import { provideRadiantStudy } from './useRadiantStudy'
 import { createCameraMotion } from './cameraMotion'
 import { captureObservation, type ObservationCapture } from './scenarioCapture'
@@ -584,6 +585,7 @@ export function useObserver(
     view,
     display: stars,
     obstruction,
+    terrain: () => terrain.value,
     inspecting: () => inspection.inspecting,
     move(to, arrived) {
       supersedeNavigation()
@@ -2748,9 +2750,9 @@ export function useObserver(
   }
   onBeforeUnmount(cancelMap)
 
-  function openMap(settings: ObservationSetup, committed?: () => void) {
+  function openMap(settings: ObservationSetup, committed?: () => void, comet?: CometAim) {
     if (activation.value !== 'idle' || mapRequest) return
-    if (!prepareTerrain(() => openMap(settings, committed))) return
+    if (!prepareTerrain(() => openMap(settings, committed, comet))) return
     const unsupported = modelReason(settings.shower, settings.model)
     if (unsupported) throw new RangeError(unsupported)
     if (!settings.shower.massThresholds.includes(settings.minimumMg))
@@ -2788,7 +2790,13 @@ export function useObserver(
             recent: null,
             experiment,
           })
-          centerRadiant()
+          if (comet) {
+            // A dedicated comet setup has its own explicit opening target.
+            // Preserve zoom and do not continue tracking once playback starts.
+            view.azimuth = comet.azimuthDeg
+            view.altitude = comet.altitudeDeg
+            nav.select('comet:' + comet.id)
+          } else centerRadiant()
           links.configure(underlyingSky(), custom)
           committed?.()
           checkpoint?.configured(custom)

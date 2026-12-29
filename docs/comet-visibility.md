@@ -1,6 +1,6 @@
 # Comets · Phase D — Environmental visibility, integration and performance
 
-**Local study for review.** [Refined Hybrid II](comet-dust.md) is the adopted appearance reference. **Integrated** keeps its physical clock, dust cohorts, plasma, coma structure and [photometry](comet-photometry.md). It changes how light reaches the viewer and how that light stands out against the sky. [M14](roadmap.md#14-comets) still reserves ordinary application discovery, identification and navigation for Phase E.
+**Local study for review.** [Refined Hybrid II](comet-dust.md) is the adopted appearance reference. **Integrated** keeps its physical clock, dust cohorts, plasma, coma structure and [photometry](comet-photometry.md). It changes how light reaches the viewer and how that light stands out against the sky. [Phase E](comet-observation.md) brings Integrated and comet identification to the ordinary application.
 
 ## Observe twilight
 
@@ -40,7 +40,7 @@ The qualitative contrast estimate adapts [Crumey 2014, equations 39–44](https:
 
 ## Rendering and ownership
 
-The [study plugin](../tools/visual/comets/plugin.ts) connects the [integrated shader](../tools/visual/comets/integrated.glsl) only in the separate build. It shares the clear-air table, normalized RGB extinction ratios from the [Phase B profile](clear-sky.md) and the local sky brightness field. The green path follows the visual loss. Color ratios are illustrative. A second altitude correction would count the site twice.
+The [study plugin](../tools/visual/comets/plugin.ts) and the application now share the [integrated shader](../src/renderer/comets/integrated.glsl). It shares the clear-air table, normalized RGB extinction ratios from the [Phase B profile](clear-sky.md) and the local sky brightness field. The green path follows the visual loss. Color ratios are illustrative. A second altitude correction would count the site twice.
 
 Clear views combine the comet with the sky before the lunar disk. In weather, the clear backdrop omits Integrated entirely. The weather composite evaluates it once against the reconstructed background, before the foreground terrain and sharp stars. Broad dust and gas use the diffuse cloud transmission. Across the compact head a 96-sample beam replaces that fraction and blends back to it outside the core. The remaining cloud light stays in the foreground. A per-direction screen response gives the compact source and the extended plume different contrast rolloffs. The tails use the II display weights, with optical loss ahead of dust compression. The independent numerical assessment uses no display brightness. There is no guaranteed daylight floor.
 
@@ -48,7 +48,7 @@ For comparison, add `&beam=diffuse` to a Phase D scene URL to use the reconstruc
 
 ## Performance and verification
 
-The [render policy](../tools/visual/comets/renderPolicy.ts) uses UTC subdivisions based on focal length, with an approximate 0.18-pixel motion allowance. Camera changes, held instants, pause and completed replay retain their own sampling. Sky only and a view missing the entire potential distribution skip the comet contribution. A set or offscreen head alone never rejects the fan. A worker result refreshes a parked sky when a usable pair or an error arrives. Speculative neighbors update the cache statistics independently. The four 512² maps still total 4 MiB, excluding worker scratch, texture copies, GPU storage and orbital data.
+The [render policy](../src/renderer/comets/renderPolicy.ts) uses UTC subdivisions based on focal length, with an approximate 0.18-pixel motion allowance. Camera changes, held instants, pause and completed replay retain their own sampling. Sky only and a view missing the entire potential distribution skip the comet contribution. A set or offscreen head alone never rejects the fan. A worker result refreshes a parked sky when a usable pair or an error arrives. Speculative neighbors update the cache statistics independently. The four 512² maps still total 4 MiB, excluding worker scratch, texture copies, GPU storage and orbital data.
 
 Run the [browser comparison](../tools/visual/comets/reviewEnvironment.ts) against the study server. Run [timing](../tools/visual/comets/performance.ts) separately with no simultaneous capture. Choose a fresh output directory for each run.
 

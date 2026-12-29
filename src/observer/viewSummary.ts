@@ -16,7 +16,10 @@ import { chanceLabel } from './flightVisibility'
 type SkyContext = {
   camera: Readonly<View>
   center: string
-  selected: Pick<SkyChoice, 'name' | 'kind' | 'azimuthDeg' | 'altitudeDeg' | 'status'> | null
+  selected: Pick<
+    SkyChoice,
+    'name' | 'kind' | 'azimuthDeg' | 'altitudeDeg' | 'status' | 'cometReadings'
+  > | null
   sky: Pick<SkySnapshot, 'shower' | 'radiant' | 'sun'> | null
   optics: Pick<Environment, 'zenith' | 'moon' | 'conditions' | 'clouds'> | null
   flights: boolean
@@ -64,7 +67,11 @@ export function describeSky({
         : selected.status
     rows.push(['Selected object', selected.name + ' · ' + status])
     if (selected.azimuthDeg !== null && selected.altitudeDeg !== null)
-      rows.push(['Object position', skyAngles(selected.azimuthDeg, selected.altitudeDeg)])
+      rows.push([
+        selected.kind === 'comet' ? 'Head position' : 'Object position',
+        skyAngles(selected.azimuthDeg, selected.altitudeDeg),
+      ])
+    if (selected.cometReadings) rows.push(...selected.cometReadings)
   }
   if (enabled)
     rows.push([

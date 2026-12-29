@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { cometCatalog } from '../../../src/astronomy/comets/catalog'
-import { dustInterval } from './dustGrid'
+import { dustInterval } from '../../../src/astronomy/comets/dustGrid'
 
 it.each(cometCatalog)(
   '$name has contiguous intervals and reversible prefetch at every cadence change',

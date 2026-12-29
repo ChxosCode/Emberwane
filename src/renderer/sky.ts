@@ -1,4 +1,5 @@
 import { clearLight } from './clearSky'
+import { createCometLayer } from './comets'
 import clearShader from './shaders/clearSky.glsl?raw'
 import { bindTarget } from './graphics'
 import {
@@ -79,7 +80,11 @@ function demoStars(random: () => number, pixelScale: { value: number }) {
   return points
 }
 
-export function createSky(catalog: Catalog, illumination: Illumination) {
+export function createSky(
+  catalog: Catalog,
+  illumination: Illumination,
+  invalidate: () => void = () => {},
+) {
   let state = 12095
   function random() {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0
@@ -97,12 +102,14 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
   const milkyWay = { value: true }
   const detailed = { value: false }
   const air = clearLight()
+  const comet = createCometLayer(invalidate)
   const sky = new Mesh(
     new PlaneGeometry(2, 2),
     new ShaderMaterial({
       uniforms: {
         ...illumination,
         ...air.uniforms,
+        ...comet.uniforms,
         noiseMap: { value: noiseMap },
         worldToGalactic: { value: motion.galaxy },
         mapMode,
@@ -112,7 +119,14 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
       },
       vertexShader: panoramaVertex,
       defines: { CLEAR_SKY: 1 },
-      fragmentShader: [illuminationShader, atmosphere, clearShader, lunar, skyFragment].join('\n'),
+      fragmentShader: [
+        illuminationShader,
+        atmosphere,
+        clearShader,
+        lunar,
+        comet.shader,
+        skyFragment,
+      ].join('\n'),
       depthTest: false,
       depthWrite: false,
     }),
@@ -238,6 +252,7 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
 
   return {
     air,
+    comet,
     render,
     points,
     planets,
@@ -258,6 +273,7 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
     },
     setOrientation(sky: SkySnapshot | null) {
       snapshot = sky
+      if (!sky) comet.reset()
       planetsEnabled = false
       mapMode.value = !!snapshot
       dirty = true
@@ -271,6 +287,9 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
       focalLengthPx: number,
       showGalaxy: boolean,
       showPlanets: boolean,
+      camera?: PerspectiveCamera,
+      wet = false,
+      playing = false,
     ) {
       const next = motion.nextSnapshot
       planetsEnabled = showPlanets && !!snapshot && !!next
@@ -284,9 +303,12 @@ export function createSky(catalog: Catalog, illumination: Illumination) {
       controls.phaseTime.value = stellarPhase(utcMs)
       controls.scintillation.value = scintillationGain(twinkling, rate)
       if (motion.sample(utcMs, focalLengthPx)) dirty = true
+      if (camera && comet.update(camera, wet, dirty, snapshot, utcMs, playing, focalLengthPx))
+        dirty = true
     },
     dispose() {
       air.dispose()
+      comet.dispose()
       sky.geometry.dispose()
       sky.material.dispose()
       noiseMap.dispose()

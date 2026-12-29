@@ -40,17 +40,22 @@ import SkyModelSelect from './SkyModelSelect.vue'
 import ConditionsPanel from './ConditionsPanel.vue'
 import SkyDisplay from './SkyDisplay.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
+import { cometCatalog, cometPosition, covers, type CometId } from '../astronomy/comets'
+import { suggestCometTime, validCometSite, type CometAim } from '../observer/cometSuggestion'
+import { terrainBlocks, type Terrain } from '../landscapes/obstruction'
+import type { Conditions } from '../simulation/visibility/environment'
 
 const props = defineProps<
   SetupContext & {
     clouds?: Scenario['clouds']
+    terrain: Terrain | null
     preparation: { error: string; progress?: string } | null
     meteorCount: number
     savedName?: string | undefined
   }
 >()
 const emit = defineEmits<{
-  apply: [setup: ObservationSetup, keepOpening: boolean]
+  apply: [setup: ObservationSetup, keepOpening: boolean, target?: CometAim]
   dismiss: []
   cancelPreparation: []
   retryPreparation: []
@@ -168,7 +173,6 @@ const chicago = computed(() => {
     ? null
     : { date: setupDate(ms), time: new Date(ms).toISOString().slice(11, 16) + ' UTC' }
 })
-const consequences = computed(() => setupConsequences(props, preview.value))
 const seedError = computed(() =>
   observerInvalid.value
     ? 'Check observer seed'
@@ -203,18 +207,103 @@ const nextOpening = computed(() => {
     return ''
   }
 })
+const requested = shallowRef<CometId>()
+const center = shallowRef<CometId>()
+const cometPanel = useTemplateRef('cometPanel')
+const currentTerrain = computed(() =>
+  draft.value?.options.landscapeId === landscape.id ? props.terrain : null,
+)
+// Replacing an observer seed or sensitivity also replaces the conditions
+// object. Neither affects a suggested observing night.
+const searchConditions = computed<Conditions | undefined>((last) => {
+  const next = draft.value?.options.conditions
+  if (
+    last &&
+    next &&
+    last.extinction === next.extinction &&
+    last.skyMag === next.skyMag &&
+    last.moonlight === next.moonlight &&
+    last.sunlight === next.sunlight
+  )
+    return last
+  return next
+})
+const proposal = computed(() => {
+  const form = draft.value
+  const comet = cometCatalog.find((c) => c.id === requested.value)
+  if (!form || !comet) return null
+  const { latitudeDeg, longitudeDeg, elevationM } = form.location
+  const valid = validCometSite(form.location)
+  const instant = valid
+    ? suggestCometTime(
+        comet,
+        { latitudeDeg, longitudeDeg, elevationM },
+        searchConditions.value!,
+        currentTerrain.value,
+      )
+    : null
+  return { comet, valid, instant }
+})
+const matching = computed(() => {
+  const sky = preview.value?.optics.sky
+  if (!sky) return null
+  const comet = cometCatalog.find((c) => covers(c, sky.utcMs))
+  if (!comet) return null
+  const head = cometPosition(comet, sky)!
+  const status =
+    head.altitudeDeg <= 0
+      ? 'Below the horizon'
+      : currentTerrain.value && terrainBlocks(currentTerrain.value, head)
+        ? 'Behind terrain'
+        : ''
+  return { comet, head, status }
+})
+const aim = computed((): CometAim | undefined => {
+  const target = matching.value
+  if (
+    !target ||
+    target.comet.id !== center.value ||
+    target.head.altitudeDeg <= 0 ||
+    (keepOpening.value && nextOpening.value)
+  )
+    return
+  const { azimuthDeg, altitudeDeg } = target.head
+  return { id: target.comet.id, azimuthDeg, altitudeDeg }
+})
+const consequences = computed(() => {
+  const result = setupConsequences(props, preview.value)
+  if (aim.value)
+    result.view =
+      'Centers ' +
+      matching.value!.comet.name +
+      '.' +
+      (props.featured ? ' Clears featured replay.' : '')
+  return result
+})
+
+function useSuggestedTime() {
+  const selection = proposal.value
+  if (!draft.value || !selection?.instant) return
+  const iso = new Date(selection.instant).toISOString()
+  draft.value.location.date = iso.slice(0, 10)
+  draft.value.location.time = iso.slice(11, 19)
+  locationEditor.value?.resetDraft('utc')
+  keepOpening.value = false
+  center.value = selection.comet.id
+}
 function show(
   setup: ObservationSetup,
   chosen: ScenarioOpening | null = null,
   showerId?: string,
-  destination?: 'seed',
+  destination?: 'seed' | CometId,
 ) {
   if (dialog.value?.open) return
   const continuing = parked.value && !!draft.value
+  const restored = continuing ? undefined : takeSetup?.()
   if (!continuing) {
     original = setupDraft(setup)
     observerInvalid.value = simulationInvalid.value = false
-    draft.value = takeSetup?.() ?? setupDraft(setup)
+    draft.value = restored ?? setupDraft(setup)
     tab.value = 'start'
   }
   // Find selects an existing row in the same draft as the radio buttons.
@@ -225,12 +314,25 @@ function show(
   else if (choice) selectTab('start')
   if (!continuing || !opening.value) keepOpening.value = !!chosen
   opening.value = chosen
+  const comet = destination && destination !== 'seed' ? destination : undefined
+  if (comet) {
+    requested.value = comet
+    selectTab('start')
+    // Resumed or parked UTC fields can contain raw, uncommitted text.
+    // Let the user explicitly replace these with the proposed time.
+    if (!continuing && !restored) useSuggestedTime()
+  }
   parked.value = false
   rail.dirty.settings = rail.drafts.settings = false
   workspace.value?.unfold()
   dialog.value?.showModal()
   void nextTick(() => {
     if (!continuing) fields.value?.scrollTo(0, 0)
+    if (comet && cometPanel.value) {
+      cometPanel.value.focus({ preventScroll: true })
+      cometPanel.value.scrollIntoView({ block: 'nearest' })
+      return
+    }
     if (destination === 'seed' && advanced.value) {
       advanced.value.open = true
       const input = advanced.value.querySelector<HTMLInputElement>('input')
@@ -249,6 +351,8 @@ function show(
 }
 
 function forget() {
+  requested.value = undefined
+  center.value = undefined
   draft.value = undefined
   original = undefined
   parked.value = false
@@ -345,6 +449,7 @@ function apply(event: SubmitEvent) {
       'apply',
       snapshotSetup(draft.value, preview.value.observation),
       keepOpening.value && !!nextOpening.value,
+      aim.value,
     )
 }
 
@@ -386,6 +491,16 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
           "
           :seed-error="seedError"
           :busy="activating"
+          :comet="
+            matching && (requested || aim)
+              ? {
+                  name: matching.comet.name,
+                  azimuthDeg: matching.head.azimuthDeg,
+                  altitudeDeg: matching.head.altitudeDeg,
+                  status: matching.status,
+                }
+              : undefined
+          "
           @enable="enableFlights"
         />
         <div
@@ -414,6 +529,37 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
         </div>
         <div ref="fields" class="settings-body" :inert="activating" @focusin="summary?.collapse()">
           <section v-show="tab === 'start'" data-setup="start">
+            <section
+              v-if="proposal"
+              class="comet-setup"
+              ref="cometPanel"
+              tabindex="-1"
+              :aria-label="proposal.comet.name + ' observing time'"
+            >
+              <h3>{{ proposal.comet.name }} · {{ proposal.comet.designation }}</h3>
+              <template v-if="proposal.instant">
+                <p>
+                  Suggested for this site · {{ setupDate(proposal.instant) }} ·
+                  {{ new Date(proposal.instant).toISOString().slice(11, 16) }} UTC
+                </p>
+                <small
+                  >Uses solar and lunar light, sky brightness and clarity. Clouds may hide the
+                  comet.</small
+                >
+                <button
+                  v-if="proposal.instant !== preview?.observation.epochUtcMs"
+                  type="button"
+                  class="ui-button"
+                  @click="useSuggestedTime"
+                >
+                  Use suggested time
+                </button>
+              </template>
+              <p v-else-if="!proposal.valid">Check the site coordinates for a suggested time.</p>
+              <p v-else>
+                No favorable sampled time here. Try a different site or the temporary example.
+              </p>
+            </section>
             <div class="heading">
               <h3><Sparkles :size="16" />Meteor shower</h3>
               <small>{{
@@ -473,6 +619,28 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
               </p>
             </details>
             <ObservationFields ref="locationEditor" :location="draft.location">
+              <label v-if="matching" class="entries comet-center">
+                <input
+                  type="checkbox"
+                  :checked="!!aim"
+                  @change="center = aim ? undefined : matching.comet.id"
+                  :disabled="matching.head.altitudeDeg <= 0 || (keepOpening && !!nextOpening)"
+                  :aria-label="'Center ' + matching.comet.name + ' at start'"
+                />
+                <span
+                  >Center {{ matching.comet.name }} at start
+                  <small v-if="keepOpening && nextOpening"
+                    >Uncheck Keep scenario opening to use this direction.</small
+                  >
+                  <small v-else
+                    >{{
+                      matching.status ||
+                      'Head altitude ' + matching.head.altitudeDeg.toFixed(1) + '°'
+                    }}
+                    · Keeps zoom</small
+                  >
+                </span>
+              </label>
               <div class="shortcuts">
                 <p v-if="inactive" class="season-remedy">
                   No generated {{ shower.name }} at this start.<template v-if="meteorCount">
@@ -482,7 +650,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
                 <div>
                   <button
                     type="button"
-                    :class="inactive ? 'ui-primary' : 'ui-button'"
+                    :class="inactive && !proposal && !aim ? 'ui-primary' : 'ui-button'"
                     aria-label="Use peak date"
                     :aria-description="peakDescription"
                     :disabled="!peakDate"
@@ -730,6 +898,28 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
   flex-direction: column;
   min-height: 0;
   font-variant-numeric: tabular-nums;
+}
+.comet-setup {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  background: var(--carbon-deep);
+  border-radius: var(--carbon-control);
+}
+.comet-setup :is(h3, p, small) {
+  margin: 0;
+  line-height: 1.35;
+  font-size: 13px;
+}
+.comet-setup small {
+  color: var(--secondary);
+}
+.comet-setup button {
+  justify-self: start;
+  min-height: var(--carbon-row);
+}
+.comet-center {
+  margin-block: 4px;
 }
 .cw-head h2,
 .heading,

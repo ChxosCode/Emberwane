@@ -111,6 +111,7 @@ vec3 localSky(vec3 d, float h) {
     else band = mix(illustrativeGalaxy(d), surveyedGalaxy(d,pixel), smoothstep(0.0,1.0,surveyBlend));
     color += band * background * redden(loss);
   }
+  color = cometLight(color, d, pixel, light.r, loss);
   return lunarDisk(color, d, pixel, day, light.r);
 }
 

@@ -1,7 +1,8 @@
 import { KM_PER_AU } from 'astronomy-engine'
 import { describe, expect, it } from 'vitest'
 import { cometCatalog, type Apparition } from '../../../src/astronomy/comets/catalog'
-import { observations, photometry } from '../../../src/astronomy/comets/photometry'
+import { observations } from './observations'
+import { photometry } from '../../../src/astronomy/comets/photometry'
 import { trajectoryAt } from '../../../src/astronomy/comets/trajectory'
 import { magnitude } from '../../../src/astronomy/vector'
 import { MS_PER_DAY } from '../../../src/astronomy/time'
@@ -73,4 +74,17 @@ describe('Historical comet photometry', () => {
     expect(m(1.648, 149).magnitude - peak.magnitude).toBeCloseTo(5 * Math.log10(2), 10)
     expect(peak).toEqual(m(0.824, 149))
   })
+})
+
+it('keeps production evidence intervals aligned with every five-day check boundary', () => {
+  for (const a of cometCatalog) {
+    const samples = observations.filter((s) => s.id === a.id)
+    for (const sample of samples)
+      for (const sign of [-1, 1])
+        for (const offset of [-1, 0, 1]) {
+          const utc = sample.utcMs + sign * 5 * MS_PER_DAY + offset
+          const near = samples.some((s) => Math.abs(s.utcMs - utc) <= 5 * MS_PER_DAY)
+          expect(photometry(a.id, utc, 1, 1, 80).evidence).toBe(near ? 'constrained' : 'estimated')
+        }
+  }
 })

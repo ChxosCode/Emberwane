@@ -63,6 +63,7 @@ export async function createRenderer(
   preparing: () => void,
   openingTerrain: LoadTerrain | null,
   previous?: SkyAssets,
+  invalidate: () => void = () => {},
 ) {
   signal.throwIfAborted()
   // Get the actual device limit before requesting the opening panorama.
@@ -90,7 +91,7 @@ export async function createRenderer(
       signal.throwIfAborted()
       texture = uploadPanorama(renderer, landscape)
     }
-    return assemble(renderer, canvas, assets, texture, resources, dispose)
+    return assemble(renderer, canvas, assets, texture, resources, dispose, invalidate)
   } catch (error) {
     dispose()
     if (assets !== previous) releaseLandscape(assets.landscape)
@@ -146,6 +147,7 @@ function assemble(
   initialPanorama: Texture,
   resources: { dispose(): void }[],
   dispose: () => void,
+  invalidate: () => void,
 ) {
   const { catalog } = assets
   let definition = landscapes[assets.landscape.id]
@@ -222,7 +224,7 @@ function assemble(
   const camera = new PerspectiveCamera()
   const illumination = createIllumination()
   resources.push(illumination)
-  const sky = createSky(catalog, illumination.uniforms)
+  const sky = createSky(catalog, illumination.uniforms, invalidate)
   resources.push(sky)
   function setGalaxy(data: GalaxyData) {
     return sky.installGalaxy(renderer, data)
@@ -429,6 +431,7 @@ function assemble(
     horizon = observedHorizon ?? installedHorizon
     if (!environment) releaseAurora()
     site = snapshot?.site
+    sky.comet.setAir(environment?.air ?? null)
     sky.setOrientation(snapshot)
   }
 
@@ -494,6 +497,9 @@ function assemble(
       focalLengthPx,
       settings.milkyWay,
       settings.planets,
+      camera,
+      !!activeWeather,
+      playing,
     )
   }
 
@@ -618,6 +624,9 @@ function assemble(
 
   return {
     setWeather,
+    cometMaps: sky.comet.maps,
+    cometStatus: sky.comet.status,
+    retryComet: sky.comet.retry,
     setView,
     setSceneTime,
     setGuides,

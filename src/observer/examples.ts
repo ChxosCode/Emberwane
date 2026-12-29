@@ -24,6 +24,7 @@ import { initialView, type View } from './view'
 import type { ScenarioOpening, ScenarioPresentation } from '../scenarios'
 import type { AppearanceSettings } from '../simulation/appearance'
 import { ENTRY_SEED } from './entries'
+import type { CometId } from '../astronomy/comets'
 
 export type ExampleStatus = 'idle' | 'loading' | 'ready' | 'failed'
 
@@ -88,6 +89,14 @@ const pegasus = {
   },
 } as const
 
+// Follow the Phase D N4, H1 and M2 observations. Leave room on the right
+// for the dust fan and enough sky below the head for compact controls.
+export const cometExamples = {
+  neowise: 'cometNeowise',
+  'hale-bopp': 'cometHaleBopp',
+  mcnaught: 'cometMcnaught',
+} as const satisfies Record<CometId, string>
+
 export const examples = {
   watch: {
     ...winter,
@@ -139,6 +148,40 @@ export const examples = {
       site: { latitudeDeg: -30, longitudeDeg: -70, elevationM: 1800 },
     },
     view: { azimuth: 100, altitude: 51, fov: 72 },
+  },
+  [cometExamples.neowise]: {
+    ...winter,
+    action: 'sky',
+    label: 'Watch NEOWISE',
+    description: 'Duluth, July 2020. Look just above the horizon for two pale dust bands.',
+    observation: {
+      epochUtcMs: Date.UTC(2020, 6, 15, 3, 30),
+      site: { latitudeDeg: 46.78, longitudeDeg: -92.1, elevationM: 200 },
+    },
+    view: { azimuth: 334, altitude: 13, fov: 32 },
+  },
+  [cometExamples['hale-bopp']]: {
+    ...winter,
+    action: 'sky',
+    label: 'Watch Hale-Bopp',
+    description:
+      'Kelso Dunes, March 1997. Compare the broad dust tail and the narrow blue plasma tail.',
+    observation: {
+      epochUtcMs: Date.UTC(1997, 2, 30, 3, 28),
+      site: { latitudeDeg: 34.89, longitudeDeg: -115.71, elevationM: 800 },
+    },
+    view: { azimuth: 317, altitude: 17, fov: 32 },
+  },
+  [cometExamples.mcnaught]: {
+    ...winter,
+    action: 'sky',
+    label: 'Watch McNaught',
+    description: 'The Entrance, January 2007. Trace the curved dust fan above the setting head.',
+    observation: {
+      epochUtcMs: Date.UTC(2007, 0, 19, 10, 20),
+      site: { latitudeDeg: -33.34, longitudeDeg: 151.5, elevationM: 10 },
+    },
+    view: { azimuth: 229.5, altitude: 5, fov: 32 },
   },
   demo: {
     ...winter,

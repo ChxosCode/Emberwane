@@ -1,5 +1,5 @@
-import { DEG } from '../../../src/astronomy/frames'
-import { MS_PER_DAY } from '../../../src/astronomy/time'
+import { DEG } from '../frames'
+import { MS_PER_DAY } from '../time'
 import { emitDust, projection, type Grain } from './dustDynamics'
 import {
   dustFrameBytes,

@@ -103,6 +103,23 @@ it('retains both return points, an independent previous meteor and raw drafts du
   expect(result.value.investigation.flight.trial).toBeNull()
   expect(Object.isFrozen(result.value.investigation.drafts[0])).toBe(true)
   expect(Object.isFrozen(result.value.observation.navigation?.guides)).toBe(true)
+  // A catalog selection can outlive its observing window. Keep only a
+  // recognized ID in private navigation, including while in a study.
+  for (const celestial of ['comet:neowise', 'comet:hale-bopp', 'comet:mcnaught', 'comet:unknown']) {
+    const saved = {
+      ...input,
+      observation: {
+        ...input.observation,
+        navigation: { ...input.observation.navigation, celestial },
+      },
+    }
+    const restored = validateSnapshot(saved)
+    if (celestial === 'comet:unknown') expect(restored).toMatchObject(invalid)
+    else {
+      assert(restored.ok)
+      expect(restored.value.observation.navigation?.celestial).toBe(celestial)
+    }
+  }
   const stale = { ...prior, compatibility: { ...prior.compatibility, empirical: 999 } }
   expect(
     validateSnapshot({ ...input, previous: { ...input.previous, flight: stale } }),

@@ -1,6 +1,6 @@
 # Comets · Phase A — Scientific research and artistic direction
 
-**December 28, 2026 · Direction reviewed. See the [Phase B interactive viewer](comet-prototypes.md).** [M14](roadmap.md#14-comets) follows the M9 retrospective on the local branch `codex/m14-comets`, based on `2e8bde8`. This study covers three historical apparitions. It supplies static visual targets, observing evidence and a test for later rendering techniques. The application still has its M9 sky.
+**December 28, 2026 · Direction reviewed. See the [Phase B interactive viewer](comet-prototypes.md).** [M14](roadmap.md#14-comets) follows the M9 retrospective on the local branch `codex/m14-comets`, based on `2e8bde8`. This study covers three historical apparitions. It supplies static visual targets, observing evidence and a test for later rendering techniques. The [Phase E guide](comet-observation.md) covers the subsequent integration in the main sky.
 
 ## Review the plates
 

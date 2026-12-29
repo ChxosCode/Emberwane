@@ -23,6 +23,7 @@ import CarbonWorkspace from './CarbonWorkspace.vue'
 import { useCarbonWorkspace } from '../observer/carbonWorkspace'
 import WorkspaceFold from './WorkspaceFold.vue'
 import { exampleArtwork } from './exampleArtwork'
+import CometArtwork from './CometArtwork.vue'
 import { autosavedAt, resumeLabel, showerName, skyName, workspaceLabel } from './workspaceLabels'
 
 const author = inject(meteorActionsKey)!
@@ -59,7 +60,18 @@ const slow = computed(() => props.physicsPhase === 'slow' || props.skyPhase === 
 const filters = ['All', 'Watch', 'Investigate', 'Compare'] as const
 const selected = ref<(typeof filters)[number]>('All')
 const destinations = {
-  Watch: ['winter', 'watch', 'watchPerseids', 'moonlit', 'sky', 'galaxy', 'demo'],
+  Watch: [
+    'winter',
+    'watch',
+    'watchPerseids',
+    'moonlit',
+    'sky',
+    'galaxy',
+    'cometNeowise',
+    'cometHaleBopp',
+    'cometMcnaught',
+    'demo',
+  ],
   Investigate: ['inspect', 'inspectPerseid', 'fireball', 'train'],
   Compare: ['landscapes', 'split', 'erosion'],
 } satisfies Record<Exclude<(typeof filters)[number], 'All'>, ExampleId[]>
@@ -73,6 +85,9 @@ const teasers: Record<ExampleId, string> = {
   moonlit: 'Compare the effect of moonlight',
   sky: 'Stars over Chicago without meteors',
   galaxy: 'The Galactic center from Chile',
+  cometNeowise: 'Duluth · July 2020 · Twin dust bands',
+  cometHaleBopp: 'Kelso Dunes · March 1997 · Two tails',
+  cometMcnaught: 'The Entrance · January 2007 · Setting fan',
   demo: 'Frequent synthetic meteors',
   inspect: 'Compare models at the Thermal peak',
   inspectPerseid: 'Check the Empirical peak',
@@ -443,7 +458,14 @@ watch(
                   :aria-description="description(id)"
                   @click="choose($event, id)"
                 >
-                  <img :src="exampleArtwork[id]" alt="" loading="lazy" decoding="async" />
+                  <img
+                    v-if="exampleArtwork[id]"
+                    :src="exampleArtwork[id]"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <CometArtwork v-else class="comet-art" :example="id" />
                   <span
                     ><strong>{{ label(id) }}</strong
                     ><small>{{ teasers[id] }}</small></span
@@ -787,7 +809,8 @@ watch(
   overflow: hidden;
   min-height: 69px;
 }
-.visit img {
+.visit img,
+.visit .comet-art {
   width: 76px;
   height: 55px;
   object-fit: cover;
@@ -851,6 +874,7 @@ watch(
 }
 @media (forced-colors: active) {
   .visit img,
+  .visit .comet-art,
   .feature::after {
     display: none;
   }
@@ -879,7 +903,8 @@ watch(
   .visit {
     gap: 7px;
   }
-  .visit img:not(.feature img) {
+  .visit img:not(.feature img),
+  .visit .comet-art {
     width: 58px;
   }
   .filters button {

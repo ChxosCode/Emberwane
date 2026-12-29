@@ -37,7 +37,12 @@ uniform vec3 nearAir; // effective vertical depths of molecules and aerosols, sc
 vec3 adjacent(ivec2 p){
   return texelFetch(original,clamp(p,ivec2(0),ivec2(imageSize)-1),0).rgb;
 }
+#ifdef COMET_WEATHER
+float cometCloudT=1.;
+void compositeWeather(){
+#else
 void main(){
+#endif
   vec3 d=normalize(ray);
   #ifdef OPTIMIZATION_STUDY
   float pixel=max(length(dFdx(d)),length(dFdy(d)));
@@ -117,6 +122,9 @@ void main(){
   vec4 layer=first?reconstruct(layerLeft,uv,filterRadius.x):reconstruct(layerRight,uv,filterRadius.y);
   vec3 diffuse=layer.rgb*layer.rgb;
 #endif
+  #ifdef COMET_WEATHER
+  cometCloudT=layer.a;
+  #endif
   if(mode==3){gl_FragColor=vec4(vec3(layer.a),1.);return;}
 #ifdef ADAPTIVE_STUDY
   if(sampleView!=0){
@@ -245,3 +253,14 @@ void main(){
   if(diagnostic==10)gl_FragColor=saturated(gl_FragColor);
   #endif
 }
+
+// In weather the initial sky omits the comet. Resolve it once against
+// the reconstructed local background, including open-ray early returns.
+#ifdef COMET_WEATHER
+void main(){
+  vec3 d=normalize(ray);
+  float angularPixel=max(length(dFdx(d)),length(dFdy(d)));
+  compositeWeather();
+  gl_FragColor.rgb=weatherComet(gl_FragColor.rgb,d,angularPixel,cometCloudT);
+}
+#endif

@@ -30,7 +30,9 @@ export async function scanAccessibility(page: Page, state: string) {
             rule.id === 'color-contrast' &&
             node.target.length === 1 &&
             typeof node.target[0] === 'string' &&
-            node.element?.matches('.peak-guide, .recovery .mark span, .ui-study .ruler')
+            node.element?.matches(
+              '.peak-guide, .recovery .mark span, .ui-study .ruler, .sky-annotations:not(.daylight) .name.active[data-target^="comet:"]',
+            )
               ? node.target[0]
               : null,
         })),

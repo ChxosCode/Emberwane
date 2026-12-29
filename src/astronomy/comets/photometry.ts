@@ -1,56 +1,24 @@
 import { MS_PER_DAY } from '../time'
 import { tracks } from './data/tracks'
-import { checkSamples } from './data/photometryChecks'
 import type { CometId } from './catalog'
 
-export interface VisualEstimate {
-  readonly id: CometId
-  readonly utcMs: number
-  readonly magnitude: number
-  readonly source: string
-  readonly role: 'fit' | 'check'
-  readonly estimateCount: number
-  readonly observerCount: number
-  readonly observerDays: number
-  readonly instruments: readonly string[]
-  /** Original ICQ magnitude method codes, separate from the instrument column. */
-  readonly methods: readonly string[]
+// Inclusive, merged five-day windows around the study observations. Keep
+// the validation rows out of the app. photometry.test.ts checks the bounds.
+const evidenceWindows: Record<CometId, readonly (readonly [number, number])[]> = {
+  'hale-bopp': [
+    [852175296000, 853039296000],
+    [853816896000, 862257312000],
+  ],
+  neowise: [
+    [1590869376000, 1591733376000],
+    [1593611582000, 1598736096000],
+    [1598976288000, 1599905088000],
+  ],
+  mcnaught: [
+    [1167289920000, 1171623312000],
+    [1173177216000, 1174041216000],
+  ],
 }
-
-function instruments(codes: string) {
-  const labels = []
-  if (codes.includes('E')) labels.push('Unaided eye')
-  if (codes.includes('B')) labels.push('Binoculars')
-  if (/[LRT]/.test(codes)) labels.push('Telescope')
-  if (codes.includes('A')) labels.push('Camera lens')
-  return labels
-}
-
-// Validation markers are never fed back into a fit.
-export const observations: readonly VisualEstimate[] = checkSamples.map(
-  ([
-    id,
-    instant,
-    magnitude,
-    page,
-    estimateCount,
-    observerCount,
-    observerDays,
-    scopes,
-    methods,
-  ]) => ({
-    id,
-    utcMs: Date.parse(instant),
-    magnitude,
-    source: page === null ? 'Comet Observations' : 'ICQ · p. ' + page,
-    role: 'check',
-    estimateCount,
-    observerCount,
-    observerDays,
-    instruments: instruments(scopes),
-    methods: [...methods],
-  }),
-)
 
 function blend(a: number, b: number, x: number) {
   const t = Math.max(0, Math.min(1, x))
@@ -94,9 +62,7 @@ export function photometry(
       : 0
   const magnitude =
     reducedMagnitude(id, days, Math.log10(rAu)) + 5 * Math.log10(deltaAu) + scatteringMag
-  const supported = observations.some(
-    (p) => p.id === id && Math.abs(utcMs - p.utcMs) <= 5 * MS_PER_DAY,
-  )
+  const supported = evidenceWindows[id].some(([start, end]) => utcMs >= start && utcMs <= end)
   const evidence: 'constrained' | 'estimated' = supported ? 'constrained' : 'estimated'
   return { magnitude, scatteringMag, evidence }
 }

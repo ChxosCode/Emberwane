@@ -1,4 +1,4 @@
-import { cometCatalog } from '../../../src/astronomy/comets/catalog'
+import { cometCatalog } from './catalog'
 import { dustInterval } from './dustGrid'
 import {
   dustFrameBytes,

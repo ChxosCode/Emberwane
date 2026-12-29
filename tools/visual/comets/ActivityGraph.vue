@@ -2,7 +2,7 @@
 import { computed, useId, useTemplateRef } from 'vue'
 import { ChevronsDownUp, ChevronsUpDown, List, X } from '@lucide/vue'
 import { activityAt } from '../../../src/astronomy/comets/activity'
-import { observations } from '../../../src/astronomy/comets/photometry'
+import { observations } from './observations'
 import {
   graphDates,
   graphOffset,

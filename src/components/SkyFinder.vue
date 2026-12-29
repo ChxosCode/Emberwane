@@ -80,6 +80,10 @@ function position(item: SkyChoice) {
     return item.status
   return (Math.round(item.azimuthDeg) % 360) + '° az · ' + Math.round(item.altitudeDeg) + '° up'
 }
+function objectAction(item: SkyChoice) {
+  if (item.canFrame) return 'Frame ' + item.name + (item.comet ? ' tail' : '')
+  return 'Center ' + item.name
+}
 function focusRow(index: number, keep = false) {
   const row = resultsBox.value?.querySelectorAll<HTMLButtonElement>('[data-option]')[index]
   if (!row) return
@@ -228,7 +232,7 @@ function close() {
     </div>
     <div ref="matches" id="sky-results" aria-label="Sky results" role="region" tabindex="-1">
       <p v-if="!results.length" role="status" class="empty">
-        No matches. Try a star, HIP number, meteor, control or example.
+        No matches. Try a star, HIP number, comet, meteor, control or example.
       </p>
       <template v-else>
         <div v-if="!nav.query.trim()" class="region">Looking toward {{ nav.centerRegion }}</div>
@@ -287,8 +291,8 @@ function close() {
               v-if="result.kind === 'object' && (result.target.canFrame || result.target.canCenter)"
               class="carbon-icon aim"
               type="button"
-              :aria-label="(result.target.canFrame ? 'Frame ' : 'Center ') + result.name"
-              :title="(result.target.canFrame ? 'Frame ' : 'Center ') + result.name"
+              :aria-label="objectAction(result.target)"
+              :title="objectAction(result.target)"
               :tabindex="current === i ? 0 : -1"
               @click="choose(result, true)"
             >

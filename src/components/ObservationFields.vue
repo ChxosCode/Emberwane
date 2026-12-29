@@ -158,10 +158,11 @@ function restoreValue(field: Row) {
   void nextTick(() => document.getElementById(id + field.key)?.focus())
 }
 
-// A peak-date correction replaces only the date. Chicago replaces every field.
-function resetDraft(scope: 'date' | 'all') {
+// Comet suggestions change the UTC fields together and leave site drafts alone.
+function resetDraft(scope: 'date' | 'utc' | 'all') {
   for (const field of rows) {
-    if (scope === 'all' || field.key === 'date') Object.assign(field, initial(field.key))
+    if (scope === 'all' || field.key === 'date' || (scope === 'utc' && field.key === 'time'))
+      Object.assign(field, initial(field.key))
   }
 }
 defineExpose({ resetDraft })

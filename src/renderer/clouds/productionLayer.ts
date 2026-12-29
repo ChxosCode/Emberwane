@@ -67,7 +67,8 @@ export function createCloudLayer(
   foreground.renderOrder = terrain.renderOrder
   const lighting = bindWeatherLighting(ground)
   const volume = cloudRenderer(renderer, camera, scene, foreground, light, 'production', {
-    uniforms: lighting.uniforms,
+    uniforms: { ...lighting.uniforms, ...sky.comet.uniforms },
+    cometShader: sky.comet.cloudShader,
     shader: weatherResponse,
   })
   const uniforms = { ...volume.fieldUniforms, ...lighting.uniforms }
