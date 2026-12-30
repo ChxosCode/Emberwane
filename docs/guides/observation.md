@@ -76,6 +76,8 @@ For a sky without meteors, choose **Explore → Explore the night sky**. Open **
 
 Use **Explore → Skies** for a different view. A quiet sky can be a good starting point for learning the constellations.
 
+Try **Sky → View all → Stars & planets → Sky display → Twinkling** at 1×. Watch a bright star low in the sky for a few seconds, then switch twinkling off and on. Look for changes in brightness and subtle shifts between warmer and cooler light. Faint stars and planets stay steadier. Pausing freezes the effect. Fast travel softens it. Reduced motion turns it off by default.
+
 ## Try a cloudy sky
 
 Choose **Sky → View all → Clouds**. Turn on Clouds for Scattered or resume your existing setup. Choosing a preset directly also turns on the layer.

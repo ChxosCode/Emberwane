@@ -606,7 +606,7 @@ const displayedTerms = computed(() =>
             <summary>Sky appearance and the Moon</summary>
             <p>
               <template v-if="guided"
-                >Open <strong>Sky → Environment</strong> to adjust sky conditions.</template
+                >Open <strong>Sky → View all → Stars &amp; planets → Sky display</strong>.</template
               >
               <template v-else-if="inspection.inspecting"
                 >Open <strong>Observing conditions</strong>.</template
@@ -623,7 +623,10 @@ const displayedTerms = computed(() =>
             <p>
               Turn off <strong>Milky Way</strong> to hide the glow of distant stars, or
               <strong>Planets</strong> to hide Mercury, Venus, Mars, Jupiter and Saturn.
-              <strong>Twinkling</strong> starts off if your device requests reduced motion.
+              <strong>Twinkling</strong> is easiest to see on bright stars near the horizon at 1×.
+              Look for small shifts in brightness and color. Planets stay much steadier. Twinkling
+              freezes when paused and softens during fast travel. It starts off if your device
+              requests reduced motion.
             </p>
             <p>
               Saved observations keep these choices. Meteor brightness, observer thresholds and

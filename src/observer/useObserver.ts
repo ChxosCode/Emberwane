@@ -928,7 +928,10 @@ export function useObserver(
   )
   // A paused sky with the meteor layers off otherwise reuses the current
   // pixels when the rate changes. Update its fast-forward attenuation too.
-  watch(() => (scenery.grassMotion ? rate.value : null), invalidateView)
+  watch(
+    [() => scenery.grassMotion, () => (stars.twinkling || scenery.grassMotion ? rate.value : null)],
+    invalidateView,
+  )
   // The guided calculation can finish before its inspector module loads.
   let workspacePending = false
   let guidedWorkspacePending = false

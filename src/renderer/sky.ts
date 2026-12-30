@@ -300,7 +300,7 @@ export function createSky(
       if (controls.detailed.value !== detailed || milkyWay.value !== showGalaxy) dirty = true
       milkyWay.value = showGalaxy
       controls.detailed.value = detailed
-      controls.phaseTime.value = stellarPhase(utcMs)
+      controls.phaseTime.value = stellarPhase(utcMs, rate)
       controls.scintillation.value = scintillationGain(twinkling, rate)
       if (motion.sample(utcMs, focalLengthPx)) dirty = true
       if (camera && comet.update(camera, wet, dirty, snapshot, utcMs, playing, focalLengthPx))

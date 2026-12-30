@@ -48,14 +48,36 @@ describe('Catalog appearance', () => {
     }
   })
 
-  it('uses absolute UTC for repeatable twinkling and damps accelerated time', () => {
+  it('repeats at the same UTC and rate and slows with slow motion', () => {
     const t = time + 7462.125
     expect(stellarPhase(t)).toBe(stellarPhase(t + phasePeriodMs))
     expect(stellarPhase(-0.5)).toBe(stellarPhase(phasePeriodMs - 0.5))
     expect(phaseForHip(36850)).not.toBe(phaseForHip(37826))
-    expect(scintillationGain(false, 1)).toBe(0)
-    expect(scintillationGain(true, 1)).toBe(1)
-    expect(scintillationGain(true, 60)).toBeLessThan(0.02)
+    for (const rate of [0.01, 0.25, 0.5, 1]) {
+      expect(stellarPhase(t, rate)).toBe(stellarPhase(t))
+      expect(scintillationGain(true, rate)).toBe(1)
+      expect(scintillationGain(false, rate)).toBe(0)
+    }
+  })
+
+  it('keeps the screen cadence during travel and gently reduces amplitude', () => {
+    let last = 1
+    for (const rate of [2, 5, 10, 60, 600, 3600]) {
+      const period = phasePeriodMs * rate
+      const t = time + 7462.125
+      const initial = stellarPhase(t, rate)
+      const elapsed = (stellarPhase(t + 1000 * rate, rate) - initial + 1) % 1
+      expect(elapsed).toBeCloseTo(1000 / phasePeriodMs, 11)
+      expect(stellarPhase(t + period, rate)).toBe(initial)
+      expect(stellarPhase(-125, rate)).toBe(stellarPhase(period - 125, rate))
+      expect(stellarPhase(t, -rate)).toBe(initial)
+      const gain = scintillationGain(true, rate)
+      expect(gain).toBeLessThan(last)
+      expect(gain).toBeGreaterThan(0.25)
+      expect(scintillationGain(false, rate)).toBe(0)
+      last = gain
+    }
+    expect(scintillationGain(true, 60)).toBeCloseTo(0.51, 2)
   })
 
   it('preserves the natural display threshold independently of observer overrides', () => {

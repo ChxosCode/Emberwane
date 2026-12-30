@@ -34,15 +34,31 @@ float thresholdAt(float mag) {
   return texture2D(auroraResponse, vec2((.5+(n-1.)*mag/24.)/n,.5)).r;
 }
 
-// Integer cycles in 1024 simulated seconds give continuous phase at wrap.
-// Vary the frequencies as well as the offsets. The sum is bounded and has
-// zero mean, independent of the frame sequence and the meteor seed.
-float twinkle(float key, float elevation) {
+// Whole cycles keep the wrap seamless. The HIP key varies the frequencies
+// as well as the offsets. Only surviving points pay for the waves.
+float twinkle(float key, float elevation, float amount, inout vec3 color) {
   vec3 phase = fract(key * vec3(1.0, 131.0, 977.0));
   vec3 cycles = floor(vec3(411.0, 1229.0, 3187.0) + phase*vec3(703., 1531., 2153.));
   vec3 wave = sin(6.2831853 * fract(phase.yzx + cycles*fract(phaseTime)));
-  float strength = 0.018 + 0.132 * pow(1.0-elevation, 3.0);
-  return strength * dot(wave,vec3(.47,.33,.20));
+  float low = 1.0 - elevation;
+  float strength = 0.10 + 0.38 * low * low;
+#ifndef PLANET_LAYER
+  // Catalog magnitude controls prominence. Extinction and the visibility
+  // cutoff have already been applied independently of this display effect.
+  float prominent = 1.0 - smoothstep(1.8, 4.6, photometry.x);
+  strength *= mix(0.14, 1.0, prominent);
+  float tint = prominent * (1.0 - smoothstep(0.0, 0.5, elevation));
+  if (tint > 0.0) {
+    // A separate beat trades warm and cool light below 30 degrees. Remove
+    // its luminance component so the color shift cannot brighten the star.
+    float cyclesRGB = 1737.0 + floor(2093.0 * fract(37.0 * key));
+    float chroma = sin(6.2831853 * fract(phase.z + cyclesRGB * fract(phaseTime)));
+    vec3 shift = color * vec3(1.0, 0.0, -1.0);
+    shift -= color * dot(shift, vec3(.212639,.715169,.072192));
+    color += shift * (0.18 * tint * amount * chroma * (0.75 + 0.25 * wave.y));
+  }
+#endif
+  return 1.0 + amount * strength * dot(wave,vec3(.47,.33,.20));
 }
 
 void main() {
@@ -125,18 +141,19 @@ void main() {
   float diskSigma = .25 * planetFocalPx * angularDiameter / clip.w;
   spread = sqrt(spread * spread + vec3(diskSigma * diskSigma));
   float diameterArcsec = angularDiameter * 206264.806;
-  fluctuation *= .45 / (1.0 + diameterArcsec / 12.0);
+  fluctuation *= .08 / (1.0 + diameterArcsec / 12.0);
   float weight = 1.0;
 #else
   float weight = previewActive ? response : 1.0;
 #endif
-  float modulation = fluctuation > 0.0 ? 1.0 + fluctuation * twinkle(photometry.y,min(1.0,local.y)) : 1.0;
-  energy = vec3(core, envelope, halo) * (intensity * visible * weight * modulation * pixelScale * pixelScale);
-
   vec3 hue = starTint * redden(loss);
   hue /= dot(hue, vec3(.212639,.715169,.072192));
   float saturation = mix(.10, detailed ? 1.15 : .9, smoothstep(0.15,2.8,intensity));
   starColor = mix(vec3(1.0), hue, saturation);
+  float modulation = 1.0;
+  if (fluctuation > 0.0)
+    modulation = twinkle(photometry.y, min(1.0,local.y), fluctuation, starColor);
+  energy = vec3(core, envelope, halo) * (intensity * visible * weight * modulation * pixelScale * pixelScale);
 
   // Integer coverage leaves room for a full pixel beyond the tail. Use
   // the unrounded projected center in the fragment shader, including DPR.

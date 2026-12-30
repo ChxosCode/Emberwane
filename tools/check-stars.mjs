@@ -45,6 +45,15 @@ try {
   }
   assert.ok(checks.coolBlue > checks.coolRed && checks.warmRed > checks.warmBlue)
   assert.ok(checks.twinkle > 0 && checks.twinkle < 0.16)
+  const { low, high, faint, off, half } = checks.shimmer
+  assert.ok(low.variation > 0.08 && low.variation < 0.18)
+  assert.ok(high.variation > 0.02 && high.variation < low.variation / 2)
+  assert.ok(faint.variation < low.variation * 0.2)
+  assert.ok(low.colorRange > 0.1 && low.colorRange < 0.65)
+  assert.ok(high.colorRange < 1e-5 && faint.colorRange < 1e-5)
+  assert.ok(low.meanError < 0.02 && low.wrapError < 1e-5)
+  assert.ok(Math.abs(half.variation / low.variation - 0.5) < 1e-4)
+  assert.equal(off.variation + off.colorRange, 0)
   assert.equal(checks.loopError, 0)
   assert.equal(checks.suppressed, 0)
   assert.equal(checks.hidden, 0)
@@ -61,6 +70,7 @@ try {
   assert.ok(planets.visibleZoom < planets.venusPeak)
   assert.ok(Math.abs(planets.energyRatio - 1) < 0.001)
   assert.ok(planets.twinkle > 0 && planets.twinkle < 0.25 * checks.twinkle)
+  assert.ok(planets.low.variation < low.variation * 0.05 && planets.low.colorRange < 1e-5)
   assert.equal(planets.moon + planets.sun + planets.below + planets.suppressed, 0)
 } finally {
   await browser.close()
@@ -172,6 +182,43 @@ function probe({ vert, frag, threshold, phase, blue, gold, planets }) {
     }
     return { red, blue, peak, sum: 0.212639 * red + 0.715169 * green + 0.072192 * blue }
   }
+  // Hold the star fixed on the pixel grid and isolate scintillation from
+  // changing atmospheric loss. Compare integrated linear light to Off.
+  function shimmer(degrees, magnitude, gain) {
+    const elevation = Math.sin((degrees * Math.PI) / 180)
+    gl.vertexAttrib3f(a('position'), 0, elevation, Math.sqrt(1 - elevation * elevation))
+    gl.vertexAttrib2f(a('photometry'), magnitude, phase)
+    const sample = (t) => {
+      gl.uniform1f(u('phaseTime'), t)
+      return measure(5, 5, float, elevation)
+    }
+    gl.uniform1f(u('scintillation'), 0)
+    const reference = sample(0).sum
+    gl.uniform1f(u('scintillation'), gain)
+    let variation = 0,
+      mean = 0,
+      min = Infinity,
+      max = -Infinity
+    const count = 150
+    for (let i = 0; i < count; i++) {
+      const { sum, red, blue } = sample(i / (30 * 1024))
+      const relative = sum / reference - 1
+      variation += Math.abs(relative)
+      mean += relative
+      const color = (red - blue) / sum
+      min = Math.min(color, min)
+      max = Math.max(color, max)
+    }
+    const first = sample(0),
+      last = sample(1)
+    gl.vertexAttrib3f(a('position'), 0, 1, 0)
+    return {
+      variation: variation / count,
+      meanError: Math.abs(mean / count),
+      colorRange: max - min,
+      wrapError: Math.max(Math.abs(first.red - last.red), Math.abs(first.blue - last.blue)),
+    }
+  }
   if (planets) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, floating)
     gl.uniform1f(u('pixelScale'), 1)
@@ -192,6 +239,8 @@ function probe({ vert, frag, threshold, phase, blue, gold, planets }) {
       return measure(5, 5).sum
     })
     const twinkle = (Math.max(...sums) - Math.min(...sums)) / zoom.sum
+    gl.uniform1f(u('planetFocalPx'), 550)
+    const low = shimmer(10, -4.85, 1)
     gl.uniform1f(u('planetDeficit'), 13)
     const suppressed = measure().sum
     gl.uniform1f(u('planetDeficit'), 0)
@@ -213,6 +262,7 @@ function probe({ vert, frag, threshold, phase, blue, gold, planets }) {
       visibleZoom: zoom.peak,
       energyRatio: zoom.sum / venus.sum,
       twinkle,
+      low,
       moon,
       sun,
       below,
@@ -271,6 +321,13 @@ function probe({ vert, frag, threshold, phase, blue, gold, planets }) {
   const twinkle = (Math.max(...sums) - Math.min(...sums)) / warm.sum
   gl.uniform1f(u('phaseTime'), 1)
   const loopError = Math.abs(measure().sum - sums[0])
+  const modulation = {
+    low: shimmer(10, 1.58, 1),
+    high: shimmer(90, 1.58, 1),
+    faint: shimmer(10, 5, 1),
+    off: shimmer(10, 1.58, 0),
+    half: shimmer(10, 1.58, 0.5),
+  }
   gl.uniform3f(u('moon'), 0, 1, 0)
   gl.uniform1f(u('moonRadius'), 0.005)
   const hidden = measure().sum
@@ -286,6 +343,7 @@ function probe({ vert, frag, threshold, phase, blue, gold, planets }) {
       warmRed: warm.red,
       warmBlue: warm.blue,
       twinkle,
+      shimmer: modulation,
       loopError,
       suppressed,
       hidden,

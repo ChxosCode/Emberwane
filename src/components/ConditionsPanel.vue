@@ -59,6 +59,7 @@ const stars = useStars()
 const { status: lunarStatus, retry: retryMoon } = useLunarSurface()
 const moonToggle = useTemplateRef('moonToggle')
 const appearanceHint = useId()
+const twinkleHint = useId()
 const { status: galaxyStatus, retry: retryGalaxy } = useGalaxy()
 const galaxyHint = useId()
 const galaxyToggle = useTemplateRef('galaxyToggle')
@@ -479,12 +480,21 @@ const track = (value: number, min: number, max: number) => ({
               :aria-describedby="showGalaxyStatus ? galaxyHint : undefined"
             />Milky Way</label
           >
-          <label class="check"><input type="checkbox" v-model="stars.twinkling" />Twinkling</label>
+          <label class="check"
+            ><input
+              type="checkbox"
+              v-model="stars.twinkling"
+              :aria-describedby="twinkleHint"
+            />Twinkling</label
+          >
         </div>
       </div>
       <small :id="appearanceHint"
         >Natural keeps colors subtle. Detailed brings out faint stars and Milky Way dust
         lanes.</small
+      >
+      <small :id="twinkleHint"
+        >Watch bright stars low in the sky at 1× for changes in brightness and color.</small
       >
       <div v-if="showGalaxyStatus" class="galaxy-status">
         <small :id="galaxyHint" role="status">{{

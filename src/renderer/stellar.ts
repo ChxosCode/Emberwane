@@ -41,13 +41,19 @@ export function phaseForHip(hip: number) {
 
 export const phasePeriodMs = 1024000
 
-export function stellarPhase(utcMs: number) {
-  return (((utcMs % phasePeriodMs) + phasePeriodMs) % phasePeriodMs) / phasePeriodMs
+export function stellarPhase(utcMs: number, rate = 1) {
+  // Stretch the period in simulation time during travel. The waves keep
+  // their usual cadence on screen, with no second clock to drift on a seek.
+  const period = phasePeriodMs * Math.max(1, Math.abs(rate))
+  return (((utcMs % period) + period) % period) / period
 }
 
 export function scintillationGain(enabled: boolean, rate: number) {
-  // Suppress the fastest unresolved modulation under time acceleration.
-  return enabled ? 1 / Math.max(1, Math.abs(rate)) : 0
+  if (!enabled) return 0
+  // Ease out over successive doublings, retaining some variation even
+  // while scanning hours of sky. Slow motion keeps its full amplitude.
+  const doublings = Math.log2(Math.max(1, Math.abs(rate)))
+  return 1 / Math.sqrt(1 + 0.08 * doublings * doublings)
 }
 
 export function stellarGeometry(catalog: Catalog, response: BufferAttribute) {

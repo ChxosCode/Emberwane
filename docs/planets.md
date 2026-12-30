@@ -21,7 +21,7 @@ The [five-source geometry](../src/renderer/planets.ts) shares the [stellar profi
 
 The [stellar vertex shader](../src/renderer/shaders/stars.vert.glsl) compiles a separate planet variant. It uses restrained display tints, the same air loss, sky contrast and masking as the stars, and a compressed brightness response above the stellar range. The bright end broadens into a soft halo. At narrow fields each normalized optical component gains the variance of a projected uniform disk, D²/16 per axis for diameter D in pixels. Integrated light is conserved. These points do not depict individual surface features, resolved phases, moons or rings.
 
-Scintillation uses stable per-planet phase keys, with a visual modulation factor of `0.45 / (1 + diameterArcsec / 12)` relative to the star profile. Turning off twinkling disables both. **Detailed** changes stellar and planetary contrast without changing their positions or magnitudes.
+Scintillation uses stable per-planet phase keys, with a visual modulation factor of `0.08 / (1 + diameterArcsec / 12)` relative to the bright-star profile at the same elevation. Planets retain their own tint throughout. Turning off twinkling disables both. **Detailed** changes stellar and planetary contrast without changing their positions or magnitudes.
 
 Planets share the regular, flash and Recovery compositing paths. The Recovery preview subtracts the delayed deficit from the planet display margin, with the same threefold emphasis in Diagnostic. All 8,870 Hipparcos indices and their scientific response values remain independent. No planetary illuminance enters sky brightness, meteor detectability, flash histories or the terrain lighting calculation.
 
