@@ -1,6 +1,6 @@
 # Emberwane · Approved product realignment
 
-**Approved product scope · R1–R3 implemented locally.** The title for the realigned experience is **Emberwane · Explore the Sky**. The [inventory](product-scope.md) records how these decisions apply to the local application at `7ae7f74`. The [observation guide](guides/observation.md) covers the working branch. The scope registers retain their pre-R1 baseline.
+**Approved product scope · [R1–R3 complete](realignment-retrospective.md).** The title for the realigned experience is **Emberwane · Explore the Sky**. The [inventory](product-scope.md) records how these decisions apply to the local application at `7ae7f74`. The [observation guide](guides/observation.md) covers the current controls. The scope registers retain their pre-R1 baseline.
 
 [Observation](#one-observation-two-ways-in) · [Meteors](#meteors-and-replay) · [Environment](#sky-and-environment) · [Saved observations](#saved-observations) · [Carbon interface](#one-predictable-carbon-interface) · [Notifications](#notification-center) · [Scope boundaries](#scope-boundaries)
 
@@ -154,7 +154,7 @@ Match verification to risk. An approved retirement can change an interaction tes
 
 ## Scope boundaries
 
-The foundation succeeds when the [five observing journeys](roadmap.md#next--establish-the-exploration-foundation) work together with the existing astronomical content and the new unobstructed default. The [inventory](product-scope.md#approved-additions) connects new outcomes to current capabilities.
+The foundation succeeds when the [five observing journeys](roadmap.md#completed--exploration-foundation) work together with the existing astronomical content and the new unobstructed default. The [inventory](product-scope.md#approved-additions) connects new outcomes to current capabilities.
 
 **Outside this foundation** are new shower and comet catalogs, simultaneous streams, sporadics and advanced persistent trains, eclipses and other new astronomical or atmospheric phenomena, autonomous weather, additional scenery beyond Open Sky, a full map or globe, exhaustive event calendar, gyroscopic input, photography or video production, a standalone scientific laboratory, WebGPU migration, a new UI framework, ambient audio, accounts, backend infrastructure and deployment.
 

@@ -4,7 +4,7 @@ Run `npm run dev` and open the address Vite prints. The ordinary astronomical sk
 
 ## Two ways to visit a comet
 
-Open **Find** (shortcut **N**) and type `comets`, a common name or a designation such as `C/2020 F3`. **Sky → Stars & planets → Find comets** opens the same list. Choosing a result opens its card without moving the camera or changing the clock. An entry outside its modeled dates gives its dates instead of extrapolated coordinates.
+Open **Find** (shortcut **N**) and type `comets`, a common name or a designation such as `C/2020 F3`. **Sky → View all → Stars & planets → Find comets** opens the same list. Choosing a result opens its card without moving the camera or changing the clock. An entry outside its modeled dates gives its dates instead of extrapolated coordinates.
 
 | Object                | Supported UTC dates, inclusive | Explore example            | Example start in UTC |
 | --------------------- | ------------------------------ | -------------------------- | -------------------- |
@@ -12,7 +12,7 @@ Open **Find** (shortcut **N**) and type `comets`, a common name or a designation
 | McNaught · C/2006 P1  | 1 Dec 2006 – 31 Mar 2007       | The Entrance · setting fan | 19 Jan 2007 at 10:20 |
 | NEOWISE · C/2020 F3   | 1 Jun – 30 Sep 2020            | Duluth · twin dust bands   | 15 Jul 2020 at 03:30 |
 
-- **Visit example** opens a temporary observation with a chosen site, time and 32° field. You can also go directly to **Explore** and select **Watch NEOWISE**, **Watch Hale-Bopp** or **Watch McNaught**. **Leave example** returns to the parked observation and its playback state. Editing the temporary sky can trigger the usual save warning.
+- **Visit example** opens a temporary observation with a chosen site, time and 32° field. You can also go directly to **Explore** and select **Watch NEOWISE**, **Watch Hale-Bopp** or **Watch McNaught**. **Leave visit** returns to the parked observation and its playback state. Editing the temporary sky can trigger the usual save warning.
 - **Observe from here…** opens Observation settings for the current site. On an active date, expand **Details** to find it. A fresh draft takes the suggestion and checks **Center … at start**. An unfinished form keeps its entries until you choose **Use suggested time**. A new location can change the suggestion. Review the UTC and the other settings, then explicitly start or restart the observation. Cancel leaves the applied sky alone. Check the restart consequences before replacing an example or saved opening.
 
 To pick your own time, open the observation title and enter the date and time in UTC. A matching date offers optional centering at the current zoom. Selecting it adds the comet to the preview. The head must be above the horizon to center it. Keeping a scenario opening takes precedence over centering. A change of date can also put the selected meteor shower outside its season.

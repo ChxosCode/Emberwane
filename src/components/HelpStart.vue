@@ -182,10 +182,10 @@ const shower = computed(() => ui.shower)
     <template v-else-if="!research">
       <h3>{{ outOfSeason ? 'A quiet sky' : 'Observing the ' + shower.name }}</h3>
       <p v-if="outOfSeason">
-        No supported shower is active. Choose <strong>Explore</strong> for the Perseids in August or
-        the Geminids in December.
+        No shower is active in this observation. Choose <strong>Explore</strong> for the Perseids in
+        August or the Geminids in December.
       </p>
-      <p v-if="!ui.flightsEnabled">
+      <p v-if="!ui.flightsEnabled && (!outOfSeason || ui.authored.events.length)">
         Turn on meteors in <strong>Sky → Meteors</strong> to see streaks.
       </p>
       <p v-else-if="featured">
@@ -197,7 +197,7 @@ const shower = computed(() => ui.shower)
         expand its note. <strong>View all</strong> connects numbered sky markers to the observing
         list.
       </p>
-      <p v-if="ui.flightsEnabled">
+      <p v-if="ui.flightsEnabled && (!outOfSeason || ui.authored.events.length)">
         Tap a streak to replay it. <strong>Last meteor</strong> recalls a recent crossing in your
         view.
       </p>

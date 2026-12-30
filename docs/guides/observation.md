@@ -82,6 +82,8 @@ Try **Sky → View all → Stars & planets → Sky display → Twinkling** at 1�
 
 Choose **Sky → View all → Clouds**. Turn on Clouds for Scattered or resume your existing setup. Choosing a preset directly also turns on the layer.
 
+If an older observation needs the new atmosphere, save the view you want to keep. Open **More → Library**, choose the photo’s options, then **Duplicate → Use new atmosphere**. Finish duplicating and open the new copy. The original keeps its previous lighting.
+
 In **Weather**, try Sparse for wider openings, Broken for larger banks or Heavy broken for more cover. **Coverage** describes the generated pattern. The amount of open sky varies as the clouds move. Adjust **Formation size** and **Vertical growth** to shape the banks. Wind direction shows where the clouds travel. At zero wind, clouds can still grow and fade.
 
 Choose **Regenerate** to try a different weather seed while keeping your placements and meteor shower. **Undo weather edit** reverses the last cloud or placement change. It leaves aurora settings alone. For a sky made entirely of your own placements, choose **Manual only**.
@@ -99,7 +101,7 @@ Clouds can cover only part of a meteor’s path. Watch the brightness curve as a
 
 Switch Clouds off to keep the settings while viewing a clear sky. Wind continues to follow simulation time. Bright generated Thermal meteors can still light the environment after you switch clouds off. **Reset clouds** removes the configuration and restores the original lighting behavior. The environmental flashes switch remains independent.
 
-Save the observation to share your weather, including any settings kept while off. Changing sites moves weather with you. Changing the observation start preserves relative timing. **Sky → Stars & planets → Sky display → Cloud quality** affects this device alone. Weather, measurements and shared files stay the same.
+Save the observation to share your weather, including any settings kept while off. Changing sites moves weather with you. Changing the observation start preserves relative timing. **Sky → View all → Stars & planets → Sky display → Cloud quality** affects this device alone. Weather, measurements and shared files stay the same.
 
 ## Watch or create an aurora
 
@@ -133,6 +135,8 @@ The simulation uses observed shower patterns to generate repeatable events. The 
 Open **Meteor activity** beside playback. **Last meteor** returns to a recent crossing in your view. **Brightest this minute** considers received light from all directions. **Find a meteor** pauses and looks for a crossing with good contrast anywhere in the sky, through the next ten minutes. You can cancel.
 
 ## Adjust the meteor shower
+
+**Show meteors** controls visibility. The date determines whether a shower is active. Some visits and older saved skies keep a particular shower even outside its season. Turning meteors on leaves the date and shower unchanged. **Explore** offers visits during both supported seasons.
 
 Choose **Sky → Meteors** for Natural, Lively and Dramatic presets. Activity changes the rate relative to the season. Brightness changes the display only. Fireball frequency adds larger particles whose brightness still depends on their flight and conditions. These settings never force a streak into your view.
 
@@ -171,7 +175,7 @@ A sky configured with Aurora needs a version of Emberwane that supports aurora f
 3. To share a different site, select **Choose another location**. Enter latitude, longitude and elevation. Choose **Preview** to check for events that leave the view or fall below the horizon. If you turn the preview, choose **Use preview camera** to copy that framing. Choose **Use in file** to keep the proposed camera for this download. Meteors and the creative aurora keep their locations. You can omit an inactive creative aurora from this copy.
 4. Choose **Review** beside **Exact coordinates** to check which locations remain in the file. Choose **Download file**. Share the resulting `.emberwane.json` file or keep it as a backup.
 
-Choose **Library → Import observation**. Review the time, camera, location and viewing warnings. Opening replaces your sky only after preparation succeeds. Cancel to keep your current observation. Save as new to keep a local copy. Changes you make here leave the original file alone.
+Choose **Library → Import observation**. Review the time, camera, location and viewing warnings. Opening replaces your sky only after preparation succeeds. Cancel to keep your current observation. Choose **Save observation → Save as new** to keep a local copy. Changes you make here leave the original file alone.
 
 ## If autosaving stops
 

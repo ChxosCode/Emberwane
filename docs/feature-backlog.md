@@ -7,7 +7,7 @@ Use this as a library of ideas. Start with the experience a person wants, check 
 | Label       | How to read it                                                                                                        |
 | ----------- | --------------------------------------------------------------------------------------------------------------------- |
 | Available   | Present in the local application. Hosted builds and research viewers have separate scopes.                            |
-| Foundation  | Approved target experience. Delivery notes distinguish implemented work from open questions.                          |
+| Foundation  | R1–R3 delivered. The [retrospective](realignment-retrospective.md) records remaining questions.                       |
 | Candidate   | A promising opportunity after the foundation. No start or order is assigned.                                          |
 | Possibility | Keep for comparison when the need arises.                                                                             |
 | Deferred    | An explicit pause remains in effect.                                                                                  |
@@ -17,7 +17,7 @@ Use this as a library of ideas. Start with the experience a person wants, check 
 
 ## Exploring the existing sky
 
-**Foundation.** The [five visits](roadmap.md#next--establish-the-exploration-foundation) describe success. The [specification](product-realignment.md#scope-boundaries) sets the boundary. [R1](exploration-foundation.md) provides the Essentials rail, the daylight timeline and the initial location and activity data. [R2](natural-observation.md) adds the field guide, live adjustments and contextual replay. [R3](saved-observations.md) adds the current-time opening, saved views, a Gallery and one previous session.
+**Foundation.** The [five visits](roadmap.md#completed--exploration-foundation) describe success. The [specification](product-realignment.md#scope-boundaries) sets the boundary. [R1](exploration-foundation.md) provides the Essentials rail, the daylight timeline and the initial location and activity data. [R2](natural-observation.md) adds the field guide, live adjustments and contextual replay. [R3](saved-observations.md) adds the current-time opening, saved views, a Gallery and one previous session.
 
 | Intent                          | Available                                                                                                                                                                                              | What the foundation should make easier                                                                                                                                                 |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -70,7 +70,7 @@ Earlier ideas · [2.6 Meteor simulation](history/feature-backlog.md#26-advanced-
 
 **Available.** [Clear-sky optics](clear-sky.md), [one low cloud layer](cloud-integration.md), [auroral displays](aurora-controls.md) and [two landscapes](landscapes.md) already interact with observation. The [cloud studies](history/feature-backlog.md#24-clouds-and-atmospheric-weather) and [aurora studies](history/feature-backlog.md#25-aurora) retain comparisons beyond the ordinary controls. Let stable rendering rest until a visible problem or useful integration justifies revisiting it.
 
-**Foundation.** [Open Sky](product-realignment.md#sky-and-environment) becomes the default alongside the two landscapes. Preserve cloud placement and clearings in the single low layer. High layers stay out of this cloud system. Keep geographic and creative aurora, expressive adjustments and regeneration. Select finer structural controls through visual review.
+**Foundation.** [Open Sky](product-realignment.md#sky-and-environment) is the default alongside the two landscapes. Preserve cloud placement and clearings in the single low layer. High layers stay out of this cloud system. Keep geographic and creative aurora, expressive adjustments and regeneration. Select finer structural controls through visual review.
 
 **Possibilities.** Each can be judged independently in the same sky.
 

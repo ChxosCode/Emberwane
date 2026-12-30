@@ -33,8 +33,9 @@ import nightArt from '../../assets/highlights/example-milky.jpg?no-inline'
 import auroraArt from '../../assets/highlights/aurora.jpg?no-inline'
 
 const props = defineProps<{
-  shower: string | null
-  active: boolean
+  season: string | null
+  fixedShower: string | null
+  flights: boolean
   count: number
   clouds: string
   visible: boolean
@@ -70,15 +71,17 @@ watch(
 onBeforeUnmount(() => nav.setFieldGuide(null))
 
 const hero = computed(() => {
-  if (props.featured && props.active) {
+  if (props.featured && props.season && props.flights) {
     const august = props.featured.id === 'watchPerseids'
     const subtitle = folded.value
       ? Math.round(props.featured.endMs - props.featured.onsetMs) + ' ms crossing'
       : august
         ? 'A flash over Pegasus'
-        : 'A flash near Polaris'
+        : props.featured.id === 'moonlit'
+          ? 'A flash below the Moon'
+          : 'A flash near Polaris'
     return {
-      title: props.shower ?? (august ? 'Perseids' : 'Geminids'),
+      title: props.season,
       subtitle,
       image: august ? perseidArt : showerArt,
       action: 'Replay',
@@ -93,17 +96,19 @@ const hero = computed(() => {
       action: 'Adjust',
       page: 'aurora',
     } as const
-  if (props.shower)
+  if (props.season)
     return {
-      title: props.shower,
-      subtitle: props.active ? 'Shower in season' : 'Meteor flights off',
-      image: props.shower === 'Perseids' ? perseidArt : showerArt,
-      action: props.active ? 'Activity' : 'Meteors',
+      title: props.season,
+      subtitle: props.flights ? 'Shower in season' : 'Meteors off',
+      image: props.season === 'Perseids' ? perseidArt : showerArt,
+      action: props.flights ? 'Activity' : 'Meteors',
       page: 'shower',
     } as const
   return {
     title: 'Quiet sky',
-    subtitle: 'Between supported showers',
+    subtitle: props.fixedShower
+      ? props.fixedShower + ' out of season'
+      : 'Between supported showers',
     image: nightArt,
     action: 'Explore',
     page: 'stars',
@@ -251,12 +256,12 @@ const destinations = [
       </p>
       <nav class="directory" aria-label="Browse by subject">
         <button
-          v-if="active && shower"
+          v-if="flights && season"
           type="button"
           class="carbon-button"
           @click="emit('activity')"
         >
-          <Activity aria-hidden="true" />Meteor activity<small>{{ shower }}</small
+          <Activity aria-hidden="true" />Meteor activity<small>{{ season }}</small
           ><ChevronRight />
         </button>
         <button

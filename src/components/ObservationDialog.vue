@@ -941,7 +941,8 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
                   ? 'Its creative anchor stays fixed when you change sites.'
                   : 'The oval follows magnetic geography at the selected site.'
               }}
-              Edit in Sky → Atmosphere after applying.
+              After applying, edit in
+              {{ research ? 'Sky → Atmosphere' : 'Sky → View all → Aurora' }}.
             </p>
             <details>
               <summary>

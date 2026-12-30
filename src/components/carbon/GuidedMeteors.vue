@@ -30,7 +30,7 @@ const selected = computed(
 const changed = computed(
   () => selected.value !== 'Natural' || values.value.originalSeed !== undefined,
 )
-const active = computed(() => !quiet && !!app.entryWindow.value?.activity)
+const active = computed(() => !!app.travel.season)
 </script>
 <template>
   <section class="guided-meteors" aria-label="Meteor controls">
@@ -44,8 +44,13 @@ const active = computed(() => !quiet && !!app.entryWindow.value?.activity)
       <Sparkles aria-hidden="true" />{{ quiet ? 'Meteors' : sky.shower.name
       }}<span>{{ flights ? 'On' : 'Off' }}</span>
     </button>
-    <template v-if="quiet || (flights && !active)">
-      <p>No supported shower is active at this time. Settings apply when a shower is in season.</p>
+    <template v-if="!active">
+      <p v-if="quiet">
+        No supported shower is active at this time. Settings apply when a shower is in season.
+      </p>
+      <p v-else>
+        This observation uses the {{ sky.shower.name }}. They are out of season on this date.
+      </p>
       <button class="carbon-button browse" type="button" @click="$emit('explore')">
         Explore meteor showers <ChevronRight />
       </button>
@@ -135,13 +140,13 @@ const active = computed(() => !quiet && !!app.entryWindow.value?.activity)
     <label class="flashes"><input type="checkbox" v-model="flashes" /> Environmental flashes</label>
     <button
       class="carbon-button browse"
-      v-if="!quiet && sky.radiant && sky.radiant.altitudeDeg >= 0"
+      v-if="active && sky.radiant && sky.radiant.altitudeDeg >= 0"
       @click="$emit('center')"
     >
       <LocateFixed />Center {{ sky.shower.singular }} radiant
       <small>{{ Math.round(sky.radiant.altitudeDeg) }}° up</small>
     </button>
-    <p v-else-if="!quiet && sky.radiant">Radiant below the horizon</p>
+    <p v-else-if="active && sky.radiant">Radiant below the horizon</p>
     <button class="carbon-button browse" @click="$emit('activity')">
       <Activity />Meteor activity<ChevronRight />
     </button>

@@ -183,7 +183,8 @@ function time(ms: number) {
         </template>
         <template v-else>
           <p>
-            No supported shower is active. Visit the Perseids in August or the Geminids in December.
+            No shower is active in this observation. Visit the Perseids in August or the Geminids in
+            December.
           </p>
           <button class="carbon-primary" @click="emit('explore')">Explore meteor showers</button>
         </template>

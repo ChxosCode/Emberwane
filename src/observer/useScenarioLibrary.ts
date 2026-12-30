@@ -861,7 +861,9 @@ export function useScenarioLibrary(
         dismiss(true)
         notify(
           ui.canSave
-            ? 'Opened from file · Save a copy to keep this sky.' +
+            ? (ui.guided
+                ? 'Opened from file. Choose Save observation → Save as new to keep this sky.'
+                : 'Opened from file · Save a copy to keep this sky.') +
                 (file.scenario.opening.autoplay ? '' : ' Paused · Press Play to begin.')
             : 'Opened from file. Local saving is unavailable.',
         )

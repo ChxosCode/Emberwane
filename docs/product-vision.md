@@ -4,7 +4,7 @@
 
 > The landscape is the stage. The sky is yours to explore.
 
-The [approved product realignment](product-realignment.md) applies these principles to the next experience. The [inventory](product-scope.md) distinguishes current behavior from approved scope. See the [observation guide](guides/observation.md) for the current application, the [roadmap](roadmap.md) for priorities and the [backlog](feature-backlog.md) for opportunities.
+The [approved product realignment](product-realignment.md) applies these principles to the [delivered experience](realignment-retrospective.md). The [inventory](product-scope.md) compares the earlier product with the approved scope. See the [observation guide](guides/observation.md) for the current application, the [roadmap](roadmap.md) for priorities and the [backlog](feature-backlog.md) for opportunities.
 
 ## What makes a sky worth visiting?
 

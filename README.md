@@ -8,7 +8,7 @@ Emberwane is an immersive astronomical exploration simulator that runs in your b
 
 Choose **Save observation** to keep a view. **More → Library** opens the Gallery. Preview an observation, step through others with **Browse**, or choose **Resume previous session** to pick up where you left off. [Saving, browsing and sharing](docs/saved-observations.md) explains what stays local.
 
-**Local progress.** [R1 · Exploration foundation](docs/exploration-foundation.md), [R2 · Natural observation and discovery](docs/natural-observation.md) and [R3 · Saved observations](docs/saved-observations.md) are implemented on the working branch. See the [approved scope](docs/product-realignment.md), [vision](docs/product-vision.md) and [roadmap](docs/roadmap.md). The scientific instruments and technical examples are available through `/?research` on the local development server.
+**Product realignment complete.** [R1 · Exploration foundation](docs/exploration-foundation.md), [R2 · Natural observation and discovery](docs/natural-observation.md) and [R3 · Saved observations](docs/saved-observations.md) are on the testing site. The [retrospective](docs/realignment-retrospective.md) records the tested version, local corrections and open checks. See the [approved scope](docs/product-realignment.md), [vision](docs/product-vision.md) and [roadmap](docs/roadmap.md). The scientific instruments and technical examples are available through `/?research` on the local development server.
 
 The simulation runs entirely on the client using strict TypeScript, Vue 3, Vite, Three.js, WebGL 2 and GLSL.
 
@@ -162,7 +162,7 @@ Open the local address printed by Vite. The app loads its font, shaders and land
 - If the horizon check fails, choose **Retry** to check it again or **Stay here** to keep watching the demo. A failed landscape change keeps the current panorama and observation.
 - If Flight, Train or Recovery cannot open, retry or return to your previous view. A failed guided launch can return directly to the observation you parked. After repeated failures, **Reload and discard work** starts a fresh session and clears unsaved changes and in-tab experiments. Observations already saved to the local library remain available.
 - Switching tabs or locking the device freezes the sky at the last displayed instant. Returning resumes the previous speed if playback was running. A paused observation stays paused.
-- If you see **Illustrative Milky Way**, choose **Sky → Stars & planets → Sky display** and use **Retry** beside the Milky Way setting. The sky remains usable with an approximate band.
+- If you see **Illustrative Milky Way**, choose **Sky → View all → Stars & planets → Sky display** and use **Retry** beside the Milky Way setting. The sky remains usable with an approximate band.
 - If the sky loses its graphics context, wait for the redraw. **Retry** can rebuild the graphics without replacing your open experiment. Reload only if you accept losing this session.
 - For temporary calculation failures, **Retry sky** keeps the requested UTC. A search retry continues from the interrupted minute. After 30 visible seconds without forward progress, a restart option becomes available. There is no automatic timeout.
 - If an experiment reaches a solver limit, adjust the inputs or choose **Restore previous settings**. For complex erosion, try fewer mass bins or release batches. These settings affect the result, so Emberwane leaves the choice to you.

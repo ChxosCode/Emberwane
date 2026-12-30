@@ -1,6 +1,6 @@
 # R2 · Natural observation and discovery
 
-**Implemented locally on codex/exploration-realignment.** M · Guided follows the [R1 observation shell](exploration-foundation.md). See the [visitor guide](guides/observation.md) for the controls. [R3](saved-observations.md) adds saved observations and starts at the current time. Use **Explore → Watch Geminids** to revisit the original featured crossing.
+**[R2 complete](realignment-retrospective.md).** M · Guided follows the [R1 observation shell](exploration-foundation.md). See the [visitor guide](guides/observation.md) for the controls. [R3](saved-observations.md) adds saved observations and starts at the current time. Use **Explore → Watch Geminids** to revisit the original featured crossing.
 
 ## Observe first
 

@@ -1,6 +1,6 @@
 # R1 · Exploration foundation
 
-**Implemented locally on `codex/exploration-realignment`.** This is the first delivery of the [approved product realignment](product-realignment.md). See [Move through time and change location](guides/observation.md#move-through-time-and-change-location) for controls. The site and release branches are unchanged.
+**[R1 complete](realignment-retrospective.md).** This is the first delivery of the [approved product realignment](product-realignment.md). See [Move through time and change location](guides/observation.md#move-through-time-and-change-location) for controls.
 
 ## Opening and navigation
 

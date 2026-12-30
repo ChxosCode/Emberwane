@@ -90,7 +90,7 @@ const actions = computed(() =>
   nav.findOpen
     ? findInObservation(
         nav.query,
-        props.season ?? 'No supported shower in season',
+        props.season ?? 'No active shower in this observation',
         aurora.config.enabled ? auroraPresets[aurora.config.preset] : 'Off',
         props.sky.events,
         props.active,

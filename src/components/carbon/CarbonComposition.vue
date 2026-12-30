@@ -115,9 +115,10 @@ const activeItems = computed(
       {
         section: 'shower',
         title: 'Meteor shower',
-        name: app.travel.natural
-          ? (app.travel.season ?? 'None in season')
-          : (sky.value?.shower.name ?? ''),
+        name:
+          research && !app.travel.natural
+            ? (sky.value?.shower.name ?? '')
+            : (app.travel.season ?? 'None in season'),
         icon: Orbit,
       },
       {

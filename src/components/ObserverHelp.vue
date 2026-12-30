@@ -538,12 +538,12 @@ const displayedTerms = computed(() =>
             <summary>Observe historical comets</summary>
             <p>
               In <strong>Explore</strong>, choose Watch NEOWISE, Watch Hale-Bopp or Watch McNaught.
-              <strong>Leave example</strong> brings back your previous sky. For a view from your own
-              site, search <strong>Find</strong> for “comets” or a designation such as C/2020 F3.
-              Choose <strong>Observe from here…</strong> to review a suggested UTC and clear-sky
-              contrast. A brief window has under ten minutes of comparable conditions ahead. The
-              preview uses your chosen time and weather. Only starting the observation changes the
-              sky.
+              <strong>{{ guided ? 'Leave visit' : 'Leave example' }}</strong> brings back your
+              previous sky. For a view from your own site, search <strong>Find</strong> for “comets”
+              or a designation such as C/2020 F3. Choose <strong>Observe from here…</strong> to
+              review a suggested UTC and clear-sky contrast. A brief window has under ten minutes of
+              comparable conditions ahead. The preview uses your chosen time and weather. Only
+              starting the observation changes the sky.
             </p>
             <p>
               Comets appear automatically on supported dates. Try Hale-Bopp in March 1997, McNaught
@@ -810,9 +810,9 @@ const displayedTerms = computed(() =>
             even when switched off.
           </p>
           <p>
-            Choose <strong>Import observation</strong> to review a file before opening it. Save the
-            observation to keep your own copy. Private sessions, photos and device preferences stay
-            in this browser.
+            Choose <strong>Import observation</strong> to review a file before opening it. Choose
+            <strong>Save observation → Save as new</strong> to keep your own copy. Private sessions,
+            photos and device preferences stay in this browser.
           </p>
         </details>
         <details v-if="guided">

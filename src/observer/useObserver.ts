@@ -351,7 +351,7 @@ export function useObserver(
     const target = pinned.value
     if (
       !target ||
-      (travel.natural && !travel.season) ||
+      ((travel.natural || surface?.guided) && !travel.season) ||
       inspection.inspecting ||
       !inspection.flightsEnabled ||
       authored.value.excluded.includes(target.entry.id)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Cloud } from '@lucide/vue'
+import { cloudUpgradeHint } from './carbon/skyRoutes'
 import type { Observer } from '../observer/scenarioPreview'
 import { cloudPresets, cloudPreset, type CloudPreset } from '../simulation/clouds/config'
 
@@ -35,10 +36,7 @@ function choose(e: Event) {
         @change="clouds.pending ? clouds.cancel() : clouds.change(clouds.enabled ? 'off' : 'on')"
       />
     </label>
-    <small v-if="!available"
-      >Clouds require the new atmosphere. Save this sky, then choose Save a copy → Use new
-      atmosphere.</small
-    >
+    <small v-if="!available">{{ cloudUpgradeHint }}</small>
     <template v-else-if="clouds.saved">
       <label v-if="clouds.saved.enabled" class="choice"
         >Preset

@@ -2,7 +2,7 @@
 
 [Approved specification](product-realignment.md) · [Vision](product-vision.md) · [Roadmap](roadmap.md) · [Feature backlog](feature-backlog.md) · [Source index](scope/source-index.md)
 
-**Scope approved · R1–R3 implemented locally.** The baseline is the local application at `7ae7f74` on `codex/m14-comets`. The five registers map that baseline to the [approved realignment](product-realignment.md). A visitor should be able to play and understand a supported observation without learning the tools that created it.
+**Scope approved · [R1–R3 complete](realignment-retrospective.md).** The baseline is the local application at `7ae7f74` on `codex/m14-comets`. The five registers map that baseline to the [approved realignment](product-realignment.md). A visitor should be able to play and understand a supported observation without learning the tools that created it.
 
 The registers and journey gaps below describe the baseline for comparison. [R1](exploration-foundation.md) delivered Open Sky, the Essentials rail, the notification center, place search, local and UTC travel, and automatic seasonal activity. See the [current guide](guides/observation.md) for live routes. [R2](natural-observation.md) separates scientific instruments and individual authoring from ordinary discovery while retaining playback and compatibility for previous work. [R3](saved-observations.md) adds saved views and a private previous session. Its current-time start supersedes the curated default in the historical O01 row.
 
@@ -54,7 +54,7 @@ Two more decisions span larger groups. [O18](scope/observation.md#all-17-guided-
 
 ## What the five visits reveal
 
-The [roadmap’s five visits](roadmap.md#next--establish-the-exploration-foundation) are acceptance scenarios for the realignment. The questions below remain to be tested with the new experience.
+The [roadmap’s five visits](roadmap.md#completed--exploration-foundation) are acceptance scenarios for the realignment. The [retrospective](realignment-retrospective.md#five-observing-visits) separates verified behavior from questions for observers.
 
 | Visit                   | What works today                                                               | Decisive gap or unanswered question                                                                                                               |
 | ----------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |

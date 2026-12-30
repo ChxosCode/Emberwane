@@ -690,13 +690,13 @@ const hasActivity = computed(
   () =>
     !!entryWindow.value &&
     !!(
-      !travel.natural ||
+      (research && (!travel.natural || entryWindow.value.activity)) ||
       travel.season ||
+      lastViewed.value ||
       inspection.authored.events.length ||
       restoreLabel.value ||
       inspection.selected ||
-      inspection.inspecting ||
-      entryWindow.value.activity
+      inspection.inspecting
     ),
 )
 watch(hasActivity, (present) => {
@@ -1333,8 +1333,8 @@ function instant() {
   }
   if (!inspectRecent()) {
     message.value =
-      travel.natural && !travel.season && !inspection.authored.events.length
-        ? 'No supported shower in season. Try August or December in Explore.'
+      !travel.season && !inspection.authored.events.length
+        ? 'No active shower in this observation. Try August or December in Explore.'
         : inspection.flightsEnabled
           ? 'No recent meteor in view. Try Find a meteor in Meteor activity.'
           : 'Turn on meteors in Sky → Meteors first.'
@@ -2080,7 +2080,7 @@ onBeforeUnmount(() => {
                 :back-label="backLabel"
                 :cloud-editing="optics.conditions.atmosphere === 2"
                 :featured="!!featured"
-                :season="travel.natural ? travel.season : snapshot.shower.name"
+                :season="research && !travel.natural ? snapshot.shower.name : travel.season"
                 @place="openTravel('location', $event)"
                 :opening="!!scenarioOpening"
                 @setup="showSettings($event)"
@@ -2409,7 +2409,7 @@ onBeforeUnmount(() => {
       </template>
       <template #help="{ visible }">
         <ObserverHelp
-          :out-of-season="travel.natural ? !travel.season : entryWindow?.activity === 0"
+          :out-of-season="!travel.season"
           :visible="visible"
           :featured="!!featured"
           :actions="actions"

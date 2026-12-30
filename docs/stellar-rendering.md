@@ -8,9 +8,9 @@ The guided camera points to azimuth 349°, elevation 45°, vertical field 72°. 
 
 The pointing cue lasts five simulated seconds. Pausing or opening Explore holds that time. Turning or zooming retires the pointing instructions. After the wake clears, **Watch again** restores the featured view and begins at 1× from three seconds before onset. **Replay** opens the featured crossing. **Sky → Meteors → Meteor activity** keeps both actions even if another meteor enters the view. **Last meteor** can instead select the much fainter event at 08:01:27.837 UTC.
 
-- Choose **Explore → Watch Geminids** to repeat the opening as a temporary visit. **Explore the night sky** starts from the same time and view with both meteor layers off. **Leave example** restores the original observation and experimental work.
-- Choose **Explore → Fictional demo** for frequent illustrative meteors or append `?demo` to the app URL to start in the original demo. The demo retains its seeded synthetic hemisphere and elapsed-time controls.
-- Open **Sky → View all → Stars & planets → Sky display**. During inspection use **Observing conditions**. **Natural** and **Detailed** use the same 8,870 real catalog records. Detailed brings out fainter stars and increases color contrast. **Twinkling** follows the system reduced-motion preference until changed explicitly. These settings last until reload, remain separate from numerical observer settings and apply even with meteor activity disabled.
+- Choose **Explore → Watch Geminids** to repeat the opening as a temporary visit. **Explore the night sky** starts from the same time and view with both meteor layers off. **Leave visit** restores the original observation and any private work.
+- Append `?demo` to the app URL for frequent illustrative meteors. The local `?research` interface also offers **Explore → Fictional demo**. The demo retains its seeded synthetic hemisphere and elapsed-time controls.
+- Open **Sky → View all → Stars & planets → Sky display**. In a legacy scientific study use **Observing conditions**. **Natural** and **Detailed** use the same 8,870 real catalog records. Detailed brings out fainter stars and increases color contrast. **Twinkling** follows the system reduced-motion preference until changed explicitly. These settings last until reload, remain separate from numerical observer settings and apply even with meteor activity disabled.
 
 ## Stellar display pipeline
 

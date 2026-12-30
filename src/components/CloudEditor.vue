@@ -15,6 +15,7 @@ import {
   Check,
 } from '@lucide/vue'
 import { research } from '../exploration/research'
+import { cloudUpgradeHint } from './carbon/skyRoutes'
 import PinRange from './PinRange.vue'
 import type { Observer } from '../observer/scenarioPreview'
 import { chanceLabel } from '../observer/flightVisibility'
@@ -241,9 +242,7 @@ function accept() {
         </option>
       </select>
     </LiveLayerHeader>
-    <small v-if="!available"
-      >Save this sky and choose Save a copy → Use new atmosphere to enable clouds.</small
-    >
+    <small v-if="!available">{{ cloudUpgradeHint }}</small>
     <template v-else>
       <div class="tabs" role="group" aria-label="Cloud editor section">
         <button

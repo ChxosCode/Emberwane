@@ -1,6 +1,6 @@
 # R3 · Saved observations
 
-**Local implementation on `codex/exploration-realignment`.** [R1](exploration-foundation.md) introduced travel and seasonal activity. [R2](natural-observation.md) added Guided observation and replay. R3 uses **N · Direct** for saving and browsing with **M photographic labels** on saved views. The [visitor guide](guides/observation.md#save-your-view-or-frame-a-meteor) gives the steps. Hosted testing and release qualification remain separate.
+**[R3 complete](realignment-retrospective.md).** [R1](exploration-foundation.md) introduced travel and seasonal activity. [R2](natural-observation.md) added Guided observation and replay. R3 uses **N · Direct** for saving and browsing with **M photographic labels** on saved views. The [visitor guide](guides/observation.md#save-your-view-or-frame-a-meteor) gives the steps. Hosted testing and release qualification remain separate.
 
 ## Start at the present
 
@@ -34,4 +34,4 @@ Export uses the reviewed saved version. Check the public title, exact coordinate
 
 Run `npm test`, `npm run lint`, `npm run format:check`, `npm run build` and then `npm run test:r3`. The last command covers the R1–R3 observation journeys, private storage cases and production smoke tests. The packaged gallery test saves four different visits, reloads the library, checks that the photos differ and changes previews across phone and desktop layouts. It uses its own browser profile.
 
-The local review also exercised IndexedDB interruptions and conflicts, guide recovery and a build mounted at `/Emberwane/`. Browser checks included keyboard navigation, accessibility scans, phone dimensions and touch emulation. Physical phones, native Safari and hosted review remain separate.
+The local review also exercised IndexedDB interruptions and conflicts, guide recovery and a build mounted at `/Emberwane/`. Browser checks included keyboard navigation, accessibility scans, phone dimensions and touch emulation. See the [testing site record](realignment-retrospective.md#testing-site-and-local-closeout) for hosted checks. Physical phones and native Safari remain open.

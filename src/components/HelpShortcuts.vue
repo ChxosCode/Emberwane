@@ -142,9 +142,10 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
           ><dt>Entry markers</dt>
           <dd>G</dd></template
         >
-        <dt>
-          {{ !research || ui.authored.events.length ? 'Meteor' : ui.shower.singular }} flights
+        <dt v-if="research">
+          {{ ui.authored.events.length ? 'Meteor' : ui.shower.singular }} flights
         </dt>
+        <dt v-else>Show meteors</dt>
         <dd>V</dd>
         <template v-if="ui.flightsEnabled"
           ><dt>{{ research ? 'Inspect' : 'Replay' }} last meteor in view</dt>
@@ -157,7 +158,7 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
       <dd>J / L</dd>
     </template>
     <template v-if="map && ui.flightsEnabled && !ui.recoveryMode && (ui.inspecting || research)"
-      ><dt>Flight paths</dt>
+      ><dt>{{ ui.replayOnly ? 'Path' : 'Flight paths' }}</dt>
       <dd>{{ ui.inspecting ? 'T' : 'Shift + T' }}</dd></template
     >
   </dl>

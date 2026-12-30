@@ -1,4 +1,9 @@
 import { shallowRef } from 'vue'
+import { research } from '../../exploration/research'
+
+export const cloudUpgradeHint = research
+  ? 'Clouds require the new atmosphere. Save this sky, then choose Save a copy → Use new atmosphere.'
+  : 'Clouds require the new atmosphere. Save this view first. In Library, open the photo’s options and choose Duplicate → Use new atmosphere. Then open the copy.'
 
 export type CarbonSection =
   'conditions' | 'display' | 'shower' | 'place' | 'aurora' | 'clouds' | 'guides'
@@ -12,7 +17,7 @@ export const skyTitles: Record<SkyPage, string> = {
   overview: 'In this sky',
   find: 'Find',
   place: 'Observation',
-  atmosphere: 'Atmosphere',
+  atmosphere: research ? 'Atmosphere' : 'Environment',
   stars: 'Stars & planets',
   conditions: 'Sky conditions',
   display: 'Sky display',
