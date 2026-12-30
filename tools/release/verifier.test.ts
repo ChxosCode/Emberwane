@@ -59,7 +59,10 @@ it.each([
   'flashes.js',
   'CloudEditor.js',
   'CloudEditor.css',
-  'copy.js',
+  'trash.js',
+  'flightReadings.js',
+  'renderSavedPhoto.js',
+  'scenarioPreview.js',
   'LiveLayerHeader.js',
   'LiveLayerHeader.css',
   'MeteorReplay.js',
@@ -121,6 +124,20 @@ it('requires the standalone dice icon only before the shared live layer header',
   expect(() => check()).toThrow(/Unreviewed/)
   writeFileSync(join(dir, 'assets/LiveLayerHeader-12345678.js'), 'export {}')
   expect(() => check(previous)).toThrow(/Unreviewed/)
+})
+
+it('requires the standalone copy icon only before saved observations', () => {
+  const previous = temporary()
+  mkdirSync(join(previous, 'src/components'), { recursive: true })
+  writeFileSync(join(previous, 'src/components/CloudEditor.vue'), '<template />')
+  const dir = temporary()
+  mkdirSync(join(dir, 'assets'))
+  writeFileSync(join(dir, 'index.html'), '<!doctype html>')
+  const check = (source?: string) => checkDistribution(dir, inventory(dir), '/', source)
+  expect(() => check(previous)).toThrow('copy.js')
+  writeFileSync(join(dir, 'assets/copy-12345678.js'), 'export {}')
+  expect(() => check(previous)).toThrow(/^Missing required assets:/)
+  expect(() => check()).toThrow(/Unreviewed/)
 })
 
 it('requires the separate arrow only for the earlier cloud editor', () => {

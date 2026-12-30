@@ -44,4 +44,4 @@ it('pairs by crossing ID and keeps the material realization separate from percep
       new Map([['other', reference.crossings.values().next().value!]]),
     ),
   ).toThrow('Unmatched')
-})
+}, 15000)

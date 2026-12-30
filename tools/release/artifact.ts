@@ -236,6 +236,15 @@ export function checkDistribution(
     required.add('ScenarioPanel.js')
     required.add('ScenarioPanel.css')
   }
+  if (existsSync(join(sourceRoot, 'src/components/SavedObservations.vue'))) {
+    // R3 shares preview and flight code between deferred views. Photos
+    // load separately, and the shared Lucide chunk is now named trash.
+    required.delete('copy.js')
+    required.add('trash.js')
+    required.add('flightReadings.js')
+    required.add('renderSavedPhoto.js')
+    required.add('scenarioPreview.js')
+  }
   if (existsSync(join(sourceRoot, 'src/components/MeteorReplay.vue'))) {
     // Guided shares the focus icon with the legacy inspector. The registry
     // still has its JS chunk, but its styles now ship with the main page.

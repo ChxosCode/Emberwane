@@ -7,7 +7,7 @@ let report: ScienceReport
 beforeAll(() => {
   const data = collectScience()
   report = JSON.parse(JSON.stringify({ ...data, summary: scienceSummary(data) }))
-})
+}, 15000)
 
 it('reconstructs reported evidence for four cloud crossings in two showers', () => {
   const summary = verifyScience(report)

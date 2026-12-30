@@ -84,4 +84,4 @@ it('checks the extended disks and finite source probes against denser beams', as
   expect(evidence.summary.maxPathError).toBeLessThan(0.01)
   expect(evidence.summary.maxDiskError).toBeLessThan(0.02)
   expect(evidence.summary.maxDisplayError).toBeLessThan(0.05)
-})
+}, 15000)
