@@ -88,7 +88,7 @@ onBeforeUnmount(() => {
       @retry="resolveChange('retry')"
     />
     <template v-if="staged">
-      <div class="thumbnail">
+      <div v-if="id !== 'open-sky'" class="thumbnail">
         <img :key="id" :src="landscapeSources[id].preview" alt="" width="720" height="100" />
       </div>
       <p :id="description">{{ scene.description }}</p>
@@ -115,57 +115,62 @@ onBeforeUnmount(() => {
         >
       </summary>
       <template v-if="details">
-        <HorizonProfile :mask="mask" :radiant="radiant ?? null" />
+        <p v-if="id === 'open-sky'">
+          {{ scene.description }} Objects below the horizon stay hidden.
+        </p>
+        <template v-else>
+          <HorizonProfile :mask="mask" :radiant="radiant ?? null" />
 
-        <dl class="ui-readings">
-          <dt>Highest obstruction</dt>
-          <dd>{{ decimal(mask.stats.highestDeg, 2, true) }}°</dd>
-          <dt>Sky area visible</dt>
-          <dd>{{ decimal(mask.stats.openFraction * 100, 2, true) }}%</dd>
-        </dl>
-        <p>
-          {{ scene.credit }}. The terrain is independent of your location. Sightings also depend on
-          brightness and gaze.
-        </p>
-        <label class="choice quality">
-          Landscape quality
-          <select
-            ref="quality"
-            class="ui-field"
-            :value="landscape.quality"
-            :aria-busy="landscape.qualityChange && !!landscape.pending"
-            :aria-describedby="description + '-quality'"
-            @change="changeQuality"
-          >
-            <option value="auto">Auto</option>
-            <option value="compact">Compact</option>
-            <option value="high">High</option>
-          </select>
-        </label>
-        <p :id="description + '-quality'">
-          <span role="status" :class="{ fallback: landscape.fallback }">
-            <template v-if="landscape.fallback">High unavailable. </template>Using {{ active }}.
-          </span>
-          Image detail only. Meteor visibility stays the same.
-        </p>
-        <template v-if="id === 'open-prairie'">
-          <label class="choice motion">
-            Grass motion
-            <input
-              type="checkbox"
-              :checked="landscape.grassMotion"
-              :disabled="landscape.reducedMotion"
-              :aria-describedby="description + '-motion'"
-              @change="landscape.setGrassMotion(($event.target as HTMLInputElement).checked)"
-            />
-          </label>
-          <p :id="description + '-motion'">
-            {{
-              landscape.reducedMotion
-                ? 'Paused by your device’s reduced motion setting.'
-                : 'Look below the horizon at 1×. Grass stays still at 30× and faster.'
-            }}
+          <dl class="ui-readings">
+            <dt>Highest obstruction</dt>
+            <dd>{{ decimal(mask.stats.highestDeg, 2, true) }}°</dd>
+            <dt>Sky area visible</dt>
+            <dd>{{ decimal(mask.stats.openFraction * 100, 2, true) }}%</dd>
+          </dl>
+          <p>
+            {{ scene.credit }}. The terrain is independent of your location. Sightings also depend
+            on brightness and gaze.
           </p>
+          <label class="choice quality">
+            Landscape quality
+            <select
+              ref="quality"
+              class="ui-field"
+              :value="landscape.quality"
+              :aria-busy="landscape.qualityChange && !!landscape.pending"
+              :aria-describedby="description + '-quality'"
+              @change="changeQuality"
+            >
+              <option value="auto">Auto</option>
+              <option value="compact">Compact</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+          <p :id="description + '-quality'">
+            <span role="status" :class="{ fallback: landscape.fallback }">
+              <template v-if="landscape.fallback">High unavailable. </template>Using {{ active }}.
+            </span>
+            Image detail only. Meteor visibility stays the same.
+          </p>
+          <template v-if="id === 'open-prairie'">
+            <label class="choice motion">
+              Grass motion
+              <input
+                type="checkbox"
+                :checked="landscape.grassMotion"
+                :disabled="landscape.reducedMotion"
+                :aria-describedby="description + '-motion'"
+                @change="landscape.setGrassMotion(($event.target as HTMLInputElement).checked)"
+              />
+            </label>
+            <p :id="description + '-motion'">
+              {{
+                landscape.reducedMotion
+                  ? 'Paused by your device’s reduced motion setting.'
+                  : 'Look below the horizon at 1×. Grass stays still at 30× and faster.'
+              }}
+            </p>
+          </template>
         </template>
         <LandscapeStatus
           v-if="showStatus && byQuality"

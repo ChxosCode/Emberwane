@@ -1,4 +1,4 @@
-import { observationTitle, setupTab, chooseShower, selectedShower } from './setupRoutes'
+import { openObservationSettings, setupTab, chooseShower, selectedShower } from './setupRoutes'
 import { openActivity } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
@@ -19,7 +19,7 @@ async function raiseKeyboard(p: Page) {
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await button(page, 'Pause').click()
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
 })
 
@@ -55,7 +55,7 @@ test('the rail parks an unfinished form and never applies it to the live sky', a
   await expect(field(page, 'Start date (UTC)')).toHaveValue('2026-08-13')
   await button(page, 'Cancel observation settings').click()
   await expect(current).toHaveAttribute('datetime', held!)
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await expect(selected).toHaveValue('GEM')
   await expect(latitude).toHaveValue('41.8781')
 })
@@ -288,7 +288,7 @@ test.describe('landscape observation settings', () => {
     page: p,
   }) => {
     await button(p, 'Cancel observation settings').tap()
-    await observationTitle(p).tap()
+    await openObservationSettings(p, 'tap')
     const dialog = p.getByRole('dialog', { name: 'Observation settings', exact: true })
     const shower = selectedShower(p)
     const date = field(p, 'Start date (UTC)')
@@ -449,7 +449,7 @@ test.describe('touch observation', () => {
     page: p,
   }) => {
     await button(p, 'Restart observation').tap()
-    await observationTitle(p).tap()
+    await openObservationSettings(p, 'tap')
     const confirm = button(p, 'Restart observation')
     await expect(confirm).toHaveAccessibleDescription(/08:00:00 UTC/)
     await expect(confirm).not.toHaveAccessibleDescription(/Clears saved experiments/i)

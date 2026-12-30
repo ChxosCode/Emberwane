@@ -1,15 +1,15 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { openSubject } from './observationRoutes'
 import { readFileSync } from 'node:fs'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
-import { landscapes, type LandscapeId } from '../src/landscapes/registry'
+import { landscapes, type PanoramaId } from '../src/landscapes/registry'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 async function click(page: Page, ...names: string[]) {
   for (const name of names) await button(page, name).click()
 }
 
-async function corruptFirstMask(page: Page, id: LandscapeId, opaque: boolean) {
+async function corruptFirstMask(page: Page, id: PanoramaId, opaque: boolean) {
   const data = await page.evaluate(
     ({ width, height, opaque }) => {
       const canvas = document.createElement('canvas')
@@ -88,7 +88,7 @@ test('the direct demo defers its horizon and holds 10× playback through failure
   await button(page, 'Pause').waitFor()
   expect(requests()).toBe(0)
   await page.getByLabel('Playback speed').selectOption('10')
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await expect(page.getByRole('alert')).toContainText('Cannot read the horizon')
   const elapsed = page.getByLabel('Elapsed time')
   const before = await elapsed.textContent()
@@ -99,7 +99,7 @@ test('the direct demo defers its horizon and holds 10× playback through failure
   expect(requests()).toBe(2)
   await page.keyboard.press('Escape')
   await expect(elapsed).not.toHaveText(before!)
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await click(page, 'Start observation')
   await expect(page.getByLabel('Simulation UTC')).toBeVisible()
   expect(requests()).toBe(2)
@@ -134,7 +134,7 @@ test('a partial canvas read is rejected and a transient read error retries the v
   await click(page, 'Retry')
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute('datetime', /^2026-08-13/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await click(page, 'Leave example')
+  await click(page, 'Leave visit')
   await expect(button(page, 'Play')).toBeVisible()
   expect(requests).toBe(2)
 })
@@ -167,7 +167,7 @@ test('a bad setup mask preserves the entire settings draft for a fresh retry', a
   const requests = await corruptFirstMask(page, 'mountain-valley', false)
   await page.goto('/')
   await click(page, 'Pause')
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   const start = page.getByLabel('Start time (UTC)')
   await start.fill('09:44:13')
   await setupTab(page, 'Sky & display')

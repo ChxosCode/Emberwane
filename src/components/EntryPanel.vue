@@ -37,6 +37,7 @@ const shortcut = useShortcutTitle()
 const shortcuts = useShortcuts()
 const props = defineProps<{
   windowData: EntryWindow
+  quiet: boolean
   points: readonly { x: number; y: number; entry: Entry }[]
   selected: Entry | null
   inspection: FlightInspection
@@ -152,11 +153,13 @@ async function findMeteor() {
   searchStart.value = props.windowData.startMs
   find('sighting', props.windowData.utcMs, props.windowData.epochUtcMs)
 }
-const seasonAdvice = computed(
-  () =>
-    'For the ' +
-    (shower.value.guide.peakLabel ?? 'shower peak') +
-    ', select the sky title and choose “Use peak date”.',
+const activityName = computed(() => (props.quiet ? 'Meteor' : shower.value.name))
+const seasonAdvice = computed(() =>
+  props.quiet
+    ? 'Try August for the Perseids or December for the Geminids.'
+    : 'For the ' +
+      (shower.value.guide.peakLabel ?? 'shower peak') +
+      ', open More → Settings and choose “Use peak date”.',
 )
 const lowerMassAvailable = computed(() => minimumMg.value > shower.value.massThresholds[0]!)
 // Field of view and ambient light never affect the physical entry count.
@@ -429,8 +432,8 @@ function inspectNearest(event: MouseEvent) {
     <button
       ref="handle"
       class="carbon-icon activity-launch"
-      :title="shower.name + ' activity'"
-      :aria-label="shower.name + ' activity'"
+      :title="activityName + ' activity'"
+      :aria-label="activityName + ' activity'"
       aria-controls="entry-details"
       :aria-expanded="expanded"
       @click="expanded = !expanded"
@@ -443,14 +446,14 @@ function inspectNearest(event: MouseEvent) {
     ref="panel"
     class="entries-panel map-panel ui-panel ui-drawer"
     :class="{ folded: !expanded }"
-    :aria-label="shower.singular + ' entry inspector'"
+    :aria-label="(quiet ? 'Meteor' : shower.singular) + ' entry inspector'"
   >
     <div class="title-row map-head">
-      <strong id="entry-heading" tabindex="-1">{{ shower.name }} activity</strong>
+      <strong id="entry-heading" tabindex="-1">{{ activityName }} activity</strong>
       <PanelClose
         v-if="expanded"
         class="icon"
-        :label="'Collapse ' + shower.name + ' panel'"
+        :label="'Collapse ' + activityName + ' panel'"
         title="Collapse panel and keep layers active"
         @click="collapse"
       />
@@ -577,7 +580,8 @@ function inspectNearest(event: MouseEvent) {
           Authored flights are hidden during fast playback. Pause or slow to 1× to watch them.
         </p>
         <p v-if="mixed && !windowData.activity" class="search-message">
-          The {{ shower.name }} are out of season. This sky contains authored meteors.
+          {{ quiet ? 'No shower is in season.' : 'The ' + shower.name + ' are out of season.' }}
+          This sky contains authored meteors.
         </p>
         <template v-if="!allSky && inspection.flightsEnabled">
           <div v-if="searching" class="search-message">
@@ -790,7 +794,9 @@ function inspectNearest(event: MouseEvent) {
         <p v-else class="empty">
           {{
             windowData.activity === 0 && !mixed
-              ? 'Outside the ' + shower.singular + ' season'
+              ? quiet
+                ? 'No shower in season'
+                : 'Outside the ' + shower.singular + ' season'
               : 'No local entries this minute'
           }}
         </p>

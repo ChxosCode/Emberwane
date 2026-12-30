@@ -444,11 +444,12 @@ watch(
               <div>
                 <strong
                   >{{ workspaceLabel[latest.work.kind] }} ·
-                  {{ showerName(latest.work.showerId) }}</strong
+                  {{ showerName(latest.work.showerId, latest.work.seasonal) }}</strong
                 >
                 <p>{{ autosavedAt(latest.work) }}</p>
                 <p v-if="latest.work.diverged" class="difference">
-                  Different sky configuration · {{ showerName(latest.work.showerId) }} ·
+                  Different sky configuration ·
+                  {{ showerName(latest.work.showerId, latest.work.seasonal) }} ·
                   {{ landscapes[latest.work.landscapeId].name }}
                 </p>
               </div>
@@ -500,7 +501,7 @@ watch(
                       {{ identities.get(item.sky.id) }}
                     </p>
                     <p>
-                      {{ showerName(item.sky.showerId) }} ·
+                      {{ showerName(item.sky.showerId, item.sky.seasonal) }} ·
                       {{ landscapes[item.sky.landscapeId].name }}
                     </p>
                     <p>Opening · {{ stamp(item.sky.openingUtcMs) }}</p>
@@ -511,7 +512,7 @@ watch(
                   </template>
                   <template v-else-if="item.work">
                     <p>
-                      {{ showerName(item.work.showerId) }} ·
+                      {{ showerName(item.work.showerId, item.work.seasonal) }} ·
                       {{ landscapes[item.work.landscapeId].name }}
                     </p>
                     <p>Sky · {{ stamp(item.work.utcMs) }}</p>
@@ -544,7 +545,8 @@ watch(
                   Working sky · {{ contents(item.work, item.sky) }}
                 </p>
                 <p v-if="item.work.diverged && item !== latest?.row" class="difference">
-                  Different sky configuration · {{ showerName(item.work.showerId) }} ·
+                  Different sky configuration ·
+                  {{ showerName(item.work.showerId, item.work.seasonal) }} ·
                   {{ landscapes[item.work.landscapeId].name }}
                 </p>
               </div>
@@ -777,7 +779,7 @@ watch(
               <p v-if="selectedIdentity">{{ selectedIdentity }}</p>
               <p>
                 {{ workspaceLabel[library.selectedWork.kind] }} ·
-                {{ showerName(library.selectedWork.showerId) }}
+                {{ showerName(library.selectedWork.showerId, library.selectedWork.seasonal) }}
               </p>
               <p>{{ autosavedAt(library.selectedWork) }}</p>
               <p v-if="library.selectedWork.diverged" class="difference">
@@ -961,7 +963,13 @@ watch(
             <span>Opening</span>
             <strong>{{ openedAt() }}</strong>
             <p>
-              {{ showerName(library.opening.sky.shower.id) }} ·
+              {{
+                showerName(
+                  library.opening.sky.shower.id,
+                  library.opening.sky.exploration?.activity === 'seasonal',
+                )
+              }}
+              ·
               {{ landscapes[library.opening.sky.landscapeId].name }}
             </p>
             <p>

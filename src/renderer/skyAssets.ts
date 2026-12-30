@@ -6,8 +6,13 @@ import prairie4k from '../assets/landscapes/open-prairie-4096.webp'
 import prairieMask from '../assets/landscapes/open-prairie-mask.png'
 import valleyPreview from '../assets/landscapes/valley-preview.png'
 import prairiePreview from '../assets/landscapes/prairie-preview.png'
-import { defaultLandscape, landscapes, type LandscapeId } from '../landscapes/registry'
-import type { Terrain } from '../landscapes/obstruction'
+import {
+  defaultLandscape,
+  landscapes,
+  type LandscapeId,
+  type PanoramaId,
+} from '../landscapes/registry'
+import { clearHorizon, type Terrain } from '../landscapes/obstruction'
 import { loadCatalog, type Catalog } from './catalog'
 
 export type GraphicsIssue =
@@ -44,7 +49,7 @@ export type ActiveQuality = Exclude<LandscapeQuality, 'auto'>
 
 export interface LandscapeAssets {
   readonly id: LandscapeId
-  readonly image: HTMLImageElement | ImageBitmap
+  readonly image: HTMLImageElement | ImageBitmap | null
   readonly mask: Terrain | null
 }
 
@@ -58,7 +63,7 @@ export type InstalledLandscape = LandscapeAssets & LandscapeTier
 // Keep the committed bitmap available for a lost context. ImageBitmap.close()
 // is idempotent, including if the same switch is cancelled during teardown.
 export function releaseLandscape({ image }: LandscapeAssets) {
-  if ('close' in image) image.close()
+  if (image && 'close' in image) image.close()
 }
 
 export interface SkyAssets {
@@ -75,12 +80,12 @@ interface LandscapeSources {
   readonly mask: ImageSource
 }
 
-function canonical(id: LandscapeId, url: string): ImageSource {
+function canonical(id: PanoramaId, url: string): ImageSource {
   const { width, height } = landscapes[id].mask
   return [url, width, height]
 }
 
-export const landscapeSources: Readonly<Record<LandscapeId, LandscapeSources>> = {
+export const landscapeSources: Readonly<Record<PanoramaId, LandscapeSources>> = {
   'mountain-valley': {
     preview: valleyPreview,
     panorama: [valley8k, 8192, 2040],
@@ -142,10 +147,21 @@ function preferCompact() {
 }
 
 export function panoramaSource(
+  id: PanoramaId,
+  maxTextureSize: number,
+  quality: LandscapeQuality,
+): LandscapeTier & { readonly image: ImageSource }
+export function panoramaSource(
   id: LandscapeId,
   maxTextureSize: number,
   quality: LandscapeQuality,
-): LandscapeTier & { readonly image: ImageSource } {
+): LandscapeTier & { readonly image?: ImageSource }
+export function panoramaSource(
+  id: LandscapeId,
+  maxTextureSize: number,
+  quality: LandscapeQuality,
+): LandscapeTier & { readonly image?: ImageSource } {
+  if (id === 'open-sky') return { tier: 'compact', fallback: false }
   const files = landscapeSources[id]
   const fits = ([, width, height]: ImageSource) => Math.max(width, height) <= maxTextureSize
   const compact = quality === 'compact' || (quality === 'auto' && preferCompact())
@@ -187,10 +203,12 @@ export type LoadTerrain = (id: LandscapeId, signal: AbortSignal) => Promise<Terr
 export async function loadLandscape(
   id: LandscapeId,
   signal: AbortSignal,
-  source = landscapeSources[id].panorama,
+  source?: ImageSource,
   terrain: LoadTerrain | Terrain | null = null,
 ): Promise<LandscapeAssets> {
   signal.throwIfAborted()
+  if (id === 'open-sky') return { id, image: null, mask: clearHorizon }
+  source ??= landscapeSources[id].panorama
   // A new scene loads its mask alongside the panorama. Display-only
   // changes retain the validated terrain, including a demo's deferred null.
   const canonicalMask = typeof terrain === 'function' ? terrain(id, signal) : terrain
@@ -228,10 +246,11 @@ export async function skyAssets(
   signal: AbortSignal,
   maxTextureSize: number,
   openingTerrain: LoadTerrain | null,
+  openingLandscape: LandscapeId = defaultLandscape,
 ): Promise<SkyAssets> {
   signal.throwIfAborted()
-  const { image, tier, fallback } = panoramaSource(defaultLandscape, maxTextureSize, 'auto')
-  const loading = loadLandscape(defaultLandscape, signal, image, openingTerrain).catch(
+  const { image, tier, fallback } = panoramaSource(openingLandscape, maxTextureSize, 'auto')
+  const loading = loadLandscape(openingLandscape, signal, image, openingTerrain).catch(
     (cause: unknown) => {
       signal.throwIfAborted()
       if (cause instanceof GraphicsError) throw cause

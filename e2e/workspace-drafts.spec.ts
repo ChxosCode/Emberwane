@@ -1,4 +1,4 @@
-import { observationTitle, setupTab, chooseShower, selectedShower } from './setupRoutes'
+import { openObservationSettings, setupTab, chooseShower, selectedShower } from './setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
 function field(page: Page, name: string) {
@@ -37,7 +37,7 @@ test('settings wait for the next visit and restore both shower choices and raw o
   page,
 }) => {
   await page.getByRole('button', { name: /14 Dec 2026/ }).click()
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   const dialog = page.getByRole('dialog', { name: 'Observation settings' })
   const model = dialog.getByLabel('Sky model')
   const shower = selectedShower(page)
@@ -99,7 +99,7 @@ test('settings wait for the next visit and restore both shower choices and raw o
   expect(blocked).toMatchObject({ ok: false, reason: 'invalid' })
   expect((await capture(page)).observation.drafts).toEqual(original.observation.drafts)
 
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await expect(shower).toHaveValue('PER')
   await expect(latitude).toHaveValue('-91')
   await expect(latitude).toHaveAttribute('aria-invalid', 'true')
@@ -122,7 +122,7 @@ test('settings wait for the next visit and restore both shower choices and raw o
   expect((await capture(page)).scenario).toEqual(original.scenario)
   await click(page, 'Cancel observation settings')
   expect((await capture(page)).observation.drafts).toEqual([])
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await expect(shower).toHaveValue('GEM')
   await expect(latitude).not.toHaveValue('43')
 })

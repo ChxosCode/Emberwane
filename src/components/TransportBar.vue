@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
+import { civil, displayDate } from '../exploration/civil'
 import { useShortcutTitle } from '../observer/shortcuts'
 import { ChevronDown, Pause, Play } from '@lucide/vue'
 import { elapsedTime } from '../observer/playback'
@@ -13,10 +14,28 @@ defineExpose({
 })
 const playing = defineModel<boolean>('playing', { required: true })
 const rate = defineModel<number>('rate', { required: true })
-defineProps<{ seconds: number; utcMs: number | null; numerical: boolean }>()
+const props = defineProps<{
+  seconds: number
+  utcMs: number | null
+  numerical: boolean
+  zone: string
+}>()
+const second = computed(() => Math.floor((props.utcMs ?? 0) / 1000))
+const local = computed(() => civil(second.value * 1000, props.zone))
+const description = computed(
+  () =>
+    displayDate(local.value.date) +
+    ' · ' +
+    local.value.clock +
+    ' ' +
+    local.value.short +
+    ' · ' +
+    local.value.offset,
+)
+
 const slow = [0.01, 0.05, 0.1, 0.25, 0.5, 1]
 const mapRates = [...slow, 2, 5, 10, 60, 600, 3600]
-defineEmits<{ skip: [delta: number] }>()
+defineEmits<{ time: []; skip: [delta: number] }>()
 </script>
 
 <template>
@@ -68,8 +87,23 @@ defineEmits<{ skip: [delta: number] }>()
       </button>
     </template>
     <span class="divider"></span>
+    <button
+      v-if="utcMs !== null"
+      type="button"
+      class="local-time carbon-button"
+      :title="shortcut('Change time · ' + description, 'T')"
+      aria-label="Change time"
+      :aria-description="description"
+      aria-haspopup="dialog"
+      @click="$emit('time')"
+    >
+      <span>{{ displayDate(local.date) }}</span><strong>{{ local.clock }}</strong
+      ><small>{{ local.short }}</small
+      ><ChevronDown aria-hidden="true" />
+    </button>
     <time
       v-if="utcMs !== null"
+      class="ui-sr-only"
       role="timer"
       aria-live="off"
       aria-label="Simulation UTC"
@@ -270,16 +304,16 @@ time small {
     gap: 1px;
     padding: 4px;
   }
-  .transport > :not(time) {
+  .transport > :not(time, .local-time) {
     grid-row: 2;
   }
-  .transport time {
+  .transport :is(time:not(.ui-sr-only), .local-time) {
     grid-column: 1 / span 4;
     grid-row: 1;
     display: block;
     justify-self: center;
   }
-  .transport:has(#activity-launcher:not(:empty)) time {
+  .transport:has(#activity-launcher:not(:empty)) :is(time:not(.ui-sr-only), .local-time) {
     grid-column: 1 / span 5;
   }
   time small {
@@ -298,6 +332,87 @@ time small {
   .rate:has(select:focus-visible) {
     background: Highlight;
     color: HighlightText;
+  }
+}
+
+.transport .local-time {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  padding: 4px 10px;
+  background: var(--carbon-field);
+  font: 500 14px/1.15 var(--carbon-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.local-time strong {
+  font-weight: 640;
+  font-size: 15px;
+}
+.local-time small {
+  font-size: 12px;
+  color: var(--carbon-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.local-time svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 1080px), (max-height: 600px) {
+  .transport .local-time {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 5px;
+    row-gap: 0;
+    padding: 2px 6px;
+    font-size: 12px;
+  }
+  .local-time span {
+    grid-column: 1/-1;
+  }
+  .local-time strong {
+    font-size: 13px;
+  }
+  .local-time small {
+    font-size: 11px;
+    max-width: 46px;
+  }
+  .local-time svg {
+    display: none;
+  }
+}
+@media (max-width: 380px), (max-width: 640px) and (orientation: landscape) {
+  .transport .local-time {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding-inline: 3px;
+  }
+  .local-time small {
+    display: none;
+  }
+  .local-time span {
+    font-size: 11px;
+  }
+}
+@container playback-space (max-width:360px) {
+  .transport .local-time {
+    display: flex;
+    flex-direction: row;
+    height: auto;
+    gap: 5px;
+  }
+}
+
+@container playback-space (max-width:360px) {
+  .transport .local-time {
+    grid-column: 1/-1;
+    width: auto;
+    min-width: 145px;
+  }
+  .transport .local-time strong {
+    margin-left: 4px;
   }
 }
 </style>

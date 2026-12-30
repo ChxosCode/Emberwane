@@ -16,8 +16,9 @@ const props = defineProps<{
   numerical: boolean
   seconds: number
   utcMs: number | null
+  zone: string
 }>()
-const emit = defineEmits<{ reset: []; camera: []; navigate: []; skip: [delta: number] }>()
+const emit = defineEmits<{ time: []; reset: []; camera: []; navigate: []; skip: [delta: number] }>()
 const fov = defineModel<number>('fov', { required: true })
 const rate = defineModel<number>('rate', { required: true })
 const playing = defineModel<boolean>('playing', { required: true })
@@ -59,6 +60,8 @@ function step(direction: -1 | 1) {
       v-model:rate="rate"
       :seconds="seconds"
       :utc-ms="utcMs"
+      :zone="zone"
+      @time="emit('time')"
       @skip="emit('skip', $event)"
     />
     <div class="fov carbon-box">
@@ -370,6 +373,38 @@ function step(direction: -1 | 1) {
   .carbon-footer .bearing,
   .carbon-footer .fov {
     background: Canvas;
+  }
+}
+
+@media (min-width: 1081px) {
+  .carbon-footer .bearing {
+    width: min(100%, 218px);
+  }
+  .carbon-footer .fov {
+    width: min(100%, 292px);
+  }
+}
+@media (orientation: portrait) and (max-width: 760px), (max-width: 559px) {
+  .hud.carbon .carbon-footer.compact {
+    bottom: calc(max(var(--carbon-gap), var(--visible-bottom)) + 61px);
+  }
+}
+:global(:root[data-keyboard] .hud.carbon .carbon-footer.compact) {
+  bottom: max(var(--carbon-gap), var(--visible-bottom));
+}
+
+@media (max-width: 362px) {
+  :global(.hud.carbon:has(.extended) .carbon-footer.compact) {
+    bottom: calc(max(var(--carbon-gap), var(--visible-bottom)) + 108px);
+  }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 600px),
+  (orientation: landscape) and (min-width: 560px) and (max-width: 760px) {
+  .hud.carbon .carbon-footer.compact.covered {
+    left: min(
+      calc(100vw - max(var(--carbon-gap), env(safe-area-inset-right)) - 228px),
+      calc(max(var(--carbon-gap), env(safe-area-inset-left)) + 424px)
+    );
   }
 }
 </style>

@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
-import { terrainFromAlpha } from './obstruction'
+import { clearHorizon, terrainFromAlpha } from './obstruction'
 import { landscapes, type LandscapeId } from './registry'
 
 function paeth(left: number, above: number, corner: number) {
@@ -28,6 +28,7 @@ const archived = {
 } as const
 
 export function maskFixture(id: LandscapeId | 'valley-v1') {
+  if (id === 'open-sky') return clearHorizon
   const { mask, projection, centerAzimuthDeg, obstructionRevision } =
     id === 'valley-v1' ? archived : landscapes[id]
   const png = readFileSync(

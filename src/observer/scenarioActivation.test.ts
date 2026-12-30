@@ -105,7 +105,7 @@ it('opens a captured Geminid and Perseid in either direction and retains the ope
   expect(app.snapshot.value?.shower.id).toBe('GEM')
 })
 
-it('opens before the configured start and closes the earlier rewind range once crossed', async () => {
+it('opens before the configured start and can revisit that instant after crossing the start', async () => {
   const app = await start()
   const original = capture(app)
   const epoch = original.sky.epochUtcMs
@@ -114,11 +114,11 @@ it('opens before the configured start and closes the earlier rewind range once c
     opening: { ...original.opening, time: { kind: 'absolute', utcMs: epoch - 10_932.125 } },
   }
   expect(await app.activateScenario(earlier)).toMatchObject({ ok: true })
-  expect(app.entryWindow.value?.earliestUtcMs).toBe(epoch - 10_932.125)
+  expect(app.entryWindow.value?.earliestUtcMs).toBe(Date.UTC(1900, 0, 1))
   expect(app.observationSetup().observation.epochUtcMs).toBe(epoch)
   app.skip(12)
   app.skip(-20)
-  expect(app.entryWindow.value?.utcMs).toBe(epoch)
+  expect(app.entryWindow.value?.utcMs).toBe(Math.floor(epoch - 18_932.125))
   expect(capture(app)).toEqual(earlier)
 })
 

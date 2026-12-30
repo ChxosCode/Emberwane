@@ -6,7 +6,12 @@ import type { SkyPage } from './skyRoutes'
 import showerArt from '../../assets/highlights/shower.jpg?no-inline'
 import auroraArt from '../../assets/highlights/aurora.jpg?no-inline'
 
-const props = defineProps<{ shower: string; count: number; clouds: string }>()
+const props = defineProps<{
+  shower: string | null
+  active: boolean
+  count: number
+  clouds: string
+}>()
 const emit = defineEmits<{ open: [page: SkyPage, event: MouseEvent] }>()
 const aurora = useAurora()
 const subjects = [
@@ -33,8 +38,14 @@ const subjects = [
       </div>
       <div class="sky-previews">
         <button type="button" class="sky-preview" @click="emit('open', 'shower', $event)">
-          <img :src="showerArt" loading="lazy" decoding="async" alt="" />
-          <b>{{ props.shower }}</b><small>Meteor shower</small>
+          <img v-if="shower" :src="showerArt" loading="lazy" decoding="async" alt="" />
+          <b>{{ props.shower ?? 'Quiet sky' }}</b><small>{{
+            !shower
+              ? 'No supported shower in season'
+              : active
+                ? 'Meteor shower'
+                : 'Meteor flights off'
+          }}</small>
         </button>
         <button
           v-if="aurora.config.enabled"

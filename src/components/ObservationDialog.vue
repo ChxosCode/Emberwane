@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { ScenarioOpening, Scenario } from '../scenarios'
+import { placeForSite } from '../exploration/places'
+import { streamForWindow, massForStream } from '../exploration/seasons'
 import { weatherLabel } from '../observer/observationWeather'
 import { resolveOpeningTime } from '../scenarios/time'
 import { setupDrafts, useStagedSetup, useWorkspaceDrafts } from '../observer/workspaceDrafts'
@@ -79,6 +81,13 @@ type Section = keyof typeof tabs
 const tab = shallowRef<Section>('start')
 const parked = shallowRef(false)
 let original: SetupDraft | undefined
+const source = shallowRef<ObservationSetup>()
+const seasonal = computed(
+  () =>
+    props.example ||
+    !props.hasObservation ||
+    source.value?.observation.exploration?.activity === 'seasonal',
+)
 const locationEditor = useTemplateRef('locationEditor')
 const flightToggle = useTemplateRef('flightToggle')
 const observerInvalid = shallowRef(false)
@@ -370,6 +379,7 @@ function show(
   const restored = continuing ? undefined : takeSetup?.()
   const comet = destination && destination !== 'seed' ? destination : undefined
   if (!continuing) {
+    source.value = setup
     original = setupDraft(setup, props.openingComet)
     observerInvalid.value = simulationInvalid.value = false
     const form = restored ?? setupDraft(setup, props.openingComet)
@@ -521,13 +531,31 @@ function apply(event: SubmitEvent) {
     })
     return
   }
-  if (preview.value && !seedError.value)
-    emit(
-      'apply',
-      snapshotSetup(draft.value, preview.value.observation),
-      keepOpening.value && !!nextOpening.value,
-      aim.value,
-    )
+  if (!preview.value || seedError.value) return
+  const setup = snapshotSetup(draft.value, preview.value.observation)
+  const { site, epochUtcMs } = setup.observation
+  const previous = source.value?.observation
+  if (seasonal.value || previous?.exploration) {
+    const place =
+      previous?.exploration && sameSettings(previous.site, site)
+        ? previous.exploration
+        : placeForSite(site)
+    setup.observation = {
+      site,
+      epochUtcMs,
+      exploration: {
+        name: place.name,
+        zone: place.zone,
+        activity: seasonal.value ? 'seasonal' : 'fixed',
+      },
+    }
+    if (seasonal.value) {
+      const stream = streamForWindow(epochUtcMs)
+      setup.minimumMg = massForStream(setup.shower, stream, setup.minimumMg)
+      setup.shower = stream
+    }
+  }
+  emit('apply', setup, keepOpening.value && !!nextOpening.value, aim.value)
 }
 
 defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
@@ -656,7 +684,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
               </template>
               <template #shower>
                 <div class="heading">
-                  <h3><Sparkles :size="16" />Meteor shower</h3>
+                  <h3><Sparkles :size="16" />{{ seasonal ? 'Shower dates' : 'Meteor shower' }}</h3>
                   <small>{{
                     guide.seasonLabel ??
                     (shower.classification === 'synthetic' ? 'Synthetic shower' : 'Annual shower')
@@ -685,6 +713,9 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
                     >
                     <ChevronDown :size="14" />
                   </summary>
+                  <p v-if="seasonal">
+                    Choose a shower to review its dates. Activity follows the date you start on.
+                  </p>
                   <dl class="ui-readings">
                     <template v-if="shower.parentBody"
                       ><dt>Parent body</dt>

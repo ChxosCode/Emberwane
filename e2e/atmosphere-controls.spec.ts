@@ -2,7 +2,7 @@ import { expect, test, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
 import { cloudBrowser } from './fixtures/cloudWeather'
 import { openSubject } from './observationRoutes'
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { waitForSurvey } from './tools'
 import { defaultAurora } from '../src/simulation/aurora/config'
 
@@ -122,7 +122,7 @@ test('Conditions summarize brightness and clarity independently and staged chang
   await expect(button(p, 'Landscape')).toContainText('Open Prairie')
   await click(p, 'Close sky controls')
   const before = await capture(p)
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await setupTab(p, 'Sky & display')
   await p.getByRole('dialog').getByText('Sky conditions', { exact: true }).click()
   await expect(p.getByRole('dialog')).toContainText('On restart')

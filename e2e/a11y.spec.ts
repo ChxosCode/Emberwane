@@ -1,4 +1,4 @@
-import { observationTitle } from './setupRoutes'
+import { observationTitle, openObservationSettings } from './setupRoutes'
 import { expectFlightModel, openTool } from './tools'
 import { test, expect, type Page } from '../tools/release/browser'
 
@@ -225,7 +225,7 @@ test.describe('compact controls', () => {
   test('the observer transport stays reachable at the narrowest map sizes', async ({ page }) => {
     await page.goto('/')
     await button(page, 'Pause').tap()
-    await observationTitle(page).tap()
+    await openObservationSettings(page, 'tap')
     await button(page, 'Restart observation').tap()
     await page.getByLabel('Playback speed').selectOption('3600')
     for (const [width, height] of [

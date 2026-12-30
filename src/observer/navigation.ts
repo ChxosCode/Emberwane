@@ -34,6 +34,7 @@ export function describeOrigin(
     ? 'Fictional demo'
     : (title ??
       cometName(saved.openingComet) ??
+      saved.observation.exploration?.name ??
       (saved.flights || saved.entries ? saved.shower.name : 'Sky map'))
   const time = saved.observation
     ? date.format(saved.utcMs) + ' · ' + new Date(saved.utcMs).toISOString().slice(11, 19) + ' UTC'

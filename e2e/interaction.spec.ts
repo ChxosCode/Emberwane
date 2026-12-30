@@ -1,4 +1,4 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { showModels, expectFlightModel, openTool } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -12,7 +12,7 @@ async function open(page: Page) {
   }
   await page.goto('/')
   await run('Pause')
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await field(page, 'Start time (UTC)').fill('08:01:26')
   await setupTab(page, 'Meteors')
   await field(page, 'Show Geminid flights').check()

@@ -28,7 +28,13 @@ type Destination = (typeof tools)[number]['id']
 type Tool = Exclude<Destination, 'view'>
 const active = ref<Tool | null>(null)
 const title = computed(() =>
-  active.value === 'more' ? 'More actions' : active.value === 'camera' ? 'Camera' : 'Help',
+  active.value === 'more'
+    ? props.inspecting
+      ? 'More actions'
+      : 'Viewing utilities'
+    : active.value === 'camera'
+      ? 'Camera'
+      : 'Help',
 )
 const destinations = computed(() =>
   tools.filter(({ id }) => {
@@ -319,7 +325,7 @@ defineExpose({
           <div id="more-playback" class="ui-controls"></div>
           <div id="more-camera" class="ui-controls"></div>
           <div id="more-scenario">
-            <strong>{{ inspecting ? 'Work' : 'Scenario' }}</strong>
+            <strong>{{ inspecting ? 'Work' : 'Observation' }}</strong>
           </div>
           <div id="more-display"><strong>Display</strong></div>
         </div>

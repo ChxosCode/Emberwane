@@ -1,6 +1,16 @@
 import { expect, it, vi } from 'vitest'
-import { capture, draw, jobs, readSky, setView, settle, start } from './observerTestHarness'
+import {
+  capture,
+  draw,
+  jobs,
+  readSky,
+  setView,
+  settle,
+  start,
+  startExploration,
+} from './observerTestHarness'
 import { nextTick } from 'vue'
+import { firstInstant } from './observationTime'
 import { enuToHorizontal } from '../astronomy/frames'
 import { defaultConditions } from '../simulation/visibility/environment'
 import { assessFlight, environmentAtPeak } from '../simulation/visibility/sightings'
@@ -201,7 +211,7 @@ it.each(['Train', 'Recovery'] as const)(
   },
 )
 
-it('keeps a Recovery pre-roll exact through Continue and a guided visit, then closes the earlier interval', async () => {
+it('keeps a Recovery pre-roll exact through Continue and a guided visit, with free travel across the anchor', async () => {
   const app = await start()
   app.playing.value = false
   const observation = exampleObservation('inspect')
@@ -224,14 +234,16 @@ it('keeps a Recovery pre-roll exact through Continue and a guided visit, then cl
   app.launchExample('watchPerseids')
   await settle()
   app.leaveExample()
-  expect(app.entryWindow.value!.earliestUtcMs).toBe(before)
+  expect(app.entryWindow.value!.earliestUtcMs).toBe(firstInstant)
   expect(app.observationSetup().observation).toEqual(observation)
+  expect(capture(app).opening.time).toEqual(continued.opening.time)
   app.skip(-10)
-  expect(app.entryWindow.value!.utcMs).toBe(Math.floor(before))
-  app.skip(1)
-  app.skip(-10)
-  expect(app.entryWindow.value!.utcMs).toBe(observation.epochUtcMs)
+  expect(app.entryWindow.value!.utcMs).toBe(Math.floor(before) - 10_000)
+  expect(app.entryWindow.value!.startMs).toBe(observation.epochUtcMs - 60_000)
+  app.skip(11)
   expect(app.entryWindow.value!.startMs).toBe(observation.epochUtcMs)
+  app.skip(-1)
+  expect(capture(app).opening.time).toEqual(continued.opening.time)
 })
 
 it('applies one complete configuration without carrying the previous timeline or pointing into an inactive sky', async () => {
@@ -345,10 +357,17 @@ it('uses the visible example on setup, dropping the parked visit only after acce
   expect(ui.observationSetup()).toEqual(next)
 })
 
-it('draws the editable Chicago observation first and starts its clock after startup', async () => {
-  const ui = await start()
+it('opens seasonal Chicago in Open Sky while retaining the curated prairie visit and crossing', async () => {
+  const ui = await startExploration()
+  expect(examples.watch.landscapeId).toBe('open-prairie')
+  expect(ui.observationSetup().observation.exploration).toEqual({
+    name: 'Chicago',
+    zone: 'America/Chicago',
+    activity: 'seasonal',
+  })
+  expect(ui.featured.value?.entry).toMatchObject(examples.watch.target)
   const epoch = exampleObservation('watch').epochUtcMs
-  expect(ui.scenery.id).toBe('open-prairie')
+  expect(ui.scenery.id).toBe('open-sky')
   expect(ui.example.value).toBeNull()
   expect(ui.snapshot.value?.utcMs).toBe(epoch)
   expect(setView).toHaveBeenCalledTimes(1)

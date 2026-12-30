@@ -86,6 +86,7 @@ export function captureObservation(
     ...(clouds && { clouds }),
     sky: {
       ...(source.atmosphere && { atmosphere: source.atmosphere }),
+      ...(observation.exploration && { exploration: observation.exploration }),
       epochUtcMs: observation.epochUtcMs,
       site: observation.site,
       landscapeId,

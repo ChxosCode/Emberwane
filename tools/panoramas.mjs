@@ -14,7 +14,7 @@ const verify = process.argv.includes('--verify')
 if (bake && verify) throw Error('Choose either --bake or --verify')
 // Use the shipped panoramas and the same registration as the renderer.
 const {
-  module: { landscapes },
+  module: { panoramas },
 } = await runnerImport('./src/landscapes/registry.ts')
 const {
   module: { bearingU },
@@ -30,7 +30,7 @@ const {
 } = await runnerImport('./src/renderer/skyAssets.ts')
 // Sample the same north-facing 158.4° × 22° view for both setup thumbnails.
 const degreesPerSample = 22 / 400
-const plans = Object.values(landscapes).map((scene) => {
+const plans = Object.values(panoramas).map((scene) => {
   const { id, mask, projection, centerAzimuthDeg } = scene
   const {
     preview,
@@ -188,7 +188,7 @@ try {
     },
     { produce: bake || verify, plans, degreesPerSample },
   )
-  for (const { id, mask } of Object.values(landscapes)) {
+  for (const { id, mask } of Object.values(panoramas)) {
     const { preview, panorama, compact } = landscapeSources[id]
     const files = [panorama, compact].map(([url, width, height]) => ({
       name: basename(url),

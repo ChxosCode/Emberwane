@@ -1,4 +1,4 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { waitForSurvey } from './tools'
@@ -10,15 +10,15 @@ const motion = (p: Page) => p.getByRole('checkbox', { name: 'Grass motion' })
 async function openPrairie(p: Page, touch = false) {
   await p.goto('/')
   await button(p, 'Pause').click()
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await p.getByLabel('Start time (UTC)').fill('08:00:00')
   await setupTab(p, 'Meteors')
   await p.getByLabel('Show Geminid flights').uncheck()
   await setupTab(p, 'Sky & display')
-  await expect(landscape(p)).toHaveValue('open-prairie')
+  await landscape(p).selectOption('open-prairie')
   await expect(motion(p)).toHaveCount(0)
   await button(p, 'Restart observation').click()
-  if (touch) await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
+  if (touch) await button(p, 'Sky').tap()
   else await button(p, 'Reset view').click()
   await openConditions(p)
   await p.locator('[data-landscape] summary:visible').click()

@@ -173,7 +173,15 @@ const camera = computed(() => {
           </p>
         </div>
         <div class="opening">
-          <strong>{{ showerName(scenario.sky.shower.id) }} · {{ review.landscape }}</strong>
+          <strong
+            >{{
+              showerName(scenario.sky.shower.id, scenario.sky.exploration?.activity === 'seasonal')
+            }}
+            · {{ review.landscape }}</strong
+          >
+          <p v-if="scenario.sky.exploration">
+            {{ scenario.sky.exploration.name }} · {{ scenario.sky.exploration.zone }}
+          </p>
           <p>{{ review.opening }}</p>
           <p>
             {{ modelLabels[scenario.sky.model] }} ·

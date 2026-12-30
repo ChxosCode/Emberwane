@@ -246,7 +246,11 @@ export function checkDistribution(
   }
   // Carbon uses the meteor descriptions in the live observation bundle.
   // Earlier writers shared a separate chunk between the two deferred dialogs.
-  const highlights = new Map<string, string>()
+  const optionalAssets = new Map<string, string>()
+  if (existsSync(join(sourceRoot, 'src/exploration/places.ts'))) {
+    required.add('places.bin')
+    optionalAssets.set('places.bin', 'src/assets/places.bin')
+  }
   if (existsSync(join(sourceRoot, 'src/components/carbon/CarbonHighlights.vue'))) {
     const examples = existsSync(join(sourceRoot, 'src/components/exampleArtwork.ts'))
       ? ['winter', 'perseids', 'moon', 'milky', 'train', 'fireball'].map(
@@ -255,7 +259,7 @@ export function checkDistribution(
       : []
     for (const image of ['aurora.jpg', 'shower.jpg', ...examples]) {
       required.add(image)
-      highlights.set(image, 'src/assets/highlights/' + image)
+      optionalAssets.set(image, 'src/assets/highlights/' + image)
     }
   } else if (existsSync(join(sourceRoot, 'src/observer/meteorSummary.ts')))
     required.add('meteorSummary.js')
@@ -271,7 +275,7 @@ export function checkDistribution(
     )
       throw Error('Unreviewed or duplicate production file: ' + file.path)
     names.set(key, file.path)
-    const source = paths[key] ?? highlights.get(key)
+    const source = paths[key] ?? optionalAssets.get(key)
     if (source) {
       if (sha256(readFileSync(join(sourceRoot, source))) !== file.sha256)
         throw Error('Incorrect distributed bytes: ' + file.path)

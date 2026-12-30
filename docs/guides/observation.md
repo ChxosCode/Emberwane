@@ -1,6 +1,6 @@
 # Observing the sky
 
-Emberwane opens on a simulated Geminid shower over Open Prairie. Leave the camera where it is and look near the center for about seven seconds. A short streak crosses the stars. If you were reading when it passed, you can watch that exact meteor again.
+Emberwane opens on a simulated Geminid shower over Chicago in Open Sky. Leave the camera where it is and look near the center for about seven seconds. A short streak crosses the stars. If you were reading when it passed, you can watch that exact meteor again.
 
 ## Replay your first meteor
 
@@ -11,11 +11,23 @@ Emberwane opens on a simulated Geminid shower over Open Prairie. Leave the camer
 
 Try **Rewind 10 seconds** after turning the camera. Rewind keeps your new direction. The whole sky follows the same history, so a meteor that passed behind you can come into view on replay.
 
+## Move through time and change location
+
+The clock shows the local date and time at the observing site. Select the clock or press **T** to hold playback and open the daylight timeline. Drag through the day, type a date and time, or step by minutes, hours, days, months or years. **Now** jumps to the present once. **UTC** shows the same instant on the universal clock. **Keep time** continues from your choice at the prior speed. **Cancel** or Escape returns you to exactly where you were.
+
+Try August 13, 2026 at 03:18 in Chicago for Perseid activity. Try April for a quiet sky. The supported showers follow their seasons. The radiant, daylight, weather and your viewing direction all affect what you can see. A quiet minute near a peak is possible. Earlier saved observations and guided visits can have a fixed shower. Its own activity still varies with date.
+
+The shaded strip follows the calculated height of the Sun, including twilight. It remains an astronomical reference when sunlight is switched off. The clock covers the actual local day, including short or long days. If a clock change skips a time, choose a nearby time. If an hour repeats, choose the occurrence by its UTC offset. Historical civil times and future rules depend on your browser’s time zone data. UTC preserves the instant. The observing range is 1900–2100 UTC. Some objects have shorter records.
+
+Choose the location above **Sky** or search in **Find**. Select a place to preview its sky. **Same moment** keeps the instant and changes the local clock. **Same local time** keeps the calendar date and clock reading at the destination. Try Chicago and Tokyo to see the difference. Choose **Keep location** or cancel. The landscape, camera direction, zoom and observing conditions stay yours.
+
+Place search uses a local GeoNames index downloaded on demand. Queries stay on the device. City elevations are approximate. Under **Coordinates & elevation**, enter a precise position and check the time zone. Manual coordinates keep the selected zone. Choose UTC if unsure.
+
 ## Visit the Perseids and come back
 
 Open **Explore → Watch Perseids**. From **Find**, type “Perseids”, select **Watch Perseids**, then **Visit example**. The example takes you to August in Chicago. Look high in the south for a streak across Pegasus about seven seconds after playback starts. Use **Watch again** beside the featured meteor in **Sky → Meteors → Meteor activity** to repeat the crossing.
 
-Choose **Leave example** to recover your original sky, camera and playback state. You can find this action in **Explore** or, on a phone, **More**. If you inspected the Perseid, **View example sky** takes you back to August. **Leave example** takes you all the way back to your original observation. Look under **Other exits** if you see several ways back.
+Choose **Leave visit** (**Back** on compact screens) beside the location to recover your original sky, camera and playback state. Travel within a visit stays temporary. If you inspected the Perseid, **View example sky** takes you back to August. **Leave example** takes you all the way back to your original observation. Look under **Other exits** if you see several ways back.
 
 To stay at your site, use **Find → Set up Perseids here** instead. This opens a draft with your current site and configured start. Review the date before starting. **Cancel** returns to your search. If you are visiting an example, the draft starts from that example. Leave it first to use your earlier site.
 
@@ -28,13 +40,15 @@ In an astronomical observation, use the workspace buttons to move between **Expl
 Open **Sky** to see the highlights. Choose the current shower or an active aurora for its controls. **Browse by subject** includes effects that are off. Opening Sky leaves a playing sky running and a paused sky paused.
 
 - **Sky → View all** lists the contents of the working sky. On a large screen, select a row to see its details alongside the list. On a phone, the details replace the list. Choose **In this sky** to go back.
-- **Find** searches celestial objects, authored meteors, controls and temporary visits. Try “Geminids” for the radiant, shower controls and a guided example. Select the example to read about it, then **Visit example** to start it. **Back to results** restores the query and selected row. The left arrow returns to the parent you came from. The undo arrow on an object card returns the camera to its previous view.
-- Search “time” to choose between **Observation settings** for changes and **Time & place** for current readings. Search “speed” for **Playback speed** beside the clock or **Cloud wind**. Try “seed” to choose which system to change. **Help and guides** opens the instructions. **Replay featured meteor** appears when the featured event is available.
+- **Find** searches places, celestial objects, authored meteors, controls and temporary visits. Try “Geminids” for the radiant, shower controls and a guided example. Select the example to read about it, then **Visit example** to start it. **Back to results** restores the query and selected row. The left arrow returns to the parent you came from. The undo arrow on an object card returns the camera to its previous view.
+- Search “time” to choose between **Change time** for a preview and **Time & place** for current readings. Search “speed” for **Playback speed** beside the clock or **Cloud wind**. Try “seed” to choose which system to change. **Help and guides** opens the instructions. **Replay featured meteor** appears when the featured event is available.
 - Use the minus button to fold an editor and the named shortcut to reopen it. Unfinished fields stay with that observation. On a phone, close the open panel to reveal the Sky, Find and Scenario buttons again.
+
+**More** on the rail reveals **Library** and **Settings**. Use **Viewing utilities** for help, camera and display actions. Choose **Notifications** to review recent confirmations and unresolved issues. Dismissing a message leaves any required recovery action available. The history ends when you reload. Controls remain visible by default. Enable automatic hiding in Viewing utilities for passive observation. Move the pointer or tap the sky to return. **H** hides or restores controls manually.
 
 ## Read the current sky
 
-Choose **Capture current view** on a wide observation toolbar, **Help → Current view** or **More → Current view** on a phone. With the sky focused, **S** opens the same reading. Check the capture time, direction, shower and selected object. Expand **Observation details** for additional measurements.
+Choose **Capture current view** on a wide observation toolbar, **Help → Current view** or **Viewing utilities → Current view** on a phone. With the sky focused, **S** opens the same reading. Check the capture time, direction, shower and selected object. Expand **Observation details** for additional measurements.
 
 Use **Reading guide** to consult Help. The reading stays beside the tools on a large screen. On a smaller screen close the tool to return to your reading. **Refresh** captures a new instant. Pause first if you want the sky to stay at the same time too. Closing the reading ends this comparison.
 
@@ -44,7 +58,7 @@ On the Local entries or All sky timeline, press Enter or Space to inspect the ti
 
 ## Look around
 
-- Choose the **Camera** button beside the zoom controls or **More → Camera** on a phone. Use the buttons to turn in small steps or enter angles in degrees. Try adding 180° to your azimuth to look behind you. If the result exceeds 360°, subtract 360°. In Camera, **Reset view** returns to the opening framing. The clock holds while Camera is open and resumes at the previous speed if it was playing.
+- Choose the **Camera** button beside the zoom controls or **Viewing utilities → Camera** on a phone. Use the buttons to turn in small steps or enter angles in degrees. Try adding 180° to your azimuth to look behind you. If the result exceeds 360°, subtract 360°. In Camera, **Reset view** returns to the opening framing. The clock holds while Camera is open and resumes at the previous speed if it was playing.
 - Drag the sky with a mouse or finger. Your position stays fixed as you turn. Scroll or pinch the sky to zoom. A smaller field of view shows less sky in greater detail. To enlarge the controls, use browser zoom or pinch outside the sky and graph. On very short screens, close the Sky or activity panel to see the camera controls again. After pinching, lift both fingers before dragging again.
 - Use **Play** or **Pause** and the two 10-second buttons. With the sky focused, Space plays or pauses, **J** goes back and **L** goes forward. The arrow keys turn the camera. **R** resets the view without moving the clock.
 - Press **H** to hide or show controls. Tap the sky, press Escape or press Tab and activate **Show controls** to bring the interface back. Press **?** for Help. You can disable single-key shortcuts under **Help → Keyboard shortcuts**.
@@ -91,9 +105,9 @@ Automatic detection responds to the modeled brightness along each meteor's path.
 
 ## Set up your own observation
 
-Select the observation title at the upper left, press **M** or choose **Explore → Custom observation**.
+For everyday changes, use the location and clock. To restart with detailed simulation settings, choose **More → Settings**, press **M** or choose **Explore → Custom observation**. This separate form uses UTC and can change the simulation reference. Moving through time with the daylight timeline leaves that reference intact.
 
-1. Pick **Geminids** or **Perseids**. Switching showers keeps the date, site and time. Selecting Perseids in December can leave you outside the active season.
+1. Pick **Geminids** or **Perseids**. Switching showers keeps the date, site and time. In seasonal observations this choice previews a stream and its peak dates. The start date determines which supported shower is active.
 2. Choose **Use peak date** to change just the date within the chosen year. Times are in UTC, even when your device shows AM and PM. Use negative latitude for south and negative longitude for west.
 3. For a known starting point, **Use Chicago preset** replaces the site and sets 08:00 UTC on December 14, 2026 for Geminids or August 13, 2026 for Perseids. The guided Watch examples start at different times to frame particular meteors.
 4. Choose **Meteors** to turn on flights and select the sky model. Start with **Empirical**. Each shower keeps its own choices while you edit. Choose **Sky & display** for the landscape, sky conditions and display settings.
@@ -102,7 +116,7 @@ Select the observation title at the upper left, press **M** or choose **Explore 
 
 ## What the model can tell you
 
-**Out of season** by the sky title means this shower generates no meteors at the displayed time. The indicator follows the clock in both directions. You can leave the date as it is to watch authored events. **Markers only** and **Meteors off** describe your layer switches. Even near peak, a minute can have no local entries.
+**Quiet sky** means no supported shower is active. **Out of season** on a fixed shower means that stream generates no meteors at the displayed time. The indicator follows the clock in both directions. You can leave the date as it is to watch authored events. **Markers only** and **Meteors off** describe your layer switches. Even near peak, a minute can have no local entries.
 
 The simulation uses observed shower patterns to generate repeatable events. The sky represents a possible observation. Activity as a percentage of peak describes the incoming stream. Daylight, terrain and where you look affect what you might see.
 

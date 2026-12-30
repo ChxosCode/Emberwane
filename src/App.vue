@@ -78,7 +78,9 @@ import {
   SlidersHorizontal,
   Save,
   Share2,
-  FolderOpen,
+  Eye,
+  Check,
+  BookmarkPlus,
   EyeOff,
   NotebookText,
   Move,
@@ -88,6 +90,12 @@ import {
   ScanEye,
 } from '@lucide/vue'
 import CarbonHeader from './components/carbon/CarbonHeader.vue'
+import NotificationCenter, { type NoticeIssue } from './components/carbon/NotificationCenter.vue'
+import { useIdleControls } from './components/carbon/idleControls'
+import type { PrimaryDestination } from './components/carbon/EssentialsRail.vue'
+import type { Travel, Destination as GeographicDestination } from './exploration/places'
+import DaylightTimeline from './components/DaylightTimeline.vue'
+import LocationExplorer from './components/LocationExplorer.vue'
 import ObservationDialog from './components/ObservationDialog.vue'
 import SkyPanel from './components/SkyPanel.vue'
 import SkyFinder from './components/SkyFinder.vue'
@@ -289,7 +297,32 @@ const {
   centerMeteor,
   exitFlight,
 } = observer
-const { feedback: saveMessage, notify: saved } = useFeedback()
+const { travel } = observer
+const timePreview = ref<Travel | null>(null)
+function previewTravel(value: Travel) {
+  timePreview.value = value
+  travel.preview(value)
+}
+watch(
+  () => travel.editor,
+  async (editor, prior) => {
+    if (editor) return
+    timePreview.value = null
+    await nextTick()
+    if (
+      !hidden.value &&
+      !document.querySelector('dialog[open]') &&
+      document.activeElement === document.body
+    )
+      focusHeader(prior === 'location' ? 'Change location' : 'Change time')
+  },
+)
+const notices = useTemplateRef('notices')
+const { feedback: saveMessage, notify: saveAcknowledged } = useFeedback()
+function saved(text: string) {
+  saveAcknowledged(text)
+  notices.value?.record(text)
+}
 const checkpoints = props.manualCheckpoints
   ? undefined
   : useAutomaticCheckpoints(observer, () => ({
@@ -501,26 +534,54 @@ const observationName = computed(() => {
     library.active?.name ?? library.importedTitle ?? cometTitle.value ?? snapshot.value.shower.name
   )
 })
-const formatDate = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
-const observationDate = computed(() => {
-  const sky = snapshot.value
-  if (!sky) return 'Fictional sky'
-  const { latitudeDeg: lat, longitudeDeg: lng } = sky.site
-  const place =
-    lat === 41.8781 && lng === -87.6298
-      ? 'Chicago'
-      : Math.abs(lat).toFixed(2) +
-        (lat < 0 ? '°S' : '°N') +
-        ' ' +
-        Math.abs(lng).toFixed(2) +
-        (lng < 0 ? '°W' : '°E')
-  return place + ' · ' + formatDate.format(sky.utcMs)
-})
+const placeTitle = computed(() =>
+  !snapshot.value || example.value || library.active || library.importedTitle || cometTitle.value
+    ? observationName.value
+    : travel.place.name,
+)
+const siteDescription = computed(() =>
+  !snapshot.value
+    ? 'Fictional sky'
+    : example.value
+      ? travel.place.name + ' · Visit'
+      : placeTitle.value !== travel.place.name
+        ? travel.place.name
+        : landscapes[scenery.id].name,
+)
+
+function openTravel(editor: 'time' | 'location', initial?: GeographicDestination) {
+  if (!snapshot.value || inspection.inspecting) return
+  cancelSearch()
+  hidden.value = false
+  travel.open(editor, initial)
+  if (!travel.editor) {
+    message.value =
+      'Finish the current change before opening ' +
+      (editor === 'time' ? 'the clock.' : 'a location.')
+    clearTimeout(messageTimer)
+    messageTimer = window.setTimeout(() => {
+      message.value = ''
+    }, 2600)
+  }
+}
+function chooseDestination(page: PrimaryDestination) {
+  switch (page) {
+    case 'sky':
+      if (nav.findOpen) skyPanelRef.value?.openHighlights()
+      else toggleSky()
+      break
+    case 'explore':
+      return exploreDialog.value?.show()
+    case 'find':
+      if (nav.findOpen) skyPanelRef.value?.close()
+      else skyPanelRef.value?.openFind()
+      break
+    case 'library':
+      return browseSkies()
+    case 'settings':
+      return showSettings()
+  }
+}
 // Search selection is independent of the celestial camera's own undo.
 const foundObject = ref<string | null>(null)
 watch([observationRevision, () => nav.selected?.id], ([revision, id], [previous]) => {
@@ -547,6 +608,9 @@ function openControl(destination: Destination) {
   switch (destination) {
     case 'settings':
       return showSettings()
+    case 'location':
+    case 'time':
+      return openTravel(destination)
     case 'simulationSeed':
       return showSettings(undefined, 'seed')
     case 'speed':
@@ -572,8 +636,24 @@ function openControl(destination: Destination) {
 // When the compact activity report borrows the whole sheet, closing it
 // should take the observer back to the control or query that opened it.
 let activityReturn: number | null = null
+const hasActivity = computed(
+  () =>
+    !!entryWindow.value &&
+    !!(
+      !travel.natural ||
+      travel.season ||
+      inspection.authored.events.length ||
+      restoreLabel.value ||
+      inspection.selected ||
+      inspection.inspecting ||
+      entryWindow.value.activity
+    ),
+)
+watch(hasActivity, (present) => {
+  if (!present) entriesExpanded.value = false
+})
 function showActivity() {
-  if (!entryWindow.value) {
+  if (!hasActivity.value) {
     skyPanelRef.value?.openDestination('meteors')
     return
   }
@@ -659,7 +739,9 @@ function focusHeader(label: string) {
   const selector =
     label === 'Observation settings'
       ? '.observation-title button.settings'
-      : 'button[aria-label="' + label + '"]'
+      : 'button[aria-label="' +
+        (!inspection.inspecting && ['More', 'Help'].includes(label) ? 'Viewing utilities' : label) +
+        '"]'
   const button = Array.from(hud.value?.querySelectorAll<HTMLElement>(selector) ?? []).find(
     availableFocusTarget,
   )
@@ -1043,6 +1125,7 @@ const showHint = computed(
     (featured.value || (demoHint.value && !snapshot.value && !example.value)) &&
     !inspection.inspecting &&
     !hidden.value &&
+    !travel.editor &&
     !entriesEnabled.value &&
     !skyExpanded.value &&
     !entriesExpanded.value &&
@@ -1100,6 +1183,69 @@ const { reset: resetGestures, ...gestures } = skyGestures(
   },
 )
 const placing = computed(() => !!observer.clouds.aim)
+const { enabled: autoHide } = useIdleControls(
+  hidden,
+  () =>
+    !ready.value ||
+    !snapshot.value ||
+    inspection.inspecting ||
+    !!travel.editor ||
+    !!skyPanelRef.value?.folded ||
+    placing.value ||
+    relationship.active ||
+    skyExpanded.value ||
+    entriesExpanded.value ||
+    !!nav.selected ||
+    nav.identifying ||
+    !!nav.choices.length ||
+    !!utilities.value?.hasReading ||
+    graphics.value.stage !== 'ready' ||
+    exampleStatus.value === 'loading' ||
+    !!scenery.pending ||
+    preparation.value !== 'ready',
+  hideControls,
+)
+const warnings = computed<NoticeIssue[]>(() => {
+  const issues: NoticeIssue[] = []
+  if (library.checkpointIssue)
+    issues.push({
+      id: 'checkpoint',
+      message: library.checkpointIssue,
+      action: library.checkpointAction,
+      resolve: checkWork,
+    })
+  if (galaxyFallback.value && snapshot.value)
+    issues.push({
+      id: 'survey',
+      message: 'Using the illustrative Milky Way.',
+      action: 'Sky display',
+      resolve: () => openControl('display'),
+    })
+  if (scenery.fallback)
+    issues.push({
+      id: 'landscape-quality',
+      message: 'Using a lighter landscape for this device.',
+      action: 'Review landscape',
+      resolve: () => openControl('landscape'),
+    })
+  if (scenery.failure)
+    issues.push({
+      id: 'landscape',
+      message: 'Could not load ' + landscapes[scenery.failure].name + '. ' + scenery.failureHint,
+      action: 'Retry',
+      resolve: scenery.retry,
+    })
+  if (nav.cometStatus === 'failed')
+    issues.push({
+      id: 'comet',
+      message: 'Comet dust unavailable.',
+      action: 'Retry dust',
+      resolve: nav.retryComet,
+    })
+  if (preparation.value === 'failed')
+    issues.push({ id: 'sky', message: 'Sky calculation interrupted. Time is held.' })
+  return issues
+})
 watch(
   [
     workspace,
@@ -1129,9 +1275,12 @@ function instant() {
     return
   }
   if (!inspectRecent()) {
-    message.value = inspection.flightsEnabled
-      ? 'No recent meteor in your view. Try Find a meteor in ' + inspection.shower.name + '.'
-      : 'Enable ' + inspection.shower.singular + ' flights in Sky → Meteors first'
+    message.value =
+      travel.natural && !travel.season && !inspection.authored.events.length
+        ? 'No supported shower in season. Try August or December in Explore.'
+        : inspection.flightsEnabled
+          ? 'No recent meteor in your view. Try Find a meteor in ' + inspection.shower.name + '.'
+          : 'Enable ' + inspection.shower.singular + ' flights in Sky → Meteors first'
     clearTimeout(messageTimer)
     messageTimer = window.setTimeout(() => {
       message.value = ''
@@ -1211,7 +1360,7 @@ function suppressRepeatedEscape(event: KeyboardEvent) {
   }
 }
 function handleShortcut(event: KeyboardEvent) {
-  if (placing.value) return
+  if (placing.value || travel.editor) return
   if (activation.value === 'preparing') {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -1395,7 +1544,8 @@ function handleShortcut(event: KeyboardEvent) {
       if (snapshot.value) inspection.flightsEnabled = !inspection.flightsEnabled
       break
     case 't':
-      if (inspection.flightsEnabled) inspection.paths = !inspection.paths
+      if (!inspection.inspecting && !event.shiftKey && snapshot.value) openTravel('time')
+      else if (inspection.flightsEnabled) inspection.paths = !inspection.paths
       break
     case 'f':
       void toggleFullscreen()
@@ -1449,7 +1599,7 @@ onBeforeUnmount(() => {
 
 <template>
   <main
-    aria-label="Emberwane meteor shower simulator"
+    aria-label="Emberwane · Explore the Sky"
     @pointerdown.capture="interact"
     @wheel.capture.passive="!$event.ctrlKey && !$event.metaKey && interact()"
   >
@@ -1472,7 +1622,10 @@ onBeforeUnmount(() => {
       Show controls
     </button>
     <CloudPlacement v-if="placing" :clouds="observer.clouds" />
-    <CelestialOverlay v-if="!placing && !hidden && nav.overlay" :frame="nav.overlay" />
+    <CelestialOverlay
+      v-if="!placing && !hidden && !travel.editor && nav.overlay"
+      :frame="nav.overlay"
+    />
     <div v-show="!hidden"><RadiantStudy @camera="showCamera" /></div>
     <!-- Keep inspector geometry measurable when the sky fills the screen.
          The invisible controls must not take focus, taps or accessibility navigation. -->
@@ -1492,6 +1645,8 @@ onBeforeUnmount(() => {
       class="hud"
       :class="{
         carbon: !inspection.inspecting,
+        traveling: !!travel.editor,
+        relocating: travel.editor === 'location',
         'carbon-surface flight-hud': inspection.inspecting,
         'bright-sky': optics && optics.zenith.skyMag < 12,
         'reading-in-front': readingInFront,
@@ -1519,21 +1674,17 @@ onBeforeUnmount(() => {
       <header>
         <CarbonHeader
           :inspecting="inspection.inspecting"
-          :comet-observation="!!(exampleComet || cometTitle)"
-          :entries="entriesEnabled"
-          :flights="inspection.flightsEnabled"
-          :out-of-season="entryWindow?.activity === 0"
-          :authored="inspection.authored.events.length > 0"
-          :name="observationName"
-          :date="observationDate"
           :mapped="!!snapshot"
+          :name="placeTitle"
+          :description="siteDescription"
+          :visiting="!!example"
+          :origin="visitOrigin?.summary"
           :compact="compact"
           :expanded="skyExpanded"
-          :covered="skyExpanded || entriesExpanded || readingInFront"
-          @settings="showSettings()"
-          @toggle="toggleSky"
-          @find="skyPanelRef?.openFind()"
-          @scenario="compose()"
+          :finding="nav.findOpen"
+          @location="snapshot ? openTravel('location') : showSettings()"
+          @choose="chooseDestination"
+          @leave="leave()"
         >
           <template #explore>
             <ExploreSky
@@ -1554,6 +1705,7 @@ onBeforeUnmount(() => {
               @settings="showSettings()"
               @aurora="skyPanelRef?.openAurora()"
               @compose="compose()"
+              @live="skyPanelRef?.openSection($event)"
               @open="openExplore"
               @close="closeExplore"
               @launch="launch"
@@ -1561,7 +1713,7 @@ onBeforeUnmount(() => {
               @retry="retryExample"
             />
             <WorkspaceExits
-              v-if="inspection.inspecting || (example && exampleStatus === 'ready')"
+              v-if="inspection.inspecting"
               :inspecting="inspection.inspecting"
               :study="inStudy"
               :visiting="!!example && exampleStatus === 'ready'"
@@ -1591,12 +1743,18 @@ onBeforeUnmount(() => {
                   v-if="!inspection.inspecting && snapshot && library.canSave"
                   type="button"
                   aria-label="Save observation"
-                  title="Save observation"
+                  :title="saveMessage || 'Save observation'"
                   aria-haspopup="dialog"
                   @click="saveUnderlyingSky"
                 >
-                  <Save aria-hidden="true" /><span v-if="compactHeader">Save observation</span>
+                  <Check v-if="saveMessage" aria-hidden="true" /><BookmarkPlus
+                    v-else
+                    aria-hidden="true"
+                  /><span v-if="compactHeader">Save observation</span>
+                  <span role="status" class="ui-sr-only">{{ saveMessage }}</span>
                 </button>
+              </Teleport>
+              <Teleport defer to="#more-scenario">
                 <button
                   v-if="!inspection.inspecting && library.active"
                   type="button"
@@ -1606,12 +1764,16 @@ onBeforeUnmount(() => {
                   aria-description="Share the saved version. Save changes first to include your edits."
                   @click="shareSavedSky"
                 >
-                  <Share2 aria-hidden="true" /><span v-if="compactHeader">Share saved sky</span>
+                  <Share2 aria-hidden="true" />Share saved sky
                 </button>
               </Teleport>
-              <Teleport defer to="#more-scenario" :disabled="!compactHeader">
+              <Teleport
+                defer
+                to="#more-scenario"
+                :disabled="inspection.inspecting && !compactHeader"
+              >
                 <button
-                  v-if="compactHeader && snapshot && !inspection.inspecting"
+                  v-if="snapshot && !inspection.inspecting"
                   type="button"
                   aria-haspopup="dialog"
                   @click="compose()"
@@ -1677,6 +1839,7 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="glass"
+                  v-if="inspection.inspecting"
                   :title="shortcut('Help', '?')"
                   aria-label="Help"
                   aria-haspopup="dialog"
@@ -1685,6 +1848,12 @@ onBeforeUnmount(() => {
                   <QuestionMark />
                 </button>
               </template>
+              <NotificationCenter
+                :hidden="inspection.inspecting"
+                ref="notices"
+                :issues="warnings"
+                @quality="openControl('cloudQuality')"
+              />
               <Teleport defer to="#more-display" :disabled="!compactHeader">
                 <button
                   :class="{ glass: !compactHeader }"
@@ -1693,6 +1862,22 @@ onBeforeUnmount(() => {
                   @click="hideControls"
                 >
                   <EyeOff /><span v-if="compactHeader">Hide controls</span>
+                </button>
+              </Teleport>
+              <Teleport
+                defer
+                to="#more-display"
+                :disabled="inspection.inspecting && !compactHeader"
+              >
+                <button
+                  v-if="!inspection.inspecting"
+                  type="button"
+                  :aria-pressed="autoHide"
+                  @click="autoHide = !autoHide"
+                  aria-label="Auto-hide controls"
+                  aria-description="Hide idle controls after five seconds. Move the pointer or tap to restore."
+                >
+                  <Eye aria-hidden="true" />Auto-hide controls · {{ autoHide ? 'On' : 'Off' }}
                 </button>
                 <button
                   v-if="supportsFullscreen"
@@ -1703,7 +1888,7 @@ onBeforeUnmount(() => {
                 >
                   <Minimize v-if="fullscreen" />
                   <Maximize v-else />
-                  <span v-if="compactHeader">{{
+                  <span v-if="compactHeader || !inspection.inspecting">{{
                     fullscreen ? 'Exit fullscreen' : 'Fullscreen'
                   }}</span>
                 </button>
@@ -1712,17 +1897,15 @@ onBeforeUnmount(() => {
                 v-if="compactHeader || !inspection.inspecting"
                 ref="moreButton"
                 class="glass more"
-                aria-label="More"
+                :aria-label="inspection.inspecting ? 'More' : 'Viewing utilities'"
+                :title="
+                  inspection.inspecting ? 'More' : 'Viewing utilities · Camera, Help and display'
+                "
                 aria-haspopup="dialog"
                 @click="showMore"
               >
                 <Ellipsis :size="18" /><span v-if="inspection.inspecting">More</span>
               </button>
-              <Teleport v-if="!inspection.inspecting" defer to="#more-scenario">
-                <button type="button" aria-haspopup="dialog" @click="browseSkies">
-                  <FolderOpen aria-hidden="true" />My scenarios
-                </button>
-              </Teleport>
             </div>
           </template>
         </CarbonHeader>
@@ -1771,6 +1954,7 @@ onBeforeUnmount(() => {
           :title="observationName"
           @settings="showSettings()"
           @activity="showActivity"
+          @travel="openTravel"
           v-if="snapshot && optics"
           :mixed="!!inspection.authored.events.length"
           :composed="
@@ -1813,11 +1997,13 @@ onBeforeUnmount(() => {
               :back-label="backLabel"
               :cloud-editing="optics.conditions.atmosphere === 2"
               :featured="!!featured"
+              :season="travel.natural ? travel.season : snapshot.shower.name"
+              @place="openTravel('location', $event)"
               :opening="!!scenarioOpening"
               @setup="showSettings($event)"
               :clouds="observer.clouds.label"
               :sky="inspection.authored"
-              :active="entriesEnabled || inspection.flightsEnabled"
+              :active="hasActivity && (entriesEnabled || inspection.flightsEnabled)"
               @back="skyPanelRef?.back()"
               @close="skyPanelRef?.close()"
               @object="chooseObject"
@@ -1838,7 +2024,9 @@ onBeforeUnmount(() => {
           :reset-description="resetDescription"
           :numerical="numerical"
           :seconds="seconds"
-          :utc-ms="snapshot?.utcMs ?? null"
+          :utc-ms="snapshot ? (timePreview?.utcMs ?? travel.utcMs) : null"
+          :zone="timePreview?.place.zone ?? travel.place.zone"
+          @time="openTravel('time')"
           v-model:playing="playing"
           v-model:rate="rate"
           v-model:fov="view.fov"
@@ -1848,7 +2036,7 @@ onBeforeUnmount(() => {
           @camera="showCamera"
         />
         <EntryPanel
-          v-if="snapshot && entryWindow && optics && terrain"
+          v-if="snapshot && entryWindow && optics && terrain && hasActivity"
           :optics="optics"
           :conditions="observer.observing.value"
           :fast="navigating || (playing && rate > 60)"
@@ -1856,6 +2044,7 @@ onBeforeUnmount(() => {
           v-model:seed="seed"
           v-model:minimum-mg="minimumMg"
           :window-data="entryWindow"
+          :quiet="travel.natural && !travel.season"
           :points="points"
           :inspection="inspection"
           :selected="inspection.selected"
@@ -1975,7 +2164,20 @@ onBeforeUnmount(() => {
         </template>
       </FlightInspector>
     </div>
-    <div class="sky-feedback">
+    <template v-if="travel.initial && travel.editor">
+      <component
+        :is="travel.editor === 'time' ? DaylightTimeline : LocationExplorer"
+        :key="travel.editor"
+        v-bind="travel.initial"
+        :initial="travel.destination"
+        :error="travel.error"
+        :busy="travel.busy"
+        @preview="previewTravel"
+        @keep="travel.keep"
+        @cancel="travel.cancel"
+      />
+    </template>
+    <div class="sky-feedback" v-show="!travel.editor">
       <LandscapeTransition :hidden="hidden" :graphics-ready="graphics.stage === 'ready'" />
       <ConfirmChange :prompt="confirmation" @resolve="resolveConfirmation" />
       <SkyStatus
@@ -1993,12 +2195,13 @@ onBeforeUnmount(() => {
         :hidden="hidden || placing"
         :comet-failed="
           !!snapshot &&
+          inspection.inspecting &&
           nav.cometStatus === 'failed' &&
           !(nav.selected?.comet && nav.selected.position)
         "
         @retry-comet="nav.retryComet()"
-        :message="saveMessage || message || galaxyNotice"
-        :work-issue="library.checkpointIssue"
+        :message="message || (inspection.inspecting ? galaxyNotice : '')"
+        :work-issue="inspection.inspecting ? library.checkpointIssue : ''"
         :work-action="library.checkpointAction"
         @work="checkWork"
         :inspecting="inspection.inspecting"
@@ -2081,7 +2284,7 @@ onBeforeUnmount(() => {
       </template>
       <template #help="{ visible }">
         <ObserverHelp
-          :out-of-season="entryWindow?.activity === 0"
+          :out-of-season="travel.natural ? !travel.season : entryWindow?.activity === 0"
           :visible="visible"
           :featured="!!featured"
           :actions="actions"
@@ -2258,9 +2461,33 @@ header {
     filter: drop-shadow(0 1px 1px Canvas);
   }
 }
-@media (max-width: 1259px) {
-  .tools .capture-reading {
-    display: none !important;
+.hud.traveling
+  :deep(
+    :is(.entries-panel, .paths, .celestial-card, .entry-point, .marker, .carbon-sky, .sky-folded)
+  ) {
+  opacity: 0;
+}
+.hud.relocating :deep(.observation-title) {
+  opacity: 0;
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .hud.relocating :deep(:is(footer, .essentials)) {
+    opacity: 0;
+  }
+}
+@media (max-height: 480px) {
+  .hud.traveling :deep(header) {
+    opacity: 0;
+  }
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .hud.traveling :deep(:is(.bearing, .fov)) {
+    visibility: hidden;
+  }
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .carbon .tools .more {
+    padding-inline: 0;
   }
 }
 </style>

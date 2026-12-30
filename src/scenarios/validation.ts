@@ -1,3 +1,4 @@
+import { validZone } from '../exploration/civil'
 import { landscapes, type LandscapeId } from '../landscapes/registry'
 import { maxFov, minFov } from '../observer/view'
 import { parseAurora, type AuroraConfig } from '../simulation/aurora/config'
@@ -28,6 +29,7 @@ import {
   auroraScenarioVersion,
   atmosphereScenarioVersion,
   cloudScenarioVersion,
+  explorationScenarioVersion,
   type Scenario,
   type ScenarioCompatibility,
   type ScenarioOpening,
@@ -39,6 +41,21 @@ import {
 function isLandscapeId(value: unknown): value is LandscapeId {
   return typeof value === 'string' && Object.hasOwn(landscapes, value)
 }
+
+const exploration = record<NonNullable<ScenarioSky['exploration']>>({
+  name: (value, p, issues) =>
+    typeof value === 'string' &&
+    value.length <= 100 &&
+    value.trim() &&
+    !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value)
+      ? value
+      : problem(issues, p, 'Expected a place name.'),
+  zone: (value, p, issues) =>
+    typeof value === 'string' && validZone(value)
+      ? value
+      : problem(issues, p, 'This time zone is unavailable.', 'unknown-resource'),
+  activity: choice('seasonal', 'fixed'),
+})
 
 const skyFields = {
   epochUtcMs: (v, p, issues) =>
@@ -68,17 +85,20 @@ const skyFields = {
     azimuthDeg: range(0, 359, true),
     observerSeed: seed,
   }),
-} satisfies Parameters<typeof record<Omit<ScenarioSky, 'atmosphere'>>>[0]
-const originalSky = record<Omit<ScenarioSky, 'atmosphere'>>(skyFields)
-const clearSky = record<ScenarioSky>({
-  ...skyFields,
-  atmosphere: (v, p, issues) =>
-    v === 2 ? 2 : problem(issues, p, 'Unsupported atmosphere revision.', 'incompatible-revision'),
-})
+} satisfies Parameters<typeof record<Omit<ScenarioSky, 'atmosphere' | 'exploration'>>>[0]
+const originalSky = record<Omit<ScenarioSky, 'atmosphere' | 'exploration'>>(skyFields)
+const atmosphere: Reader<2> = (v, p, issues) =>
+  v === 2 ? 2 : problem(issues, p, 'Unsupported atmosphere revision.', 'incompatible-revision')
+const clearSky = record<Omit<ScenarioSky, 'exploration'>>({ ...skyFields, atmosphere })
+const explorationSky = record<ScenarioSky>({ ...skyFields, atmosphere, exploration }, [
+  'atmosphere',
+])
 const sky: Reader<ScenarioSky> = (v, p, issues) =>
-  v && typeof v === 'object' && Object.hasOwn(v, 'atmosphere')
-    ? clearSky(v, p, issues)
-    : originalSky(v, p, issues)
+  v && typeof v === 'object' && Object.hasOwn(v, 'exploration')
+    ? explorationSky(v, p, issues)
+    : v && typeof v === 'object' && Object.hasOwn(v, 'atmosphere')
+      ? clearSky(v, p, issues)
+      : originalSky(v, p, issues)
 
 const presentation = record<ScenarioPresentation>({
   entries: flag,
@@ -221,9 +241,32 @@ const auroraScenario = record<Omit<Scenario, 'clouds'>>(
   ['meteors'],
 )
 
+const explorationScenario = record<Scenario>(
+  {
+    ...fields,
+    sky: explorationSky,
+    compatibility,
+    formatVersion: choice(explorationScenarioVersion),
+    meteors,
+    aurora,
+    clouds: readClouds,
+  },
+  ['meteors', 'aurora', 'clouds'],
+)
 export const readScenario: Reader<Scenario> = (value, path, issues) => {
   if (value && typeof value === 'object') {
     const version = Object.getOwnPropertyDescriptor(value, 'formatVersion')?.value
+    if (version === explorationScenarioVersion) {
+      const parsed = explorationScenario(value, path, issues)
+      if (parsed?.clouds && !parsed.sky.atmosphere)
+        return problem(
+          issues,
+          'sky.atmosphere',
+          'Clouds require atmosphere revision 2.',
+          'incompatible-revision',
+        )
+      return parsed
+    }
     if (version === cloudScenarioVersion) return cloudScenario(value, path, issues)
     if (version === atmosphereScenarioVersion) return clearScenario(value, path, issues)
     if (version === auroraScenarioVersion) return auroraScenario(value, path, issues)

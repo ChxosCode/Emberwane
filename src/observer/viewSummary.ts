@@ -20,7 +20,7 @@ type SkyContext = {
     SkyChoice,
     'name' | 'kind' | 'azimuthDeg' | 'altitudeDeg' | 'status' | 'cometReadings'
   > | null
-  sky: Pick<SkySnapshot, 'shower' | 'radiant' | 'sun'> | null
+  sky: Pick<SkySnapshot, 'shower' | 'radiant' | 'sun' | 'exploration'> | null
   optics: Pick<Environment, 'zenith' | 'moon' | 'conditions' | 'clouds'> | null
   flights: boolean
   entries: boolean
@@ -57,7 +57,9 @@ export function describeSky({
   const layer = !enabled
     ? 'Meteor layers are off.'
     : !radiant
-      ? shower.name + ' are out of season.'
+      ? sky.exploration?.activity === 'seasonal'
+        ? 'No supported showers are active on this date.'
+        : shower.name + ' are out of season.'
       : shower.singular + (flights ? ' flights are on.' : ' entry markers are on.')
   const rows: ReadingRow[] = []
   if (selected) {
@@ -73,7 +75,7 @@ export function describeSky({
       ])
     if (selected.cometReadings) rows.push(...selected.cometReadings)
   }
-  if (enabled)
+  if (enabled && (radiant || sky.exploration?.activity !== 'seasonal'))
     rows.push([
       shower.singular + ' radiant',
       radiant
@@ -116,7 +118,7 @@ export function describeSky({
 
 interface ObserverState {
   landscapeName?: string
-  sky: Pick<SkySnapshot, 'site' | 'utcMs' | 'shower'> | null
+  sky: Pick<SkySnapshot, 'site' | 'utcMs' | 'shower' | 'exploration'> | null
   camera: Readonly<View>
   playing: boolean
   held?: boolean
@@ -180,8 +182,22 @@ export function describeView({
           degrees(sky.site.longitudeDeg) +
           ' longitude',
       ],
-      [sky.shower.name, layers.length ? layers.join(', ') : 'Layers off'],
+      [
+        sky.exploration?.activity === 'seasonal' ? 'Seasonal meteors' : sky.shower.name,
+        layers.length ? layers.join(', ') : 'Layers off',
+      ],
     )
+    if (sky.exploration)
+      rows.push([
+        'Local clock',
+        sky.exploration.name +
+          ' · ' +
+          new Intl.DateTimeFormat('en-GB', {
+            timeZone: sky.exploration.zone,
+            dateStyle: 'medium',
+            timeStyle: 'long',
+          }).format(new Date(utc)),
+      ])
     if (landscapeName) rows.push(['Landscape', landscapeName + ' · illustrative'])
     if (ui.flightsEnabled || ui.inspecting) {
       rows.push(

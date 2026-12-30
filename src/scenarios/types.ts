@@ -21,9 +21,11 @@ export const authoredScenarioVersion = 2
 export const auroraScenarioVersion = 3
 export const atmosphereScenarioVersion = 4
 export const cloudScenarioVersion = 5
+export const explorationScenarioVersion = 6
 
 /** Inputs for the committed observation. Never store a registry object or an editor draft. */
 export interface ScenarioSky {
+  readonly exploration?: import('../exploration/seasons').Exploration
   /** Absent in original skies. The atmosphere travels independently of appearance and shower. */
   readonly atmosphere?: 2
   readonly epochUtcMs: number
@@ -88,6 +90,7 @@ export interface Scenario extends ScenarioValues {
     | typeof auroraScenarioVersion
     | typeof atmosphereScenarioVersion
     | typeof cloudScenarioVersion
+    | typeof explorationScenarioVersion
   readonly compatibility: ScenarioCompatibility
 }
 

@@ -6,6 +6,7 @@ import { sameSettings } from './workProtection'
 type Observer = Pick<
   ReturnType<typeof useObserver>,
   | 'activation'
+  | 'travel'
   | 'authored'
   | 'auroraUI'
   | 'clouds'
@@ -50,7 +51,12 @@ function controls(app: Observer) {
       seed: app.seed.value,
       aurora: app.auroraUI?.saved,
       clouds: app.clouds?.saved,
-      minimumMg: app.minimumMg.value,
+      // Moving between natural populations selects their own mass floors.
+      // Only a deliberate change to the cut is an edit.
+      minimumMg:
+        app.travel.natural && app.minimumMg.value === ui.observationShower.defaults.minimumMg
+          ? 'natural'
+          : app.minimumMg.value,
       model: ui.skyModel,
       profile: ui.profile,
       structure: ui.structure,

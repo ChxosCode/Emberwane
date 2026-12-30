@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '../tools/release/browser'
 import { nameSky, openSky as openSaved, rows } from './fixtures/workspaceRows'
 import { openSky } from './observationRoutes'
-import { observationTitle, chooseShower } from './setupRoutes'
+import { observationTitle, openObservationSettings, chooseShower } from './setupRoutes'
 import { scanAccessibility } from '../tools/release/accessibility'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -56,7 +56,7 @@ test('the current composition routes to a local meteor without entering an examp
   page: p,
 }) => {
   await begin(p)
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await click(p, 'Restart observation')
   await openSky(p)
   await click(p, 'View all')
@@ -70,7 +70,7 @@ test('a parked observation draft survives canceling the inspection handoff', asy
   page: p,
 }) => {
   await begin(p)
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   const lat = p.getByLabel('Latitude (°)', { exact: true })
   await lat.fill('88')
   await click(p, 'Go to Scenario', 'Inspect featured meteor')
@@ -91,7 +91,7 @@ test('off-season and disabled skies explain the prerequisites, and practice stay
   await expect(button(p, 'Inspect featured meteor')).toHaveCount(0)
   await click(p, 'Close scenario')
   await p.keyboard.press('v')
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await chooseShower(p, 'PER')
   await click(p, 'Restart observation')
   await p.setViewportSize({ width: 390, height: 844 })
@@ -115,7 +115,7 @@ test('off-season and disabled skies explain the prerequisites, and practice stay
 
 test('a quiet local minute opens the existing search without starting it', async ({ page: p }) => {
   await begin(p)
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await p.getByLabel('Start time (UTC)', { exact: true }).fill('08:00:00')
   await click(p, 'Meteors')
   await p.getByText('Advanced shower settings', { exact: true }).click()

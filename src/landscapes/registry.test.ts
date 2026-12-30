@@ -1,16 +1,16 @@
 import { expect, it } from 'vitest'
 import { landscapeSources } from '../renderer/skyAssets'
-import { landscapes } from './registry'
+import { panoramas } from './registry'
 import { packedChecksum } from '../observer/terrain'
 import { maskFixture } from './maskFixture'
 import { horizonProfile, obstructionFor } from './obstruction'
 import { band, bearingU, elevationAt, maskV } from './projection'
 
-it.each(Object.values(landscapes))(
+it.each(Object.values(panoramas))(
   '$name has a registered scientific mask and a matching setup preview',
   (scene) => {
     const mask = maskFixture(scene.id)
-    expect(landscapes[scene.id]).toBe(scene)
+    expect(panoramas[scene.id]).toBe(scene)
     expect(scene.credit).toBeTruthy()
     expect(scene.appearanceRevision).toBeGreaterThan(0)
     expect(scene.obstructionRevision).toBeGreaterThan(0)

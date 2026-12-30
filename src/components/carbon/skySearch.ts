@@ -7,6 +7,8 @@ import type { skyDestinations } from './skyRoutes'
 
 export type Destination =
   | keyof typeof skyDestinations
+  | 'location'
+  | 'time'
   | 'speed'
   | 'help'
   | 'simulationSeed'
@@ -24,6 +26,7 @@ type Match = {
 }
 export type SearchResult = Match &
   (
+    | { kind: 'place'; place: import('../../exploration/places').Destination }
     | { kind: 'object'; target: SkyChoice }
     | { kind: 'control'; destination: Destination }
     | { kind: 'setup'; showerId: string }
@@ -37,9 +40,21 @@ const destinations: ReadonlyArray<
   readonly [destination: Destination, name: string, aliases: string, detail: string]
 > = [
   [
+    'time',
+    'Change time',
+    'daylight date now local clock UTC calendar',
+    'Preview a different moment',
+  ],
+  [
+    'location',
+    'Change location',
+    'city site place coordinates elevation',
+    'Preview another observing site',
+  ],
+  [
     'settings',
     'Observation settings',
-    'change switch choose shower configure set up setup restart location date time start utc',
+    'change switch choose shower configure set up setup restart start',
     'Change shower, start time or site',
   ],
   [

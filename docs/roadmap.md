@@ -9,18 +9,18 @@
 | Horizon                 | Direction                                                                                                                                     | Decision                                                                                                                   |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Current                 | [Product scope](#current--approved-product-scope)                                                                                             | [Realignment approved](product-realignment.md). The [inventory](product-scope.md) records decisions across all five areas. |
-| Next                    | [Establish the exploration foundation](#next--establish-the-exploration-foundation)                                                           | Product outcomes agreed. Implementation strategy and visual design remain open.                                            |
+| Next                    | [Establish the exploration foundation](#next--establish-the-exploration-foundation)                                                           | R1 implemented locally. R2 and R3 remain pending.                                                                          |
 | Upcoming                | [Expand discovery](#upcoming--expand-discovery)                                                                                               | Leading candidates include observing opportunities, natural meteor activity and lunar eclipses.                            |
 | Future                  | [Witness extraordinary skies](#future--witness-extraordinary-skies) and [make an observation personal](#future--make-an-observation-personal) | Opportunities to compare as evidence emerges.                                                                              |
 | Deferred and historical | [Earlier proposals and completed work](#how-earlier-work-carries-forward)                                                                     | Keep the evidence and ideas. Reconsider scope before resuming anything.                                                    |
 
-Establish the foundation before expanding the catalog. Keep later opportunities flexible. Milestone numbering, delivery order, implementation and release require separate decisions.
+Establish the foundation before expanding the catalog. Keep later opportunities flexible. Further implementation and release require separate decisions.
 
 ## Current · Approved product scope
 
 The [product vision](product-vision.md#who-comes-first) puts exploration and immersion first. The [approved specification](product-realignment.md) defines how place, time, the environment and a shared Carbon interface support that experience. The [scope inventory](product-scope.md) maps the decisions to the existing application.
 
-**Implementation pending.** The [consumer retirements](product-scope.md#consumer-retirements-and-retained-outcomes) and [approved additions](product-scope.md#approved-additions) are product decisions. The current app still includes Flight, Train, Recovery, Opening and authoring. Preserve compatible observations and resolve the [data and navigation dependencies](product-scope.md#dependencies-that-cross-product-boundaries) before changing supported workflows.
+**[R1 · Exploration foundation](exploration-foundation.md) is implemented locally.** R2 covers natural observation and discovery. R3 covers saved observations and integrated verification. The [consumer retirements](product-scope.md#consumer-retirements-and-retained-outcomes) and [approved additions](product-scope.md#approved-additions) are product decisions. The current app still includes Flight, Train, Recovery, Opening and authoring. Preserve compatible observations and resolve the [data and navigation dependencies](product-scope.md#dependencies-that-cross-product-boundaries) before changing supported workflows.
 
 ## Next · Establish the exploration foundation
 

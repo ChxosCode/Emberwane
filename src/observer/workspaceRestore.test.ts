@@ -94,7 +94,7 @@ it.each(['watch', 'watchPerseids', 'moonlit'] as const)(
   },
 )
 
-it('keeps a temporary rewind boundary and the creator opening separately', async () => {
+it('reads a legacy pre-roll bookmark while allowing free rewinds independently of the creator opening', async () => {
   const ui = await start()
   const saved = await read(ui)
   const epoch = saved.scenario.sky.epochUtcMs
@@ -107,10 +107,10 @@ it('keeps a temporary rewind boundary and the creator opening separately', async
   expect(await ui.restoreWorkspace(input)).toMatchObject({ ok: true })
   expect(await read(ui)).toEqual(input)
   ui.skip(-10)
-  expect((await read(ui)).observation.utcMs).toBe(observation.earliestUtcMs)
+  expect((await read(ui)).observation.utcMs).toBe(observation.utcMs - 10000)
   ui.skip(11)
   ui.skip(-10)
-  expect((await read(ui)).observation.utcMs).toBe(epoch)
+  expect((await read(ui)).observation.utcMs).toBe(observation.utcMs - 9000)
   expect(capture(ui)).toEqual(saved.scenario)
 })
 

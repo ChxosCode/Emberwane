@@ -1,4 +1,4 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { expect, test, type Locator, type Page } from '../tools/release/browser'
 import { applyTextSpacing } from './textSpacing'
 
@@ -43,7 +43,7 @@ test.beforeEach(async ({ page }) => {
 test('a narrow settings form reveals invalid edits and the full preview without losing the draft', async ({
   page,
 }) => {
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   const latitude = page.getByLabel('Latitude (°)', { exact: true })
   const submit = button(page, 'Restart observation')
   await latitude.fill('91')
@@ -77,7 +77,7 @@ test('a narrow settings form reveals invalid edits and the full preview without 
   await page.keyboard.press('Escape')
   await focused(button(page, 'Keep editing'))
   await button(page, 'Discard edit').click()
-  await focused(observationTitle(page))
+  await focused(button(page, 'More'))
   await expect(button(page, 'Geminids activity')).toBeVisible()
 })
 

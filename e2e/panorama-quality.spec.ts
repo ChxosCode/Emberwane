@@ -1,4 +1,4 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { openConditions } from './observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
 import { landscapes } from '../src/landscapes/registry'
@@ -20,12 +20,13 @@ async function click(p: Page, ...names: string[]) {
 async function stage(p: Page) {
   await p.goto('/')
   await click(p, 'Pause')
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await p.getByLabel('Start time (UTC)').fill('08:00:00')
   await setupTab(p, 'Meteors')
   await p.getByLabel('Show Geminid flights').uncheck()
   await setupTab(p, 'Sky & display')
-  await expect(landscape(p)).toHaveValue(prairie)
+  await expect(landscape(p)).toHaveValue('open-sky')
+  await landscape(p).selectOption(prairie)
 }
 async function activate(p: Page) {
   await click(p, 'Restart observation')
@@ -65,11 +66,12 @@ test('Open Prairie previews the measured horizon and changes detail without repl
   await expect(p.locator('.thumbnail img')).toHaveAttribute('src', /prairie-preview/)
   const stats = await p.locator('.preview-stats b').allTextContents()
   expect(stats).toHaveLength(2)
+  expect(assets).toHaveLength(0)
+  await activate(p)
   expect(assets).toHaveLength(2)
   expect(assets).toEqual(
     expect.arrayContaining([expect.stringMatching(full), expect.stringMatching(mask)]),
   )
-  await activate(p)
   await expect(details(p)).toContainText(stats[0]!)
   await expect(p.locator('[data-landscape] dd').first()).toHaveText(stats[1]!)
   await expect(quality(p)).toHaveAccessibleDescription(/Using High \(8K\)/)
@@ -85,7 +87,7 @@ test('Open Prairie previews the measured horizon and changes detail without repl
   expect(assets.filter((url) => compact.test(url))).toHaveLength(1)
   expect(assets.filter((url) => mask.test(url))).toHaveLength(1)
   await expect(bearing).toHaveValue('271')
-  await expect(p.getByLabel('Simulation UTC')).toContainText('08:00:00')
+  await expect(p.getByLabel('Simulation UTC')).toHaveAttribute('datetime', /T08:00:00/)
   await expect(details(p)).toContainText(stats[0]!)
   await p.unroute(mask)
   await landscape(p).selectOption(valley)
@@ -98,7 +100,7 @@ test('Open Prairie previews the measured horizon and changes detail without repl
   await expect(quality(p)).toHaveAccessibleDescription(/Using Compact/)
 })
 
-test('the opening prairie uses Compact after a failed High upload on startup and recovery', async ({
+test('the prairie uses Compact after a failed High upload on first selection and recovery', async ({
   page: p,
 }) => {
   const images: string[] = []
@@ -130,11 +132,10 @@ test('the opening prairie uses Compact after a failed High upload on startup and
     }
   }
   await p.addInitScript(failNextPrairieUpload)
-  await p.goto('/')
-  await click(p, 'Pause')
-  await observationTitle(p).click()
-  expect(images.slice().sort()).toEqual(['4096', '8192', 'mask'])
+  await stage(p)
+  expect(images).toHaveLength(0)
   await activate(p)
+  expect(images.slice().sort()).toEqual(['4096', '8192', 'mask'])
   await expect(landscape(p)).toHaveValue(prairie)
   await expect(quality(p)).toHaveAccessibleDescription(/High unavailable\. Using Compact \(4K\)/)
   await expect(details(p)).toContainText(prairieVisible)
@@ -175,7 +176,7 @@ test('quality changes preserve a selected flight and all visibility readings', a
   expect(await readings()).toEqual(original)
   await expect(cursor).toHaveAttribute('aria-valuetext', '08:03:48.871 UTC')
   await click(p, 'View example sky')
-  await p.getByRole('button', { name: /14 Dec 2026/ }).click()
+  await button(p, 'Sky').click()
   await button(p, 'Atmosphere').click()
   await expect(button(p, 'Sky conditions')).toContainText('Open Prairie')
   await click(p, 'Sky conditions')
@@ -313,7 +314,7 @@ test.describe('compact panorama controls', () => {
     })
     await stage(p)
     await button(p, 'Restart observation').tap()
-    await p.getByRole('button', { name: /14 Dec 2026/ }).tap()
+    await button(p, 'Sky').tap()
     await button(p, 'Atmosphere').tap()
     await button(p, 'Sky conditions').tap()
     await details(p).tap()

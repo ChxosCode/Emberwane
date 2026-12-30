@@ -13,6 +13,7 @@ import {
   PanelLeftOpen,
   ChartNoAxesCombined,
 } from '@lucide/vue'
+import EssentialsRail, { type PrimaryDestination } from './carbon/EssentialsRail.vue'
 import { type CarbonPage, useCarbonWorkspace, provideFold } from '../observer/carbonWorkspace'
 import { useActionLayout } from '../observer/compactLayout'
 import { useShortcuts, nativeKey, shortcutKey } from '../observer/shortcuts'
@@ -24,7 +25,18 @@ const props = defineProps<{
   timeline?: boolean
   dirty?: 'settings' | 'edit' | 'meteors' | undefined
 }>()
-const emit = defineEmits<{ leave: [] }>()
+const emit = defineEmits<{ leave: []; live: [section: 'sky' | 'find'] }>()
+const essentials = computed(() => props.page === 'explore' || props.page === 'library')
+function primary(page: PrimaryDestination) {
+  if (props.locked) return
+  if (page === 'sky' || page === 'find') {
+    rail.protectDrafts(() => {
+      emit('leave')
+      void nextTick(() => emit('live', page))
+    })
+  } else if (page === props.page) rail.protectDrafts(() => emit('leave'))
+  else navigate(page)
+}
 const rail = useCarbonWorkspace()
 const shortcuts = useShortcuts()
 const { compact, rail: side } = useActionLayout()
@@ -165,13 +177,26 @@ defineExpose({
       'cw-plain': !available,
       'cw-side': side,
       'cw-phone': compact && !side,
-      'cw-wide': expanded,
+      'cw-wide': expanded && !essentials,
+      'cw-essentials': essentials && available,
       'cw-folded': folded,
       'cw-attached': timelineVisible && rail.attached,
       'cw-detached': timelineVisible && !rail.attached,
     }"
   >
-    <nav v-if="available" ref="destinations" class="cw-rail" aria-label="Workspace destinations">
+    <EssentialsRail
+      v-if="available && (page === 'explore' || page === 'library')"
+      dialog
+      :disabled="locked"
+      :active="page"
+      @choose="primary"
+    />
+    <nav
+      v-else-if="available"
+      ref="destinations"
+      class="cw-rail"
+      aria-label="Workspace destinations"
+    >
       <button
         v-if="!compact && width >= 1050"
         type="button"
@@ -240,3 +265,43 @@ defineExpose({
     </div>
   </div>
 </template>
+
+<style scoped>
+.cw-essentials:not(.cw-phone) {
+  --cw-nav: 72px;
+}
+.cw-essentials:not(.cw-phone) .essentials {
+  position: absolute;
+  top: var(--cw-top);
+  max-height: var(--cw-room);
+}
+@media (max-height: 443px) {
+  .cw-essentials.cw-side:has(.extended) {
+    --cw-nav: 118px;
+  }
+}
+.cw-essentials.cw-side {
+  --cw-nav: 60px;
+}
+.cw-essentials.cw-phone .essentials {
+  position: absolute;
+  bottom: var(--cw-bottom);
+}
+.cw-phone.cw-essentials .cw-stack {
+  bottom: calc(var(--cw-bottom) + 62px);
+}
+.cw-phone.cw-essentials .cw-hud {
+  top: var(--cw-top);
+}
+@media (max-width: 362px) {
+  .cw-phone.cw-essentials:has(.extended) {
+    --cw-nav: 108px;
+  }
+  .cw-phone.cw-essentials:has(.extended) .cw-stack {
+    bottom: calc(var(--cw-bottom) + 108px);
+  }
+}
+:global(:root[data-keyboard] .cw-stage .essentials) {
+  display: none;
+}
+</style>

@@ -118,7 +118,7 @@ describe('Find destinations by intent', () => {
   it.each([
     ['speed', ['speed', 'cloudWind']],
     ['seed', ['simulationSeed', 'observerSeed', 'auroraSeed', 'cloudSeed']],
-    ['time', ['settings', 'observation']],
+    ['time', ['time', 'observation']],
     ['change shower', ['settings']],
     ['meteors', ['meteors', 'activity', 'overview']],
     ['brightness', ['brightness']],

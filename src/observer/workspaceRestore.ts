@@ -10,7 +10,8 @@ import { resolveScenario } from '../scenarios'
 import { createEntryLookup, type Entry } from '../simulation/arrivals'
 import { createFlight } from '../simulation/flights/model'
 import { LIGHT_HISTORY_MS } from '../simulation/flights/exposure'
-import { showerKey } from '../simulation/showers'
+import { massForStream } from '../exploration/seasons'
+import { showerKey, showerRegistry } from '../simulation/showers'
 import { defaultTrain } from '../simulation/trains'
 import { examples, featuredMeteor, type ObservationBookmark } from './examples'
 import type { SavedExperiment } from './experimentHistory'
@@ -150,13 +151,17 @@ async function prepareWorkspace(
   const collection = resolveMeteorSet(scenario.meteors ?? [], sky.epochUtcMs)
   if (!collection.ok) throw Error('Invalid authored sky.')
   const events = collection.value
-  const key = (ref: MeteorRef) => showerKey(events.find(ref.id)?.shower ?? shower)
+  const source = (ref: MeteorRef) =>
+    events.find(ref.id)?.shower ?? showerRegistry.get(ref.showerId, ref.showerVersion)
+  const key = (ref: MeteorRef) => showerKey(source(ref))
   const lookup = createEntryLookup(sky.seed, shower)
   function resolve(ref: MeteorRef) {
     const authored = events.find(ref.id)
     if (authored) return authored.incident
-    const entry = lookup(ref)
-    if (!entry || entry.massMg < sky.minimumMg) throw new Error('A saved meteor is unavailable.')
+    const stream = source(ref)
+    const entry = stream.id === shower.id ? lookup(ref) : createEntryLookup(sky.seed, stream)(ref)
+    if (!entry || entry.massMg < massForStream(shower, stream, sky.minimumMg))
+      throw new Error('A saved meteor is unavailable.')
     return entry
   }
   let featured = null
@@ -215,7 +220,7 @@ async function prepareWorkspace(
         const controls: ObservationBookmark = {
           ...layers.controls,
           ...(nav?.openingComet && { openingComet: nav.openingComet }),
-          observation: { site: sky.site, epochUtcMs: sky.epochUtcMs },
+          observation: layers.controls.observation,
           utcMs: observation.utcMs,
           earliestUtcMs: observation.earliestUtcMs,
           view: observation.view,

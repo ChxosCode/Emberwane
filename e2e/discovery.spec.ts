@@ -1,4 +1,4 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { openActivity, openSubject, openConditions } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 
@@ -9,7 +9,7 @@ const field = (page: Page, name: string) =>
 async function setup(page: Page) {
   await page.goto('/')
   await button(page, 'Pause').click()
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await page.getByLabel('Start time (UTC)').fill('08:00:00')
   const dialog = page.getByRole('dialog', { name: 'Observation settings' })
   await setupTab(page, 'Meteors')
@@ -51,7 +51,7 @@ test('reopening setup previews the new observation and supports cancel or restar
   const dialog = await setup(page)
   await button(page, 'Restart observation').click()
   await button(page, 'Forward 10 seconds').click()
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await button(page, 'Preview details').click()
   await expect(dialog.getByText(/Now .*08:00:10 UTC/)).toBeVisible()
   await expect(button(page, 'Restart observation')).toHaveAccessibleDescription(/08:00:00 UTC/)
@@ -87,7 +87,7 @@ test('reopening setup previews the new observation and supports cancel or restar
   await expect(field(page, 'Simulation seed')).toHaveValue('837294')
   await expect(button(page, 'Natural')).toHaveAttribute('aria-pressed', 'true')
   await expect(field(page, 'Simulation UTC')).toContainText('08:00:10')
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await edit()
   await button(page, 'Restart observation').click()
   await button(page, 'Discard and continue').click()

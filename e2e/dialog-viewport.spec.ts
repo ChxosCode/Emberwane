@@ -1,4 +1,4 @@
-import { observationTitle } from './setupRoutes'
+import { openObservationSettings } from './setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { keyboard } from './keyboardViewport'
 import { emulateScreen, landscape, open, phone, tap } from './safeArea'
@@ -43,7 +43,7 @@ test('tablet Camera and settings keep the draft, explanation and remedy together
   await expect(field).toHaveValue('72')
   await keyboard(page)
   await tap(page, 'Close camera')
-  await observationTitle(page).tap()
+  await openObservationSettings(page, 'tap')
   const latitude = page.getByLabel('Latitude (°)', { exact: true })
   await latitude.fill('95')
   for (const offsetTop of [230, 390]) {
@@ -71,7 +71,7 @@ test('the settings field stays in view when a cutout changes the scrollable area
   await open(page)
   const screen = await emulateScreen(page)
   const safe = await screen(short)
-  await observationTitle(page).tap()
+  await openObservationSettings(page, 'tap')
   const latitude = page.getByLabel('Latitude (°)', { exact: true })
   await latitude.fill('95')
   await pan(page, 150, 80)

@@ -413,6 +413,8 @@ it('rewinds off-camera authored crossings and recovers either source without ren
       app.exitFlight('return')
     }
     app.skip(-10)
+    expect(app.entryWindow.value!.utcMs).toBe(Math.floor(crossing - 8300))
+    app.seekFlight(startUtc)
     expect(app.entryWindow.value!.utcMs).toBe(startUtc)
     expect(capture(app)).toStrictEqual(scene)
   }

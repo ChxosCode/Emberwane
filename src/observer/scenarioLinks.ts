@@ -1,6 +1,7 @@
 import { shallowReactive, shallowRef } from 'vue'
 import type { LocalScenario, WorkspaceSession } from '../persistence'
 import type { Scenario } from '../scenarios'
+import { skySettings } from '../exploration/seasons'
 import { sameSettings } from './workProtection'
 
 /** Each visit owns its association. A guided visit never borrows the ID of
@@ -36,7 +37,10 @@ export function changedSky(link: SkyLink, sky: Scenario) {
     (!sameSettings(sky.meteors, baseline.meteors) ||
       !sameSettings(sky.aurora, baseline.aurora) ||
       !sameSettings(sky.clouds, baseline.clouds) ||
-      !sameSettings(sky.sky, baseline.sky) ||
+      !sameSettings(
+        skySettings(sky, link.temporary && !link.record),
+        skySettings(baseline, link.temporary && !link.record),
+      ) ||
       !sameSettings(sky.presentation, baseline.presentation) ||
       ((link.diverged || link.openingEdited) && !sameSettings(sky.opening, baseline.opening)))
   )

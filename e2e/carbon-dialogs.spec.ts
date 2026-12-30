@@ -1,4 +1,4 @@
-import { observationTitle } from './setupRoutes'
+import { openObservationSettings } from './setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -95,7 +95,7 @@ test('a selected event survives the live sky handoff and settings opened by titl
   page: p,
 }) => {
   await winter(p)
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await expect(p.getByLabel('Keep scenario opening')).toBeChecked()
   await click(p, 'Go to Scenario')
   await sequence(p).locator('.tl-event').nth(1).click()

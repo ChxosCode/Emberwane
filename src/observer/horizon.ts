@@ -1,8 +1,8 @@
-import { landscapes, type LandscapeId } from '../landscapes/registry'
+import { landscapes, type LandscapeId, type PanoramaId } from '../landscapes/registry'
 import { GraphicsError, landscapeSources, type LoadTerrain } from '../renderer/skyAssets'
-import { InvalidSilhouette, packedChecksum, terrainMask } from './terrain'
+import { clearHorizon, InvalidSilhouette, packedChecksum, terrainMask } from './terrain'
 
-async function verifiedImage(id: LandscapeId, signal: AbortSignal, refresh: boolean) {
+async function verifiedImage(id: PanoramaId, signal: AbortSignal, refresh: boolean) {
   const [url, width, height] = landscapeSources[id].mask
   const bytes = landscapes[id].mask.sha256.match(/../g)!.map((pair) => parseInt(pair, 16))
   const response = await fetch(url, {
@@ -35,6 +35,7 @@ export function createTerrainLoader() {
   let retained: { id: LandscapeId; image: HTMLImageElement } | undefined
   const load: LoadTerrain = async (id, signal) => {
     signal.throwIfAborted()
+    if (id === 'open-sky') return clearHorizon
     const { projection, centerAzimuthDeg, mask } = landscapes[id]
     const retry = retained?.id === id ? retained.image : undefined
     retained = undefined

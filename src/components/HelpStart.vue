@@ -19,6 +19,21 @@ const shower = computed(() => ui.shower)
 
 <template>
   <div class="start">
+    <template v-if="!ui.inspecting && map">
+      <h3>Explore the Sky</h3>
+      <p>
+        Choose the location above <strong>Sky</strong> to compare places. Select the clock to
+        preview daylight and darkness, then keep a moment or cancel. Your camera stays put.
+      </p>
+      <p>
+        <strong>Sky</strong> changes conditions as you watch. <strong>Explore</strong> holds time
+        for a temporary visit. <strong>Find</strong> locates objects, places and controls.
+      </p>
+      <p>
+        Open <strong>More</strong> for your Library and observation settings. Viewing utilities
+        includes optional auto-hide. Move the pointer or tap the sky to reveal controls.
+      </p>
+    </template>
     <template v-if="ui.recoveryMode">
       <h3>Observer recovery</h3>
       <p>
@@ -136,11 +151,16 @@ const shower = computed(() => ui.shower)
       </p>
     </template>
     <template v-else-if="!ui.flightsEnabled">
-      <h3>Explore the sky</h3>
+      <h3>Meteor visibility</h3>
       <p>
         In <strong>Sky → Meteors</strong>, turn on
-        <strong>{{ ui.authored.events.length ? 'Meteor' : shower.singular }} flights</strong> to see
-        streaks and inspect meteors.
+        <strong
+          >{{
+            ui.authored.events.length || outOfSeason ? 'Meteor' : shower.singular
+          }}
+          flights</strong
+        >
+        to see streaks and inspect meteors.
       </p>
       <p>
         Use <strong>Find</strong> to locate a star, constellation or control. Choose
@@ -148,11 +168,11 @@ const shower = computed(() => ui.shower)
       </p>
     </template>
     <template v-else>
-      <h3>Observing the {{ shower.name }}</h3>
+      <h3>{{ outOfSeason ? 'A quiet sky' : 'Observing the ' + shower.name }}</h3>
       <template v-if="outOfSeason">
         <p>
-          The {{ shower.name }} are out of season. Select the sky title, then
-          <strong>Use peak date</strong> to review another date at this site.
+          No current shower activity. Try <strong>Explore</strong> for the Perseids in August or the
+          Geminids in December.
         </p>
         <p v-if="ui.authored.events.length">
           Authored meteors keep their schedules. Use <strong>Sky → View all</strong> to find them.
@@ -195,7 +215,9 @@ const shower = computed(() => ui.shower)
     </p>
     <p v-if="example">
       <strong>Leave example</strong> returns to your previous sky. Look in
-      {{ ui.inspecting ? 'Other exits or More' : 'Explore or More' }}.
+      {{
+        ui.inspecting ? 'Other exits or More' : 'Explore or choose Leave visit beside the location'
+      }}.
     </p>
   </div>
 </template>

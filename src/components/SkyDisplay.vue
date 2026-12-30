@@ -79,7 +79,7 @@ const paths = defineModel<boolean>('paths', { required: true })
       type="button"
       class="entries"
       :aria-pressed="paths"
-      :title="shortcut('Toggle projected paths', 'T')"
+      :title="shortcut('Toggle projected paths', 'Shift + T')"
       @click="paths = !paths"
     >
       <Route :size="17" /> Flight paths <i></i>

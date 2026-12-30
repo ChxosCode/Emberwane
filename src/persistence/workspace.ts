@@ -229,7 +229,7 @@ function parseWorkspace(
     kind: oneOf('observation', 'flight', 'train', 'recovery'),
     scenario: () => scenario,
     observation: observation(scenario, crossing),
-    previous: inspect,
+    previous: nullable(investigation(scenario, meteor(scenario, purpose, true))),
     investigation: inspect,
   })(value, path)
   if (kind === 'observation') {

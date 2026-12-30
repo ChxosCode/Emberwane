@@ -382,6 +382,19 @@ function initialize(start: ObservationStart, position: ObservationPosition): Obs
   }
 }
 
+// Only the ordinary opening changes scenery. Direct visits and research
+// observations still use their pinned landscape and original event identity.
+export function startupObservation(): ObservationBookmark {
+  return {
+    ...initialObservation('watch'),
+    ...skyStart({
+      ...examples.watch.observation,
+      exploration: { name: 'Chicago', zone: 'America/Chicago', activity: 'seasonal' },
+    }),
+    landscapeId: 'open-sky',
+  }
+}
+
 // Guides pin their scientific definition irrespective of the parked sky.
 export function initialObservation(id: ExampleId): ObservationBookmark {
   const guide = examples[id]

@@ -628,10 +628,15 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
             </div>
             <button
               class="destination"
-              :aria-label="showerName(sky.sky.shower.id) + ' · Observation settings'"
+              :aria-label="
+                showerName(sky.sky.shower.id, sky.sky.exploration?.activity === 'seasonal') +
+                ' · Observation settings'
+              "
               @click="go(() => $emit('settings'))"
             >
-              <Mountain :size="16" aria-hidden="true" />{{ showerName(sky.sky.shower.id) }}
+              <Mountain :size="16" aria-hidden="true" />{{
+                showerName(sky.sky.shower.id, sky.sky.exploration?.activity === 'seasonal')
+              }}
             </button>
 
             <button class="destination" @click="requestExit(() => go(() => $emit('aurora')))">

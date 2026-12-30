@@ -48,16 +48,29 @@ export function sharedScenario(saved: Scenario, draft: ReturnType<typeof sharing
     draft.omit && canOmitAurora(saved)
       ? {
           ...rest,
-          formatVersion: saved.sky.atmosphere
-            ? saved.formatVersion
-            : saved.meteors
-              ? authoredScenarioVersion
-              : scenarioFormatVersion,
+          formatVersion:
+            saved.sky.exploration || saved.sky.atmosphere
+              ? saved.formatVersion
+              : saved.meteors
+                ? authoredScenarioVersion
+                : scenarioFormatVersion,
         }
       : saved
   const result = resolveScenario({
     ...source,
-    sky: { ...saved.sky, site },
+    sky: {
+      ...saved.sky,
+      site,
+      // A substitute location must never disclose the original place or zone.
+      ...(draft.alternate &&
+        saved.sky.exploration && {
+          exploration: {
+            name: 'Custom location',
+            zone: 'UTC',
+            activity: saved.sky.exploration.activity,
+          },
+        }),
+    },
     opening: { ...saved.opening, view: draft.view ? { ...draft.view } : saved.opening.view },
   })
   return result.ok

@@ -1,4 +1,6 @@
 import { observingConditions } from '../simulation/visibility/environment'
+import { firstInstant } from './observationTime'
+import { streamForWindow, massForStream } from '../exploration/seasons'
 import { observeAt } from '../astronomy/observation'
 import type { PreviewRect, View } from './view'
 import type { MotionSolution } from '../simulation/solutions'
@@ -53,20 +55,44 @@ type Renderer = Pick<
   'setView' | 'setWeather' | 'setSceneTime' | 'setGuides' | 'render'
 >
 
+// A named opening can be in a different season from its private working
+// cursor. Bind the solver to the requested instant without altering the file.
+function atOpening(destination: Destination): Destination {
+  const { scenario, resolved } = destination
+  const { sky } = scenario
+  if (sky.exploration?.activity !== 'seasonal') return destination
+  const shower = streamForWindow(resolved.openingUtcMs)
+  if (shower.id === resolved.shower.id) return destination
+  return {
+    ...destination,
+    scenario: {
+      ...scenario,
+      sky: {
+        ...sky,
+        shower: { id: shower.id, version: shower.version },
+        minimumMg: massForStream(resolved.shower, shower, sky.minimumMg),
+      },
+    },
+    resolved: { ...resolved, shower },
+  }
+}
+
 /** Compute the opening from the resolved inputs without changing the active
  * observer, its worker or its private visit. Reuse these queries after the draw. */
 export function openingLayers(
-  { scenario, resolved }: Destination,
+  destination: Destination,
   terrain: Terrain,
   authored: AuthoredSky,
   weather: Weather | null,
   coverage?: PreparedCoverage,
+  purpose: 'opening' | 'scrub' = 'opening',
 ) {
+  const { scenario, resolved } = atOpening(destination)
   const { sky, presentation, opening } = scenario
   const { shower, openingUtcMs: utcMs } = resolved
   const { site, epochUtcMs, model, seed, minimumMg, profile, structure } = sky
   const { entries, flights, enhanced, spectral, optics, paths } = presentation
-  const observation = { epochUtcMs, site }
+  const observation = { epochUtcMs, site, ...(sky.exploration && { exploration: sky.exploration }) }
   const earliestUtcMs = Math.min(epochUtcMs, utcMs)
   const controls: ObservationBookmark = {
     observation,
@@ -106,9 +132,17 @@ export function openingLayers(
       ? createEntryView(site, epochUtcMs, seed, model === 'empirical', shower, authored)
       : null
   const snapshot = sampleEntries ? streamSky(calendar, shower) : calendar
+  // Drag previews need the visible shutter only. Rank a whole minute of
+  // local entries once on Keep, never for each intermediate pointer sample.
   const window =
-    sampleEntries?.(Math.floor(utcMs), snapshot.solarLongitudeJ2000Deg, minimumMg, earliestUtcMs) ??
-    null
+    purpose === 'scrub'
+      ? null
+      : (sampleEntries?.(
+          Math.floor(utcMs),
+          snapshot.solarLongitudeJ2000Deg,
+          minimumMg,
+          firstInstant,
+        ) ?? null)
   const flightView = flights ? createFlightView(site, seed, shower) : null
   const lightingAt = createObservationLighting()
   const combined = weatherLight()
@@ -242,7 +276,8 @@ interface Preparation {
 
 /** A candidate image belongs to this request until the renderer commits it.
  * Retain the same mask and numerical page for a compact GPU allocation retry. */
-export async function prepareOpening(destination: Destination, request: Preparation) {
+export async function prepareOpening(input: Destination, request: Preparation) {
+  const destination = atOpening(input)
   const {
     scenario: { sky, opening, presentation },
     resolved,

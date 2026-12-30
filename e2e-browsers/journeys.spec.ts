@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
+import { seekUtc } from '../e2e/observationRoutes'
 import { showModels, waitForSurvey } from '../e2e/tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -10,11 +11,13 @@ async function click(page: Page, ...actions: string[]) {
 async function open(page: Page, width: number, height: number, demo = false) {
   await page.setViewportSize({ width, height })
   await page.goto(demo ? './?demo' : './')
-  await expect(page).toHaveTitle('Emberwane · Meteor Shower Simulator')
+  await expect(page).toHaveTitle('Emberwane · Explore the Sky')
   await expect(page).toHaveURL(demo ? './?demo' : './')
   await expect(page.locator('vite-error-overlay, script[src*="/@vite/client"]')).toHaveCount(0)
   await expect(button(page, 'Pause')).toBeVisible({ timeout: 20000 })
-  await click(page, 'Pause', 'Rewind 10 seconds')
+  await click(page, 'Pause')
+  if (demo) await click(page, 'Rewind 10 seconds')
+  else await seekUtc(page, '2026-12-14T08:01:20.000Z')
   const sky = page.getByLabel('Night sky', { exact: true })
   await expect(sky).toBeVisible()
   expect(

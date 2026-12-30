@@ -1,4 +1,4 @@
-import { openConditions } from '../e2e/observationRoutes'
+import { openConditions, seekUtc } from '../e2e/observationRoutes'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '../tools/release/browser'
@@ -308,7 +308,8 @@ async function authoredPair(p: Page, c: Transfer, path: string) {
 async function create(p: Page, c: Transfer, path: string) {
   if (c.version === 3) return auroraPair(p, c, path)
   if (c.authored) return authoredPair(p, c, path)
-  await click(p, 'Explore', 'Watch ' + c.name, 'Pause', 'Rewind 10 seconds')
+  await click(p, 'Explore', 'Watch ' + c.name, 'Pause')
+  await seekUtc(p, c.openingUtc)
   if (c.landscapeId === 'mountain-valley') {
     await openConditions(p)
     const terrain = p.getByRole('combobox', { name: 'Landscape', exact: true })
@@ -474,7 +475,8 @@ for (const c of transferCases(engine, stage)) {
         unexpected.push(request.resourceType())
     })
     await p.goto('/')
-    await click(p, 'Pause', 'Rewind 10 seconds')
+    await click(p, 'Pause')
+    await seekUtc(p, '2026-12-14T08:01:20.000Z')
     expect(await rows(p)).toEqual(empty)
     const path = join(directory, c.file)
     const result = c.action === 'export' ? await create(p, c, path) : await receive(p, c, path)

@@ -63,7 +63,7 @@ it.each(['watch', 'watchPerseids'] as const)(
     async function playThrough() {
       app.playing.value = true
       await nextTick()
-      vi.advanceTimersByTime(at - epoch - 100)
+      vi.advanceTimersByTime(at - app.entryWindow.value!.utcMs - 100)
       draw()
       vi.advanceTimersByTime(100)
       draw()
@@ -76,7 +76,7 @@ it.each(['watch', 'watchPerseids'] as const)(
     await playThrough()
     expect(app.lastViewed.value).toBeNull()
     app.skip(-10)
-    expect(app.entryWindow.value!.utcMs).toBe(epoch)
+    expect(app.entryWindow.value!.utcMs).toBe(at - 8000)
     Object.assign(app.view, guide.view)
     await playThrough()
     expect(app.inspectRecent()).toBe(true)
@@ -118,7 +118,7 @@ it('replays hidden layers across a shifted start without inheriting the previous
       app.skip(10)
       app.skip(-10)
       draw()
-      expect(sample.mock.calls.at(-1)![0]).toBe(epoch + shift)
+      expect(sample.mock.calls.at(-1)![0]).toBe(target)
       expect(capture(app)).toStrictEqual(scenario)
       expect(await app.activateScenario(visible)).toMatchObject({ ok: true })
       expect(exampleEntry(app.entryWindow.value!.timeline)!.id).toBe(examples.watch.target.id)

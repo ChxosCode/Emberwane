@@ -1,4 +1,5 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, type Ref } from 'vue'
+import type { LandscapeId } from '../landscapes/registry'
 import { createRenderer } from '../renderer/renderer'
 import {
   GraphicsError,
@@ -17,6 +18,7 @@ export type GraphicsStatus =
   | { stage: 'failure'; issue: GraphicsIssue }
 
 interface SkyCallbacks {
+  readonly openingLandscape?: LandscapeId
   readonly openingTerrain: LoadTerrain | null
   readonly landscapeReady: (assets: InstalledLandscape) => void
   readonly firstFrame: (renderer: Renderer) => void
@@ -198,6 +200,7 @@ export function useSkyLifecycle(
         ui.openingTerrain,
         assets,
         ui.invalidate,
+        ui.openingLandscape,
       )
       if (run.signal.aborted) {
         built.dispose()

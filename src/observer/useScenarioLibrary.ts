@@ -46,6 +46,7 @@ type Guard = { sources: Source[]; proceed: () => void; file: boolean; applying: 
 type Panel = typeof import('../components/ScenarioLibrary.vue')
 
 function title({ sky, presentation }: Scenario) {
+  if (sky.exploration) return sky.exploration.name + ' · ' + landscapes[sky.landscapeId].name
   const name =
     presentation.entries || presentation.flights
       ? showerRegistry.get(sky.shower.id, sky.shower.version).name

@@ -1,5 +1,9 @@
 import type { Observation } from '../astronomy/observation'
+import { firstUtcMs, afterLastUtcMs } from '../astronomy/time'
 import type { Playback } from './playback'
+
+export const firstInstant = firstUtcMs
+export const lastInstant = afterLastUtcMs - 1
 
 /** A position in the real sky always names its instant. Only the demo uses elapsed time. */
 export interface SkyPosition {
@@ -19,12 +23,18 @@ export class ObservationTime {
   readonly observation: Observation
   private readonly clock: Playback
   private originUtcMs: number
+  // Preserve the legacy pre-roll metadata for private workspace readers.
+  // It no longer limits navigation or the physical search interval.
+  private preRoll: number
 
   constructor(clock: Playback, position: SkyPosition, now: number) {
     this.clock = clock
     this.observation = position.observation
-    this.originUtcMs = position.earliestUtcMs
-    clock.seek((position.utcMs - this.originUtcMs) / 1000, now)
+    // Count playback seconds from a nearby instant, not from 1900. This
+    // preserves sub-millisecond crossing precision during long-distance travel.
+    this.originUtcMs = position.utcMs
+    this.preRoll = position.earliestUtcMs
+    clock.seek(0, now)
   }
 
   utc(seconds: number) {
@@ -32,7 +42,9 @@ export class ObservationTime {
   }
 
   earliest(utcMs: number) {
-    return utcMs < this.observation.epochUtcMs ? this.originUtcMs : this.observation.epochUtcMs
+    return utcMs < this.observation.epochUtcMs
+      ? Math.min(utcMs, this.preRoll)
+      : this.observation.epochUtcMs
   }
 
   bookmark(): SkyPosition {
@@ -40,19 +52,16 @@ export class ObservationTime {
     return { observation: this.observation, utcMs, earliestUtcMs: this.earliest(utcMs) }
   }
 
-  // An explicit seek may extend the range. Moving forward within the
-  // temporary interval keeps its lower bound until we cross the start.
-  seek(utcMs: number, now: number, lower = this.earliest(this.utc(this.clock.presentedSeconds))) {
-    const start = this.observation.epochUtcMs
-    this.originUtcMs = utcMs < start ? Math.min(lower, utcMs) : start
-    const seconds = (utcMs - this.originUtcMs) / 1000
-    this.clock.seek(seconds, now)
-    return seconds
+  seek(utcMs: number, now: number) {
+    this.preRoll = Math.min(utcMs, this.earliest(this.utc(this.clock.presentedSeconds)))
+    this.originUtcMs = utcMs
+    this.clock.seek(0, now)
+    return 0
   }
 
-  skip(deltaSeconds: number, now: number) {
-    const utcMs = this.utc(this.clock.seconds(now))
-    const target = Math.max(this.earliest(utcMs), utcMs + deltaSeconds * 1000)
-    this.clock.seek((target - this.originUtcMs) / 1000, now)
+  skip(deltaSeconds: number, nowMs: number) {
+    const utcMs = this.utc(this.clock.seconds(nowMs))
+    const target = Math.max(firstInstant, Math.min(lastInstant, utcMs + deltaSeconds * 1000))
+    this.seek(target, nowMs)
   }
 }

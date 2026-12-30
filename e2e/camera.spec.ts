@@ -1,4 +1,4 @@
-import { observationTitle } from './setupRoutes'
+import { openObservationSettings } from './setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { openActivity } from './observationRoutes'
 import { showFlightGraph, openTool } from './tools'
@@ -153,7 +153,7 @@ test('ordinary Flight and Observation headers clear Camera through the toolbar b
   await click(p, 'Pause')
   for (const flight of [false, true]) {
     if (flight) {
-      await observationTitle(p).click()
+      await openObservationSettings(p)
       await click(p, 'Restart observation')
       await openActivity(p)
       await click(p, 'Inspect flight')

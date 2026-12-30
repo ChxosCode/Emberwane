@@ -4,6 +4,7 @@ import { solveTrace } from '../simulation/solutions'
 import type { createSkyBuffer } from './skyBuffer'
 import type { Calculation, CalculationResult } from './useSolutions'
 import type { ObservationStart } from './examples'
+import * as examples from './examples'
 import { useObserver } from './useObserver'
 
 // Exercise the real clock, arrival stream, solvers and Vue observers. The test
@@ -116,18 +117,34 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-export function beforeMount(startInDemo = false, initial?: ObservationStart) {
+export function beforeMount(startInDemo = false, initial?: ObservationStart, exploration = false) {
   const surface = Object.assign(new EventTarget() as HTMLCanvasElement, {
     width: 1280,
     clientWidth: 1280,
     clientHeight: 800,
   })
-  const ui = scope.run(() => useObserver(shallowRef(surface), startInDemo, initial))!
-  return { ui, surface, initialize: mount.mock.calls[0]![0] }
+  // Legacy replay and workspace contracts exercise a fixed Chicago stream
+  // with the same preloaded Prairie as the guides. Use startExploration for
+  // the ordinary seasonal, resource-free horizon.
+  const fixed =
+    !exploration && !initial && !startInDemo
+      ? vi
+          .spyOn(examples, 'startupObservation')
+          .mockImplementationOnce(() => examples.initialObservation('watch'))
+      : undefined
+  try {
+    const ui = scope.run(() => useObserver(shallowRef(surface), startInDemo, initial))!
+    return { ui, surface, initialize: mount.mock.calls[0]![0] }
+  } finally {
+    fixed?.mockRestore()
+  }
 }
 
-export async function start(startInDemo = false, initial?: ObservationStart) {
-  const { ui, initialize } = beforeMount(startInDemo, initial)
+export function startExploration() {
+  return start(false, undefined, true)
+}
+export async function start(startInDemo = false, initial?: ObservationStart, exploration = false) {
+  const { ui, initialize } = beforeMount(startInDemo, initial, exploration)
   vi.advanceTimersByTime(12_000)
   await initialize()
   return ui

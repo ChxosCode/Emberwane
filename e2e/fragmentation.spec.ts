@@ -1,4 +1,4 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { openActivity, openSubject } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 import { showFlightGraph, showModels, expectFlightModel, openTool } from './tools'
@@ -10,7 +10,7 @@ const timestamp = (p: Page) => p.getByLabel('Flight time')
 async function open(p: Page, structure = 'intact', mobile = false) {
   await p.goto('/')
   await button(p, 'Pause').click()
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
   await setupTab(p, 'Meteors')
   await p.getByLabel('Show Geminid flights').check()

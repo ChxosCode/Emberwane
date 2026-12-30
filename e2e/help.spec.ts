@@ -1,4 +1,4 @@
-import { observationTitle } from './setupRoutes'
+import { openObservationSettings } from './setupRoutes'
 import { openSubject } from './observationRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 
@@ -63,7 +63,7 @@ for (const flights of [true, false]) {
   }) => {
     await p.goto('/')
     await click(p, 'Pause')
-    await observationTitle(p).click()
+    await openObservationSettings(p)
     await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight', 'Edit experiment')
     const mass = p.getByLabel('Mass', { exact: true })
     await mass.fill('316')

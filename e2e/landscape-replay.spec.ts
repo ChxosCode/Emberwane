@@ -1,4 +1,4 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { flightPreview, expectFlightModel, waitForSurvey } from './tools'
 import { openSubject, openConditions, openActivity } from './observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
@@ -15,7 +15,7 @@ async function click(p: Page, ...names: string[]) {
 async function openValley(p: Page) {
   await p.goto('/')
   await click(p, 'Pause')
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await p.getByLabel('Start time (UTC)').fill('08:03:00')
   await setupTab(p, 'Sky & display')
   await choice(p).selectOption(valley)
@@ -86,8 +86,8 @@ test('the same selected southern Geminid is hidden by the trees and returns with
   await click(p, 'View example sky')
   await openSubject(p, 'Observation')
   await expect(button(p, 'Landscape')).toContainText('Open Prairie')
-  await click(p, 'Leave example')
-  await expect(button(p, 'Explore')).toContainText('Geminids')
+  await click(p, 'Leave visit')
+  await expect(button(p, 'Geminids activity')).toBeVisible()
   await expect(button(p, 'Play')).toBeVisible()
 })
 test('a paused study recomputes historical exposure and the visible train under the new mask', async ({
@@ -278,9 +278,9 @@ test('a failed guided change holds the 10× sky until cancel or retry and return
   await click(p, 'Retry landscape')
   await expect(dialog).toBeHidden()
   await p.clock.fastForward(16)
-  await expect(button(p, 'Explore')).toContainText('Perseids')
+  await expect(button(p, 'Change location')).toContainText('Watch Perseids')
   await expect(utc).toHaveAttribute('datetime', '2026-08-13T08:18:15.000Z')
-  await click(p, 'Leave example')
+  await click(p, 'Leave visit')
   await expect(utc).toHaveAttribute('datetime', '2026-12-14T08:03:20.000Z')
   await expect(speed).toHaveValue('10')
   await openSubject(p, 'Observation')
@@ -325,7 +325,7 @@ test('a live switch holds running playback until publication and restores the pa
 }) => {
   await p.goto('/?demo')
   await click(p, 'Pause')
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await click(p, 'Start observation')
   await openConditions(p)
   let resolve!: () => void

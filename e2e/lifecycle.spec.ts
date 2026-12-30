@@ -1,4 +1,5 @@
-import { observationTitle } from './setupRoutes'
+import { seekUtc } from './observationRoutes'
+import { openObservationSettings } from './setupRoutes'
 import { allowFault, test, expect, type Page } from '../tools/release/browser'
 import { defaultLandscape, landscapes } from '../src/landscapes/registry'
 import { openTool } from './tools'
@@ -19,31 +20,97 @@ test.afterEach(async ({ page }) => {
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
 })
 
-for (const [asset, message] of [
-  ['catalog-hyg41', 'Star catalog unavailable'],
-  [`${defaultLandscape}-mask`, 'Cannot read the horizon'],
-  [`${defaultLandscape}-8192`, 'Landscape unavailable'],
-] as const) {
-  test('reports a broken ' + asset + ' and retries in place', async ({ page }) => {
-    let broken = true
-    await page.route('**/*' + asset + '*', (route) => {
-      if (broken && ['fetch', 'image'].includes(route.request().resourceType())) {
+test('Open Sky keeps an unobstructed, level horizon through daylight and darkness', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await enter(page)
+  await click(page, 'Camera')
+  const tilt = page.getByRole('spinbutton', { name: 'Altitude', exact: true })
+  await tilt.fill('0')
+  await tilt.press('Enter')
+  await button(page, 'Close camera').click()
+  await expect(page.getByTestId('altitude')).toHaveText('0°')
+  const capture = async (iso: string) => {
+    await seekUtc(page, iso)
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        ),
+    )
+    const data = await page.screenshot({
+      clip: { x: 536, y: 398, width: 208, height: 192 },
+      scale: 'css',
+    })
+    return page.evaluate(async (encoded) => {
+      const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      const canvas = new OffscreenCanvas(image.width, image.height)
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, 0, 0)
+      image.close()
+      // The first two rows see the atmosphere. Everything below them
+      // faces Earth, with a subtle falloff and no panorama or light leaks.
+      return [0, 2, 26, 190].map((y) =>
+        Array.from(ctx.getImageData(0, y, canvas.width, 1).data).filter((_, i) => i % 4 !== 3),
+      )
+    }, data.toString('base64'))
+  }
+  const night = await capture('2026-12-14T08:01:20.000Z')
+  const day = await capture('2026-12-14T18:01:20.000Z')
+  expect(Math.min(...day[0]!)).toBeGreaterThan(64)
+  expect(day[0]).not.toEqual(night[0])
+  expect(day.slice(1)).toEqual(night.slice(1))
+  expect(Math.max(...day[1]!)).toBeLessThan(50)
+  expect(Math.min(...day[1]!)).toBeGreaterThan(Math.max(...day[2]!))
+  expect(Math.min(...day[2]!)).toBeGreaterThan(Math.max(...day[3]!))
+})
+
+test('reports a broken catalog and retries in place', async ({ page }) => {
+  let broken = true
+  await page.route('**/*catalog-hyg41*', (route) => {
+    if (broken && ['fetch', 'image'].includes(route.request().resourceType())) {
+      allowFault(page, route.request().url())
+      return route.fulfill({ status: 200, body: 'invalid file' })
+    }
+    return route.continue()
+  })
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('Star catalog unavailable')
+  await expect(button(page, 'Pause')).toHaveCount(0)
+  broken = false
+  await button(page, 'Retry').click()
+  await expect(button(page, 'Pause')).toBeVisible()
+  await expect(graphics(page)).toBeHidden()
+})
+for (const kind of ['mask', 'panorama'] as const) {
+  test('Open Sky skips the ' + kind + ' and a failed guide retries in place', async ({ page }) => {
+    let requests = 0
+    const pattern = kind === 'mask' ? '-mask' : '-*.webp'
+    await page.route(`**/*${defaultLandscape}${pattern}*`, (route) => {
+      if (['image', 'fetch'].includes(route.request().resourceType()) && ++requests === 1) {
         allowFault(page, route.request().url())
         return route.fulfill({ status: 200, body: 'invalid file' })
       }
       return route.continue()
     })
-    await page.goto('/')
-    await expect(page.getByRole('alert')).toContainText(message)
-    await expect(button(page, 'Pause')).toHaveCount(0)
-    broken = false
-    await button(page, 'Retry').click()
+    await enter(page)
+    expect(requests).toBe(0)
+    await click(page, 'Explore', 'Watch Geminids')
+    const transition = page.getByRole('dialog', { name: 'Landscape change' })
+    await expect(transition).toContainText('Could not load Open Prairie')
+    await expect(transition).toContainText(
+      'Your previous landscape and observation are still available.',
+    )
+    await button(page, 'Retry landscape').click()
+    await expect(transition).toBeHidden()
     await expect(button(page, 'Pause')).toBeVisible()
-    await expect(graphics(page)).toBeHidden()
+    expect(requests).toBe(2)
   })
 }
 for (const alpha of ['transparent', 'opaque'] as const) {
-  test('retry replaces a correctly sized but ' + alpha + ' startup mask', async ({ page }) => {
+  test('retry replaces a correctly sized but ' + alpha + ' guided mask', async ({ page }) => {
     const { width, height } = landscapes[defaultLandscape].mask
     const png = await page.evaluate(
       ({ width, height, alpha }) => {
@@ -63,9 +130,11 @@ for (const alpha of ['transparent', 'opaque'] as const) {
       }
       return route.continue()
     })
-    await page.goto('/')
-    await expect(page.getByRole('alert')).toContainText('Cannot read the horizon')
-    await button(page, 'Retry').click()
+    await enter(page)
+    expect(requests).toBe(0)
+    await click(page, 'Explore', 'Watch Geminids')
+    await expect(page.getByRole('alert')).toContainText('The horizon could not be verified.')
+    await button(page, 'Retry landscape').click()
     await expect(button(page, 'Pause')).toBeVisible()
     expect(requests).toBe(2)
     await expect(graphics(page)).toBeHidden()
@@ -139,11 +208,11 @@ test('terrain failure preserves the demo and permits retrying setup', async ({ p
   })
   await enter(page, '/?demo')
   await click(page, 'Rewind 10 seconds', 'Forward 10 seconds')
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await expect(page.getByRole('alert')).toContainText('Cannot read the horizon')
   await click(page, 'Stay here')
   await expect(page.getByLabel('Elapsed time')).toHaveText('00:00:10')
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await click(page, 'Retry', 'Start observation')
   await expect(page.getByLabel('Simulation UTC')).toBeVisible()
 })
@@ -318,7 +387,7 @@ test('a canceled workspace download cannot open over the previous sky', async ({
     await route.continue()
   })
   await enter(p)
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight')
   await expect(graphics(p)).toContainText('Opening Flight')
   await graphics(p).getByRole('button', { name: 'Back to observation' }).click()

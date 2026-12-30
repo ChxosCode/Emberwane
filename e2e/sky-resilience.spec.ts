@@ -1,4 +1,4 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { openActivity } from './observationRoutes'
 
@@ -6,7 +6,7 @@ const button = (p: Page, name: string) => p.getByRole('button', { name, exact: t
 async function open(page: Page, thermal = false) {
   await page.goto('/?demo')
   await button(page, 'Pause').click()
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await setupTab(page, 'Meteors')
   if (thermal) await page.getByLabel('Sky model').selectOption('thermal')
   await button(page, 'Start observation').click()

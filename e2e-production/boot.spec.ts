@@ -1,5 +1,5 @@
-import { observationTitle } from '../e2e/setupRoutes'
-import { openActivity } from '../e2e/observationRoutes'
+import { openObservationSettings } from '../e2e/setupRoutes'
+import { openActivity, seekUtc } from '../e2e/observationRoutes'
 import { allowFault, expect, test, type Page, type Route } from '../tools/release/browser'
 import { openTool, waitForSurvey } from '../e2e/tools'
 
@@ -101,11 +101,7 @@ async function choose(page: Page, example: string) {
 async function opening(page: Page) {
   await page.goto('/')
   await button(page, 'Pause').click()
-  await button(page, 'Rewind 10 seconds').click()
-  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
-    'datetime',
-    '2026-12-14T08:01:20.000Z',
-  )
+  await seekUtc(page, '2026-12-14T08:01:20.000Z')
 }
 async function peak(page: Page) {
   await expect(page.getByLabel('Flight time')).toHaveAttribute(
@@ -144,7 +140,7 @@ test('ordinary startup opens no database and fetches no scenario library assets'
 
   // The first deliberate edit needs only the private store. The dialog and
   // reconstruction code should remain deferred.
-  await page.keyboard.press('t')
+  await page.keyboard.press('Shift+t')
   await expect(root).toHaveAttribute('data-database-opened', 'true')
   expect(files.some((path) => path.includes('/workspace-') && path.endsWith('.js'))).toBe(true)
   expect(
@@ -287,7 +283,7 @@ test('a failed guided train restores a playing observation and its saved trial',
   page,
 }) => {
   await opening(page)
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await page.getByLabel('Start time (UTC)').fill('08:01:26')
   await button(page, 'Restart observation').click()
   await openActivity(page)
@@ -318,9 +314,9 @@ test('a missing Flight entered from Watch retains the example and its separate o
 }) => {
   await opening(page)
   await choose(page, 'Watch Perseids')
-  await expect(button(page, 'Explore')).toContainText('Perseids')
+  await expect(button(page, 'Change location')).toContainText('Watch Perseids')
   await button(page, 'Pause').click()
-  await button(page, 'Rewind 10 seconds').click()
+  await seekUtc(page, '2026-08-13T08:18:15.000Z')
   const utc = page.getByLabel('Simulation UTC')
   await expect(utc).toHaveAttribute('datetime', '2026-08-13T08:18:15.000Z')
   await page.route('**/assets/FlightInspector-*.js', (route) => fault(page, route))
@@ -333,7 +329,7 @@ test('a missing Flight entered from Watch retains the example and its separate o
   await dialog.getByRole('button', { name: 'View example sky', exact: true }).click()
   await expect(utc).toHaveAttribute('datetime', '2026-08-13T08:18:15.000Z')
   await expect(button(page, 'Play')).toBeVisible()
-  await button(page, 'Leave example').click()
+  await button(page, 'Leave visit').click()
   await expect(utc).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
 })
 

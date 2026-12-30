@@ -12,6 +12,10 @@ In Emberwane, open **Help → How the model works → Credits and licenses** for
 - Lucide Vue uses the ISC license and includes MIT notices for icons derived from Feather by Cole Bemis.
 - Outfit is copyright 2021 [The Outfit Project Authors](https://github.com/Outfitio/Outfit-Fonts). Fontsource distributes the variable font under the SIL Open Font License 1.1 (`licenses/OFL-1.1.txt`).
 
+## Places
+
+Emberwane adapts the [GeoNames geographic database](https://download.geonames.org/export/dump/readme.txt) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`licenses/CC-BY-4.0.txt`). The offline city index combines `cities5000` and `admin1CodesASCII`, selects names and aliases, groups regions and time zones, normalizes search terms and compresses records. Coordinates and elevations are representative. Missing elevations use terrain estimates or zero.
+
 ## Stars and constellations
 
 The following source data and Emberwane adaptations are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (`licenses/CC-BY-SA-4.0.txt`).

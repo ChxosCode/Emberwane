@@ -99,6 +99,7 @@ import { initialExperiment } from './useSolutions'
 import {
   erosionExampleOffsetMs,
   initialObservation,
+  startupObservation,
   newObservation,
   type ObservationStart,
   type ShowerConfiguration,
@@ -129,7 +130,16 @@ import { exposurePresets } from '../simulation/appearance'
 import { fitTrain, restoreTrain } from './useTrain'
 import { branchName, systemTarget } from './breakup'
 import { Playback } from './playback'
-import { ObservationTime, skyStart, type SkyPosition } from './observationTime'
+import { createTravelEditor, type TravelFrame } from './explorationTravel'
+import { placeForSite, type Place } from '../exploration/places'
+import { activeStream, streamForWindow, massForStream } from '../exploration/seasons'
+import {
+  firstInstant,
+  lastInstant,
+  ObservationTime,
+  skyStart,
+  type SkyPosition,
+} from './observationTime'
 import { initialView, minInspectionFov, wrap, type View } from './view'
 import {
   defaultConditions,
@@ -152,7 +162,11 @@ export function useObserver(
   start?: ObservationStart,
   surface?: WorkspaceSurface,
 ) {
-  const opening = start ? newObservation(start) : initialObservation('watch')
+  const opening = start
+    ? newObservation(start)
+    : startInDemo
+      ? initialObservation('watch')
+      : startupObservation()
   const shower = shallowRef(opening.shower)
   provide(showerContext, shower)
   const reducedMotion = useReducedMotion()
@@ -517,7 +531,7 @@ export function useObserver(
     () => restoreLabel.value,
   )
   function experimentNeedsConfirmation() {
-    return edited() || canRestore.value
+    return edited() || canRestore.value || (natural.value && !!history.last.value)
   }
   function protectExample(commit: () => void, target: ExampleId | null = null) {
     const current = example.value
@@ -629,6 +643,173 @@ export function useObserver(
     },
   )
 
+  const place = shallowRef<Place>({ name: '', zone: 'UTC' })
+  const natural = ref(false)
+  function siteContext(observation: ObservationBookmark['observation']) {
+    checkedMinute = NaN
+    const saved = observation?.exploration
+    natural.value = saved?.activity === 'seasonal'
+    place.value = saved
+      ? { name: saved.name, zone: saved.zone }
+      : observation
+        ? placeForSite(observation.site)
+        : { name: '', zone: 'UTC' }
+  }
+  const editor = createTravelEditor(beginTravel, invalidateView)
+  const travel = {
+    get initial() {
+      return editor.ui.initial
+    },
+    get editor() {
+      return editor.ui.editor
+    },
+    get busy() {
+      return editor.ui.busy
+    },
+    get error() {
+      return editor.ui.error
+    },
+    get destination() {
+      return editor.ui.destination
+    },
+    get place() {
+      return place.value
+    },
+    get utcMs() {
+      return snapshot.value?.utcMs ?? 0
+    },
+    get natural() {
+      return natural.value
+    },
+    get season(): 'Geminids' | 'Perseids' | null {
+      const current = snapshot.value
+      if (!current) return null
+      const season = activeStream(current.solarLongitudeJ2000Deg)
+      return season && season.id === shower.value.id
+        ? season.id === 'PER'
+          ? 'Perseids'
+          : 'Geminids'
+        : null
+    },
+    open: editor.ui.open,
+    preview: editor.ui.preview,
+    keep: editor.ui.keep,
+    cancel: editor.ui.cancel,
+  }
+
+  function beginTravel() {
+    if (
+      !skyTime ||
+      inspection.inspecting ||
+      clouds.editing ||
+      previewDraw ||
+      composing ||
+      !terrain.value ||
+      mapRequest ||
+      confirmation.value ||
+      workspacePending
+    )
+      return
+    const captured = captureScenario(null)
+    if (!captured.ok) return
+    const origin = skyTime
+    const held = camera.pause()
+    supersedeNavigation()
+    clock.hold('travel', performance.now())
+    const site = origin.observation.site
+    const revision = observationRevision.value
+    return {
+      initial: { site, place: place.value, utcMs: origin.bookmark().utcMs },
+      source: captured.scenario,
+      terrain: terrain.value,
+      authored: authored.value,
+      view: { ...view },
+      paint: paintTravel,
+      present(paint: Parameters<typeof presentOpening>[1]) {
+        if (revision !== observationRevision.value || skyTime !== origin)
+          throw Error('Observation changed')
+        presentOpening(undefined, paint)
+      },
+      commit: commitTravel,
+      close(resumeTurn: boolean) {
+        if (resumeTurn) held?.()
+        else camera.cancel()
+        clock.release('travel', performance.now())
+        invalidateView()
+      },
+    }
+  }
+
+  function paintTravel(
+    frame: TravelFrame['frame'],
+    renderer: Parameters<TravelFrame['frame']['paint']>[0],
+  ) {
+    frame.paint(
+      renderer,
+      stars.twinkling,
+      scenery.grassMotion,
+      environmentalFlashes.value,
+      auroraUI.display ?? aurora.value,
+    )
+  }
+
+  function rebindStream(next: typeof shower.value, cut: number) {
+    const { skyModel, profile, structure } = inspection
+    const previous = installing
+    installing = true
+    try {
+      shower.value = next
+      minimumMg.value = cut
+      inspection.skyModel = skyModel
+      inspection.profile = profile
+      inspection.structure = structure
+    } finally {
+      installing = previous
+    }
+  }
+
+  function commitTravel({ frame, config, coverage }: TravelFrame) {
+    const saved = frame.controls
+    if (!saved.observation || !skyTime) return
+    const relocated = !sameSettings(skyTime.observation.site, saved.observation.site)
+    if (relocated) {
+      pinned.value = null
+      clouds.relocate(saved.observation)
+      sampleWeather.reset()
+    }
+    // Apply only the new position. Keep the original anchor, visit, library
+    // association, display settings, camera and private editor state.
+    const now = performance.now()
+    skyTime = new ObservationTime(clock, saved, now)
+    siteContext(saved.observation)
+    inspection.dismiss()
+    inspection.navigationRevision++
+    hits = []
+    lastViewed.value = null
+    rebindStream(saved.shower, saved.minimumMg)
+    configureSky()
+    buffer.reset()
+    if (coverage) buffer.install(coverage, config)
+    resumeClock(now)
+    entryWindow.value = frame.window
+    sampleEntries = frame.sampleEntries
+    flightView = frame.flightView
+    points.value = []
+    marker.value = null
+    snapshot.value = frame.snapshot
+    stillUtc.value = saved.utcMs
+    seconds.value = frame.tick
+    // Opening or closing travel is not a workspace replacement. In particular,
+    // keep folded controls and any parked editor drafts mounted.
+    if (relocated) thumbnails.clear()
+    // A temporary visit owns no personal site edit until it is named.
+    // Traveling within it must not claim the parked sky's unnamed checkpoint.
+    checkpoint?.configured(
+      (relocated || !sameSettings(editor.ui.initial?.place, place.value)) &&
+        !links.current.value.temporary,
+    )
+  }
+
   const {
     ready,
     schedule,
@@ -643,6 +824,7 @@ export function useObserver(
     presentOpening,
     stageOpening,
   } = useSkyLifecycle(canvas, clock, {
+    openingLandscape: opening.landscapeId,
     openingTerrain: startInDemo ? null : horizons.load,
     landscapeReady(assets) {
       scenery.installed(assets)
@@ -665,6 +847,7 @@ export function useObserver(
       camera.finish()
       galaxy.interrupt(graphicsLost)
       if (graphicsLost) {
+        if (travel.editor) travel.cancel()
         clouds.cancel()
         authoring.interrupt()
         cancelMap()
@@ -679,6 +862,7 @@ export function useObserver(
 
   const scenery = provideLandscape(
     {
+      initialId: opening.landscapeId,
       view,
       reducedMotion: () => reducedMotion.value,
       terrain: () => terrain.value,
@@ -833,7 +1017,7 @@ export function useObserver(
         Math.floor(utcMs),
         snapshot.value.solarLongitudeJ2000Deg,
         minimumMg.value,
-        skyTime.earliest(utcMs),
+        firstInstant,
       )
     }
     if (inspection.inspecting && flightView) {
@@ -871,7 +1055,25 @@ export function useObserver(
       authored.value,
     )
   }
-  function refreshLayers() {
+  // Keep fast playback and direct seeks on the same UTC-indexed stream.
+  // Revisit the binding only when leaving the current UTC minute.
+  let checkedMinute = NaN
+  function bindSeason(utc: number) {
+    if (!natural.value || inspection.inspecting) return
+    const minute = Math.floor(utc / 60000)
+    if (minute === checkedMinute) return
+    checkedMinute = minute
+    const next = streamForWindow(minute * 60000)
+    if (next.id === shower.value.id) return
+    rebindStream(next, massForStream(shower.value, next, minimumMg.value))
+    buffer.reset()
+    hits = []
+    lastViewed.value = null
+    inspection.navigationRevision++
+    resetQueries()
+  }
+
+  function resetQueries() {
     configureSky()
     resumeClock(performance.now())
     entryWindow.value = null
@@ -891,6 +1093,10 @@ export function useObserver(
       skyTime && inspection.flightsEnabled
         ? createFlightView(skyTime.observation.site, seed.value, shower.value)
         : null
+    snapshot.value = null
+  }
+  function refreshLayers() {
+    resetQueries()
     if (skyTime) sampleMap(clock.seconds(performance.now()), true)
     invalidateView()
   }
@@ -925,8 +1131,18 @@ export function useObserver(
       previewDraw()
       return clock.presentedSeconds
     }
+    if (editor.draw(renderer)) return clock.presentedSeconds
     const now = performance.now()
     let time = clock.seconds(now)
+    if (skyTime && !inspection.inspecting) {
+      const utc = skyTime.utc(time)
+      if (utc > lastInstant && playing.value && skyTime.bookmark().utcMs <= lastInstant) {
+        time = skyTime.seek(lastInstant, now)
+        playing.value = false
+        clock.setTransport(false, rate.value, now)
+      }
+      bindSeason(skyTime.utc(time))
+    }
     if (skyTime && inspection.inspecting && playing.value) {
       const utcMs = skyTime.utc(time)
       const cursor = inspection.cursor(utcMs)
@@ -1146,7 +1362,7 @@ export function useObserver(
               view.fov,
             ),
           )
-        if (!clouds.editing) {
+        if (!clouds.editing && !travel.editor) {
           hits = viewedFlights(
             light.flights,
             light.observer,
@@ -1236,6 +1452,7 @@ export function useObserver(
     const now = performance.now()
     if (skyTime) {
       skyTime.skip(delta, now)
+      bindSeason(skyTime.utc(clock.seconds(now)))
       sampleMap(clock.seconds(now), true)
     } else clock.seek(clock.seconds(now) + delta, now)
     schedule()
@@ -1302,6 +1519,7 @@ export function useObserver(
     playing.value = play
     clock.setTransport(play, rate.value, now)
     skyTime.seek(utcMs, now)
+    bindSeason(utcMs)
     sampleMap(clock.seconds(now), true)
     invalidateView()
   }
@@ -1649,7 +1867,7 @@ export function useObserver(
       lastViewed.value = saved.recent
     } else {
       // Discard any extra study pre-roll beyond the chosen instant.
-      skyTime?.seek(cursor, now, saved.earliestUtcMs)
+      skyTime?.seek(cursor, now)
       view.fov = saved.view.fov
       lastViewed.value = null
     }
@@ -2296,6 +2514,8 @@ export function useObserver(
   // Replace all fields as one transaction. Layer and population watchers
   // must not clear a just-restored experiment or start an intermediate sky.
   function installObservation(saved: ObservationBookmark, prepared?: OpeningLayers) {
+    if (travel.editor) travel.cancel()
+    siteContext(saved.observation)
     cancelMap()
     const unsupported = modelReason(saved.shower, saved.model)
     if (unsupported) throw new RangeError(unsupported)
@@ -2348,7 +2568,9 @@ export function useObserver(
       pinned.value = saved.featured
       lastViewed.value = saved.recent
       history.last.value =
-        saved.experiment && history.compatible(saved.experiment) ? saved.experiment : null
+        saved.experiment && (history.compatible(saved.experiment) || natural.value)
+          ? saved.experiment
+          : null
       Object.assign(view, saved.view)
       playing.value = saved.playing
       rate.value = saved.rate
@@ -2663,7 +2885,9 @@ export function useObserver(
                 'This replaces the current observation, including unsaved changes and experiments in this visit.',
               action: 'Resume work',
             }
-          : replacementPrompt(destination.resolved.shower.name),
+          : replacementPrompt(
+              destination.scenario.sky.exploration?.name ?? destination.resolved.shower.name,
+            ),
         accept,
         decline,
       )
@@ -3377,6 +3601,7 @@ export function useObserver(
   })
 
   onBeforeUnmount(() => {
+    if (travel.editor) travel.cancel()
     camera.cancel()
     horizons.discard()
     buffer.reset()
@@ -3384,6 +3609,7 @@ export function useObserver(
   })
 
   return {
+    travel,
     nav,
     aurora,
     auroraUI,

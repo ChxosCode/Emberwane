@@ -1,3 +1,4 @@
+import { seekUtc } from '../e2e/observationRoutes'
 import { showModels } from '../e2e/tools'
 import { expect, type Page } from '../tools/release/browser'
 import { test } from './host'
@@ -7,7 +8,10 @@ async function click(page: Page, ...names: string[]) {
   for (const name of names) await button(page, name).click()
 }
 async function opening(page: Page) {
-  await click(page, 'Pause', 'Rewind 10 seconds')
+  await click(page, 'Pause')
+  // The pinned pre-update shell has no date editor on its transport.
+  if (await button(page, 'Change time').count()) await seekUtc(page, '2026-12-14T08:01:20.000Z')
+  else await click(page, 'Rewind 10 seconds')
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
     'datetime',
     '2026-12-14T08:01:20.000Z',

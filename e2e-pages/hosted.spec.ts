@@ -1,10 +1,10 @@
-import { observationTitle, chooseShower } from '../e2e/setupRoutes'
+import { openObservationSettings, chooseShower } from '../e2e/setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
 import { checkGuideRecovery } from '../tools/release/guideRecovery'
 import { checkCredits, checkGuideDownload } from '../tools/release/downloads'
 import { nameSky, openSky as openSavedSky } from '../e2e/fixtures/workspaceRows'
-import { openSubject } from '../e2e/observationRoutes'
+import { openSubject, seekUtc } from '../e2e/observationRoutes'
 import { showModels, waitForSurvey } from '../e2e/tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -15,9 +15,11 @@ async function click(page: Page, ...names: string[]) {
 async function start(page: Page, demo = false) {
   await page.goto(demo ? './?demo' : './')
   expect(new URL(page.url()).pathname).toBe('/Emberwane/')
-  await expect(page).toHaveTitle('Emberwane · Meteor Shower Simulator')
+  await expect(page).toHaveTitle('Emberwane · Explore the Sky')
   await expect(button(page, 'Pause')).toBeVisible({ timeout: 20000 })
-  await click(page, 'Pause', 'Rewind 10 seconds')
+  await click(page, 'Pause')
+  if (demo) await click(page, 'Rewind 10 seconds')
+  else await seekUtc(page, '2026-12-14T08:01:20.000Z')
 }
 
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -32,7 +34,7 @@ test('the mounted Geminids load both workers, credits, guides and all science wo
     'datetime',
     '2026-12-14T08:01:20.000Z',
   )
-  await click(page, 'Help')
+  await click(page, 'Viewing utilities', 'Help')
   await scanAccessibility(page, 'Pages Help')
   await checkGuideDownload(page, 'observation')
   await click(page, 'How the model works')
@@ -75,10 +77,11 @@ test('the mounted Linked Strip returns from Library to the rehearsal and then to
   await start(page)
   await click(page, 'Explore', 'Winter’s Last Light')
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20000 })
-  await click(page, 'Pause', 'Rewind 10 seconds')
+  await click(page, 'Pause')
+  await seekUtc(page, '2026-12-14T08:01:20.000Z')
   const live = page.getByLabel('Simulation UTC', { exact: true })
   await expect(live).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
-  await click(page, 'Scenario overview')
+  await click(page, 'Viewing utilities', 'Scenario')
   const preview = page.getByRole('slider', { name: 'Preview position' })
   const opening = page.getByRole('textbox', { name: 'Seconds from start' })
   const strip = page.getByRole('group', { name: 'Event sequence' })
@@ -165,7 +168,7 @@ test.describe('mobile Pages navigation', () => {
     page,
   }) => {
     await start(page)
-    await observationTitle(page).tap()
+    await openObservationSettings(page, 'tap')
     const settings = page.getByRole('dialog', { name: 'Observation settings' })
     await chooseShower(page, 'PER')
     await expect(settings).toContainText('Out of season')
@@ -174,7 +177,7 @@ test.describe('mobile Pages navigation', () => {
     await expect(settings.getByLabel('Start time (UTC)')).toHaveValue('08:01:20')
     await button(page, 'Restart observation').tap()
     await expect(settings).toBeHidden()
-    await expect(button(page, 'Explore')).toContainText('Perseids')
+    await expect(button(page, 'Perseids activity')).toBeVisible()
     await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
       'datetime',
       '2026-08-13T08:01:20.000Z',

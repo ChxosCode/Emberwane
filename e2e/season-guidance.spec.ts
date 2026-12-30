@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '../tools/release/browser'
-import { observationTitle, chooseShower } from './setupRoutes'
-import { openActivity } from './observationRoutes'
+import { observationTitle, openObservationSettings, chooseShower } from './setupRoutes'
+import { openActivity, seekUtc } from './observationRoutes'
 import { streamMetrics, perseidShower } from '../src/simulation/showers'
 import { ephemerisAt } from '../src/astronomy/ephemeris'
 
@@ -10,40 +10,40 @@ test.use({ reducedMotion: 'reduce' })
 async function configure(p: Page) {
   await p.goto('/')
   await button(p, 'Pause').click()
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await chooseShower(p, 'PER')
 }
 
-test('a deliberately inactive shower keeps a route to correction without confusing disabled layers', async ({
-  page: p,
-}) => {
-  await configure(p)
-  await button(p, 'Restart observation').click()
-  const title = observationTitle(p)
-  await expect(title).toContainText('Out of season')
-  await expect(title).toHaveAccessibleName(/Perseids.*Out of season.*Observation settings/)
-  await expect(title).toHaveAccessibleDescription(/Chicago.*14 Dec 2026/)
+test('seasonal activity is separate from the flight and marker switches', async ({ page: p }) => {
+  await p.goto('/')
+  await button(p, 'Pause').click()
+  await seekUtc(p, '2026-04-10T08:01:20.000Z')
   await p.setViewportSize({ width: 320, height: 568 })
   const large = await p.addStyleTag({ content: '* {font-size: max(20px, 1rem) !important}' })
-  await expect(title.getByText('Perseids', { exact: true })).toBeInViewport({ ratio: 1 })
-  await expect(title.getByText('Out of season', { exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(observationTitle(p)).toBeInViewport()
+  await button(p, 'Sky').click()
+  await expect(p.getByText('Quiet sky', { exact: true })).toBeInViewport()
   await large.evaluate((el) => {
     el.parentNode?.removeChild(el)
   })
-  await p.keyboard.press('v')
-  await expect(title).toContainText('Meteors off')
-  await p.keyboard.press('g')
-  await expect(title).toContainText('Markers only')
-  await p.keyboard.press('v')
-  await expect(title).toContainText('Out of season')
-  await title.click()
-  await expect(
-    p.getByRole('region', { name: 'Observation preview' }).getByText(/Peak 13 Aug 2026/),
-  ).toBeInViewport()
+  await p.getByRole('button', { name: /Quiet sky/ }).click()
+  const flights = button(p, 'Meteor flights')
+  const markers = button(p, 'Entry markers')
+  await expect(flights).toHaveAttribute('aria-pressed', 'true')
+  await flights.click()
+  await markers.click()
+  await expect(flights).toHaveAttribute('aria-pressed', 'false')
+  await expect(markers).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.getByText(/No supported showers are active/)).toBeVisible()
+  await flights.click()
+  await button(p, 'Close sky controls').click()
+  await p.setViewportSize({ width: 1280, height: 800 })
+  await openObservationSettings(p)
+  await chooseShower(p, 'PER')
   await button(p, 'Use peak date').click()
   await button(p, 'Restart observation').click()
   await button(p, 'Discard and continue').click()
-  await expect(title).toHaveAccessibleName('Perseids · Observation settings')
+  await expect(button(p, 'Perseids activity')).toBeVisible()
   await expect(field(p, 'Simulation UTC')).toHaveAttribute('datetime', '2026-08-13T08:01:20.000Z')
 })
 
@@ -65,14 +65,14 @@ test('the live activity label follows a real stream boundary in both directions'
   await field(p, 'Start date (UTC)').fill(at.slice(0, 10))
   await field(p, 'Start time (UTC)').fill(at.slice(11, 19))
   await button(p, 'Restart observation').click()
-  const title = observationTitle(p)
-  await expect(title).toContainText('Out of season')
+  await expect(field(p, 'Simulation UTC')).toHaveAttribute('datetime', at)
+  await expect(button(p, 'Perseids activity')).toHaveCount(0)
   await p.keyboard.press('l')
-  await expect(title).toHaveAccessibleName('Perseids · Observation settings')
+  await expect(button(p, 'Perseids activity')).toBeVisible()
   await openActivity(p)
   await expect(p.getByText('No local entries this minute')).toBeVisible()
   await p.keyboard.press('j')
-  await expect(title).toContainText('Out of season')
+  await expect(button(p, 'Perseids activity')).toHaveCount(0)
   await expect(field(p, 'Simulation UTC')).toHaveAttribute('datetime', at)
 })
 

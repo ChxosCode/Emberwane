@@ -1,4 +1,5 @@
 type Hold =
+  | 'travel'
   | 'scenario'
   | 'composition'
   | 'authoring'

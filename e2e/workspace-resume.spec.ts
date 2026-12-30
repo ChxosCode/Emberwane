@@ -1,4 +1,4 @@
-import { observationTitle } from './setupRoutes'
+import { openObservationSettings } from './setupRoutes'
 import { showFlightGraph } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 import { nameSky, openSky, rows } from './fixtures/workspaceRows'
@@ -43,7 +43,7 @@ test('resume an unnamed draft from Explore with no named skies and keep it priva
   page: p,
 }) => {
   await start(p)
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   const latitude = p.getByLabel('Latitude (°)', { exact: true })
   await latitude.fill('-91')
   await latitude.press('Enter')
@@ -71,7 +71,7 @@ test('resume an unnamed draft from Explore with no named skies and keep it priva
   await expect(button(p, 'Play')).toBeVisible()
   await expect(p.getByRole('region', { name: 'Observation' })).toBeVisible()
   expect((await rows(p)).unnamed).toEqual([previous])
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await expect(latitude).toHaveValue('-91')
   await expect(latitude).toHaveAttribute('aria-invalid', 'true')
   await latitude.press('Escape')

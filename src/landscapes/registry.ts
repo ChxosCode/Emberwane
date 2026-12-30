@@ -1,10 +1,11 @@
 import { band, type EquirectangularBand } from './projection'
 
-export type LandscapeId = 'mountain-valley' | 'open-prairie'
-export const defaultLandscape: LandscapeId = 'open-prairie'
+export type PanoramaId = 'mountain-valley' | 'open-prairie'
+export type LandscapeId = 'open-sky' | PanoramaId
+// Historical guides and research recipes retain their original painted foreground.
+export const defaultLandscape: PanoramaId = 'open-prairie'
 
-export interface LandscapeDefinition {
-  readonly id: LandscapeId
+interface LandscapeBase {
   /** Visual updates may reuse the same scientific rays and sighting histories. */
   readonly appearanceRevision: number
   /** Increment for a changed silhouette, angular projection or heading. */
@@ -16,6 +17,15 @@ export interface LandscapeDefinition {
   readonly previewHighestDeg: number
   readonly illustrative: true
   readonly credit: string
+  readonly framing: {
+    readonly azimuth: number
+    readonly altitude: number
+    readonly fov: number
+  }
+}
+
+interface PanoramaDefinition extends LandscapeBase {
+  readonly id: PanoramaId
   readonly projection: EquirectangularBand
   /** World azimuth of the horizontal center of the source image. */
   readonly centerAzimuthDeg: number
@@ -33,14 +43,15 @@ export interface LandscapeDefinition {
     /** Display reference for baked nighttime color. Never an incident-light measurement. */
     readonly ambientLux: number
   }
-  readonly framing: {
-    readonly azimuth: number
-    readonly altitude: number
-    readonly fov: number
-  }
 }
 
-export const landscapes: Readonly<Record<LandscapeId, LandscapeDefinition>> = {
+interface ClearDefinition extends LandscapeBase {
+  readonly id: 'open-sky'
+}
+
+export type LandscapeDefinition = PanoramaDefinition | ClearDefinition
+
+export const panoramas: Readonly<Record<PanoramaId, PanoramaDefinition>> = {
   'mountain-valley': {
     id: 'mountain-valley',
     appearanceRevision: 5,
@@ -86,3 +97,21 @@ export const landscapes: Readonly<Record<LandscapeId, LandscapeDefinition>> = {
     framing: { azimuth: 180, altitude: 3, fov: 40 },
   },
 }
+
+// Open Sky is a deliberate, unobstructed horizon with no source images.
+// Missing or invalid panoramas must still interrupt the requested transition.
+export const landscapes = {
+  'open-sky': {
+    id: 'open-sky',
+    appearanceRevision: 1,
+    obstructionRevision: 1,
+    name: 'Open Sky',
+    description: 'An unobstructed view down to the astronomical horizon.',
+    previewVisiblePercent: 100,
+    previewHighestDeg: 0,
+    illustrative: true,
+    credit: 'No foreground terrain',
+    framing: { azimuth: 180, altitude: 3, fov: 40 },
+  },
+  ...panoramas,
+} as const satisfies Readonly<Record<LandscapeId, LandscapeDefinition>>

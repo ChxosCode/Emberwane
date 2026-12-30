@@ -1,4 +1,4 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { observationTitle, openObservationSettings, setupTab } from './setupRoutes'
 import { openSubject, openConditions } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { expectFlightModel, waitForSurvey } from './tools'
@@ -81,7 +81,7 @@ test('the opening is editable and both sky-only and demo visits restore the actu
 }) => {
   await p.goto('/')
   await click(p, 'Pause')
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   const dialog = p.getByRole('dialog', { name: 'Observation settings', exact: true })
   await expect(dialog.getByLabel('Start time (UTC)')).toHaveValue('08:01:20')
   await setupTab(p, 'Meteors')

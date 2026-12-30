@@ -1,4 +1,4 @@
-import { observationTitle } from '../e2e/setupRoutes'
+import { openObservationSettings } from '../e2e/setupRoutes'
 import { showModels, openTool } from '../e2e/tools'
 import { openConditions } from '../e2e/observationRoutes'
 import { allowFault, expect, test, type Page } from '../tools/release/browser'
@@ -203,7 +203,7 @@ test('packaged controls keep names and label references across observation, insp
   await openConditions(page)
   await expect(group(page, 'Sky conditions')).toBeVisible()
   await verifySurface(page, 'Sky conditions')
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await verifySurface(page, 'Observation settings')
   await button(page, 'Close observation settings').click()
   await button(page, 'Explore').click()

@@ -12,7 +12,8 @@ export function skyName(work: WorkspaceSummary) {
   return work.name ?? 'Unnamed sky'
 }
 
-export function showerName(id: string) {
+export function showerName(id: string, seasonal = false) {
+  if (seasonal) return 'Seasonal meteors'
   return showerRegistry.list.find((s) => s.id === id)?.name ?? id
 }
 

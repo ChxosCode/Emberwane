@@ -3,6 +3,7 @@ import { resolveScenario, type Scenario } from '../scenarios'
 import { resolveMeteorSet } from '../scenarios/meteors'
 import { resolveOpeningTime } from '../scenarios/time'
 import { createEntryLookup, type Entry } from '../simulation/arrivals'
+import { massForStream, streamForWindow } from '../exploration/seasons'
 import { showerRegistry } from '../simulation/showers'
 import type { Failure, Result } from './contracts'
 
@@ -158,9 +159,10 @@ const ref = record<MeteorRef>({
 export function meteor(
   scenario: Scenario,
   purpose: 'summary' | 'restore' = 'restore',
+  previous = false,
 ): Reader<MeteorRef> {
   const { sky } = scenario
-  const shower = showerRegistry.get(sky.shower.id, sky.shower.version)
+  const current = showerRegistry.get(sky.shower.id, sky.shower.version)
   // Discovery can check the declared stream and revisions without generating
   // arrivals for every entry in every checkpoint. Actions always verify the
   // actual crossing before handing out work or changing a row.
@@ -182,6 +184,13 @@ export function meteor(
         invalid(path, 'The authored meteor is missing or has changed.')
       return entry
     }
+    const shower =
+      previous &&
+      sky.exploration?.activity === 'seasonal' &&
+      Number.isSafeInteger(entry.utcMs) &&
+      Math.abs(entry.utcMs) < 8.64e15
+        ? streamForWindow(entry.utcMs)
+        : current
     if (events?.replacementFor(entry.id)) invalid(path, 'This generated meteor has been replaced.')
     if (
       entry.showerId !== shower.id ||
@@ -202,7 +211,7 @@ export function meteor(
     }
     lookup ??= createEntryLookup(sky.seed, shower)
     const generated = lookup(entry)
-    if (!generated || generated.massMg < sky.minimumMg)
+    if (!generated || generated.massMg < massForStream(current, shower, sky.minimumMg))
       return invalid(path, 'This meteor is absent from the working sky.')
     return entry
   }

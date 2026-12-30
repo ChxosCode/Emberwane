@@ -28,7 +28,7 @@ const emit = defineEmits<{
 }>()
 const diagnoses: Record<GraphicsIssue, readonly [string, string]> = {
   'texture-limit': [
-    'Landscape resolution unsupported',
+    'Graphics resolution unsupported',
     'This sky needs graphics hardware that supports textures at least 4,096 pixels wide. Try another device or browser.',
   ],
   allocation: [
@@ -63,7 +63,7 @@ const diagnoses: Record<GraphicsIssue, readonly [string, string]> = {
   draw: ['The sky could not be drawn', 'Graphics rendering stopped. Try rebuilding the sky.'],
 }
 const stages = {
-  assets: 'Loading stars and landscape…',
+  assets: 'Loading stars…',
   renderer: 'Preparing graphics…',
   drawing: 'Drawing the sky…',
   lost: 'Graphics interrupted',

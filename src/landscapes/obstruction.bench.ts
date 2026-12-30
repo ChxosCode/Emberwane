@@ -11,7 +11,7 @@ import {
 } from '../simulation/visibility/sightings'
 import { maskFixture } from './maskFixture'
 import { clearHorizon, obstructionFor } from './obstruction'
-import { landscapes } from './registry'
+import { panoramas } from './registry'
 import { denseReading } from './visibilityReference'
 
 const site = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
@@ -25,7 +25,7 @@ function assessment(name: string, blocked: Obstruction) {
   return { name, blocked, times, candidates: 0, seen: 0, expected: 0 }
 }
 const control = assessment('Clear Horizon', obstructionFor(clearHorizon))
-const landscapesUnderTest = Object.values(landscapes).map((scene) => {
+const landscapesUnderTest = Object.values(panoramas).map((scene) => {
   const mask = maskFixture(scene.id)
   const test = assessment(scene.name, obstructionFor(mask))
   return { scene, mask, test, missed: 0, worst: 0 }

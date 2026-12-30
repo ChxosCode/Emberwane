@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { meteorActionsKey } from '../observer/meteorActions'
-import { useShower } from '../observer/shower'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   ChevronRight,
@@ -41,6 +40,7 @@ const props = defineProps<{
   flights: boolean
 }>()
 const emit = defineEmits<{
+  live: [section: 'sky' | 'find']
   open: []
   close: []
   launch: [id: ExampleId, accept: () => void]
@@ -112,10 +112,6 @@ function description(id: Choice) {
       : 'Choose a shower, place, time and conditions.'
   return (plays(id) ? 'Plays · ' : 'Paused · ') + examples[id].description
 }
-const shower = useShower()
-const mode = computed(() =>
-  !props.map ? 'Demo shower' : props.flights ? shower.value.name : 'Sky map',
-)
 const options = ref<HTMLElement | null>(null)
 const standalone = ref<HTMLDialogElement | null>(null)
 const listing = ref<HTMLButtonElement | null>(null)
@@ -294,22 +290,6 @@ watch(
 </script>
 <template>
   <div class="explore">
-    <button
-      v-if="!inspecting"
-      type="button"
-      aria-label="Explore"
-      aria-describedby="sky-mode"
-      aria-haspopup="dialog"
-      class="launch glass"
-      :class="{ visiting: example }"
-      @click="show"
-    >
-      <span class="mode" id="sky-mode">
-        <span :title="mode">{{ mode }}</span>
-        <span v-if="example" class="example">Example</span>
-      </span>
-      <span class="action"><Compass :size="17" aria-hidden="true" /> Explore</span>
-    </button>
     <dialog
       ref="chooser"
       class="chooser carbon-dialog carbon-surface"
@@ -328,6 +308,7 @@ watch(
           :page="library.host ? 'library' : 'explore'"
           :plain="!!library.host && plain"
           :locked="!!library.host && (library.busy || library.page !== 'list')"
+          @live="emit('live', $event)"
           @leave="leaveWorkspace"
         >
           <div v-show="!library.host" class="cw-fill destinations">
@@ -415,7 +396,10 @@ watch(
               <div v-if="recent" class="work-card">
                 <div class="work-summary">
                   <strong :title="skyName(recent)">{{ skyName(recent) }}</strong>
-                  <span>{{ workspaceLabel[recent.kind] }} · {{ showerName(recent.showerId) }}</span>
+                  <span
+                    >{{ workspaceLabel[recent.kind] }} ·
+                    {{ showerName(recent.showerId, recent.seasonal) }}</span
+                  >
                   <span class="saved-at">{{ autosavedAt(recent) }}</span>
                   <span v-if="recent.diverged" class="difference"
                     >Uses a different sky configuration.</span
@@ -607,42 +591,8 @@ watch(
 </template>
 <style scoped>
 .explore {
+  display: contents;
   pointer-events: auto;
-}
-.launch,
-.mode,
-.action {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.launch {
-  border-radius: 999px;
-  min-height: var(--target);
-  padding-inline: var(--space-4) var(--space-3);
-  gap: var(--space-3);
-  font-size: var(--size-body);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.launch:hover {
-  border-color: var(--action);
-}
-.mode > span:first-child {
-  max-width: clamp(100px, 32vw, 18em);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.example {
-  color: var(--mint);
-}
-.example::before {
-  content: '· ';
-}
-.action {
-  color: var(--action-hover);
-  border-left: 1px solid var(--line-strong);
-  padding-left: var(--space-3);
 }
 .progress {
   width: min(450px, 94vw);
@@ -955,34 +905,5 @@ watch(
 }
 [role='alert'] {
   color: var(--error);
-}
-/* Stack the context on mid-sized screens to leave room for the compass. */
-@media (min-width: 761px) and (max-width: 1379px) and (min-height: 601px) {
-  .visiting .mode {
-    flex-direction: column;
-    align-items: start;
-    gap: 0;
-    font-size: var(--size-note);
-  }
-  .example::before {
-    content: none;
-  }
-}
-@media (max-width: 480px) {
-  .launch {
-    flex-direction: column;
-    align-items: start;
-    gap: 1px;
-    line-height: 1.12;
-    border-radius: var(--radius-panel);
-    padding: var(--space-1) var(--space-3);
-  }
-  .action {
-    padding: 0;
-    border: 0;
-  }
-  .mode {
-    font-size: var(--size-note);
-  }
 }
 </style>

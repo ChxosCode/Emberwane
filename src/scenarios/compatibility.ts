@@ -8,6 +8,7 @@ import {
   modelReason,
   resolveDefaults,
   showerRegistry,
+  showerKey,
   type ShowerDefinition,
   type ShowerModel,
 } from '../simulation/showers'
@@ -80,7 +81,19 @@ export function dependencies(
     : []
   const profiles = new Set(choices.map((c) => profileKey(c.profile)))
   return Object.freeze({
-    generator: arrivalGeneratorVersion(),
+    // The seasonal rule and both scientific revisions belong to the saved
+    // observation even when it opens in a quiet interval.
+    generator:
+      sky.exploration?.activity === 'seasonal'
+        ? [
+            arrivalGeneratorVersion(),
+            'seasonal1',
+            ...catalog.showers.list
+              .filter((item) => item.id === 'PER' || item.id === 'GEM')
+              .map(showerKey)
+              .sort(),
+          ].join(':')
+        : arrivalGeneratorVersion(),
     calibrationVersion: shower.calibrationVersion,
     obstructionRevision: landscape.obstructionRevision,
     sharedScience: catalog.sharedScience,

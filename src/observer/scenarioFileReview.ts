@@ -1,6 +1,7 @@
 import { observingConditions } from '../simulation/visibility/environment'
 import { resolveClouds } from '../simulation/clouds/config'
 import type { ObserverSite } from '../astronomy/earth'
+import { streamForWindow } from '../exploration/seasons'
 import { observeAt } from '../astronomy/observation'
 import { landscapes } from '../landscapes/registry'
 import { resolveTime, type ScenarioValues } from '../scenarios'
@@ -27,7 +28,10 @@ function conditionsAtOpening({ sky, presentation, aurora, clouds }: ScenarioValu
   const unavailable = ['Viewing conditions unavailable for this date']
   if (!isScenarioStart(Math.floor(utc))) return unavailable
   try {
-    const shower = showerRegistry.get(sky.shower.id, sky.shower.version)
+    const shower =
+      sky.exploration?.activity === 'seasonal'
+        ? streamForWindow(utc)
+        : showerRegistry.get(sky.shower.id, sky.shower.version)
     const tick = Math.floor((utc - sky.epochUtcMs) / 1000)
     const calendar = observeAt(sky, tick, shower)
     const frame = presentation.flights || presentation.entries ? streamSky(calendar) : calendar

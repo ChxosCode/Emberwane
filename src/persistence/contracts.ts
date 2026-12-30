@@ -1,4 +1,5 @@
 import type { Scenario, ScenarioIssue } from '../scenarios'
+import { skySettings } from '../exploration/seasons'
 import { sameSettings } from '../observer/workProtection'
 import {
   legacySnapshot,
@@ -24,10 +25,12 @@ export const authoredCheckpointVersion = 3
 export const auroraCheckpointVersion = 4
 export const atmosphereCheckpointVersion = 5
 export const cloudCheckpointVersion = 6
+export const explorationCheckpointVersion = 7
 
 /** The private envelope follows its own working sky, including parked clouds,
  * independently of the latest named opening and the current editor. */
 export function checkpointVersionFor(scenario: Scenario) {
+  if (scenario.sky.exploration) return explorationCheckpointVersion
   if (scenario.clouds) return cloudCheckpointVersion
   if (scenario.sky.atmosphere) return atmosphereCheckpointVersion
   if (scenario.aurora) return auroraCheckpointVersion
@@ -62,6 +65,7 @@ export interface ResumedWorkspace extends OwnedCheckpoint {
 }
 
 interface ScenarioContents {
+  readonly seasonal?: boolean
   readonly atmosphere?: 2
   readonly authoredCount?: number
   readonly auroraMode?: 'off' | 'creative' | 'oval'
@@ -71,6 +75,7 @@ interface ScenarioContents {
 /** Neither saved nor autosaved list rows need the private location or anchor. */
 export function summarizeContents({ meteors, aurora, clouds, sky }: Scenario): ScenarioContents {
   return {
+    ...(sky.exploration?.activity === 'seasonal' && { seasonal: true }),
     ...(sky.atmosphere && { atmosphere: sky.atmosphere }),
     ...(meteors && { authoredCount: meteors.length }),
     ...(aurora && { auroraMode: aurora.enabled ? aurora.placement.kind : 'off' }),
@@ -248,7 +253,8 @@ function decodeCheckpoint(
     version !== authoredCheckpointVersion &&
     version !== auroraCheckpointVersion &&
     version !== atmosphereCheckpointVersion &&
-    version !== cloudCheckpointVersion
+    version !== cloudCheckpointVersion &&
+    version !== explorationCheckpointVersion
   )
     return failure('incompatible', 'This checkpoint version is unsupported.')
   const common = ['owner', 'version', 'revision', 'modifiedAt', 'snapshot'] as const
@@ -291,6 +297,19 @@ export function validateCheckpoint(value: unknown, owner: string | null): Result
   return decodeCheckpoint(value, owner, validateSnapshot)
 }
 
+function sameObservation(a: Scenario, b: Scenario) {
+  if (a.sky.exploration?.activity !== 'seasonal' || b.sky.exploration?.activity !== 'seasonal')
+    return sameSettings(a, b)
+  return (
+    sameSettings(skySettings(a), skySettings(b)) &&
+    sameSettings(a.opening, b.opening) &&
+    sameSettings(a.presentation, b.presentation) &&
+    sameSettings(a.meteors, b.meteors) &&
+    sameSettings(a.aurora, b.aurora) &&
+    sameSettings(a.clouds, b.clouds)
+  )
+}
+
 /** Compare the validated sky, opening and presentation by value. Storage
  * key order, private cursors and experimental inputs cannot cause divergence. */
 export function summarizeCheckpoint(
@@ -315,7 +334,7 @@ export function summarizeCheckpoint(
       landscapeId: snapshot.investigation?.flight.landscapeId ?? sky.landscapeId,
       utcMs: snapshot.observation.utcMs,
       ...summarizeContents(snapshot.scenario),
-      diverged: record !== null && !sameSettings(record.scenario, snapshot.scenario),
+      diverged: record !== null && !sameObservation(record.scenario, snapshot.scenario),
     }),
   )
 }

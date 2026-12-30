@@ -1,4 +1,3 @@
-import { observationTitle } from './setupRoutes'
 import { expect, test, type Locator, type Page } from '../tools/release/browser'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -51,20 +50,20 @@ async function restoreInvalid(page: Page, field: Locator, draft: string, expecte
   await expect(field).toBeFocused()
 }
 
-async function pauseWithoutShortcuts(page: Page, compact = false) {
+async function pauseWithoutShortcuts(page: Page) {
   await page.goto('/')
   await expect(button(page, 'Pause')).toBeVisible()
   await page.keyboard.press('Space')
   await expect(button(page, 'Play')).toBeVisible()
   const original = await page.getByLabel('Simulation UTC').getAttribute('datetime')
-  if (compact) await activate(page, 'More')
+  await activate(page, 'Viewing utilities')
   await activate(page, 'Help', 'Keyboard shortcuts')
   const shortcuts = page.getByRole('checkbox', { name: 'Single-key shortcuts' })
   await reach(page, shortcuts)
   await page.keyboard.press('Space')
   await expect(shortcuts).not.toBeChecked()
   await page.keyboard.press('Escape')
-  await expect(button(page, compact ? 'More' : 'Help')).toBeFocused()
+  await expect(button(page, 'Viewing utilities')).toBeFocused()
   return original!
 }
 
@@ -86,9 +85,10 @@ test('keyboard only: correct an experiment, read and step Flight and Train, then
   page,
 }) => {
   const original = await pauseWithoutShortcuts(page)
-  const settings = observationTitle(page)
+  const settings = button(page, 'More')
   await reach(page, settings, 'Shift+Tab')
   await page.keyboard.press('Enter')
+  await activate(page, 'Settings')
   await restoreInvalid(page, page.getByLabel('Latitude (°)', { exact: true }), '104', '41.8781')
   await page.keyboard.press('Escape')
   await expect(settings).toBeFocused()
@@ -131,13 +131,13 @@ test('keyboard only: reach the compact observer switch and return through the Mo
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const original = await pauseWithoutShortcuts(page, true)
-  await activate(page, 'More', 'Current view')
+  const original = await pauseWithoutShortcuts(page)
+  await activate(page, 'Viewing utilities', 'Current view')
   await expect(region(page, 'Current view')).toContainText(/Geminid radiant.*Paused/)
   await activate(page, 'Refresh')
   await expect(button(page, 'Refresh')).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(button(page, 'More')).toBeFocused()
+  await expect(button(page, 'Viewing utilities')).toBeFocused()
 
   await inspect(page)
   await activate(page, 'Tools', 'After flight', 'Study recovery')
@@ -156,7 +156,7 @@ test('keyboard only: reach the compact observer switch and return through the Mo
   await activate(page, 'Back to flight')
   await expect(region(page, 'Flight inspection')).toBeFocused()
   await activate(page, 'More', 'Leave example')
-  await expect(button(page, 'More')).toBeFocused()
+  await expect(button(page, 'Viewing utilities')).toBeFocused()
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute('datetime', original)
   await expect(button(page, 'Play')).toBeVisible()
 })

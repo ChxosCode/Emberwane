@@ -204,6 +204,7 @@ const tryFireball = inject(fireballCommand)!
       <div class="heading">
         <strong>{{ landscapes[landscape.id].name }}</strong>
         <button
+          v-if="landscape.id !== 'open-sky' || ui.landscapeBookmark"
           class="frame"
           :data-active="!!ui.landscapeBookmark"
           :aria-description="ui.landscapeBookmark ? 'Landscape framed' : 'Current camera view'"
@@ -223,7 +224,11 @@ const tryFireball = inject(fireballCommand)!
           {{ title }}
         </button>
       </div>
-      <p v-if="settings.mode === 'off'">Choose a lighting option to enable the flash.</p>
+      <p v-if="landscape.id === 'open-sky'">
+        Open Sky has no ground to illuminate. Choose a panorama in Observing conditions to see
+        reflected light.
+      </p>
+      <p v-else-if="settings.mode === 'off'">Choose a lighting option to enable the flash.</p>
       <p
         v-else-if="
           !ui.flashActive && ui.utcMs >= ui.thermal.endMs + ui.appearance.exposure.shutterMs
@@ -274,7 +279,7 @@ const tryFireball = inject(fireballCommand)!
           <dd>{{ ui.appearance.exposure.shutterMs }} ms</dd>
         </dl>
       </div>
-      <p>
+      <p v-if="landscape.id !== 'open-sky'">
         Both A/B slots share the landscape. Ground lighting is estimated from the panorama. Surface
         measures a separate reference plane.
       </p>

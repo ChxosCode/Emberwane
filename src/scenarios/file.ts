@@ -5,6 +5,7 @@ import {
   auroraScenarioVersion,
   atmosphereScenarioVersion,
   cloudScenarioVersion,
+  explorationScenarioVersion,
   type Scenario,
   type ScenarioIssue,
 } from './index'
@@ -98,6 +99,8 @@ function explain(issue: ScenarioIssue): string {
     case 'unsupported-format':
       return unsupported
     case 'unknown-resource':
+      if (issue.path === 'sky.exploration.zone')
+        return 'The saved time zone is unavailable in this browser.'
       return issue.path === 'sky.landscapeId'
         ? 'This landscape is unavailable in this version of Emberwane.'
         : 'This meteor shower is unavailable in this version of Emberwane.'
@@ -193,7 +196,8 @@ export async function readScenarioFile(file: Blob): Promise<Review> {
       input.fileVersion !== authoredScenarioVersion &&
       input.fileVersion !== auroraScenarioVersion &&
       input.fileVersion !== atmosphereScenarioVersion &&
-      input.fileVersion !== cloudScenarioVersion)
+      input.fileVersion !== cloudScenarioVersion &&
+      input.fileVersion !== explorationScenarioVersion)
   )
     return failure('Unsupported file version. Try a compatible version of Emberwane.')
   const plain = input.fileVersion === 1

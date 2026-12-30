@@ -379,6 +379,9 @@ export function useObservationWeather(hooks: {
     change,
     cancel,
     install,
+    relocate(observation: Observation) {
+      origin.value = observation
+    },
     edit,
     slide,
     finishSlider,

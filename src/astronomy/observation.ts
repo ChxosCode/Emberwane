@@ -13,6 +13,7 @@ import { calendarRadiant, type Equatorial } from './radiant'
 import { utcAt } from './time'
 
 export interface Observation {
+  readonly exploration?: import('../exploration/seasons').Exploration
   readonly epochUtcMs: number
   readonly site: ObserverSite
 }
@@ -23,7 +24,7 @@ export function equatorialToHorizontal(direction: Equatorial, eciToEnu: Basis) {
 
 /** One absolute sample of the astronomical environment. No UI, camera or mutable clock. */
 export function observeAt(
-  { epochUtcMs, site }: Observation,
+  { epochUtcMs, site, exploration }: Observation,
   elapsedSeconds: number,
   shower: ShowerDefinition = geminidShower,
 ) {
@@ -36,6 +37,7 @@ export function observeAt(
   const sunEnu = ecefToEnu(eciToEcef(sky.sunEciKm, sky), site)
   return {
     ...sky,
+    ...(exploration && { exploration }),
     site,
     observerEcefKm,
     eciToEnu,

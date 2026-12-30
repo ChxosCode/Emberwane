@@ -1,4 +1,4 @@
-import { observationTitle, setupTab, chooseShower } from './setupRoutes'
+import { openObservationSettings, setupTab, chooseShower } from './setupRoutes'
 import { showFlightGraph } from './tools'
 import { expect, test, type Page } from '../tools/release/browser'
 
@@ -54,7 +54,7 @@ test('a framed sky and two staged shower choices survive capture of an invalid l
     guides: { shower: true },
     previousView: { azimuth: 349 },
   })
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   const dialog = page.getByRole('dialog', { name: 'Observation settings' })
   await setupTab(page, 'Meteors')
   await dialog.getByLabel('Sky model').selectOption('thermal')

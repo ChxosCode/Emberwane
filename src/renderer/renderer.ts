@@ -46,7 +46,7 @@ import {
   type LandscapeAssets,
   type InstalledLandscape,
 } from './skyAssets'
-import { landscapes } from '../landscapes/registry'
+import { landscapes, type LandscapeId } from '../landscapes/registry'
 import { installLunarSurface } from './lunarSurface'
 import { createIllumination } from './illumination'
 import { createLandscape, type LandscapeLight } from './landscape'
@@ -64,6 +64,7 @@ export async function createRenderer(
   openingTerrain: LoadTerrain | null,
   previous?: SkyAssets,
   invalidate: () => void = () => {},
+  openingLandscape?: LandscapeId,
 ) {
   signal.throwIfAborted()
   // Get the actual device limit before requesting the opening panorama.
@@ -71,7 +72,7 @@ export async function createRenderer(
   const context = canvas.getContext('webgl2', { alpha: true, antialias: false })
   if (!context) throw new GraphicsError('webgl')
   const limit = textureLimit(context)
-  let assets = previous ?? (await skyAssets(signal, limit, openingTerrain))
+  let assets = previous ?? (await skyAssets(signal, limit, openingTerrain, openingLandscape))
   const resources: { dispose(): void }[] = []
   function dispose() {
     while (resources.length) resources.pop()!.dispose()
@@ -82,7 +83,7 @@ export async function createRenderer(
     preparing()
     const renderer = new WebGLRenderer({ canvas, context, antialias: false })
     resources.push(renderer)
-    let texture: Texture
+    let texture: Texture | null
     try {
       texture = uploadPanorama(renderer, assets.landscape)
     } catch (error) {
@@ -122,9 +123,11 @@ async function compactFallback(
 
 // Validate startup and replacements before touching any active uniforms.
 // Both the ordinary image and ImageBitmap paths use top-down UVs.
-function uploadPanorama(renderer: WebGLRenderer, { image }: LandscapeAssets) {
+function uploadPanorama(renderer: WebGLRenderer, { id, image }: LandscapeAssets) {
   const gl = renderer.getContext()
   if (gl.isContextLost()) throw new GraphicsError('lost')
+  if (id === 'open-sky') return null
+  if (!image) throw new GraphicsError('landscape')
   if (image.width > renderer.capabilities.maxTextureSize) throw new LandscapeAllocationError()
   const texture = new Texture(image)
   texture.flipY = false
@@ -144,13 +147,14 @@ function assemble(
   renderer: WebGLRenderer,
   canvas: HTMLCanvasElement,
   assets: SkyAssets,
-  initialPanorama: Texture,
+  initialPanorama: Texture | null,
   resources: { dispose(): void }[],
   dispose: () => void,
   invalidate: () => void,
 ) {
   const { catalog } = assets
-  let definition = landscapes[assets.landscape.id]
+  const openSky = { value: false }
+  let ambientLux = 0
   const ridgeline = { value: initialPanorama }
   const centerBearing = { value: 0 }
   const bandBounds = { value: new Vector2() }
@@ -158,11 +162,17 @@ function assemble(
   let installedHorizon = assets.landscape.mask
   let horizon = installedHorizon
   const artificialLight = { value: 0 }
-  function orientLandscape(landscape: InstalledLandscape, texture: Texture) {
-    definition = landscapes[landscape.id]
+  function orientLandscape(landscape: InstalledLandscape, texture: Texture | null) {
+    const definition = landscapes[landscape.id]
     horizon = installedHorizon = landscape.mask
     ridgeline.value = texture
+    openSky.value = definition.id === 'open-sky'
+    if (definition.id === 'open-sky') {
+      prairieLighting.value = false
+      return
+    }
     const { projection, centerAzimuthDeg, lighting } = definition
+    ambientLux = lighting.ambientLux
     centerBearing.value = MathUtils.degToRad(centerAzimuthDeg)
     bandBounds.value.set(projection.bottomDeg, projection.topDeg)
     prairieLighting.value = lighting.material === 'prairie'
@@ -174,7 +184,7 @@ function assemble(
     dispose() {
       disposed = true
       pending?.rollback()
-      ridgeline.value.dispose()
+      ridgeline.value?.dispose()
     },
   })
 
@@ -191,13 +201,13 @@ function assemble(
         pending = undefined
         if (next.image !== assets.landscape.image) releaseLandscape(assets.landscape)
         assets = { ...assets, landscape: next }
-        previous.dispose()
+        previous?.dispose()
       },
       rollback() {
         if (pending !== swap) return
         pending = undefined
         orientLandscape(assets.landscape, previous)
-        texture.dispose()
+        texture?.dispose()
       },
     }
     pending = swap
@@ -287,6 +297,7 @@ function assemble(
         airRange: sky.air.uniforms.airRange,
         groundLight: sky.air.uniforms.groundLight,
         ridgeline,
+        openSky,
         centerBearing,
         bandBounds,
         prairieLighting,
@@ -475,7 +486,7 @@ function assemble(
       const referenceLux = light
         ? Math.PI * luminance(clearSky.clearSample({ azimuthDeg: 0, altitudeDeg: 90 }).skyMag)
         : 0
-      landscape.setAurora(light, Math.max(referenceLux, definition.lighting.ambientLux))
+      if (!openSky.value) landscape.setAurora(light, Math.max(referenceLux, ambientLux))
     } else releaseAurora()
     transport = playing ? rate : 0
     sampleGrassMotion(
@@ -565,7 +576,7 @@ function assemble(
           cloudFlash,
         )
         sky.render(renderer, camera, backdrop, perception, true)
-        landscape.update(ground ?? null, definition.lighting.ambientLux)
+        if (!openSky.value) landscape.update(ground ?? null, ambientLux)
         scene.background = flash.visible ? null : backdrop.texture
         const requested = cloudQuality?.value ?? 'balanced'
         const args = [
@@ -608,7 +619,7 @@ function assemble(
       return
     }
     sky.render(renderer, camera, backdrop, perception)
-    landscape.update(mapMode.value && surfaces ? surfaces : null, definition.lighting.ambientLux)
+    if (!openSky.value) landscape.update(mapMode.value && surfaces ? surfaces : null, ambientLux)
     scene.background = flash.visible ? null : backdrop.texture
     flights.update(camera, frame, extinction, train)
     while (strips.length < samples.length) {

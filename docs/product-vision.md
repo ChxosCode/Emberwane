@@ -74,7 +74,7 @@ The intended experience lets supported showers become active in season without r
 
 Let the simulation handle radiant, velocity, material, color, breakup and any resulting wake or train. Preserve the joy of catching a brief event, replaying it slowly and learning where it came from. A drifting train can be worth watching without requiring anyone to understand atmospheric chemistry.
 
-**Current implementation.** The [current setup](guides/observation.md#set-up-your-own-observation) selects one generated shower and uses UTC. [Flight](inspection.md), [Train](trains.md), [Recovery](recovery.md) and [authored meteors](authored-meteors.md) remain available pending implementation of the [approved meteor decisions](product-realignment.md#meteors-and-replay).
+**Current implementation.** The [daylight timeline and place search](guides/observation.md#move-through-time-and-change-location) use local time and UTC. New observations follow supported seasons. Older skies retain their configured stream. [Flight](inspection.md), [Train](trains.md), [Recovery](recovery.md) and [authored meteors](authored-meteors.md) remain available pending implementation of the [approved meteor decisions](product-realignment.md#meteors-and-replay).
 
 ### Protect the observation
 

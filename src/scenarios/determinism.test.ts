@@ -180,7 +180,7 @@ it.each(matrix)('replays $id $model across cadence, seek and rewind', ({ guide, 
   play([1000 / 60])
   time.skip(-10, wall)
   expect(frame()).toBeUndefined()
-  expect(time.bookmark().utcMs).toBe(openingUtcMs)
+  expect(time.bookmark().utcMs).toBe(checkpoints[2]! - 10000)
   play([8, 41, 17, 26])
   for (const at of [...checkpoints].reverse()) {
     // Displace the cached minute so every direct seek needs fresh discovery.

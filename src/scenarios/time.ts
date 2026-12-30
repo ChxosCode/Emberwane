@@ -1,16 +1,13 @@
-import { MS_PER_DAY, utcAt } from '../astronomy/time'
+import { MS_PER_DAY, utcAt, firstUtcMs, afterLastUtcMs } from '../astronomy/time'
 
 /** Relative positions always refer to the configured start, even after a seek. */
 export type ScenarioTime =
   | { readonly kind: 'absolute'; readonly utcMs: number }
   | { readonly kind: 'relative'; readonly offsetMs: number }
 
-const firstStartMs = Date.UTC(1900, 0, 1)
-const afterLastStartMs = Date.UTC(2101, 0, 1)
-
 /** The start anchors the arrival query grid, which requires whole milliseconds. */
 export function isScenarioStart(value: number): boolean {
-  return Number.isSafeInteger(value) && value >= firstStartMs && value < afterLastStartMs
+  return Number.isSafeInteger(value) && value >= firstUtcMs && value < afterLastUtcMs
 }
 
 export function resolveTime(epochUtcMs: number, time: ScenarioTime): number {

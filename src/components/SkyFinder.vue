@@ -5,6 +5,7 @@ import {
   Compass,
   Diamond,
   LocateFixed,
+  MapPin,
   Scan,
   Search,
   SlidersHorizontal,
@@ -15,7 +16,7 @@ import { useCelestial, type SkyChoice } from '../observer/useCelestial'
 import type { AuthoredSky } from '../observer/authoredSky'
 import { auroraPresets } from '../simulation/aurora/config'
 import { useAurora } from '../observer/useAurora'
-import { useShower } from '../observer/shower'
+import { searchPlaces, type Destination as Place } from '../exploration/places'
 import type { ExampleId } from '../observer/examples'
 import {
   findInObservation,
@@ -27,6 +28,7 @@ import {
 const props = defineProps<{
   sky: AuthoredSky
   active: boolean
+  season: string | null
   clouds: string
   backLabel: string
   featured: boolean
@@ -35,6 +37,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   back: []
+  place: [target: Place]
   close: []
   aimAurora: []
   object: [target: SkyChoice, aim: boolean]
@@ -44,7 +47,39 @@ const emit = defineEmits<{
   setup: [showerId: string]
 }>()
 const nav = useCelestial()
-const shower = useShower()
+const places = ref<SearchResult[]>([])
+const placesState = ref<'ready' | 'pending' | 'failed'>('ready')
+watch(
+  () => (nav.findOpen ? nav.query.trim() : ''),
+  (text, _, cleanup) => {
+    places.value = []
+    placesState.value = 'ready'
+    if (text.length < 2) return
+    placesState.value = 'pending'
+    let current = true
+    const timer = window.setTimeout(async () => {
+      try {
+        const list = await searchPlaces(text, 5)
+        if (!current) return
+        places.value = list.map((place) => ({
+          kind: 'place',
+          key: 'place:' + place.site.latitudeDeg + ',' + place.site.longitudeDeg + place.place.name,
+          group: 'Places',
+          name: place.place.name,
+          subtitle: place.region + ' · Preview location',
+          place,
+        }))
+        placesState.value = 'ready'
+      } catch {
+        if (current) placesState.value = 'failed'
+      }
+    }, 140)
+    cleanup(() => {
+      current = false
+      clearTimeout(timer)
+    })
+  },
+)
 const aurora = useAurora()
 const query = useTemplateRef('query')
 const resultsBox = useTemplateRef('matches')
@@ -54,7 +89,7 @@ const actions = computed(() =>
   nav.findOpen
     ? findInObservation(
         nav.query,
-        shower.value.name,
+        props.season ?? 'No supported shower in season',
         aurora.config.enabled ? auroraPresets[aurora.config.preset] : 'Off',
         props.sky.events,
         props.active,
@@ -64,7 +99,7 @@ const actions = computed(() =>
     : [],
 )
 const results = computed(() =>
-  nav.findOpen ? mergeResults(nav.query, nav.results, actions.value) : [],
+  nav.findOpen ? [...mergeResults(nav.query, nav.results, actions.value), ...places.value] : [],
 )
 const current = computed(() =>
   Math.max(
@@ -136,7 +171,8 @@ function choose(item: SearchResult, aim = false) {
     return
   }
   preview.value = null
-  if (item.kind === 'setup') emit('setup', item.showerId)
+  if (item.kind === 'place') emit('place', item.place)
+  else if (item.kind === 'setup') emit('setup', item.showerId)
   else if (item.kind === 'object') emit('object', item.target, aim)
   else if (item.kind === 'control') emit('control', item.destination)
   else emit('meteor', item.id)
@@ -208,7 +244,7 @@ function close() {
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
-          placeholder="Find objects and controls"
+          placeholder="Objects, places and controls"
           :aria-describedby="nav.results.length ? 'finder-hint' : undefined"
           aria-controls="sky-results"
         />
@@ -231,8 +267,20 @@ function close() {
       <span><Scan :size="14" aria-hidden="true" /> Frame</span>
     </div>
     <div ref="matches" id="sky-results" aria-label="Sky results" role="region" tabindex="-1">
+      <button
+        v-if="placesState === 'failed'"
+        class="carbon-button"
+        type="button"
+        @click="emit('control', 'location')"
+      >
+        Place index unavailable · Enter coordinates
+      </button>
       <p v-if="!results.length" role="status" class="empty">
-        No matches. Try a star, HIP number, comet, meteor, control or example.
+        {{
+          placesState === 'pending'
+            ? 'Searching places…'
+            : 'No matches. Try a star, HIP number, comet, place, control or example.'
+        }}
       </p>
       <template v-else>
         <div v-if="!nav.query.trim()" class="region">Looking toward {{ nav.centerRegion }}</div>
@@ -257,6 +305,7 @@ function close() {
                 :size="17"
                 aria-hidden="true"
               />
+              <MapPin v-if="result.kind === 'place'" :size="16" aria-hidden="true" />
               <Diamond v-if="result.kind === 'meteor'" :size="16" aria-hidden="true" />
               <Compass v-if="result.kind === 'visit'" :size="17" aria-hidden="true" />
               <span class="name"

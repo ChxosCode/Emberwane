@@ -1,4 +1,4 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { test, expect, type Page } from '../tools/release/browser'
 import { expectFlightModel, delayOneReply, openTool, showModels, showFlightGraph } from './tools'
 
@@ -108,7 +108,7 @@ test('a missing initial solution reports failure and can be retried from the sam
   await delayOneReply(page, 'initial')
   await page.goto('/')
   await click(page, 'Pause')
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await page.getByLabel('Start time (UTC)').fill('08:01:26')
   await setupTab(page, 'Meteors')
   await page.getByLabel('Show Geminid flights').check()

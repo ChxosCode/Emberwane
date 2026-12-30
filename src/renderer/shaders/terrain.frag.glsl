@@ -1,5 +1,6 @@
 varying vec3 ray;
 uniform bool mapMode;
+uniform bool openSky;
 uniform vec2 airRange;
 uniform vec3 groundLight;
 uniform vec2 bandBounds;
@@ -43,6 +44,14 @@ vec2 grassOffset(vec3 d, float span) {
 
 void main() {
   vec3 d = normalize(ray);
+  // Match the observer's clear horizon exactly. Leave all atmospheric and
+  // celestial lighting above it intact, even for a partially set object.
+  if (openSky) {
+    if (d.y >= 0.0) discard;
+    float rim = exp(22.0 * d.y);
+    gl_FragColor = vec4(vec3(0.022, 0.027, 0.035) + vec3(0.060, 0.076, 0.097) * rim, 1.0);
+    return;
+  }
   float azimuth = atan(d.x, -d.z) - centerBearing;
   float elevation = asin(clamp(d.y, -1.0, 1.0));
   float u = azimuth / 6.2831853 + 0.5;

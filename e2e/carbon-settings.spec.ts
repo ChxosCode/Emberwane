@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
-import { observationTitle, chooseShower, setupTab } from './setupRoutes'
+import { openObservationSettings, chooseShower, setupTab } from './setupRoutes'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const guard = (p: Page) => p.getByRole('dialog', { name: 'Discard unfinished changes?' })
@@ -9,7 +9,7 @@ test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await button(page, 'Pause').click()
-  await observationTitle(page).click()
+  await openObservationSettings(page)
 })
 
 test('a changed observation is protected on close, after a rail detour and on backdrop dismissal', async ({
@@ -37,7 +37,7 @@ test('a changed observation is protected on close, after a rail detour and on ba
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(utc).toHaveAttribute('datetime', instant!)
   await expect(button(page, 'Play')).toBeVisible()
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await expect(start).toHaveValue('08:01:20')
 })
 
@@ -57,7 +57,7 @@ test('Escape corrects the field first and explicit Cancel abandons the edited fo
   await expect(latitude).toHaveValue('43')
   await button(page, 'Cancel observation settings').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await expect(latitude).toHaveValue('41.8781')
 })
 
@@ -73,7 +73,7 @@ test('browsing, restoring original values and reverting a shower choice need no 
   await start.fill('08:01:20')
   await button(page, 'Close observation settings').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(observationTitle(page)).toBeFocused()
+  await expect(button(page, 'More')).toBeFocused()
 })
 
 test('closing a pending landscape change stops the request without a second decision', async ({
@@ -96,7 +96,7 @@ test('closing a pending landscape change stops the request without a second deci
     release()
     await page.unrouteAll({ behavior: 'wait' })
   }
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await setupTab(page, 'Sky & display')
-  await expect(settings(page).getByLabel('Landscape', { exact: true })).toHaveValue('open-prairie')
+  await expect(settings(page).getByLabel('Landscape', { exact: true })).toHaveValue('open-sky')
 })

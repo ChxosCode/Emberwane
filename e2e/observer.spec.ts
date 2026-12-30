@@ -1,4 +1,4 @@
-import { observationTitle, setupTab } from './setupRoutes'
+import { openObservationSettings, setupTab } from './setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { openActivity, openSubject } from './observationRoutes'
 import { waitForSurvey } from './tools'
@@ -191,7 +191,7 @@ test('map inputs respect UTC midnight, location, seasonal coverage and validatio
   page,
 }) => {
   await page.keyboard.press('Space')
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   const dialog = page.getByRole('dialog')
   await setupTab(page, 'Meteors')
   await dialog.getByLabel('Show Geminid flights').uncheck()
@@ -222,7 +222,7 @@ test('map inputs respect UTC midnight, location, seasonal coverage and validatio
     'datetime',
     '2024-03-01T00:00:05.000Z',
   )
-  await expect(observationTitle(page)).toContainText('1 Mar 2024')
+  await expect(page.getByRole('button', { name: 'Change time' })).toContainText('1 Mar 2024')
   await page.keyboard.press('j')
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
     'datetime',
@@ -334,20 +334,24 @@ test('a fading marker from before the start seeks to its precise entry and recen
   const clock = page.getByLabel('Simulation UTC')
   const earlier = await clock.getAttribute('datetime')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   await expect(page.getByLabel('Start time (UTC)')).toHaveValue('08:00:00')
   await click('Close observation settings')
   await click('Rewind 10 seconds')
-  await expect(clock).toHaveAttribute('datetime', earlier!)
-  await expect(page.getByRole('button', { name: 'Previous minute' })).toBeDisabled()
+  await expect(clock).toHaveAttribute(
+    'datetime',
+    new Date(Date.parse(earlier!) - 10000).toISOString(),
+  )
+  await expect(page.getByRole('button', { name: 'Previous minute' })).toBeEnabled()
+  await page.keyboard.press('l')
   await page.keyboard.press('l')
   await page.keyboard.press('l')
   await expect(clock).toHaveAttribute('datetime', /T08:00:/)
   await page.keyboard.press('j')
   await page.keyboard.press('j')
-  await expect(clock).toHaveAttribute('datetime', /T08:00:00.000Z/)
-  await expect(page.getByRole('button', { name: 'Previous minute' })).toBeDisabled()
-  await observationTitle(page).click()
+  await expect(clock).toHaveAttribute('datetime', earlier!)
+  await expect(page.getByRole('button', { name: 'Previous minute' })).toBeEnabled()
+  await openObservationSettings(page)
   await expect(page.getByLabel('Start time (UTC)')).toHaveValue('08:00:00')
 })
 
@@ -355,7 +359,7 @@ test.describe('entry inspector on touch screens', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   test('toggles the panels, inspects a crossing and returns to the demo', async ({ page }) => {
     await page.getByRole('button', { name: 'Pause', exact: true }).tap()
-    await observationTitle(page).tap()
+    await openObservationSettings(page, 'tap')
     await setupTab(page, 'Meteors')
     await page.getByLabel('Show Geminid flights').uncheck()
     await page.getByLabel('Show entry markers').check()

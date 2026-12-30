@@ -1,6 +1,6 @@
-import { observationTitle } from '../e2e/setupRoutes'
+import { openObservationSettings } from '../e2e/setupRoutes'
 import { expectFlightModel } from '../e2e/tools'
-import { openActivity } from '../e2e/observationRoutes'
+import { openActivity, seekUtc } from '../e2e/observationRoutes'
 import { edit, trial, mass } from './experiment'
 import { interceptFlightEdits } from '../e2e/fixtures/experiment'
 import { nameSky, openSky, rows } from '../e2e/fixtures/workspaceRows'
@@ -48,7 +48,8 @@ test('Flight', async ({ profile }) => {
   const reference = events.find((event) => event.shower.startsWith('PER.'))!
   const p = await profile.launch()
   await start(p)
-  await click(p, 'Explore', 'Watch Perseids', 'Pause', 'Rewind 10 seconds')
+  await click(p, 'Explore', 'Watch Perseids', 'Pause')
+  await seekUtc(p, reference.watchStartUtc)
   await showSeed(p)
   await seed(p).fill('37')
   await seed(p).press('Enter')
@@ -168,7 +169,7 @@ test('Flight', async ({ profile }) => {
 test('Previous experiment', async ({ profile }) => {
   const p = await profile.launch()
   await start(p)
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await p.getByLabel('Start time (UTC)').fill('08:01:26')
   await click(p, 'Restart observation')
   await openActivity(p)

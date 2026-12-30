@@ -1,4 +1,4 @@
-import { observationTitle } from './setupRoutes'
+import { openObservationSettings } from './setupRoutes'
 import { showFlightGraph } from './tools'
 import { measureCheckpoints } from './fixtures/checkpointTransactions'
 import { expect, test, type Page } from '../tools/release/browser'
@@ -184,7 +184,7 @@ test('an unfinished form and its applied custom observation share one private sl
   await measureCheckpoints(page)
   await page.goto('/')
   await click(page, 'Pause', 'Explore', 'Watch Perseids', 'Pause')
-  await observationTitle(page).click()
+  await openObservationSettings(page)
   const dialog = page.getByRole('dialog', { name: 'Observation settings' })
   const latitude = dialog.getByLabel('Latitude (°)', { exact: true })
   await latitude.fill('-91')

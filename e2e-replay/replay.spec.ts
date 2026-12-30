@@ -2,6 +2,7 @@ import { expect, test, type Page } from '../tools/release/browser'
 import { engines } from '../tools/release/deviceCandidate'
 import { casesFor, readings as labels, type ReplayCase } from '../tools/release/replayCases'
 import manifest from '../docs/gold/pre-gold/manifest.json' with { type: 'json' }
+import { seekUtc } from '../e2e/observationRoutes'
 import { waitForSurvey } from '../e2e/tools'
 
 const { guidedObservations } = manifest
@@ -149,8 +150,8 @@ for (const c of casesFor(engine)) {
     const away: View = [gem ? 169 : 0, 15, 20]
     const toward: View = gem ? [349, 45, 72] : [180, 60, 72]
     await p.goto('/e2e/fixtures/scenario.html')
-    await click(p, 'Pause', 'Explore', 'Watch ' + name, 'Pause', 'Rewind 10 seconds')
-    await expect(time(p)).toHaveAttribute('datetime', ref.watchStartUtc)
+    await click(p, 'Pause', 'Explore', 'Watch ' + name, 'Pause')
+    await seekUtc(p, ref.watchStartUtc)
     await waitForSurvey(p)
     await activity(p, name)
     // Retain both pinned entries but isolate Last meteor from faint neighbors.
@@ -190,7 +191,10 @@ for (const c of casesFor(engine)) {
     const passed = await pass(p, afterMs)
     await expect(last(p)).toBeDisabled()
     await click(p, 'Rewind 10 seconds')
-    await expect(time(p)).toHaveAttribute('datetime', ref.watchStartUtc)
+    await expect(time(p)).toHaveAttribute(
+      'datetime',
+      new Date(Date.parse(passed) - 10_000).toISOString(),
+    )
     await verifyCamera(p, away)
     await aim(p, toward)
     await expect(last(p)).toBeDisabled()

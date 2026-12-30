@@ -104,10 +104,10 @@ const terms = [
         <details>
           <summary>Camera and keyboard navigation</summary>
           <p>
-            Choose <strong>Camera</strong> in the toolbar or <strong>More → Camera</strong> on a
-            small screen. Use the buttons or enter azimuth, altitude and field of view in degrees.
-            The sky holds still while Camera is open and resumes at the same speed if it was
-            playing.
+            Choose <strong>Camera</strong> in the toolbar or in
+            <strong>{{ inspection.inspecting ? 'More' : 'Viewing utilities' }}</strong> on a small
+            screen. Use the buttons or enter azimuth, altitude and field of view in degrees. The sky
+            holds still while Camera is open and resumes at the same speed if it was playing.
           </p>
           <p>
             Enter or leave a field to apply a value. Escape restores an unfinished edit first.
@@ -268,6 +268,37 @@ const terms = [
         </details>
         <template v-else>
           <details v-if="map">
+            <summary>Travel through time and change location</summary>
+            <p>
+              Choose the clock to preview a different moment. Drag the daylight strip, enter a date
+              and time, or step by minutes, hours, days, months or years.
+              <strong>Now</strong> visits the present once.
+            </p>
+            <p>
+              The daylight strip follows the Sun, even when sunlight is hidden. Local uses the
+              observing site’s clock. UTC shows the same instant worldwide. Some local times repeat
+              or disappear when clocks change. Historical time zones are approximate.
+            </p>
+            <p>
+              Choose the location at upper left or search in <strong>Find</strong>.
+              <strong>Same moment</strong> keeps UTC. <strong>Same local time</strong> keeps the
+              date and clock reading at the new place. Check the zone if entering coordinates.
+            </p>
+            <p>
+              Keep the preview to continue exploring, or cancel to return. The landscape, camera and
+              saved opening stay yours. Leaving a guided visit restores the sky you left.
+            </p>
+            <p>
+              In new seasonal skies, the Geminids appear in December and the Perseids around August.
+              On other dates you can enjoy a quiet sky. Older observations can retain a fixed
+              shower.
+            </p>
+            <p>
+              The bell keeps recent updates and warnings in this session. Clearing history leaves
+              any outstanding recovery actions available.
+            </p>
+          </details>
+          <details v-if="map">
             <summary>Find and replay meteors</summary>
             <p v-if="featured">
               <template v-if="example === 'watchPerseids'"
@@ -284,7 +315,7 @@ const terms = [
               can differ from the featured meteor.
             </p>
             <p>
-              With flights on, open <strong>{{ shower.name }} activity</strong> beside playback.
+              In season with flights on, open the <strong>activity</strong> control beside playback.
               Choose <strong>Local entries → Find a meteor</strong> or
               <strong>All sky → Sighting</strong> for the next reference sighting. In Classical and
               Thermal, pause or slow to 1× to see flights.
@@ -303,7 +334,7 @@ const terms = [
             <summary>Visit another shower or configure a sky</summary>
             <p>
               Explore holds the clock. Choose <strong>Watch Geminids</strong> for December or
-              <strong>Watch Perseids</strong> for August. Choose <strong>Leave example</strong> to
+              <strong>Watch Perseids</strong> for August. Choose <strong>Leave visit</strong> to
               return.
             </p>
             <p v-if="map">
@@ -314,11 +345,11 @@ const terms = [
             <p v-if="example">Your previous sky · {{ actions.leave.detail }}</p>
             <p>
               <strong>Explore → Custom observation</strong> opens
-              <strong>Observation settings</strong>, just like selecting the sky name at the top
-              left. Changing <strong>Meteor shower</strong> keeps your location, date and time.
-              <strong>Use peak date</strong> changes only the UTC date in your selected year.
-              <strong>Use Chicago preset</strong> replaces the site and sets the shower’s 2026
-              preset date at 08:00 UTC.
+              <strong>Observation settings</strong>, also available under
+              <strong>More → Settings</strong>. Changing <strong>Meteor shower</strong> keeps your
+              location, date and time. <strong>Use peak date</strong> changes only the UTC date in
+              your selected year. <strong>Use Chicago preset</strong> replaces the site and sets the
+              shower’s 2026 preset date at 08:00 UTC.
             </p>
             <p>
               Activity compares the incoming stream with its peak. Check the viewing conditions and
@@ -531,9 +562,10 @@ const terms = [
               <strong>{{
                 inspection.inspecting ? 'Observing conditions' : 'Sky conditions'
               }}</strong>, switch <strong>Landscape</strong> to compare the same sky above different
-              terrain. The landscapes are illustrative and independent of your location and sky
-              brightness. Open <strong>Landscape details</strong> to turn the camera using the
-              horizon profile.
+              terrain. <strong>Open Sky</strong> leaves the view unobstructed down to the
+              astronomical horizon. Objects below it stay hidden. The painted landscapes are
+              independent of your location and sky brightness. With either panorama, open
+              <strong>Landscape details</strong> to turn the camera using the horizon profile.
             </p>
             <p>
               In <strong>Open Prairie</strong>, enable <strong>Grass motion</strong> under Landscape
@@ -542,7 +574,7 @@ const terms = [
               also hold and rewind the breeze.
             </p>
             <p>
-              For either landscape, choose <strong>Landscape quality</strong> under Landscape
+              For either panorama, choose <strong>Landscape quality</strong> under Landscape
               details. Auto picks a size for your display. Compact (4K) uses less memory. High (8K)
               shows finer detail and falls back to Compact if your device cannot display it. Both
               sizes use the same terrain for visibility calculations. Your preference lasts until
@@ -611,8 +643,8 @@ const terms = [
           <p>
             Choose <strong>Explore → Winter’s Last Light</strong> to watch three authored Geminids
             over Mountain Valley, or start with your own sky. Open
-            <strong>Explore → Scenario</strong> or <strong>More → Scenario</strong>. The live
-            observation waits here.
+            <strong>Explore → Scenario</strong> or <strong>Viewing utilities → Scenario</strong>.
+            The live observation waits here.
           </p>
           <p>
             Choose <strong>Edit opening</strong> for a fixed UTC or signed seconds from the
@@ -652,7 +684,7 @@ const terms = [
             scenario can specify autoplay. Saving an example keeps your way back.
           </p>
           <p>
-            Choose <strong>Explore → My scenarios</strong> to open or manage skies.
+            Choose <strong>More → Library</strong> to open or manage skies.
             <strong>Save changes</strong> keeps the original opening unless you applied a new one.
             <strong>Save a copy</strong>
             creates a variation and can use your current time and view. Duplicate copies the saved
@@ -685,8 +717,8 @@ const terms = [
           <p>
             Reloading starts a fresh sky. Choose <strong>Explore → Resume work</strong> or find your
             autosave in <strong>My scenarios</strong>, including under <strong>Unnamed sky</strong>.
-            The autosave time is local. Sky times use UTC. Reopen Observation settings to see an
-            unfinished form.
+            The autosave time uses your device’s clock. The sky clock uses the chosen site’s time
+            zone by default. Reopen Observation settings to see an unfinished form.
           </p>
           <p>
             An autosave can include your observation location, study settings and unfinished fields.

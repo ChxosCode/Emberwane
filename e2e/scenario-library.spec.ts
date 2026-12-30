@@ -1,4 +1,4 @@
-import { observationTitle } from './setupRoutes'
+import { openObservationSettings } from './setupRoutes'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -227,12 +227,12 @@ test('canceled and failed saves protect a configured observation and the replace
   page: p,
 }) => {
   await start(p)
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   const time = p.getByLabel('Start time (UTC)')
   await time.fill('07:45:09')
   await click(p, 'Restart observation')
   await expect(utc(p)).toHaveAttribute('datetime', /07:45:09/)
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await time.fill('09:54:03')
   await click(p, 'Restart observation')
   await expect(dialog(p, 'Unsaved sky')).toBeVisible()

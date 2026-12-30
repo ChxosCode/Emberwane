@@ -43,6 +43,7 @@ afterEach(() => {
 
 const observer = flightObserver(winter.site)
 const masks = {
+  'open-sky': obstructionFor(maskFixture('open-sky')),
   'open-prairie': obstructionFor(maskFixture('open-prairie')),
   'mountain-valley': obstructionFor(maskFixture('mountain-valley')),
 }

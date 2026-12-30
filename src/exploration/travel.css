@@ -1,0 +1,126 @@
+dialog.travel {
+  pointer-events: auto;
+  color: var(--carbon-text);
+  background: var(--carbon-panel);
+  border: none;
+  border-radius: var(--carbon-radius);
+  box-shadow: var(--carbon-shadow);
+  overflow: auto;
+  overscroll-behavior: contain;
+  user-select: text;
+}
+.travel::backdrop {
+  background: none;
+  backdrop-filter: none;
+}
+.travel .body {
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+.travel .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.travel h2 {
+  padding: 0;
+  margin: 0;
+  font: 600 15px/1.25 var(--carbon-sans);
+}
+.travel small {
+  font: 400 12px/1.4 var(--carbon-sans);
+  color: var(--carbon-soft);
+}
+.travel .error {
+  font-size: 13px;
+  color: var(--carbon-warning);
+}
+.travel .segments {
+  display: flex;
+  border-radius: var(--carbon-control);
+  background: var(--carbon-deep);
+  gap: 2px;
+  padding: 2px;
+}
+.travel .segments button {
+  --state-mark: none;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: calc(var(--carbon-row) - 4px);
+  border-radius: var(--carbon-control);
+  color: var(--carbon-soft);
+}
+.travel .segments button:hover {
+  background: var(--carbon-hover);
+}
+.travel .segments button[aria-pressed='true'] {
+  color: var(--carbon-text);
+  font-weight: 600;
+  background: var(--carbon-selected);
+  --state-mark: none;
+}
+.travel .segments button[aria-pressed='true']:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.travel :is(input:not([type='range']), select, .action) {
+  min-height: var(--carbon-row);
+  min-width: 0;
+  background-color: var(--carbon-field);
+  color: var(--carbon-text);
+  font: 500 13px/1.25 var(--carbon-sans);
+  font-variant-numeric: tabular-nums;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--carbon-control);
+}
+.travel :is(input:not([type='range']), select):focus-visible {
+  color-scheme: light;
+  color: var(--carbon-focus-text);
+  background-color: var(--carbon-focus);
+  box-shadow: none;
+}
+.travel :is(input:not([type='range']), select, .action):enabled:hover:not(:focus-visible) {
+  background-color: var(--carbon-hover);
+}
+.travel .commit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 11px;
+  border-top: 1px solid var(--carbon-line);
+  gap: 8px;
+}
+.travel .commit .row {
+  margin-left: auto;
+}
+.travel .commit button {
+  font-size: 13px;
+  gap: 4px;
+}
+.travel .commit svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .travel .body {
+    padding: 12px;
+    gap: 10px;
+  }
+  .travel :is(input:not([type='range']), select) {
+    font-size: 16px;
+  }
+}
+@media (max-height: 480px) {
+  .travel .body {
+    padding: 9px 12px;
+    gap: 7px;
+  }
+  .travel .commit {
+    padding-top: 7px;
+  }
+}

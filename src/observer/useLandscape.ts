@@ -21,6 +21,7 @@ import type { View } from './view'
 type Intent = 'navigation' | 'setup' | 'live'
 type Commit = () => void
 interface Hooks {
+  readonly initialId?: LandscapeId
   readonly view: View
   readonly reducedMotion: () => boolean
   readonly meteor: () => Horizontal | null
@@ -43,7 +44,7 @@ export function createLandscapeController(
   horizon = createTerrainLoader(),
 ) {
   const state = shallowReactive({
-    id: defaultLandscape as LandscapeId,
+    id: hooks.initialId ?? defaultLandscape,
     quality: 'auto' as LandscapeQuality,
     requestedQuality: null as LandscapeQuality | null,
     activeQuality: 'compact' as ActiveQuality,

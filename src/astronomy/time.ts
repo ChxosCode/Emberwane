@@ -1,5 +1,9 @@
 /** Simulation epochs are UTC Unix milliseconds. Durations are SI seconds on
  * the JS time line (86400 seconds per day, no separately addressable 23:59:60). */
+// Inclusive and exclusive bounds for civil navigation and new observations.
+// Internal ephemerides can sample adjoining moments for exposure and daylight.
+export const firstUtcMs = Date.UTC(1900, 0, 1)
+export const afterLastUtcMs = Date.UTC(2101, 0, 1)
 export const MS_PER_DAY = 86_400_000
 export const J2000_JD = 2_451_545
 // The same Julian date number on the UTC scale. The J2000 epoch itself uses TT.

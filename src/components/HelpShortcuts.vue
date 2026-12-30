@@ -108,11 +108,13 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
       <dd>Shift + J / L</dd>
     </template>
     <template v-else>
-      <dt>Observation settings · sky title</dt>
+      <dt>Observation settings · More → Settings</dt>
       <dd>M</dd>
       <template v-if="map">
-        <dt>Find objects, showers, controls and examples</dt>
+        <dt>Find objects, places, showers and controls</dt>
         <dd>N</dd>
+        <dt>Daylight timeline</dt>
+        <dd>T</dd>
         <dt>Entry markers</dt>
         <dd>G</dd>
         <dt>{{ ui.authored.events.length ? 'Meteor' : ui.shower.singular }} flights</dt>
@@ -129,7 +131,7 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
     </template>
     <template v-if="map && ui.flightsEnabled && !ui.recoveryMode"
       ><dt>Flight paths</dt>
-      <dd>T</dd></template
+      <dd>{{ ui.inspecting ? 'T' : 'Shift + T' }}</dd></template
     >
   </dl>
   <template v-if="shortcuts && !ui.inspecting && map">

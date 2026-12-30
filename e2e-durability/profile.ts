@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
+import { seekUtc } from '../e2e/observationRoutes'
 import { browserDiagnostics } from '../tools/release/browser'
 
 export { expect, type Page }
@@ -81,7 +82,12 @@ export async function click(p: Page, ...labels: string[]) {
 }
 export async function start(p: Page) {
   await p.goto('/')
-  await click(p, 'Pause', 'Rewind 10 seconds')
+  await click(p, 'Pause')
+  // Upgrade verification also opens the archived 9B.4 build, whose
+  // rewind command clamped to the configured start.
+  if (await p.getByRole('button', { name: 'Change time', exact: true }).count())
+    await seekUtc(p, '2026-12-14T08:01:20.000Z')
+  else await click(p, 'Rewind 10 seconds')
   await expect(p.getByRole('region', { name: 'Observation', exact: true })).toBeVisible()
 }
 export async function resume(p: Page, kind: string, name = 'Unnamed sky') {

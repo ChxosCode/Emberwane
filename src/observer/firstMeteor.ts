@@ -39,7 +39,12 @@ export function provideFirstMeteor(app: Observer, destinations: Destinations) {
       return { reason: 'Meteor flights are off. Turn them on in Sky → Meteors to edit here.' }
     if (!stream || !entries.value) return { reason: 'Wait for the observation to finish loading.' }
     if (!active.value)
-      return { reason: stream.name + ' are out of season. Choose a peak date in Observation.' }
+      return {
+        reason:
+          app.snapshot.value?.exploration?.activity === 'seasonal'
+            ? 'No supported showers are active. Try an August or December peak in Explore.'
+            : stream.name + ' are out of season. Choose a peak date in Observation.',
+      }
 
     if (stream.populations.every((p) => modelReason(stream, 'thermal', p.id)))
       return { reason: 'This shower has no Thermal model for experiments.' }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '../tools/release/browser'
 import { openTool } from './tools'
-import { observationTitle, chooseShower, setupTab } from './setupRoutes'
+import { observationTitle, openObservationSettings, chooseShower, setupTab } from './setupRoutes'
 import { rows, nameSky, openSky } from './fixtures/workspaceRows'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -145,7 +145,7 @@ test('a marker in an out-of-season shower opens the applied entry, then the same
 }) => {
   test.slow()
   await replace(p)
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   const settings = p.getByRole('dialog', { name: 'Observation settings' })
   await chooseShower(p, 'PER')
   await expect(settings).toContainText('No generated Perseids at this start.')

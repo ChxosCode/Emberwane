@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '../tools/release/browser'
 import { openSubject } from './observationRoutes'
-import { observationTitle } from './setupRoutes'
+import { observationTitle, openObservationSettings } from './setupRoutes'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const selected = (p: Page) => p.getByRole('region', { name: 'Selected object' })
@@ -87,7 +87,7 @@ test('a local suggestion is a draft until restart, preserves the site and select
   await expect(zoom(p)).toHaveValue('72')
   await expect(button(p, 'Play')).toBeVisible()
   await click(p, 'Close identification')
-  await expect(observationTitle(p)).toHaveAccessibleName('Hale-Bopp · Observation settings')
+  await expect(observationTitle(p)).toHaveAccessibleDescription(/^Hale-Bopp · /)
   await p.mouse.click(640, 400)
   const crowded = p.getByRole('region', { name: 'Identify object' })
   if (await crowded.isVisible()) await crowded.getByRole('button', { name: 'Hale-Bopp' }).click()
@@ -117,22 +117,22 @@ test('Kelso offers the brief McNaught twilight window and keeps the decision in 
   await expect(selected(p)).toContainText('+0.72 mag')
   await expect(selected(p)).toContainText('Prominent')
   await click(p, 'Close identification')
-  await expect(observationTitle(p)).toHaveAccessibleName('McNaught · Observation settings')
-  await observationTitle(p).click()
+  await expect(observationTitle(p)).toHaveAccessibleDescription(/^McNaught · /)
+  await openObservationSettings(p)
   const center = dialog.getByLabel('Center McNaught at start')
   await expect(center).toBeChecked()
   await center.uncheck()
   await click(p, 'Go to Library', 'Go to Observation')
   await expect(center).not.toBeChecked()
   await click(p, 'Cancel observation settings')
-  await expect(observationTitle(p)).toHaveAccessibleName('McNaught · Observation settings')
+  await expect(observationTitle(p)).toHaveAccessibleDescription(/^McNaught · /)
 })
 
 test('centering alone survives a detour and keeps a guided sky at its own UTC', async ({
   page: p,
 }) => {
   await click(p, 'Explore', 'Watch Hale-Bopp', 'Pause')
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   const dialog = settings(p)
   const center = dialog.getByLabel('Center Hale-Bopp at start')
   await expect(center).not.toBeChecked()
@@ -143,14 +143,14 @@ test('centering alone survives a detour and keeps a guided sky at its own UTC', 
   await click(p, 'Close observation settings')
   await expect(button(p, 'Keep editing')).toBeVisible()
   await click(p, 'Keep editing', 'Cancel observation settings')
-  await expect(observationTitle(p)).toHaveAccessibleName('Watch Hale-Bopp · Observation settings')
+  await expect(observationTitle(p)).toHaveAccessibleDescription(/^Watch Hale-Bopp · /)
 })
 
 test('Duluth twilight keeps Find available without making empty sky a pointer target', async ({
   page: p,
 }) => {
   await click(p, 'Explore', 'Watch NEOWISE', 'Pause')
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   const dialog = settings(p)
   await dialog.getByLabel('Start time (UTC)').fill('02:22:00')
   await dialog.getByLabel('Center NEOWISE at start').check()
@@ -166,7 +166,7 @@ test('Duluth twilight keeps Find available without making empty sky a pointer ta
 test('after setting, a manually dated Paranal observation can identify and frame the exposed fan', async ({
   page: p,
 }) => {
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   const dialog = settings(p)
   for (const [label, value] of [
     ['Latitude (°)', '-24.63'],

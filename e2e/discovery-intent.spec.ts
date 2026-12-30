@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../tools/release/browser'
-import { selectedShower, setupTab, chooseShower, observationTitle } from './setupRoutes'
+import { selectedShower, setupTab, chooseShower, openObservationSettings } from './setupRoutes'
 import { openSubject } from './observationRoutes'
 import { scanAccessibility } from '../tools/release/accessibility'
 
@@ -118,7 +118,7 @@ test('keyboard search separates settings, the live clock, meteor actions and ind
 test('a staged change preserves a custom site, independent models and the original sky', async ({
   page: p,
 }) => {
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await settings(p).getByLabel('Latitude (°)').fill('48.125')
   await settings(p).getByLabel('Start time (UTC)').fill('06:24:10')
   await click(p, 'Restart observation')

@@ -6,7 +6,7 @@ import { file } from '../e2e-m9/skies'
 import { nameSky, openSky, rows, shareButton } from '../e2e/fixtures/workspaceRows'
 import { guideScenario } from '../e2e/fixtures/guideScenario'
 import { winter } from '../e2e/fixtures/authored'
-import { observationTitle } from '../e2e/setupRoutes'
+import { observationTitle, openObservationSettings } from '../e2e/setupRoutes'
 import { waitForSurvey } from '../e2e/tools'
 import { openingAt } from '../src/scenarios'
 import { createMeteor } from '../src/scenarios/meteors'
@@ -85,7 +85,7 @@ const sky = { ...archive.scenario.sky, atmosphere: 2 as const }
 async function begin(p: Page) {
   await start(p)
   await waitForSurvey(p)
-  await expect(p).toHaveTitle('Emberwane · Meteor Shower Simulator')
+  await expect(p).toHaveTitle('Emberwane · Explore the Sky')
   await expect(p.locator('script[src*="/@vite/client"], vite-error-overlay')).toHaveCount(0)
 }
 
@@ -202,7 +202,7 @@ test('private comet selection and invalid setup survive reload without applying 
   const previous = await clock(p).getAttribute('datetime')
   const form = p.getByRole('dialog', { name: 'Observation settings' })
   const latitude = form.getByLabel('Latitude (°)', { exact: true })
-  await observationTitle(p).click()
+  await openObservationSettings(p)
   await form.getByLabel('Center NEOWISE at start').uncheck()
   await latitude.fill('119')
   await latitude.press('Enter')
@@ -221,8 +221,8 @@ test('private comet selection and invalid setup survive reload without applying 
   await expect(selected(p)).toContainText('NEOWISE')
   await expect(clock(p)).toHaveAttribute('datetime', previous!)
   await click(p, 'Close identification')
-  await expect(observationTitle(p)).toHaveAccessibleName('NEOWISE · Observation settings')
-  await observationTitle(p).click()
+  await expect(observationTitle(p)).toHaveAccessibleDescription(/^NEOWISE · /)
+  await openObservationSettings(p)
   await expect(latitude).toHaveValue('119')
   await expect(latitude).toHaveAttribute('aria-invalid', 'true')
   await latitude.press('Escape')
