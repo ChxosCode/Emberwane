@@ -1,6 +1,6 @@
 # 9A — Scenario architecture and simulation state
 
-[Milestone 9 tracker](milestone-9.md#progress) · [Scenario decisions](roadmap.md#what-a-scenario-keeps) · [Current architecture](architecture.md#ownership)
+[Milestone 9 tracker](milestone-9.md#progress) · [Scenario decisions](history/roadmap.md#what-a-scenario-keeps) · [Current architecture](architecture.md#ownership)
 
 **9A complete · December 19, 2026.** The observer can [capture](#observation-capture-in-9a3) and [open](#scenario-activation-in-9a4) a scenario in memory. See the [state inventory](scenario-state.md) for input ownership. [Replay verification](#deterministic-replay-in-9a5) covers both showers. The [9B.1 repository](scenario-storage.md) stores these values separately from private checkpoints. [9B.3a](scenario-storage.md#workspace-contracts-in-9b3a) adds version 2 private checkpoints. [9C.2](authored-meteors.md#local-compatibility) adds version 2 skies and version 3 checkpoints for authored events. [9C.5](authored-meteors.md#manage-and-share-in-9c5) uses a version 2 file for these skies. These original generated-only definitions and files retain version 1. See [9B.3b capture](scenario-storage.md#live-workspace-capture-in-9b3b) and [9B.3c reconstruction](scenario-storage.md#workspace-reconstruction-in-9b3c) for the private workspace API. [9B.3d](scenario-storage.md#automatic-checkpointing-in-9b3d) connects that capture API to a separate automatic writer. [9B.3e](scenario-storage.md#resume-work-in-9b3e) adds the reviewed handoff and recovery interface.
 

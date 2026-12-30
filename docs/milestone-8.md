@@ -35,6 +35,6 @@ Before closing Milestone 8, run the [publication checks](showers.md#verification
 
 ## Related proposals
 
-Keep annual calibration here. [Milestone 9](roadmap.md#9-scenarios-and-aurora) calls for one generated shower alongside individually authored meteors. It can use the existing presets while 8C–8E remain deferred.
+Keep annual calibration here. [Milestone 9](history/roadmap.md#9-scenarios-and-aurora) calls for one generated shower alongside individually authored meteors. It can use the existing presets while 8C–8E remain deferred.
 
-Multiple populations in one shower definition already work. The proposed [Milestone 11 creator](roadmap.md#11-meteor-shower-creator) would let people edit those populations independently of catalog expansion. [Milestone 12](roadmap.md#12-meteor-artistry-and-storms) proposes storms and concurrent showers. Concurrent showers need separate stream identities. A historical Leonid storm would need evidence for that specific return.
+Multiple populations in one shower definition already work. The proposed [Milestone 11 creator](history/roadmap.md#11-meteor-shower-creator) would let people edit those populations independently of catalog expansion. [Milestone 12](history/roadmap.md#12-meteor-artistry-and-storms) proposes storms and concurrent showers. Concurrent showers need separate stream identities. A historical Leonid storm would need evidence for that specific return.

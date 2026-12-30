@@ -1,6 +1,6 @@
 # Comets · Phase B — Interactive rendering prototypes
 
-**December 28, 2026 · Reviewed · Hybrid selected.** The [M14 study](roadmap.md#14-comets) runs on the local comets branch. The three candidates share the observer, sky, camera, clock and foreground. The [historical viewer](comet-catalog.md) carries C forward. The [Phase A book](comets.md) remains available offline. The main app and its saved observations stay separate.
+**December 28, 2026 · Reviewed · Hybrid selected.** The [M14 study](history/roadmap.md#14-comets) runs on the local comets branch. The three candidates share the observer, sky, camera, clock and foreground. The [historical viewer](comet-catalog.md) carries C forward. The [Phase A book](comets.md) remains available offline. The main app and its saved observations stay separate.
 
 ## Open the viewer
 
@@ -82,4 +82,4 @@ The local Chromium review distinguished A, B, C and sky alone at all ten instant
 
 The engineering check passed 2,145 unit tests across 315 files, lint, formatting, license checks, strict types and the production build. All 80 production files matched the M9 P5 inventory byte for byte. Vite still reports the existing entry chunk size warning.
 
-The review selected C with A’s softer outer envelope and B’s irregular dust distribution. Preserve the prominence of McNaught’s striae and vary their spacing. Refine NEOWISE’s short plume and Hale-Bopp’s plasma filaments and inner coma during C.2. [Phase C.1](comet-catalog.md) uses one fixed Hybrid illustration per comet while measuring the new geometry. Production visibility, star-like picking, Find and information cards remain later [roadmap work](roadmap.md#14-comets). The viewer has no comet editor.
+The review selected C with A’s softer outer envelope and B’s irregular dust distribution. Preserve the prominence of McNaught’s striae and vary their spacing. Refine NEOWISE’s short plume and Hale-Bopp’s plasma filaments and inner coma during C.2. [Phase C.1](comet-catalog.md) uses one fixed Hybrid illustration per comet while measuring the new geometry. Production visibility, star-like picking, Find and information cards remain later [roadmap work](history/roadmap.md#14-comets). The viewer has no comet editor.

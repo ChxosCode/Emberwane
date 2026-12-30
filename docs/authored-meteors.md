@@ -1,6 +1,6 @@
 # 9C and 9D — Authored meteors
 
-[Milestone tracker](milestone-9.md#9c-authored-meteors-and-experiment-application) · [Product decisions](roadmap.md#apply-to-sky) · [State inventory](scenario-state.md) · [Scenario library](scenario-storage.md)
+[Milestone tracker](milestone-9.md#9c-authored-meteors-and-experiment-application) · [Product decisions](history/roadmap.md#apply-to-sky) · [State inventory](scenario-state.md) · [Scenario library](scenario-storage.md)
 
 **9D complete.** [Try overlapping fireballs](#environmental-flashes-in-9d). [Verify the ten reference skies](#determinism-and-verification-in-9c6). [Manage and share authored meteors](#manage-and-share-in-9c5). [Observe and compare generated and authored meteors](#combined-observation-in-9c4). [Schedule, duplicate or relocate an applied meteor](#scheduling-and-placement-in-9c3). A completed Flight experiment can become part of the current observation, play alongside the generated shower and survive a browser restart. Unapplied edits stay private. See [verification](milestone-9.md#9c6-verification).
 

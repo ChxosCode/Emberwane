@@ -1,6 +1,6 @@
 # Milestone 9 retrospective · Scenarios and Aurora
 
-December 27, 2026 · Local M9 branch through `702644c` · [Delivery record](milestone-9.md) · [Roadmap](roadmap.md#9-scenarios-and-aurora)
+December 27, 2026 · Local M9 branch through `702644c` · [Delivery record](milestone-9.md) · [Roadmap](history/roadmap.md#9-scenarios-and-aurora)
 
 **Milestone 9 met its core product goal. I recommend closing feature development for this cycle.** Emberwane now lets someone watch a meteor, investigate its visibility, change it and give a friend a night they can replay. The sky still opens directly into the Geminids over Open Prairie.
 
@@ -63,7 +63,7 @@ P4 challenged the assumption that the conversion was finished. A focused action 
 
 ## Where the milestone grew too far
 
-The branch began at `d252506`. The first 72 commits reached the 9I candidate. Another 52 followed through P5. The latter included the Carbon redesign and a substantial part of [M15’s atmospheric work](roadmap.md#15-living-environments). These were worthwhile improvements, especially for keeping the sky visible while editing and for making atmospheric conditions affect actual observations. Bundling all of them into one closing review made the original finish line hard to see.
+The branch began at `d252506`. The first 72 commits reached the 9I candidate. Another 52 followed through P5. The latter included the Carbon redesign and a substantial part of [M15’s atmospheric work](history/roadmap.md#15-living-environments). These were worthwhile improvements, especially for keeping the sky visible while editing and for making atmospheric conditions affect actual observations. Bundling all of them into one closing review made the original finish line hard to see.
 
 The next major feature should have **one ordinary observation, one discovery and one editable result** before deeper customization. Carry that result through save, replay and recovery early. If another system becomes worth advancing, record its own baseline and acceptance decision. Keep a favorite visual reference and an everyday user journey running alongside the technical research.
 
@@ -91,4 +91,4 @@ Two engineering costs deserve specific attention.
 3. **Let people challenge our assumptions.** After a separately approved test build, ask someone to find the meteor they just missed, make a brighter version and tell us what a friend will see. Before opening anything, ask what they expect Open and Resume to recover. Listen for wrong predictions and repeated actions. Keep individual notes private. These prompts supplement the [deferred five-person newcomer study](gold/newcomer-study.md).
 4. **Leave six research decisions open.** The [polish register summary](carbon-polish.md#remaining-evidence) retains replay discovery, parallel panels, desktop More, Resume wording, hidden controls and waiting feedback. Scripted success cannot decide them. Firefox focus re-entry, pointer behavior at 200% zoom, physical devices and sustained weather performance also need their own evidence.
 
-I would wait for real use before another general polish pass. The most interesting [M10 question](roadmap.md#10-natural-observation-and-persistent-trains) is whether people will stay to watch the sky between crossings. Persistent trains during ordinary observation, the shower creator and concurrent generated showers remain future work.
+I would wait for real use before another general polish pass. The most interesting [M10 question](history/roadmap.md#10-natural-observation-and-persistent-trains) is whether people will stay to watch the sky between crossings. Persistent trains during ordinary observation, the shower creator and concurrent generated showers remain future work.

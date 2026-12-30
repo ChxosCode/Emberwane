@@ -1,6 +1,6 @@
 # Milestone 14 retrospective · Comets
 
-December 28, 2026 · `codex/m14-comets` · [Roadmap and delivery record](roadmap.md#14-comets) · [Observation guide](comet-observation.md) · [Qualification](comet-qualification.md)
+December 28, 2026 · `codex/m14-comets` · [Roadmap and delivery record](history/roadmap.md#14-comets) · [Observation guide](comet-observation.md) · [Qualification](comet-qualification.md)
 
 **I recommend closing historical comet development at `27d42a4` with the two accepted limitations below.** A person can choose a date and site, identify a comet in the sky, understand why it looks the way it does and share the observation. The main application still opens on the Geminids. No new toolbar button, dedicated editor or external service is needed. The branch remains local. Deployment and release readiness are separate decisions.
 
@@ -14,7 +14,7 @@ The original backlog included orbital controls, fictional comets and exceptional
 | **Hale-Bopp** | At Kelso Dunes, the fine blue plasma separates from the wider ivory dust.                                                | The [two components](comet-dust.md#dust-cohesion-and-visual-character) have different lifetimes and failure modes. When dust reconstruction fails, visible plasma still deserves to be drawn and selected.       |
 | **McNaught**  | At Paranal the head sets while the fan remains above the horizon. A visitor can identify and frame the exposed material. | A point works for catalog coordinates. Visibility, picking and card placement must also account for the extent of the object. This matters on a phone where Details could hide the feature being explained.      |
 
-**Creation here means composing the observation.** A visitor can frame a historical comet through a cloud gap, add an aurora or place a meteor across it. The date and site still determine the comet. That is a useful interpretation of [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sky) for historical phenomena. Give people creative agency over the scene before adding controls for the object itself.
+**Creation here means composing the observation.** A visitor can frame a historical comet through a cloud gap, add an aurora or place a meteor across it. The date and site still determine the comet. That is a useful interpretation of [Observe, Discover and Create](history/roadmap.md#three-ways-to-enjoy-one-sky) for historical phenomena. Give people creative agency over the scene before adding controls for the object itself.
 
 ## What changed our minds
 
@@ -54,6 +54,6 @@ The automated command retains **review required** and exits with code 3. Both me
 
 ## Where to stop
 
-Keep the three current apparitions, Refined Hybrid II and Integrated lighting. Leave the [creative extension](feature-backlog.md#313-extreme-comet-apparitions) deferred. The next useful evidence would come from watching someone find a comet from their chosen site, explain what they expect **Visit example** and **Observe from here…** to change, and recover their original sky. A second task could start after McNaught has set. See whether they recognize the remaining fan and discover how to identify it.
+Keep the three current apparitions, Refined Hybrid II and Integrated lighting. Leave the [creative extension](history/feature-backlog.md#313-extreme-comet-apparitions) deferred. The next useful evidence would come from watching someone find a comet from their chosen site, explain what they expect **Visit example** and **Observe from here…** to change, and recover their original sky. A second task could start after McNaught has set. See whether they recognize the remaining fan and discover how to identify it.
 
 Those are suggested tasks for a future session. No new milestone, merge or publication follows automatically from this retrospective.

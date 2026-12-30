@@ -1,8 +1,8 @@
 # Milestone 9 — Scenarios and Aurora
 
-[Product direction](roadmap.md#9-scenarios-and-aurora) · [Feature backlog](feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
+[Product direction](history/roadmap.md#9-scenarios-and-aurora) · [Feature backlog](history/feature-backlog.md) · [9A architecture](scenario-architecture.md) · [Gold release tracker](gold/README.md)
 
-**December 27, 2026 · [Retrospective complete](milestone-9-retrospective.md).** The original 9A–9I scope reached local qualification at `4dbc017`. The retrospective covers the wider branch through `702644c`, including [atmospheric integration](cloud-integration.md) and [Carbon polish](carbon-polish.md). The owner subsequently selected [Comets](roadmap.md#14-comets) for exploration. Tester readiness, integration into main and publication to Pages remain on hold.
+**December 27, 2026 · [Retrospective complete](milestone-9-retrospective.md).** The original 9A–9I scope reached local qualification at `4dbc017`. The retrospective covers the wider branch through `702644c`, including [atmospheric integration](cloud-integration.md) and [Carbon polish](carbon-polish.md). The owner subsequently selected [Comets](history/roadmap.md#14-comets) for exploration. Tester readiness, integration into main and publication to Pages remain on hold.
 
 **December 27, 2026 · Targeted corrective polish.** P5 addresses the four P4 layout findings in Observation, Flight, Train and Recovery. The focused checks passed on `702644c`. Physical device checks and the six research items remain deferred.
 
@@ -32,7 +32,7 @@ Open directly into the Geminids over Open Prairie. Choose Mountain Valley and an
 
 A friend can open that night from a file, watch both flashes light the valley, rewind, turn away from the meteors and see the valley respond again. They can soften the aurora to study the original meteor or save a personal variation. The creator can resume an unfinished study privately.
 
-This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sky) test for M9. Keep the familiar sky available without requiring a project, account or mode selection.
+This is the [Observe, Discover and Create](history/roadmap.md#three-ways-to-enjoy-one-sky) test for M9. Keep the familiar sky available without requiring a project, account or mode selection.
 
 ## Progress
 
@@ -48,7 +48,7 @@ This is the [Observe, Discover and Create](roadmap.md#three-ways-to-enjoy-one-sk
 | [9H · Scenario composition and sharing experience](#9h-scenario-composition-and-sharing-experience)     | Complete | [Compose](scenario-composition.md), preview, exchange and remix a night across desktop and phone layouts.                                  |
 | [9I · Integration, optimization and qualification](#9i-integration-optimization-and-qualification)      | Complete | [Qualified locally](#9i-verification) across three engines and on the reference desktop. Physical device testing remains deferred.         |
 
-Use this table for delivery status. Record each material decision, verification result, revision and remaining issue in the [progress log](#progress-log). The [roadmap](roadmap.md) owns product direction and the [backlog](feature-backlog.md) retains ideas beyond the agreed scope.
+Use this table for delivery status. Record each material decision, verification result, revision and remaining issue in the [progress log](#progress-log). The [roadmap](history/roadmap.md) owns product direction and the [backlog](history/feature-backlog.md) retains ideas beyond the agreed scope.
 
 ### 9A.1 verification
 
@@ -685,7 +685,7 @@ The library retains one checkpoint per named sky and a single unnamed slot. Open
 
 Make **Apply to sky** explicit. Unapplied trials remain private. Preserve the original generated event for restoration and keep the applied event independent of the active shower. Separate its authored identity, its source entry and the physical realization that determines its behavior. A duplicate has its own identity without claiming the same replacement.
 
-Follow the [time and location rules](roadmap.md#apply-to-sky). Support fixed UTC and offsets from the configured start. Moving the observer changes what they can see. Relocation changes where the event occurs. Test seed and shower changes in both directions. Reconcile playback, inspection, searches and sighting reports so a replaced source appears only once. Distinguish authored events from the generated population in statistics.
+Follow the [time and location rules](history/roadmap.md#apply-to-sky). Support fixed UTC and offsets from the configured start. Moving the observer changes what they can see. Relocation changes where the event occurs. Test seed and shower changes in both directions. Reconcile playback, inspection, searches and sighting reports so a replaced source appears only once. Distinguish authored events from the generated population in statistics.
 
 | Step                                                                                                       | Status   | Acceptance                                                                                                                                                               |
 | ---------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -747,9 +747,9 @@ The [9I results](scenario-qualification.md#interaction-and-science) cover indepe
 
 ## Deferred scope
 
-Keep [8C–8E](milestone-8.md) deferred. Ordinary persistent trains belong to [M10](roadmap.md#10-natural-observation-and-persistent-trains), shower editing to [M11](roadmap.md#11-meteor-shower-creator), and concurrent generated showers and storms to [M12](roadmap.md#12-meteor-artistry-and-storms). Lighting every generated meteor remains a [separate idea](feature-backlog.md#315-meteor-and-fireball-illumination).
+Keep [8C–8E](milestone-8.md) deferred. Ordinary persistent trains belong to [M10](history/roadmap.md#10-natural-observation-and-persistent-trains), shower editing to [M11](history/roadmap.md#11-meteor-shower-creator), and concurrent generated showers and storms to [M12](history/roadmap.md#12-meteor-artistry-and-storms). Lighting every generated meteor remains a [separate idea](history/feature-backlog.md#315-meteor-and-fireball-illumination).
 
-Clouds were outside the original 9A–9I brief. The branch subsequently brought part of [M15](roadmap.md#15-living-environments) forward through [Phase E.3](cloud-integration.md#tester-readiness), including illumination from eligible generated Thermal flights in weather-configured skies. Additional auroral systems, live space weather, new landscapes, audio, cinematic capture, accounts, cloud storage, WebGPU migration and a general timeline editor remain outside M9. [Gold D](gold/gold-d.md) remains an independent release decision.
+Clouds were outside the original 9A–9I brief. The branch subsequently brought part of [M15](history/roadmap.md#15-living-environments) forward through [Phase E.3](cloud-integration.md#tester-readiness), including illumination from eligible generated Thermal flights in weather-configured skies. Additional auroral systems, live space weather, new landscapes, audio, cinematic capture, accounts, cloud storage, WebGPU migration and a general timeline editor remain outside M9. [Gold D](gold/gold-d.md) remains an independent release decision.
 
 ## Progress log
 
