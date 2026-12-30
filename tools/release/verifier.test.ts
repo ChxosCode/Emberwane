@@ -62,7 +62,10 @@ it.each([
   'copy.js',
   'LiveLayerHeader.js',
   'LiveLayerHeader.css',
-])('requires the reviewed %s only for a cloud-capable build', (name) => {
+  'MeteorReplay.js',
+  'MeteorReplay.css',
+  'focus.js',
+])('requires the reviewed %s only in the applicable build generation', (name) => {
   const dir = temporary()
   mkdirSync(join(dir, 'assets'))
   writeFileSync(join(dir, 'index.html'), '<!doctype html>')
@@ -74,6 +77,16 @@ it.each([
   // and content checks before we report the remaining missing files.
   expect(() => check()).toThrow(/^Missing required assets:/)
   expect(() => check(temporary())).toThrow(/Unreviewed/)
+})
+
+it('expects registry styles only in the earlier standalone stylesheet', () => {
+  const dir = temporary()
+  mkdirSync(join(dir, 'assets'))
+  writeFileSync(join(dir, 'index.html'), '<!doctype html>')
+  writeFileSync(join(dir, 'assets', 'registry-12345678.css'), 'a{color:red}')
+  const files = inventory(dir)
+  expect(() => checkDistribution(dir, files)).toThrow(/Unreviewed/)
+  expect(() => checkDistribution(dir, files, '/', temporary())).toThrow(/^Missing required assets:/)
 })
 
 it.each(['js', 'css'])(

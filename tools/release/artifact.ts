@@ -236,6 +236,14 @@ export function checkDistribution(
     required.add('ScenarioPanel.js')
     required.add('ScenarioPanel.css')
   }
+  if (existsSync(join(sourceRoot, 'src/components/MeteorReplay.vue'))) {
+    // Guided shares the focus icon with the legacy inspector. The registry
+    // still has its JS chunk, but its styles now ship with the main page.
+    required.delete('registry.css')
+    required.add('MeteorReplay.js')
+    required.add('MeteorReplay.css')
+    required.add('focus.js')
+  }
   if (existsSync(join(sourceRoot, 'src/components/MeteorDialog.vue'))) {
     required.add('MeteorDialog.js')
     required.add('MeteorDialog.css')

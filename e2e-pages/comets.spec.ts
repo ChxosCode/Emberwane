@@ -1,6 +1,5 @@
 import { expect, test } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
-import { openSubject } from '../e2e/observationRoutes'
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 test('the mounted app loads historical dust only when needed and keeps the selection through cloud changes', async ({
@@ -36,7 +35,8 @@ test('the mounted app loads historical dust only when needed and keeps the selec
   await expect(card).toContainText('Received coma')
   await scanAccessibility(p, 'Historical comet card')
   await button('Center Hale-Bopp').click()
-  await openSubject(p, 'Atmosphere')
+  await button('Sky').click()
+  await button('Environment').click()
   await p.getByRole('checkbox', { name: 'Clouds', exact: true }).check()
   await expect(p.getByLabel('Cloud preset', { exact: true })).toHaveValue('scattered', {
     timeout: 60000,
@@ -45,7 +45,7 @@ test('the mounted app loads historical dust only when needed and keeps the selec
   await expect(card).toContainText('Hale-Bopp')
   await card.getByRole('button', { name: 'Details' }).click()
   await expect(card).toContainText('Head through clouds')
-  await button('Leave example').click()
+  await button('Leave visit').click()
   // Adding weather is an edit. Only discard the temporary example after
   // checking that it receives the same protection as other edited skies.
   await button('Discard and continue').click()

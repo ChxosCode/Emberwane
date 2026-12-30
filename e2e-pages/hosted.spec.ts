@@ -4,11 +4,11 @@ import { scanAccessibility } from '../tools/release/accessibility'
 import { checkGuideRecovery } from '../tools/release/guideRecovery'
 import { checkCredits, checkGuideDownload } from '../tools/release/downloads'
 import { nameSky, openSky as openSavedSky } from '../e2e/fixtures/workspaceRows'
-import { openSubject, seekUtc } from '../e2e/observationRoutes'
-import { showModels, waitForSurvey } from '../e2e/tools'
+import { seekUtc } from '../e2e/observationRoutes'
+import { waitForSurvey } from '../e2e/tools'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const clock = (page: Page) => page.getByLabel('Flight time', { exact: true })
+const cursor = (page: Page) => page.getByRole('slider', { name: 'Meteor replay cursor' })
 async function click(page: Page, ...names: string[]) {
   for (const name of names) await button(page, name).click()
 }
@@ -23,7 +23,7 @@ async function start(page: Page, demo = false) {
 }
 
 test.use({ viewport: { width: 1280, height: 800 } })
-test('the mounted Geminids load both workers, credits, guides and all science workspaces', async ({
+test('the mounted sky loads both workers, credits, all guides and the original Geminid replay', async ({
   page,
 }) => {
   test.setTimeout(90000)
@@ -37,36 +37,32 @@ test('the mounted Geminids load both workers, credits, guides and all science wo
   await click(page, 'Viewing utilities', 'Help')
   await scanAccessibility(page, 'Pages Help')
   await checkGuideDownload(page, 'observation')
+  await click(page, 'All guides')
+  for (const guide of ['flight', 'recovery', 'train'] as const)
+    await checkGuideDownload(page, guide)
   await click(page, 'How the model works')
   await checkCredits(page)
-  await click(page, 'Close help', 'Geminids activity', 'All sky')
-  await expect(page.getByTestId('sightings').locator('dd').first()).toHaveText('1.42', {
-    timeout: 20000,
-  })
-  await click(page, 'Inspect featured Geminid')
-  await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.462 UTC')
-  await showModels(page)
-  await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled({ timeout: 20000 })
-  await click(page, 'Jump to thermal emission peak', 'Watch')
-  await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:01:27.711 UTC')
-  await click(page, 'Help')
-  await checkGuideDownload(page, 'flight')
-  await click(page, 'Close help', 'Tools', 'After flight', 'Study recovery')
-  await expect(button(page, 'Play recovery')).toBeVisible({ timeout: 20000 })
-  await click(page, 'Help')
-  await checkGuideDownload(page, 'recovery')
-  await click(
-    page,
-    'Close help',
-    'Back to flight',
-    'Tools',
-    'After flight',
-    'Simulate persistent train',
+  await click(page, 'Close help', 'Meteor activity')
+  // The all-sky report exercises the visibility worker without the former
+  // reference-observer UI. The fireball visit requires the physics worker.
+  await expect(page.getByRole('button', { name: /Brightest this minute/ })).toContainText(
+    '0.82 mag',
+    { timeout: 20000 },
   )
-  await expect(button(page, 'Play train')).toBeVisible({ timeout: 20000 })
-  await click(page, 'Help')
-  await checkGuideDownload(page, 'train')
-  await click(page, 'Close help', 'Back to flight', 'Back to observation')
+  await click(page, 'Close meteor activity', 'Sky', 'Replay')
+  await expect(cursor(page)).toHaveAttribute('max', '300')
+  await expect(cursor(page)).toHaveAttribute('aria-valuetext', /received magnitude .*0.82/)
+  await scanAccessibility(page, 'Pages meteor replay')
+  await click(page, 'Back to observation', 'Explore', 'Explore a fireball')
+  await expect(page.getByRole('region', { name: 'Meteor replay' })).toContainText(
+    'hypothetical fireball',
+    { timeout: 20000 },
+  )
+  await click(page, 'Replay options', 'Leave example')
+  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
+    'datetime',
+    '2026-12-14T08:01:20.000Z',
+  )
   await expect(button(page, 'Play')).toBeVisible()
 })
 
@@ -99,6 +95,9 @@ test('the mounted Linked Strip returns from Library to the rehearsal and then to
   await expect(preview).toBeInViewport()
   await click(page, 'Go to Library')
   await expect(strip).toBeHidden()
+  // Library uses the Essentials rail. Settings restores the full workspace
+  // navigation without discarding the parked opening draft.
+  await openObservationSettings(page)
   await click(page, 'Go to Opening')
   await expect(button(page, 'Play preview')).toBeEnabled({ timeout: 20000 })
   await expect(page.getByRole('heading', { name: 'Edit opening' })).toBeFocused()
@@ -134,7 +133,7 @@ test('Pages loads the cloud editor and renderer and reopens a saved clearing', a
 
   await start(page)
   await waitForSurvey(page)
-  await openSubject(page, 'Atmosphere')
+  await click(page, 'Sky', 'Environment')
   expect(assets).not.toContain('productionLayer.js')
   expect(assets).not.toContain('flashes.js')
   await page.getByRole('checkbox', { name: 'Clouds', exact: true }).check()
@@ -149,7 +148,7 @@ test('Pages loads the cloud editor and renderer and reopens a saved clearing', a
   await page.reload()
   await click(page, 'Pause')
   await openSavedSky(page, name, firstCloudDraw)
-  await openSubject(page, 'Atmosphere')
+  await click(page, 'Sky', 'Environment')
   await expect(preset).toHaveValue('scattered')
   await click(page, 'Edit clouds', 'Placements')
   await expect(clearing).toContainText('Pinned')
@@ -171,13 +170,14 @@ test.describe('mobile Pages navigation', () => {
     await openObservationSettings(page, 'tap')
     const settings = page.getByRole('dialog', { name: 'Observation settings' })
     await chooseShower(page, 'PER')
-    await expect(settings).toContainText('Out of season')
+    await expect(settings).toContainText('No generated Perseids at this start.')
     await button(page, 'Use peak date').tap()
     await expect(settings.getByLabel('Start date (UTC)')).toHaveValue('2026-08-13')
     await expect(settings.getByLabel('Start time (UTC)')).toHaveValue('08:01:20')
     await button(page, 'Restart observation').tap()
     await expect(settings).toBeHidden()
-    await expect(button(page, 'Perseids activity')).toBeVisible()
+    await button(page, 'Sky').tap()
+    await expect(page.getByRole('region', { name: 'Highlights' })).toContainText('Perseids')
     await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
       'datetime',
       '2026-08-13T08:01:20.000Z',
@@ -192,23 +192,14 @@ test.describe('mobile Pages navigation', () => {
     const time = page.getByLabel('Elapsed time')
     await button(page, 'Forward 10 seconds').tap()
     await expect(time).toHaveText('00:00:10')
-    for (const name of [
-      'Explore',
-      'Watch Perseids',
-      'Pause',
-      'Perseids activity',
-      'Inspect featured Perseid',
-    ])
+    for (const name of ['Explore', 'Watch Perseids', 'Pause', 'Sky', 'Replay'])
       await button(page, name).tap()
-    await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:18:22.000 UTC')
-    await showModels(page)
-    await expect(button(page, 'Jump to thermal emission peak')).toBeEnabled({ timeout: 20000 })
-    await button(page, 'Jump to thermal emission peak').tap()
-    await button(page, 'Watch').tap()
-    await expect(clock(page)).toHaveAttribute('aria-valuetext', '08:18:22.207 UTC')
-    await click(page, 'More', 'Help', 'How the model works')
+    await expect(cursor(page)).toHaveAttribute('max', '452')
+    await expect(cursor(page)).toHaveValue('344')
+    await expect(cursor(page)).toHaveAttribute('aria-valuetext', /negative 1.24/)
+    await click(page, 'Viewing utilities', 'Help', 'How the model works')
     await checkCredits(page)
-    await click(page, 'Close help', 'More', 'Leave example')
+    await click(page, 'Close help', 'Replay options', 'Leave example')
     await expect(time).toHaveText('00:00:10')
     await expect(button(page, 'Play')).toBeVisible()
   })
