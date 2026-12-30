@@ -32,11 +32,11 @@ export function observeStudy(source: string) {
   code = inject(code, sample, '      presented(skyTime.utc(time))\n' + sample)
   code = inject(
     code,
-    'return {\n    nav,',
+    'return {\n    travel,',
     `return {
         invalidateStudy: invalidateView,
         holdStudyAt(utcMs:number|null){ studyStop = utcMs },
-        nav,`,
+        travel,`,
   )
   return `import {presented} from '../../tools/visual/studyTime'\n` + code
 }

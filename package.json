@@ -76,6 +76,7 @@
     "bench:morphology": "vite build --ssr tools/visual/clouds/benchmarkMorphology.ts --outDir node_modules/.cache/emberwane-morphology && node node_modules/.cache/emberwane-morphology/benchmarkMorphology.js",
     "study:clouds": "node tools/visual/clouds/serve.ts",
     "study:aurora": "node tools/visual/aurora/serve.ts",
+    "study:opportunities": "node tools/visual/opportunities/serve.ts",
     "study:comets": "node tools/visual/comets/build.ts",
     "study:comets:live": "node tools/visual/comets/serve.ts",
     "review:comets": "node tools/visual/comets/review.ts",

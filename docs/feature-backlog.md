@@ -30,9 +30,9 @@ Use this as a library of ideas. Start with the experience a person wants, check 
 
 ## Finding an opportunity
 
-**Candidate · When and where could I see it?** [Find](sky-navigation.md#identify-find-and-frame) identifies objects and Explore offers guided visits. [Comets](comet-observation.md#two-ways-to-visit-a-comet) already offer both a temporary example and a suggested time at the current site. The shower peak shortcut changes the date and keeps the time of day.
+**Implemented locally · [O1](observing-opportunities.md).** Review recommended time windows for ten families at a selected site or a curated destination. Check the local sky separately from the clear-sky recommendation. The [three historical comets](comet-observation.md#two-ways-to-visit-a-comet) retain their supported dates.
 
-A useful extension would answer one question well, such as “When can I see the Moon near a planet from this site?” Show a viewing interval, explain local obstacles and distinguish clear-sky advice from the visitor’s actual conditions. An explicit visit or change follows the suggestion. Compare this with a moonless evening, a shower window or another [guided observation](history/roadmap.md#proposed-guided-experiences) before committing to a calendar.
+**Planned · O2.** Bring the approved L · Unified Guide into the public observation experience. Preserve a direct visit, a reversible return and independent browsing by time or photograph. [Find](sky-navigation.md#identify-find-and-frame) and Explore retain their existing visitor behavior during O1.
 
 **Possibilities.** Search past and future events, compare two sites, browse by phenomenon or revisit a bookmarked moment. Keep occurrence, visibility and convenience separate. A close approach in daylight may have a better observing window later. Extended dates beyond the supported range need their own evidence.
 

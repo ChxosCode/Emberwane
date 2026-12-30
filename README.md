@@ -14,6 +14,8 @@ The simulation runs entirely on the client using strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
+**[O1 · Observing opportunities](docs/observing-opportunities.md).** Run `npm run study:opportunities` and open `http://127.0.0.1:5198/` to compare calculated skies. Start with the Chicago Moon–Venus encounter, then try the Milky Way before dawn. The ordinary Explore interface stays unchanged until O2.
+
 ## Earlier milestone notes
 
 These entries describe their original branches and controls. For the current interface, use the [observation guide](docs/guides/observation.md).

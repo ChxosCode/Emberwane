@@ -10,7 +10,7 @@
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Current                 | [Product scope](#current--approved-product-scope)                                                                                             | [Realignment approved](product-realignment.md). The [inventory](product-scope.md) records decisions across all five areas. |
 | Completed               | [Exploration foundation](#completed--exploration-foundation)                                                                                  | R1–R3 delivered. See the [retrospective](realignment-retrospective.md) for evidence and limits.                            |
-| Next discussion         | [Expand discovery](#upcoming--expand-discovery)                                                                                               | Observing opportunities at the selected site. Natural meteor activity and lunar eclipses remain candidates.                |
+| In development          | [Expand discovery](#upcoming--expand-discovery)                                                                                               | [O1](observing-opportunities.md) is implemented locally. O2 follows review of the calculated skies.                        |
 | Future                  | [Witness extraordinary skies](#future--witness-extraordinary-skies) and [make an observation personal](#future--make-an-observation-personal) | Opportunities to compare as evidence emerges.                                                                              |
 | Deferred and historical | [Earlier proposals and completed work](#how-earlier-work-carries-forward)                                                                     | Keep the evidence and ideas. Reconsider scope before resuming anything.                                                    |
 
@@ -40,9 +40,9 @@ See the [foundation backlog](feature-backlog.md#exploring-the-existing-sky) for 
 
 ## Upcoming · Expand discovery
 
-Discuss observing opportunities first. The open question is how to help someone choose a time at their site when the current sky is bright or quiet. No new feature is scheduled.
+**[O1 · Astronomical discovery and opportunity generation](observing-opportunities.md) is ready for local review.** The isolated viewer searches the existing sky, compares visibility and frames selected moments, windows and transitions. **O2 · Discovery experience and integration** will use the approved L · Unified Guide.
 
-- **Find a rewarding time to look up.** Extend the [comet visit and site suggestion](comet-observation.md#two-ways-to-visit-a-comet) to useful opportunities such as a moonless evening or a Moon–planet grouping. A single well-explained window would test the experience before a general calendar.
+- **Find a rewarding time to look up.** Review real results from different sites before integrating the guide with Explore, Find, temporary visits and saved observations. Keep discovery voluntary and reversible.
 - **Let the night surprise the observer.** Compare the value of [sporadic meteors, more seasonal coverage and a lingering train](feature-backlog.md#meteors-and-showers). A sporadic background could enrich an otherwise quiet season. A train earns its place if it rewards watching at ordinary brightness. The deferred catalog remains a separate decision.
 - **Witness a lunar eclipse.** A strong candidate for the first new phenomenon. Watch the Moon enter shadow and the sky and ground respond. Visit the same event from a second site to discover how moonset changes the experience. [Local geometry and light](feature-backlog.md#celestial-events) matter more here than an eclipse editor.
 
