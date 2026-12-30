@@ -7,6 +7,8 @@ import { capture, start, settle, verifyOpeningFrame } from './observerTestHarnes
 import { createAutomaticCheckpoints } from './automaticCheckpoints'
 import { resumeWorkspace } from './resumeWorkspace'
 import { workspaceDirectory } from './workspaceDirectory'
+import { previousSessionOwner } from './previousSession'
+import { useScenarioLinks } from './scenarioLinks'
 
 const winter = guideScenario('watch')
 const summer = guideScenario('watchPerseids')
@@ -52,6 +54,54 @@ function setup(snapshot: WorkingSnapshot = working) {
   }
 }
 afterEach(() => vi.restoreAllMocks())
+
+it('offers an exact, paused previous session separately from saved observations', async () => {
+  const ui = await start()
+  const { db, resume, readCheckpoint, resumeWork, listWorkspaces } = setup()
+  const session = { ...resume.session, owner: previousSessionOwner }
+  const checkpoint = { ...resume.checkpoint, ...session }
+  const row = summarizeCheckpoint(checkpoint, null, true)
+  assert(row.ok)
+  expect(row.value).toMatchObject({
+    owner: previousSessionOwner,
+    name: null,
+    scenarioRevision: null,
+    utcMs: working.observation.utcMs,
+  })
+  readCheckpoint.mockResolvedValue(success(checkpoint))
+  resumeWork.mockResolvedValue(success({ session, checkpoint, record: null }))
+  listWorkspaces.mockResolvedValue(success({ items: [row.value], problems: [] }))
+  const research = useScenarioLinks()
+  const legacy = createAutomaticCheckpoints(research, ui.captureWorkspace)
+  const studies = workspaceDirectory(research, legacy)
+  await studies.load(db)
+  expect(studies.listing.value.items).toEqual([])
+  legacy.close()
+  const writer = createAutomaticCheckpoints(
+    ui.links,
+    ui.captureWorkspace,
+    undefined,
+    Promise.resolve(session),
+  )
+  const directory = workspaceDirectory(ui.links, writer)
+  const startup = capture(ui)
+  await directory.load(db)
+  expect(directory.listing.value.items).toEqual([row.value])
+  expect(capture(ui)).toEqual(startup)
+  expect(ui.links.current.value.session).toBeNull()
+  expect(await resumeWorkspace(ui, writer, db, row.value, () => true)).toEqual({ ok: true })
+  expect(writer.owns(row.value)).toBe(true)
+  expect(ui.links.current.value.record).toBeNull()
+  expect(ui.links.current.value.custom).toBe(false)
+  expect(ui.playing.value).toBe(false)
+  expect(ui.view).toEqual(working.observation.view)
+  expect(ui.rate.value).toBe(working.observation.rate)
+  const resumed = await ui.captureWorkspace()
+  assert(resumed.ok)
+  expect(resumed.snapshot.observation.utcMs).toBe(working.observation.utcMs)
+  expect(resumed.snapshot.scenario).toEqual(summer)
+  writer.close()
+})
 
 it('keeps an older Perseid working sky, camera and opening linked to the newer Geminid definition through a guide', async () => {
   const ui = await start()

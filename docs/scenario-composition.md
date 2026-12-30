@@ -1,6 +1,8 @@
 # 9H · Compose and share a night
 
-[Milestone 9](milestone-9.md#9h-scenario-composition-and-sharing-experience) · [Observation guide](guides/observation.md#compose-an-opening) · [Local library](scenario-storage.md#saving-and-opening-a-sky) · [Applied meteors](authored-meteors.md) · [Aurora](aurora-controls.md)
+[Milestone 9](milestone-9.md#9h-scenario-composition-and-sharing-experience) · [Current observation guide](guides/observation.md#save-your-view-or-frame-a-meteor) · [Local library](scenario-storage.md#saving-and-opening-a-sky) · [Applied meteors](authored-meteors.md) · [Aurora](aurora-controls.md)
+
+**Historical milestone.** This walkthrough describes the 9H editor, retained for local research. See [R3](saved-observations.md) for the current opening, Library and sharing workflow.
 
 ## Try Winter’s Last Light
 

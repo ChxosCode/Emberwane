@@ -1,6 +1,7 @@
 import type { Failure, Library, ResumedWorkspace, WorkspaceSummary } from '../persistence'
 import type { AutomaticCheckpoints } from './automaticCheckpoints'
 import type { useObserver } from './useObserver'
+import { previousSessionOwner } from './previousSession'
 
 type Observer = Pick<ReturnType<typeof useObserver>, 'restoreReviewedWorkspace' | 'links'>
 export type ResumeResult =
@@ -55,7 +56,9 @@ export async function resumeWorkspace(
     // working sky and its own opening even if the saved record has changed.
     link.record = resumed.record
     link.diverged = item.diverged
-    link.custom = !resumed.record
+    // Resume establishes a new baseline. Viewing that exact private sky
+    // does not itself create an unsaved edit or require a naming prompt.
+    link.custom = !resumed.record && item.owner !== previousSessionOwner
     adopted = checkpoints.adopt(link, resumed)
     if (!adopted)
       return { ok: false, reason: 'conflict', message: 'Your work changed while resuming.' }

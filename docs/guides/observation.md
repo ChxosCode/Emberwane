@@ -1,8 +1,12 @@
 # Observing the sky
 
-Emberwane opens on a simulated Geminid shower over Chicago in Open Sky. Leave the camera where it is and look near the center for about seven seconds. A short streak crosses the stars.
+Emberwane opens in **Open Sky** at the current instant, facing north. It uses the last place you confirmed in the location control, or Chicago if you have no saved place. The device clock supplies the time. Emberwane does not request your location.
+
+Daylight and quiet skies are normal. Move the clock to an evening, visit a guided sky, or open **More → Library** to resume your previous session. A saved observation can take you back to a different time, camera and landscape.
 
 ## Replay your first meteor
+
+Choose **Explore → Watch Geminids** to visit Chicago on December 14, 2026. Leave the camera where it is and look near the center for about seven seconds. A short streak crosses the stars.
 
 1. Choose **Watch again** just after the streak fades. If the prompt has gone, open **Meteor activity** beside the clock.
 2. Watch the center of the sky. Emberwane restores the camera framing and plays at 1× from about three seconds before the meteor lights up.
@@ -15,13 +19,15 @@ Try **Rewind 10 seconds** after turning the camera. Rewind keeps your new direct
 
 ## Move through time and change location
 
-The clock shows the local date and time at the observing site. Select the clock or press **T** to hold playback and open the daylight timeline. Drag through the day, type a date and time, or step by minutes, hours, days, months or years. **Now** jumps to the present once. **UTC** shows the same instant on the universal clock. **Keep time** continues from your choice at the prior speed. **Cancel** or Escape returns you to exactly where you were.
+The clock shows the local date and time at the observing site. Select the clock or press **T** to hold playback and open the daylight timeline. Drag through the day, type a date and time, or step by minutes, hours, days, months or years. **UTC** shows the same instant on the universal clock. **Keep time** continues from your choice at the prior speed. **Cancel** or Escape returns you to exactly where you were.
+
+**Go to now** immediately returns to the current instant at the selected site and plays at 1×. This action needs no further confirmation.
 
 Try August 13, 2026 at 03:18 in Chicago for Perseid activity. Try April for a quiet sky. The supported showers follow their seasons. The radiant, daylight, weather and your viewing direction all affect what you can see. A quiet minute near a peak is possible. Earlier saved observations and guided visits can have a fixed shower. Its own activity still varies with date.
 
 The shaded strip follows the calculated height of the Sun, including twilight. It remains an astronomical reference when sunlight is switched off. The clock covers the actual local day, including short or long days. If a clock change skips a time, choose a nearby time. If an hour repeats, choose the occurrence by its UTC offset. Historical civil times and future rules depend on your browser’s time zone data. UTC preserves the instant. The observing range is 1900–2100 UTC. Some objects have shorter records.
 
-Choose the location above **Sky** or search in **Find**. Select a place to preview its sky. **Same moment** keeps the instant and changes the local clock. **Same local time** keeps the calendar date and clock reading at the destination. Try Chicago and Tokyo to see the difference. Choose **Keep location** or cancel. The landscape, camera direction, zoom and observing conditions stay yours.
+Choose the location above **Sky** or search in **Find**. Select a place to preview its sky. **Same moment** keeps the instant and changes the local clock. **Same local time** keeps the calendar date and clock reading at the destination. Try Chicago and Tokyo to see the difference. Choose **Keep location** or cancel. The landscape, camera direction, zoom and observing conditions stay yours. Outside a temporary visit, confirming the location remembers its coordinates, elevation, name and time zone in this browser for the next launch. Browsing search results leaves that preference alone.
 
 Place search uses a local GeoNames index downloaded on demand. Queries stay on the device. City elevations are approximate. Under **Coordinates & elevation**, enter a precise position and check the time zone. Manual coordinates keep the selected zone. Choose UTC if unsure.
 
@@ -91,7 +97,7 @@ Clouds can cover only part of a meteor’s path. Watch the brightness curve as a
 
 Switch Clouds off to keep the settings while viewing a clear sky. Wind continues to follow simulation time. Bright generated Thermal meteors can still light the environment after you switch clouds off. **Reset clouds** removes the configuration and restores the original lighting behavior. The environmental flashes switch remains independent.
 
-Save the scenario to share your weather, including any settings kept while off. Changing sites moves weather with you. Changing the observation start preserves relative timing. **Sky → Stars & planets → Sky display → Cloud quality** affects this device alone. Weather, measurements and shared files stay the same.
+Save the observation to share your weather, including any settings kept while off. Changing sites moves weather with you. Changing the observation start preserves relative timing. **Sky → Stars & planets → Sky display → Cloud quality** affects this device alone. Weather, measurements and shared files stay the same.
 
 ## Watch or create an aurora
 
@@ -103,7 +109,7 @@ Save the scenario to share your weather, including any settings kept while off. 
 
 The aurora changes the background sky. Faint objects can be harder to see against a bright curtain.
 
-**Restore preset** restores the aurora settings, including seed and distance. It keeps the placement mode, creative anchor and bearing. Clouds stay unchanged. Changing the observer location leaves that anchor in place. Changing showers keeps the aurora. Save the sky explicitly to keep a named opening. An edited aurora also participates in private autosaves.
+**Restore preset** restores the aurora settings, including seed and distance. It keeps the placement mode, creative anchor and bearing. Clouds stay unchanged. Changing the observer location leaves that anchor in place. Changing showers keeps the aurora. Choose **Save observation** to keep a named view. A change to the aurora can also trigger a private session save.
 
 ## Set up your own observation
 
@@ -114,7 +120,7 @@ For everyday changes, use the location and clock. To restart with detailed simul
 3. For a known starting point, **Use Chicago preset** replaces the site and sets 08:00 UTC on December 14, 2026 for Geminids or August 13, 2026 for Perseids. The guided Watch examples start at different times to frame particular meteors.
 4. Choose **Meteors** to turn meteor flights on or off. **Sky & display** offers landscape and visibility controls. Use **Sky → Meteors** during observation for live adjustments.
 5. Read the preview above the tabs. Activity is a fraction of the stream’s peak. The radiant is where the paths appear to spread from. Open the preview with its chevron to check the Sun, Moon and radiant or to see more warnings.
-6. Check the start time before pressing **Restart observation**. Even unchanged settings restart at that time and reset speed to 1×. If offered, **Keep scenario opening** carries the chosen opening into the new sky. A relative opening follows the new start. **Start custom observation** ends the example and replaces the previous observation. Cancel to keep your sky.
+6. Check the start time before pressing **Restart observation**. Even unchanged settings restart at that time and reset speed to 1×. If offered, **Keep opening time and view** carries the chosen opening into the new sky. A relative opening follows the new start. **Start custom observation** ends the example and replaces the previous observation. Cancel to keep your sky.
 
 ## What the model can tell you
 
@@ -130,30 +136,27 @@ Choose **Sky → Meteors** for Natural, Lively and Dramatic presets. Activity ch
 
 **Regenerate** gives the meteors a new pattern. Choose **Undo regeneration** to return one step. **Restore natural** restores the original pattern, rates and brightness. Both preserve your weather, aurora and visibility choices.
 
-## Compose an opening
+## Save your view or frame a meteor
 
-1. Choose **Explore → Winter’s Last Light** to try a 22-second sequence, or use your own observation. Open **Scenario** through Viewing utilities or Explore. Playback waits as you compose.
-2. Select a meteor on the event timeline. In Scenario, this shows its card and keeps the time fixed. The label shows atmospheric entry relative to the opening. In **Preview**, selecting the meteor on the timeline seeks its brightest received instant if available at or after the opening. It keeps the camera fixed. If you see **Outside this frame**, turn the preview or frame the meteor.
-3. Choose **Edit opening**. In **Time**, set **Fixed UTC** or signed seconds **From start**, speed and autoplay. **Copy live time** takes the held observation’s time. In **Camera**, enter angles and field of view or choose **Copy live camera**.
-4. In **Meteor**, choose an authored meteor, enter the lead in seconds before first light and choose **Frame for opening**. This aims along the luminous path at 1×. If you edit the lead, frame again to use it. Until then, **Apply opening** keeps the time shown. The shortcut on the Scenario card uses three seconds.
-5. Try the preview shapes. Drag or use arrow keys on the focused sky, plus and minus to zoom, and Space to play or pause. **Use preview camera** copies the framing into the draft. **Apply opening** changes the working sky and leaves the live cursor alone. Save separately to update the library.
-6. **Replay opening** plays the working sky from that view. **Reset view** restores only the camera.
+1. Choose **Save observation** on the toolbar or in **Explore**. Check the time, place and name.
+2. Keep **This moment** to save the current observation. During replay this means the sky you left for replay. To see the whole crossing, choose **Frame meteor** when available for a recent or replayed meteor. It aims along the path and starts three seconds before first light at 1×.
+3. Use **Preview** to check the framing. New observations open paused. Turn on **Play on open** to start playback automatically.
+4. Confirm with **Save observation**. For a named observation, **Save as new** keeps both views. To replace the existing one, choose **Review update**, compare the two openings and confirm with **Update**.
 
-On the timeline use **Attach** or **Detach** (**A**). **Event timeline** (**T**) hides or shows it. On small screens an attached timeline can make room for an input or error. Fold the editor with the minus button (**K**) to see the strip again. These shortcuts work outside input fields when enabled.
-
-An off-camera meteor can still light the landscape. A meteor below the horizon needs a different location. Framing describes an estimated path, independent of the simulated observer’s detection. Pause or slow to 1× for authored flights.
+The camera can include more sky on a wide display. Terrain and clouds can obscure part of a meteor. An off-camera flash can still light the landscape. **Reset view** returns the camera to its original framing without moving the clock.
 
 ## Open a sky or resume work
 
-1. Choose **Library** or **Explore → My scenarios** in the same browser profile. Under **Saved skies**, **Open** or **Reopen** starts at the saved opening. **Resume** returns to a paused autosave. Look under **Private work** for the latest available study or beside its saved sky for other autosaves.
-2. Look for **Unnamed sky** if you never named the observation. Autosave times use your local clock. UTC describes the simulated sky. Reopen **Observation settings** to finish an incomplete form.
-3. If the saved sky and working sky differ, choose **Save a copy** to keep both. To remove only the autosave, choose **More actions → Discard work** and confirm. The live view stays open. A new edit starts autosaving again.
+Open **More → Library** in the same browser profile. Each Gallery photograph shows a saved view. A tile can still be opened if the picture is unavailable. Check the name and identifying details when two observations look alike.
 
-This site can store your observation location, unfinished fields and study settings in this browser. Clearing site data or leaving private browsing can remove them. **Delete** removes both a named scenario and its autosave. If names match, check the short sky ID and local save time in the list and confirmation.
+- Select a tile to preview it. The action reads **Open paused** or **Open & play** according to the saved choice. Use it to load the observation, or return to Library to keep your original sky.
+- With two or more saved views, use the previous and next buttons or the left and right arrows to step through previews. **Browse** reveals the photo strip. You control when to move on. Returning to Library keeps the strip expanded until you choose **Hide strip** or exit the Library.
+- **Rename** changes the title. **Duplicate** copies the saved observation, including its opening. **Delete** asks for confirmation. Check for any associated earlier study before accepting.
+- **Resume previous session** reopens your personal position paused. This can be a different moment from any named observation. **Earlier studies** gives access to older private work, including Flight, Train and Recovery.
 
 ## Watch an authored meteor
 
-Choose **Explore → Winter’s Last Light** to see three saved meteors. **Sky → View all → Saved meteors** opens the sequence when a sky includes individual events.
+Choose **Explore → Winter’s Last Light** to see three saved meteors. **Sky → View all → Saved meteors** lists the individual events in a compatible observation. You can also look up a meteor by name in **Find**.
 
 Select a meteor to see its entry time and visibility. Choose **Watch** to play at normal speed or **Replay** for a closer look. Pause or slow to 1× for individual saved meteors. A distant flash may light the air even when terrain hides the meteor.
 
@@ -161,39 +164,35 @@ Select a meteor to see its entry time and visibility. Choose **Watch** to play a
 
 A sky configured with Aurora needs a version of Emberwane that supports aurora files. A creative anchor can reveal a previous location even with the display switched off. Review the exact coordinates before sharing. Switching to **Auroral oval** removes the creative anchor from the working configuration. Save that change before exporting.
 
-Check the saved sky and working sky counts in **My scenarios**. A private autosave can have a different set of meteors or different settings for the same meteor. Use **Save changes** or **Save a copy** to include the current applied versions.
+1. In **Library**, open the options on a photo and choose **Export**. To include changes you made since saving, use **Save observation** and update it or save a new copy first.
+2. Check the public title, time and **Included location**. Anyone with the file can read the exact latitude, longitude and elevation. You can edit the public title without renaming the local observation. For an authored observation, expand **Review included meteors**. Names, applied settings and exact entry locations travel with the file. The original source can reveal an earlier location.
+3. To share a different site, select **Choose another location**. Enter latitude, longitude and elevation. Choose **Preview** to check for events that leave the view or fall below the horizon. If you turn the preview, choose **Use preview camera** to copy that framing. Choose **Use in file** to keep the proposed camera for this download. Meteors and the creative aurora keep their locations. You can omit an inactive creative aurora from this copy.
+4. Choose **Review** beside **Exact coordinates** to check which locations remain in the file. Choose **Download file**. Share the resulting `.emberwane.json` file or keep it as a backup.
 
-1. In **Library**, choose **Share** beside the saved sky. For the current named sky you can also use **Scenario → Share saved sky**. Both share the saved version. Cancel returns you to where you started. Unsaved changes, private studies and drafts stay out of the file.
-2. Check the title, opening and **Included location**. Anyone with the file can read the exact latitude, longitude and elevation. Edit the public title without renaming your local sky. For an authored sky, expand **Review included meteors**. Public names, applied settings and exact locations travel with the file. The original entry can reveal an earlier location even after changing sites or moving the meteor.
-3. To share a different site, select **Choose another location**. Enter latitude, longitude and elevation. Choose **Preview** to check for events that now leave the view or fall below the horizon. If you turn the preview, choose **Use preview camera** to copy that framing. Choose **Use in file** to keep the proposed camera for this download. Neither meteors nor the creative aurora move with you. You can omit the complete inactive creative aurora from this copy.
-4. Choose **Review** beside **Exact coordinates** to check which locations remain in this copy. Then choose **Download file**. Share the resulting `.emberwane.json` file or keep it as a backup of this saved sky.
-
-**Original atmosphere.** Older saved skies keep their appearance and measurements. To compare one with the new atmosphere, open it and choose **Explore → Save a copy → Use new atmosphere**. This option copies the last saved opening and settings. Unsaved changes and private studies stay with the original. The copy opens separately from My scenarios. Normal Save a copy still carries your working sky.
-
-To try a file, select **Explore → My scenarios → Open scenario file**. Review the opening UTC, camera, location and any viewing warnings. **Open sky** replaces the current observation after preparation succeeds. **Cancel** keeps your sky. Choose **Explore → Save a copy** to keep an independent version in this browser. Leave **Use current time and view** unchecked to keep the original opening.
+Choose **Library → Import observation**. Review the time, camera, location and viewing warnings. Opening replaces your sky only after preparation succeeds. Cancel to keep your current observation. Save as new to keep a local copy. Changes you make here leave the original file alone.
 
 ## If autosaving stops
 
-Keep your tab open. **Saved sky** is the version you deliberately saved. **Autosaved** describes your private study or working sky. An open tab can have more recent changes than either one.
+Keep this tab open. The live sky can contain changes that have yet to reach storage.
 
-- For a temporary failure, use **Retry autosave** or **Retry storage** once access returns. If storage is full, free space without clearing Emberwane’s site data. If another tab blocks the library, protect its work before closing it.
-- If another tab saved a different version, choose **Review work** or **Explore → Resolve conflict**. Save a separate copy to keep both. If the sky was deleted elsewhere, keep your edits in a new copy when storage is available.
-- In **Explore → My scenarios**, an unavailable autosave appears beside its saved sky or under **Unnamed sky**. Choose **Review work → Keep work** to leave it intact. Another version of Emberwane may be able to open it. A compatible saved sky can still be opened. Export includes saved meteors and excludes private work.
-- Only if you no longer want the unavailable work, select **Discard unavailable autosave** and confirm **Discard autosave**. This permanently removes that one autosave. If another tab changes it, review again. Your open sky stays intact. A new edit starts a new autosave. Save a separate copy to keep current work immediately.
-
-If a calculation or landscape fails to load, retry opening it. A temporary interruption does not mean your autosave is damaged.
+- Check notifications for recovery actions. Retry after a temporary interruption. If storage is full, free space without clearing Emberwane’s site data.
+- If another tab made competing changes, review the warning. Save an independent copy to keep both. If a saved observation was deleted elsewhere, you can keep the open view as a new observation.
+- Keep an unreadable earlier study if you may need it later. A compatible version may be able to reopen it. An exported observation cannot recover private studies or drafts.
+- If a calculation or landscape fails to load, retry opening it. A temporary interruption alone is no evidence of a damaged save.
 
 ## Protect your work
 
-Named saves change only when you deliberately save changes. **Resume work** restores a private working session. An older private study can still open in Flight, Train or Recovery. Those studies keep the controls needed to finish or revisit existing work.
+A named observation changes only when you ask to update it. A private session can remember deliberate changes such as turning the camera, changing speed or time and applying settings. Fresh startup, passive playback, pausing alone and temporary visits leave the previous session in place. Saving a guided visit keeps a separate observation. The original session remains yours to resume.
 
-Review any warning before replacing a population or starting a new sky. Cancel keeps your work in place.
+Autosave is best effort. Unfinished writes can be lost if you close the tab. Keep the tab open if a warning needs attention. Older saved studies keep their original tools and recovery options. Review any warning before replacing work.
+
+This site can store your location, unfinished settings, saved observations, their photos and earlier studies in this browser. Clearing site data or leaving private browsing can remove them. Export favorite observations to keep independent copies. Export leaves private work, preview images and device preferences here.
 
 ## Troubleshooting
 
 - **No streaks?** Check the date, meteor visibility and sunlight. Long quiet intervals can occur even near peak. Choose **Meteor activity → Find a meteor** for a different crossing.
 - **Wrong meteor?** Last meteor or **I** recalls a qualifying event from your view. Use **Sky → Replay** for the original featured streak.
 - **Time navigation?** At speeds above 1×, Classical and Thermal suspend meteor playback. Pause or slow down to see flights.
-- **File won’t open?** Choose the original Emberwane download. Files must be valid UTF-8 JSON with compatible versions of the sky and every meteor. The limit is 64 KiB for plain skies and 128 KiB for skies with authored meteors or aurora settings. If any flight fails to prepare, the current sky stays in place. If opening is interrupted, use **Retry**. A compatibility error requires a compatible application or a different file.
+- **File won’t open?** Choose the original Emberwane download. Files must be valid UTF-8 JSON with compatible versions of the sky and every meteor. The limit is 64 KiB for the original file format and 128 KiB for newer formats. If any flight fails to prepare, the current sky stays in place. If opening is interrupted, use **Retry**. A compatibility error requires a compatible application or a different file.
 - **Work not autosaved?** Keep your tab open and follow [If autosaving stops](#if-autosaving-stops).
 - **Interrupted search?** Choose **Retry**. If necessary, cancel and try another moment.

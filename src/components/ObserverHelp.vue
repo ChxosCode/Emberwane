@@ -310,7 +310,7 @@ const displayedTerms = computed(() =>
             <p>
               Choose the clock to preview a different moment. Drag the daylight strip, enter a date
               and time, or step by minutes, hours, days, months or years.
-              <strong>Now</strong> visits the present once.
+              <strong>Go to now</strong> returns to the present at this site and plays at 1×.
             </p>
             <p>
               The daylight strip follows the Sun, even when sunlight is hidden. Local uses the
@@ -325,6 +325,10 @@ const displayedTerms = computed(() =>
             <p>
               Keep the preview to continue exploring, or cancel to return. The landscape, camera and
               saved opening stay yours. Leaving a guided visit restores the sky you left.
+            </p>
+            <p v-if="guided">
+              Emberwane starts at the current instant. This browser remembers the last location you
+              confirmed outside a temporary visit. If none is available, it uses Chicago.
             </p>
             <p>
               In new seasonal skies, the Geminids appear in December and the Perseids around August.
@@ -622,7 +626,7 @@ const displayedTerms = computed(() =>
               <strong>Twinkling</strong> starts off if your device requests reduced motion.
             </p>
             <p>
-              Saved scenarios keep these choices. Meteor brightness, observer thresholds and
+              Saved observations keep these choices. Meteor brightness, observer thresholds and
               sighting counts stay unchanged. <strong>View the Milky Way</strong> turns the glow on
               just for that example.
             </p>
@@ -733,7 +737,7 @@ const displayedTerms = computed(() =>
             relocated entry coordinates. Save the sky separately to include these changes in a file.
           </p>
         </details>
-        <details v-if="map && !inspection.inspecting">
+        <details v-if="research && map && !inspection.inspecting">
           <summary>Compose a scenario and preview its opening</summary>
           <p>
             Switch tools on the rail to keep unfinished settings, timing and opening edits in this
@@ -770,13 +774,65 @@ const displayedTerms = computed(() =>
             view moves the camera alone.
           </p>
         </details>
-        <details v-if="map">
-          <summary>Save a sky and open it again</summary>
-          <p v-if="inspection.inspecting && guided">
-            Choose Back to return to the observation before saving. Your replay cursor and speed are
-            separate from the original sky.
+        <details v-if="guided">
+          <summary>Save and revisit an observation</summary>
+          <p>
+            Choose <strong>Save observation</strong> to keep this moment, location and camera. Check
+            the name and view in <strong>Preview</strong>. New observations open paused unless you
+            turn on <strong>Play on open</strong>.
           </p>
-          <p v-else-if="inspection.inspecting">
+          <p>
+            During replay, <strong>This moment</strong> saves the observation you left. To see a
+            whole crossing again, choose <strong>Frame meteor</strong> when offered. Playback starts
+            three seconds before first light and shows the path at 1×.
+          </p>
+          <p>
+            Open <strong>More → Library</strong> to preview a saved observation. Use
+            <strong>Browse</strong> to step through photographs at your own pace.
+            <strong>Open paused</strong> or <strong>Open &amp; play</strong> loads the selected view
+            with its saved playback choice.
+          </p>
+          <p>
+            Choose <strong>Review update</strong> to compare your changes with the saved version.
+            <strong>Update</strong> replaces it. <strong>Save as new</strong> keeps both views.
+            <strong>Duplicate</strong> copies the version in the Library.
+          </p>
+        </details>
+        <details v-if="guided">
+          <summary>Share an observation or open a file</summary>
+          <p>
+            In <strong>Library</strong>, open a photo’s options and choose <strong>Export</strong>.
+            Review the title, coordinates and event details before you download. Meteor locations
+            and sources can reveal an earlier site. A creative aurora may include exact coordinates
+            even when switched off.
+          </p>
+          <p>
+            Choose <strong>Import observation</strong> to review a file before opening it. Save the
+            observation to keep your own copy. Private sessions, photos and device preferences stay
+            in this browser.
+          </p>
+        </details>
+        <details v-if="guided">
+          <summary>Resume your previous session</summary>
+          <p>
+            Choose <strong>Resume previous session</strong> in <strong>Library</strong> to return to
+            your last session, paused. This browser keeps one previous session separately from named
+            observations. Moving the camera or changing time can start an autosave. Simply watching
+            or taking a temporary visit leaves the previous session in place.
+          </p>
+          <p>
+            The session can include your location and unfinished settings. Clearing site data or
+            ending a private browsing session can remove it and your saved observations. Export
+            observations you want to keep elsewhere.
+          </p>
+          <p>
+            If saving stops, keep this tab open and check notifications for recovery options. If
+            another tab saved a different version, save a separate copy to keep both.
+          </p>
+        </details>
+        <details v-if="map && !guided">
+          <summary>Save a sky and open it again</summary>
+          <p v-if="inspection.inspecting">
             The autosave keeps private work. Choose <strong>Save underlying sky</strong> in the
             toolbar or More. This saves the observation that Back to observation would restore.
             Unapplied trials, Train and Recovery settings stay separate from the saved sky. Return
@@ -835,7 +891,7 @@ const displayedTerms = computed(() =>
             removes its work.
           </p>
         </details>
-        <details v-if="map">
+        <details v-if="map && !guided">
           <summary>When autosave stops</summary>
           <p>
             Keep this tab open. If storage is full, free space without clearing this site's data.
@@ -888,8 +944,8 @@ const displayedTerms = computed(() =>
           <summary>Troubleshooting and controls</summary>
           <p>
             Changing browser tabs pauses playback until you return. If graphics or a calculation are
-            interrupted, try <strong>Retry</strong> first. Reloading ends the current editing
-            session. My scenarios can reopen saved skies and resume the last successful autosave.
+            interrupted, try <strong>Retry</strong> first. Reloading can lose recent changes. Open
+            <strong>Library</strong> to find saved observations and the last successful autosave.
           </p>
           <p v-if="map">
             If a study cannot open, retry or return to the previous view. A failed guided example

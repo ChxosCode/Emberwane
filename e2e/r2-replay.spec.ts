@@ -8,10 +8,9 @@ const cursor = (page: Page) => replay(page).getByRole('slider', { name: 'Meteor 
 
 async function start(page: Page, summer = false) {
   await page.goto('/')
-  if (summer) {
-    await button(page, 'Explore').click()
-    await button(page, 'Watch Perseids').click()
-  }
+  await button(page, 'Explore').click()
+  await button(page, summer ? 'Watch Perseids' : 'Watch Geminids').click()
+  await expect(button(page, 'Leave visit')).toBeVisible()
   await button(page, 'Pause').click()
   const time = await page.getByLabel('Simulation UTC').getAttribute('datetime')
   await button(page, 'Sky').click()

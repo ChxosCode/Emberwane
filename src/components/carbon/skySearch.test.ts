@@ -164,3 +164,19 @@ it('keeps ordinary discovery free of diagnostics while offering useful visits an
   expect(guided('last meteor')).toMatchObject([{ destination: 'lastMeteor' }])
   expect(guided('Perseids')).toContainEqual(expect.objectContaining({ example: 'watchPerseids' }))
 })
+
+it('finds snapshots and existing named meteors without offering scenario editing', () => {
+  const find = (q: string) =>
+    findInObservation(q, 'Geminids', 'Off', entries, true, 'Off', {
+      guided: true,
+      featured: false,
+      opening: true,
+    })
+  for (const term of ['scenario', 'replay opening', 'composition', 'choreography'])
+    expect(find(term)).toEqual([])
+  for (const term of ['save observation', 'bookmark', 'update'])
+    expect(find(term)[0]).toMatchObject({ name: 'Save observation', destination: 'scenario' })
+  for (const term of ['import', 'export', 'resume', 'saved observations'])
+    expect(find(term)[0]).toMatchObject({ name: 'Library', destination: 'library' })
+  expect(find('Through the veil')).toMatchObject([{ kind: 'meteor', key: 'authored:winter-veil' }])
+})

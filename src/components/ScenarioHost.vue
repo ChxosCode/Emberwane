@@ -86,7 +86,7 @@ defineExpose({ show })
   <dialog
     ref="dialog"
     class="compose-host carbon-surface carbon-dialog"
-    aria-label="Scenario"
+    :aria-label="active && 'file' in active.request ? 'Preview shared observation' : 'Scenario'"
     :class="{ loaded: active && module }"
     @cancel.prevent="panel ? panel.escape() : rail.protectDrafts(close)"
   >

@@ -118,7 +118,7 @@ async function lastSighting(
   if (!flight || (hit && (hit.instant < flight.onsetMs || hit.instant > flight.endMs)))
     throw new Error('The saved sighting is outside the meteor’s flight.')
   return {
-    flight: { entry, endMs: flight.endMs },
+    flight,
     instant: hit?.instant ?? flight.peakMs,
     mag: hit?.mag,
   }

@@ -129,7 +129,7 @@ export function beforeMount(startInDemo = false, initial?: ObservationStart, exp
   const fixed =
     !exploration && !initial && !startInDemo
       ? vi
-          .spyOn(examples, 'startupObservation')
+          .spyOn(examples, 'presetObservation')
           .mockImplementationOnce(() => examples.initialObservation('watch'))
       : undefined
   try {
@@ -140,12 +140,13 @@ export function beforeMount(startInDemo = false, initial?: ObservationStart, exp
   }
 }
 
-export function startExploration() {
-  return start(false, undefined, true)
+export function startExploration(utcMs = Date.UTC(2026, 3, 7, 5, 14, 10, 731)) {
+  return start(false, undefined, utcMs)
 }
-export async function start(startInDemo = false, initial?: ObservationStart, exploration = false) {
-  const { ui, initialize } = beforeMount(startInDemo, initial, exploration)
+export async function start(startInDemo = false, initial?: ObservationStart, utcMs?: number) {
+  const { ui, initialize } = beforeMount(startInDemo, initial, utcMs !== undefined)
   vi.advanceTimersByTime(12_000)
+  if (utcMs !== undefined) vi.setSystemTime(utcMs)
   await initialize()
   return ui
 }

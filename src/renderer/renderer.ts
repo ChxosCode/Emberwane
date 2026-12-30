@@ -65,6 +65,7 @@ export async function createRenderer(
   previous?: SkyAssets,
   invalidate: () => void = () => {},
   openingLandscape?: LandscapeId,
+  fixedSize?: { width: number; height: number },
 ) {
   signal.throwIfAborted()
   // Get the actual device limit before requesting the opening panorama.
@@ -92,7 +93,7 @@ export async function createRenderer(
       signal.throwIfAborted()
       texture = uploadPanorama(renderer, landscape)
     }
-    return assemble(renderer, canvas, assets, texture, resources, dispose, invalidate)
+    return assemble(renderer, canvas, assets, texture, resources, dispose, invalidate, fixedSize)
   } catch (error) {
     dispose()
     if (assets !== previous) releaseLandscape(assets.landscape)
@@ -151,6 +152,7 @@ function assemble(
   resources: { dispose(): void }[],
   dispose: () => void,
   invalidate: () => void,
+  fixedSize?: { width: number; height: number },
 ) {
   const { catalog } = assets
   const openSky = { value: false }
@@ -373,11 +375,14 @@ function assemble(
     preview: PreviewRect | null = null,
     observedHorizon?: LandscapeAssets['mask'],
   ) {
-    const { clientWidth: width, clientHeight: height } = canvas
+    // Detached photographic previews have no CSS box. Their output size is
+    // independent of the viewer's viewport and device pixel ratio.
+    const width = fixedSize?.width ?? canvas.clientWidth
+    const height = fixedSize?.height ?? canvas.clientHeight
     if (!width || !height) return
     cssWidth = width
     cssHeight = height
-    const ratio = drawingRatio(width, height, window.devicePixelRatio, limits)
+    const ratio = drawingRatio(width, height, fixedSize ? 1 : window.devicePixelRatio, limits)
     if (
       renderer.getPixelRatio() !== ratio ||
       canvas.width !== Math.floor(width * ratio) ||

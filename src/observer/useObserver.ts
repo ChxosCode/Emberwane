@@ -71,7 +71,7 @@ import { GraphicsError, type InstalledLandscape } from '../renderer/skyAssets'
 import { useSkyLifecycle } from './useSkyLifecycle'
 import { sampleMeteors } from '../simulation'
 import { createEntryLookup, type Entry } from '../simulation/arrivals'
-import { createEntryView, directionOf, streamSky, type EntryWindow } from './entries'
+import { createEntryView, directionOf, ENTRY_SEED, streamSky, type EntryWindow } from './entries'
 import { createFlightView, projectGuide, type SkyPoint } from './flights'
 import { flightObserver } from '../simulation/flights/observer'
 import { assessSolution, environmentAtPeak } from '../simulation/visibility/sightings'
@@ -96,7 +96,7 @@ import {
   withMeteorControls,
   type MeteorControls,
 } from '../simulation/arrivals/controls'
-import { modelReason, showerKey } from '../simulation/showers'
+import { geminidShower, modelReason, showerKey } from '../simulation/showers'
 import { showerContext } from './shower'
 import { airProfile } from '../simulation/optics/profile'
 import type { ObservationSetup } from './observationSetup'
@@ -107,7 +107,7 @@ import {
   erosionExampleOffsetMs,
   initialObservation,
   startupObservation,
-  newObservation,
+  presetObservation,
   type ObservationStart,
   type ShowerConfiguration,
   exampleEntry,
@@ -139,6 +139,7 @@ import { branchName, systemTarget } from './breakup'
 import { Playback } from './playback'
 import { createTravelEditor, type TravelFrame } from './explorationTravel'
 import { placeForSite, type Place } from '../exploration/places'
+import { rememberSite } from '../exploration/sitePreference'
 import { activeStream, streamForWindow, massForStream } from '../exploration/seasons'
 import {
   firstInstant,
@@ -169,12 +170,10 @@ export function useObserver(
   start?: ObservationStart,
   surface?: WorkspaceSurface,
 ) {
-  const opening = start
-    ? newObservation(start)
-    : startInDemo
-      ? initialObservation('watch')
-      : startupObservation()
-  const shower = shallowRef(opening.shower)
+  const research = surface?.guided === false
+  const opening = presetObservation(startInDemo, start, research)
+  const openingLandscape = opening?.landscapeId ?? 'open-sky'
+  const shower = shallowRef(opening?.shower ?? geminidShower)
   provide(showerContext, shower)
   const reducedMotion = useReducedMotion()
   // Historical comparison layer, independent of permanent aurora settings.
@@ -193,6 +192,7 @@ export function useObserver(
     { flush: 'sync' },
   )
   const seconds = ref(0)
+  const displayUtc = ref(0)
   const playing = ref(true)
   const rate = ref(1)
   const snapshot = shallowRef<SkySnapshot | null>(null)
@@ -295,7 +295,13 @@ export function useObserver(
   const scenarioOpening = shallowRef<ScenarioOpening | null>(null)
   const links = useScenarioLinks()
   let checkpoint:
-    { depart(): void; configured(custom: boolean): void; unprotected(): boolean } | undefined
+    | {
+        depart(): void
+        configured(custom: boolean): void
+        position?(): void
+        unprotected(): boolean
+      }
+    | undefined
   const priorObservation = shallowRef<ObservationBookmark | null>(null)
   const visitOrigin = computed(() => {
     const parked = priorObservation.value
@@ -303,12 +309,12 @@ export function useObserver(
     return describeOrigin(parked, link ? (link.record?.name ?? link.importedTitle) : null)
   })
   let installing = false
-  const seed = ref(opening.seed)
-  const minimumMg = ref(opening.minimumMg)
+  const seed = ref(opening?.seed ?? ENTRY_SEED)
+  const minimumMg = ref(opening?.minimumMg ?? shower.value.defaults.minimumMg)
   const entryWindow = shallowRef<EntryWindow | null>(null)
-  // The opening sky uses the same pinned crossing as Watch Geminids. Resolve
-  // it from the displayed timeline, including the actual shower and seed.
+  // Resolve only deliberate Watch visits and the historical research opening.
   const featuredEntry = computed(() => {
+    if (!example.value && (!opening || start)) return
     const id = example.value ?? 'watch'
     if (examples[id].action === 'watch' && entryWindow.value)
       return exampleEntry(entryWindow.value.timeline, id)
@@ -339,8 +345,7 @@ export function useObserver(
       obstruction.value,
     )
   })
-  // Pin only on startup or a Watch launch. Applying an otherwise identical
-  // custom sky must not opt the visitor back into the guided experience.
+  // Even an ordinary clock matching a guide's exact UTC has no pinned event.
   const pinned = shallowRef<FeaturedMeteor | null>(null)
   const featured = computed(() => {
     const target = pinned.value
@@ -686,7 +691,7 @@ export function useObserver(
       return place.value
     },
     get utcMs() {
-      return snapshot.value?.utcMs ?? 0
+      return snapshot.value ? displayUtc.value : 0
     },
     get natural() {
       return natural.value
@@ -778,7 +783,7 @@ export function useObserver(
     }
   }
 
-  function commitTravel({ frame, config, coverage }: TravelFrame) {
+  function commitTravel({ frame, config, coverage, goToNow }: TravelFrame) {
     const saved = frame.controls
     if (!saved.observation || !skyTime) return
     const relocated = !sameSettings(skyTime.observation.site, saved.observation.site)
@@ -791,6 +796,11 @@ export function useObserver(
     // association, display settings, camera and private editor state.
     const now = performance.now()
     skyTime = new ObservationTime(clock, saved, now)
+    if (goToNow) {
+      playing.value = true
+      rate.value = 1
+      clock.setTransport(true, 1, now)
+    }
     siteContext(saved.observation)
     inspection.dismiss()
     inspection.navigationRevision++
@@ -807,6 +817,7 @@ export function useObserver(
     points.value = []
     marker.value = null
     snapshot.value = frame.snapshot
+    displayUtc.value = saved.utcMs
     stillUtc.value = saved.utcMs
     seconds.value = frame.tick
     // Opening or closing travel is not a workspace replacement. In particular,
@@ -814,10 +825,12 @@ export function useObserver(
     if (relocated) thumbnails.clear()
     // A temporary visit owns no personal site edit until it is named.
     // Traveling within it must not claim the parked sky's unnamed checkpoint.
-    checkpoint?.configured(
+    const changedLocation =
       (relocated || !sameSettings(editor.ui.initial?.place, place.value)) &&
-        !links.current.value.temporary,
-    )
+      !links.current.value.temporary
+    if (changedLocation && editor.ui.editor === 'location' && !research && !example.value)
+      rememberSite({ site: saved.observation.site, place: place.value })
+    checkpoint?.configured(changedLocation)
   }
 
   const {
@@ -834,7 +847,7 @@ export function useObserver(
     presentOpening,
     stageOpening,
   } = useSkyLifecycle(canvas, clock, {
-    openingLandscape: opening.landscapeId,
+    openingLandscape,
     openingTerrain: startInDemo ? null : horizons.load,
     landscapeReady(assets) {
       scenery.installed(assets)
@@ -845,9 +858,9 @@ export function useObserver(
       nav.attach(sky.catalog)
       if (!startInDemo) {
         if (!terrain.value) throw new GraphicsError('horizon')
-        installObservation(opening)
+        installObservation(opening ?? startupObservation())
         links.start(underlyingSky())
-        if (!start) pinned.value = featuredMeteor(null, featuredFlight.value)
+        if (opening && !start) pinned.value = featuredMeteor(null, featuredFlight.value)
       }
       draw(sky)
     },
@@ -872,7 +885,7 @@ export function useObserver(
 
   const scenery = provideLandscape(
     {
-      initialId: opening.landscapeId,
+      initialId: openingLandscape,
       view,
       reducedMotion: () => reducedMotion.value,
       terrain: () => terrain.value,
@@ -946,7 +959,7 @@ export function useObserver(
       !skyTime ||
       scenery.pending ||
       !composing ||
-      inspection.inspecting
+      (inspection.inspecting && !inspection.replayOnly)
     )
       throw Error('The sky is not ready to preview.')
     return {
@@ -968,6 +981,7 @@ export function useObserver(
       },
     }
   }
+  let inLibrary = false
   function holdControls(
     reason:
       'authoring' | 'settings' | 'explore' | 'camera' | 'graphZoom' | 'library' | 'composition',
@@ -975,12 +989,14 @@ export function useObserver(
   ) {
     if (reason === 'composition') composing = active
     if (reason === 'explore') inExplore = active
+    if (reason === 'library') inLibrary = active
     if (active) {
       if (reason === 'settings') camera.finish()
-      if (reason === 'explore' || reason === 'composition') continueTurn ??= camera.pause()
+      if (reason === 'explore' || reason === 'composition' || reason === 'library')
+        continueTurn ??= camera.pause()
       clock.hold(reason, performance.now())
     } else {
-      if (!inExplore && !composing) {
+      if (!inExplore && !composing && !inLibrary) {
         continueTurn?.()
         continueTurn = undefined
       }
@@ -1007,6 +1023,10 @@ export function useObserver(
     const utcMs = skyTime.utc(time)
     stillUtc.value = clock.running ? undefined : utcMs
     const tick = Math.floor((utcMs - skyTime.observation.epochUtcMs) / 1000)
+    // The civil clock can show the exact paused or newly presented instant.
+    // Keep its ordinary playback updates at the sky's one-second cadence.
+    if (force || !clock.running || tick !== seconds.value || !snapshot.value)
+      displayUtc.value = utcMs
     if (force || tick !== seconds.value || !snapshot.value) {
       seconds.value = tick
       const sky = observeAt(skyTime.observation, tick, shower.value)
@@ -1470,6 +1490,7 @@ export function useObserver(
       sampleMap(clock.seconds(now), true)
     } else clock.seek(clock.seconds(now) + delta, now)
     schedule()
+    checkpoint?.position?.()
   }
 
   function watchAgain(target = featured.value) {
@@ -1542,6 +1563,7 @@ export function useObserver(
     bindSeason(utcMs)
     sampleMap(clock.seconds(now), true)
     invalidateView()
+    if (!inspection.inspecting) checkpoint?.position?.()
   }
 
   function flightEditor(): FlightEditor {
@@ -2614,6 +2636,7 @@ export function useObserver(
         sampleEntries = prepared.sampleEntries
         flightView = prepared.flightView
         snapshot.value = prepared.snapshot
+        if (saved.observation) displayUtc.value = saved.utcMs
         seconds.value = prepared.tick
         points.value = []
         marker.value = null
@@ -3678,7 +3701,10 @@ export function useObserver(
     const now = performance.now()
     // A pause can fall between two rendered frames. Keep the displayed
     // instant stable for a workspace captured before the next paint.
-    if (wasPlaying && !playing.value && clock.running) clock.seek(clock.presentedSeconds, now)
+    if (wasPlaying && !playing.value && clock.running) {
+      clock.seek(clock.presentedSeconds, now)
+      if (skyTime) displayUtc.value = skyTime.bookmark().utcMs
+    }
     if (playing.value && !inspection.inspecting) inspection.selected = null
     if (
       playing.value &&

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { capture, draw, jobs, render, settle, startExploration } from './observerTestHarness'
+import { capture, draw, jobs, render, settle, start, startExploration } from './observerTestHarness'
 import { examples } from './examples'
 import { defaultClouds } from '../simulation/clouds/config'
 import { encodeScenarioFile, readScenarioFile } from '../scenarios/file'
@@ -21,7 +21,9 @@ async function travel(app: Observer, utcMs: number) {
 }
 
 it('preserves the weather, original seed and witnessed event through adjustments and reset', async () => {
-  const app = await startExploration()
+  const app = await start()
+  app.launchExample('watch')
+  await settle()
   app.playing.value = false
   await nextTick()
   await travel(app, app.featured.value!.peakMs)
@@ -116,7 +118,7 @@ it('round trips an adjusted sky through quiet seasons, files, workspace and acti
 })
 
 it('resumes an extra generated meteor by its physical identity and replay time', async () => {
-  const app = await startExploration()
+  const app = await startExploration(examples.watch.observation.epochUtcMs)
   app.playing.value = false
   app.adjustMeteors({ activity: 200, brightness: 5 })
   draw()

@@ -329,6 +329,10 @@ test(storageCases.edit, async ({ page }) => {
     createdAt: result.updated.createdAt,
     modifiedAt: result.updated.modifiedAt,
     openingUtcMs: result.target,
+    openingRate: result.opening.rate,
+    openingPlaying: result.opening.autoplay,
+    placeName: 'Chicago',
+    zone: 'America/Chicago',
     showerId: 'GEM',
     landscapeId: result.updated.scenario.sky.landscapeId,
   })

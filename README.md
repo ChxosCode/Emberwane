@@ -4,13 +4,21 @@ Emberwane is an immersive astronomical exploration simulator that runs in your b
 
 [Observation guide](docs/guides/observation.md) · [Run locally](#run-locally) · [Architecture](docs/architecture.md)
 
-**Current experience.** [R1](docs/exploration-foundation.md) and [R2 · Natural observation and discovery](docs/natural-observation.md) are implemented locally. Open **Sky → Replay** after the Geminid crossing, or try **Explore → Watch Perseids** and identify Markab. For live adjustments, open **Sky → Meteors**. Local research tools are available through `/?research` on the development server. Earlier milestone notes below include controls now reserved for research. See the [approved scope](docs/product-realignment.md), [vision](docs/product-vision.md) and [roadmap](docs/roadmap.md) for the remaining work on saved observations and integration.
+**Start observing.** Open Sky starts at the current instant at the last location you confirmed, or Chicago on first use. The clock follows that place’s time zone. Daylight and quiet nights are part of the simulation. For a crossing within seconds, choose **Explore → Watch Geminids** or **Watch Perseids**. **Leave visit** returns you to the moment and view you left.
+
+Choose **Save observation** to keep a view. **More → Library** opens the Gallery. Preview an observation, step through others with **Browse**, or choose **Resume previous session** to pick up where you left off. [Saving, browsing and sharing](docs/saved-observations.md) explains what stays local.
+
+**Local progress.** [R1 · Exploration foundation](docs/exploration-foundation.md), [R2 · Natural observation and discovery](docs/natural-observation.md) and [R3 · Saved observations](docs/saved-observations.md) are implemented on the working branch. See the [approved scope](docs/product-realignment.md), [vision](docs/product-vision.md) and [roadmap](docs/roadmap.md). The scientific instruments and technical examples are available through `/?research` on the local development server.
 
 The simulation runs entirely on the client using strict TypeScript, Vue 3, Vite, Three.js, WebGL 2 and GLSL.
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-**[Milestone 14 retrospective](docs/milestone-14-retrospective.md).** Historical comets are implemented on the local comets branch. Read what the three apparitions taught us about visibility, discovery, replay and performance, and which questions remain open.
+## Earlier milestone notes
+
+These entries describe their original branches and controls. For the current interface, use the [observation guide](docs/guides/observation.md).
+
+**[Milestone 14 retrospective](docs/milestone-14-retrospective.md).** Historical comets were implemented on the local comets branch. Read what the three apparitions taught us about visibility, discovery, replay and performance, and which questions remained open.
 
 **[Comets · Phase F](docs/comet-qualification.md).** Run `npm run qualify:comets` for the local comparison book, historical checks, browser journeys, temporal comparisons and performance report. The [historical comparison](docs/comet-historical-comparison.md) flags a local direction discrepancy at the extreme polar site. The 4 Mbps cold desktop opening also exceeded the startup target. These accepted limitations remain visible in the automated review (exit 3). The testing site remains unchanged.
 
@@ -88,61 +96,51 @@ The simulation runs entirely on the client using strict TypeScript, Vue 3, Vite,
 
 [Milestone 9 — Scenarios and Aurora](docs/milestone-9.md) reached [local qualification at 9I](docs/scenario-qualification.md#local-qualification-results) before the [later changes on the feature branch](docs/milestone-9-retrospective.md#which-evidence-travels-forward). The [scenario library](docs/scenario-storage.md) saves skies in this browser. [Personal workspaces](docs/scenario-storage.md#resume-work-in-9b3e) keep unfinished studies separate. [9B.3f](docs/milestone-9.md#9b3f-verification) verified all four workspaces through Chromium restarts. [9B.4](docs/milestone-9.md#9b4-verification) adds local file exchange. [9B.5](docs/milestone-9.md#9b5-verification) protects work when storage or an autosave is unavailable. [9B.6](docs/milestone-9.md#9b6-verification) completes the library with verified transfers, restarts and upgrades. [9C.1](docs/authored-meteors.md) adds the internal authored meteor model. [9C.2](docs/authored-meteors.md#apply-to-sky-in-9c2) lets you apply experiments to the observation, replay them and save the resulting sky locally. [9C.3](docs/authored-meteors.md#scheduling-and-placement-in-9c3) adds timing, independent copies and geographical placement. [9C.4](docs/authored-meteors.md#combined-observation-in-9c4) brings applied meteors into the timelines, searches and detection reports. [9C.5](docs/authored-meteors.md#manage-and-share-in-9c5) adds public meteor names and complete authored file exchange. [9C.6](docs/authored-meteors.md#determinism-and-verification-in-9c6) completes 9C with reproducible authored skies, browser replay and the 9C.4 upgrade check. [9D](docs/authored-meteors.md#environmental-flashes-in-9d) brings overlapping fireball light to the atmosphere and both landscapes. The [earlier roadmap](docs/history/roadmap.md#9-scenarios-and-aurora) records the original scope. [Further shower catalog work](docs/milestone-8.md) remains deferred.
 
-Emberwane opens on a **simulated Geminid shower** at 1× over Chicago on December 14, 2026. Keep looking near the center for about seven seconds. The observer starts in **Open Sky** with illustrative dark rural conditions, independent of actual Chicago sky brightness. Press **H** for an unobstructed view. Choose the location to move, or press **T** to scrub through twilight. **More → Settings** or **M** opens the detailed restart form.
+## Choose a sky
 
-After the streak fades, **Watch again** restores the original framing and plays at 1× from three seconds before the meteor lights up. **Inspect** pauses the featured meteor at its Empirical peak. Missed the prompt? Both actions stay in **Sky → Meteors → Meteor activity**, even after the minute changes. **Rewind 10 seconds** keeps your current direction. **Last meteor** or **I** can select a fainter meteor that passed through the view more recently.
+Select the location to move, or press **T** to preview a different moment. **Go to now** returns to the present at the selected site at 1×. The local clock and UTC describe the same instant. Seasonal activity follows the date. **More → Settings** or **M** opens the detailed restart form. Press **H** for an unobstructed view.
 
-For a summer sky, choose **Explore → Watch Perseids**. Look high in the south for a bright streak across Pegasus about seven seconds in. **Explore → Inspect a Perseid** opens the same meteor at maximum light. See the [Perseid observing guide](docs/perseids/observing.md) for the exact event and settings.
+For a winter visit, choose **Explore → Watch Geminids**. Look near the center for about seven seconds. **Watch again** restores the framing and replays the crossing with a short lead-in. **Sky → Replay** pauses on the featured meteor. **Last meteor** or **I** can select a more recent meteor in view. **Rewind 10 seconds** keeps your current direction.
 
-Choose **Sky → Stars & planets → Sky display** for **Sky appearance**, **Planets**, **Milky Way** and **Twinkling**. Natural and Detailed use the same 8,870 catalog stars. For a quiet sky choose **Explore → Explore the night sky**. For the original camera demo choose **Explore → Fictional demo** or open the app with `?demo` in its URL. See the [stellar rendering and validation guide](docs/stellar-rendering.md).
+For a summer sky, choose **Explore → Watch Perseids**. Look high in the south for a bright streak across Pegasus about seven seconds in. Use **Sky** to identify Markab. See the [Perseid observing guide](docs/perseids/observing.md) for the event and settings.
+
+Choose **Explore → Explore the night sky** for a quiet sky. Natural and Detailed use the same 8,870 catalog stars. The original camera demo remains available at `?demo`. See the [stellar rendering and validation guide](docs/stellar-rendering.md).
 
 Choose **Explore → View the Milky Way** for a dark July night in northern Chile. The Galactic center is near the middle of the screen. Pause and switch between **Natural** and **Detailed** to compare the same sky. **Leave visit** restores your observation. The [Milky Way guide](docs/milky-way.md) explains the source data and display limits.
 
-Choose **Explore → Moonlit Geminids** to see a meteor pass beneath a nearly full Moon and Jupiter. Turn **Moonlight** off in **Sky → Atmosphere → Sky conditions** and choose **Watch again** to compare. Expand **Astronomical details** under **Sky → Observation** for planet bearings. The [Moon and atmosphere guide](docs/moon-and-atmosphere.md) and [planet guide](docs/planets.md) cover the calculations, controls and reference observations.
+Choose **Explore → Moonlit Geminids** to see a meteor pass beneath a nearly full Moon and Jupiter. Try switching off **Moonlight** in Sky conditions and choosing **Watch again**. The [Moon and atmosphere guide](docs/moon-and-atmosphere.md) and [planet guide](docs/planets.md) cover the calculations, controls and reference observations.
 
-Choose **Find** or press **N**. Try `Castor`, `α Gem`, `66 Gem`, `HIP 36850` or `Gemini`. **Sky → Stars & planets → Sky guides → Show shower guide → Frame shower guide** shows the Geminid radiant relative to Castor and Pollux. For a flight comparison choose **Explore → Inspect a Geminid → Overview → Show radiant relationship**. See [navigation and meteor geometry](docs/sky-navigation.md) and the [catalog sources](docs/sky-catalog.md).
+Choose **Find** or press **N**. Try `Castor`, `α Gem`, `66 Gem`, `HIP 36850` or `Gemini`. See [navigation and meteor geometry](docs/sky-navigation.md) and the [catalog sources](docs/sky-catalog.md).
 
 ## Apply a meteor to your sky
 
-Choose **Explore → Inspect a Geminid → Experiment → Physical**. Choose **316** in the mass presets. Compare the light at the cursor with the new peak and choose **Apply to sky** when ready. Replace the original or keep it and add a second meteor. Confirm and choose **Watch in sky**.
+**Research tools.** These editing controls are available in the local development view with `?research`. In ordinary observation, choose **Explore → Winter’s Last Light** and open **Sky → View all → Saved meteors** to identify, watch or replay its three events.
 
-**Sky → View all** opens the working sky. Select a meteor to see its details without moving the camera or clock. **Explore → Authored meteors** lists your creations, including dark or hidden events. Inspect one to try more edits. **Update meteor** changes the working sky. Reset returns to the applied version. **Restore original meteor** removes a replacement. **Remove meteor** deletes an independent addition. One-step undo is available in this visit.
+In the research view choose **Explore → Inspect a Geminid → Experiment → Physical**. Choose **316** in the mass presets. Compare the light at the cursor with the new peak and choose **Apply to sky** when ready. Replace the original or keep it and add a second meteor. Confirm and choose **Watch in sky**.
 
-Choose **Edit timing & location** in View all or **Edit** on an authored meteor card. Use fixed UTC or signed seconds from the configured scenario start. **More → Duplicate** creates a separate copy five seconds later by default. Try **Location → Bearing and ground distance**, enter 315° and 75 km, and choose **Preview**. Confirm, then **Watch** the copy. Moving the observer leaves the entry at those coordinates.
-
-Bright authored meteors illuminate the sky and landscape together, even behind you. For a comparison at the same instant, pause and switch **Sky → Meteors → Environmental flashes** off and on with flights enabled. This local choice lasts until reload. See the [eight lighting scenarios](docs/authored-meteors.md#eight-lighting-scenarios).
-
-Play at 1× or slower to see authored flights. Squares mark authored meteors on the Local entries and All sky timelines. **All sky → Detection breakdown** separates generated and authored contributions to the current minute. The shower seed and minimum mass affect only generated meteors. [Authored meteor details and limits](docs/authored-meteors.md#preparing-and-presenting-the-working-sky) explain the playback, private editing and reporting rules.
+A bright authored meteor can light the sky and landscape even behind you. Play at 1× or slower to see individual flights. The [authored meteor guide](docs/authored-meteors.md#preparing-and-presenting-the-working-sky) covers research controls, scheduling, private editing and reporting. See the [eight lighting scenarios](docs/authored-meteors.md#eight-lighting-scenarios).
 
 ## Save a sky
 
-1. Choose the view and time your sky should open on. To catch a meteor you just saw, rewind a few seconds first.
-2. Choose **Explore → Save current sky**. Check the opening UTC and name, then select **Save**. Explore holds the displayed instant and camera. Closing it lets your original observation continue.
-3. Choose **Explore → My scenarios → Open** in the same browser. A new sky defaults to paused at the recorded time, direction and zoom. **Scenario → Edit opening** lets you choose an opening, speed and autoplay. **Reset view** restores the camera alone. **Reopen** returns to the saved sky and its opening.
+1. Choose **Save observation**. Keep **This moment** or choose **Frame meteor** when available for a three-second lead before first light. In replay, **This moment** refers to the observation you left. Check the name, use **Preview** and set **Play on open** if you want playback to start automatically.
+2. Confirm with **Save observation**. For an existing observation, use **Review update → Update** to replace it or **Save as new** to keep both. Panning, changing the time and leaving a guided visit preserve your existing saves.
+3. In **More → Library**, choose a photograph to preview the saved observation before opening it. Use **Browse** to step through saved observations manually. Returning to Library keeps the strip expanded until you hide it or leave. Choose **Open paused** or **Open & play** as shown for the selected view.
 
-**Save changes** updates the committed sky and keeps the original opening unless you applied a new one. **Replay opening** plays the working version from its opening. **Save a copy** makes your current variation active under a new name. Check **Use current time and view** to start the copy at a different moment. The row menu can rename, duplicate the saved version or delete it. Deleting the current scenario leaves the sky on screen.
+The Library also offers Rename, Duplicate and Delete. Duplicate copies the saved version. Matching names can refer to different observations. Check the identifying details before confirming a deletion.
 
-During Flight, Train or Recovery, choose **Save underlying sky** in the toolbar or **More**. This saves the observation you would return to. Applied meteors are included. Unapplied trials and studies stay private. A saved example opens later as an ordinary observation. The elapsed-time fictional demo requires switching to an astronomical observation before saving or opening.
+**Resume previous session** restores the last personal session paused. Deliberate changes such as turning the camera, moving through time or adjusting conditions can start an autosave. Startup, passive watching and temporary visits leave the previous session alone. **Earlier studies** keeps older private work available, including Flight, Train and Recovery. The [R3 delivery record](docs/saved-observations.md) describes these independent records.
 
-**Resume your work.** Before closing the browser, wait for **Autosaved**. An edit that is still pending can be lost. Restarting Emberwane opens a fresh sky. Choose **Explore → Resume work** for recent work or **Explore → My scenarios → Resume** beside an autosave. An observation, Flight, Train or Recovery study opens paused. Look under **Unnamed sky** if you never saved a named scenario. Reopen Observation settings to finish a staged form.
-
-An autosave can include observation coordinates, experiments and unfinished fields. There is one slot per named sky and one for unnamed work. A saved sky and a private autosave can differ. **Save a copy** keeps both versions. In a row’s menu, **Discard work** removes the autosave and keeps the saved sky. If another tab has competing edits, review them before resuming or replacing anything. [Recovery and privacy](docs/scenario-storage.md#resume-work-in-9b3e) explains how the local records work.
-
-The library uses this browser profile and site. Clearing site data or ending a private browsing session can remove local scenarios. A different browser, hostname or port has a separate library. There is no account or automatic synchronization.
+The library, previous session, site preference and photo cache stay in this browser profile at this site. Clearing site data or ending a private browsing session can remove them. Another browser, hostname or port has separate storage. Export favorite observations for a portable copy.
 
 ### If autosave stops
 
-Keep the tab open. **Retry autosave** or **Retry storage** can help after a temporary interruption. If storage is full, free space without clearing this site’s data. If two tabs edited the same work, **Review work** lets you save a separate copy.
-
-In **Explore → My scenarios**, choose **Review work** beside an unavailable autosave. **Keep work** leaves it intact. A compatible saved sky can still be opened or exported. An export excludes private work. Only if you no longer need that autosave, choose **Discard unavailable autosave** and then **Discard autosave**. This permanently frees just its slot. An open investigation stays in the tab. The next edit can begin autosaving again. See [recovery and safeguards](docs/scenario-storage.md#workflow-integration-and-recovery-in-9b5).
+Keep the tab open. Check notifications and retry after storage access returns. If storage is full, free space without clearing this site’s data. If two tabs have competing changes, review the warning and save an independent copy to keep both versions. An unavailable earlier study can remain in place while you open or export a compatible observation. See [recovery and safeguards](docs/scenario-storage.md#workflow-integration-and-recovery-in-9b5) for the earlier study controls.
 
 ## Share a saved sky
 
-In **Explore → Authored meteors**, choose **More → Rename** to give a meteor a public name of up to 48 characters. Clear the name to use the automatic label. **Details** shows the source and applied settings even when the meteor is hidden. Save the working sky before exporting changes.
+In **Library**, use the options button on a photograph and choose **Export**. Check the public title and review the exact latitude, longitude and elevation before downloading the `.emberwane.json` file. Changing the public title leaves your local name alone. A different sharing location can change visibility and framing. Review meteor names, source positions, placements and creative aurora anchors, including inactive settings. These can disclose an earlier location. Private sessions, drafts, photos and device preferences stay out of the file.
 
-Use **Scenario → Share saved sky** for a named sky or **My scenarios → Share**. Both open the saved revision. **Choose another location** and **Preview** let you change the file’s observer and framing. Review any retained creative aurora anchor, including while off. You can exclude inactive creative settings from this copy. Check the public title and choose **Review** beside **Exact coordinates** before selecting **Download file**. A `.emberwane.json` file contains the saved sky and its opening, including the exact latitude, longitude and elevation. Changing the public title leaves the local name alone. Anyone with the file can read those coordinates. For an authored sky, expand **Review included meteors** to check public names, applied settings and exact entry locations. Original sources can reveal an earlier location after you move a meteor or change sites. Private studies, drafts, autosaves and unsaved changes stay in your browser.
-
-To try someone’s sky, select **Explore → My scenarios → Open scenario file**. Review the opening and choose **Open sky**. This replaces the observation after the sky is ready. Select **Explore → Save a copy** to keep your own version. The original file is unchanged. [File compatibility](docs/scenario-storage.md#portable-scenario-files-in-9b4) explains the size limits, supported versions and what to do if opening fails.
+Choose **Library → Import observation**, review the file and decide whether to open it. Save the observation to keep your own local copy. The original file stays unchanged. [File compatibility](docs/scenario-storage.md#portable-scenario-files-in-9b4) explains the format history and failure handling.
 
 ## Run locally
 
@@ -162,7 +160,7 @@ Open the local address printed by Vite. The app loads its font, shaders and land
 - If the application cannot start, check the connection and choose **Reload**. A slow download can finish while the recovery button is visible.
 - Observation starts after the first frame with the verified stellar catalog and horizon. The Milky Way can finish loading while you watch. The fictional demo checks the horizon when you first open astronomical settings or a guided sky.
 - If the horizon check fails, choose **Retry** to check it again or **Stay here** to keep watching the demo. A failed landscape change keeps the current panorama and observation.
-- If Flight, Train or Recovery cannot open, retry or return to your previous view. A failed guided launch can return directly to the observation you parked. After repeated failures, **Reload and discard work** starts a fresh session and clears unsaved changes and in-tab experiments. Scenarios already saved to the local library remain available.
+- If Flight, Train or Recovery cannot open, retry or return to your previous view. A failed guided launch can return directly to the observation you parked. After repeated failures, **Reload and discard work** starts a fresh session and clears unsaved changes and in-tab experiments. Observations already saved to the local library remain available.
 - Switching tabs or locking the device freezes the sky at the last displayed instant. Returning resumes the previous speed if playback was running. A paused observation stays paused.
 - If you see **Illustrative Milky Way**, choose **Sky → Stars & planets → Sky display** and use **Retry** beside the Milky Way setting. The sky remains usable with an approximate band.
 - If the sky loses its graphics context, wait for the redraw. **Retry** can rebuild the graphics without replacing your open experiment. Reload only if you accept losing this session.
@@ -178,16 +176,18 @@ Open **Help** with the question mark, **More → Help** on a phone or the `?` sh
 
 Download the current Markdown guide from **Using this view**, or expand **All guides**. Each file includes the essential instructions and can be read offline in a text editor. The simulator itself still needs its normal resources.
 
-| Guide                                     | Use it to                                                                            |
-| ----------------------------------------- | ------------------------------------------------------------------------------------ |
-| [Observation](docs/guides/observation.md) | Replay a meteor, explore both showers, configure the sky and try the fictional demo. |
-| [Flight](docs/guides/flight.md)           | Compare models, interpret brightness and return to an edited meteor.                 |
-| [Train](docs/guides/train.md)             | Follow glowing vapor and compare wind settings.                                      |
-| [Recovery](docs/guides/recovery.md)       | Compare two observers, set a gaze and follow a target star.                          |
+| Guide                                     | Use it to                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------------- |
+| [Observation](docs/guides/observation.md) | Explore the seasonal sky, replay a meteor, save a view and resume a session. |
+| [Flight](docs/guides/flight.md)           | Compare models, interpret brightness and return to an edited meteor.         |
+| [Train](docs/guides/train.md)             | Follow glowing vapor and compare wind settings.                              |
+| [Recovery](docs/guides/recovery.md)       | Compare two observers, set a gaze and follow a target star.                  |
 
 If a guide fails, choose **Retry download**. An old tab may request a file that a site update replaced. Keep that tab open to retain your work. Use **Open current site in a new tab** when offered, then **Help → All guides** there. Each tab has its own session.
 
 ## Explore the sky
+
+**Earlier research walkthroughs.** The following examples and keyboard reference document the earlier scientific interface, available in the local development view with `?research`. The [observation guide](docs/guides/observation.md) covers today’s ordinary controls and the current-time opening.
 
 **Explore** starts with **Watch Geminids**, **Watch Perseids** and **Custom observation**. Under **Explore the sky**, visit a moonlit shower, a quiet winter sky, the Milky Way or the fictional demo. **Investigate meteors** opens a paused scientific study. **Compare** offers landscapes and fragment exposures.
 
@@ -615,6 +615,7 @@ The offline Perseid commands use Python 3.9+ and its standard library.
 | `npm test`                    | Run Vitest in Node. Use `npm run test:watch` during development.                                                                                       |
 | `npm run lint`                | Run Oxlint.                                                                                                                                            |
 | `npm run format`              | Apply Prettier. Use `npm run format:check` to check without editing.                                                                                   |
+| `npm run test:r3`             | After building, exercise R1–R3 in Chromium and verify Guided and saved observations in the packaged app.                                               |
 | `npm run build`               | Type-check and generate the static site in `dist/`.                                                                                                    |
 | `npm run preview`             | Serve the last production build locally.                                                                                                               |
 | `npm run check`               | Run lint, formatting checks, unit tests, type checking and a production build.                                                                         |

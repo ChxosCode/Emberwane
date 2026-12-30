@@ -102,7 +102,7 @@ test('a phone shows the peak and Chicago consequences with the staged start, inc
   page: p,
 }) => {
   await p.setViewportSize({ width: 390, height: 844 })
-  await configure(p)
+  await configure(p, '/?research')
   const date = field(p, 'Start date (UTC)')
   const time = field(p, 'Start time (UTC)')
   const lat = field(p, 'Latitude (°)')

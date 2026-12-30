@@ -1,6 +1,6 @@
 # R2 · Natural observation and discovery
 
-**Implemented locally on codex/exploration-realignment.** M · Guided follows the [R1 observation shell](exploration-foundation.md). See the [visitor guide](guides/observation.md) for the controls. R3 remains responsible for the saved observation workflow and integrated release qualification.
+**Implemented locally on codex/exploration-realignment.** M · Guided follows the [R1 observation shell](exploration-foundation.md). See the [visitor guide](guides/observation.md) for the controls. [R3](saved-observations.md) adds saved observations and starts at the current time. Use **Explore → Watch Geminids** to revisit the original featured crossing.
 
 ## Observe first
 
@@ -39,6 +39,6 @@ The [search](../src/observer/skyReport.ts) requires at least 0.5 modeled probabi
 
 Adjusted observations use portable format 7 and private checkpoint 8. An untouched observation keeps its prior format. The stored original seed makes natural restoration possible after a save, transfer or new season. Existing fixed-shower saves retain their explicit stream. Personal replay state belongs to the private workspace, not to a shared file.
 
-Run the normal development server and open the local URL with `?research` to reach the existing Flight, Train and Recovery tools and technical examples. The query has no effect in production. Reopening a previous private study through Resume work still loads the required workspace. Newly captured Guided replays carry an explicit marker. Older studies missing that marker retain their original editors. The separate `?demo` demonstration remains available directly.
+Run the normal development server and open the local URL with `?research` to reach the existing Flight, Train and Recovery tools and technical examples. The query has no effect in production. In the ordinary Library, **Earlier studies** can reopen an existing private study with its original instruments. Newly captured Guided replays carry an explicit marker. Older studies missing that marker retain their original editors. The separate `?demo` demonstration remains available directly.
 
 Run `npm test`, `npm run lint`, `npm run format:check`, `npm run build` and `npm run test:r2`. The last command exercises the R1 and R2 journeys and the packaged Guided smoke test using the existing build. Older suites targeting the previous default editor interface and full hosted qualification remain separate from this milestone. Touch emulation does not establish physical phone or native Safari coverage.

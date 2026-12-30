@@ -149,7 +149,9 @@ const camera = computed(() => {
           Your current changes are excluded.
         </p>
         <div v-if="exporting" class="field">
-          <label for="file-title">Scenario title</label>
+          <label for="file-title">{{
+            library.guided ? 'Observation title' : 'Scenario title'
+          }}</label>
           <input
             id="file-title"
             v-model="library.fileTitle"
@@ -197,8 +199,8 @@ const camera = computed(() => {
           Private experiments, studies and unfinished edits stay out of the file.
         </p>
         <p id="file-consequences" v-else>
-          Opening this file replaces your current observation. Save a copy afterward to keep it in
-          this browser.
+          Opening this file replaces your current observation. Save a new observation afterward to
+          keep it in this browser.
         </p>
         <div
           v-if="!proposed?.issue"
@@ -329,7 +331,10 @@ const camera = computed(() => {
             </p>
           </div>
           <details>
-            <summary>Scenario details <ChevronDown :size="15" aria-hidden="true" /></summary>
+            <summary>
+              {{ library.guided ? 'Observation details' : 'Scenario details' }}
+              <ChevronDown :size="15" aria-hidden="true" />
+            </summary>
             <dl>
               <dt>Observation start</dt>
               <dd>{{ review.start }}</dd>

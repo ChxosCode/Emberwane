@@ -1,3 +1,4 @@
+import { placeForSite } from '../exploration/places'
 import { token } from './identity'
 import { atmosphereScenarioVersion, resolveTime, type Scenario } from '../scenarios'
 import {
@@ -73,7 +74,7 @@ function library(db: IDBDatabase) {
   function change(
     id: string,
     expected: string,
-    edits: { name: string } | { scenario: Scenario; replaceOpening?: boolean },
+    edits: { name: string } | { scenario: Scenario; replaceOpening?: boolean; title?: string },
   ) {
     return transaction<LocalScenario>(db, ['scenarios'], 'readwrite', async (tx) => {
       // Take ownership before the first asynchronous read.
@@ -82,10 +83,13 @@ function library(db: IDBDatabase) {
       const current = atRevision(await saved(tx, id), expected)
       if (!current.ok) return current
       const previous = current.value
+      const title = 'title' in edits && edits.title !== undefined ? scenarioName(edits.title) : null
+      if (title && !title.ok) return title
       const next =
         typeof input.value === 'string'
           ? { name: input.value }
           : {
+              ...(title && { name: title.value }),
               scenario: {
                 ...input.value,
                 opening:
@@ -130,12 +134,17 @@ function library(db: IDBDatabase) {
           }
           const { scenario, ...metadata } = record.value
           const { sky, opening } = scenario
+          const place = sky.exploration ?? placeForSite(sky.site)
           items.push({
             ...metadata,
             ...summarizeContents(scenario),
             showerId: sky.shower.id,
             landscapeId: sky.landscapeId,
             openingUtcMs: resolveTime(sky.epochUtcMs, opening.time),
+            openingRate: opening.rate,
+            openingPlaying: opening.autoplay,
+            placeName: place.name,
+            zone: place.zone,
           })
         }
         // IndexedDB returns keys in order. Keep that stable order for ties.
@@ -162,8 +171,12 @@ function library(db: IDBDatabase) {
       return change(id, expected, { scenario })
     },
 
-    updateWithOpening(id: string, expected: string, scenario: Scenario) {
-      return change(id, expected, { scenario, replaceOpening: true })
+    updateWithOpening(id: string, expected: string, scenario: Scenario, title?: string) {
+      return change(id, expected, {
+        scenario,
+        replaceOpening: true,
+        ...(title !== undefined && { title }),
+      })
     },
 
     rename(id: string, expected: string, name: string) {

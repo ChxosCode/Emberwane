@@ -1,5 +1,7 @@
 # Studying observer recovery
 
+**Research and earlier studies.** These instructions describe the Recovery instruments. To resume an existing study from the ordinary sky, look under **More → Library → Earlier studies**. The technical examples and editing routes below use the local development view with `?research`. The ordinary **Resume previous session** action is separate.
+
 How soon after a bright meteor could you see a faint star again? In Emberwane you can hold time still, compare two simulated observers and find out why one star might return several seconds before another.
 
 Recovery illustrates one possible response to light. Its numbers describe the simulated observers. Your own eyes and the brightness of your screen can behave differently.

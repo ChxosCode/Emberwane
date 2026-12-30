@@ -8,6 +8,8 @@ test('Natural settings restore the original featured crossing and preserve viewi
   page,
 }) => {
   await page.goto('/')
+  await press(page, 'Explore', 'Watch Geminids')
+  await expect(button(page, 'Leave visit')).toBeVisible()
   await press(page, 'Pause', 'Sky', 'Meteors')
   const stamp = await page.getByLabel('Simulation UTC').getAttribute('datetime')
   await expect(slider(page, 'Activity')).toHaveValue('100')
@@ -43,6 +45,8 @@ test('Meteor activity offers all-sky received peaks and an independent search', 
   page,
 }) => {
   await page.goto('/')
+  await press(page, 'Explore', 'Watch Geminids')
+  await expect(button(page, 'Leave visit')).toBeVisible()
   await press(page, 'Pause', 'Meteor activity')
   const best = page.getByRole('button', { name: /Brightest this minute/ })
   await expect(best).toBeVisible({ timeout: 15000 })
@@ -71,6 +75,7 @@ test('Guided discovery leaves specialist demonstrations and seeds in local resea
   await press(page, 'Meteors')
   await expect(slider(page, 'Fireball frequency')).toBeVisible()
   await page.goto('/?research')
+  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute('datetime', /^2026-12-14T08:01:/)
   await press(page, 'Explore')
   await expect(button(page, 'Inspect a Geminid')).toBeVisible()
 })

@@ -12,7 +12,8 @@ import {
 } from './observerTestHarness'
 import { changedSky } from './scenarioLinks'
 import { destinations } from '../exploration/places'
-import { examples } from './examples'
+import { exampleEntry, examples } from './examples'
+import { createFlight } from '../simulation/flights/model'
 import { encodeScenarioFile, readScenarioFile } from '../scenarios/file'
 import { sharedScenario, sharingDraft } from './sharedScenario'
 import { resolveScenario } from '../scenarios'
@@ -22,10 +23,12 @@ import type { FlightFrame } from '../renderer/flights'
 import { prepareWeather } from './observationWeather'
 import { watchCheckpointEdits } from './checkpointSignals'
 import { firstInstant } from './observationTime'
+import { startupSite } from '../exploration/sitePreference'
 
 type Observer = Awaited<ReturnType<typeof startExploration>>
 const august = examples.watchPerseids.observation.epochUtcMs
 const spring = Date.UTC(2026, 3, 7, 5)
+const tokyo = destinations.find((s) => s.place.name === 'Tokyo')!
 async function go(app: Observer, utcMs: number) {
   const { travel } = app
   travel.open('time')
@@ -35,6 +38,86 @@ async function go(app: Observer, utcMs: number) {
   expect(travel.editor).toBeNull()
   draw()
 }
+
+it('goes to the present once at the selected site and starts 1× after the frame succeeds', async () => {
+  const app = await startExploration(spring + 731)
+  app.playing.value = false
+  app.rate.value = 60
+  app.view.azimuth = 144
+  await nextTick()
+  const { travel } = app
+  travel.open('location')
+  await travel.keep({ site: tokyo.site, place: tokyo.place, utcMs: spring })
+  travel.open('time')
+  travel.preview({ ...travel.initial!, utcMs: examples.watch.observation.epochUtcMs })
+  draw()
+  vi.setSystemTime(august + 128)
+  verifyOpeningFrame.mockImplementationOnce(() => {
+    throw Error('rejected frame')
+  })
+  await travel.keep('now')
+  expect(travel.error).not.toBe('')
+  expect(app.rate.value).toBe(60)
+  expect(app.playing.value).toBe(false)
+  expect(travel.utcMs).toBe(spring)
+  vi.advanceTimersByTime(341)
+  await travel.keep('now')
+  draw()
+  expect(travel.editor).toBeNull()
+  expect(travel.utcMs).toBe(august + 469)
+  expect(travel.place).toEqual(tokyo.place)
+  expect(travel.season).toBe('Perseids')
+  expect(app.view.azimuth).toBe(144)
+  expect(app.rate.value).toBe(1)
+  expect(app.playing.value).toBe(true)
+  expect(capture(app).sky.epochUtcMs).toBe(spring)
+  vi.setSystemTime(spring)
+  vi.advanceTimersByTime(2000)
+  draw()
+  expect(travel.utcMs).toBe(august + 2469)
+})
+
+it('remembers only a committed location change, excluding date edits, failed frames and canceled previews', async () => {
+  let stored: string | null = null
+  const setItem = vi.fn((_key: string, value: string) => {
+    stored = value
+  })
+  Object.assign(window, { localStorage: { setItem, getItem: () => stored } })
+  const app = await startExploration()
+  const original = capture(app)
+  const { travel } = app
+  await go(app, august)
+  const moved = { site: tokyo.site, place: tokyo.place, utcMs: august }
+  travel.open('location')
+  travel.preview(moved)
+  draw()
+  travel.cancel()
+  travel.open('location')
+  verifyOpeningFrame.mockImplementationOnce(() => {
+    throw Error('rejected frame')
+  })
+  await travel.keep(moved)
+  expect(setItem).not.toHaveBeenCalled()
+  expect(startupSite().place.name).toBe('Chicago')
+  await travel.keep(moved)
+  expect(setItem).toHaveBeenCalledTimes(1)
+  expect(startupSite()).toEqual({ site: tokyo.site, place: tokyo.place })
+  expect(await app.activateScenario(original)).toMatchObject({ ok: true })
+  expect(travel.place.name).toBe('Chicago')
+  expect(startupSite().place.name).toBe('Tokyo')
+})
+
+it('keeps deliberate travel inside a temporary visit out of the next launch', async () => {
+  const setItem = vi.fn()
+  Object.assign(window, { localStorage: { setItem, getItem: () => null } })
+  const app = await start()
+  app.launchExample('watchPerseids')
+  await settle()
+  app.travel.open('location')
+  await app.travel.keep({ site: tokyo.site, place: tokyo.place, utcMs: august })
+  expect(app.travel.place.name).toBe('Tokyo')
+  expect(setItem).not.toHaveBeenCalled()
+})
 
 it('previews only the last request on a borrowed frame and cancels without touching the clock or selection', async () => {
   const app = await startExploration()
@@ -69,8 +152,8 @@ it('previews only the last request on a borrowed frame and cancels without touch
   expect(app.travel.utcMs).toBe(original.utcMs + 6000)
 })
 
-it('preserves the opening crossing, meteor identity, weather anchor and framing across both seasons and a quiet month', async () => {
-  const app = await startExploration()
+it('preserves a natural crossing, meteor identity, weather anchor and framing across both seasons and a quiet month', async () => {
+  const app = await startExploration(examples.watch.observation.epochUtcMs)
   app.playing.value = false
   await nextTick()
   const first = capture(app)
@@ -82,8 +165,8 @@ it('preserves the opening crossing, meteor identity, weather anchor and framing 
   const onEdit = vi.fn()
   const watcher = watchCheckpointEdits(app, onEdit, vi.fn())
   const revision = app.observationRevision.value
-  const target = app.featured.value!
-  const peak = target.peakMs
+  const entry = exampleEntry(app.entryWindow.value!.timeline)!
+  const peak = createFlight(entry, app.snapshot.value!.shower)!.peakMs
   app.view.fov = 50
   await go(app, peak)
   const frame = () => render.mock.calls.at(-1)![1] as FlightFrame
@@ -105,7 +188,7 @@ it('preserves the opening crossing, meteor identity, weather anchor and framing 
   await go(app, peak)
   expect(frame().utcMs).toBe(peak)
   expect(frame().flights.find((f) => f.entry.id === arrival.entry.id)).toEqual(arrival)
-  expect(app.featured.value?.peakMs).toBe(peak)
+  expect(app.featured.value).toBeNull()
   expect(app.observationRevision.value).toBe(revision)
   watcher.flush()
   expect(onEdit).not.toHaveBeenCalled()
@@ -206,9 +289,9 @@ it('keeps an unverified frame out of application state and supports retry', asyn
 })
 
 it('retains a private winter experiment when a summer workspace is resumed', async () => {
-  const app = await startExploration()
+  const app = await startExploration(examples.watch.observation.epochUtcMs)
   app.playing.value = false
-  app.inspectFeatured()
+  app.inspectEntry(exampleEntry(app.entryWindow.value!.timeline)!, true)
   await settle()
   app.inspection.experiment({ ...app.inspection.originalTrial!, massMg: 316 })
   await settle()

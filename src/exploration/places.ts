@@ -34,8 +34,16 @@ function destination(
 
 // Keep the exact sites of the starter observation and guided visits.
 // Curated destinations and numeric entry work even if the index is unavailable.
+export const chicago = destination(
+  'Chicago',
+  'Illinois, United States',
+  'America/Chicago',
+  41.8781,
+  -87.6298,
+  180,
+)
 export const destinations = [
-  destination('Chicago', 'Illinois, United States', 'America/Chicago', 41.8781, -87.6298, 180),
+  chicago,
   destination('Tokyo', 'Japan', 'Asia/Tokyo', 35.6762, 139.6503, 40),
   destination('Tromsø', 'Norway', 'Europe/Oslo', 69.6492, 18.9553, 10),
   destination('Vancouver', 'British Columbia, Canada', 'America/Vancouver', 49.2827, -123.1207, 2),

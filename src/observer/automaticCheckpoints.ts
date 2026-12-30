@@ -18,6 +18,12 @@ import {
   type CheckpointScheduler,
 } from './checkpointScheduler'
 import type { WorkspaceCapture } from './workspaceCapture'
+import {
+  hasPrivateDrafts,
+  ordinaryReplay,
+  previousSessionOwner,
+  replaceableSession,
+} from './previousSession'
 
 type Links = ReturnType<typeof useScenarioLinks>
 type Open = () => Promise<Result<Library>>
@@ -40,6 +46,7 @@ interface Visit {
   scheduler: CheckpointScheduler
   latest?: Promise<WorkspaceCapture>
   substantive: boolean
+  position: boolean
   unsavedEdit: false | 'edit' | 'draft'
   orphaned: boolean
   awaitingEdit: boolean
@@ -93,14 +100,13 @@ function storageBlocks(reason: Issue | null) {
 function eligible(link: SkyLink, work: Visit, snapshot: WorkingSnapshot) {
   return (
     !!link.session ||
+    work.position ||
     (work.substantive &&
       (snapshot.kind !== 'observation' ||
         !!snapshot.previous ||
         (link.temporary && !link.record) ||
         changedSky(link, snapshot.scenario))) ||
-    snapshot.observation.drafts.length > 0 ||
-    !!snapshot.investigation?.drafts.length ||
-    !!snapshot.previous?.drafts.length
+    hasPrivateDrafts(snapshot)
   )
 }
 
@@ -110,6 +116,7 @@ export function createAutomaticCheckpoints(
   links: Links,
   capture: () => Promise<WorkspaceCapture>,
   open: Open = async () => (await import('../persistence')).openLibrary(),
+  initialSession?: Promise<WorkspaceSession | null>,
 ) {
   // Include departing writes while they drain. A reviewed mutation has to
   // suspend every writer to its slot, even a hidden guide's parked origin.
@@ -119,6 +126,17 @@ export function createAutomaticCheckpoints(
   const suspended = new Map<string | null, Visit[]>()
   let connection: Promise<Result<Library>> | undefined
   let disposed = false
+  let previous = initialSession
+  let departing: Promise<boolean> | undefined
+  const legacy = new WeakSet<SkyLink>()
+
+  // A deliberately resumed legacy study keeps its original protected slot.
+  // All other ordinary observations share one slot, even after naming them.
+  function ownerOf(link: SkyLink) {
+    if (link.session?.owner === previousSessionOwner || (initialSession && !legacy.has(link)))
+      return previousSessionOwner
+    return link.record?.id ?? null
+  }
 
   function report(link: SkyLink, work: Visit, reason: Issue | null, scope: Scope = 'workspace') {
     if (visits.get(link) !== work) return
@@ -131,13 +149,35 @@ export function createAutomaticCheckpoints(
     if (disposed || links.current.value !== link || visits.get(link) !== work)
       return { ok: false, reason: 'transition', message: 'The workspace is no longer active.' }
     try {
-      return await capture()
+      const result = await capture()
+      if (!result.ok || ownerOf(link) !== previousSessionOwner) return result
+      // Keep a contextual replay's exact cursor and return point. Specialist
+      // instruments and their earlier investigations stay in legacy slots.
+      if (ordinaryReplay(result.snapshot))
+        return {
+          ok: true,
+          snapshot: { ...result.snapshot, previous: null },
+        }
+      const { scenario, observation } = result.snapshot
+      return {
+        ok: true,
+        snapshot: {
+          kind: 'observation',
+          scenario,
+          observation,
+          investigation: null,
+          previous: null,
+        },
+      }
     } catch {
       return { ok: false, reason: 'unavailable', message: 'The workspace could not be captured.' }
     }
   }
 
   function schedule(link: SkyLink, saved?: WorkingSnapshot, modifiedAt: number | null = null) {
+    // The outgoing sky may still be committing a detached frame. Wait for
+    // that write before deciding which revision this visit may supersede.
+    const predecessor = departing
     const work: Visit = shallowReactive<Visit>({
       link,
       scheduler: createCheckpointScheduler({
@@ -163,7 +203,7 @@ export function createAutomaticCheckpoints(
           else report(link, work, error.reason, 'capture')
         },
         async write(snapshot, signal) {
-          if (signal.aborted || work.blocked || suspended.has(link.record?.id ?? null)) return false
+          if (signal.aborted || work.blocked || suspended.has(ownerOf(link))) return false
           // An edit reverted before the quiet deadline need not claim a slot.
           if (!eligible(link, work, snapshot)) {
             if (!work.locked && !work.scheduler.newerEdits) {
@@ -172,7 +212,7 @@ export function createAutomaticCheckpoints(
             }
             return false
           }
-          const owner = link.record?.id ?? null
+          const owner = ownerOf(link)
           const session = link.session
           if (session && session.owner !== owner) {
             report(link, work, 'conflict')
@@ -193,17 +233,22 @@ export function createAutomaticCheckpoints(
           }
           const db = result.value
           links.onRelease(db.releaseCheckpoint)
+          const personal = owner === previousSessionOwner
+          if (personal && predecessor) await predecessor
+          const expected = personal && !session ? await previous : null
           if (
             signal.aborted ||
             disposed ||
             suspended.has(owner) ||
             session !== link.session ||
-            owner !== (link.record?.id ?? null)
+            owner !== ownerOf(link)
           )
             return false
           const response = session
             ? await db.writeCheckpoint(session, snapshot)
-            : await db.acquireCheckpoint(owner, snapshot)
+            : expected
+              ? await db.replaceWork({ ...expected, owner, scenarioRevision: null }, snapshot)
+              : await db.acquireCheckpoint(owner, snapshot)
           if (!response.ok) {
             if (response.reason === 'unavailable' && connection === pending) {
               db.close()
@@ -217,7 +262,8 @@ export function createAutomaticCheckpoints(
             )
             return false
           }
-          if (signal.aborted || session !== link.session || owner !== (link.record?.id ?? null)) {
+          if (personal) previous = Promise.resolve(replaceableSession(response.value.checkpoint))
+          if (signal.aborted || session !== link.session || owner !== ownerOf(link)) {
             db.releaseCheckpoint(response.value.session)
             return false
           }
@@ -228,6 +274,7 @@ export function createAutomaticCheckpoints(
         },
       }),
       substantive: !!saved,
+      position: false,
       unsavedEdit: false,
       orphaned: false,
       awaitingEdit: false,
@@ -245,22 +292,24 @@ export function createAutomaticCheckpoints(
     return work
   }
 
-  function mark(kind: 'edit' | 'draft' | 'progress') {
+  function mark(kind: 'edit' | 'draft' | 'progress' | 'position') {
     if (disposed) return
     const link = links.current.value
+    if (initialSession && link.temporary) return
     let work = visits.get(link)
     if (kind === 'progress' && (work?.awaitingEdit || (!work && !link.session))) return
     if (!work) {
       work = schedule(link)
       // A previously passive visit may receive its first edit while a
       // decision on the same slot is still committing.
-      const writers = suspended.get(link.record?.id ?? null)
+      const writers = suspended.get(ownerOf(link))
       if (writers) {
         work.locked = true
         writers.push(work)
       }
     }
     work.awaitingEdit = false
+    if (kind === 'position') work.position = true
     if (kind === 'edit') work.substantive = true
     // Preserve an applied edit even if an invalid draft is later typed
     // and canceled while the same snapshot is still pending.
@@ -274,12 +323,7 @@ export function createAutomaticCheckpoints(
     const work = visits.get(link)
     if (!work || disposed) return Promise.resolve(true)
     if (work.awaitingEdit) return Promise.resolve(false)
-    if (
-      work.locked ||
-      suspended.has(link.record?.id ?? null) ||
-      link !== links.current.value ||
-      work.blocked
-    )
+    if (work.locked || suspended.has(ownerOf(link)) || link !== links.current.value || work.blocked)
       return work.scheduler.drain()
     return work.scheduler.flush()
   }
@@ -318,7 +362,14 @@ export function createAutomaticCheckpoints(
   // inputs for Save a copy, without ever treating it as an unnamed writer.
   function orphan(link: SkyLink, db: Pick<Library, 'releaseCheckpoint'>) {
     const previous = visits.get(link)
-    if (disposed || !link.record || !previous || previous.locked) return false
+    if (
+      disposed ||
+      !link.record ||
+      !previous ||
+      previous.locked ||
+      ownerOf(link) === previousSessionOwner
+    )
+      return false
     previous.scheduler.retire()
     if (link.session) db.releaseCheckpoint(link.session)
     link.session = null
@@ -350,7 +401,7 @@ export function createAutomaticCheckpoints(
       (!before && !work.blocked) ||
       work.locked ||
       work.activity === 'saving' ||
-      (summary && summary.owner !== (link.record?.id ?? null))
+      (summary && summary.owner !== ownerOf(link))
     )
       return
     if (summary && !problem) {
@@ -376,10 +427,14 @@ export function createAutomaticCheckpoints(
       link.session ||
       visits.has(link) ||
       !matches(session, checkpoint) ||
-      session.owner !== (link.record?.id ?? null)
+      (session.owner !== (link.record?.id ?? null) &&
+        !(session.owner === previousSessionOwner && !link.record))
     )
       return false
     link.session = session
+    if (session.owner === previousSessionOwner)
+      previous = Promise.resolve(replaceableSession(checkpoint))
+    else legacy.add(link)
     schedule(link, checkpoint.snapshot, checkpoint.modifiedAt)
     return true
   }
@@ -392,12 +447,12 @@ export function createAutomaticCheckpoints(
     const active = visits.get(link)
     const { owner } = decision.review
     const writers = Array.from(visits.values()).filter(
-      (w) => !w.orphaned && (w.link.record?.id ?? null) === owner,
+      (w) => !w.orphaned && ownerOf(w.link) === owner,
     )
     if (disposed || suspended.has(owner) || writers.some((w) => w.locked)) return interrupted()
     if (
       decision.action === 'replace' &&
-      (!active || active.orphaned || (link.record?.id ?? null) !== owner || owns(decision.review))
+      (!active || active.orphaned || ownerOf(link) !== owner || owns(decision.review))
     )
       return interrupted('Review the competing work before replacing it.')
 
@@ -415,8 +470,7 @@ export function createAutomaticCheckpoints(
       if (result && !result.ok) return interrupted(result.message)
       let change: Result<void | OwnedCheckpoint>
       if (decision.action === 'replace') {
-        if (!result || active !== visits.get(link) || (link.record?.id ?? null) !== owner)
-          return interrupted()
+        if (!result || active !== visits.get(link) || ownerOf(link) !== owner) return interrupted()
         change = await db.replaceWork(decision.review, result.snapshot)
       } else if (decision.action === 'unavailable') {
         change = await db.discardUnavailable(decision.review)
@@ -424,6 +478,10 @@ export function createAutomaticCheckpoints(
         change = await db.discardWork(decision.review)
       }
       if (!change.ok) return change
+      if (owner === previousSessionOwner)
+        previous = Promise.resolve(
+          change.value ? replaceableSession(change.value.checkpoint) : null,
+        )
 
       for (const work of writers) {
         const target = work.link
@@ -447,7 +505,7 @@ export function createAutomaticCheckpoints(
       // acquire a new slot. A fresh edit can start a new workspace.
       if (change.value) {
         const { session, checkpoint } = change.value
-        if (disposed || links.current.value !== link || (link.record?.id ?? null) !== owner) {
+        if (disposed || links.current.value !== link || ownerOf(link) !== owner) {
           db.releaseCheckpoint(session)
         } else {
           link.session = session
@@ -492,6 +550,9 @@ export function createAutomaticCheckpoints(
   links.onRetire((link, removed, release) => {
     const work = visits.get(link)
     if (!work) return release()
+    // Removing the named record detaches it from the live sky. The private
+    // writer, including a first write still in flight, is independent.
+    if (removed && !disposed && ownerOf(link) === previousSessionOwner) return
     work.scheduler.cancelPending()
     function finish() {
       work?.scheduler.retire()
@@ -500,8 +561,10 @@ export function createAutomaticCheckpoints(
     }
     // Only a requested final flush may outlive departure. Deletion invalidates
     // even that request. No captured handle is ever assigned to a successor.
-    if (!removed && work.departing) void work.scheduler.drain().finally(finish)
-    else finish()
+    if (!removed && work.departing) {
+      const pending = work.scheduler.drain().finally(finish)
+      if (ownerOf(link) === previousSessionOwner) departing = pending
+    } else finish()
   })
 
   // The Save transaction must see the revision returned by any outstanding
@@ -514,8 +577,12 @@ export function createAutomaticCheckpoints(
     sky: Scenario,
   ): Promise<Result<LocalScenario>> {
     const work = visits.get(link)
-    if (disposed || suspended.has(link.record?.id ?? null) || work?.locked) return interrupted()
+    if (disposed || suspended.has(ownerOf(link)) || work?.locked) return interrupted()
     if (!work) return db.create(name, sky)
+    if (ownerOf(link) === previousSessionOwner) {
+      if (link === links.current.value) await flush(link)
+      return db.create(name, sky)
+    }
     work.locked = true
     work.scheduler.cancelPending()
     try {
@@ -585,13 +652,30 @@ export function createAutomaticCheckpoints(
   function selected(link: SkyLink, previous: SkyLink) {
     visits.get(previous)?.scheduler.cancelPending()
     const work = visits.get(link)
-    if (
-      work?.scheduler.dirty &&
-      !work.blocked &&
-      !work.locked &&
-      !suspended.has(link.record?.id ?? null)
-    )
+    if (work?.scheduler.dirty && !work.blocked && !work.locked && !suspended.has(ownerOf(link)))
       work.scheduler.mark()
+  }
+  // Naming a snapshot cannot back up private input. Verify the exact private
+  // revision before a guarded replacement retires its live or parked editor.
+  async function draftsProtected(link: SkyLink, db: Library) {
+    const work = visits.get(link)
+    if (!work || work.blocked || work.awaitingEdit || work.locked) return false
+    try {
+      if (!(await flush(link)) || !link.session) return false
+      const session = link.session
+      const result = await db.readCheckpoint(session.owner)
+      return (
+        result.ok &&
+        visits.get(link) === work &&
+        link.session === session &&
+        !work.scheduler.dirty &&
+        !work.blocked &&
+        matches(session, result.value) &&
+        hasPrivateDrafts(result.value.snapshot)
+      )
+    } catch {
+      return false
+    }
   }
   function close() {
     disposed = true
@@ -606,6 +690,9 @@ export function createAutomaticCheckpoints(
     )
   }
   return {
+    owner: ownerOf,
+    draftsProtected,
+    personal: initialSession !== undefined,
     mark,
     flush,
     retry,

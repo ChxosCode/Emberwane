@@ -8,7 +8,7 @@ import type {
   WorkingSnapshot,
   UnavailableReview,
 } from '../persistence'
-import type { Scenario } from '../scenarios'
+import type { Scenario, ScenarioOpening } from '../scenarios'
 import type { WorkAction } from './workspaceFeedback'
 import type { ScenarioFile } from '../scenarios/file'
 
@@ -28,6 +28,12 @@ export type LibraryPage =
   | 'discardUnavailable'
 
 export interface ScenarioLibraryController {
+  readonly guided: boolean
+  readonly photos: ReturnType<typeof import('./savedPhotos').savedPhotos>
+  readonly original: LocalScenario | null
+  readonly temporary: boolean
+  readPreview(item: LibrarySummary): Promise<LocalScenario>
+  saveSnapshot(opening: ScenarioOpening, action: 'new' | 'replace', peakUtcMs?: number): void
   host: 'explore' | 'standalone' | null
   page: LibraryPage
   active: LocalScenario | null

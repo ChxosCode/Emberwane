@@ -7,6 +7,8 @@ export { downloadBlob } from '../observer/download'
 </script>
 
 <script setup lang="ts">
+import { previousSessionOwner } from '../observer/previousSession'
+import SavedObservations from './SavedObservations.vue'
 import { weatherLabel } from '../observer/observationWeather'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import {
@@ -334,13 +336,17 @@ watch(
 </script>
 
 <template>
-  <div ref="root" class="library-view cw-fill ui-controls" @keydown.esc="escape">
+  <SavedObservations
+    v-if="library.guided && (library.page === 'list' || saving)"
+    :library="library"
+  />
+  <div v-else ref="root" class="library-view cw-fill ui-controls" @keydown.esc="escape">
     <input
       ref="picker"
       hidden
       type="file"
       accept=".json,application/json"
-      aria-label="Scenario file"
+      :aria-label="library.guided ? 'Observation file' : 'Scenario file'"
       @change="picked"
     />
     <div class="heading cw-head">
@@ -358,7 +364,13 @@ watch(
       <FolderOpen v-else :size="16" aria-hidden="true" />
       <h2 id="scenario-library-title">
         {{
-          library.page === 'update' && !library.inspecting ? 'Save changes' : titles[library.page]
+          library.guided
+            ? titles[library.page]
+                .replace('scenario', 'observation')
+                .replace('Resume work', 'Resume previous session')
+            : library.page === 'update' && !library.inspecting
+              ? 'Save changes'
+              : titles[library.page]
         }}
       </h2>
       <WorkspaceFold
@@ -386,7 +398,11 @@ watch(
       "
       class="progress"
     >
-      <strong v-if="library.selectedWork">{{ skyName(library.selectedWork) }}</strong>
+      <strong v-if="library.selectedWork">{{
+        library.selectedWork.owner === previousSessionOwner
+          ? 'Previous session'
+          : skyName(library.selectedWork)
+      }}</strong>
       <p role="status">
         {{
           library.progressText ||
@@ -695,7 +711,11 @@ watch(
           <div v-if="library.unavailable" id="autosave-review-details">
             <div class="preview">
               <span>Private autosave</span>
-              <strong>{{ library.unavailable.name ?? 'Unnamed sky' }}</strong>
+              <strong>{{
+                library.unavailable.owner === previousSessionOwner
+                  ? 'Previous session'
+                  : (library.unavailable.name ?? 'Unnamed sky')
+              }}</strong>
               <p v-if="selectedIdentity">{{ selectedIdentity }}</p>
               <p v-if="library.unavailable.modifiedAt !== null">
                 {{ autosavedAt({ modifiedAt: library.unavailable.modifiedAt }) }}
@@ -711,7 +731,7 @@ watch(
             <p v-if="library.unavailable.owner !== null">
               The saved sky stays available. Exporting it cannot back up this private work.
             </p>
-            <p v-else>The current sky and all named scenarios stay unchanged.</p>
+            <p v-else>The current sky and all named observations stay unchanged.</p>
             <p v-if="library.canPreserveLive">
               Your current edits are only in this tab. Save a separate copy to keep them.
             </p>
@@ -775,7 +795,11 @@ watch(
               <span>{{
                 library.page === 'discardWork' ? 'Work to discard' : 'Previous work'
               }}</span>
-              <strong>{{ skyName(library.selectedWork) }}</strong>
+              <strong>{{
+                library.selectedWork.owner === previousSessionOwner
+                  ? 'Previous session'
+                  : skyName(library.selectedWork)
+              }}</strong>
               <p v-if="selectedIdentity">{{ selectedIdentity }}</p>
               <p>
                 {{ workspaceLabel[library.selectedWork.kind] }} ·
@@ -839,7 +863,11 @@ watch(
         <template v-else>
           <template v-if="library.selectedWork">
             <p v-if="library.page === 'discardWork'">
-              Remove this autosave, including any study settings and unfinished fields?
+              {{
+                library.selectedWork.owner === previousSessionOwner
+                  ? 'Discard your private previous session, including unfinished fields?'
+                  : 'Remove this autosave, including any study settings and unfinished fields?'
+              }}
               <template v-if="library.selectedWork.owner !== null"
                 >The saved sky will remain available.</template
               >
@@ -870,14 +898,25 @@ watch(
               "
               @click="library.page === 'discardWork' ? library.clearWork() : library.replaceWork()"
             >
-              {{ library.page === 'discardWork' ? 'Discard work' : 'Replace previous work' }}
+              {{
+                library.page === 'discardWork'
+                  ? library.selectedWork?.owner === previousSessionOwner
+                    ? 'Discard previous session'
+                    : 'Discard work'
+                  : 'Replace previous work'
+              }}
             </button>
           </div>
         </template>
       </div>
       <div v-else-if="library.page === 'resumeWork'" class="editor">
         <p v-if="library.selectedWork">
-          Unable to resume {{ skyName(library.selectedWork) }}. Your current sky is still open.
+          Unable to resume
+          {{
+            library.selectedWork.owner === previousSessionOwner
+              ? 'Previous session'
+              : skyName(library.selectedWork)
+          }}. Your current sky is still open.
         </p>
       </div>
       <div v-else-if="library.page === 'guard'" class="editor">
@@ -914,7 +953,7 @@ watch(
             :aria-describedby="invalid ? 'name-error' : undefined"
             @input="invalid = false"
           />
-          <p v-if="invalid" id="name-error" role="alert">Enter a scenario name.</p>
+          <p v-if="invalid" id="name-error" role="alert">Enter a name.</p>
         </div>
         <template v-if="library.page === 'delete'">
           <p>Remove “{{ library.selected?.name }}” from this browser? This cannot be undone.</p>

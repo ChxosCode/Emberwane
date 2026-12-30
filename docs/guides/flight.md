@@ -1,5 +1,7 @@
 # Inspecting a meteor
 
+**Research and earlier studies.** These instructions describe the Flight instruments. To resume an existing study from the ordinary sky, look under **More → Library → Earlier studies**. The technical examples and editing routes below use the local development view with `?research`. The ordinary **Resume previous session** action is separate.
+
 Flight lets you stop a meteor in midair. You can examine its last few milliseconds, compare predictions for the same incoming particle or change its mass and watch a hypothetical flight.
 
 **After editing**, check the private autosave status in **More → Work** or **Save underlying sky**. Autosaving keeps unfinished work in this browser. An explicit save keeps the observation and any applied meteors. In this tab, **Restore last experiment** returns to one previous edited meteor. After a reload, look under **Explore → My scenarios → Private work** and choose **Resume** to reopen your autosave paused. **Open** starts at the saved opening. Choosing a model or moving the time cursor is safe while you explore.

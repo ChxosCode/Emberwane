@@ -1,6 +1,7 @@
 import type { Scenario, ScenarioIssue } from '../scenarios'
 import { skySettings } from '../exploration/seasons'
 import { sameSettings } from '../observer/workProtection'
+import { previousSessionOwner } from './databaseName'
 import {
   legacySnapshot,
   previewSnapshot,
@@ -96,6 +97,8 @@ export interface WorkspaceSummary extends WorkspaceSession, ScenarioContents {
   readonly landscapeId: Scenario['sky']['landscapeId']
   /** The private observation's UTC, distinct from the save date and opening. */
   readonly utcMs: number
+  readonly placeName?: string
+  readonly zone?: string
   readonly diverged: boolean
 }
 
@@ -120,6 +123,10 @@ export interface LibrarySummary extends Omit<LocalScenario, 'scenario'>, Scenari
   readonly showerId: string
   readonly landscapeId: Scenario['sky']['landscapeId']
   readonly openingUtcMs: number
+  readonly openingRate?: number
+  readonly openingPlaying?: boolean
+  readonly placeName?: string
+  readonly zone?: string
 }
 
 export interface LibraryListing {
@@ -318,8 +325,9 @@ function sameObservation(a: Scenario, b: Scenario) {
 export function summarizeCheckpoint(
   value: unknown,
   record: LocalScenario | null,
+  previous = false,
 ): Result<WorkspaceSummary> {
-  const owner = record?.id ?? null
+  const owner = previous ? previousSessionOwner : (record?.id ?? null)
   const decoded = decodeCheckpoint(value, owner, previewSnapshot)
   if (!decoded.ok) return decoded
   const { workspaceId, revision, modifiedAt, snapshot } = decoded.value
@@ -336,6 +344,11 @@ export function summarizeCheckpoint(
       showerId: sky.shower.id,
       landscapeId: snapshot.investigation?.flight.landscapeId ?? sky.landscapeId,
       utcMs: snapshot.observation.utcMs,
+      ...(previous &&
+        sky.exploration && {
+          placeName: sky.exploration.name,
+          zone: sky.exploration.zone,
+        }),
       ...summarizeContents(snapshot.scenario),
       diverged: record !== null && !sameObservation(record.scenario, snapshot.scenario),
     }),

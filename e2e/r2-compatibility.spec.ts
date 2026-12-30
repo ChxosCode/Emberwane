@@ -8,13 +8,19 @@ const savedFlight = async (page: Page) =>
   (await rows(page)).unnamed[0]?.snapshot.investigation?.flight
 const replay = (page: Page) => page.getByRole('slider', { name: 'Meteor replay cursor' })
 
-async function resume(page: Page) {
+async function resume(page: Page, legacy = false) {
   await page.goto('/')
   await button(page, 'Pause').click()
-  await button(page, 'Explore').click()
-  await page
-    .getByRole('button', { name: /^Resume work · (Flight|Meteor replay|Replay) · Unnamed sky$/ })
-    .click()
+  if (legacy) {
+    await button(page, 'More').click()
+    await button(page, 'Library').click()
+    const library = page.getByRole('dialog', { name: 'Library' })
+    await library.getByText('Earlier studies', { exact: true }).click()
+    await library.getByRole('button', { name: 'Resume Flight · Unnamed sky' }).click()
+  } else {
+    await button(page, 'Explore').click()
+    await button(page, 'Resume previous session').click()
+  }
   await expect(page.getByRole('dialog')).toHaveCount(0, until)
   await expect(button(page, 'Play')).toBeVisible()
 }
@@ -35,7 +41,7 @@ test('an existing private Flight edit reopens with the original instruments on t
   await expect.poll(async () => (await savedFlight(page))?.trial?.massMg, until).toBe(316)
   const work = await savedFlight(page)
   expect(work?.guided).toBeUndefined()
-  await resume(page)
+  await resume(page, true)
   await expect(mass).toHaveValue('316')
   await expect(replay(page)).toHaveCount(0)
   expect((await savedFlight(page))?.entry).toEqual(work?.entry)
@@ -44,21 +50,26 @@ test('an existing private Flight edit reopens with the original instruments on t
 test('a new private replay resumes Guided at the same instant without the scientific editor', async ({
   page,
 }) => {
+  // A temporary Watch visit must leave the previous personal session alone.
+  // Start in season and choose an event from the ordinary sky instead.
+  await page.clock.setFixedTime(new Date('2026-12-14T08:01:20Z'))
   await page.goto('/')
   await button(page, 'Pause').click()
   await button(page, 'Sky').click()
   await button(page, 'Meteors').click()
-  // An actual edit starts the checkpoint. Passive viewing alone does not.
+  // Include a deliberate adjustment in the private replay.
   await page.getByRole('slider', { name: 'Brightness', exact: true }).press('ArrowRight')
-  await button(page, 'Back to Highlights').click()
-  await button(page, 'Replay').click()
-  await expect(replay(page)).toHaveAttribute('max', '300')
+  await button(page, 'Close sky controls').click()
+  await button(page, 'Meteor activity').click()
+  await page.getByRole('button', { name: /Brightest this minute/ }).click()
+  await expect(replay(page)).toBeVisible()
   await replay(page).press('ArrowLeft')
   const before = await replay(page).inputValue()
   await button(page, 'Path').click()
   await expect.poll(async () => (await savedFlight(page))?.paths, until).toBe(true)
   const work = await savedFlight(page)
   expect(work?.guided).toBe(true)
+  await page.clock.setFixedTime(new Date('2027-04-07T05:14:10Z'))
   await resume(page)
   await expect(replay(page)).toHaveValue(before)
   await expect(button(page, 'Path')).toHaveAttribute('aria-pressed', 'true')

@@ -7,6 +7,7 @@ import {
   type Result,
   type UnavailableReview,
 } from './contracts'
+import { hasWorkspaceParent } from './databaseName'
 
 // An invalid checkpoint may have no revision, or a revision that did not
 // change when a nested input was damaged. Compare the whole stored record.
@@ -58,7 +59,7 @@ export function describeUnavailable(
   parent: unknown,
 ): Result<UnavailableReview> {
   let name = null
-  if (owner !== null) {
+  if (hasWorkspaceParent(owner)) {
     const sky = validateScenarioRecord(parent, owner)
     if (!sky.ok)
       return failure('invalid', 'The saved sky could not be verified. Its work is protected.')

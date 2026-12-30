@@ -10,6 +10,7 @@ import {
 } from './contracts'
 import { requestValue, transaction } from './database'
 import { identifiable } from './unavailable'
+import { previousSessionKey, previousSessionOwner } from './databaseName'
 
 /** Read rows without acquiring sessions. Fetch the parent only for a slot
  * that exists, so a library of untouched skies costs no scenario reads. */
@@ -20,7 +21,8 @@ export function listWorkspaces(db: IDBDatabase) {
     'readonly',
     async (tx) => {
       const named = tx.objectStore('workspaces')
-      const [unnamed, keys, rows] = await Promise.all([
+      const [previous, unnamed, keys, rows] = await Promise.all([
+        requestValue(tx.objectStore('session').openCursor(previousSessionKey)),
         requestValue(tx.objectStore('session').openCursor('current')),
         requestValue(named.getAllKeys()),
         requestValue(named.getAll()),
@@ -40,11 +42,11 @@ export function listWorkspaces(db: IDBDatabase) {
       ) {
         problems.push({ ...failure(reason, message), owner, reviewable })
       }
-      function add(value: unknown, record: LocalScenario | null) {
-        const result = summarizeCheckpoint(value, record)
+      function add(value: unknown, record: LocalScenario | null, personal = false) {
+        const result = summarizeCheckpoint(value, record, personal)
         if (result.ok) items.push(result.value)
         else {
-          const owner = record?.id ?? null
+          const owner = personal ? previousSessionOwner : (record?.id ?? null)
           const reviewable = identifiable(value, owner)
           const message = !reviewable
             ? 'This autosave cannot be safely identified. It is protected.'
@@ -54,10 +56,12 @@ export function listWorkspaces(db: IDBDatabase) {
           problem(owner, result.reason, message, reviewable)
         }
       }
+      if (previous) add(previous.value, null, true)
       if (unnamed) add(unnamed.value, null)
       for (const [index, key] of keys.entries()) {
         const id = typeof key === 'string' ? key : ''
-        if (!id.trim()) problem(id, 'invalid', 'This autosave cannot be safely identified.')
+        if (!id.trim() || id === previousSessionOwner)
+          problem(id, 'invalid', 'This autosave cannot be safely identified.')
         else if (parents[index] === undefined)
           problem(id, 'missing', 'The saved sky for this workspace is missing.')
         else {
@@ -71,7 +75,7 @@ export function listWorkspaces(db: IDBDatabase) {
             )
         }
       }
-      // Stable ties keep the unnamed slot first, then IndexedDB key order.
+      // Stable ties keep the personal session first, then legacy slots.
       items.sort((a, b) => b.modifiedAt - a.modifiedAt)
       return success({ items, problems })
     },

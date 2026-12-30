@@ -15,7 +15,11 @@ export type Observer = ReturnType<typeof useObserver>
 
 // The surface is borrowed, never the live observation. No clock, worker,
 // links, inspection, or checkpoint state crosses the preview boundary.
-export function useScenarioPreview(app: Observer, source: Scenario) {
+export function useScenarioPreview(
+  app: Observer,
+  source: Scenario,
+  end?: () => number | undefined,
+) {
   const view = reactive({ ...source.opening.view })
   const rect = shallowRef<PreviewRect>()
   const playing = ref(false)
@@ -144,7 +148,11 @@ export function useScenarioPreview(app: Observer, source: Scenario) {
             if (signal.aborted || !rect.value) return
             try {
               const now = performance.now()
-              const elapsed = clock.seconds(now)
+              const stopAt = end?.()
+              const elapsed = Math.min(
+                clock.seconds(now),
+                stopAt === undefined ? Infinity : (stopAt - base) / 1000,
+              )
               const instant = base + elapsed * 1000
               const motions =
                 numerical && !(playing.value && rate.value > 1)
@@ -201,6 +209,7 @@ export function useScenarioPreview(app: Observer, source: Scenario) {
               ready.value = true
               pending.value = ''
               clock.present(elapsed)
+              if (stopAt !== undefined && instant >= stopAt && playing.value) pause()
               clock.release('numerical', performance.now())
               if (!playing.value || Math.floor(instant / 100) !== Math.floor(cursor.value / 100))
                 cursor.value = instant

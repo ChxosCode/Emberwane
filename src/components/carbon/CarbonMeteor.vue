@@ -138,9 +138,9 @@ defineExpose({ collapse, focus: () => heading.value?.focus({ preventScroll: true
         aria-hidden="true"
       />
     </button>
-    <div v-if="more" ref="tools" class="more-actions">
+    <div v-if="more || !research" ref="tools" class="more-actions">
       <button
-        v-if="compose"
+        v-if="research && compose"
         class="carbon-button"
         type="button"
         :disabled="!!info.reason"
@@ -195,6 +195,7 @@ defineExpose({ collapse, focus: () => heading.value?.focus({ preventScroll: true
         <ScanSearch :size="16" aria-hidden="true" />{{ research ? 'Inspect' : 'Replay' }}
       </button>
       <button
+        v-if="research"
         type="button"
         ref="moreButton"
         class="carbon-icon"

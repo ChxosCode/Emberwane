@@ -291,6 +291,24 @@ export function findInObservation(
       'change shower setup restart start',
       'Review dates and viewing conditions',
     ],
+    [
+      'scenario',
+      'Save observation',
+      'snapshot bookmark save as new update',
+      'Keep this moment and camera in your Library',
+    ],
+    [
+      'library',
+      'Library',
+      'saved observations skies import export share resume previous session',
+      'Open a saved observation or resume your previous session',
+    ],
+    [
+      'overview',
+      'In this sky',
+      'observation details saved meteors authored',
+      'Review this observation and its meteors',
+    ],
     ...destinations.filter(
       ([id]) =>
         ![
@@ -304,6 +322,9 @@ export function findInObservation(
           'meteors',
           'activity',
           'replay',
+          'library',
+          'scenario',
+          'overview',
         ].includes(id),
     ),
   ]
@@ -318,7 +339,7 @@ export function findInObservation(
       ['cloudPlacements', 'cloudSeed', 'cloudWind'].includes(destination)
     )
       continue
-    const opening = destination === 'scenario' && available.opening
+    const opening = !guided && destination === 'scenario' && available.opening
     const subtitle = opening ? 'Review or replay this sky’s opening' : (live[destination] ?? detail)
     if (
       q

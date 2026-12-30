@@ -25,6 +25,9 @@ import type { ScenarioOpening, ScenarioPresentation } from '../scenarios'
 import type { AppearanceSettings } from '../simulation/appearance'
 import { ENTRY_SEED } from './entries'
 import type { CometId } from '../astronomy/comets'
+import { chicago as chicagoDestination } from '../exploration/places'
+import { startupSite } from '../exploration/sitePreference'
+import { streamForWindow } from '../exploration/seasons'
 
 export type ExampleStatus = 'idle' | 'loading' | 'ready' | 'failed'
 
@@ -51,7 +54,7 @@ type Example = {
 
 // Examples identify crossings in the normal stream. Peak instants and
 // trajectories always come from the selected model at launch time.
-const chicago = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
+const chicago = chicagoDestination.site
 export const exampleView: Readonly<View> = { azimuth: 349, altitude: 45, fov: 72 }
 const winter = {
   shower: geminidShower,
@@ -117,7 +120,7 @@ export const examples = {
     view: { azimuth: 0, altitude: 24, fov: 72 },
     action: 'composition',
     label: 'Winter’s Last Light',
-    description: 'Three Geminids under an aurora. Watch for 22 seconds, then remix in Scenario.',
+    description: 'Watch three Geminids cross an aurora over the valley in 22 seconds.',
   },
   moonlit: {
     ...winter,
@@ -382,14 +385,45 @@ function initialize(start: ObservationStart, position: ObservationPosition): Obs
   }
 }
 
-// Only the ordinary opening changes scenery. Direct visits and research
-// observations still use their pinned landscape and original event identity.
+// The clock is sampled once, after the renderer is ready for its first frame.
+// Later travel, playback and holds belong to the simulation clock.
 export function startupObservation(): ObservationBookmark {
+  const { site, place } = startupSite()
+  const utcMs = Date.now()
+  // Astronomy refreshes at whole seconds relative to this grid. Align it with
+  // civil seconds so seeking 05:00:00 never displays 04:59:59. Keep the actual
+  // instant, including milliseconds, for playback, flights and saves.
+  const epochUtcMs = Math.floor(utcMs / 1000) * 1000
+  const observation: Observation = {
+    site,
+    epochUtcMs,
+    exploration: { ...place, activity: 'seasonal' },
+  }
+  return {
+    ...initialize(
+      { observation, shower: streamForWindow(utcMs), seed: ENTRY_SEED },
+      { ...skyStart(observation), utcMs },
+    ),
+    atmosphere: 2,
+    landscapeId: 'open-sky',
+  }
+}
+
+// Explicit entry points retain their original clock and scenery. The local
+// research shell also keeps its historical, pinned seasonal crossing.
+export function presetObservation(
+  startInDemo: boolean,
+  start: ObservationStart | undefined,
+  research: boolean,
+): ObservationBookmark | undefined {
+  if (start) return newObservation(start)
+  if (startInDemo) return initialObservation('watch')
+  if (!research) return
   return {
     ...initialObservation('watch'),
     ...skyStart({
       ...examples.watch.observation,
-      exploration: { name: 'Chicago', zone: 'America/Chicago', activity: 'seasonal' },
+      exploration: { ...chicagoDestination.place, activity: 'seasonal' },
     }),
     landscapeId: 'open-sky',
   }

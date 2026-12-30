@@ -9,7 +9,7 @@
 | Horizon                 | Direction                                                                                                                                     | Decision                                                                                                                   |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Current                 | [Product scope](#current--approved-product-scope)                                                                                             | [Realignment approved](product-realignment.md). The [inventory](product-scope.md) records decisions across all five areas. |
-| Next                    | [Establish the exploration foundation](#next--establish-the-exploration-foundation)                                                           | R1 and R2 implemented locally. R3 remains pending.                                                                         |
+| Next                    | [Establish the exploration foundation](#next--establish-the-exploration-foundation)                                                           | R1–R3 implemented locally. Check the five visits together.                                                                 |
 | Upcoming                | [Expand discovery](#upcoming--expand-discovery)                                                                                               | Leading candidates include observing opportunities, natural meteor activity and lunar eclipses.                            |
 | Future                  | [Witness extraordinary skies](#future--witness-extraordinary-skies) and [make an observation personal](#future--make-an-observation-personal) | Opportunities to compare as evidence emerges.                                                                              |
 | Deferred and historical | [Earlier proposals and completed work](#how-earlier-work-carries-forward)                                                                     | Keep the evidence and ideas. Reconsider scope before resuming anything.                                                    |
@@ -20,11 +20,11 @@ Establish the foundation before expanding the catalog. Keep later opportunities 
 
 The [product vision](product-vision.md#who-comes-first) puts exploration and immersion first. The [approved specification](product-realignment.md) defines how place, time, the environment and a shared Carbon interface support that experience. The [scope inventory](product-scope.md) maps the decisions to the existing application.
 
-**[R1 · Exploration foundation](exploration-foundation.md) and [R2 · Natural observation and discovery](natural-observation.md) are implemented locally.** M · Guided brings Highlights, contextual identification, meteor replay and pinned controls into the observation. Existing private studies remain recoverable. R3 covers saved observations, the Opening workflow and integrated verification. The [inventory](product-scope.md) retains the earlier baseline.
+**Local implementation.** [R1](exploration-foundation.md) introduced place and time travel. [R2 · M · Guided](natural-observation.md) added Highlights, contextual identification, meteor replay and pinned controls. [R3 · Saved observations](saved-observations.md) adds the current-time opening, N · Direct with M photographic labels, manual browsing and one previous personal session. Existing private studies remain recoverable. The [inventory](product-scope.md) retains the earlier baseline.
 
 ## Next · Establish the exploration foundation
 
-Judge the realigned experience through five visits. The new Open Sky default uses the familiar Geminid crossing. Keep both existing landscapes and the deliberate framing of saved and guided observations.
+Judge the realigned experience through five visits. Open Sky starts at the current instant at the last deliberately confirmed site, with Chicago as the fallback. **Explore → Watch Geminids** retains the familiar crossing. Saved and guided observations keep their own framing and scenery.
 
 | Visit                            | What success would look like                                                                                                                                                                                                   |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -36,7 +36,7 @@ Judge the realigned experience through five visits. The new Open Sky default use
 
 **Where to stop.** The foundation is sufficient when those journeys work together without requiring specialist knowledge, preserve compatible observations and remain responsive and accessible. Judge them with people as well as repeatable checks. Preserve [Carbon Neutral](carbon-neutral.md), touch, keyboard and nonvisual access. A new visual identity, a geographic globe, a complete event calendar, concurrent streams and a separate laboratory application can all stay outside this decision.
 
-See the [foundation backlog](feature-backlog.md#exploring-the-existing-sky) for the gap between current behavior and the desired experience.
+See the [foundation backlog](feature-backlog.md#exploring-the-existing-sky) for questions to check with observers. Hosted testing and production qualification remain separate decisions.
 
 ## Upcoming · Expand discovery
 

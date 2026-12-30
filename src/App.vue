@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { observationContext } from './observer/savedObservationContext'
 import { research } from './exploration/research'
 import MeteorActivity from './components/MeteorActivity.vue'
 import { authoredLabel } from './observer/authoredSky'
@@ -139,7 +140,13 @@ const startInDemo = new URLSearchParams(window.location.search).has('demo')
 // Temporary examples leave this camera target intact. A new custom
 // observation uses the original northward reference again.
 const homeView = ref(
-  startInDemo ? initialView : props.start ? (props.start.view ?? initialView) : exampleView,
+  startInDemo
+    ? initialView
+    : props.start
+      ? (props.start.view ?? initialView)
+      : research
+        ? exampleView
+        : initialView,
 )
 const skyPanelRef = useTemplateRef<InstanceType<typeof SkyPanel>>('skyPanelRef')
 const skyExpanded = ref(false)
@@ -328,21 +335,30 @@ function saved(text: string) {
   saveAcknowledged(text)
   notices.value?.record(text)
 }
+provide(observationContext, observer)
 const checkpoints = props.manualCheckpoints
   ? undefined
-  : useAutomaticCheckpoints(observer, () => ({
-      sky: skyExpanded.value,
-      entries: entriesExpanded.value,
-      workspace: reader.value?.workspaceKind,
-      editor: reader.value?.readFlightEditor?.(),
-    }))
+  : useAutomaticCheckpoints(
+      observer,
+      () => ({
+        sky: skyExpanded.value,
+        entries: entriesExpanded.value,
+        workspace: reader.value?.workspaceKind,
+        editor: reader.value?.readFlightEditor?.(),
+      }),
+      !research,
+    )
 const {
   ui: library,
   sync: syncSky,
   explore: discoverWork,
   protect: protectSky,
-} = useScenarioLibrary(observer, saved, checkpoints, (commit) =>
-  rail.protectDrafts(() => commit(rail.dirty.settings)),
+} = useScenarioLibrary(
+  observer,
+  saved,
+  checkpoints,
+  (commit) => rail.protectDrafts(() => commit(rail.dirty.settings)),
+  !research,
 )
 // Keep scenario operations on the mounted component. No route or browser
 // global is needed to invoke them from a host.
@@ -1007,6 +1023,7 @@ function dialogClosed(event: Event) {
 onMounted(() => document.addEventListener('close', dialogClosed, true))
 onBeforeUnmount(() => document.removeEventListener('close', dialogClosed, true))
 function compose(request?: CompositionRequest) {
+  if (!research && !(request && 'file' in request)) return saveUnderlyingSky()
   cancelSearch()
   syncSky()
   if (!rail.selected) rail.selected = skyPanelRef.value?.compositionMeteor() ?? null
@@ -1842,7 +1859,7 @@ onBeforeUnmount(() => {
               </Teleport>
               <Teleport defer to="#more-scenario" :disabled="instruments && !compactHeader">
                 <button
-                  v-if="snapshot && !inspection.inspecting"
+                  v-if="research && snapshot && !inspection.inspecting"
                   type="button"
                   aria-haspopup="dialog"
                   @click="compose()"

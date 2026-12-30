@@ -339,7 +339,7 @@ watch(
                 <button
                   ref="listing"
                   class="ui-button browse"
-                  aria-label="My scenarios"
+                  :aria-label="research ? 'My scenarios' : 'Library'"
                   :aria-description="
                     library.count === null
                       ? 'Open and manage skies stored in this browser.'
@@ -347,7 +347,9 @@ watch(
                   "
                   @click="visit($event, 'list')"
                 >
-                  <FolderOpen :size="16" aria-hidden="true" />My scenarios
+                  <FolderOpen :size="16" aria-hidden="true" />{{
+                    research ? 'My scenarios' : 'Library'
+                  }}
                 </button>
               </div>
               <div
@@ -407,7 +409,7 @@ watch(
                 </div>
                 <button
                   class="ui-button"
-                  :aria-label="resumeLabel(recent, true)"
+                  :aria-label="research ? resumeLabel(recent, true) : 'Resume previous session'"
                   :aria-description="
                     recent.diverged
                       ? 'Opens paused with a different sky configuration.'
@@ -415,7 +417,8 @@ watch(
                   "
                   @click="resume"
                 >
-                  <History :size="16" aria-hidden="true" /> Resume work
+                  <History :size="16" aria-hidden="true" />
+                  {{ research ? 'Resume work' : 'Resume previous session' }}
                 </button>
               </div>
               <div role="group" aria-label="Filter examples" class="filters">
@@ -468,7 +471,7 @@ watch(
             </div>
             <div class="personal-actions ui-controls" role="group" aria-label="Your sky">
               <button
-                v-if="map && !inspecting"
+                v-if="research && map && !inspecting"
                 aria-haspopup="dialog"
                 aria-description="Compose the sky, set an opening and preview sharing."
                 @click="openComposer"
@@ -496,7 +499,14 @@ watch(
                 <Sparkles :size="16" aria-hidden="true" />
               </button>
               <button
-                v-if="library.canSave && !library.active && !library.importedTitle"
+                v-if="!research && library.canSave && !library.demo"
+                class="ui-button"
+                @click="visit($event, library.active ? 'update' : 'create')"
+              >
+                <Save :size="16" aria-hidden="true" />Save observation
+              </button>
+              <button
+                v-else-if="research && library.canSave && !library.active && !library.importedTitle"
                 class="ui-button"
                 :disabled="library.demo"
                 aria-description="Save the observation and opening view in this browser."
@@ -504,7 +514,7 @@ watch(
               >
                 <Save :size="16" aria-hidden="true" />Save current sky
               </button>
-              <template v-else-if="library.canSave">
+              <template v-else-if="research && library.canSave">
                 <button
                   v-if="library.active && library.dirty && !library.diverged"
                   class="ui-primary"
@@ -534,7 +544,7 @@ watch(
           <template v-if="library.host">
             <component :is="library.component" v-if="library.component" :library="library" />
             <section v-else ref="fallback">
-              <h2 id="scenario-library-title">Scenario library</h2>
+              <h2 id="scenario-library-title">Library</h2>
               <p v-if="library.error" role="alert">{{ library.error }}</p>
               <p v-else role="status">Loading the library…</p>
               <div class="progress-actions">

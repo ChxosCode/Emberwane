@@ -105,7 +105,7 @@ export function watchFraming(
   return { fit, start: Math.min(start, receivedMs) - 3000 }
 }
 
-function fitDirections(ends: Vec3[], aspect: number, minimum: number) {
+export function fitDirections(ends: Vec3[], aspect: number, minimum: number) {
   if (!ends.length) return null
   let separation = 1,
     midpoint = ends[0]!

@@ -98,13 +98,20 @@ watch(
 )
 const items = [
   ['explore', 'Explore', 'Guided examples', Compass],
-  ['library', 'Library', 'Saved skies and Resume', FolderOpen],
+  [
+    'library',
+    'Library',
+    research ? 'Saved skies and Resume' : 'Saved observations and Resume',
+    FolderOpen,
+  ],
   ['settings', 'Observation', 'Shower, place and time', SlidersHorizontal],
   ['scenario', 'Scenario', 'Opening and composition', Clapperboard],
   ['edit', 'Opening', 'Frame the first view', Scan],
   ['meteors', 'Meteors', 'Timing and location', Sparkles],
 ] as const
-const destinationsShown = items.filter(([id]) => research || id !== 'meteors')
+const destinationsShown = items.filter(
+  ([id]) => research || id === 'explore' || id === 'library' || id === 'settings',
+)
 function navigate(page: CarbonPage) {
   if (props.locked) return
   if (props.page === page) {
@@ -119,7 +126,7 @@ function toggleTimeline() {
     toggle.value?.focus({ preventScroll: true })
   rail.showTimeline = !rail.showTimeline
 }
-const timelineVisible = computed(() => props.timeline && rail.showTimeline)
+const timelineVisible = computed(() => research && props.timeline && rail.showTimeline)
 function keys(event: KeyboardEvent) {
   if (
     !root.value?.closest('dialog[open]') ||
@@ -132,7 +139,7 @@ function keys(event: KeyboardEvent) {
   const k = shortcutKey(event, shortcuts.value, true)
   if (!k || nativeKey(event.target, k)) return
   if (k === 'a' && timelineVisible.value) rail.attached = !rail.attached
-  else if (k === 't' && props.timeline) toggleTimeline()
+  else if (k === 't' && research && props.timeline) toggleTimeline()
   else if (k === 'k' && panel.value?.querySelector<HTMLElement>('.cw-fold')?.offsetHeight) {
     folded.value = !folded.value
     panel.value.querySelector<HTMLButtonElement>('.cw-fold')?.focus({ preventScroll: true })
@@ -251,7 +258,7 @@ defineExpose({
         <slot />
         <button
           type="button"
-          v-if="timeline"
+          v-if="research && timeline"
           class="cw-timeline-toggle carbon-icon"
           ref="toggle"
           :title="rail.showTimeline ? 'Hide event timeline' : 'Show event timeline'"

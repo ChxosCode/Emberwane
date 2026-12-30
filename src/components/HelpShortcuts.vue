@@ -161,7 +161,7 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
       <dd>{{ ui.inspecting ? 'T' : 'Shift + T' }}</dd></template
     >
   </dl>
-  <template v-if="shortcuts && !ui.inspecting && map">
+  <template v-if="research && shortcuts && !ui.inspecting && map">
     <h3>Scenario and opening editors</h3>
     <dl>
       <dt>In dialogs · Fold or reopen the editor</dt>

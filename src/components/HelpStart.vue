@@ -31,8 +31,15 @@ const shower = computed(() => ui.shower)
         for a temporary visit. <strong>Find</strong> locates objects, places and controls.
       </p>
       <p>
-        Open <strong>More</strong> for your Library and observation settings. Viewing utilities
-        includes optional auto-hide. Move the pointer or tap the sky to reveal controls.
+        <template v-if="!research">
+          Choose <strong>Save observation</strong> to keep a view. Open
+          <strong>More → Library</strong> to revisit it or resume your previous session.
+        </template>
+        <template v-else
+          >Open <strong>More</strong> for your Library and observation settings.</template
+        >
+        Viewing utilities includes optional auto-hide. Move the pointer or tap the sky to reveal
+        controls.
       </p>
     </template>
     <template v-if="ui.recoveryMode">

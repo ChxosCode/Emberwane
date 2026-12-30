@@ -217,6 +217,7 @@ function confidence(model: ShowerModel) {
   return modelInfo(shower.value, model).confidence
 }
 const opening = shallowRef<ScenarioOpening | null>(null)
+const keepViewLabel = research ? 'Keep scenario opening' : 'Keep opening time and view'
 const keepOpening = computed({
   get: () => !!opening.value && !draft.value?.skipOpening,
   set: (keep: boolean) => {
@@ -761,7 +762,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
                   <span
                     >Center {{ matching.comet.name }} at start
                     <small v-if="keepOpening && nextOpening"
-                      >Uncheck Keep scenario opening to use this direction.</small
+                      >Uncheck {{ keepViewLabel }} to use this direction.</small
                     >
                     <small v-else
                       >{{
@@ -815,13 +816,13 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
                 <label v-if="opening" class="entries">
                   <input
                     type="checkbox"
-                    aria-label="Keep scenario opening"
+                    :aria-label="keepViewLabel"
                     aria-describedby="opening-note"
                     v-model="keepOpening"
                     :disabled="!nextOpening"
                   />
                   <span
-                    >Keep scenario opening
+                    >{{ keepViewLabel }}
                     <small id="opening-note" v-if="!nextOpening"
                       >Check the new start. This opening cannot be used here.</small
                     >
@@ -1003,7 +1004,10 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
               <strong>{{ consequences.start || 'Check location and UTC' }}</strong>
               <small v-if="consequences.warning" class="error">{{ consequences.warning }}</small>
               <small v-else-if="consequences.replacement">{{ consequences.replacement }}</small>
-              <small v-else-if="savedName">New sky · Saved scenario unchanged</small>
+              <small v-else-if="savedName"
+                >New sky ·
+                {{ research ? 'Saved scenario unchanged' : 'Saved observation unchanged' }}</small
+              >
               <small v-else class="playback"
                 >{{ consequences.playback
                 }}{{ consequences.view ? ' · ' + consequences.view : '' }}</small

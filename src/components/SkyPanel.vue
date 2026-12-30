@@ -703,7 +703,7 @@ defineExpose({
               ><ChevronRight aria-hidden="true" />
             </button>
             <button
-              v-if="composed"
+              v-if="research && composed"
               type="button"
               class="carbon-button sky-row"
               aria-label="Compose scenario"

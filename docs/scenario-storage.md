@@ -2,6 +2,8 @@
 
 [Milestone tracker](milestone-9.md#9b-scenario-library-and-persistence) · [Scenario definition](scenario-architecture.md#scenario-values-in-9a2) · [Private state inventory](scenario-state.md)
 
+**Historical milestone.** This page describes the earlier per-observation workspaces. [R3](saved-observations.md#previous-session) keeps these records available and uses the separate `previous` key in the existing `session` store for the current personal session.
+
 **9B complete.** [Persistence qualification](#persistence-qualification-in-9b6) covers file exchange, private studies and application upgrades. [Workflow recovery](#workflow-integration-and-recovery-in-9b5) protects local edits and lets you review one unavailable autosave. [Portable files](#portable-scenario-files-in-9b4) transfer saved skies, including [authored collections in 9C.5](authored-meteors.md#manage-and-share-in-9c5). [Resume work](#resume-work-in-9b3e) reopens a private workspace in this browser.
 
 **Authored compatibility.** Use [`npm run check:authored`](authored-meteors.md#determinism-and-verification-in-9c6) to exercise the 9C.4 writer, a version 3 private checkpoint and the upgrade to named meteors. A saved Perseid, an updated working version and a later private trial survive independently. The [9B.4 upgrade](#persistence-qualification-in-9b6) remains part of `npm run check:persistence`.

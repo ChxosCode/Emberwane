@@ -16,6 +16,7 @@ test('the mounted app loads historical dust only when needed and keeps the selec
   const card = p.getByRole('region', { name: 'Selected object' })
   await p.goto('./')
   await button('Pause').click()
+  const origin = await p.getByLabel('Simulation UTC').getAttribute('datetime')
   expect(workers).toEqual([])
   await button('Find').click()
   await p.getByRole('searchbox').fill('Hale-Bopp')
@@ -51,6 +52,6 @@ test('the mounted app loads historical dust only when needed and keeps the selec
   // Adding weather is an edit. Only discard the temporary example after
   // checking that it receives the same protection as other edited skies.
   await button('Discard and continue').click()
-  await expect(p.getByLabel('Simulation UTC')).toHaveAttribute('datetime', /^2026-12-14/)
+  await expect(p.getByLabel('Simulation UTC')).toHaveAttribute('datetime', origin!)
   await expect(button('Play')).toBeVisible()
 })

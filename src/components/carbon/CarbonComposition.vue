@@ -3,6 +3,7 @@ import { research } from '../../exploration/research'
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import {
   ArrowLeft,
+  BookmarkPlus,
   Check,
   ChevronRight,
   Clapperboard,
@@ -284,13 +285,18 @@ defineExpose({
       >
         <Search :size="17" aria-hidden="true" />
       </button>
-      <button type="button" class="carbon-icon" aria-label="Fold composition" @click="emit('fold')">
+      <button
+        type="button"
+        class="carbon-icon"
+        :aria-label="research ? 'Fold composition' : 'Fold observation details'"
+        @click="emit('fold')"
+      >
         <Minus :size="17" aria-hidden="true" />
       </button>
       <button
         type="button"
         class="carbon-icon"
-        aria-label="Close composition"
+        :aria-label="research ? 'Close composition' : 'Close observation details'"
         @click="emit('close')"
       >
         <X :size="17" aria-hidden="true" />
@@ -358,9 +364,11 @@ defineExpose({
             <time :title="item.facts.stamp">{{ item.stamp }}</time>
             <ChevronRight v-if="compact" :size="14" aria-hidden="true" />
           </button>
-          <p v-if="actions.state.notice" class="note" role="status">{{ actions.state.notice }}</p>
+          <p v-if="research && actions.state.notice" class="note" role="status">
+            {{ actions.state.notice }}
+          </p>
           <button
-            v-if="actions.state.undo"
+            v-if="research && actions.state.undo"
             type="button"
             class="carbon-button undo"
             @click="actions.undo"
@@ -392,11 +400,9 @@ defineExpose({
             type="button"
             @click="openSection(null)"
           >
-            <Layers :size="17" aria-hidden="true" />Opening details<ChevronRight
-              class="check"
-              :size="14"
-              aria-hidden="true"
-            />
+            <Layers :size="17" aria-hidden="true" />{{
+              research ? 'Opening details' : 'Observation details'
+            }}<ChevronRight class="check" :size="14" aria-hidden="true" />
           </button>
         </section>
       </nav>
@@ -415,7 +421,7 @@ defineExpose({
           @returned="returned"
         >
           <CarbonSequence
-            v-if="items.length"
+            v-if="research && items.length"
             :items="items"
             :selected="selected.id"
             :origin="origin"
@@ -453,12 +459,13 @@ defineExpose({
               </dd>
             </div>
           </dl>
-          <p class="unset" v-else>
+          <p class="unset" v-else-if="research">
             <strong>Opening not set</strong><br />Use Scenario to choose the opening time and camera
             view.
           </p>
+          <p class="unset" v-else>Save the current time and view to revisit this observation.</p>
           <CarbonSequence
-            v-if="items.length"
+            v-if="research && items.length"
             :items="items"
             :selected="null"
             :origin="origin"
@@ -470,14 +477,16 @@ defineExpose({
           <button
             type="button"
             class="carbon-button scenario"
-            aria-label="Open Scenario"
+            :aria-label="research ? 'Open Scenario' : 'Save observation'"
+            aria-haspopup="dialog"
             @click="emit('compose')"
           >
-            <Clapperboard :size="17" aria-hidden="true" />Scenario<ChevronRight
-              class="check"
-              :size="15"
+            <component
+              :is="research ? Clapperboard : BookmarkPlus"
+              :size="17"
               aria-hidden="true"
-            />
+            />{{ research ? 'Scenario' : 'Save observation'
+            }}<ChevronRight class="check" :size="15" aria-hidden="true" />
           </button>
         </div>
       </div>

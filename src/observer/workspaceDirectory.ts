@@ -10,6 +10,7 @@ import type { AutomaticCheckpoints, CheckpointStatus } from './automaticCheckpoi
 import type { useScenarioLinks } from './scenarioLinks'
 import { storageMessage, versionProblem, unavailableMessage } from './workspaceFeedback'
 import { autosavedAt } from '../components/workspaceLabels'
+import { existingLibrary, previousSessionOwner } from './previousSession'
 
 export function statusText(status?: CheckpointStatus) {
   if (status?.unsaved)
@@ -26,17 +27,6 @@ export function statusText(status?: CheckpointStatus) {
     default:
       return ''
   }
-}
-
-// Browsing Explore must not create an empty database or eagerly load the
-// library UI. My scenarios can always perform an explicit full lookup.
-async function existingLibrary() {
-  if (!globalThis.indexedDB?.databases) return null
-  const names = await indexedDB.databases()
-  if (!names.length) return
-  const { libraryDatabaseName, openLibrary } = await import('../persistence')
-  if (!names.some((row) => row.name === libraryDatabaseName)) return
-  return openLibrary({ existingOnly: true })
 }
 
 const empty: WorkspaceListing = { items: [], problems: [] }
@@ -105,7 +95,7 @@ export function workspaceDirectory(
         failure = result.reason
         throw Error()
       }
-      const owner = link.record?.id ?? null
+      const owner = checkpoints.owner(link)
       const status = checkpoints.status.value
       if (
         status.scope === 'workspace' &&
@@ -113,8 +103,12 @@ export function workspaceDirectory(
         (status.issue === 'invalid' || status.issue === 'incompatible')
       )
         suspect.add(owner)
-      const items = [...result.value.items]
-      const problems = [...result.value.problems]
+      // The legacy research screens have no distinct previous-session row.
+      // Never label it as a second unnamed investigation there.
+      const visible = (row: { owner: string | null }) =>
+        checkpoints.personal || row.owner !== previousSessionOwner
+      const items = result.value.items.filter(visible)
+      const problems = result.value.problems.filter(visible)
       let verified = false
       for (const key of suspect) {
         const index = items.findIndex((item) => item.owner === key)

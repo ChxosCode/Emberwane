@@ -16,7 +16,11 @@ import type { Travel } from '../exploration/places'
 import TravelChoice from './TravelChoice.vue'
 
 const props = defineProps<Travel & { error?: string | undefined; busy?: boolean | undefined }>()
-const emit = defineEmits<{ preview: [target: Travel]; keep: [target: Travel]; cancel: [] }>()
+const emit = defineEmits<{
+  preview: [target: Travel]
+  keep: [target: Travel | 'now']
+  cancel: []
+}>()
 const dialog = useTemplateRef('dialog')
 // The HUD follows every preview. Keep the editor's origin independent.
 const { site, place, utcMs } = props
@@ -190,8 +194,13 @@ onBeforeUnmount(() => dialog.value?.close())
           >
             <Plus aria-hidden="true" />
           </button>
-          <button class="carbon-button action" @click="jump(Date.now())">
-            <Clock3 aria-hidden="true" /> Now
+          <button
+            class="carbon-button action"
+            :disabled="busy"
+            title="Return to the present here and play at 1×"
+            @click="emit('keep', 'now')"
+          >
+            <Clock3 aria-hidden="true" /> Go to now
           </button>
         </div>
       </div>

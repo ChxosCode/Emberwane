@@ -1,16 +1,23 @@
-import { onBeforeUnmount, onMounted, provide, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, watch } from 'vue'
 import { createAutomaticCheckpoints } from './automaticCheckpoints'
 import { watchCheckpointEdits } from './checkpointSignals'
 import type { useObserver } from './useObserver'
 import { draftActivity } from './workspaceDrafts'
+import { previousAtStartup, previousSessionOwner } from './previousSession'
 
 /** Observe deliberate controls. Neither the frame clock nor the camera used
  * by Follow, the rotating sky or scientific plots drives a periodic save. */
 export function useAutomaticCheckpoints(
   app: ReturnType<typeof useObserver>,
   surface: () => unknown,
+  ordinary = false,
 ) {
-  const checkpoints = createAutomaticCheckpoints(app.links, app.captureWorkspace)
+  const checkpoints = createAutomaticCheckpoints(
+    app.links,
+    app.captureWorkspace,
+    undefined,
+    ordinary ? previousAtStartup() : undefined,
+  )
   const available = () =>
     !!app.snapshot.value &&
     app.ready.value &&
@@ -19,6 +26,37 @@ export function useAutomaticCheckpoints(
   const progress = () => {
     if (available()) checkpoints.mark('progress')
   }
+  const position = () => {
+    if (
+      ordinary &&
+      available() &&
+      !app.inspection.inspecting &&
+      checkpoints.owner(app.links.current.value) === previousSessionOwner
+    )
+      checkpoints.mark('position')
+  }
+  // Navigation revisions also invalidate asynchronous searches and cancel
+  // dialogs. Only an actual change of view, rate or visitor-directed travel
+  // starts a personal session. A new installation supplies its own baseline.
+  const framing = computed(() =>
+    !ordinary || app.inspection.inspecting || app.activation.value !== 'idle' || !app.ready.value
+      ? null
+      : [
+          app.observationRevision.value,
+          app.view.azimuth,
+          app.view.altitude,
+          app.view.fov,
+          app.rate.value,
+        ],
+  )
+  let prior = framing.value
+  function flushPosition() {
+    const next = framing.value
+    if (next && prior && next[0] === prior[0] && next.some((value, i) => value !== prior?.[i]))
+      position()
+    prior = next
+  }
+  if (ordinary) watch(framing, flushPosition, { flush: 'post' })
   const edits = watchCheckpointEdits(app, () => checkpoints.mark('edit'), progress)
   provide(draftActivity, (editing) => {
     if (available()) checkpoints.mark(editing ? 'draft' : 'progress')
@@ -33,12 +71,17 @@ export function useAutomaticCheckpoints(
       )
     },
     depart() {
+      flushPosition()
       edits.flush()
       checkpoints.depart()
     },
+    position,
     configured(custom) {
       if (custom) checkpoints.mark('edit')
-      else progress()
+      else {
+        position()
+        progress()
+      }
     },
   })
   watch(app.links.current, checkpoints.selected, { flush: 'sync' })
@@ -55,6 +98,7 @@ export function useAutomaticCheckpoints(
   // An inspection mounts asynchronously. Once its editor has taken ownership
   // of the draft fields, flush the new destination and its parked return points.
   function flush() {
+    flushPosition()
     edits.flush()
     if (available()) void checkpoints.flush()
   }

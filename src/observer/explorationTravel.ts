@@ -19,6 +19,7 @@ export type TravelFrame = {
   frame: Frame
   config: Configuration
   coverage: PreparedCoverage | undefined
+  goToNow: boolean
 }
 export type TravelSession = {
   initial: Travel
@@ -136,10 +137,14 @@ export function createTravelEditor(begin: () => TravelSession | undefined, inval
     session.paint(prepared, renderer)
     return true
   }
-  async function keep(value: Travel) {
+  async function keep(destination: Travel | 'now') {
     const s = session
     if (!s || ui.busy) return
-    if (sameSettings(s.initial, value)) return finish(true)
+    // This is a one-time return to the device clock at the selected site.
+    // Only switch transport after a frame at the requested instant succeeds.
+    const goToNow = destination === 'now'
+    const value = goToNow ? { ...s.initial, utcMs: Date.now() } : destination
+    if (!goToNow && sameSettings(s.initial, value)) return finish(true)
     const token = new AbortController()
     request = token
     ui.busy = true
@@ -159,7 +164,7 @@ export function createTravelEditor(begin: () => TravelSession | undefined, inval
       const frame = openingLayers(result, s.terrain, s.authored, weather, coverage)
       s.present((renderer) => s.paint(frame, renderer))
       token.signal.throwIfAborted()
-      s.commit({ frame, config, coverage })
+      s.commit({ frame, config, coverage, goToNow })
       finish(false)
     } catch {
       if (token.signal.aborted) return

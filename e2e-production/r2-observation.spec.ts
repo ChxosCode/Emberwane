@@ -7,7 +7,15 @@ test('the packaged app keeps Guided on the public URL, even with a research quer
   page,
 }) => {
   test.slow()
+  const instant = new Date('2026-04-07T03:14:10.731Z')
+  await page.clock.install({ time: new Date(instant.getTime() - 1000) })
+  await page.clock.pauseAt(instant)
   await page.goto('/?research')
+  await expect(button(page, 'Pause')).toBeVisible()
+  await expect(button(page, 'Change location')).toContainText('Chicago')
+  await expect(button(page, 'Change time')).toContainText('22:14:10')
+  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute('datetime', instant.toISOString())
+  await page.clock.resume()
   await button(page, 'Explore').click()
   await expect(button(page, 'Inspect a Geminid')).toHaveCount(0)
   await button(page, 'Watch Perseids').click()

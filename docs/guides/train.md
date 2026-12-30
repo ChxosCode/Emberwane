@@ -1,5 +1,7 @@
 # Following a persistent train
 
+**Research and earlier studies.** These instructions describe the Train instruments. To resume an existing study from the ordinary sky, look under **More → Library → Earlier studies**. The technical examples and editing routes below use the local development view with `?research`. The ordinary **Resume previous session** action is separate.
+
 A meteor’s bright head may vanish in a fraction of a second. Gas released along its path can keep glowing and drift with the wind. In Emberwane you can pause that glow, change the wind at one height and see which part of the train moves.
 
 ## Bend a train with the wind

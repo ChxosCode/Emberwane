@@ -14,6 +14,7 @@ import { success, failure, checkpointVersion } from '../persistence/contracts'
 import { observationWorkspace } from '../persistence/workspace'
 import { sampleWorkspace } from '../persistence/workspaceFixture'
 import { createAutomaticCheckpoints } from './automaticCheckpoints'
+import { previousSessionOwner } from './previousSession'
 import { useScenarioLinks } from './scenarioLinks'
 import type { WorkspaceCapture } from './workspaceCapture'
 
@@ -61,7 +62,7 @@ function later<T>() {
   })
   return { resolve, promise }
 }
-function setup() {
+function setup(previous?: WorkspaceSession | null) {
   const links = useScenarioLinks()
   links.start(sky)
   const link = links.current.value
@@ -97,7 +98,12 @@ function setup() {
     ok: true,
     snapshot: flight,
   }))
-  const checkpoints = createAutomaticCheckpoints(links, capture, connect)
+  const checkpoints = createAutomaticCheckpoints(
+    links,
+    capture,
+    connect,
+    previous === undefined ? undefined : Promise.resolve(previous),
+  )
   links.onRelease(release)
   return {
     links,
@@ -126,6 +132,185 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+})
+
+it('starts fresh and advances a single independent session through naming, a detour and deletion', async () => {
+  const prior = owned(previousSessionOwner, plain, 'old')
+  const {
+    checkpoints,
+    db,
+    links,
+    link,
+    connect,
+    capture,
+    replaceWork,
+    acquire,
+    write,
+    create,
+    promote,
+    copy,
+  } = setup(prior.session)
+  capture.mockResolvedValue({ ok: true, snapshot: plain })
+  checkpoints.mark('progress')
+  await checkpoints.flush()
+  checkpoints.depart()
+  expect(connect).not.toHaveBeenCalled()
+  expect(link.session).toBeNull()
+
+  const active = owned(previousSessionOwner, plain)
+  replaceWork.mockResolvedValueOnce(success(active))
+  checkpoints.mark('position')
+  expect(checkpoints.unprotected(link, true)).toBe(false)
+  expect(await checkpoints.flush()).toBe(true)
+  expect(replaceWork).toHaveBeenCalledExactlyOnceWith(
+    { ...prior.session, scenarioRevision: null },
+    plain,
+  )
+  expect(acquire).not.toHaveBeenCalled()
+  const saved = record('winter')
+  create.mockResolvedValue(success(saved))
+  expect(await checkpoints.name(link, db, 'winter', sky)).toEqual(success(saved))
+  link.record = saved
+  expect(link.session).toBe(active.session)
+  expect(promote).not.toHaveBeenCalled()
+  expect(copy).not.toHaveBeenCalled()
+
+  checkpoints.depart()
+  links.visit(sky)
+  links.current.value.record = record('named-guide')
+  capture.mockResolvedValue({ ok: true, snapshot: train })
+  for (const change of ['edit', 'position', 'draft', 'progress'] as const) checkpoints.mark(change)
+  await checkpoints.flush()
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(checkpoints.has(links.current.value)).toBe(false)
+  expect(write).not.toHaveBeenCalled()
+  links.leave()
+  expect(links.current.value).toBe(link)
+  expect(checkpoints.orphan(link, db)).toBe(false)
+  links.forget(saved.id)
+  expect(link.record).toBeNull()
+  expect(link.session).toBe(active.session)
+  const next = { ...plain, observation: { ...plain.observation, rate: 5 } }
+  capture.mockResolvedValue({ ok: true, snapshot: next })
+  checkpoints.mark('position')
+  await checkpoints.flush()
+  expect(write).toHaveBeenCalledExactlyOnceWith(active.session, next)
+})
+
+it('waits for a departing ordinary write before replacing that exact revision in a new sky', async () => {
+  const { checkpoints, links, capture, acquire, replaceWork } = setup(null)
+  const gate = later<Result<OwnedCheckpoint>>()
+  acquire.mockReturnValueOnce(gate.promise)
+  capture.mockResolvedValue({ ok: true, snapshot: plain })
+  checkpoints.mark('position')
+  checkpoints.depart()
+  links.start(sky)
+  links.current.value.record = record('summer')
+  const next = { ...plain, observation: { ...plain.observation, rate: 60 } }
+  capture.mockResolvedValue({ ok: true, snapshot: next })
+  checkpoints.mark('position')
+  const flush = checkpoints.flush()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(acquire).toHaveBeenCalledExactlyOnceWith(previousSessionOwner, plain)
+  expect(replaceWork).not.toHaveBeenCalled()
+  const saved = owned(previousSessionOwner, plain)
+  const replacement = owned(previousSessionOwner, next, '2', 'different')
+  replaceWork.mockResolvedValueOnce(success(replacement))
+  gate.resolve(success(saved))
+  expect(await flush).toBe(true)
+  expect(replaceWork).toHaveBeenCalledExactlyOnceWith(
+    { ...saved.session, scenarioRevision: null },
+    next,
+  )
+  expect(links.current.value.session).toBe(replacement.session)
+})
+
+it('protects a competing ordinary session through a refresh, failed write and explicit save', async () => {
+  const first = owned(previousSessionOwner, plain)
+  const newer = owned(previousSessionOwner, plain, '2')
+  const { checkpoints, db, link, capture, create, acquire, replaceWork, write } = setup(
+    first.session,
+  )
+  capture.mockResolvedValue({ ok: true, snapshot: plain })
+  link.record = record('summer')
+  checkpoints.mark('position')
+  checkpoints.review(newer.session, null)
+  replaceWork.mockResolvedValueOnce(failure('conflict', 'Another tab edited the session.'))
+  expect(await checkpoints.flush()).toBe(false)
+  expect(checkpoints.status.value.phase).toBe('conflict')
+  create.mockResolvedValue(success(record('my copy')))
+  expect((await checkpoints.name(link, db, 'my copy', sky)).ok).toBe(true)
+  expect(replaceWork).toHaveBeenCalledExactlyOnceWith(
+    { ...first.session, scenarioRevision: null },
+    plain,
+  )
+  expect(acquire).not.toHaveBeenCalled()
+  expect(write).not.toHaveBeenCalled()
+  expect(link.session).toBeNull()
+})
+
+it('requires a decision before a later observation overwrites private drafts in the same tab', async () => {
+  const { checkpoints, links, capture, acquire, replaceWork } = setup(null)
+  const draft = {
+    ...plain,
+    observation: {
+      ...plain.observation,
+      drafts: [{ editor: 'camera' as const, field: 'azimuth', text: '-' }],
+    },
+  }
+  capture.mockResolvedValue({ ok: true, snapshot: draft })
+  acquire.mockResolvedValueOnce(success(owned(previousSessionOwner, draft)))
+  checkpoints.mark('draft')
+  expect(await checkpoints.flush()).toBe(true)
+  checkpoints.depart()
+  links.start(sky)
+  capture.mockResolvedValue({ ok: true, snapshot: plain })
+  acquire.mockResolvedValueOnce(failure('conflict', 'Protected draft'))
+  checkpoints.mark('position')
+  expect(await checkpoints.flush()).toBe(false)
+  expect(checkpoints.status.value.phase).toBe('conflict')
+  expect(replaceWork).not.toHaveBeenCalled()
+})
+
+it('retains ordinary replay while resuming prior private studies in their original slots', async () => {
+  const { checkpoints, links, capture, acquire, write } = setup(null)
+  if (flight.kind !== 'flight') throw Error('Fixture requires a flight.')
+  const replay = {
+    ...flight,
+    investigation: {
+      ...flight.investigation,
+      flight: { ...flight.investigation.flight, guided: true },
+    },
+  }
+  capture.mockResolvedValue({ ok: true, snapshot: replay })
+  acquire.mockResolvedValueOnce(success(owned(previousSessionOwner, replay)))
+  checkpoints.mark('edit')
+  expect(await checkpoints.flush()).toBe(true)
+  expect(acquire).toHaveBeenCalledExactlyOnceWith(previousSessionOwner, replay)
+  links.start(sky)
+  const legacy = owned(null, train)
+  expect(checkpoints.adopt(links.current.value, legacy)).toBe(true)
+  capture.mockResolvedValue({ ok: true, snapshot: recovery })
+  checkpoints.mark('edit')
+  expect(await checkpoints.flush()).toBe(true)
+  expect(write).toHaveBeenCalledExactlyOnceWith(legacy.session, recovery)
+})
+
+it('keeps an orphaned legacy study available to save without claiming the ordinary session', async () => {
+  const { checkpoints, acquire, replaceWork, capture, db, link, createWithWorkspace } = setup(
+    owned(previousSessionOwner, plain).session,
+  )
+  link.record = record('winter')
+  expect(checkpoints.adopt(link, owned('winter', train))).toBe(true)
+  expect(checkpoints.orphan(link, db)).toBe(true)
+  capture.mockResolvedValue({ ok: true, snapshot: recovery })
+  createWithWorkspace.mockResolvedValueOnce(
+    success({ ...owned('copy', recovery), record: record('copy') }),
+  )
+  expect((await checkpoints.name(link, db, 'copy', sky)).ok).toBe(true)
+  expect(createWithWorkspace).toHaveBeenCalledExactlyOnceWith('copy', sky, recovery)
+  expect(replaceWork).not.toHaveBeenCalled()
+  expect(acquire).not.toHaveBeenCalled()
 })
 
 it('does not touch storage for viewing, navigation or a reverted draft, even on immediate Save', async () => {

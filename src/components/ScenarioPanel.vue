@@ -168,7 +168,7 @@ const timeline = computed<VisualEvent[]>(() =>
     peakMs: item.study.estimate.receivedMs,
   })),
 )
-const hasEvents = computed(() => timeline.value.length > 0)
+const hasEvents = computed(() => research && timeline.value.length > 0)
 const linked = computed(() => rail.showTimeline && hasEvents.value)
 const until = computed(() =>
   Math.max(

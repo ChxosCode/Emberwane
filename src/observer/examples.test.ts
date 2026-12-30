@@ -21,6 +21,8 @@ import { obstructionFor } from '../landscapes/obstruction'
 import { exampleEntry, exampleObservation, examples, exampleView } from './examples'
 import { createEntryView, ENTRY_SEED } from './entries'
 import { geminidShower, perseidShower } from '../simulation/showers'
+import { initialView } from './view'
+import { naturalMeteors } from '../simulation/arrivals/controls'
 
 it('identifies the designated crossing by stream ID and UTC even with preceding arrivals', () => {
   const { site, epochUtcMs } = exampleObservation('watch')
@@ -357,36 +359,50 @@ it('uses the visible example on setup, dropping the parked visit only after acce
   expect(ui.observationSetup()).toEqual(next)
 })
 
-it('opens seasonal Chicago in Open Sky while retaining the curated prairie visit and crossing', async () => {
-  const ui = await startExploration()
-  expect(examples.watch.landscapeId).toBe('open-prairie')
-  expect(ui.observationSetup().observation.exploration).toEqual({
-    name: 'Chicago',
-    zone: 'America/Chicago',
-    activity: 'seasonal',
-  })
-  expect(ui.featured.value?.entry).toMatchObject(examples.watch.target)
-  const epoch = exampleObservation('watch').epochUtcMs
-  expect(ui.scenery.id).toBe('open-sky')
-  expect(ui.example.value).toBeNull()
-  expect(ui.snapshot.value?.utcMs).toBe(epoch)
-  expect(setView).toHaveBeenCalledTimes(1)
-  expect(setView.mock.calls[0]![1]).toMatchObject({ utcMs: epoch })
-  expect(ui.view).toEqual(exampleView)
-  expect(ui.playing.value).toBe(true)
-  expect(ui.rate.value).toBe(1)
-  expect(ui.entriesEnabled.value).toBe(false)
-  expect(ui.inspection).toMatchObject({
-    flightsEnabled: true,
-    skyModel: 'empirical',
-    paths: false,
-    enhanced: false,
-  })
-  expect(exampleEntry(ui.entryWindow.value!.timeline)?.utcMs).toBe(epoch + 6533)
-  vi.advanceTimersByTime(2000)
-  draw()
-  expect(ui.snapshot.value?.utcMs).toBe(epoch + 2000)
-})
+it.each([
+  [Date.UTC(2026, 3, 7, 5, 14, 10, 731), null, geminidShower],
+  [examples.watch.observation.epochUtcMs, 'Geminids', geminidShower],
+  [examples.watchPerseids.observation.epochUtcMs, 'Perseids', perseidShower],
+] as const)(
+  'starts the first frame at device UTC %i with seasonal Chicago and no guide',
+  async (instant, season, shower) => {
+    const ui = await startExploration(instant)
+    expect(ui.observationSetup().observation.exploration).toEqual({
+      name: 'Chicago',
+      zone: 'America/Chicago',
+      activity: 'seasonal',
+    })
+    expect(ui.featured.value).toBeNull()
+    expect(ui.travel.season).toBe(season)
+    expect(ui.travel.utcMs).toBe(instant)
+    expect(ui.seed.value).toBe(ENTRY_SEED)
+    expect(ui.adjustments.value).toEqual(naturalMeteors)
+    expect(ui.minimumMg.value).toBe(shower.defaults.minimumMg)
+    expect(ui.snapshot.value?.shower.id).toBe(shower.id)
+    expect(capture(ui).opening.time).toEqual({ kind: 'absolute', utcMs: instant })
+    const epoch = Math.floor(instant / 1000) * 1000
+    expect(ui.scenery.id).toBe('open-sky')
+    expect(ui.example.value).toBeNull()
+    expect(ui.snapshot.value?.utcMs).toBe(epoch)
+    expect(setView).toHaveBeenCalledTimes(1)
+    expect(setView.mock.calls[0]![1]).toMatchObject({ utcMs: epoch })
+    expect(ui.view).toEqual(initialView)
+    expect(ui.playing.value).toBe(true)
+    expect(ui.rate.value).toBe(1)
+    expect(ui.entriesEnabled.value).toBe(false)
+    expect(ui.inspection).toMatchObject({
+      flightsEnabled: true,
+      skyModel: 'empirical',
+      paths: false,
+      enhanced: false,
+    })
+    if (!season) expect(ui.entryWindow.value!.timeline).toEqual([])
+    vi.advanceTimersByTime(2000)
+    draw()
+    expect(ui.travel.utcMs).toBe(instant + 2000)
+    expect(ui.snapshot.value?.utcMs).toBe(epoch + 2000)
+  },
+)
 
 it.each([
   ['watch', 7462],

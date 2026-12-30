@@ -9,6 +9,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:r3": "playwright test e2e/r1-.* e2e/r2-.* e2e/r3-.* e2e/previous-session-storage.spec.ts e2e/season-guidance.spec.ts e2e/exploration-editors.spec.ts --workers=2 && playwright test --config=playwright.production.config.ts e2e-production/r2-observation.spec.ts e2e-production/r3-observations.spec.ts --workers=1",
     "test:r2": "playwright test e2e/r1-.* e2e/r2-.* e2e/season-guidance.spec.ts e2e/exploration-editors.spec.ts --workers=2 && playwright test --config=playwright.production.config.ts e2e-production/r2-observation.spec.ts --workers=1",
     "test:accessibility": "npm run build && playwright test --workers=2 e2e/a11y.spec.ts e2e/accessibility-tree.spec.ts e2e/keyboard-journeys.spec.ts e2e/touch-recovery.spec.ts e2e/visual-accessibility.spec.ts e2e/chart-contrast.spec.ts e2e/dialog-reflow.spec.ts e2e/inspection-reflow.spec.ts e2e/map-accessibility.spec.ts && playwright test --config=playwright.production.config.ts e2e-production/accessibility.spec.ts",
     "lint": "oxlint --ignore-pattern release-evidence .",

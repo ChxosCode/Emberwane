@@ -14,6 +14,8 @@ export async function checkGuideRecovery(page: Page) {
   })
   await page.goto('./')
   const root = new URL('./', page.url())
+  await click('Explore', 'Watch Geminids')
+  await expect(button('Leave visit')).toBeVisible()
   await click('Pause', 'Sky', 'Replay', 'Path')
   const clock = page.getByRole('slider', { name: 'Meteor replay cursor' })
   await clock.press('ArrowLeft')

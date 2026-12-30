@@ -1,6 +1,6 @@
 # Emberwane · Approved product realignment
 
-**Approved product scope · R1 and R2 implemented locally.** The title for the realigned experience is **Emberwane · Explore the Sky**. The [inventory](product-scope.md) records how these decisions apply to the local application at `7ae7f74`. The [observation guide](guides/observation.md) covers the working branch. The scope registers retain their pre-R1 baseline.
+**Approved product scope · R1–R3 implemented locally.** The title for the realigned experience is **Emberwane · Explore the Sky**. The [inventory](product-scope.md) records how these decisions apply to the local application at `7ae7f74`. The [observation guide](guides/observation.md) covers the working branch. The scope registers retain their pre-R1 baseline.
 
 [Observation](#one-observation-two-ways-in) · [Meteors](#meteors-and-replay) · [Environment](#sky-and-environment) · [Saved observations](#saved-observations) · [Carbon interface](#one-predictable-carbon-interface) · [Notifications](#notification-center) · [Scope boundaries](#scope-boundaries)
 
@@ -28,7 +28,7 @@ A visitor can ask **“What could I see from here?”** and choose a place and e
 
 ### Opening and movement
 
-- Open directly on the curated Geminid crossing over **Open Sky**, with an easy way to resume the previous session. Keep the familiar timing and framing. Respect the landscape of an existing save or deliberately framed visit.
+- Start in **Open Sky** at the current instant and the last explicitly confirmed place, falling back to Chicago. Offer **Resume previous session** separately. Keep the familiar Geminid crossing under **Explore → Watch Geminids** with its timing and framing. Respect the landscape of a saved or guided observation. This R3 opening supersedes the original curated default.
 - Retain 360° horizontal rotation, horizon-to-zenith viewing, adjustable field of view, compass, drag, touch, keyboard and numeric camera alternatives. Preserve fullscreen where available.
 - Selecting an object ordinarily leaves the camera still. Center, Frame and Follow are explicit where supported. Interrupt a move, restore prior framing or reset the view without rewinding.
 - Keep the sky running beyond the viewport. Turning around and rewinding must recover the same supported event under the same conditions.
@@ -97,7 +97,7 @@ Retire the dedicated **Train** and **Observer Recovery** consumer editors. Prese
 
 ## Saved observations
 
-Use **Observation** in the consumer experience. Internal formats and identifiers can retain their existing terminology.
+Use **Observation** in the consumer experience. Internal formats and identifiers can retain their existing terminology. [R3](saved-observations.md) uses N · Direct with M photographic labels. Review a saved view before opening it and step through the Browse strip manually. Keep the selected position on return to Library until browsing ends.
 
 - **Save a snapshot.** Capture the intended instant, site, camera, zoom, landscape, conditions, relevant presentation, procedural identities and playback preferences. Open paused by default with optional autoplay. Keep a way to frame a brief discovery so the visitor can witness it again. Distinguish that intent from saving the current instant.
 - **Explore freely.** A named snapshot changes only through an explicit update. Offer Save as new, Update, Rename, Duplicate, Delete, Open, Import and Export. Keep useful preview and visibility guidance. Retire the dedicated Opening editor and event choreography timeline.
@@ -158,6 +158,6 @@ The foundation succeeds when the [five observing journeys](roadmap.md#next--esta
 
 **Outside this foundation** are new shower and comet catalogs, simultaneous streams, sporadics and advanced persistent trains, eclipses and other new astronomical or atmospheric phenomena, autonomous weather, additional scenery beyond Open Sky, a full map or globe, exhaustive event calendar, gyroscopic input, photography or video production, a standalone scientific laboratory, WebGPU migration, a new UI framework, ambient audio, accounts, backend infrastructure and deployment.
 
-**R1 delivery.** The observation shell uses the Essentials rail and daylight timeline. Open Sky, seasonal activity, local city search, free temporal travel and session feedback are integrated. [Implementation notes](exploration-foundation.md) cover data, compatibility and verification. [R2 delivery](natural-observation.md) covers M · Guided, identification, meteor replay, population adjustments and simplified environmental controls. Saved observation workflows and integrated verification remain in R3.
+**R1 delivery.** The observation shell uses the Essentials rail and daylight timeline. Open Sky, seasonal activity, local city search, free temporal travel and session feedback are integrated. [Implementation notes](exploration-foundation.md) cover data, compatibility and verification. [R2 delivery](natural-observation.md) covers M · Guided, identification, meteor replay, population adjustments and simplified environmental controls. [R3 delivery](saved-observations.md) covers the current-time opening, snapshots, the Gallery, browsing, private recovery and sharing.
 
-**Still open** are high-speed transient presentation, detailed motion and control ranges, the final simplified inspection and library workflows, the research tools worth maintaining and the fate of development-only routes. The [backlog](feature-backlog.md) keeps future opportunities separate from these decisions.
+**Still open** are high-speed transient presentation, detailed motion and control ranges, evaluation of the integrated experience with observers, the research tools worth maintaining and the fate of development-only routes. The [backlog](feature-backlog.md) keeps future opportunities separate from these decisions.

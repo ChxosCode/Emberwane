@@ -1,5 +1,5 @@
 import { activityLevels, fireballLevels, brightnessLevels } from '../simulation/arrivals/streams'
-import { validZone } from '../exploration/civil'
+import { placeFields, readSite } from '../exploration/locationFields'
 import { landscapes, type LandscapeId } from '../landscapes/registry'
 import { maxFov, minFov } from '../observer/view'
 import { parseAurora, type AuroraConfig } from '../simulation/aurora/config'
@@ -45,17 +45,7 @@ function isLandscapeId(value: unknown): value is LandscapeId {
 }
 
 const exploration = record<NonNullable<ScenarioSky['exploration']>>({
-  name: (value, p, issues) =>
-    typeof value === 'string' &&
-    value.length <= 100 &&
-    value.trim() &&
-    !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value)
-      ? value
-      : problem(issues, p, 'Expected a place name.'),
-  zone: (value, p, issues) =>
-    typeof value === 'string' && validZone(value)
-      ? value
-      : problem(issues, p, 'This time zone is unavailable.', 'unknown-resource'),
+  ...placeFields,
   activity: choice('seasonal', 'fixed'),
 })
 
@@ -64,11 +54,7 @@ const skyFields = {
     typeof v === 'number' && isScenarioStart(v)
       ? v
       : problem(issues, p, 'Expected whole UTC milliseconds in the years 1900 through 2100.'),
-  site: record({
-    latitudeDeg: range(-90, 90),
-    longitudeDeg: range(-180, 180),
-    elevationM: range(-500, 10000),
-  }),
+  site: readSite,
   landscapeId: (v, p, issues) =>
     isLandscapeId(v) ? v : problem(issues, p, 'Unknown landscape.', 'unknown-resource'),
   shower: record({ id: identifier, version: revision }),

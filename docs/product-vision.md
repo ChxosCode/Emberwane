@@ -74,7 +74,7 @@ The intended experience lets supported showers become active in season without r
 
 Let the simulation handle radiant, velocity, material, color, breakup and any resulting wake or train. Preserve the joy of catching a brief event, replaying it slowly and learning where it came from. A drifting train can be worth watching without requiring anyone to understand atmospheric chemistry.
 
-**Current implementation.** The [daylight timeline and place search](guides/observation.md#move-through-time-and-change-location) use local time and UTC. [Guided](natural-observation.md) combines seasonal observation, star identification, meteor replay and reversible adjustments. Older private studies retain their instruments. Saved observations and integrated verification remain in R3.
+**Current implementation.** The [daylight timeline and place search](guides/observation.md#move-through-time-and-change-location) use local time and UTC. [Guided](natural-observation.md) combines seasonal observation, star identification, meteor replay and reversible adjustments. [R3](saved-observations.md) opens the sky at the current time at the last confirmed site or Chicago. Visitors can keep a moment, frame a meteor, browse their saved views or resume their previous session. Older private studies retain their instruments.
 
 ### Protect the observation
 

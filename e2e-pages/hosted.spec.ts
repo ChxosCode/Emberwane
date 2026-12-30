@@ -1,9 +1,7 @@
-import { openObservationSettings, chooseShower } from '../e2e/setupRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 import { scanAccessibility } from '../tools/release/accessibility'
 import { checkGuideRecovery } from '../tools/release/guideRecovery'
 import { checkCredits, checkGuideDownload } from '../tools/release/downloads'
-import { nameSky, openSky as openSavedSky } from '../e2e/fixtures/workspaceRows'
 import { seekUtc } from '../e2e/observationRoutes'
 import { waitForSurvey } from '../e2e/tools'
 
@@ -12,14 +10,36 @@ const cursor = (page: Page) => page.getByRole('slider', { name: 'Meteor replay c
 async function click(page: Page, ...names: string[]) {
   for (const name of names) await button(page, name).click()
 }
+const spring = '2026-04-07T03:14:10.731Z'
+const winter = '2026-12-14T08:01:20.000Z'
+const utc = (page: Page) => page.getByLabel('Simulation UTC', { exact: true })
+const dialog = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true })
 async function start(page: Page, demo = false) {
+  if (!demo) {
+    await page.clock.install({ time: new Date(Date.parse(spring) - 1000) })
+    await page.clock.pauseAt(new Date(spring))
+  }
   await page.goto(demo ? './?demo' : './')
   expect(new URL(page.url()).pathname).toBe('/Emberwane/')
   await expect(page).toHaveTitle('Emberwane · Explore the Sky')
   await expect(button(page, 'Pause')).toBeVisible({ timeout: 20000 })
   await click(page, 'Pause')
-  if (demo) await click(page, 'Rewind 10 seconds')
-  else await seekUtc(page, '2026-12-14T08:01:20.000Z')
+  if (demo) return click(page, 'Rewind 10 seconds')
+  await expect(utc(page)).toHaveAttribute('datetime', spring)
+  await expect(button(page, 'Change location')).toContainText('Chicago')
+  await expect(button(page, 'Change time')).toContainText('22:14:10')
+  await page.clock.resume()
+}
+
+async function save(page: Page, name: string, autoplay = false) {
+  await click(page, 'Save observation')
+  const form = dialog(page, 'Save observation')
+  await form.getByRole('textbox', { name: 'Observation name' }).fill(name)
+  const play = form.getByRole('switch', { name: 'Play on open' })
+  await expect(play).toHaveAttribute('aria-checked', 'false')
+  if (autoplay) await play.click()
+  await form.getByRole('button', { name: 'Save observation', exact: true }).click()
+  await expect(form).toBeHidden({ timeout: 20000 })
 }
 
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -30,10 +50,7 @@ test('the mounted sky loads both workers, credits, all guides and the original G
   await start(page)
   await waitForSurvey(page)
   await scanAccessibility(page, 'Pages opening')
-  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
-    'datetime',
-    '2026-12-14T08:01:20.000Z',
-  )
+  await expect(page.getByTestId('azimuth')).toHaveText('000°')
   await click(page, 'Viewing utilities', 'Help')
   await scanAccessibility(page, 'Pages Help')
   await checkGuideDownload(page, 'observation')
@@ -42,7 +59,11 @@ test('the mounted sky loads both workers, credits, all guides and the original G
     await checkGuideDownload(page, guide)
   await click(page, 'How the model works')
   await checkCredits(page)
-  await click(page, 'Close help', 'Meteor activity')
+  await click(page, 'Close help', 'Explore', 'Watch Geminids')
+  await expect(button(page, 'Leave visit')).toBeVisible()
+  await click(page, 'Pause')
+  await seekUtc(page, winter)
+  await click(page, 'Meteor activity')
   // The all-sky report exercises the visibility worker without the former
   // reference-observer UI. The fireball visit requires the physics worker.
   await expect(page.getByRole('button', { name: /Brightest this minute/ })).toContainText(
@@ -59,57 +80,44 @@ test('the mounted sky loads both workers, credits, all guides and the original G
     { timeout: 20000 },
   )
   await click(page, 'Replay options', 'Leave example')
-  await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(
-    'datetime',
-    '2026-12-14T08:01:20.000Z',
-  )
+  await expect(utc(page)).toHaveAttribute('datetime', spring)
   await expect(button(page, 'Play')).toBeVisible()
 })
 
-test('the mounted Linked Strip returns from Library to the rehearsal and then to the held sky', async ({
+test('Pages browses saved photos, returns to the held sky and opens the chosen observation', async ({
   page,
 }) => {
   test.setTimeout(90000)
   await start(page)
   await click(page, 'Explore', 'Winter’s Last Light')
-  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20000 })
+  await expect(button(page, 'Leave visit')).toBeVisible({ timeout: 20000 })
   await click(page, 'Pause')
-  await seekUtc(page, '2026-12-14T08:01:20.000Z')
-  const live = page.getByLabel('Simulation UTC', { exact: true })
-  await expect(live).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
-  await click(page, 'Viewing utilities', 'Scenario')
-  const preview = page.getByRole('slider', { name: 'Preview position' })
-  const opening = page.getByRole('textbox', { name: 'Seconds from start' })
-  const strip = page.getByRole('group', { name: 'Event sequence' })
-  const last = strip.getByRole('button', { name: /^Go to Last light/ })
-  await expect(strip.locator('img')).toHaveCount(3, { timeout: 20000 })
-  await strip.getByRole('button', { name: /^Go to Through the veil/ }).click()
-  await click(page, 'Edit opening')
-  await expect(button(page, 'Play preview')).toBeEnabled({ timeout: 20000 })
-  await opening.fill('2')
-  await last.press('Enter')
-  // Last light peaks at +19.564 s, 17.564 s into this rehearsal.
-  await expect(preview).toHaveValue('17564')
-  await click(page, 'Attach timeline', 'Fold panel')
-  await expect(last).toHaveAttribute('aria-pressed', 'true')
-  await expect(preview).toBeInViewport()
-  await click(page, 'Go to Library')
-  await expect(strip).toBeHidden()
-  // Library uses the Essentials rail. Settings restores the full workspace
-  // navigation without discarding the parked opening draft.
-  await openObservationSettings(page)
-  await click(page, 'Go to Opening')
-  await expect(button(page, 'Play preview')).toBeEnabled({ timeout: 20000 })
-  await expect(page.getByRole('heading', { name: 'Edit opening' })).toBeFocused()
-  await expect(button(page, 'Detach timeline')).toBeVisible()
-  await expect(opening).toHaveValue('2')
-  await expect(preview).toHaveValue('17564')
-  await expect(last).toHaveAttribute('aria-pressed', 'true')
-  await click(page, 'Cancel', 'Live sky')
-  await expect(page.getByRole('article', { name: 'Selected authored meteor' })).toContainText(
-    'Last light',
-  )
-  await expect(live).toHaveAttribute('datetime', '2026-12-14T08:01:20.000Z')
+  await seekUtc(page, winter)
+  await save(page, 'Last light')
+  await click(page, 'Leave visit')
+  await expect(utc(page)).toHaveAttribute('datetime', spring)
+  await save(page, 'April sky', true)
+
+  await click(page, 'More', 'Library')
+  const library = dialog(page, 'Library')
+  await expect(library.locator('.photo-main img')).toHaveCount(2, { timeout: 20000 })
+  await scanAccessibility(page, 'Pages saved observations')
+  const card = library.getByRole('button', { name: /^Preview Last light/ })
+  await card.click()
+  const dock = dialog(page, 'Saved sky preview')
+  await expect(button(page, 'Open paused')).toBeEnabled({ timeout: 20000 })
+  await click(page, 'Browse', 'Next saved sky')
+  await expect(dock).toContainText('April sky')
+  await expect(button(page, 'Open & play')).toBeEnabled({ timeout: 20000 })
+  await scanAccessibility(page, 'Pages saved sky preview')
+  await click(page, 'Library', 'Close library')
+  await expect(utc(page)).toHaveAttribute('datetime', spring)
+  await expect(button(page, 'Play')).toBeVisible()
+
+  await click(page, 'More', 'Library')
+  await card.click()
+  await click(page, 'Open paused')
+  await expect(utc(page)).toHaveAttribute('datetime', winter, { timeout: 20000 })
   await expect(button(page, 'Play')).toBeVisible()
   expect(new URL(page.url()).pathname).toBe('/Emberwane/')
 })
@@ -125,7 +133,7 @@ test('Pages loads the cloud editor and renderer and reopens a saved clearing', a
     const file = /^\/Emberwane\/assets\/(.+)-[\w-]{8}(\.(?:js|css))$/.exec(path)
     if (response.ok() && file) assets.add(file[1]! + file[2]!)
   })
-  const name = 'A gap over the prairie'
+  const name = 'A gap over Chicago'
   const preset = page.getByLabel('Cloud preset', { exact: true })
   const clearing = page
     .getByRole('group', { name: 'Saved placements' })
@@ -143,11 +151,16 @@ test('Pages loads the cloud editor and renderer and reopens a saved clearing', a
   for (const asset of ['productionLayer.js', 'flashes.js', 'CloudEditor.js', 'CloudEditor.css'])
     expect(assets).toContain(asset)
 
-  await click(page, 'Close sky controls', 'Explore', 'Save current sky')
-  await nameSky(page, name)
+  await click(page, 'Close sky controls')
+  await save(page, name)
   await page.reload()
-  await click(page, 'Pause')
-  await openSavedSky(page, name, firstCloudDraw)
+  await click(page, 'Pause', 'More', 'Library')
+  await dialog(page, 'Library')
+    .getByRole('button', { name: 'Preview ' + name })
+    .click()
+  await expect(button(page, 'Open paused')).toBeEnabled({ timeout: firstCloudDraw })
+  await click(page, 'Open paused')
+  await expect(utc(page)).toHaveAttribute('datetime', spring, { timeout: firstCloudDraw })
   await click(page, 'Sky', 'Environment')
   await expect(preset).toHaveValue('scattered')
   await click(page, 'Edit clouds', 'Placements')
@@ -163,19 +176,12 @@ test('an unavailable Pages guide offers a fresh tab at the same mount and a safe
 
 test.describe('mobile Pages navigation', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
-  test('a custom Perseid sky starts at the selected year’s peak under the project path', async ({
-    page,
-  }) => {
+  test('the mobile clock reaches Perseid season under the project path', async ({ page }) => {
     await start(page)
-    await openObservationSettings(page, 'tap')
-    const settings = page.getByRole('dialog', { name: 'Observation settings' })
-    await chooseShower(page, 'PER')
-    await expect(settings).toContainText('No generated Perseids at this start.')
-    await button(page, 'Use peak date').tap()
-    await expect(settings.getByLabel('Start date (UTC)')).toHaveValue('2026-08-13')
-    await expect(settings.getByLabel('Start time (UTC)')).toHaveValue('08:01:20')
-    await button(page, 'Restart observation').tap()
-    await expect(settings).toBeHidden()
+    await button(page, 'Sky').tap()
+    await expect(page.getByText('Between supported showers', { exact: true })).toBeVisible()
+    await button(page, 'Close sky controls').tap()
+    await seekUtc(page, '2026-08-13T08:01:20.000Z')
     await button(page, 'Sky').tap()
     await expect(page.getByRole('region', { name: 'Highlights' })).toContainText('Perseids')
     await expect(page.getByLabel('Simulation UTC')).toHaveAttribute(

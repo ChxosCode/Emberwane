@@ -1,4 +1,6 @@
 import { computed, onBeforeUnmount, shallowReactive, shallowRef, watch } from 'vue'
+import { previousSessionOwner } from './previousSession'
+import { savedPhotos } from './savedPhotos'
 import { landscapes } from '../landscapes/registry'
 import type {
   Failure,
@@ -42,7 +44,13 @@ type Observer = Pick<
 >
 
 type Source = { link: SkyLink; sky: Scenario }
-type Guard = { sources: Source[]; proceed: () => void; file: boolean; applying: boolean }
+type Guard = {
+  sources: (Source & { drafts: boolean })[]
+  proceed: () => void
+  file: boolean
+  applying: boolean
+  draftIssue?: boolean
+}
 type Panel = typeof import('../components/ScenarioLibrary.vue')
 
 function title({ sky, presentation }: Scenario) {
@@ -61,6 +69,7 @@ export function useScenarioLibrary(
   notify: (message: string) => void,
   checkpoints?: AutomaticCheckpoints,
   protectDrafts: (commit: (settingsCovered: boolean) => void) => void = (commit) => commit(false),
+  guided = false,
 ) {
   const { links } = observer
   const directory = workspaceDirectory(links, checkpoints)
@@ -68,6 +77,9 @@ export function useScenarioLibrary(
   const demo = computed(() => !observer.snapshot.value)
   let panel: Panel | undefined
   let repository: Library | undefined
+  const photos = savedPhotos((id) => repository!.read(id))
+  const currentOwner = () =>
+    checkpoints?.owner?.(links.current.value) ?? links.current.value.record?.id ?? null
   let guard: Guard | undefined
   let source: Source | undefined
   // Reviewing from Save underlying sky must not throw away a typed name or
@@ -84,7 +96,64 @@ export function useScenarioLibrary(
   let retry: () => void = () => {}
   let writing = false
 
-  const ui = shallowReactive<ScenarioLibraryController>({
+  const ui: ScenarioLibraryController = shallowReactive<ScenarioLibraryController>({
+    get guided() {
+      return guided && (!observer.inspection.inspecting || !!observer.inspection.replayOnly)
+    },
+    photos,
+
+    get temporary() {
+      return !!source?.link.temporary
+    },
+    get original() {
+      return source?.link.record ?? null
+    },
+    async readPreview(item) {
+      if (!repository) throw new Error('Reopen the library to preview this observation.')
+      const result = await repository.read(item.id)
+      if (!result.ok)
+        throw new Error(
+          result.reason === 'missing'
+            ? 'This observation was removed. Return to Library and refresh.'
+            : result.message,
+        )
+      if (result.value.revision !== item.revision)
+        throw new Error('This observation changed in another tab. Return to Library and refresh.')
+      return result.value
+    },
+    saveSnapshot(opening, action, peakUtcMs) {
+      if (
+        !source ||
+        !ui.guided ||
+        ui.busy ||
+        !ui.name.trim() ||
+        !['create', 'update', 'copy'].includes(ui.page)
+      )
+        return
+      if (action === 'replace' && (ui.page !== 'update' || !source.link.record || ui.conflict))
+        return
+      const target = source
+      const name =
+        action === 'new' && ui.page === 'update' && ui.name.trim() === target.link.record?.name
+          ? panel!.suggestCopyName(
+              ui.name.trim(),
+              ui.items.map((row) => row.name),
+            )
+          : ui.name.trim()
+      const submitSnapshot = () => {
+        if (!ui.host || source !== target || ui.busy) return
+        void run(() =>
+          save(target, {
+            sky: { ...target.sky, opening },
+            update: action === 'replace',
+            name,
+            peakUtcMs,
+          }),
+        )
+      }
+      if (guard) submitSnapshot()
+      else protectDrafts(submitSnapshot)
+    },
     host: null,
     page: 'list',
     filePreview: null,
@@ -105,8 +174,12 @@ export function useScenarioLibrary(
       loadExport(ui.active)
     },
     keepWorkingOpening: false,
-    get replacingOpening() {
-      return !!source?.link.openingEdited || (this.diverged && this.keepWorkingOpening)
+    get replacingOpening(): boolean {
+      return (
+        (ui.guided && ui.page === 'update') ||
+        !!source?.link.openingEdited ||
+        (this.diverged && this.keepWorkingOpening)
+      )
     },
     downloadFile,
     openFile,
@@ -140,12 +213,14 @@ export function useScenarioLibrary(
     unavailable: null,
     retryLabel: 'Retry',
     get canSave() {
-      return !storageError.value && advice.value.canSave
+      return (
+        !(this.page === 'guard' && guard?.draftIssue) && !storageError.value && advice.value.canSave
+      )
     },
     get canPreserveLive() {
       return (
         !!this.unavailable &&
-        this.unavailable.owner === (this.active?.id ?? null) &&
+        this.unavailable.owner === currentOwner() &&
         !this.demo &&
         this.canSave &&
         !!checkpoints?.unprotected(links.current.value, true)
@@ -158,7 +233,7 @@ export function useScenarioLibrary(
     checkWork() {
       if (ui.canResolve) return reviewConflict()
       const action = ui.checkpointAction
-      if (action === 'Review work') return reviewUnavailable(ui.active?.id ?? null)
+      if (action === 'Review work') return reviewUnavailable(currentOwner())
       if (action === 'Save a copy') return begin(ui.active ? 'copy' : 'create')
       if (action) ui.retryWork()
     },
@@ -169,7 +244,11 @@ export function useScenarioLibrary(
       return directory.listing.value.problems
     },
     get recentWork() {
-      return this.workspaces[0] ?? null
+      return (
+        (guided
+          ? this.workspaces.find((w: WorkspaceSummary) => w.owner === previousSessionOwner)
+          : this.workspaces[0]) ?? null
+      )
     },
     get workBusy() {
       return directory.busy.value
@@ -210,7 +289,7 @@ export function useScenarioLibrary(
     },
     get progressText() {
       if (this.preparing && observer.openingProgress.value) return observer.openingProgress.value
-      if (this.page === 'importFile' && !this.preparing) return 'Checking scenario file…'
+      if (this.page === 'importFile' && !this.preparing) return 'Checking observation file…'
       if (this.page === 'exportFile') return 'Reading the saved sky…'
       const work = this.selectedWork
       if (
@@ -274,13 +353,13 @@ export function useScenarioLibrary(
     },
     begin(action, accepted) {
       if (ui.busy) return
-      // A regular named update writes immediately. Keep the launching
-      // dialog open until the user has agreed to leave any parked drafts.
+      // Legacy updates can write immediately. Guided updates always go through review.
       const start = () => {
         accepted?.()
         begin(action)
       }
-      if (action === 'update' && !guard && !ui.inspecting && !ui.diverged) protectDrafts(start)
+      if (!ui.guided && action === 'update' && !guard && !ui.inspecting && !ui.diverged)
+        protectDrafts(start)
       else start()
     },
     edit,
@@ -363,7 +442,7 @@ export function useScenarioLibrary(
     } else ui.error = error.message
     if (error.reason === 'missing' && id) {
       detach(id)
-      ui.error = 'This scenario was removed in another tab. Your sky is still here.'
+      ui.error = 'This observation was removed in another tab. Your sky is still here.'
       if (ui.page === 'update') {
         ui.page = 'create'
         if (source) ui.name = title(source.sky)
@@ -424,7 +503,7 @@ export function useScenarioLibrary(
       if (request === sequence)
         ui.error = panel
           ? 'The library operation could not finish. Your sky is still here.'
-          : 'The scenario library could not load. Retry or return to your sky.'
+          : 'The observation library could not load. Retry or return to your sky.'
     } finally {
       if (request === sequence) ui.busy = writing = ui.preparing = false
     }
@@ -448,7 +527,7 @@ export function useScenarioLibrary(
       const id = link?.record?.id
       if (id && !items.some((row) => row.id === id) && !problems.some((row) => row.id === id)) {
         detach(id)
-        ui.notice = 'A linked scenario was removed in another tab. Your sky is still here.'
+        ui.notice = 'A linked observation was removed in another tab. Your sky is still here.'
       }
     }
     return true
@@ -509,10 +588,11 @@ export function useScenarioLibrary(
       return
     }
     ui.unavailable = null
-    if (editorReturn && ui.page === 'unavailableWork') {
+    if (editorReturn) {
       sequence++
       ui.busy = false
       ui.page = editorReturn.page
+      ui.selectedWork = null
       source = editorReturn.source
       editorReturn = undefined
       reset()
@@ -557,7 +637,11 @@ export function useScenarioLibrary(
 
   function begin(action: LibraryAction) {
     if (ui.busy) return
-    if (editorReturn && ui.page === 'unavailableWork' && editorReturn.page !== 'update')
+    if (
+      editorReturn &&
+      (ui.page === 'unavailableWork' || ui.page === 'conflictWork') &&
+      editorReturn.page !== 'update'
+    )
       return back()
     editorReturn = undefined
     // A file has an opening but no record to update. All save routes,
@@ -592,6 +676,12 @@ export function useScenarioLibrary(
       // A parked sky can be saved during a replacement warning. The view
       // currently on screen belongs to the guide, never the parked original.
       now = target.link === links.current.value && visible.ok ? visible.scenario : null
+      // Freeze the displayed instant before awaiting storage. Guarded saves of a
+      // parked sky must never borrow the temporary visit's clock or camera.
+      if (ui.guided && now) {
+        source = { ...target, sky: now }
+        ui.currentView = true
+      }
       ui.canUseCurrentView = !!now
       const last = observer.lastViewed.value?.flight
       if (last && now?.opening.time.kind === 'absolute' && !ui.inspecting) {
@@ -604,6 +694,34 @@ export function useScenarioLibrary(
       if (!target) {
         ui.error = unavailable
         retry = () => begin(action)
+        return
+      }
+      if (ui.guided) {
+        if (!(await refresh())) return
+        const record = target.link.record
+        if (action === 'update' && !record) ui.page = 'create'
+        const captured = source!.sky
+        const place = captured.sky.exploration?.name
+        const suggestion = place
+          ? place +
+            ' · ' +
+            new Date(
+              resolveTime(captured.sky.epochUtcMs, captured.opening.time),
+            ).toLocaleDateString('en-GB', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              timeZone: captured.sky.exploration!.zone,
+            })
+          : title(captured)
+        const base = record?.name ?? target.link.importedTitle ?? suggestion
+        ui.name =
+          action === 'copy' && record
+            ? panel!.suggestCopyName(
+                base,
+                ui.items.map((row) => row.name),
+              )
+            : base
         return
       }
       if (action === 'update') {
@@ -783,40 +901,45 @@ export function useScenarioLibrary(
     })
   }
 
-  async function save(target: Source) {
+  async function save(
+    target: Source,
+    snapshot?: { sky: Scenario; update: boolean; name: string; peakUtcMs: number | undefined },
+  ) {
     const record = target.link.record
-    const sky = ui.opening
+    const sky = snapshot?.sky ?? ui.opening
     if (!sky) return
     const db = repository!
-    const updating = ui.page === 'update'
+    const updating = snapshot?.update ?? ui.page === 'update'
     if (updating && !record) {
-      ui.error = 'This sky needs a new name. Save it as a new scenario.'
+      ui.error = 'This sky needs a new name. Save it as a new observation.'
       return
     }
+    const title = snapshot?.name ?? ui.name
     writing = true
     let result: Result<LocalScenario>
     if (updating && record)
       result = ui.replacingOpening
-        ? await db.updateWithOpening(record.id, record.revision, sky)
+        ? await db.updateWithOpening(record.id, record.revision, sky, snapshot?.name)
         : await db.update(record.id, record.revision, sky)
     else if (checkpoints?.has(target.link)) {
-      result = await checkpoints.name(target.link, db, ui.name, sky)
+      result = await checkpoints.name(target.link, db, title, sky)
       if (!result.ok) return failure(result)
-    } else if (target.link.session) {
+    } else if (target.link.session && target.link.session.owner !== previousSessionOwner) {
       const session = target.link.session
       if (session.owner !== (record?.id ?? null)) {
         ui.error = 'The working session belongs to a different sky.'
         return
       }
       const transfer = record
-        ? await db.copyWithWorkspace(ui.name, sky, session)
-        : await db.promote(ui.name, sky, session)
+        ? await db.copyWithWorkspace(title, sky, session)
+        : await db.promote(title, sky, session)
       // A missing checkpoint does not mean its parent scenario was removed.
       if (!transfer.ok) return failure(transfer)
       target.link.session = transfer.value.session
       result = { ok: true, value: transfer.value.record }
-    } else result = await db.create(ui.name, sky)
+    } else result = await db.create(title, sky)
     if (!result.ok) return failure(result, record?.id)
+    if (ui.guided) photos.save(result.value, undefined, snapshot?.peakUtcMs)
     bind(target.link, result.value)
     // Explicit Save can beat the autosave debounce. Settle that pending
     // capture against the committed definition before the next navigation.
@@ -828,8 +951,30 @@ export function useScenarioLibrary(
       await checkpoints.flush()
     if (!updating && ui.count !== null) ui.count++
     notify('Saved “' + result.value.name + '” in this browser.')
-    if (guard) proceed()
-    else dismiss(true)
+    if (!guard) return dismiss(true)
+    // A saved observation contains applied settings only. A temporary visit
+    // has no personal writer, and even an ordinary write can be interrupted.
+    // Complete the named save, but never silently throw away private text.
+    const decision = guard
+    if (
+      guided &&
+      decision.sources[0]?.drafts &&
+      (!checkpoints ||
+        (checkpoints.owner(target.link) === previousSessionOwner &&
+          !(await checkpoints.draftsProtected(target.link, db))))
+    ) {
+      if (decision !== guard) return
+      decision.draftIssue = true
+      source = undefined
+      ui.warning =
+        'Saved “' +
+        result.value.name +
+        '” with the applied settings. Unfinished fields were not included and could not be verified in the private session. Cancel to keep editing or discard those fields to continue.'
+      ui.page = 'guard'
+      retry = () => {}
+      return
+    }
+    if (decision === guard) proceed()
   }
 
   function submit() {
@@ -856,14 +1001,20 @@ export function useScenarioLibrary(
       return
     }
     const item = ui.selected
-    if (!item) return
     const action = ui.page
+    if (
+      !item ||
+      !['rename', 'duplicate', 'delete'].includes(action) ||
+      (action === 'delete' && ui.error)
+    )
+      return
     void run(async () => {
       const db = repository!
       writing = true
       if (action === 'delete') {
         const result = await db.remove(item.id, item.revision, workspaceRevision)
         if (!result.ok) return failure(result, item.id)
+        photos.remove(item.id)
         detach(item.id, true)
       } else {
         const result =
@@ -871,6 +1022,7 @@ export function useScenarioLibrary(
             ? await db.duplicate(item.id, item.revision, ui.name, ui.upgradeAtmosphere)
             : await db.rename(item.id, item.revision, ui.name)
         if (!result.ok) return failure(result, item.id)
+        if (ui.guided) photos.save(result.value, ui.upgradeAtmosphere ? undefined : item)
         if (action === 'rename') links.rename(result.value, item.revision)
       }
       ui.page = 'list'
@@ -879,12 +1031,12 @@ export function useScenarioLibrary(
       if (refreshed)
         ui.notice =
           action === 'delete'
-            ? 'Scenario deleted.'
+            ? 'Observation deleted.'
             : action === 'duplicate'
               ? ui.upgradeAtmosphere
                 ? 'Saved a copy with the new atmosphere.'
-                : 'Scenario duplicated.'
-              : 'Scenario renamed.'
+                : 'Observation duplicated.'
+              : 'Observation renamed.'
     })
   }
 
@@ -905,7 +1057,7 @@ export function useScenarioLibrary(
     const visitOnly = action === 'guide'
     const applying = action === 'apply' || action === 'restart'
     const file = ui.page === 'importFile' && !!ui.filePreview
-    const sources: Source[] = []
+    const sources: Guard['sources'] = []
     const current = sync()
     // Capture can be temporarily blocked by a pending landscape. Use the
     // last committed inputs for protection only. Saving still requires a
@@ -919,17 +1071,19 @@ export function useScenarioLibrary(
     // conditions or undoing an edit. The experiment guard knows whether
     // the trial still differs. Drafts and failed writes stay protected.
     const progressOnly = applying || (visitOnly && observer.inspection.inspecting)
+    // The rail already confirmed unapplied setup settings. Keep unrelated
+    // raw fields separate from the observation that can be saved by name.
+    const drafts =
+      observer.hasObservationDrafts(applying || settingsCovered) ||
+      (!warnsAboutExperiment && observer.hasInvestigationDrafts())
     if (
       sky &&
       ((action !== 'restart' && changedSky(links.current.value, sky)) ||
-        // The form stays mounted until replacement succeeds. Its unapplied
-        // settings were already covered by the rail's own confirmation.
-        observer.hasObservationDrafts(applying || settingsCovered) ||
+        drafts ||
         (!warnsAboutExperiment &&
-          (observer.hasInvestigationDrafts() ||
-            checkpoints?.unprotected(links.current.value, progressOnly ? false : 'applied'))))
+          checkpoints?.unprotected(links.current.value, progressOnly ? false : 'applied')))
     )
-      sources.push({ link: links.current.value, sky })
+      sources.push({ link: links.current.value, sky, drafts })
     const origin = links.origin()
     if (
       !visitOnly &&
@@ -939,7 +1093,7 @@ export function useScenarioLibrary(
         (!observer.visitOrigin.value?.hasExperiment &&
           checkpoints?.unprotected(origin.link, 'applied')))
     )
-      sources.push({ link: origin.link, sky: origin.sky })
+      sources.push({ link: origin.link, sky: origin.sky, drafts: origin.hasDrafts })
     if (!sources.length) return proceedWithChange()
     guard = { sources, proceed: proceedWithChange, file, applying }
     // Retain the reviewed import through the guard. Dismissing its owner
@@ -982,6 +1136,7 @@ export function useScenarioLibrary(
   function proceed() {
     if (!guard) return
     guard.sources.shift()
+    delete guard.draftIssue
     source = undefined
     if (guard.sources.length) {
       ui.busy = writing = false
@@ -1002,10 +1157,7 @@ export function useScenarioLibrary(
   function saveInstead() {
     const link = guard?.sources[0]?.link
     if (!link || !ui.canSave) return
-    const drafts =
-      link === links.current.value
-        ? observer.hasObservationDrafts(true) || observer.hasInvestigationDrafts()
-        : links.origin()?.hasDrafts
+    const drafts = guard?.sources[0]?.drafts
     // Pending private text needs the copy transaction, which commits both
     // records before continuing. Save changes alone only writes the sky.
     if (!link.record) begin('create')
@@ -1024,7 +1176,10 @@ export function useScenarioLibrary(
     page: 'discardWork' | 'resumeWork' | 'conflictWork' | 'unavailableWork',
     item: WorkspaceSummary | null,
   ) {
-    if (ui.page !== 'conflictWork' || !ui.host) fromList = browsingList()
+    if (ui.host && source && (ui.page === 'create' || ui.page === 'copy' || ui.page === 'update'))
+      editorReturn = { page: ui.page, source }
+    // A nested review must not change which list, file or guard owns Back.
+    if (!ui.host || browsingList()) fromList = browsingList()
     present(ui.host ?? (exploring ? 'explore' : 'standalone'))
     ui.page = page
     ui.selectedWork = item
@@ -1043,7 +1198,7 @@ export function useScenarioLibrary(
     if (request !== sequence) return
     if (!result.ok) {
       if (result.reason === 'conflict' || result.reason === 'missing') {
-        ui.error = 'This work changed. Return to My scenarios to check its current status.'
+        ui.error = 'This work changed. Return to Library to check its current status.'
         ui.retryLabel = ''
         await directory.load(repository!)
       } else if (versionProblem(result.reason)) {
@@ -1065,8 +1220,6 @@ export function useScenarioLibrary(
   }
   function reviewUnavailable(owner: string | null) {
     if (!checkpoints || ui.busy) return
-    if (ui.host && source && (ui.page === 'create' || ui.page === 'copy' || ui.page === 'update'))
-      editorReturn = { page: ui.page, source }
     workPage('unavailableWork', null)
     refreshReview(owner)
   }
@@ -1195,7 +1348,7 @@ export function useScenarioLibrary(
       const request = sequence
       await directory.load(repository!)
       if (request !== sequence) return
-      const owner = links.current.value.record?.id ?? null
+      const owner = currentOwner()
       if (ui.workspaceProblems.some((p) => p.owner === owner && p.reviewable))
         return readUnavailable(owner, request)
       ui.selectedWork = ui.workspaces.find((work) => work.owner === owner) ?? null
@@ -1229,7 +1382,12 @@ export function useScenarioLibrary(
         action === 'discardWork'
           ? 'Unfinished work discarded.'
           : 'Previous work replaced. Current work autosaved.'
-      if (fromList) {
+      if (editorReturn) {
+        await directory.load(repository!)
+        writing = false
+        keepWork()
+        ui.notice = message
+      } else if (fromList) {
         ui.page = 'list'
         fromList = false
         await refresh()
@@ -1259,18 +1417,24 @@ export function useScenarioLibrary(
   )
 
   function open(item: LibrarySummary) {
-    openId(item.id)
+    openId(item.id, false, ui.guided ? item.revision : undefined)
   }
 
-  function openId(id: string, approved = false) {
+  function openId(id: string, approved = false, expected?: string) {
     void run(async () => {
       const request = sequence
       const result = await repository!.read(id)
       if (request !== sequence) return
       if (!result.ok) return failure(result, id)
+      if (expected && result.value.revision !== expected) {
+        ui.error = 'The saved observation changed. Refresh the library and preview it again.'
+        ui.retryLabel = 'Refresh'
+        retry = () => begin('list')
+        return
+      }
       if (!approved) {
         ui.busy = false
-        protect(() => openId(id, true))
+        protect(() => openId(id, true, expected))
         return
       }
       ui.preparing = true
@@ -1292,6 +1456,7 @@ export function useScenarioLibrary(
   onBeforeUnmount(() => {
     sequence++
     directory.cancel()
+    photos.dispose()
     repository?.close()
   })
   return { ui, sync, protect, explore }

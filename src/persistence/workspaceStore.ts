@@ -1,4 +1,5 @@
 import { token } from './identity'
+import { hasWorkspaceParent, previousSessionKey, previousSessionOwner } from './databaseName'
 import type { Scenario } from '../scenarios'
 import {
   checkpointVersionFor,
@@ -35,7 +36,8 @@ const sessionFields = record<WorkspaceSession>({
 
 // Read only the identity the person reviewed. Neither a display name nor a
 // timestamp can authorize a replacement. Capture before the transaction waits.
-function reviewIdentity(summary: WorkspaceSummary) {
+type Review = Pick<WorkspaceSummary, 'owner' | 'workspaceId' | 'revision' | 'scenarioRevision'>
+function reviewIdentity(summary: Review) {
   return read((value, path) => {
     const owner = nullable(identifier)(field(value, 'owner', path), path + '.owner')
     const revision = identifier(field(value, 'revision', path), path + '.revision')
@@ -48,12 +50,12 @@ function reviewIdentity(summary: WorkspaceSummary) {
   }, summary)
 }
 const stores = (owner: Owner): Store[] =>
-  owner === null ? ['session'] : ['scenarios', 'workspaces']
+  hasWorkspaceParent(owner) ? ['scenarios', 'workspaces'] : ['session']
 
 function slot(tx: IDBTransaction, owner: Owner) {
   return {
-    store: tx.objectStore(owner === null ? 'session' : 'workspaces'),
-    key: owner ?? 'current',
+    store: tx.objectStore(hasWorkspaceParent(owner) ? 'workspaces' : 'session'),
+    key: owner === previousSessionOwner ? previousSessionKey : (owner ?? 'current'),
   }
 }
 
@@ -64,7 +66,7 @@ export async function checkpoint(
   // Membership matters even when the current saved sky has changed. Never
   // recreate a private row for a deleted scenario.
   if (
-    owner !== null &&
+    hasWorkspaceParent(owner) &&
     (await requestValue(tx.objectStore('scenarios').getKey(owner))) === undefined
   )
     return failure('missing', 'The owner of this checkpoint no longer exists.')
@@ -107,8 +109,9 @@ export function workspaceStore(db: IDBDatabase, insert: Insert) {
     const { store, key } = slot(tx, owner)
     const cursor = await requestValue(store.openCursor(key))
     if (!cursor) return failure('missing', 'The autosave no longer exists.')
-    const parent =
-      owner === null ? null : await requestValue(tx.objectStore('scenarios').get(owner))
+    const parent = hasWorkspaceParent(owner)
+      ? await requestValue(tx.objectStore('scenarios').get(owner))
+      : null
     const work: unknown = cursor.value
     const review = describeUnavailable(owner, work, parent)
     if (!review.ok) return review
@@ -151,14 +154,14 @@ export function workspaceStore(db: IDBDatabase, insert: Insert) {
   // Review the saved sky and the private slot in the same transaction as
   // the action. A renamed sky or a changed autosave requires a fresh choice.
   async function withReview<T>(
-    summary: WorkspaceSummary,
+    summary: Review,
     mode: IDBTransactionMode,
     action: (tx: IDBTransaction, work: Checkpoint, record: LocalScenario | null) => T,
   ): Promise<Result<T>> {
     const ticket = reviewIdentity(summary)
     if (!ticket.ok) return ticket
     const { owner, revision, workspaceId, scenarioRevision } = ticket.value
-    if ((owner === null) !== (scenarioRevision === null))
+    if (hasWorkspaceParent(owner) !== (scenarioRevision !== null))
       return failure('invalid', 'Invalid workspace owner.')
     return transaction<T>(db, stores(owner), mode, async (tx) => {
       const work = await reviewed(tx, owner, revision)
@@ -166,7 +169,7 @@ export function workspaceStore(db: IDBDatabase, insert: Insert) {
       if (work.value.workspaceId !== workspaceId)
         return failure('conflict', 'This workspace was replaced. Review the latest work.')
       let saved: LocalScenario | null = null
-      if (owner !== null) {
+      if (hasWorkspaceParent(owner)) {
         const record = validateScenarioRecord(
           await requestValue(tx.objectStore('scenarios').get(owner)),
           owner,
@@ -212,6 +215,11 @@ export function workspaceStore(db: IDBDatabase, insert: Insert) {
         if (operation.kind !== 'new') {
           const session = read(sessionFields, operation.session)
           if (!session.ok) return session
+          if (session.value.owner === previousSessionOwner)
+            return failure(
+              'conflict',
+              'The previous session stays separate from saved observations.',
+            )
           if (operation.kind === 'move' && session.value.owner !== null)
             return failure('conflict', 'Only an unnamed workspace can be promoted.')
           const source = await authorize(tx, session.value, operation.session)
@@ -304,7 +312,7 @@ export function workspaceStore(db: IDBDatabase, insert: Insert) {
       })
     },
     async replaceWork(
-      summary: WorkspaceSummary,
+      summary: Review,
       snapshot: WorkingSnapshot,
     ): Promise<Result<OwnedCheckpoint>> {
       const input = validateSnapshot(snapshot)

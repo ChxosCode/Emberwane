@@ -44,6 +44,8 @@ test.describe('Compact guidance', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
   test('a tap opens a linked note and returns without unfolding the guide', async ({ page }) => {
     await page.goto('/')
+    await press(page, 'Explore', 'Watch Geminids')
+    await expect(button(page, 'Leave visit')).toBeVisible()
     await button(page, 'Pause').tap()
     await button(page, 'Sky').tap()
     await expect(panel(page)).toBeVisible()
