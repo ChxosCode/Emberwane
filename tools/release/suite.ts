@@ -42,6 +42,17 @@ function tasks(run: Run) {
         PLAYWRIGHT_LAST_RUN_OUTPUT_FILE: join(dir, suite, 'last-run.json'),
       },
       inspect(text, exit) {
+        // The hosted runner is ephemeral. Keep the test names, timings and
+        // Playwright failure details in its log, outside the published files.
+        if (suite === 'pages' && process.env.GITHUB_ACTIONS)
+          console.log(
+            text
+              .trim()
+              .split('\n')
+              .slice(-160)
+              .map((line) => 'Pages | ' + line)
+              .join('\n'),
+          )
         if (!existsSync(file))
           return { status: 'incomplete', detail: 'Missing ' + suite + ' test report. See log.' }
         const outcome = readTests(file, suite)

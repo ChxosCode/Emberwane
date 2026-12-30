@@ -5,7 +5,9 @@ test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 test('the mounted app loads historical dust only when needed and keeps the selection through cloud changes', async ({
   page: p,
 }) => {
-  test.setTimeout(90_000)
+  // This journey also compiles the cloud renderer on software WebGL.
+  const firstCloudDraw = 120_000
+  test.setTimeout(firstCloudDraw + 60_000)
   const workers: string[] = []
   p.on('worker', (w) => {
     if (w.url().includes('dustWorker')) workers.push(new URL(w.url()).pathname)
@@ -39,7 +41,7 @@ test('the mounted app loads historical dust only when needed and keeps the selec
   await button('Environment').click()
   await p.getByRole('checkbox', { name: 'Clouds', exact: true }).check()
   await expect(p.getByLabel('Cloud preset', { exact: true })).toHaveValue('scattered', {
-    timeout: 60000,
+    timeout: firstCloudDraw,
   })
   await button('Close sky controls').click()
   await expect(card).toContainText('Hale-Bopp')

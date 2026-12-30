@@ -117,7 +117,7 @@ test('the mounted Linked Strip returns from Library to the rehearsal and then to
 test('Pages loads the cloud editor and renderer and reopens a saved clearing', async ({ page }) => {
   // On a software renderer, each fresh WebGL context needs time to compile
   // the cloud shaders. Reloading creates a second cold context.
-  const firstCloudDraw = 60_000
+  const firstCloudDraw = 120_000
   test.setTimeout(2 * firstCloudDraw + 60_000)
   const assets = new Set<string>()
   page.on('response', (response) => {
@@ -139,7 +139,7 @@ test('Pages loads the cloud editor and renderer and reopens a saved clearing', a
   await page.getByRole('checkbox', { name: 'Clouds', exact: true }).check()
   await expect(preset).toHaveValue('scattered', { timeout: firstCloudDraw })
   await click(page, 'Edit clouds', 'Placements', 'Clear a gap', 'Place')
-  await expect(clearing).toContainText('Pinned')
+  await expect(clearing).toContainText('Pinned', { timeout: firstCloudDraw })
   for (const asset of ['productionLayer.js', 'flashes.js', 'CloudEditor.js', 'CloudEditor.css'])
     expect(assets).toContain(asset)
 
@@ -151,7 +151,7 @@ test('Pages loads the cloud editor and renderer and reopens a saved clearing', a
   await click(page, 'Sky', 'Environment')
   await expect(preset).toHaveValue('scattered')
   await click(page, 'Edit clouds', 'Placements')
-  await expect(clearing).toContainText('Pinned')
+  await expect(clearing).toContainText('Pinned', { timeout: firstCloudDraw })
 })
 
 test('an unavailable Pages guide offers a fresh tab at the same mount and a safe retry', async ({
