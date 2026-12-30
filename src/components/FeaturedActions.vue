@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { research } from '../exploration/research'
 import { RotateCcw, Crosshair } from '@lucide/vue'
 import { examples, type FeaturedMeteor } from '../observer/examples'
 
@@ -22,11 +23,13 @@ defineEmits<{ replay: [meteor: FeaturedMeteor]; inspect: [meteor: FeaturedMeteor
     <button
       type="button"
       class="ui-button inspect"
-      :aria-label="'Inspect featured ' + examples[meteor.id].shower.singular"
-      title="Pause this meteor at its Empirical peak"
+      :aria-label="
+        (research ? 'Inspect featured ' : 'Replay featured ') + examples[meteor.id].shower.singular
+      "
+      title="Pause on the featured meteor"
       @click="$emit('inspect', meteor)"
     >
-      <Crosshair :size="15" aria-hidden="true" />Inspect
+      <Crosshair :size="15" aria-hidden="true" />{{ research ? 'Inspect' : 'Replay' }}
     </button>
   </div>
 </template>

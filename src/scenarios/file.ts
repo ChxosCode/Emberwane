@@ -6,6 +6,7 @@ import {
   atmosphereScenarioVersion,
   cloudScenarioVersion,
   explorationScenarioVersion,
+  meteorScenarioVersion,
   type Scenario,
   type ScenarioIssue,
 } from './index'
@@ -197,7 +198,8 @@ export async function readScenarioFile(file: Blob): Promise<Review> {
       input.fileVersion !== auroraScenarioVersion &&
       input.fileVersion !== atmosphereScenarioVersion &&
       input.fileVersion !== cloudScenarioVersion &&
-      input.fileVersion !== explorationScenarioVersion)
+      input.fileVersion !== explorationScenarioVersion &&
+      input.fileVersion !== meteorScenarioVersion)
   )
     return failure('Unsupported file version. Try a compatible version of Emberwane.')
   const plain = input.fileVersion === 1

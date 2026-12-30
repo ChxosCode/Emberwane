@@ -430,6 +430,7 @@ export function createSolutionQueue(
     restore?: SolutionRestore,
     prepared?: PreparedFlight,
     applied?: FlightSolution,
+    replayOnly = false,
   ) {
     assertEntryShower(shower.value, selected)
     const reason = modelReason(shower.value, skyModel, selected.populationId)
@@ -462,7 +463,7 @@ export function createSolutionQueue(
     // A grazing entry can miss the luminous shell of a supported empirical
     // calibration. Keep the existing comparison behavior for such entries.
     current.value = restore?.model ?? skyModel
-    if (current.value === 'empirical' && empiricalDark.value) {
+    if (!replayOnly && current.value === 'empirical' && empiricalDark.value) {
       if (supported('thermal')) current.value = 'thermal'
       else if (supported('classical')) current.value = 'classical'
     }
@@ -492,6 +493,12 @@ export function createSolutionQueue(
       lastSuccessful.value = { experiment: trial.value, breakup: trialBreakup.value }
       current.value = 'experiment'
       install(applied)
+    }
+    // Observing a streak should only solve its own model. Specialist
+    // comparisons and historical investigations keep their original queue.
+    if (replayOnly && !restore) {
+      if (current.value === 'thermal' || current.value === 'classical') request(current.value)
+      return
     }
     if (current.value === 'classical') request('classical')
     request('thermal')

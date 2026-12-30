@@ -642,3 +642,49 @@
     visibility: hidden;
   }
 }
+.hud.carbon .carbon-sky[data-guided='highlights'] .sky-head {
+  padding-block: 5px;
+}
+.carbon-sky .guided-list {
+  gap: 6px;
+  background: var(--carbon-field);
+  font-size: 13px;
+  padding-inline: 9px;
+}
+.hud.carbon .sky-folded:has(.guided-pins) {
+  transform: none;
+  display: block;
+  width: min(340px, 100% - 2 * var(--carbon-gap));
+  max-height: calc(100dvh - 160px);
+  overflow: auto;
+  z-index: 4;
+}
+@media (orientation: portrait) and (max-width: 760px), (max-width: 559px) {
+  .hud.carbon .sky-folded:has(.guided-pins) {
+    bottom: calc(max(var(--carbon-gap), var(--visible-bottom)) + 121px);
+    max-width: calc(100vw - 2 * var(--carbon-gap));
+    width: min(386px, 100vw - 2 * var(--carbon-gap));
+    margin-inline: auto;
+    left: var(--carbon-gap);
+    right: var(--carbon-gap);
+  }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 600px) {
+  .hud.carbon .sky-folded:has(.guided-pins) {
+    max-height: calc(100dvh - 86px);
+    width: min(322px, 100vw - 310px);
+  }
+}
+
+.hud.carbon .carbon-sky[data-guided='shower'] .guided-meteors {
+  gap: 7px;
+}
+.hud.carbon .guided-pins .carbon-button:hover,
+.hud.carbon .guided-meteors .carbon-button:hover {
+  background: var(--carbon-hover);
+}
+@media (max-width: 362px) {
+  .hud.carbon:has(.essentials.extended) .sky-folded:has(.guided-pins) {
+    bottom: calc(max(var(--carbon-gap), var(--visible-bottom)) + 169px);
+  }
+}

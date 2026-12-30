@@ -1,3 +1,4 @@
+import { withMeteorControls } from '../simulation/arrivals/controls'
 import { resolveMeteorSet } from './meteors'
 import type { View } from '../observer/view'
 import {
@@ -15,6 +16,7 @@ import {
   atmosphereScenarioVersion,
   cloudScenarioVersion,
   explorationScenarioVersion,
+  meteorScenarioVersion,
   type ScenarioCompatibility,
   type ScenarioIssue,
   type ScenarioOpening,
@@ -93,19 +95,25 @@ function resolve(
     scenario: Object.freeze({
       ...values,
       ...(ordered && { meteors: ordered }),
-      formatVersion: sky.exploration
-        ? explorationScenarioVersion
-        : values.clouds
-          ? cloudScenarioVersion
-          : sky.atmosphere
-            ? atmosphereScenarioVersion
-            : values.aurora
-              ? auroraScenarioVersion
-              : values.meteors
-                ? authoredScenarioVersion
-                : scenarioFormatVersion,
+      formatVersion: sky.meteorControls
+        ? meteorScenarioVersion
+        : sky.exploration
+          ? explorationScenarioVersion
+          : values.clouds
+            ? cloudScenarioVersion
+            : sky.atmosphere
+              ? atmosphereScenarioVersion
+              : values.aurora
+                ? auroraScenarioVersion
+                : values.meteors
+                  ? authoredScenarioVersion
+                  : scenarioFormatVersion,
       compatibility,
     }),
-    resolved: Object.freeze({ shower, landscape, openingUtcMs }),
+    resolved: Object.freeze({
+      shower: withMeteorControls(shower, sky.meteorControls),
+      landscape,
+      openingUtcMs,
+    }),
   }
 }

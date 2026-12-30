@@ -293,13 +293,20 @@ export function useFlightInspection(
     { flush: 'sync' },
   )
   const recoveryMode = ref(false)
+  // A replay belongs to one witnessed solution. Research comparisons still
+  // use the union of their trajectories, even when a later solve is longer.
+  const replayOnly = ref(false)
   const recoveryWindow = ref<2 | 60 | 600>(60)
   const start = computed(
     () => (selected.value?.utcMs ?? 0) - (recoveryMode.value ? preparationMs : 0),
   )
-  const flightStop = computed(
-    () => Math.max(start.value, ...tracks.solutions.value.map((s) => s.endMs)) + LIGHT_HISTORY_MS,
-  )
+  const flightStop = computed(() => {
+    const end =
+      replayOnly.value && tracks.active.value
+        ? tracks.active.value.endMs
+        : Math.max(start.value, ...tracks.solutions.value.map((s) => s.endMs))
+    return end + LIGHT_HISTORY_MS
+  })
   const stop = computed(() =>
     recoveryMode.value && thermal.value
       ? thermal.value.endMs + recoveryWindow.value * 1000
@@ -379,6 +386,8 @@ export function useFlightInspection(
         : undefined,
       restore,
       prepared,
+      undefined,
+      replayOnly.value,
     )
     if (panel.value === 'entry' || panel.value === 'experiment') panel.value = null
   }
@@ -391,7 +400,16 @@ export function useFlightInspection(
     const { incident, solution, definition } = event
     selected.value = incident
     skyPeak.value = { entry: incident, peakMs: solution.peakMs }
-    tracks.load(incident, 'thermal', definition.profile, undefined, restore, prepared, solution)
+    tracks.load(
+      incident,
+      'thermal',
+      definition.profile,
+      undefined,
+      restore,
+      prepared,
+      solution,
+      replayOnly.value,
+    )
     if (restore || keepLook) return
     const recipe = definition.spectrum
     spectral.value = !!recipe
@@ -406,8 +424,12 @@ export function useFlightInspection(
   function cursor(at: number) {
     if (at < stop.value) return { utcMs: Math.max(start.value, at), finished: false }
     if (!loop.value) return { utcMs: stop.value, finished: true }
+    const restart =
+      replayOnly.value && tracks.active.value && !train.trainMode.value && !recoveryMode.value
+        ? tracks.active.value.onsetMs
+        : start.value
     return {
-      utcMs: start.value + ((at - start.value) % (stop.value - start.value)),
+      utcMs: restart + ((at - restart) % (stop.value - restart)),
       finished: false,
     }
   }
@@ -490,6 +512,7 @@ export function useFlightInspection(
     editorRevision: ref(0),
     entryMinute,
     inspecting,
+    replayOnly,
     reading,
     utcMs,
     guides,

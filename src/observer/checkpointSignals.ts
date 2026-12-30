@@ -49,6 +49,7 @@ function controls(app: Observer) {
     recovery: ui.recoveryMode,
     edits: {
       seed: app.seed.value,
+      meteorControls: ui.observationShower?.meteorControls,
       aurora: app.auroraUI?.saved,
       clouds: app.clouds?.saved,
       // Moving between natural populations selects their own mass floors.

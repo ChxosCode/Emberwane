@@ -35,6 +35,7 @@ import {
   meteor,
   nullable,
   oneOf,
+  optional,
   range,
   record,
   text,
@@ -44,6 +45,7 @@ import {
 } from './workspaceReader'
 
 interface FlightInputs extends SolutionRestore, ExperimentInputs {
+  readonly guided?: boolean
   readonly entry: MeteorRef
   readonly skyPeakMs: number | null
   readonly baseline: ExperimentInputs
@@ -180,6 +182,7 @@ const conditions = record<Conditions>({
 
 // Keep study plotting and rendering modules out of the storage chunk.
 const flightControls = {
+  guided: optional(flag),
   ...experimentFields,
   previous,
   baseline: record<ExperimentInputs>(experimentFields),

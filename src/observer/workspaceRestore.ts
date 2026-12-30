@@ -1,3 +1,4 @@
+import { withMeteorControls } from '../simulation/arrivals/controls'
 import {
   validateSnapshot,
   type Investigation,
@@ -152,7 +153,8 @@ async function prepareWorkspace(
   if (!collection.ok) throw Error('Invalid authored sky.')
   const events = collection.value
   const source = (ref: MeteorRef) =>
-    events.find(ref.id)?.shower ?? showerRegistry.get(ref.showerId, ref.showerVersion)
+    events.find(ref.id)?.shower ??
+    withMeteorControls(showerRegistry.get(ref.showerId, ref.showerVersion), sky.meteorControls)
   const key = (ref: MeteorRef) => showerKey(source(ref))
   const lookup = createEntryLookup(sky.seed, shower)
   function resolve(ref: MeteorRef) {
@@ -182,7 +184,7 @@ async function prepareWorkspace(
   const { signal } = request
   const [solutions] = await Promise.all([
     investigation && prepareFlight(scenario, investigation, signal),
-    surface?.preload?.(snapshot.kind),
+    surface?.preload?.(snapshot.kind, !!investigation?.flight.guided && !!surface.guided),
   ])
   signal.throwIfAborted()
   const current =

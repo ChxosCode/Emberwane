@@ -1,3 +1,4 @@
+import { arrivalStreams, type ArrivalStream } from './streams'
 import type { EntryIdentity } from './identity'
 import { ephemerisAt } from '../../astronomy/ephemeris'
 import { assertFiniteVector, type Vec3 } from '../../astronomy/vector'
@@ -56,12 +57,11 @@ type Block = {
   start: ReturnType<typeof ephemerisAt>
   end: ReturnType<typeof ephemerisAt>
 }
-type Stream = ReturnType<typeof resolvePopulations>[number]
 
 function generateBlock(
   events: Entry[],
   shower: Shower,
-  stream: Stream,
+  stream: ArrivalStream,
   prefix: string,
   block: Block,
   fromMs: number,
@@ -69,6 +69,7 @@ function generateBlock(
   region?: EntryRegion,
   cellOnly?: { x: number; y: number },
 ) {
+  prefix += stream.suffix
   const { startMs, start, end } = block
   const longitude = start.solarLongitudeJ2000Deg
   const a = stream.flux(longitude) * TILE_EXPOSURE
@@ -106,6 +107,7 @@ function generateBlock(
       for (const [index, fraction] of times.entries()) {
         const utcMs = startMs + Math.floor(fraction * BLOCK_MS)
         if (utcMs < fromMs || utcMs >= toMs) continue
+        if (stream.keep < 1 && draw(x, y, index, 'activity')() >= stream.keep) continue
         const position = draw(x, y, index, 'position')
         const velocity = sampleStream(
           stream.motion,
@@ -146,13 +148,16 @@ function generateBlock(
 // block's orientations are retained, even during long playback.
 export function createEntryLookup(seed: number, shower: Shower) {
   const prefix = [shower.id, shower.version, GENERATOR, seed].join('.')
-  const streams = resolvePopulations(shower)
+  const streams = arrivalStreams(shower, resolvePopulations(shower))
   let block: Block | undefined
   return ({ id, populationId, utcMs }: Pick<Entry, 'id' | 'populationId' | 'utcMs'>) => {
-    const stream = streams.find((p) => p.id === populationId)
+    if (!Number.isSafeInteger(utcMs)) return
     const startMs = Math.floor(utcMs / BLOCK_MS) * BLOCK_MS
-    const cell = [prefix, populationId, (startMs / BLOCK_MS).toString(36), ''].join('.')
-    if (!stream || !Number.isSafeInteger(utcMs) || !id.startsWith(cell)) return
+    const cellKey = (stream: ArrivalStream) =>
+      [prefix + stream.suffix, populationId, (startMs / BLOCK_MS).toString(36), ''].join('.')
+    const stream = streams.find((p) => p.id === populationId && id.startsWith(cellKey(p)))
+    if (!stream) return
+    const cell = cellKey(stream)
     const [x, y] = id.slice(cell.length).split('.').map(Number)
     if (x === undefined || y === undefined || !Number.isSafeInteger(x) || !Number.isSafeInteger(y))
       return
@@ -168,14 +173,14 @@ export function createEntryLookup(seed: number, shower: Shower) {
 export function createArrivals(seed: number, shower: Shower = geminids) {
   if (!Number.isSafeInteger(seed)) throw new RangeError('Seed must be a safe integer')
   const prefix = [shower.id, shower.version, GENERATOR, seed].join('.')
-  const populations = resolvePopulations(shower)
-  function query(streams: readonly Stream[]) {
+  const populations = arrivalStreams(shower, resolvePopulations(shower))
+  function query(streams: readonly ArrivalStream[]) {
     function flux(longitudeDeg: number, minimumMg = 0) {
       if (!Number.isFinite(minimumMg) || minimumMg < 0)
         throw new RangeError('Invalid mass threshold')
       return streams.reduce(
         (sum, stream) =>
-          sum + stream.flux(longitudeDeg) * massFractionAbove(stream.mass, minimumMg),
+          sum + stream.keep * stream.flux(longitudeDeg) * massFractionAbove(stream.mass, minimumMg),
         0,
       )
     }
@@ -224,9 +229,9 @@ export function createArrivals(seed: number, shower: Shower = geminids) {
     // Filter after resolving weights. Resolving a one-population shower here
     // would give each member the entire shared flux and reroll its events.
     forPopulation(id: string) {
-      const stream = populations.find((p) => p.id === id)
-      if (!stream) throw new RangeError('Unknown population: ' + id)
-      return query([stream])
+      const selected = populations.filter((p) => p.id === id)
+      if (!selected.length) throw new RangeError('Unknown population: ' + id)
+      return query(selected)
     },
   }
 }

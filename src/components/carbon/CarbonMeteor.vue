@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { research } from '../../exploration/research'
 import {
   ChevronLeft,
   ChevronRight,
@@ -126,6 +127,7 @@ defineExpose({ collapse, focus: () => heading.value?.focus({ preventScroll: true
     </dl>
     <p v-if="issue" class="issue">{{ issue }}</p>
     <button
+      v-if="research"
       class="carbon-button edit"
       type="button"
       aria-label="Edit timing and location"
@@ -146,21 +148,23 @@ defineExpose({ collapse, focus: () => heading.value?.focus({ preventScroll: true
       >
         {{ frameShortcut }}
       </button>
-      <button type="button" class="carbon-button" @click="edit('rename')">Rename</button>
-      <button
-        type="button"
-        class="carbon-button"
-        :disabled="items.length >= meteorLimit"
-        @click="edit('duplicate')"
-      >
-        Duplicate
-      </button>
-      <button type="button" class="carbon-button" @click="edit('remove')">
-        {{ item.event.definition.role === 'replacement' ? 'Restore original' : 'Remove' }}
-      </button>
-      <button v-if="actions.state.undo" type="button" class="carbon-button" @click="actions.undo">
-        Undo meteor change
-      </button>
+      <template v-if="research"
+        ><button type="button" class="carbon-button" @click="edit('rename')">Rename</button>
+        <button
+          type="button"
+          class="carbon-button"
+          :disabled="items.length >= meteorLimit"
+          @click="edit('duplicate')"
+        >
+          Duplicate
+        </button>
+        <button type="button" class="carbon-button" @click="edit('remove')">
+          {{ item.event.definition.role === 'replacement' ? 'Restore original' : 'Remove' }}
+        </button>
+        <button v-if="actions.state.undo" type="button" class="carbon-button" @click="actions.undo">
+          Undo meteor change
+        </button>
+      </template>
       <details>
         <summary>Details</summary>
         <p>{{ item.facts.stamp }} · {{ item.facts.body }}</p>
@@ -188,7 +192,7 @@ defineExpose({ collapse, focus: () => heading.value?.focus({ preventScroll: true
         :aria-description="item.facts.label"
         @click="actions.inspect(item.event)"
       >
-        <ScanSearch :size="16" aria-hidden="true" />Inspect
+        <ScanSearch :size="16" aria-hidden="true" />{{ research ? 'Inspect' : 'Replay' }}
       </button>
       <button
         type="button"

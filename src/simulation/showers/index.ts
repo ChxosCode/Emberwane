@@ -13,9 +13,18 @@ import type {
 export type * from './types'
 export { prepareShower, peakDateUtc, streamMetrics } from './prepare'
 
+/** Setup fields address a catalog choice, independent of the live population. */
+export function catalogShowerKey(shower: ShowerDefinition) {
+  return [shower.id, shower.version, shower.calibrationVersion].join('.')
+}
+
 /** This key identifies model results. Event generation deliberately ignores calibrationVersion. */
 export function showerKey(shower: ShowerDefinition) {
-  return [shower.id, shower.version, shower.calibrationVersion].join('.')
+  const base = catalogShowerKey(shower)
+  const changes = shower.meteorControls
+  return changes && (changes.activity !== 100 || changes.fireballs !== 0)
+    ? base + '.adjusted1.' + changes.activity + '.' + changes.fireballs
+    : base
 }
 
 export function createShowerRegistry(definitions: readonly ShowerDefinition[]) {

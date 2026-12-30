@@ -11,6 +11,7 @@ const props = defineProps<{
   view: View
   minimum: FieldMinimum
   compact: boolean
+  replay?: boolean
   covered: boolean
   resetDescription: string
   numerical: boolean
@@ -33,7 +34,7 @@ function step(direction: -1 | 1) {
 </script>
 
 <template>
-  <footer class="carbon-footer" :class="{ covered, compact }">
+  <footer class="carbon-footer" :class="{ covered, compact, replay }">
     <div class="bearing carbon-box">
       <button
         type="button"
@@ -54,6 +55,7 @@ function step(direction: -1 | 1) {
       </div>
     </div>
     <TransportBar
+      v-if="!replay"
       ref="transport"
       :numerical="numerical"
       v-model:playing="playing"
@@ -66,7 +68,7 @@ function step(direction: -1 | 1) {
     />
     <div class="fov carbon-box">
       <button
-        v-if="!compact"
+        v-if="!compact && !replay"
         type="button"
         class="carbon-icon camera"
         aria-label="Camera"
@@ -405,6 +407,23 @@ function step(direction: -1 | 1) {
       calc(100vw - max(var(--carbon-gap), env(safe-area-inset-right)) - 228px),
       calc(max(var(--carbon-gap), env(safe-area-inset-left)) + 424px)
     );
+  }
+}
+
+.hud.carbon footer.carbon-footer.replay {
+  grid-template-columns: minmax(0, 1fr) 528px minmax(0, 1fr);
+  pointer-events: none;
+}
+.carbon-footer.replay .bearing,
+.carbon-footer.replay .fov {
+  pointer-events: auto;
+}
+.carbon-footer.replay .fov {
+  grid-column: 3;
+}
+@media (max-width: 1149px), (max-height: 600px) {
+  .hud.carbon footer.carbon-footer.replay {
+    display: none;
   }
 }
 </style>

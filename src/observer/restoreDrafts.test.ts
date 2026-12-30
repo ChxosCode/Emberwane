@@ -1,3 +1,5 @@
+import { withMeteorControls } from '../simulation/arrivals/controls'
+import { createScenario } from '../scenarios'
 import { assert, expect, it } from 'vitest'
 import { guideScenario } from '../../e2e/fixtures/guideScenario'
 import { observationWorkspace, type EditorDraft } from '../persistence/workspace'
@@ -199,4 +201,36 @@ it('rolls back each draft once on either side of the editor remount', () => {
   undo()
   discard()
   expect(registry.capture('observation')).toEqual([seed])
+})
+
+it('restores staged controls by catalog identity and keeps legacy seed drafts separate from the adjusted population', () => {
+  const meteorControls = { activity: 175, brightness: 5, fireballs: 2, originalSeed: 0 } as const
+  const adjusted = createScenario({
+    sky: { ...scenario.sky, meteorControls },
+    opening: scenario.opening,
+    presentation: scenario.presentation,
+  })
+  assert(adjusted.ok)
+  const initial = initialObservation('watch')
+  assert(initial.observation)
+  const form = setupDraft({
+    ...initial,
+    observation: initial.observation,
+    shower: withMeteorControls(initial.shower, meteorControls),
+  })
+  const edits = setupDrafts(form)
+  const rows = [...edits, ...staged().slice(edits.length)]
+  const registry = createDraftRegistry(() => false)
+  registry.restore(
+    'observation',
+    rows,
+    validateWorkspaceDrafts({ ...workspace(rows), scenario: adjusted.scenario }),
+  )
+  const reopened = registry.takeSetup()!
+  expect(reopened.current.shower.meteorControls).toEqual(meteorControls)
+  expect(setupDrafts(reopened)).toEqual(edits)
+  expect(registry.has('observation', 'setup', 'raw.conditions.observerSeed')).toBe(true)
+  expect(registry.take('observation', 'setup', 'raw.conditions.observerSeed')).toBe('')
+  expect(registry.has('observation', 'setup', 'raw.conditions.observerSeed')).toBe(false)
+  expect(registry.has('observation', 'setup', 'raw.seed')).toBe(true)
 })

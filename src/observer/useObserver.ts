@@ -70,7 +70,7 @@ import type { createRenderer } from '../renderer/renderer'
 import { GraphicsError, type InstalledLandscape } from '../renderer/skyAssets'
 import { useSkyLifecycle } from './useSkyLifecycle'
 import { sampleMeteors } from '../simulation'
-import type { Entry } from '../simulation/arrivals'
+import { createEntryLookup, type Entry } from '../simulation/arrivals'
 import { createEntryView, directionOf, streamSky, type EntryWindow } from './entries'
 import { createFlightView, projectGuide, type SkyPoint } from './flights'
 import { flightObserver } from '../simulation/flights/observer'
@@ -89,6 +89,13 @@ import {
 import { createSkyService, skyServiceKey } from './skyService'
 import type { CalculationFailure } from './calculationFailure'
 import { createSkyBuffer } from './skyBuffer'
+import {
+  meteorControls,
+  naturalMeteors,
+  nextMeteorSeed,
+  withMeteorControls,
+  type MeteorControls,
+} from '../simulation/arrivals/controls'
 import { modelReason, showerKey } from '../simulation/showers'
 import { showerContext } from './shower'
 import { airProfile } from '../simulation/optics/profile'
@@ -316,6 +323,7 @@ export function useObserver(
     skyAtmosphere.value ? airProfile(conditions.value.extinction, siteHeight.value) : null,
   )
   const inspection = useFlightInspection(resetExperiment, shower, authored, trialAir)
+  const adjustments = computed(() => meteorControls(shower.value, inspection.enhanced))
   const drafts = provideWorkspaceDrafts(() => inspection.inspecting)
   // The whole-flight estimate belongs to the observation. Keep it across
   // inspector remounts without depending on the study cursor or camera.
@@ -338,6 +346,7 @@ export function useObserver(
     const target = pinned.value
     if (
       !target ||
+      (travel.natural && !travel.season) ||
       inspection.inspecting ||
       !inspection.flightsEnabled ||
       authored.value.excluded.includes(target.entry.id)
@@ -346,7 +355,8 @@ export function useObserver(
     const guide = examples[target.id]
     if (
       inspection.skyModel !== guide.model ||
-      showerKey(shower.value) !== showerKey(guide.shower) ||
+      (showerKey(shower.value) !== showerKey(guide.shower) &&
+        !createEntryLookup(seed.value, shower.value)(target.entry)) ||
       seed.value !== guide.seed ||
       minimumMg.value > target.entry.massMg
     )
@@ -1065,7 +1075,10 @@ export function useObserver(
     checkedMinute = minute
     const next = streamForWindow(minute * 60000)
     if (next.id === shower.value.id) return
-    rebindStream(next, massForStream(shower.value, next, minimumMg.value))
+    rebindStream(
+      withMeteorControls(next, shower.value.meteorControls),
+      massForStream(shower.value, next, minimumMg.value),
+    )
     buffer.reset()
     hits = []
     lastViewed.value = null
@@ -1393,6 +1406,7 @@ export function useObserver(
       )
       const frame = {
         ...light,
+        displayGain: adjustments.value.brightness,
         // A pending or failed trial has no valid foreground. Suppress the
         // corresponding original as well, so it cannot pass for that trial.
         flights:
@@ -1502,6 +1516,12 @@ export function useObserver(
   function inspectFeatured(target = featured.value) {
     if (!skyTime || !target || target !== featured.value) return false
     inspectEntry(target.entry, true, target.peakMs)
+    // A Featured replay seeks the best received light at this site. Direct
+    // selection and Last meteor keep the instant actually witnessed.
+    if (inspection.replayOnly && inspection.active?.entry.id === target.entry.id) {
+      const best = flightAssessment.value
+      if (best && Number.isFinite(best.receivedMag)) seekFlight(best.receivedMs)
+    }
     return true
   }
 
@@ -1646,7 +1666,7 @@ export function useObserver(
       }
       rate.value = 0.1
       view.fov = 30
-      inspection.paths = true
+      inspection.paths = !surface?.guided || !!saved
     }
     focusOnLoad = null
     rememberExperiment(sourceLandscape)
@@ -1661,6 +1681,7 @@ export function useObserver(
     recoverySession = null
     restoring = null
     trainOffset = 60_000
+    inspection.replayOnly = !!surface?.guided && !saved && asFlight
     if (saved) {
       history.apply(saved)
       if (reconstructed && saved.investigation) {
@@ -2714,6 +2735,9 @@ export function useObserver(
     // Install its prepared coverage before asking for the first paused draw.
     installing = true
     try {
+      // Records made by the old editors have no Guided tag. Preserve their
+      // controls, pending trials, and child study when reopening privately.
+      inspection.replayOnly = !!surface?.guided && !!flight.guided && !study
       history.apply(current, solutions)
     } finally {
       installing = false
@@ -3536,6 +3560,17 @@ export function useObserver(
     }
     invalidateView()
   })
+  function resetPopulation() {
+    cancelAction()
+    clearRestoration()
+    buffer.reset()
+    focusOnLoad = null
+    lastViewed.value = null
+    hits = []
+    inspection.navigationRevision++
+    inspection.dismiss()
+    refreshLayers()
+  }
   watch(
     [
       seed,
@@ -3545,18 +3580,75 @@ export function useObserver(
       () => inspection.structure,
     ],
     () => {
-      if (installing) return
-      cancelAction()
-      clearRestoration()
-      buffer.reset()
-      focusOnLoad = null
-      lastViewed.value = null
-      hits = []
-      inspection.dismiss()
-      refreshLayers()
+      if (!installing) resetPopulation()
     },
     { flush: 'sync' },
   )
+
+  // Changes to the display never replace a witnessed flight or the weather.
+  // Batch a seed and a distribution change into one stream replacement.
+  function adjustMeteors(
+    change: Partial<Omit<MeteorControls, 'originalSeed'>> | 'regenerate' | 'natural' | 'undo',
+    done?: () => void,
+  ) {
+    if (
+      !skyTime ||
+      inspection.inspecting ||
+      installing ||
+      activation.value !== 'idle' ||
+      travel.editor
+    )
+      return
+    const before = adjustments.value
+    const original = before.originalSeed ?? seed.value
+    const nextSeed =
+      change === 'regenerate'
+        ? nextMeteorSeed(seed.value)
+        : change === 'natural'
+          ? original
+          : change === 'undo'
+            ? previousSeed.value
+            : seed.value
+    if (nextSeed === null) return
+    const next =
+      change === 'natural'
+        ? naturalMeteors
+        : {
+            ...before,
+            ...(typeof change === 'object' ? change : {}),
+            ...(nextSeed !== original ? { originalSeed: original } : {}),
+          }
+    const replacement =
+      nextSeed !== seed.value ||
+      next.activity !== before.activity ||
+      next.fireballs !== before.fireballs
+    const oldSeed = seed.value
+    const revision = observationRevision.value
+    ask(
+      replacement && !!history.last.value,
+      {
+        title: 'Change the meteor population?',
+        detail:
+          'The new population replaces the meteor associated with your previous private study. The study will be cleared.',
+        action: 'Change meteors',
+      },
+      () => {
+        if (revision !== observationRevision.value || inspection.inspecting) return
+        if (typeof change === 'string')
+          previousSeed.value = change === 'regenerate' ? oldSeed : null
+        const { originalSeed: _, ...values } = next
+        const binding = withMeteorControls(shower.value, nextSeed === original ? values : next)
+        rebindStream(binding, minimumMg.value)
+        inspection.enhanced = next.brightness === 40
+        if (nextSeed !== oldSeed) seed.value = nextSeed
+        else if (replacement) resetPopulation()
+        else invalidateView()
+        done?.()
+      },
+    )
+  }
+  const previousSeed = ref<number | null>(null)
+  watch(observationRevision, () => (previousSeed.value = null), { flush: 'sync' })
   watch(
     () => [
       inspection.enhanced,
@@ -3633,6 +3725,9 @@ export function useObserver(
     exampleError,
     visitOrigin,
     featured,
+    adjustments,
+    previousSeed,
+    adjustMeteors,
     authored,
     environmentalFlashes,
     authoring,

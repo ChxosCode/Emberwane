@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { research } from './exploration/research'
+import MeteorActivity from './components/MeteorActivity.vue'
 import { authoredLabel } from './observer/authoredSky'
 import { meteorActionsKey } from './observer/meteorActions'
 import MeteorHost from './components/MeteorHost.vue'
@@ -157,11 +159,14 @@ const reader = useTemplateRef<
     workspaceKind: 'flight' | 'train' | 'recovery'
     toggleFold?(): void
     toggleGraph?(): void
+    dismissOverlays?(): boolean
+    goPeak?(): void
     readFlightEditor?(): FlightEditor
     restoreFlightEditor?(editor: FlightEditor): void
   }
 >('reader')
 const observer = useObserver(canvas, startInDemo, props.start, {
+  guided: !research,
   panels: () => ({
     skyExpanded: skyExpanded.value,
     entriesExpanded: entriesExpanded.value,
@@ -169,7 +174,7 @@ const observer = useObserver(canvas, startInDemo, props.start, {
   }),
   flightEditor: () => reader.value?.readFlightEditor?.(),
   mounted: () => reader.value?.workspaceKind ?? 'observation',
-  preload: (kind) => preloadWorkspace(kind),
+  preload: (kind, guided) => preloadWorkspace(kind, guided),
   restoreEditor: (editor) => reader.value?.restoreFlightEditor?.(editor),
   backupPanels() {
     const prior = {
@@ -358,6 +363,7 @@ watch(observationRevision, () => {
 })
 
 const {
+  MeteorReplay,
   FlightInspector,
   TrainInspector,
   RecoveryInspector,
@@ -382,6 +388,18 @@ const galaxyNotice = computed(() => {
   if (skyExpanded.value || (compact.value && entriesExpanded.value)) return ''
   return 'Illustrative Milky Way · Retry in Sky conditions'
 })
+const guidedReplay = computed(
+  () =>
+    inspection.inspecting &&
+    inspection.replayOnly &&
+    !inspection.trainMode &&
+    !inspection.recoveryMode,
+)
+const instruments = computed(() => inspection.inspecting && !guidedReplay.value)
+function fromReplay(action: () => void) {
+  if (guidedReplay.value) exitFlight('return', () => void nextTick(action))
+  else action()
+}
 const inStudy = computed(() => inspection.trainMode || inspection.recoveryMode)
 const returnsHere = computed(() => (inStudy.value ? returnsAtStudyCursor(inspection) : undefined))
 const actions = computed(() => destinations(visitOrigin.value, returnsHere.value))
@@ -416,7 +434,9 @@ const workspace = computed(() =>
     : inspection.trainMode
       ? 'Persistent train'
       : inspection.inspecting
-        ? 'Flight inspection'
+        ? guidedReplay.value
+          ? 'Meteor replay'
+          : 'Flight inspection'
         : 'Observation',
 )
 
@@ -440,6 +460,7 @@ function currentView(cameraHeld = false): ViewSnapshot {
     elapsed: seconds.value,
     entriesEnabled: entriesEnabled.value,
     referenceAzimuth: conditions.value.azimuthDeg,
+    guided: research || instruments.value ? undefined : observer.adjustments.value,
     inspection,
     endMs: inspection.thermal?.endMs ?? null,
     recovery,
@@ -565,9 +586,16 @@ function openTravel(editor: 'time' | 'location', initial?: GeographicDestination
   }
 }
 function chooseDestination(page: PrimaryDestination) {
+  if (guidedReplay.value) {
+    fromReplay(() => {
+      if (page === 'sky') skyPanelRef.value?.openHighlights()
+      else chooseDestination(page)
+    })
+    return
+  }
   switch (page) {
     case 'sky':
-      if (nav.findOpen) skyPanelRef.value?.openHighlights()
+      if (nav.findOpen || skyPanelRef.value?.folded) skyPanelRef.value?.openHighlights()
       else toggleSky()
       break
     case 'explore':
@@ -617,8 +645,14 @@ function openControl(destination: Destination) {
       return transport.value?.focusRate()
     case 'help':
       return showHelp()
-    case 'replay':
+    case 'lastMeteor':
+      instant()
+      return
+    case 'watchAgain':
       if (featured.value) replayFeatured(featured.value)
+      return
+    case 'replay':
+      if (featured.value) (research ? replayFeatured : inspectFeatured)(featured.value)
       return
     case 'camera':
       return showCamera()
@@ -650,15 +684,20 @@ const hasActivity = computed(
     ),
 )
 watch(hasActivity, (present) => {
-  if (!present) entriesExpanded.value = false
+  if (!present && research) entriesExpanded.value = false
 })
+function openMeteorSettings() {
+  activityReturn = null
+  entriesExpanded.value = false
+  void skyPanelRef.value?.openDestination('meteors')
+}
 function showActivity() {
-  if (!hasActivity.value) {
+  if (research && !hasActivity.value) {
     skyPanelRef.value?.openDestination('meteors')
     return
   }
-  if (narrowSky.value || compact.value) {
-    activityReturn = observationRevision.value
+  if (!research || narrowSky.value || compact.value) {
+    activityReturn = skyExpanded.value ? observationRevision.value : null
     skyPanelRef.value?.suspend()
   }
   entriesExpanded.value = true
@@ -715,7 +754,7 @@ watch(narrowSky, (narrow) => {
   }
 })
 watch(skyExpanded, (open) => {
-  if ((compact.value || narrowSky.value) && open) entriesExpanded.value = false
+  if ((!research || compact.value || narrowSky.value) && open) entriesExpanded.value = false
 })
 watch(entriesExpanded, (open) => {
   if ((compact.value || narrowSky.value) && open) skyExpanded.value = false
@@ -1127,6 +1166,7 @@ const showHint = computed(
     !hidden.value &&
     !travel.editor &&
     !entriesEnabled.value &&
+    !skyPanelRef.value?.folded &&
     !skyExpanded.value &&
     !entriesExpanded.value &&
     !nav.findOpen &&
@@ -1279,8 +1319,8 @@ function instant() {
       travel.natural && !travel.season && !inspection.authored.events.length
         ? 'No supported shower in season. Try August or December in Explore.'
         : inspection.flightsEnabled
-          ? 'No recent meteor in your view. Try Find a meteor in ' + inspection.shower.name + '.'
-          : 'Enable ' + inspection.shower.singular + ' flights in Sky → Meteors first'
+          ? 'No recent meteor in view. Try Find a meteor in Meteor activity.'
+          : 'Turn on meteors in Sky → Meteors first.'
     clearTimeout(messageTimer)
     messageTimer = window.setTimeout(() => {
       message.value = ''
@@ -1399,6 +1439,31 @@ function handleShortcut(event: KeyboardEvent) {
     !key.startsWith('arrow')
   )
     return
+  if (guidedReplay.value && !relationship.active) {
+    if (key === 'p') {
+      event.preventDefault()
+      reader.value?.goPeak?.()
+      return
+    }
+    if (key === 'n') {
+      event.preventDefault()
+      hidden.value = false
+      chooseDestination('find')
+      return
+    }
+    if (key === 'escape' && !hidden.value && reader.value?.dismissOverlays?.()) {
+      event.preventDefault()
+      return
+    }
+    if (['1', '2', '3', '4', 'a', 'b', 'c', 'd', 'e', 'g', 'o', 'm', 'v'].includes(key)) return
+    if (key === 't') {
+      event.preventDefault()
+      inspection.paths = !inspection.paths
+      return
+    }
+  }
+  if (!research && !inspection.inspecting && (key === 'g' || (key === 't' && event.shiftKey)))
+    return
   if (!inspection.inspecting && snapshot.value && key === 'n') {
     hidden.value = false
     nav.findOpen = true
@@ -1456,7 +1521,8 @@ function handleShortcut(event: KeyboardEvent) {
         return
       }
     }
-    const tool = flightTools.find((t) => t.shortcut && t.shortcut.toLowerCase() === key)
+    const tool =
+      !guidedReplay.value && flightTools.find((t) => t.shortcut && t.shortcut.toLowerCase() === key)
     if (tool) {
       hidden.value = false
       const next = toggleTool(inspection.panel, tool)
@@ -1557,6 +1623,7 @@ function handleShortcut(event: KeyboardEvent) {
     case 'escape':
       if (utilities.value?.dismissReading()) break
       if (hidden.value) hidden.value = false
+      else if (guidedReplay.value) exitFlight('return')
       else if (surfaces.dismiss()) break
       else if (inspection.recoveryMode) leaveRecovery()
       else if (inspection.trainMode) leaveTrain()
@@ -1623,7 +1690,8 @@ onBeforeUnmount(() => {
     </button>
     <CloudPlacement v-if="placing" :clouds="observer.clouds" />
     <CelestialOverlay
-      v-if="!placing && !hidden && !travel.editor && nav.overlay"
+      v-if="!placing && !hidden && !travel.editor && (nav.overlay || nav.fieldGuide)"
+      :research="research"
       :frame="nav.overlay"
     />
     <div v-show="!hidden"><RadiantStudy @camera="showCamera" /></div>
@@ -1644,18 +1712,19 @@ onBeforeUnmount(() => {
       "
       class="hud"
       :class="{
-        carbon: !inspection.inspecting,
+        carbon: !instruments,
+        'guided-replay': guidedReplay,
         traveling: !!travel.editor,
         relocating: travel.editor === 'location',
-        'carbon-surface flight-hud': inspection.inspecting,
+        'carbon-surface flight-hud': instruments,
         'bright-sky': optics && optics.zenith.skyMag < 12,
         'reading-in-front': readingInFront,
-        inspecting: inspection.inspecting,
+        inspecting: instruments,
         training: inspection.trainMode,
       }"
     >
       <button
-        v-if="inspection.inspecting && !inStudy && !flightDisplay.folded && !utilities?.hasReading"
+        v-if="instruments && !inStudy && !flightDisplay.folded && !utilities?.hasReading"
         type="button"
         class="skip-tools ui-button"
         @click="focusFlightTools"
@@ -1668,21 +1737,25 @@ onBeforeUnmount(() => {
         :covered="nav.findOpen || ((compact || narrowSky) && (skyExpanded || entriesExpanded))"
         :from-find="!!foundObject"
         @results="returnToResults"
+        :research="research"
+        :last-meteor="!!lastViewed && inspection.flightsEnabled"
+        @guide="skyPanelRef?.resume()"
+        @last-meteor="instant"
         @visit-comet="launch(cometExamples[$event], () => skyPanelRef?.suspend())"
         @observe-comet="showSettings(undefined, $event)"
       />
       <header>
         <CarbonHeader
-          :inspecting="inspection.inspecting"
+          :inspecting="instruments"
           :mapped="!!snapshot"
           :name="placeTitle"
           :description="siteDescription"
           :visiting="!!example"
           :origin="visitOrigin?.summary"
           :compact="compact"
-          :expanded="skyExpanded"
-          :finding="nav.findOpen"
-          @location="snapshot ? openTravel('location') : showSettings()"
+          :expanded="!guidedReplay && skyExpanded"
+          :finding="!guidedReplay && nav.findOpen"
+          @location="fromReplay(() => (snapshot ? openTravel('location') : showSettings()))"
           @choose="chooseDestination"
           @leave="leave()"
         >
@@ -1692,7 +1765,7 @@ onBeforeUnmount(() => {
               :library="library"
               :map="!!snapshot"
               :flights="inspection.flightsEnabled"
-              :inspecting="inspection.inspecting"
+              :inspecting="instruments"
               :example="example"
               :origin="visitOrigin?.summary ?? ''"
               :status="exampleStatus"
@@ -1713,8 +1786,8 @@ onBeforeUnmount(() => {
               @retry="retryExample"
             />
             <WorkspaceExits
-              v-if="inspection.inspecting"
-              :inspecting="inspection.inspecting"
+              v-if="instruments"
+              :inspecting="instruments"
               :study="inStudy"
               :visiting="!!example && exampleStatus === 'ready'"
               :compact="compactHeader"
@@ -1722,13 +1795,13 @@ onBeforeUnmount(() => {
               @open="cancelSearch"
               @choose="chooseExit"
             />
-            <div v-show="inspection.inspecting" id="flight-title"></div>
+            <div v-show="instruments" id="flight-title"></div>
           </template>
           <template #tools>
             <div class="tools">
-              <div v-show="inspection.inspecting" id="flight-commands"></div>
+              <div v-show="instruments" id="flight-commands"></div>
               <button
-                v-if="inspection.inspecting"
+                v-if="instruments"
                 class="glass"
                 aria-label="Observing conditions"
                 title="Observing conditions"
@@ -1740,7 +1813,7 @@ onBeforeUnmount(() => {
               </button>
               <Teleport defer to="#more-scenario" :disabled="!compactHeader">
                 <button
-                  v-if="!inspection.inspecting && snapshot && library.canSave"
+                  v-if="!instruments && snapshot && library.canSave"
                   type="button"
                   aria-label="Save observation"
                   :title="saveMessage || 'Save observation'"
@@ -1756,7 +1829,7 @@ onBeforeUnmount(() => {
               </Teleport>
               <Teleport defer to="#more-scenario">
                 <button
-                  v-if="!inspection.inspecting && library.active"
+                  v-if="!instruments && library.active"
                   type="button"
                   aria-label="Share saved sky"
                   title="Share saved sky"
@@ -1767,11 +1840,7 @@ onBeforeUnmount(() => {
                   <Share2 aria-hidden="true" />Share saved sky
                 </button>
               </Teleport>
-              <Teleport
-                defer
-                to="#more-scenario"
-                :disabled="inspection.inspecting && !compactHeader"
-              >
+              <Teleport defer to="#more-scenario" :disabled="instruments && !compactHeader">
                 <button
                   v-if="snapshot && !inspection.inspecting"
                   type="button"
@@ -1781,7 +1850,7 @@ onBeforeUnmount(() => {
                   <NotebookText aria-hidden="true" />Scenario
                 </button>
                 <button
-                  v-if="inspection.inspecting"
+                  v-if="instruments"
                   type="button"
                   class="save-sky"
                   :class="{ glass: !compactHeader }"
@@ -1800,7 +1869,7 @@ onBeforeUnmount(() => {
                 </button>
                 <button
                   type="button"
-                  v-if="compactHeader && inspection.inspecting && library.checkpointAction"
+                  v-if="compactHeader && instruments && library.checkpointAction"
                   @click="checkWork"
                 >
                   {{ library.canResolve ? 'Resolve conflict' : library.checkpointAction }}
@@ -1819,7 +1888,7 @@ onBeforeUnmount(() => {
                   <Move aria-hidden="true" />
                 </button>
                 <button
-                  v-if="!inspection.inspecting"
+                  v-if="!instruments"
                   type="button"
                   class="glass capture-reading"
                   :title="
@@ -1839,7 +1908,7 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="glass"
-                  v-if="inspection.inspecting"
+                  v-if="instruments"
                   :title="shortcut('Help', '?')"
                   aria-label="Help"
                   aria-haspopup="dialog"
@@ -1849,10 +1918,10 @@ onBeforeUnmount(() => {
                 </button>
               </template>
               <NotificationCenter
-                :hidden="inspection.inspecting"
+                :hidden="instruments"
                 ref="notices"
                 :issues="warnings"
-                @quality="openControl('cloudQuality')"
+                @quality="fromReplay(() => openControl('cloudQuality'))"
               />
               <Teleport defer to="#more-display" :disabled="!compactHeader">
                 <button
@@ -1864,13 +1933,9 @@ onBeforeUnmount(() => {
                   <EyeOff /><span v-if="compactHeader">Hide controls</span>
                 </button>
               </Teleport>
-              <Teleport
-                defer
-                to="#more-display"
-                :disabled="inspection.inspecting && !compactHeader"
-              >
+              <Teleport defer to="#more-display" :disabled="instruments && !compactHeader">
                 <button
-                  v-if="!inspection.inspecting"
+                  v-if="!instruments"
                   type="button"
                   :aria-pressed="autoHide"
                   @click="autoHide = !autoHide"
@@ -1888,23 +1953,21 @@ onBeforeUnmount(() => {
                 >
                   <Minimize v-if="fullscreen" />
                   <Maximize v-else />
-                  <span v-if="compactHeader || !inspection.inspecting">{{
+                  <span v-if="compactHeader || !instruments">{{
                     fullscreen ? 'Exit fullscreen' : 'Fullscreen'
                   }}</span>
                 </button>
               </Teleport>
               <button
-                v-if="compactHeader || !inspection.inspecting"
+                v-if="compactHeader || !instruments"
                 ref="moreButton"
                 class="glass more"
-                :aria-label="inspection.inspecting ? 'More' : 'Viewing utilities'"
-                :title="
-                  inspection.inspecting ? 'More' : 'Viewing utilities · Camera, Help and display'
-                "
+                :aria-label="instruments ? 'More' : 'Viewing utilities'"
+                :title="instruments ? 'More' : 'Viewing utilities · Camera, Help and display'"
                 aria-haspopup="dialog"
                 @click="showMore"
               >
-                <Ellipsis :size="18" /><span v-if="inspection.inspecting">More</span>
+                <Ellipsis :size="18" /><span v-if="instruments">More</span>
               </button>
             </div>
           </template>
@@ -1947,80 +2010,89 @@ onBeforeUnmount(() => {
           </template>
         </g>
       </svg>
-      <div v-show="!inspection.inspecting" :key="observationRevision">
-        <SkyPanel
-          ref="skyPanelRef"
-          :app="observer"
-          :title="observationName"
-          @settings="showSettings()"
-          @activity="showActivity"
-          @travel="openTravel"
-          v-if="snapshot && optics"
-          :mixed="!!inspection.authored.events.length"
-          :composed="
-            !!(
-              inspection.authored.events.length ||
-              observer.auroraUI.saved ||
-              observer.clouds.saved ||
-              scenarioOpening
-            )
-          "
-          @compose="compose()"
-          :visible="!inspection.inspecting && !hidden"
-          v-model:expanded="skyExpanded"
-          :example="!!example"
-          :can-return-to-demo="startInDemo"
-          :restore-label="restoreLabel"
-          v-model:conditions="conditions"
-          :optics="optics"
-          v-model:entries="entriesEnabled"
-          v-model:flights="inspection.flightsEnabled"
-          v-model:enhanced="inspection.enhanced"
-          v-model:spectral="inspection.skySpectral"
-          v-model:sky-optics="inspection.skyOptics"
-          v-model:flashes="observer.environmentalFlashes.value"
-          v-model:paths="inspection.paths"
-          :sky="snapshot"
-          :marker="
-            !nav.classicMarker ||
-            (isSkyOnlyExample(example) && !entriesEnabled && !inspection.flightsEnabled)
-              ? null
-              : marker
-          "
-          :view="view"
-          @center="centerRadiant"
-          @look="look"
-          @demo="protectSky(returnToDemo)"
-        >
-          <template #find="{ backLabel }">
-            <SkyFinder
-              :back-label="backLabel"
-              :cloud-editing="optics.conditions.atmosphere === 2"
-              :featured="!!featured"
-              :season="travel.natural ? travel.season : snapshot.shower.name"
-              @place="openTravel('location', $event)"
-              :opening="!!scenarioOpening"
-              @setup="showSettings($event)"
-              :clouds="observer.clouds.label"
-              :sky="inspection.authored"
-              :active="hasActivity && (entriesEnabled || inspection.flightsEnabled)"
-              @back="skyPanelRef?.back()"
-              @close="skyPanelRef?.close()"
-              @object="chooseObject"
-              @aim-aurora="aimAurora"
-              @control="openControl"
-              @meteor="skyPanelRef?.openMeteor($event)"
-              @visit="launch($event, () => skyPanelRef?.suspend())"
-            />
-          </template>
-        </SkyPanel>
+      <div v-show="!instruments" :key="observationRevision">
+        <div v-show="!guidedReplay">
+          <SkyPanel
+            ref="skyPanelRef"
+            :app="observer"
+            :title="observationName"
+            @settings="showSettings()"
+            @activity="showActivity"
+            @replay="inspectFeatured"
+            @explore="exploreDialog?.show()"
+            @travel="openTravel"
+            v-if="snapshot && optics"
+            :mixed="!!inspection.authored.events.length"
+            :composed="
+              !!(
+                inspection.authored.events.length ||
+                observer.auroraUI.saved ||
+                observer.clouds.saved ||
+                scenarioOpening
+              )
+            "
+            @compose="compose()"
+            :visible="!inspection.inspecting && !hidden"
+            v-model:expanded="skyExpanded"
+            :example="!!example"
+            :can-return-to-demo="startInDemo"
+            :restore-label="restoreLabel"
+            v-model:conditions="conditions"
+            :optics="optics"
+            v-model:entries="entriesEnabled"
+            v-model:flights="inspection.flightsEnabled"
+            v-model:enhanced="inspection.enhanced"
+            v-model:spectral="inspection.skySpectral"
+            v-model:sky-optics="inspection.skyOptics"
+            v-model:flashes="observer.environmentalFlashes.value"
+            v-model:paths="inspection.paths"
+            :sky="snapshot"
+            :marker="
+              !nav.classicMarker ||
+              (isSkyOnlyExample(example) && !entriesEnabled && !inspection.flightsEnabled)
+                ? null
+                : marker
+            "
+            :view="view"
+            @center="centerRadiant"
+            @look="look"
+            @demo="protectSky(returnToDemo)"
+          >
+            <template #find="{ backLabel }">
+              <SkyFinder
+                :back-label="backLabel"
+                :cloud-editing="optics.conditions.atmosphere === 2"
+                :featured="!!featured"
+                :season="travel.natural ? travel.season : snapshot.shower.name"
+                @place="openTravel('location', $event)"
+                :opening="!!scenarioOpening"
+                @setup="showSettings($event)"
+                :clouds="observer.clouds.label"
+                :sky="inspection.authored"
+                :active="hasActivity && (entriesEnabled || inspection.flightsEnabled)"
+                @back="skyPanelRef?.back()"
+                @close="skyPanelRef?.close()"
+                @object="chooseObject"
+                @aim-aurora="aimAurora"
+                @control="openControl"
+                @meteor="skyPanelRef?.openMeteor($event)"
+                @visit="launch($event, () => skyPanelRef?.suspend())"
+              />
+            </template>
+          </SkyPanel>
+        </div>
         <CarbonFooter
           ref="transport"
-          v-if="!inspection.inspecting"
+          :replay="guidedReplay"
           :view="view"
           :minimum="cameraMinimum"
           :compact="compact"
-          :covered="skyExpanded || entriesExpanded || (readingInFront && sideLayout)"
+          :covered="
+            skyExpanded ||
+            entriesExpanded ||
+            !!skyPanelRef?.folded ||
+            (readingInFront && sideLayout)
+          "
           :reset-description="resetDescription"
           :numerical="numerical"
           :seconds="seconds"
@@ -2035,8 +2107,20 @@ onBeforeUnmount(() => {
           @skip="skip"
           @camera="showCamera"
         />
+        <MeteorActivity
+          v-if="!research && snapshot && !inspection.inspecting"
+          :app="observer"
+          :available="hasActivity"
+          v-model:expanded="entriesExpanded"
+          @open="showActivity"
+          @explore="exploreDialog?.show()"
+          @instant="instant"
+          @watch="replayFeatured"
+          @settings="openMeteorSettings"
+          @restore="restoreExperiment"
+        />
         <EntryPanel
-          v-if="snapshot && entryWindow && optics && terrain && hasActivity"
+          v-if="research && snapshot && entryWindow && optics && terrain && hasActivity"
           :optics="optics"
           :conditions="observer.observing.value"
           :fast="navigating || (playing && rate > 60)"
@@ -2106,9 +2190,33 @@ onBeforeUnmount(() => {
         @look="look"
         @remove="leaveTrain(true)"
       />
+      <MeteorReplay
+        v-else-if="guidedReplay && MeteorReplay && inspection.selected && optics && terrain"
+        ref="reader"
+        :key="inspection.editorRevision"
+        :inspection="inspection"
+        :entry="inspection.selected"
+        :read-assessment="readFlightAssessment"
+        :optics="optics"
+        :terrain="terrain"
+        :view="view"
+        :graph-hidden="hidden || relationship.active || graphics.stage !== 'ready'"
+        :guided-fireball="example === 'fireball'"
+        :comparing-landscapes="example === 'landscapes'"
+        :example="!!example"
+        v-model:playing="playing"
+        v-model:rate="rate"
+        v-model:conditions="conditions"
+        @frame="frameFlight"
+        @center="centerMeteor"
+        @seek="seekFlight"
+        @exit="exitFlight"
+        @leave="leave()"
+      />
       <FlightInspector
         ref="reader"
         v-else-if="
+          instruments &&
           FlightInspector &&
           !inStudy &&
           inspection.inspecting &&
@@ -2265,7 +2373,7 @@ onBeforeUnmount(() => {
       :current-view="currentView"
       :playing="playing"
       :held="timeHeld"
-      :inspecting="inspection.inspecting"
+      :inspecting="instruments"
       :study="relationship.active"
       :compact="compactHeader"
       @hold="holdCamera"

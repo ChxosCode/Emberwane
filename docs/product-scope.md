@@ -2,9 +2,9 @@
 
 [Approved specification](product-realignment.md) · [Vision](product-vision.md) · [Roadmap](roadmap.md) · [Feature backlog](feature-backlog.md) · [Source index](scope/source-index.md)
 
-**Scope approved · R1 implemented locally.** The baseline is the local application at `7ae7f74` on `codex/m14-comets`. The five registers map that baseline to the [approved realignment](product-realignment.md). A visitor should be able to play and understand a supported observation without learning the tools that created it.
+**Scope approved · R1 and R2 implemented locally.** The baseline is the local application at `7ae7f74` on `codex/m14-comets`. The five registers map that baseline to the [approved realignment](product-realignment.md). A visitor should be able to play and understand a supported observation without learning the tools that created it.
 
-The registers and journey gaps below describe the baseline for comparison. [R1](exploration-foundation.md) delivered Open Sky, the Essentials rail, the notification center, place search, local and UTC travel, and automatic seasonal activity. See the [current guide](guides/observation.md) for live routes. Scientific and authoring workspaces remain accessible during the transition.
+The registers and journey gaps below describe the baseline for comparison. [R1](exploration-foundation.md) delivered Open Sky, the Essentials rail, the notification center, place search, local and UTC travel, and automatic seasonal activity. See the [current guide](guides/observation.md) for live routes. [R2](natural-observation.md) separates scientific instruments and individual authoring from ordinary discovery while retaining playback and compatibility for previous work.
 
 ## Read the inventory
 

@@ -22,9 +22,11 @@ export const auroraScenarioVersion = 3
 export const atmosphereScenarioVersion = 4
 export const cloudScenarioVersion = 5
 export const explorationScenarioVersion = 6
+export const meteorScenarioVersion = 7
 
 /** Inputs for the committed observation. Never store a registry object or an editor draft. */
 export interface ScenarioSky {
+  readonly meteorControls?: import('../simulation/arrivals/controls').MeteorControls
   readonly exploration?: import('../exploration/seasons').Exploration
   /** Absent in original skies. The atmosphere travels independently of appearance and shower. */
   readonly atmosphere?: 2
@@ -91,6 +93,7 @@ export interface Scenario extends ScenarioValues {
     | typeof atmosphereScenarioVersion
     | typeof cloudScenarioVersion
     | typeof explorationScenarioVersion
+    | typeof meteorScenarioVersion
   readonly compatibility: ScenarioCompatibility
 }
 

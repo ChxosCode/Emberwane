@@ -26,7 +26,7 @@ The Carbon Essentials rail prioritizes Sky, Explore and Find. More exposes Libra
 
 The portable format adds version 6 for observations carrying a place name, time zone and seasonal or fixed activity. The associated private checkpoint format is version 7. The seasonal generator stamp covers both shower revisions. Versions 1–5 retain fixed selection when reopened. Editing a legacy site's position can add location metadata while retaining fixed activity. Choosing a substitute sharing location clears the original place and zone from the exported site metadata. Titles and other location clues still require review.
 
-A saved opening and private working instant can belong to different seasons. The library keeps the original opening until explicitly edited. A parked private experiment retains its own meteor identity across seasons and is available again in its compatible stream. Replacing or retiring scientific tools, simplifying the saved observation workflow and final release qualification belong to R2 and R3.
+A saved opening and private working instant can belong to different seasons. The library keeps the original opening until explicitly edited. A parked private experiment retains its own meteor identity across seasons and is available again in its compatible stream. [R2](natural-observation.md) introduces Guided and preserves older private instruments. The saved observation workflow and integrated verification belong to R3.
 
 ## Verification
 

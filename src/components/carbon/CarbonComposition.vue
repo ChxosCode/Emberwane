@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { research } from '../../exploration/research'
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import {
   ArrowLeft,
@@ -323,15 +324,15 @@ defineExpose({
             <Check v-if="section === item.section" class="check" :size="15" aria-hidden="true" />
           </button>
         </div>
-        <section class="events" aria-label="Authored meteors">
+        <section v-if="research || items.length" class="events" aria-label="Authored meteors">
           <div v-if="items.length" class="caption">
             <strong>Authored meteors</strong
             ><span :title="'Entry from ' + anchor">{{
               compact ? 'Entry from ' + anchor : 'Entry'
             }}</span>
           </div>
-          <FirstMeteor v-if="!items.length && visible" />
-          <p v-if="items.length >= meteorLimit - 4" class="note">
+          <FirstMeteor v-if="research && !items.length && visible" />
+          <p v-if="research && items.length >= meteorLimit - 4" class="note">
             {{ items.length }} of {{ meteorLimit }} slots used.
           </p>
           <button

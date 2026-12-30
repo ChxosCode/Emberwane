@@ -1,3 +1,4 @@
+import { withMeteorControls } from '../simulation/arrivals/controls'
 import { maxFov, minInspectionFov, type View } from '../observer/view'
 import { resolveScenario, type Scenario } from '../scenarios'
 import { resolveMeteorSet } from '../scenarios/meteors'
@@ -209,7 +210,7 @@ export function meteor(
         invalid(path, 'Unknown meteor population.')
       return entry
     }
-    lookup ??= createEntryLookup(sky.seed, shower)
+    lookup ??= createEntryLookup(sky.seed, withMeteorControls(shower, sky.meteorControls))
     const generated = lookup(entry)
     if (!generated || generated.massMg < massForStream(current, shower, sky.minimumMg))
       return invalid(path, 'This meteor is absent from the working sky.')

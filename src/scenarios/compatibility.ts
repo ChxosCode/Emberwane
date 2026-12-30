@@ -80,20 +80,21 @@ export function dependencies(
     ? shower.populations.map((p) => resolveDefaults(shower, p.id, sky.profile, sky.structure))
     : []
   const profiles = new Set(choices.map((c) => profileKey(c.profile)))
-  return Object.freeze({
+  const generator =
     // The seasonal rule and both scientific revisions belong to the saved
     // observation even when it opens in a quiet interval.
-    generator:
-      sky.exploration?.activity === 'seasonal'
-        ? [
-            arrivalGeneratorVersion(),
-            'seasonal1',
-            ...catalog.showers.list
-              .filter((item) => item.id === 'PER' || item.id === 'GEM')
-              .map(showerKey)
-              .sort(),
-          ].join(':')
-        : arrivalGeneratorVersion(),
+    sky.exploration?.activity === 'seasonal'
+      ? [
+          arrivalGeneratorVersion(),
+          'seasonal1',
+          ...catalog.showers.list
+            .filter((item) => item.id === 'PER' || item.id === 'GEM')
+            .map(showerKey)
+            .sort(),
+        ].join(':')
+      : arrivalGeneratorVersion()
+  return Object.freeze({
+    generator: sky.meteorControls ? generator + ':adjustments1' : generator,
     calibrationVersion: shower.calibrationVersion,
     obstructionRevision: landscape.obstructionRevision,
     sharedScience: catalog.sharedScience,

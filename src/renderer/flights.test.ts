@@ -188,6 +188,12 @@ describe('Meteor color batch', () => {
       layer.update(camera, frame, 0.2)
       expect(tints.getW(0)).toBe(0)
       expect(energy.getZ(0)).toBe(brightness)
+      for (const displayGain of [2, 5, 12, 40]) {
+        layer.update(camera, { ...frame, displayGain }, 0.2)
+        expect(energy.getZ(0) / brightness).toBeCloseTo(displayGain, 4)
+      }
+      layer.update(camera, { ...frame, enhanced: true }, 0.2)
+      expect(energy.getZ(0) / brightness).toBeCloseTo(40, 4)
       layer.update(camera, undefined, 0.2)
       expect(scene.children[0]!.visible).toBe(false)
       layer.dispose()

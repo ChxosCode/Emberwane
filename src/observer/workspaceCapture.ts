@@ -10,10 +10,11 @@ export type FlightEditor = Pick<FlightContext, 'folded' | 'metric' | 'graphRange
 
 // Only the mounted components know which panels and graph window are visible.
 export interface WorkspaceSurface {
+  readonly guided?: boolean
   panels(): { skyExpanded: boolean; entriesExpanded: boolean; returnLocal: boolean }
   flightEditor(): FlightEditor | undefined
   mounted(): WorkingSnapshot['kind']
-  preload?(kind: WorkingSnapshot['kind']): Promise<void>
+  preload?(kind: WorkingSnapshot['kind'], guided?: boolean): Promise<void>
   backupPanels?(): () => void
   restorePanels?(state: ObservationState['navigation']): void
   restoreEditor?(editor: FlightEditor): void

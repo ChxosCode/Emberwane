@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { GuideAnchor, GuideFrame } from '../renderer/guides'
 import { labelLayout, type Obstacle } from '../renderer/guidesLayout'
 
-const props = defineProps<{ frame: GuideFrame | null }>()
+import { ChevronRight, LocateFixed } from '@lucide/vue'
+import { research as researchMode } from '../exploration/research'
+import { useCelestial } from '../observer/useCelestial'
+import { markerSide } from '../observer/fieldGuide'
+const props = withDefaults(defineProps<{ frame: GuideFrame | null; research?: boolean }>(), {
+  research: researchMode,
+})
+const nav = useCelestial()
+const size = ref(0)
 const root = ref<HTMLElement | null>(null)
 const obstacles = shallowRef<Obstacle[]>([])
 const widths = new Map<string, number>()
@@ -33,7 +41,52 @@ function measure(a: GuideAnchor, compact: boolean) {
     ),
   )
 }
-const placed = computed(() => props.frame && layout(props.frame, obstacles.value, measure))
+const markers = computed(() => {
+  if (props.research) return []
+  const list = nav.fieldGuide === 'list'
+  const label = nav.highlight
+  const subject = props.frame?.anchors.find((a) => a.kind === 'star' && a.selected)
+  const active = nav.fieldGuide
+    ? nav.subjects
+        .filter((s) => list || s.target.id === label?.target.id)
+        .map((s) => ({ id: s.target.id, name: s.target.name, x: s.x, y: s.y }))
+    : subject
+      ? [subject]
+      : []
+  const held = obstacles.value.slice()
+  return active.flatMap((item, index) => {
+    const { id, x, y, name } = item
+    const length = list ? 30 : Math.max(65, name.length * 8 + 40)
+    const side = markerSide(x, y, size.value, length, held)
+    if (
+      !side ||
+      held.some((o) => x > o.left - 12 && x < o.right + 12 && y > o.top - 12 && y < o.bottom + 12)
+    )
+      return []
+    const occupied = {
+      left: x + (side < 0 ? -length - 15 : -8),
+      right: x + (side > 0 ? length + 15 : 8),
+      top: y - 19,
+      bottom: y + 19,
+    }
+    held.push(occupied)
+    const picked = !list || label?.target.id === id
+    return [{ id, name, x, y, side, occupied, picked, number: list ? index + 1 : 0 }]
+  })
+})
+const placed = computed(() => {
+  if (!props.frame) return null
+  const present = new Set(markers.value.map((m) => m.id))
+  const frame = present.size
+    ? { ...props.frame, anchors: props.frame.anchors.filter((a) => !present.has(a.id)) }
+    : props.frame
+  return layout(frame, obstacles.value.concat(markers.value.map((m) => m.occupied)), measure)
+})
+function choose(id: string, picked: boolean) {
+  if (!nav.fieldGuide) nav.center(id)
+  else if (picked) nav.identifySubject(id)
+  else nav.fieldPick = id
+}
 // Keep small type legible even when the drawing itself is very subtle.
 const opacity = computed(() => Math.min(1, (props.frame?.opacity ?? 0) ** 0.25 + 0.12))
 
@@ -59,7 +112,9 @@ function measureHUD() {
     )
       areas.push(box)
   }
+  size.value = root.value.clientWidth
   obstacles.value = areas
+  nav.setGuideObstacles(areas)
 }
 function refresh() {
   const main = root.value?.closest('main')
@@ -75,6 +130,7 @@ function refresh() {
   resize?.observe(main)
   measureHUD()
 }
+watch(() => nav.fieldGuide, refresh, { flush: 'post' })
 function fonts() {
   if (!root.value) return
   font = getComputedStyle(root.value).fontFamily
@@ -167,9 +223,98 @@ function markerStyle(a: GuideAnchor) {
       </span>
     </template>
   </div>
+  <div v-if="markers.length" class="field-markers carbon-surface">
+    <button
+      v-for="marker in markers"
+      :key="marker.id"
+      type="button"
+      :class="{ left: marker.side < 0, numbered: marker.number, chosen: marker.picked }"
+      :aria-label="
+        (nav.fieldGuide ? (marker.picked ? 'Identify ' : 'Highlight ') : 'Center ') +
+        marker.name +
+        ' in the sky'
+      "
+      :style="{ left: marker.x + 'px', top: marker.y + 'px' }"
+      @click="choose(marker.id, marker.picked)"
+    >
+      <i aria-hidden="true"></i>
+      <span
+        >{{ marker.number || marker.name
+        }}<component
+          v-if="!marker.number"
+          :is="nav.fieldGuide ? ChevronRight : LocateFixed"
+          :size="13"
+          aria-hidden="true"
+      /></span>
+    </button>
+  </div>
 </template>
 
 <style scoped>
+.field-markers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.field-markers button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  position: absolute;
+  pointer-events: auto;
+  transform: translate(-8px, -50%);
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--carbon-text);
+  padding: 0;
+  font: 500 13px/1.25 var(--carbon-sans);
+}
+.field-markers button.left {
+  transform: translate(calc(-100% + 8px), -50%);
+  flex-direction: row-reverse;
+}
+.field-markers button i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px #f5f6f8cb,
+    0 1px 4px #0007;
+}
+.field-markers button span {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  background: var(--carbon-field);
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-weight: 550;
+  box-shadow: var(--carbon-shadow);
+  white-space: nowrap;
+}
+.field-markers button.numbered span {
+  padding: 0;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+}
+.field-markers button.chosen span {
+  background: var(--carbon-main);
+  color: var(--carbon-ink);
+  font-weight: 600;
+}
+.field-markers button:focus-visible span {
+  color: var(--carbon-focus-text);
+  background: var(--carbon-focus);
+}
+@media (forced-colors: active) {
+  .field-markers button i {
+    border: 1px solid CanvasText;
+  }
+}
+
 .sky-annotations {
   position: absolute;
   inset: 0;

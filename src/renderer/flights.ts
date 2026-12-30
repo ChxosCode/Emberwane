@@ -48,6 +48,8 @@ import panoramaVertex from './shaders/panorama.vert.glsl?raw'
 
 export interface FlightFrame extends FlightExposure {
   readonly enhanced: boolean
+  /** Presentation-only multiplier. Lighting and readings use the unscaled solution. */
+  readonly displayGain?: number
 }
 
 /** Conservative rejection only. Intervals crossing a screen edge or the
@@ -144,7 +146,7 @@ function lightBuffer(drawable: Points | Mesh<InstancedBufferGeometry>) {
   ) => {
     count = 0
     mask = clip
-    gain = (frame.enhanced ? 40 : 1) * scale
+    gain = (frame.displayGain ?? (frame.enhanced ? 40 : 1)) * scale
     // With culling the all-sky estimate may be thousands of times larger
     // than the batch in the camera. Grow on demand for the visible subset.
     if (!clip) reserve(exposureCapacity(frame))

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { research } from '../exploration/research'
 import { weatherLabel } from '../observer/observationWeather'
 import {
   computed,
@@ -750,13 +751,13 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
                 {{ showingAll ? 'Selected only' : 'All ' + events.length }}
               </button>
               <button
-                v-if="!editing && (events.length || author.state.undo)"
+                v-if="research && !editing && (events.length || author.state.undo)"
                 @click="manage(() => author.list(selectedId ?? undefined))"
               >
                 Manage
               </button>
             </div>
-            <FirstMeteor v-if="!events.length && !editing" @leave="go()" />
+            <FirstMeteor v-if="research && !events.length && !editing" @leave="go()" />
             <p v-else-if="!events.length">
               {{
                 file
@@ -822,10 +823,11 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
                   :aria-description="item.description"
                   @click="requestExit(() => go(() => author.inspect(item.event)))"
                 >
-                  Inspect
+                  {{ research ? 'Inspect' : 'Replay' }}
                 </button>
                 <button
                   :aria-description="item.description"
+                  v-if="research"
                   @click="manage(() => author.edit(item.event))"
                 >
                   Edit
@@ -863,12 +865,12 @@ defineExpose({ escape, captureDraft, stop: preview.stop })
                 </button>
               </div>
               <details v-if="!editing">
-                <summary>Details and actions</summary>
+                <summary>{{ research ? 'Details and actions' : 'Details' }}</summary>
                 <p>
                   {{ meteorTime(item.event.entry.utcMs) }} · {{ item.event.definition.role }} ·
                   {{ item.event.definition.placement ? 'Relocated' : 'Original location' }}
                 </p>
-                <div class="row">
+                <div v-if="research" class="row">
                   <button @click="manage(() => author.rename(item.event))">Rename</button>
                   <button
                     :disabled="events.length >= meteorLimit"

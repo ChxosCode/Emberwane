@@ -11,6 +11,7 @@ export interface Population {
 }
 
 export interface Shower {
+  readonly meteorControls?: import('./controls').MeteorControls
   readonly id: string
   readonly version: number
   readonly name: string

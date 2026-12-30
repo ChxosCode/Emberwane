@@ -5,6 +5,7 @@ import { useCalculationTiming } from './calculationTiming'
 // Resolve only the selected destination. Successful modules can be reused on
 // return, but a stale rejection must never open an error over another study.
 const loaders = {
+  Replay: () => import('../components/MeteorReplay.vue'),
   Flight: () => import('../components/FlightInspector.vue'),
   Train: () => import('../components/TrainInspector.vue'),
   Recovery: () => import('../components/RecoveryInspector.vue'),
@@ -24,6 +25,7 @@ export function useWorkspaceModules(
   hold: (held: boolean, from?: WorkspaceRequest['from']) => void,
   launchingExample: () => boolean,
 ) {
+  const MeteorReplay = shallowRef<Inspector<'Replay'>>()
   const FlightInspector = shallowRef<Inspector<'Flight'>>()
   const TrainInspector = shallowRef<Inspector<'Train'>>()
   const RecoveryInspector = shallowRef<Inspector<'Recovery'>>()
@@ -41,7 +43,11 @@ export function useWorkspaceModules(
       name,
       from:
         retry?.from ??
-        (launchingExample() ? 'guided' : name === 'Flight' ? 'observation' : 'flight'),
+        (launchingExample()
+          ? 'guided'
+          : name === 'Flight' || name === 'Replay'
+            ? 'observation'
+            : 'flight'),
       failures: retry?.failures ?? 0,
       failed: false,
     }
@@ -70,6 +76,8 @@ export function useWorkspaceModules(
           return request('Recovery', (c) => (RecoveryInspector.value = c), retry)
       } else if (ui.trainMode) {
         if (!TrainInspector.value) return request('Train', (c) => (TrainInspector.value = c), retry)
+      } else if (ui.replayOnly) {
+        if (!MeteorReplay.value) return request('Replay', (c) => (MeteorReplay.value = c), retry)
       } else if (!FlightInspector.value)
         return request('Flight', (c) => (FlightInspector.value = c), retry)
     }
@@ -79,13 +87,14 @@ export function useWorkspaceModules(
   }
 
   watch(
-    () => [ui.inspecting, ui.trainMode, ui.recoveryMode],
+    () => [ui.inspecting, ui.trainMode, ui.recoveryMode, ui.replayOnly],
     () => load(),
   )
   onBeforeUnmount(() => {
     pending.value = null
   })
   return {
+    MeteorReplay,
     FlightInspector,
     TrainInspector,
     RecoveryInspector,
@@ -93,8 +102,12 @@ export function useWorkspaceModules(
     phase: timing.phase,
     // Resolve the actual inspector before its destination can replace a live visit.
     // Warming an import cannot mount anything or take ownership of playback.
-    async preload(kind: 'observation' | 'flight' | 'train' | 'recovery') {
+    async preload(kind: 'observation' | 'flight' | 'train' | 'recovery', guided = false) {
       if (kind === 'observation') return
+      if (guided && kind === 'flight') {
+        MeteorReplay.value ??= (await loaders.Replay()).default
+        return
+      }
       FlightInspector.value ??= (await loaders.Flight()).default
       if (kind === 'train') TrainInspector.value ??= (await loaders.Train()).default
       if (kind === 'recovery') RecoveryInspector.value ??= (await loaders.Recovery()).default

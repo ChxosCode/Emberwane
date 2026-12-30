@@ -1,9 +1,35 @@
 <script setup lang="ts">
-import { ChevronRight, Cloud, ListVideo, MapPin, Orbit, Sparkles, Waves } from '@lucide/vue'
-import { auroraPresets } from '../../simulation/aurora/config'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import {
+  Activity,
+  ArrowUpRight,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Cloud,
+  Compass,
+  Info,
+  ListVideo,
+  MapPin,
+  Mountain,
+  Orbit,
+  Play,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  Tags,
+  Waves,
+} from '@lucide/vue'
 import { useAurora } from '../../observer/useAurora'
+import { useCelestial } from '../../observer/useCelestial'
+import { fieldNote, fieldPosition } from '../../observer/fieldGuide'
+import type { FeaturedMeteor } from '../../observer/examples'
 import type { SkyPage } from './skyRoutes'
+import { magnitude } from '../../observer/measurements'
 import showerArt from '../../assets/highlights/shower.jpg?no-inline'
+import perseidArt from '../../assets/highlights/example-perseids.jpg?no-inline'
+import nightArt from '../../assets/highlights/example-milky.jpg?no-inline'
 import auroraArt from '../../assets/highlights/aurora.jpg?no-inline'
 
 const props = defineProps<{
@@ -11,93 +37,610 @@ const props = defineProps<{
   active: boolean
   count: number
   clouds: string
+  visible: boolean
+  list: boolean
+  featured: FeaturedMeteor | null
 }>()
-const emit = defineEmits<{ open: [page: SkyPage, event: MouseEvent] }>()
+const emit = defineEmits<{
+  open: [page: SkyPage, event: MouseEvent]
+  replay: [meteor: FeaturedMeteor]
+  activity: []
+  explore: []
+  identify: []
+}>()
+const nav = useCelestial()
 const aurora = useAurora()
-const subjects = [
-  { page: 'place', icon: MapPin, title: 'Observation', hint: 'Time, location & landscape' },
-  { page: 'shower', icon: Orbit, title: 'Meteors', hint: 'Shower, sightings & authored meteors' },
-  { page: 'atmosphere', icon: Waves, title: 'Atmosphere', hint: 'Clouds, aurora & sky conditions' },
-  {
+const folded = ref(false)
+const focus = computed(() => nav.highlight)
+const index = computed(() => nav.subjects.findIndex((s) => s.target.id === focus.value?.target.id))
+function toggleNote(id: string) {
+  nav.fieldPick = id
+  folded.value = !folded.value
+}
+function cycle(direction: number) {
+  const list = nav.subjects
+  const item = list[(index.value + direction + list.length) % list.length]
+  if (item) nav.fieldPick = item.target.id
+}
+watch(
+  () => (props.visible ? (props.list ? 'list' : 'highlights') : null),
+  (page) => nav.setFieldGuide(page, () => emit('identify')),
+  { immediate: true },
+)
+onBeforeUnmount(() => nav.setFieldGuide(null))
+
+const hero = computed(() => {
+  if (props.featured && props.active) {
+    const august = props.featured.id === 'watchPerseids'
+    const subtitle = folded.value
+      ? Math.round(props.featured.endMs - props.featured.onsetMs) + ' ms crossing'
+      : august
+        ? 'A flash over Pegasus'
+        : 'A flash near Polaris'
+    return {
+      title: props.shower ?? (august ? 'Perseids' : 'Geminids'),
+      subtitle,
+      image: august ? perseidArt : showerArt,
+      action: 'Replay',
+      page: 'shower',
+    } as const
+  }
+  if (aurora.config.enabled)
+    return {
+      title: 'Aurora',
+      subtitle: aurora.config.placement.kind === 'oval' ? 'Auroral oval' : 'Creative placement',
+      image: auroraArt,
+      action: 'Adjust',
+      page: 'aurora',
+    } as const
+  if (props.shower)
+    return {
+      title: props.shower,
+      subtitle: props.active ? 'Shower in season' : 'Meteor flights off',
+      image: props.shower === 'Perseids' ? perseidArt : showerArt,
+      action: props.active ? 'Activity' : 'Meteors',
+      page: 'shower',
+    } as const
+  return {
+    title: 'Quiet sky',
+    subtitle: 'Between supported showers',
+    image: nightArt,
+    action: 'Explore',
     page: 'stars',
-    icon: Sparkles,
-    title: 'Stars & planets',
-    hint: 'Comets, sky display & guides',
-  },
+  } as const
+})
+function activate(event: MouseEvent) {
+  if (hero.value.action === 'Replay' && props.featured) emit('replay', props.featured)
+  else if (hero.value.action === 'Activity') emit('activity')
+  else if (hero.value.action === 'Explore') emit('explore')
+  else emit('open', hero.value.page, event)
+}
+const destinations = [
+  { id: 'place', label: 'Observation', icon: MapPin },
+  { id: 'shower', label: 'Meteors', icon: Orbit },
+  { id: 'atmosphere', label: 'Environment', icon: Mountain },
+  { id: 'aurora', label: 'Aurora', icon: Waves },
+  { id: 'clouds', label: 'Clouds', icon: Cloud },
+  { id: 'stars', label: 'Stars & planets', icon: Sparkles },
+  { id: 'guides', label: 'Sky guides', icon: Compass },
 ] as const
 </script>
 
 <template>
-  <section class="sky-highlights" aria-label="Highlights">
-    <div class="sky-summary">
-      <div class="sky-list-title">
-        <strong>In this sky</strong>
-        <button type="button" class="carbon-button all" @click="emit('open', 'overview', $event)">
-          View all <ChevronRight :size="15" aria-hidden="true" />
+  <section v-if="visible" aria-label="Highlights" class="guided" :class="{ compact: folded }">
+    <template v-if="!list">
+      <div class="feature">
+        <button type="button" class="subject" @click="emit('open', hero.page, $event)">
+          <i class="picture" :class="{ streak: hero.action === 'Replay' }" aria-hidden="true"
+            ><img :src="hero.image" alt="" decoding="async"
+          /></i>
+          <span
+            ><strong>{{ hero.title }}</strong
+            ><small>{{ hero.subtitle }}</small></span
+          >
+        </button>
+        <button type="button" class="carbon-primary" @click="activate">
+          <Play v-if="hero.action === 'Replay'" fill="currentColor" aria-hidden="true" />
+          <ArrowUpRight v-else aria-hidden="true" />{{ hero.action }}
         </button>
       </div>
-      <div class="sky-previews">
-        <button type="button" class="sky-preview" @click="emit('open', 'shower', $event)">
-          <img v-if="shower" :src="showerArt" loading="lazy" decoding="async" alt="" />
-          <b>{{ props.shower ?? 'Quiet sky' }}</b><small>{{
-            !shower
-              ? 'No supported shower in season'
-              : active
-                ? 'Meteor shower'
-                : 'Meteor flights off'
-          }}</small>
+      <div v-if="focus" class="suggestion">
+        <button
+          type="button"
+          class="carbon-button note"
+          :aria-expanded="!folded"
+          aria-controls="star-note"
+          @click="toggleNote(focus.target.id)"
+        >
+          <Star aria-hidden="true" /><span
+            ><b>{{ focus.target.name }}</b>
+            <small
+              >{{ focus.target.constellation }} · {{ fieldPosition(focus.target.position!) }}</small
+            ></span
+          ><component :is="folded ? ChevronDown : ChevronUp" aria-hidden="true" />
+        </button>
+        <p id="star-note" v-show="!folded">{{ fieldNote(focus.target) }}</p>
+        <div class="row">
+          <button
+            type="button"
+            class="carbon-button identify"
+            :aria-label="'Identify ' + focus.target.name"
+            @click="nav.identifySubject(focus.target.id)"
+          >
+            <Info v-if="!folded" aria-hidden="true" />Identify
+          </button>
+          <template v-if="nav.subjects.length > 1">
+            <button
+              v-if="!folded"
+              type="button"
+              class="carbon-icon prev"
+              aria-label="Previous subject"
+              @click="cycle(-1)"
+            >
+              <ChevronLeft aria-hidden="true" />
+            </button>
+            <small v-if="!folded">{{ index + 1 }} / {{ nav.subjects.length }}</small>
+            <button type="button" class="carbon-icon" aria-label="Next subject" @click="cycle(1)">
+              <ChevronRight aria-hidden="true" />
+            </button>
+          </template>
+        </div>
+      </div>
+      <p v-else class="empty">
+        No clear highlights in this view. Look around or choose Find to locate an object.
+      </p>
+      <div class="base">
+        <button class="carbon-button" type="button" @click="emit('open', 'shower', $event)">
+          <SlidersHorizontal aria-hidden="true" />Meteors
+        </button>
+        <button class="carbon-button" type="button" @click="emit('open', 'atmosphere', $event)">
+          <Mountain aria-hidden="true" />Environment
+        </button>
+      </div>
+    </template>
+    <template v-else>
+      <div class="options">
+        <label
+          >In view
+          <select v-model="nav.order" aria-label="Order observing list">
+            <option value="view">Highlights</option>
+            <option value="brightness">Star brightness</option>
+            <option value="altitude">Altitude</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          class="carbon-button"
+          :aria-pressed="nav.guides.starNames"
+          @click="nav.guides.starNames = !nav.guides.starNames"
+        >
+          <Tags aria-hidden="true" />Star names
+        </button>
+      </div>
+      <div
+        v-for="({ target, brightness }, number) in nav.subjects"
+        :key="target.id"
+        class="list-item"
+      >
+        <button
+          type="button"
+          :aria-pressed="number === index"
+          :aria-label="'Highlight ' + target.name"
+          :aria-description="'Marker ' + (number + 1) + ' · ' + fieldPosition(target.position!)"
+          class="carbon-button object"
+          @click="nav.fieldPick = target.id"
+        >
+          <span>{{ number + 1 }}</span><b>{{ target.name }}</b>
+          <small>{{ fieldPosition(target.position!) }}</small>
+          <small>{{ brightness === null ? target.group : magnitude(brightness) + ' mag' }}</small>
+        </button>
+        <div v-if="number === index" class="summary">
+          <p>{{ fieldNote(target) }}</p>
+          <button
+            type="button"
+            class="carbon-button identify"
+            :aria-label="'Identify ' + target.name"
+            @click="nav.identifySubject(target.id)"
+          >
+            Identify
+          </button>
+        </div>
+      </div>
+      <p v-if="!nav.subjects.length" class="empty">
+        No clear highlights here. Find a star, planet or historical comet to check its visibility.
+      </p>
+      <nav class="directory" aria-label="Browse by subject">
+        <button
+          v-if="active && shower"
+          type="button"
+          class="carbon-button"
+          @click="emit('activity')"
+        >
+          <Activity aria-hidden="true" />Meteor activity<small>{{ shower }}</small
+          ><ChevronRight />
         </button>
         <button
-          v-if="aurora.config.enabled"
+          v-for="item in destinations"
+          :key="item.id"
           type="button"
-          class="sky-preview"
-          aria-label="Aurora"
-          :aria-description="auroraPresets[aurora.config.preset]"
-          @click="emit('open', 'aurora', $event)"
+          class="carbon-button"
+          @click="emit('open', item.id, $event)"
         >
-          <img :src="auroraArt" loading="lazy" decoding="async" alt="" />
-          <b>Aurora</b><small>{{ auroraPresets[aurora.config.preset] }}</small>
+          <component :is="item.icon" aria-hidden="true" />{{ item.label }}
+          <small v-if="item.id === 'clouds'">{{ clouds || 'Off' }}</small>
+          <small v-if="item.id === 'aurora'">{{ aurora.config.enabled ? 'On' : 'Off' }}</small>
+          <ChevronRight aria-hidden="true" />
         </button>
-      </div>
-      <button
-        v-if="count"
-        type="button"
-        class="carbon-button summary-link"
-        @click="emit('open', 'overview', $event)"
-      >
-        <ListVideo :size="17" aria-hidden="true" />Authored meteors
-        <small>{{ count }} {{ count === 1 ? 'entry' : 'entries' }}</small>
-        <ChevronRight :size="15" aria-hidden="true" />
-      </button>
-      <button
-        v-if="clouds"
-        type="button"
-        class="carbon-button summary-link"
-        :aria-description="clouds"
-        @click="emit('open', 'clouds', $event)"
-      >
-        <Cloud :size="17" aria-hidden="true" />Clouds
-        <small aria-hidden="true">{{ clouds }}</small>
-        <ChevronRight :size="15" aria-hidden="true" />
-      </button>
-    </div>
-    <nav class="subject-list" aria-label="Browse by subject">
-      <strong>Browse by subject</strong>
-      <button
-        v-for="{ page, icon, title, hint } in subjects"
-        :key="page"
-        type="button"
-        class="carbon-button subject"
-        :aria-label="title"
-        :aria-description="hint"
-        @click="emit('open', page, $event)"
-      >
-        <component :is="icon" :size="18" aria-hidden="true" />
-        <span
-          >{{ title }}<small>{{ hint }}</small></span
+        <button
+          v-if="count"
+          type="button"
+          class="carbon-button"
+          @click="emit('open', 'overview', $event)"
         >
-        <ChevronRight :size="15" aria-hidden="true" />
-      </button>
-    </nav>
+          <ListVideo aria-hidden="true" />Saved meteors<small>{{ count }}</small
+          ><ChevronRight aria-hidden="true" />
+        </button>
+      </nav>
+    </template>
   </section>
 </template>
+
+<style scoped>
+.guided {
+  padding: 11px 12px 0;
+  container-type: inline-size;
+}
+.guided button:not(.carbon-icon) {
+  min-width: 0;
+}
+.guided small,
+.guided p {
+  font-size: 13px;
+  font-weight: 420;
+  line-height: 1.4;
+  color: var(--carbon-soft);
+}
+.feature,
+.row,
+.base,
+.suggestion .note span,
+.options,
+.options label,
+.object,
+.summary,
+.compact .suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.feature {
+  position: relative;
+  isolation: isolate;
+  min-height: 86px;
+  background: #10141c;
+  border-radius: 5px;
+  overflow: hidden;
+  align-items: end;
+}
+.feature .subject {
+  flex: 1;
+  text-align: left;
+  padding: 11px 0 11px 11px;
+  align-self: stretch;
+  display: flex;
+  align-items: end;
+  color: #fff;
+}
+.subject .picture,
+.subject:before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+  z-index: -2;
+}
+.subject:before {
+  content: '';
+  z-index: -1;
+  background:
+    linear-gradient(0deg, #090c13e8, transparent 82%),
+    linear-gradient(90deg, #090c1380, transparent);
+}
+.subject span {
+  display: grid;
+  gap: 2px;
+}
+.subject strong {
+  font: 600 18px/1.2 var(--carbon-sans);
+  letter-spacing: -0.45px;
+}
+.subject small {
+  color: #edf0f5;
+}
+.feature .carbon-primary {
+  margin: 0 10px 10px 0;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.feature .carbon-primary svg {
+  width: 14px;
+}
+.suggestion {
+  padding: 6px 0 10px;
+}
+.suggestion .note {
+  width: 100%;
+  text-align: left;
+  gap: 7px;
+  padding: 2px 3px;
+}
+.suggestion .note b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.suggestion .note span {
+  flex: 1;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 1px 8px;
+}
+.suggestion .note span small {
+  font-size: 12.5px;
+}
+.suggestion .note svg {
+  width: 16px;
+}
+.suggestion p {
+  margin: 2px 3px 9px;
+  color: #dbdee3;
+  font-size: 14px;
+}
+.row button,
+.identify {
+  background: var(--carbon-field);
+}
+.prev {
+  margin-left: auto;
+}
+.base,
+.directory {
+  border-top: 1px solid var(--carbon-line);
+  margin-inline: -12px;
+  padding: 5px 8px;
+}
+.base button {
+  flex: 1;
+  padding-inline: 5px;
+}
+.compact .feature {
+  min-height: 56px;
+  align-items: center;
+  background: var(--carbon-field);
+}
+.compact .subject {
+  padding: 0;
+  align-items: center;
+  gap: 9px;
+}
+.compact .subject .picture {
+  position: static;
+  width: 66px;
+  height: 56px;
+  z-index: 0;
+}
+.compact .subject:before {
+  display: none;
+}
+.compact .subject strong {
+  font-size: 15px;
+}
+.compact .subject small {
+  font-size: 12px;
+  color: var(--carbon-soft);
+}
+.compact .feature .carbon-primary {
+  margin: 5px 7px 5px 0;
+}
+.compact .suggestion {
+  padding-bottom: 6px;
+}
+.compact .suggestion .note {
+  flex: 1;
+}
+.compact .suggestion .note span {
+  display: grid;
+}
+.empty {
+  margin: 12px 2px;
+}
+.options {
+  justify-content: space-between;
+  margin-bottom: 7px;
+  flex-wrap: wrap;
+}
+.options label {
+  font-size: 13px;
+}
+.options select {
+  background: var(--carbon-field);
+  border: 0;
+  border-radius: var(--carbon-control);
+  font: 500 13px var(--carbon-sans);
+  min-height: var(--carbon-row);
+  padding: 4px;
+}
+.options button {
+  padding-inline: 5px;
+  font-size: 13px;
+}
+.object {
+  width: 100%;
+  padding: 4px 7px;
+  min-height: 40px;
+  text-align: left;
+}
+.object span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--carbon-field);
+  flex-shrink: 0;
+}
+.object[aria-pressed='true'] span {
+  background: var(--carbon-main);
+  color: var(--carbon-ink);
+}
+.object b {
+  font-weight: 550;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.object small {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.summary {
+  margin: 5px 3px 8px 12px;
+}
+.summary p {
+  margin: 0;
+  flex: 1;
+}
+.directory {
+  display: grid;
+  padding-bottom: 8px;
+  margin-top: 8px;
+}
+.directory .carbon-button {
+  justify-content: flex-start;
+  min-height: 40px;
+}
+.directory .carbon-button svg:last-child {
+  margin-left: auto;
+}
+@container (max-width:290px) {
+  .compact .note svg:first-child,
+  .compact .subject .picture {
+    display: none;
+  }
+  .compact .subject {
+    padding-left: 8px;
+  }
+  .object {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .object small:last-child {
+    display: none;
+  }
+  .row .identify {
+    padding-inline: 6px;
+  }
+  .row {
+    gap: 5px;
+  }
+  .subject strong {
+    font-size: 16px;
+  }
+  .feature .carbon-primary {
+    padding-inline: 7px;
+  }
+  .feature .subject {
+    padding-left: 8px;
+  }
+  .feature .subject small {
+    font-size: 12px;
+  }
+  .base button {
+    font-size: 13px;
+    white-space: nowrap;
+    padding-inline: 2px;
+    gap: 5px;
+  }
+}
+@media (hover: hover) {
+  .row button:hover,
+  .identify:hover {
+    background: var(--carbon-hover);
+  }
+  .subject:hover {
+    background: #ffffff09;
+  }
+}
+@media (forced-colors: active) {
+  .subject img,
+  .subject:before {
+    display: none;
+  }
+}
+.picture {
+  overflow: hidden;
+}
+.picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  filter: brightness(1.5);
+}
+.streak:after,
+.streak:before {
+  content: '';
+  position: absolute;
+  left: 53%;
+  top: 65%;
+  pointer-events: none;
+  z-index: 1;
+}
+.streak:after {
+  width: 56px;
+  height: 1.8px;
+  transform-origin: 100% 50%;
+  transform: translate(-100%, -50%) rotate(55deg);
+  background: linear-gradient(90deg, transparent 0%, #ffc58079 50%, #fff 95%);
+  filter: drop-shadow(1px 0 2px #adc3ff);
+}
+.streak:before {
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    closest-side,
+    #fff 0%,
+    #fff 10%,
+    #bfd8ff84 22%,
+    #b7caff22 56%,
+    transparent
+  );
+}
+.compact .subject .picture {
+  position: relative;
+  flex: none;
+}
+.compact .streak:after {
+  width: 32px;
+}
+.compact .streak:before,
+.compact .streak:after {
+  left: 61%;
+}
+@media (forced-colors: active) {
+  .subject .picture {
+    display: none;
+  }
+}
+@container (max-width:252px) {
+  .base button svg {
+    display: none;
+  }
+  .compact .note span small {
+    font-size: 12px;
+  }
+}
+</style>

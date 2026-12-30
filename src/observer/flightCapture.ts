@@ -62,6 +62,7 @@ export function captureFlight(
   const range = context.graphRange
   return {
     ...experimentInputs(ui),
+    ...(ui.replayOnly && { guided: true }),
     entry: { id, showerId, showerVersion, populationId, utcMs },
     skyPeakMs: ui.originalSkyPeakMs,
     model: ui.current,

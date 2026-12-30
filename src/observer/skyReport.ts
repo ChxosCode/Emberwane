@@ -62,10 +62,26 @@ export function summarize(startMs: number, peaks: readonly ReportSighting[]): Sk
   return { startMs, candidates, brightest, obscured, easiest, expected, seen }
 }
 
-export type Search = 'previous' | 'next' | 'sighting'
+export type Search = 'previous' | 'next' | 'sighting' | 'crossing'
 export const SEARCH_MINUTES = 10
 
 export function neighbor(report: SkyReport, direction: Search, time: number, selectedId?: string) {
+  // The Guided search looks anywhere above the horizon. Prefer the best
+  // contrast left in this minute, without a fixed gaze or observer draw.
+  if (direction === 'crossing') {
+    let best: ReportSighting | undefined
+    for (const candidate of report.candidates) {
+      if (candidate.bestMs <= time || candidate.probability < 0.5 || candidate.cloudObscured)
+        continue
+      if (
+        !best ||
+        candidate.probability > best.probability ||
+        (candidate.probability === best.probability && candidate.receivedMag < best.receivedMag)
+      )
+        best = candidate
+    }
+    return best
+  }
   const at = report.candidates.findIndex((s) => s.flight.entry.id === selectedId)
   if (direction === 'previous') {
     for (let i = report.candidates.length - 1; i >= 0; i--) {

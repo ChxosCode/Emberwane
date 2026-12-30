@@ -117,6 +117,7 @@ export function describeSky({
 }
 
 interface ObserverState {
+  guided?: import('../simulation/arrivals/controls').MeteorControls | undefined
   landscapeName?: string
   sky: Pick<SkySnapshot, 'site' | 'utcMs' | 'shower' | 'exploration'> | null
   camera: Readonly<View>
@@ -159,6 +160,7 @@ export function describeView({
   elapsed,
   entriesEnabled,
   referenceAzimuth,
+  guided,
   inspection: ui,
   endMs,
   recovery,
@@ -199,7 +201,20 @@ export function describeView({
           }).format(new Date(utc)),
       ])
     if (landscapeName) rows.push(['Landscape', landscapeName + ' · illustrative'])
-    if (ui.flightsEnabled || ui.inspecting) {
+    if (guided && (ui.flightsEnabled || ui.inspecting)) {
+      rows.push(
+        [
+          'Meteor display',
+          guided.brightness === 1 ? 'Natural brightness' : guided.brightness + '× display gain',
+        ],
+        ['Activity', guided.activity + '% of the seasonal rate'],
+        [
+          'Fireball frequency',
+          ['Natural', 'Occasional', 'More frequent', 'Frequent'][guided.fireballs]!,
+        ],
+      )
+      if (guided.originalSeed !== undefined) rows.push(['Meteor pattern', 'Regenerated'])
+    } else if (ui.flightsEnabled || ui.inspecting) {
       rows.push(
         ['Sky model', name(ui.skyModel)],
         ['Reference field', fieldDirection(referenceAzimuth)],
@@ -209,8 +224,8 @@ export function describeView({
         ],
       )
     }
-    if (ui.selected) rows.push(['Entry', ui.selected.id])
-    if (ui.inspecting) {
+    if (!guided && ui.selected) rows.push(['Entry', ui.selected.id])
+    if (!guided && ui.inspecting) {
       rows.push(
         ['Flight model', name(ui.current)],
         ['Applied result', flightSource(ui)],

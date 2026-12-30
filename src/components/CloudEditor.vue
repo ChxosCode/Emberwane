@@ -14,6 +14,8 @@ import {
   ArrowUp,
   Check,
 } from '@lucide/vue'
+import { research } from '../exploration/research'
+import PinRange from './PinRange.vue'
 import type { Observer } from '../observer/scenarioPreview'
 import { chanceLabel } from '../observer/flightVisibility'
 import { obstructionFor } from '../observer/terrain'
@@ -38,12 +40,19 @@ const { app, available, visible } = defineProps<{
   visible: boolean
 }>()
 const tab = defineModel<'weather' | 'placements'>('tab', { required: true })
-const emit = defineEmits<{ quality: [event: MouseEvent]; locate: [] }>()
+const emit = defineEmits<{
+  quality: [event: MouseEvent]
+  locate: []
+  pin: [key: 'coverage' | 'scale' | 'speed']
+}>()
 const c = app.clouds
 const quality = useCloudQuality()
 const preset = computed(() => cloudPreset(c.current))
 const appliedPreset = computed(() => (c.saved?.enabled ? preset.value : ''))
 const group = ['coverage', 'scale', 'development', 'speed', 'heading'] as const
+function canPin(key: CloudInput) {
+  return key === 'coverage' || key === 'scale' || key === 'speed'
+}
 const count = computed(() => c.current.regions.length)
 const selected = computed(() => c.current.regions.find((x) => x.id === c.selected))
 const atLimit = computed(() => count.value >= regionLimit)
@@ -135,7 +144,10 @@ function choose(e: Event) {
 }
 function regenerate() {
   const seed = (c.current.seed + 1 + Math.floor(Math.random() * 999999)) % 1000000
-  void c.edit({ kind: 'seed', seed }, 'New cloud pattern · ' + seed)
+  void c.edit(
+    { kind: 'seed', seed },
+    research ? 'New cloud pattern · ' + seed : 'New cloud pattern applied.',
+  )
 }
 function applySeed() {
   if (seedValid.value)
@@ -284,26 +296,32 @@ function accept() {
                   :style="{ transform: 'rotate(' + c.current.heading + 'deg)' }"
                 />
               </div>
-              <CloudRange
-                :name="label(key)"
-                :value="c.current[key]"
-                :text="shown(key)"
-                :announce-position="key === 'coverage'"
-                :min="cloudRanges[key][1]"
-                :max="cloudRanges[key][2]"
-                :step="cloudRanges[key][3]"
+              <PinRange
+                :name="canPin(key) ? 'cloud ' + label(key).toLowerCase() : ''"
                 :disabled="c.pending"
-                :hint="
-                  key === 'heading'
-                    ? 'Direction of travel, clockwise from north.'
-                    : key === 'coverage'
-                      ? 'Amount generated, from zero to heavy broken.'
-                      : undefined
-                "
-                @preview="c.slide({ kind: 'controls', patch: { [key]: $event } })"
-                @commit="c.finishSlider"
-                @discard="c.cancel"
-              />
+                @pin="canPin(key) && emit('pin', key)"
+              >
+                <CloudRange
+                  :name="label(key)"
+                  :value="c.current[key]"
+                  :text="shown(key)"
+                  :announce-position="key === 'coverage'"
+                  :min="cloudRanges[key][1]"
+                  :max="cloudRanges[key][2]"
+                  :step="cloudRanges[key][3]"
+                  :disabled="c.pending"
+                  :hint="
+                    key === 'heading'
+                      ? 'Direction of travel, clockwise from north.'
+                      : key === 'coverage'
+                        ? 'Amount generated, from zero to heavy broken.'
+                        : undefined
+                  "
+                  @preview="c.slide({ kind: 'controls', patch: { [key]: $event } })"
+                  @commit="c.finishSlider"
+                  @discard="c.cancel"
+                />
+              </PinRange>
             </template>
             <small>{{
               c.current.speed
@@ -318,11 +336,13 @@ function accept() {
             type="button"
             class="carbon-button action"
             :disabled="c.pending || !c.current.coverage"
+            data-cloud-regenerate
+            aria-description="Change the generated cloud pattern while keeping your placements."
             @click="regenerate"
           >
             <Dices aria-hidden="true" />Regenerate
           </button>
-          <details class="secondary">
+          <details v-if="research" class="secondary">
             <summary>
               Weather seed <span>{{ c.current.seed }}</span>
             </summary>
@@ -516,14 +536,17 @@ function accept() {
         <summary>Conditions</summary>
         <small v-if="c.editing">Previewing changes · Finish editing to refresh readings.</small>
         <template v-else-if="reading">
-          <small>Snapshot · {{ new Date(reading.utcMs).toISOString().slice(11, 23) }} UTC</small>
+          <small
+            >Snapshot ·
+            {{ new Date(reading.utcMs).toISOString().slice(11, research ? 23 : 19) }} UTC</small
+          >
           <small>{{
             skyAngles(reading.direction.azimuthDeg, reading.direction.altitudeDeg)
           }}</small>
           <small v-if="moved" class="warn" role="status">
             Previous direction. Refresh to measure here.
           </small>
-          <dl>
+          <dl v-if="research">
             <dt>Open sky</dt>
             <dd>{{ reading.open === null ? 'Unavailable' : openSkyLabel(reading.open) }}</dd>
             <template
@@ -540,9 +563,18 @@ function accept() {
             <dt>Placements</dt>
             <dd>{{ count }}</dd>
           </dl>
-          <small
+          <dl v-else>
+            <dt>Direct light at center</dt>
+            <dd>{{ reading.center === null ? 'Obstructed' : chanceLabel(reading.center) }}</dd>
+            <dt>Open sky</dt>
+            <dd>{{ reading.open === null ? 'Unavailable' : openSkyLabel(reading.open) }}</dd>
+          </dl>
+          <small v-if="research"
             >Open sky estimates the share above the landscape that passes at least 95% of direct
             light.</small
+          >
+          <small v-else
+            >Open sky estimates how much of the sky above the landscape is nearly cloud-free.</small
           >
         </template>
         <button

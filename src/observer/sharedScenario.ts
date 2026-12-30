@@ -49,7 +49,7 @@ export function sharedScenario(saved: Scenario, draft: ReturnType<typeof sharing
       ? {
           ...rest,
           formatVersion:
-            saved.sky.exploration || saved.sky.atmosphere
+            saved.sky.exploration || saved.sky.atmosphere || saved.sky.meteorControls
               ? saved.formatVersion
               : saved.meteors
                 ? authoredScenarioVersion

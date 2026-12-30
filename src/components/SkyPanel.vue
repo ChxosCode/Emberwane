@@ -2,6 +2,8 @@
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import {
   Activity,
+  List,
+  Orbit,
   ArrowLeft,
   ChevronRight,
   ChevronUp,
@@ -40,6 +42,12 @@ import AuroraRange from './AuroraRange.vue'
 import { cloudRanges } from '../simulation/clouds/config'
 import SkyGuideControls from './SkyGuideControls.vue'
 import ConditionsPanel from './ConditionsPanel.vue'
+import GuidedMeteors from './carbon/GuidedMeteors.vue'
+import GuidedPins from './carbon/GuidedPins.vue'
+import type { Channel } from './carbon/adjustments'
+import { research } from '../exploration/research'
+import type { FeaturedMeteor } from '../observer/examples'
+import ResearchHighlights from './carbon/ResearchHighlights.vue'
 import CarbonHighlights from './carbon/CarbonHighlights.vue'
 import CarbonAstronomy from './carbon/CarbonAstronomy.vue'
 import CarbonComposition from './carbon/CarbonComposition.vue'
@@ -75,6 +83,8 @@ const emit = defineEmits<{
   settings: []
   travel: [editor: 'time' | 'location']
   activity: []
+  replay: [meteor: FeaturedMeteor]
+  explore: []
   look: [az: number, alt: number]
 }>()
 const conditions = defineModel<Conditions>('conditions', { required: true })
@@ -105,12 +115,16 @@ const live = computed(() => (inComposition.value ? section.value : page.value))
 const cloudTab = ref<CloudTab>('weather')
 const isConditions = computed(() => live.value === 'conditions' || live.value === 'display')
 const folded = ref(false)
+const pinKey = ref<Channel>()
+const pinGroup = useTemplateRef('pinGroup')
 const foldedLive = computed(() =>
-  live.value === 'aurora' && aurora.config.enabled
-    ? 'aurora'
-    : live.value === 'clouds' && props.app.clouds.saved?.enabled
-      ? 'clouds'
-      : null,
+  live.value === 'shower' && !research
+    ? 'shower'
+    : live.value === 'aurora' && aurora.config.enabled
+      ? 'aurora'
+      : live.value === 'clouds' && props.app.clouds.saved?.enabled
+        ? 'clouds'
+        : null,
 )
 const quiet = computed(() => props.app.travel.natural && !props.app.travel.season)
 const showerName = computed(() => (quiet.value ? null : props.sky.shower.name))
@@ -309,7 +323,12 @@ function close() {
   section.value = null
   void nextTick(focusLauncher)
 }
+function pin(key: Channel) {
+  fold()
+  pinKey.value = key
+}
 function fold() {
+  pinKey.value = undefined
   expanded.value = false
   folded.value = true
   nav.findOpen = false
@@ -378,6 +397,7 @@ function centerRadiant() {
   revealObject()
 }
 function dismiss() {
+  if (pinGroup.value?.dismiss()) return
   if (folded.value) return close()
   if (inComposition.value && composition.value?.dismissSelection()) return
   back()
@@ -421,45 +441,57 @@ defineExpose({
     class="carbon-box sky-folded"
     :class="{ 'folded-live': foldedLive }"
   >
-    <div class="folded-head">
-      <button type="button" class="carbon-button" @click="resume">
-        <ChevronUp :size="16" aria-hidden="true" /><span>{{ foldLabel }}</span
-        ><span v-if="foldedLive">Edit</span>
-      </button>
-      <button
-        type="button"
-        class="carbon-icon"
-        aria-label="Close folded sky controls"
-        @click="close"
-      >
-        <X aria-hidden="true" />
-      </button>
-    </div>
-    <AuroraRange
-      v-if="folded && foldedLive === 'aurora'"
-      name="Brightness"
-      :value="aurora.config.brightness"
-      @change="aurora.patch({ brightness: $event })"
+    <GuidedPins
+      v-if="!research && foldedLive && folded"
+      ref="pinGroup"
+      :app="app"
+      :layer="foldedLive"
+      :initial="pinKey"
+      @resume="resume"
+      @close="close"
     />
-    <CloudRange
-      v-if="folded && foldedLive === 'clouds'"
-      name="Coverage"
-      :value="app.clouds.current.coverage"
-      :text="app.clouds.current.coverage + ' / ' + cloudRanges.coverage[2]"
-      :min="cloudRanges.coverage[1]"
-      :max="cloudRanges.coverage[2]"
-      :step="cloudRanges.coverage[3]"
-      :disabled="app.clouds.pending"
-      @preview="app.clouds.slide({ kind: 'controls', patch: { coverage: $event } })"
-      @commit="app.clouds.finishSlider"
-      @discard="app.clouds.cancel"
-    />
+    <template v-else>
+      <div class="folded-head">
+        <button type="button" class="carbon-button" @click="resume">
+          <ChevronUp :size="16" aria-hidden="true" /><span>{{ foldLabel }}</span
+          ><span v-if="foldedLive">Edit</span>
+        </button>
+        <button
+          type="button"
+          class="carbon-icon"
+          aria-label="Close folded sky controls"
+          @click="close"
+        >
+          <X aria-hidden="true" />
+        </button>
+      </div>
+      <AuroraRange
+        v-if="folded && foldedLive === 'aurora'"
+        name="Brightness"
+        :value="aurora.config.brightness"
+        @change="aurora.patch({ brightness: $event })"
+      />
+      <CloudRange
+        v-if="folded && foldedLive === 'clouds'"
+        name="Coverage"
+        :value="app.clouds.current.coverage"
+        :text="app.clouds.current.coverage + ' / ' + cloudRanges.coverage[2]"
+        :min="cloudRanges.coverage[1]"
+        :max="cloudRanges.coverage[2]"
+        :step="cloudRanges.coverage[3]"
+        :disabled="app.clouds.pending"
+        @preview="app.clouds.slide({ kind: 'controls', patch: { coverage: $event } })"
+        @commit="app.clouds.finishSlider"
+        @discard="app.clouds.cancel"
+      />
+    </template>
   </div>
   <aside
     v-show="expanded"
     ref="panel"
     id="sky-details"
     class="panel map-panel ui-drawer carbon-sky carbon-box"
+    :data-guided="research ? undefined : page"
     tabindex="-1"
     aria-label="Sky map details"
     :class="{ folded: !expanded, 'sky-composition': inComposition, 'sky-search': page === 'find' }"
@@ -495,9 +527,18 @@ defineExpose({
       >
         <ArrowLeft aria-hidden="true" />
       </button>
-      <h2>{{ skyTitles[page] }}</h2>
+      <Orbit v-if="!research && page === 'highlights'" aria-hidden="true" :size="17" />
+      <h2>{{ research && page === 'highlights' ? 'Sky' : skyTitles[page] }}</h2>
       <button
-        v-show="page === 'highlights'"
+        v-if="!research && page === 'highlights'"
+        type="button"
+        class="carbon-button guided-list"
+        @click="go('list', $event)"
+      >
+        <List aria-hidden="true" /> View all
+      </button>
+      <button
+        v-show="research && page === 'highlights'"
         type="button"
         class="carbon-button sky-find"
         @click="openFind"
@@ -523,6 +564,23 @@ defineExpose({
     </div>
     <div v-show="!inComposition && page !== 'find'" ref="body" class="map-details">
       <CarbonHighlights
+        v-if="!research"
+        v-show="page === 'highlights' || page === 'list'"
+        :visible="visible && expanded && (page === 'highlights' || page === 'list')"
+        :list="page === 'list'"
+        :featured="app.featured.value"
+        :shower="showerName"
+        :active="flights"
+        :count="app.authored.value.events.length"
+        :clouds="app.clouds.saved?.enabled ? app.clouds.label : ''"
+        @open="go"
+        @replay="emit('replay', $event)"
+        @activity="emit('activity')"
+        @explore="emit('explore')"
+        @identify="suspend"
+      />
+      <ResearchHighlights
+        v-else
         v-show="page === 'highlights'"
         :shower="showerName"
         :active="flights"
@@ -539,7 +597,7 @@ defineExpose({
             conditionsSummary(conditions) +
             ' · ' +
             landscapes[landscape.id].name +
-            ' · Reference observer and appearance'
+            ' · Natural light and appearance'
           "
           @click="go('conditions', $event)"
         >
@@ -663,7 +721,19 @@ defineExpose({
               <ArrowLeft aria-hidden="true" />Return to demo
             </button>
           </div>
-          <div v-show="live === 'shower'" class="carbon-page meteor-display">
+          <GuidedMeteors
+            v-if="!research && live === 'shower'"
+            :app="app"
+            :sky="sky"
+            :quiet="quiet"
+            v-model:flights="flights"
+            v-model:flashes="flashes"
+            @activity="emit('activity')"
+            @pin="pin"
+            @center="centerRadiant"
+            @explore="emit('explore')"
+          />
+          <div v-if="research" v-show="live === 'shower'" class="carbon-page meteor-display">
             <p v-if="!app.travel.natural">
               This observation uses a fixed shower. Seasonal switching is off.
             </p>
@@ -803,6 +873,7 @@ defineExpose({
               :is="cloudEditor"
               v-if="cloudEditor"
               v-model:tab="cloudTab"
+              @pin="pin"
               :app="app"
               :available="optics.conditions.atmosphere === 2"
               :visible="visible && expanded && live === 'clouds'"
@@ -826,6 +897,7 @@ defineExpose({
             <component
               v-if="editor"
               :is="editor"
+              @pin="pin"
               :visible="visible && expanded && live === 'aurora'"
               :site="sky.site"
               :optics="optics"

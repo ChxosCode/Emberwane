@@ -7,15 +7,16 @@ import { ephemerisAt } from '../src/astronomy/ephemeris'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const field = (p: Page, name: string) => p.getByLabel(name, { exact: true })
 test.use({ reducedMotion: 'reduce' })
-async function configure(p: Page) {
-  await p.goto('/')
+async function configure(p: Page, url = '/') {
+  await p.goto(url)
   await button(p, 'Pause').click()
   await openObservationSettings(p)
   await chooseShower(p, 'PER')
 }
 
 test('seasonal activity is separate from the flight and marker switches', async ({ page: p }) => {
-  await p.goto('/')
+  // Entry markers and the local entry ledger are retained in research.
+  await p.goto('/?research')
   await button(p, 'Pause').click()
   await seekUtc(p, '2026-04-10T08:01:20.000Z')
   await p.setViewportSize({ width: 320, height: 568 })
@@ -47,9 +48,7 @@ test('seasonal activity is separate from the flight and marker switches', async 
   await expect(field(p, 'Simulation UTC')).toHaveAttribute('datetime', '2026-08-13T08:01:20.000Z')
 })
 
-test('the live activity label follows a real stream boundary in both directions', async ({
-  page: p,
-}) => {
+function beforePerseidSeason() {
   // A stream can be active for only part of a minute. Use the published
   // curve rather than the rounded date range or the local number of entries.
   let first = Date.UTC(2026, 6, 1) / 1000,
@@ -60,8 +59,31 @@ test('the live activity label follows a real stream boundary in both directions'
     if (streamMetrics(perseidShower, sky.solarLongitudeJ2000Deg, 0).activity > 0) last = mid
     else first = mid
   }
-  const at = new Date((last - 5) * 1000).toISOString()
-  await configure(p)
+  return new Date((last - 5) * 1000).toISOString()
+}
+
+test('Guided Highlights follows the stream boundary both ways without needing an entry', async ({
+  page: p,
+}) => {
+  const at = beforePerseidSeason()
+  await p.goto('/')
+  await button(p, 'Pause').click()
+  await seekUtc(p, at)
+  await button(p, 'Sky').click()
+  const highlights = p.getByRole('region', { name: 'Highlights' })
+  await expect(highlights.getByText('Quiet sky', { exact: true })).toBeVisible()
+  await p.keyboard.press('l')
+  await expect(highlights.getByText('Perseids', { exact: true })).toBeVisible()
+  await p.keyboard.press('j')
+  await expect(highlights.getByText('Quiet sky', { exact: true })).toBeVisible()
+  await expect(field(p, 'Simulation UTC')).toHaveAttribute('datetime', at)
+})
+
+test('the research activity label follows a real stream boundary in both directions', async ({
+  page: p,
+}) => {
+  const at = beforePerseidSeason()
+  await configure(p, '/?research')
   await field(p, 'Start date (UTC)').fill(at.slice(0, 10))
   await field(p, 'Start time (UTC)').fill(at.slice(11, 19))
   await button(p, 'Restart observation').click()

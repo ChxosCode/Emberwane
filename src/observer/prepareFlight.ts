@@ -1,3 +1,4 @@
+import { withMeteorControls } from '../simulation/arrivals/controls'
 import { effectScope, shallowRef, watch } from 'vue'
 import type { Investigation } from '../persistence/workspace'
 import type { Scenario } from '../scenarios'
@@ -43,7 +44,9 @@ export async function prepareFlight(
   const def = meteors?.find((m) => m.id === flight.entry.id)
   const resolved = def && resolveMeteor(def, sky.epochUtcMs)
   if (resolved && !resolved.ok) throw Error('Invalid authored meteor.')
-  const shower = resolved?.value.shower ?? showerRegistry.get(sky.shower.id, sky.shower.version)
+  const shower =
+    resolved?.value.shower ??
+    withMeteorControls(showerRegistry.get(sky.shower.id, sky.shower.version), sky.meteorControls)
   const entry = resolved?.value.incident ?? createEntryLookup(sky.seed, shower)(flight.entry)
   if (!entry || (!def && entry.massMg < sky.minimumMg))
     throw new Error('The meteor is missing from this sky.')

@@ -3,10 +3,12 @@ import { shallowRef } from 'vue'
 export type CarbonSection =
   'conditions' | 'display' | 'shower' | 'place' | 'aurora' | 'clouds' | 'guides'
 export type CloudTab = 'weather' | 'placements'
-export type SkyPage = 'highlights' | 'find' | 'overview' | 'atmosphere' | 'stars' | CarbonSection
+export type SkyPage =
+  'highlights' | 'list' | 'find' | 'overview' | 'atmosphere' | 'stars' | CarbonSection
 
 export const skyTitles: Record<SkyPage, string> = {
-  highlights: 'Sky',
+  highlights: 'Highlights',
+  list: 'Observing list',
   overview: 'In this sky',
   find: 'Find',
   place: 'Observation',
@@ -23,6 +25,7 @@ export const skyTitles: Record<SkyPage, string> = {
 // Find and the subject directory share these destinations. The same editor
 // can also appear beside the composition, without becoming a second page.
 export const skyDestinations = {
+  list: 'list',
   aurora: 'aurora',
   auroraSeed: 'aurora',
   clouds: 'clouds',

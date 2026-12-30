@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { research } from '../exploration/research'
 import {
   ArrowLeft,
   ChevronRight,
@@ -94,7 +95,12 @@ const actions = computed(() =>
         props.sky.events,
         props.active,
         props.clouds,
-        { featured: props.featured, opening: props.opening, cloudEditing: props.cloudEditing },
+        {
+          guided: !research,
+          featured: props.featured,
+          opening: props.opening,
+          cloudEditing: props.cloudEditing,
+        },
       )
     : [],
 )

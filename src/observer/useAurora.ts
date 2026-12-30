@@ -38,7 +38,7 @@ export function locateAurora(env: Environment, utcMs: number, blocked: Hooks['bl
     outsideOval,
   })
   if (!field || (!cfg?.green && !cfg?.violet && !cfg?.red))
-    return absent('No emission. Check brightness, coverage and emission.')
+    return absent('No emission. Increase brightness or coverage, or restore the preset.')
   const { before, after, mix } = field
   let peak = 1e-7,
     hidden = false,
@@ -83,7 +83,7 @@ export function locateAurora(env: Environment, utcMs: number, blocked: Hooks['bl
         'The oval is out of sight at Kp ' + cfg.kp + '. Raise Kp or switch to Creative placement.',
         true,
       )
-    return absent('The display is out of sight. Relocate it or check the emission settings.')
+    return absent('The display is out of sight. Try relocating it or restoring the preset.')
   }
   const light = env.sample(target, utcMs)
   if (light.skyMag < 13.5 && light.sunFraction > 0.5)

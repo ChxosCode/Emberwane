@@ -1525,3 +1525,21 @@ describe('Shared inspection clock', () => {
     expect(session.inspecting).toBe(false)
   })
 })
+
+it('keeps Guided playback on the witnessed solution and skips unrelated model comparisons', () => {
+  const ui = useFlightInspection()
+  ui.replayOnly = true
+  ui.select(first, true)
+  expect(ui.current).toBe('empirical')
+  expect(ui.active?.entry.id).toBe(first.id)
+  expect(ui.pending).toEqual([])
+  expect(workers).toHaveLength(0)
+  ui.dismiss()
+  ui.skyModel = 'classical'
+  ui.select(first, true)
+  expect(ui.pending).toEqual(['classical'])
+  workers[0]!.reply()
+  expect(ui.active?.model).toBe('classical')
+  expect(ui.pending).toEqual([])
+  expect(ui.stop).toBe(ui.active!.endMs + LIGHT_HISTORY_MS)
+})

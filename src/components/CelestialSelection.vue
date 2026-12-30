@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { useShower } from '../observer/shower'
-import { Search, ChevronDown, Crosshair, Info, LocateFixed, Scan, Undo2 } from '@lucide/vue'
+import {
+  ArrowLeft,
+  Search,
+  ChevronDown,
+  Crosshair,
+  Info,
+  LocateFixed,
+  Scan,
+  Undo2,
+} from '@lucide/vue'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { CometId } from '../astronomy/comets/catalog'
 import { cometExamples, type ExampleId } from '../observer/examples'
@@ -9,9 +18,26 @@ import { useNavigationSurface } from '../observer/navigationSurfaces'
 import { cometPlacement } from '../observer/cometPlacement'
 import CometReadings from './CometReadings.vue'
 import PanelClose from './PanelClose.vue'
+import GuideIdentification from './carbon/GuideIdentification.vue'
+import { research as researchMode } from '../exploration/research'
 
-defineProps<{ covered: boolean; fromFind?: boolean; activeExample?: ExampleId | null }>()
-const emit = defineEmits<{ results: []; visitComet: [id: CometId]; observeComet: [id: CometId] }>()
+const props = withDefaults(
+  defineProps<{
+    research?: boolean
+    lastMeteor?: boolean
+    covered: boolean
+    fromFind?: boolean
+    activeExample?: ExampleId | null
+  }>(),
+  { research: researchMode },
+)
+const emit = defineEmits<{
+  guide: []
+  lastMeteor: []
+  results: []
+  visitComet: [id: CometId]
+  observeComet: [id: CometId]
+}>()
 const shower = useShower()
 const nav = useCelestial()
 const expanded = ref(false)
@@ -27,6 +53,27 @@ const magnified = computed(() => {
   return !!frame && frame.anchors.some((a) => a.selected && a.radius > 0.07 * frame.height)
 })
 const slim = computed(() => framed.value || magnified.value)
+const guide = computed(
+  () =>
+    !props.research &&
+    !choice.value &&
+    !nav.identifying &&
+    !slim.value &&
+    !!target.value &&
+    ['star', 'moon', 'planet', 'sun'].includes(target.value.kind),
+)
+const fromResults = ref(false)
+let neighbor = false
+function selectNeighbor(id: string) {
+  if (id === target.value?.id) return
+  if (props.fromFind) fromResults.value = true
+  neighbor = true
+  nav.selectNeighbor(id)
+}
+function guideBack() {
+  nav.clear()
+  emit('guide')
+}
 const opposite = ref(false)
 const hovering = ref(false)
 const bounds = shallowRef<DOMRect | null>(null)
@@ -110,7 +157,7 @@ watch(
       if (!readingComet()) placeComet()
       return
     }
-    const side = frame.width >= 560 && frame.height <= 600
+    const side = (guide.value && frame.width >= 860) || (frame.width >= 560 && frame.height <= 600)
     const offset = side ? frame.width / 2 - point.x : point.y - frame.height / 2
     if (Math.abs(offset) > 12) opposite.value = offset > 0
   },
@@ -166,6 +213,12 @@ watch(
 // Follow a committed choice, not the live coordinates. A one-second sky
 // update must never reset the details disclosure or move keyboard focus.
 watch(state, async (key) => {
+  if (neighbor && guide.value) {
+    neighbor = false
+    return
+  }
+  neighbor = false
+  fromResults.value = false
   const ownedFocus = card.value?.contains(document.activeElement)
   opposite.value = false
   hovering.value = false
@@ -182,12 +235,36 @@ watch(state, async (key) => {
   }
 })
 
+watch(
+  expanded,
+  () => {
+    if (guide.value && card.value) {
+      card.value.scrollTop = 0
+      card.value.querySelector('.guide-content')?.scrollTo(0, 0)
+    }
+  },
+  { flush: 'post' },
+)
+
 function close() {
   if (choice.value) nav.dismissChoices()
   else if (nav.identifying || target.value) nav.clear()
   else nav.forgetBack()
 }
-useNavigationSurface(() => card.value, { overlay: true, dismiss: close })
+useNavigationSurface(() => card.value, {
+  overlay: true,
+  dismiss: () => {
+    if (guide.value && expanded.value) {
+      expanded.value = false
+      return
+    }
+    if (nav.guideOrigin && target.value) {
+      guideBack()
+      return
+    }
+    close()
+  },
+})
 function center(id: string) {
   expanded.value = false
   nav.center(id)
@@ -218,7 +295,15 @@ const firstReading = computed(() => {
     ref="card"
     data-guide-obstacle
     class="celestial-card ui-panel ui-drawer"
-    :class="{ 'just-back': state === 'back', slim, magnified, expanded, opposite, apparition }"
+    :class="{
+      'just-back': state === 'back',
+      slim,
+      magnified,
+      expanded,
+      opposite,
+      apparition,
+      guide,
+    }"
     :style="clearance === undefined ? undefined : { '--comet-edge': clearance + 'px' }"
     @pointermove="hovering = $event.pointerType === 'mouse'"
     @pointerleave="hovering = false"
@@ -226,232 +311,262 @@ const firstReading = computed(() => {
     :aria-label="context"
     :aria-describedby="target || choice || nav.identifying ? 'object-heading' : undefined"
   >
-    <div class="heading">
-      <div id="object-heading" class="title">
-        <h2 v-if="choice">Identify object</h2>
-        <h2 v-else-if="nav.identifying">Identify in sky</h2>
+    <GuideIdentification
+      v-if="guide && target"
+      :target="target"
+      v-model:expanded="expanded"
+      :from-find="!!fromFind || fromResults"
+      :last-meteor="!!lastMeteor"
+      @close="close"
+      @guide="guideBack"
+      @results="emit('results')"
+      @center="center(target.id)"
+      @neighbor="selectNeighbor"
+      @last-meteor="emit('lastMeteor')"
+    />
+    <template v-else>
+      <div class="heading">
         <button
-          v-else-if="slim && target"
-          class="figure-title"
+          v-if="nav.guideOrigin && target"
           type="button"
-          aria-controls="celestial-details"
-          :aria-expanded="expanded"
-          @click="expanded = !expanded"
+          class="carbon-icon"
+          aria-label="Back to guide"
+          @click="guideBack"
         >
-          <span>
-            <strong>{{ target.name }}</strong>
-            <small>{{ nav.note ? 'Partial figure' : target.status }}</small>
-          </span>
-          <ChevronDown :size="16" aria-hidden="true" />
+          <ArrowLeft aria-hidden="true" />
         </button>
-        <template v-else-if="target">
-          <h2>{{ target.name }}</h2>
-          <small>{{ target.subtitle }}</small>
-        </template>
-      </div>
-      <button
-        v-if="target?.details.length && !slim"
-        type="button"
-        aria-label="Details"
-        title="Details"
-        class="compact-details ui-icon"
-        :aria-controls="detailsId"
-        :aria-expanded="expanded"
-        @click="expanded = !expanded"
-      >
-        <span v-if="apparition" class="detail-label">Details</span>
-        <Info aria-hidden="true" />
-      </button>
-      <button
-        v-if="slim && target"
-        type="button"
-        class="ui-icon aim"
-        :disabled="!target.canCenter"
-        :aria-label="'Center ' + target.name"
-        :title="'Center ' + target.name"
-        @click="center(target.id)"
-      >
-        <LocateFixed aria-hidden="true" />
-      </button>
-      <button
-        v-if="nav.canBack && !choice && !nav.identifying"
-        type="button"
-        class="back ui-button"
-        @click="nav.back()"
-        title="Return to previous view"
-        aria-label="Return to previous view"
-      >
-        <Undo2 :size="16" aria-hidden="true" /><span>{{
-          state === 'back' ? 'Return to previous view' : 'Previous view'
-        }}</span>
-      </button>
-      <button
-        v-if="fromFind && target"
-        type="button"
-        class="ui-icon"
-        aria-label="Back to results"
-        title="Back to results"
-        @click="emit('results')"
-      >
-        <Search aria-hidden="true" />
-      </button>
-      <PanelClose
-        :label="state === 'back' ? 'Dismiss previous view' : 'Close identification'"
-        @click="close"
-      />
-    </div>
-
-    <div v-if="choice" class="choices">
-      <button
-        v-for="candidate in nav.choices"
-        :key="candidate.id"
-        class="ui-button"
-        :aria-label="candidate.name"
-        :aria-description="candidate.subtitle"
-        @click="nav.select(candidate.id)"
-      >
-        <strong>{{ candidate.name }}</strong><small>{{ candidate.subtitle }}</small>
-      </button>
-    </div>
-    <div v-else-if="nav.identifying" class="identify">
-      <p>Tap a target or aim the crosshair in {{ nav.centerRegion }}.</p>
-      <button type="button" class="ui-button" @click="nav.identifyCenter()">
-        <Crosshair :size="16" aria-hidden="true" /> Identify center
-      </button>
-      <small v-if="nav.note" role="status">{{ nav.note }}</small>
-    </div>
-    <template v-else-if="target">
-      <div class="summary" v-if="!slim">
-        <span v-if="target.constellation && target.kind !== 'constellation'">{{
-          target.constellation
-        }}</span>
-        <span v-if="firstReading && !(expanded && target.comet)"
-          >{{ firstReading[0] }} {{ firstReading[1] }}</span
-        >
-        <span class="status">{{ target.status }}</span>
-      </div>
-      <small v-if="slim && expanded">{{ target.subtitle }}</small>
-      <div v-if="(!slim || expanded) && (target.position || target.comet)" class="readout">
-        <span v-if="target.azimuthDeg !== null"
-          >{{ target.comet ? 'Head az' : 'Az' }}
-          <span class="ui-number">{{ coordinate(target.azimuthDeg, true) }}</span></span
-        >
-        <span v-if="target.altitudeDeg !== null"
-          >Alt <span class="ui-number">{{ coordinate(target.altitudeDeg) }}</span></span
-        >
-        <button
-          v-if="target.details.length && !slim"
-          class="more"
-          type="button"
-          :aria-expanded="expanded"
-          :aria-controls="detailsId"
-          @click="expanded = !expanded"
-        >
-          Details <ChevronDown :size="15" aria-hidden="true" />
-        </button>
-      </div>
-      <small v-if="target.distanceDeg !== null && (!slim || expanded)" class="distance"
-        >{{ target.distanceDeg.toFixed(2) }}° from {{ shower.singular }} radiant</small
-      >
-      <CometReadings
-        v-if="target.cometDetails"
-        :key="target.id"
-        :expanded="expanded"
-        :readings="target.cometDetails"
-      >
-        <div class="comet-actions">
-          <small v-if="target.position && nav.cometStatus === 'preparing'" role="status"
-            >Preparing dust tail…</small
+        <div id="object-heading" class="title">
+          <h2 v-if="choice">Identify object</h2>
+          <h2 v-else-if="nav.identifying">Identify in sky</h2>
+          <button
+            v-else-if="slim && target"
+            class="figure-title"
+            type="button"
+            aria-controls="celestial-details"
+            :aria-expanded="expanded"
+            @click="expanded = !expanded"
           >
-          <div v-if="target.position && nav.cometStatus === 'failed'" role="status" class="actions">
-            <small>Dust tail unavailable.</small>
-            <button type="button" class="ui-button" @click="nav.retryComet()">Retry dust</button>
-          </div>
-          <div v-if="target.position" class="actions">
-            <button
-              type="button"
-              class="ui-button aim"
-              :disabled="!target.canCenter"
-              :aria-label="'Center ' + target.name"
-              @click="center(target.id)"
-            >
-              <LocateFixed :size="16" aria-hidden="true" /> Center
-            </button>
-            <button
-              v-if="target.canFrame"
-              type="button"
-              class="ui-button"
-              @click="nav.frame(target.id)"
-            >
-              <Scan :size="16" aria-hidden="true" /> Frame tail
-            </button>
-            <button
-              v-else-if="target.code && target.constellation"
-              class="ui-button"
-              type="button"
-              @click="nav.showFigure(target.code)"
-            >
-              Show {{ target.constellation }}
-            </button>
-          </div>
+            <span>
+              <strong>{{ target.name }}</strong>
+              <small>{{ nav.note ? 'Partial figure' : target.status }}</small>
+            </span>
+            <ChevronDown :size="16" aria-hidden="true" />
+          </button>
+          <template v-else-if="target">
+            <h2>{{ target.name }}</h2>
+            <small>{{ target.subtitle }}</small>
+          </template>
         </div>
-      </CometReadings>
-      <dl v-else v-show="expanded" id="celestial-details" class="ui-readings">
-        <template
-          v-for="[name, value] in firstReading && !slim ? target.details.slice(1) : target.details"
-          :key="name"
-        >
-          <dt>{{ name }}</dt>
-          <dd>{{ value }}</dd>
-        </template>
-      </dl>
-      <div v-if="target.comet && (expanded || !target.position)" class="actions comet-actions">
         <button
-          v-if="activeExample !== cometExamples[target.comet]"
+          v-if="target?.details.length && !slim"
           type="button"
-          class="ui-button"
-          @click="emit('visitComet', target.comet)"
+          aria-label="Details"
+          title="Details"
+          class="compact-details ui-icon"
+          :aria-controls="detailsId"
+          :aria-expanded="expanded"
+          @click="expanded = !expanded"
         >
-          Visit example
+          <span v-if="apparition" class="detail-label">Details</span>
+          <Info aria-hidden="true" />
         </button>
-        <button type="button" class="ui-button" @click="emit('observeComet', target.comet)">
-          Observe from here…
-        </button>
-      </div>
-      <small v-if="nav.note && (!slim || expanded)" role="status">{{ nav.note }}</small>
-      <div
-        v-if="!target.comet && target.azimuthDeg !== null && (!slim || (magnified && expanded))"
-        class="actions"
-      >
         <button
-          v-if="!magnified"
+          v-if="slim && target"
           type="button"
-          class="ui-button aim"
+          class="ui-icon aim"
           :disabled="!target.canCenter"
           :aria-label="'Center ' + target.name"
+          :title="'Center ' + target.name"
           @click="center(target.id)"
         >
-          <LocateFixed :size="16" aria-hidden="true" /> Center
+          <LocateFixed aria-hidden="true" />
         </button>
         <button
-          v-if="target.kind === 'constellation'"
+          v-if="nav.canBack && !choice && !nav.identifying"
           type="button"
-          class="ui-button"
-          :disabled="!target.canFrame"
-          :aria-label="'Frame constellation ' + target.name"
-          @click="nav.frame(target.id)"
+          class="back ui-button"
+          @click="nav.back()"
+          title="Return to previous view"
+          aria-label="Return to previous view"
         >
-          <Scan :size="16" aria-hidden="true" /> Frame constellation
+          <Undo2 :size="16" aria-hidden="true" /><span>{{
+            state === 'back' ? 'Return to previous view' : 'Previous view'
+          }}</span>
         </button>
         <button
-          v-else-if="target.code && target.constellation"
+          v-if="fromFind && target"
           type="button"
-          class="ui-button"
-          @click="nav.showFigure(target.code)"
+          class="ui-icon"
+          aria-label="Back to results"
+          title="Back to results"
+          @click="emit('results')"
         >
-          Show {{ target.constellation }}
+          <Search aria-hidden="true" />
+        </button>
+        <PanelClose
+          :label="state === 'back' ? 'Dismiss previous view' : 'Close identification'"
+          @click="close"
+        />
+      </div>
+
+      <div v-if="choice" class="choices">
+        <button
+          v-for="candidate in nav.choices"
+          :key="candidate.id"
+          class="ui-button"
+          :aria-label="candidate.name"
+          :aria-description="candidate.subtitle"
+          @click="nav.select(candidate.id)"
+        >
+          <strong>{{ candidate.name }}</strong><small>{{ candidate.subtitle }}</small>
         </button>
       </div>
+      <div v-else-if="nav.identifying" class="identify">
+        <p>Tap a target or aim the crosshair in {{ nav.centerRegion }}.</p>
+        <button type="button" class="ui-button" @click="nav.identifyCenter()">
+          <Crosshair :size="16" aria-hidden="true" /> Identify center
+        </button>
+        <small v-if="nav.note" role="status">{{ nav.note }}</small>
+      </div>
+      <template v-else-if="target">
+        <div class="summary" v-if="!slim">
+          <span v-if="target.constellation && target.kind !== 'constellation'">{{
+            target.constellation
+          }}</span>
+          <span v-if="firstReading && !(expanded && target.comet)"
+            >{{ firstReading[0] }} {{ firstReading[1] }}</span
+          >
+          <span class="status">{{ target.status }}</span>
+        </div>
+        <small v-if="slim && expanded">{{ target.subtitle }}</small>
+        <div v-if="(!slim || expanded) && (target.position || target.comet)" class="readout">
+          <span v-if="target.azimuthDeg !== null"
+            >{{ target.comet ? 'Head az' : 'Az' }}
+            <span class="ui-number">{{ coordinate(target.azimuthDeg, true) }}</span></span
+          >
+          <span v-if="target.altitudeDeg !== null"
+            >Alt <span class="ui-number">{{ coordinate(target.altitudeDeg) }}</span></span
+          >
+          <button
+            v-if="target.details.length && !slim"
+            class="more"
+            type="button"
+            :aria-expanded="expanded"
+            :aria-controls="detailsId"
+            @click="expanded = !expanded"
+          >
+            Details <ChevronDown :size="15" aria-hidden="true" />
+          </button>
+        </div>
+        <small v-if="target.distanceDeg !== null && (!slim || expanded)" class="distance"
+          >{{ target.distanceDeg.toFixed(2) }}° from {{ shower.singular }} radiant</small
+        >
+        <CometReadings
+          v-if="target.cometDetails"
+          :key="target.id"
+          :expanded="expanded"
+          :readings="target.cometDetails"
+        >
+          <div class="comet-actions">
+            <small v-if="target.position && nav.cometStatus === 'preparing'" role="status"
+              >Preparing dust tail…</small
+            >
+            <div
+              v-if="target.position && nav.cometStatus === 'failed'"
+              role="status"
+              class="actions"
+            >
+              <small>Dust tail unavailable.</small>
+              <button type="button" class="ui-button" @click="nav.retryComet()">Retry dust</button>
+            </div>
+            <div v-if="target.position" class="actions">
+              <button
+                type="button"
+                class="ui-button aim"
+                :disabled="!target.canCenter"
+                :aria-label="'Center ' + target.name"
+                @click="center(target.id)"
+              >
+                <LocateFixed :size="16" aria-hidden="true" /> Center
+              </button>
+              <button
+                v-if="target.canFrame"
+                type="button"
+                class="ui-button"
+                @click="nav.frame(target.id)"
+              >
+                <Scan :size="16" aria-hidden="true" /> Frame tail
+              </button>
+              <button
+                v-else-if="target.code && target.constellation"
+                class="ui-button"
+                type="button"
+                @click="nav.showFigure(target.code)"
+              >
+                Show {{ target.constellation }}
+              </button>
+            </div>
+          </div>
+        </CometReadings>
+        <dl v-else v-show="expanded" id="celestial-details" class="ui-readings">
+          <template
+            v-for="[name, value] in firstReading && !slim
+              ? target.details.slice(1)
+              : target.details"
+            :key="name"
+          >
+            <dt>{{ name }}</dt>
+            <dd>{{ value }}</dd>
+          </template>
+        </dl>
+        <div v-if="target.comet && (expanded || !target.position)" class="actions comet-actions">
+          <button
+            v-if="activeExample !== cometExamples[target.comet]"
+            type="button"
+            class="ui-button"
+            @click="emit('visitComet', target.comet)"
+          >
+            Visit example
+          </button>
+          <button type="button" class="ui-button" @click="emit('observeComet', target.comet)">
+            Observe from here…
+          </button>
+        </div>
+        <small v-if="nav.note && (!slim || expanded)" role="status">{{ nav.note }}</small>
+        <div
+          v-if="!target.comet && target.azimuthDeg !== null && (!slim || (magnified && expanded))"
+          class="actions"
+        >
+          <button
+            v-if="!magnified"
+            type="button"
+            class="ui-button aim"
+            :disabled="!target.canCenter"
+            :aria-label="'Center ' + target.name"
+            @click="center(target.id)"
+          >
+            <LocateFixed :size="16" aria-hidden="true" /> Center
+          </button>
+          <button
+            v-if="target.kind === 'constellation'"
+            type="button"
+            class="ui-button"
+            :disabled="!target.canFrame"
+            :aria-label="'Frame constellation ' + target.name"
+            @click="nav.frame(target.id)"
+          >
+            <Scan :size="16" aria-hidden="true" /> Frame constellation
+          </button>
+          <button
+            v-else-if="target.code && target.constellation"
+            type="button"
+            class="ui-button"
+            @click="nav.showFigure(target.code)"
+          >
+            Show {{ target.constellation }}
+          </button>
+        </div>
+      </template>
     </template>
   </section>
 </template>
@@ -873,5 +988,52 @@ dl {
   .slim:not(.expanded) .figure-title {
     gap: var(--space-1);
   }
+}
+.hud .celestial-card.guide {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(344px, 100vw - 2 * var(--carbon-gap));
+  max-height: min(
+    calc(100dvh - var(--reserve-bottom) - var(--reserve-top)),
+    max(160px, 50dvh - var(--reserve-bottom) - 16px)
+  );
+  scroll-padding-block: 55px;
+  overflow-anchor: none;
+}
+@media (min-width: 860px) and (min-height: 601px) {
+  .hud .celestial-card.guide {
+    left: calc(var(--carbon-gap) + 82px);
+    top: calc(var(--carbon-gap) + 63px);
+    bottom: auto;
+    transform: none;
+    max-height: calc(100dvh - var(--reserve-bottom) - var(--carbon-gap) - 63px);
+  }
+  .hud .celestial-card.guide.opposite {
+    left: auto;
+    right: var(--carbon-gap);
+  }
+}
+@media (max-width: 859px) and (min-height: 601px) {
+  .hud .celestial-card.guide {
+    --reserve-top: calc(68px + env(safe-area-inset-top));
+    --reserve-bottom: calc(max(var(--carbon-gap), env(safe-area-inset-bottom)) + 125px);
+    width: min(388px, 100vw - 2 * var(--carbon-gap));
+    max-height: min(
+      calc(100dvh - var(--reserve-bottom) - var(--reserve-top)),
+      max(185px, 52dvh - 80px)
+    );
+  }
+}
+@media (max-height: 600px) and (min-width: 560px) {
+  .hud .celestial-card.guide {
+    width: min(342px, 45vw);
+    max-height: calc(100dvh - var(--reserve-bottom) - 76px);
+  }
+}
+/* The identification card can switch to the top to keep a selected star
+   visible. Give it the same clearance as the open Sky sheet. */
+:global(.hud.carbon:has(.celestial-card.guide) .carbon-footer.compact :is(.bearing, .fov)) {
+  display: none;
 }
 </style>

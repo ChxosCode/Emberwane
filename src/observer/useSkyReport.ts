@@ -214,7 +214,12 @@ export function useSkyReport(
         direction === 'previous' && startMs + MINUTE_MS <= (options!.earliestUtcMs ?? epochMs)
       if (beforeStart || remaining <= 0) {
         searching.value = false
-        const label = direction === 'sighting' ? 'reference sighting' : 'candidate'
+        const label =
+          direction === 'sighting'
+            ? 'reference sighting'
+            : direction === 'crossing'
+              ? 'clear crossing'
+              : 'candidate'
         outcome.value = beforeStart
           ? { kind: 'boundary', message: 'Reached the start of the observation.' }
           : { kind: 'empty', message: `No ${label} within ${SEARCH_MINUTES} adjacent minutes.` }

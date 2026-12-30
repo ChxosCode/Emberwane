@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { research } from '../exploration/research'
+import { observingVisits } from '../exploration/visits'
 import { meteorActionsKey } from '../observer/meteorActions'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
@@ -57,26 +59,24 @@ const stalled = computed(() =>
   props.physicsPhase === 'stalled' ? 'physics' : props.skyPhase === 'stalled' ? 'sky' : null,
 )
 const slow = computed(() => props.physicsPhase === 'slow' || props.skyPhase === 'slow')
-const filters = ['All', 'Watch', 'Investigate', 'Compare'] as const
-const selected = ref<(typeof filters)[number]>('All')
-const destinations = {
-  Watch: [
-    'winter',
-    'watch',
-    'watchPerseids',
-    'moonlit',
-    'sky',
-    'galaxy',
-    'cometNeowise',
-    'cometHaleBopp',
-    'cometMcnaught',
-    'demo',
-  ],
-  Investigate: ['inspect', 'inspectPerseid', 'fireball', 'train'],
-  Compare: ['landscapes', 'split', 'erosion'],
-} satisfies Record<Exclude<(typeof filters)[number], 'All'>, ExampleId[]>
+const destinations: Record<string, readonly ExampleId[]> = research
+  ? {
+      Watch: [
+        ...observingVisits.Skies,
+        ...observingVisits.Meteors.slice(0, 3),
+        ...observingVisits.Comets,
+        'demo',
+      ],
+      Investigate: ['inspect', 'inspectPerseid', 'fireball', 'train'],
+      Compare: ['landscapes', 'split', 'erosion'],
+    }
+  : observingVisits
+const filters = ['All', ...Object.keys(destinations)]
+const selected = ref('All')
 const visibleExamples = computed(() =>
-  selected.value === 'All' ? Object.values(destinations).flat() : destinations[selected.value],
+  selected.value === 'All'
+    ? Object.values(destinations).flat()
+    : (destinations[selected.value] ?? []),
 )
 const teasers: Record<ExampleId, string> = {
   winter: 'Three Geminids under an aurora',
@@ -98,7 +98,7 @@ const teasers: Record<ExampleId, string> = {
   erosion: 'Follow the slower grains',
 }
 function plays(id: ExampleId) {
-  return destinations.Watch.some((key) => key === id)
+  return ['watch', 'sky', 'composition', 'demo'].includes(examples[id].action)
 }
 type Choice = ExampleId | 'custom'
 function label(id: Choice) {
@@ -109,7 +109,7 @@ function description(id: Choice) {
   if (id === 'custom')
     return props.example && props.map
       ? 'Open observation settings for this example.'
-      : 'Choose a shower, place, time and conditions.'
+      : 'Choose a place, time and viewing conditions.'
   return (plays(id) ? 'Plays · ' : 'Paused · ') + examples[id].description
 }
 const options = ref<HTMLElement | null>(null)
@@ -436,7 +436,9 @@ watch(
                   :key="id"
                   type="button"
                   class="visit ui-button"
-                  :class="{ feature: id === 'winter' && selected === 'All' }"
+                  :class="{
+                    feature: (research ? id === 'winter' : id === 'watch') && selected === 'All',
+                  }"
                   :aria-current="example === id ? 'true' : undefined"
                   :aria-label="label(id)"
                   :aria-description="description(id)"
@@ -484,7 +486,7 @@ watch(
                 <Waves :size="16" aria-hidden="true" />
               </button>
               <button
-                v-if="author.events.value.length || author.state.undo"
+                v-if="research && (author.events.value.length || author.state.undo)"
                 class="ui-icon"
                 title="Authored meteors"
                 aria-label="Authored meteors"

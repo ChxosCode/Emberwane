@@ -1,6 +1,7 @@
 import { ephemerisAt } from '../../astronomy/ephemeris'
 import { meanStream } from '../arrivals/kinematics'
 import { resolvePopulations } from '../arrivals/profile'
+import { arrivalStreams } from '../arrivals/streams'
 import { massFractionAbove } from '../arrivals/sampling'
 import type { ShowerDefinition } from './types'
 import { validateDefinition } from './validate'
@@ -25,7 +26,7 @@ function compile(definition: ShowerDefinition) {
   const peak = knots.reduce((max, k) => Math.max(max, k.flux), 0)
   if (!Number.isFinite(peak) || peak <= 0)
     throw new RangeError('Shower needs nonzero finite activity')
-  return { streams, peak, knots, fluxAt }
+  return { streams: arrivalStreams(definition, streams), peak, knots, fluxAt }
 }
 
 const prepared = new WeakMap<ShowerDefinition, ReturnType<typeof compile>>()
@@ -47,8 +48,10 @@ export function streamMetrics(input: ShowerDefinition, longitudeDeg: number, min
     weighted = 0
   for (const stream of streams) {
     const rate = stream.flux(longitudeDeg)
-    total += rate
-    const above = rate * massFractionAbove(stream.mass, minimumMg)
+    // Calendar activity describes the natural season. Only the predicted
+    // flux for this particular sky includes creative arrivals.
+    if (!stream.suffix) total += rate
+    const above = rate * stream.keep * massFractionAbove(stream.mass, minimumMg)
     if (!above) continue
     flux += above
     weighted += above * meanStream(stream.motion, longitudeDeg).geocentricKmS

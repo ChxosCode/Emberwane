@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { research } from '../exploration/research'
+import { withMeteorControls } from '../simulation/arrivals/controls'
 import type { ScenarioOpening, Scenario } from '../scenarios'
 import { placeForSite } from '../exploration/places'
 import { streamForWindow, massForStream } from '../exploration/seasons'
@@ -93,6 +95,7 @@ const flightToggle = useTemplateRef('flightToggle')
 const observerInvalid = shallowRef(false)
 const simulationInvalid = shallowRef(false)
 const selector = useTemplateRef('selector')
+const retainedSeed = shallowRef(false)
 const advanced = useTemplateRef('advanced')
 const landscape = useLandscape()
 const activating = computed(
@@ -376,6 +379,7 @@ function show(
 ) {
   if (dialog.value?.open) return
   const continuing = parked.value && !!draft.value
+  if (!continuing) retainedSeed.value = false
   const restored = continuing ? undefined : takeSetup?.()
   const comet = destination && destination !== 'seed' ? destination : undefined
   if (!continuing) {
@@ -552,7 +556,7 @@ function apply(event: SubmitEvent) {
     if (seasonal.value) {
       const stream = streamForWindow(epochUtcMs)
       setup.minimumMg = massForStream(setup.shower, stream, setup.minimumMg)
-      setup.shower = stream
+      setup.shower = withMeteorControls(stream, source.value?.shower.meteorControls)
     }
   }
   emit('apply', setup, keepOpening.value && !!nextOpening.value, aim.value)
@@ -733,7 +737,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
                     >
                     <dt>Radiant region</dt>
                     <dd>{{ guide.radiantRegion ?? guide.constellation }}</dd>
-                    <template v-for="model in models" :key="model"
+                    <template v-for="model in research ? models : []" :key="model"
                       ><dt>{{ modelLabels[model] }}</dt>
                       <dd class="confidence">{{ confidence(model) }}</dd></template
                     >
@@ -837,7 +841,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
             <h3 class="section-heading">Meteor activity</h3>
             <p v-if="meteorCount" class="season">
               Authored meteors keep their locations and fixed UTCs. Relative times follow the new
-              start. The sky model and mass threshold apply to the generated shower only.
+              start. Meteor frequency affects the generated shower only.
             </p>
             <label class="entries">
               <input
@@ -849,19 +853,22 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
               <span
                 >Show {{ meteorCount ? 'meteor' : shower.singular }} flights<small>{{
                   draft.options.flights
-                    ? 'Watch and inspect meteors.'
+                    ? 'Watch and replay meteors.'
                     : 'Turn on to see meteors in the sky.'
                 }}</small></span
               >
             </label>
+            <p v-if="!research">
+              For live changes to activity, brightness and fireball frequency, use Sky → Meteors.
+            </p>
             <SkyModelSelect
-              v-if="draft.options.flights"
+              v-if="research && draft.options.flights"
               v-model="draft.current.model"
               v-model:profile="draft.current.profile"
               v-model:structure="draft.current.structure"
               explain
             />
-            <label class="entries">
+            <label v-if="research || draft.options.entries" class="entries">
               <input
                 v-model="draft.options.entries"
                 type="checkbox"
@@ -873,17 +880,19 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
               />
               <span>Show entry markers<small>Diagnostic crossings at 120 km altitude.</small></span>
             </label>
-            <details ref="advanced">
+            <details ref="advanced" v-show="research || retainedSeed">
               <summary>
-                <span>Advanced shower settings</span>
+                <span>{{ research ? 'Advanced shower settings' : 'Recovered seed draft' }}</span>
                 <small :class="{ error: simulationInvalid }">{{
                   simulationInvalid
                     ? 'Check simulation seed'
-                    : draft.current.minimumMg + ' mg · Seed ' + draft.options.seed
+                    : research
+                      ? draft.current.minimumMg + ' mg · Seed ' + draft.options.seed
+                      : 'Review the saved value'
                 }}</small>
               </summary>
               <div class="fields">
-                <label
+                <label v-if="research"
                   >{{ meteorCount ? 'Generated min. mass' : 'Min. mass'
                   }}<select
                     class="ui-field"
@@ -904,6 +913,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
                   draft-scope="observation"
                   draft-editor="setup"
                   draft-field="raw.seed"
+                  @draft="retainedSeed ||= $event"
                   name="Simulation seed"
                   :hint="simulationSeedHint"
                   integer
@@ -948,7 +958,7 @@ defineExpose({ show, dismiss, forget, isOpen: () => !!dialog.value?.open })
                 @seed-invalid="observerInvalid = $event"
               />
             </details>
-            <details>
+            <details v-if="research">
               <summary>
                 <span>Display</span><small>{{ displaySummary }}</small>
               </summary>

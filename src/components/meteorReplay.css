@@ -1,0 +1,532 @@
+.meteor-replay {
+  --replay-left: max(var(--carbon-gap), env(safe-area-inset-left));
+  --replay-right: max(var(--carbon-gap), env(safe-area-inset-right));
+  --replay-top: calc(max(var(--carbon-gap), var(--visible-top)) + 58px);
+  --replay-bottom: max(var(--carbon-gap), var(--visible-bottom));
+  --step-height: var(--carbon-row);
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.replay-layout {
+  position: absolute;
+  inset: var(--replay-top) var(--replay-right) var(--replay-bottom) var(--replay-left);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.replay-deck {
+  flex: none;
+  width: min(528px, 100% - 160px);
+  padding: 8px 11px;
+}
+.replay-card {
+  align-self: flex-start;
+  margin-left: 82px;
+  width: 326px;
+  min-height: 0;
+  padding: 0 12px 11px;
+  overflow: auto;
+  scrollbar-color: var(--carbon-line) transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.replay-card.options {
+  width: 300px;
+  margin-left: min(calc(50% - 36px), 100% - 300px);
+}
+.replay-title,
+.replay-values,
+.replay-tools,
+.replay-bar,
+.chart-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.replay-title {
+  padding-block: 4px 2px;
+  margin: 0 -6px 2px 0;
+  position: sticky;
+  top: 0;
+  background: var(--carbon-panel);
+  z-index: 1;
+  font-size: 15px;
+  line-height: 1.24;
+}
+.replay-title strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.replay-card p {
+  margin: 1px 0 9px;
+  color: var(--carbon-soft);
+  line-height: 1.4;
+  font-size: 13px;
+  user-select: text;
+}
+.replay-values {
+  margin: 7px 0 11px;
+  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 0.98fr 1fr 1.08fr;
+}
+.replay-values strong {
+  font-size: 15px;
+  letter-spacing: -0.32px;
+  line-height: 1.34;
+}
+.replay-values small {
+  display: block;
+  font-size: 12px;
+  color: var(--carbon-soft);
+  margin-top: 1px;
+}
+.replay-card dl {
+  font-size: 12.5px;
+  margin: 8px 0;
+  padding-block: 10px;
+  border-block: 1px solid var(--carbon-line);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 8px;
+  color: var(--carbon-soft);
+  user-select: text;
+}
+.replay-card dd {
+  text-align: right;
+  margin: 0;
+  color: var(--carbon-text);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.replay-tools {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.replay-tools button {
+  flex: 1;
+  font-size: 12px;
+  padding-inline: 3px;
+  gap: 4px;
+  background: var(--carbon-field);
+  white-space: nowrap;
+}
+.replay-tools button svg {
+  width: 15px;
+  height: 15px;
+}
+.meteor-replay button[aria-pressed='true'] {
+  background: var(--carbon-main);
+  color: var(--carbon-ink);
+  font-weight: 600;
+}
+.meteor-replay button[aria-pressed='true']:hover {
+  background: white;
+  color: #151515;
+}
+.meteor-replay button + .replay-tools,
+.replay-tools + .replay-options {
+  margin-top: 9px;
+}
+.replay-options {
+  display: grid;
+  gap: 3px;
+}
+.replay-options > span {
+  font-size: 13px;
+  color: var(--carbon-soft);
+}
+.replay-options > .carbon-button {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 13px;
+  padding-inline: 5px;
+}
+.replay-options button span {
+  margin-left: auto;
+  font-size: 12px;
+}
+.replay-options .loop-small,
+.replay-options .peak-small {
+  display: none;
+}
+.replay-bar,
+.chart-label {
+  justify-content: space-between;
+  white-space: nowrap;
+}
+.replay-bar {
+  gap: 3px;
+}
+.replay-bar .replay-back {
+  background: var(--carbon-field);
+  font-size: 13px;
+  gap: 4px;
+  padding-inline: 7px;
+}
+.replay-rate {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.replay-rate select {
+  appearance: none;
+  font: 500 13px var(--carbon-sans);
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+  padding: 0 17px 0 5px;
+  min-height: var(--step-height);
+  color: inherit;
+  border: none;
+  background: transparent;
+  border-radius: var(--carbon-control);
+  cursor: pointer;
+}
+.replay-rate svg {
+  position: absolute;
+  right: 3px;
+  pointer-events: none;
+}
+.replay-rate select:hover {
+  background: var(--carbon-hover);
+}
+.replay-rate:has(select:focus-visible) svg {
+  color: var(--carbon-ink);
+}
+.chart-label {
+  margin-bottom: 2px;
+  padding-inline: 2px;
+  flex-wrap: wrap;
+  color: var(--carbon-soft);
+  font-size: 12.5px;
+  row-gap: 2px;
+}
+.chart-label span:last-child {
+  margin-left: auto;
+}
+.chart-label strong {
+  color: var(--carbon-text);
+}
+.chart-label button {
+  background: var(--carbon-field);
+  font-size: 12px;
+  gap: 3px;
+  padding: 2px 7px;
+}
+.chart-label button svg {
+  width: 14px;
+  height: 14px;
+}
+.brightness {
+  --curve: #bfd9eb;
+  color: var(--curve);
+  position: relative;
+  height: 49px;
+  margin-bottom: 4px;
+}
+.plot {
+  position: absolute;
+  inset: 6px;
+  background: repeating-linear-gradient(to right, var(--carbon-line) 0 1px, transparent 1px 10%);
+}
+.plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.plot i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  left: var(--position);
+  color: var(--carbon-text);
+  border-left: 1px solid currentColor;
+}
+.plot i::after {
+  content: '';
+  position: absolute;
+  bottom: var(--intensity);
+  width: 8px;
+  height: 8px;
+  transform: translate(-56%, 50%);
+  border-radius: 50%;
+  background: currentColor;
+}
+.brightness input {
+  margin: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+  appearance: none;
+  touch-action: pan-y;
+}
+.brightness input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 100%;
+}
+.brightness input::-moz-range-thumb {
+  appearance: none;
+  width: 12px;
+  height: 100%;
+  border: none;
+}
+.brightness:has(input:focus-visible) {
+  background: #354152;
+  border-radius: 4px;
+}
+.brightness:has(input:focus-visible) .plot i::after {
+  width: 11px;
+  height: 11px;
+}
+.meteor-badge {
+  position: absolute;
+  width: 100px;
+  display: grid;
+  justify-items: start;
+  font-size: 13px;
+  line-height: 1.25;
+  min-height: 44px;
+  padding: 5px 9px;
+}
+.meteor-badge:hover {
+  background: var(--carbon-hover);
+}
+@media (max-width: 1024px), (max-height: 600px), (pointer: coarse) {
+  .replay-bar .replay-back span {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 960px) and (min-height: 601px) {
+  .replay-card:not(.options) {
+    align-self: center;
+    width: min(490px, 100% - 168px);
+    margin: 0;
+  }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 600px),
+  (orientation: landscape) and (min-width: 560px) and (max-width: 760px) {
+  .replay-layout {
+    left: calc(var(--replay-left) + 71px);
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 8px;
+  }
+  .replay-card,
+  .replay-card.options {
+    flex: 1;
+    margin: 0;
+    max-width: 315px;
+    max-height: 100%;
+    align-self: flex-end;
+    padding-inline: 9px;
+  }
+  .replay-deck {
+    width: min(55%, 492px);
+    padding: 6px 8px;
+  }
+  .replay-card .replay-title {
+    font-size: 13px;
+    gap: 3px;
+  }
+  .replay-card .replay-title > svg,
+  .replay-tools button svg {
+    display: none;
+  }
+  .replay-card .replay-values strong {
+    font-size: 13px;
+  }
+  .replay-card .replay-values small {
+    font-size: 11.5px;
+  }
+  .replay-tools button {
+    min-height: 35px;
+  }
+  .replay-deck .replay-bar .carbon-icon {
+    min-width: 34px;
+  }
+  .replay-deck .replay-bar .peak {
+    display: none;
+  }
+  .replay-options .peak-small {
+    display: flex;
+  }
+  .brightness {
+    height: 38px;
+  }
+  .replay-bar .replay-back svg {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 675px) {
+  .replay-card dl {
+    grid-template-columns: 1fr;
+    gap: 1px;
+  }
+  .replay-card dd {
+    text-align: left;
+    margin-bottom: 4px;
+  }
+  .replay-values {
+    gap: 3px;
+    grid-template-columns: 1fr;
+  }
+  .replay-values div {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .replay-title .carbon-icon {
+    min-width: 33px;
+    min-height: 34px;
+  }
+  .replay-tools button {
+    flex: 1 0 44%;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px), (max-width: 559px) {
+  .replay-layout {
+    bottom: calc(var(--replay-bottom) + 60px);
+  }
+  .replay-deck,
+  .replay-card,
+  .replay-card.options {
+    margin: 0;
+    width: min(100%, 440px);
+    align-self: center;
+    padding-inline: 10px;
+  }
+  .replay-card .replay-title {
+    gap: 4px;
+    font-size: 14px;
+  }
+  .replay-deck {
+    padding-block: 6px;
+  }
+  .replay-bar .carbon-icon {
+    min-width: 38px;
+  }
+  .replay-tools button {
+    min-height: 38px;
+  }
+  .chart-label {
+    font-size: 12px;
+  }
+  .brightness {
+    height: 45px;
+  }
+}
+@media (max-width: 454px), (orientation: landscape) and (min-width: 560px) and (max-width: 870px) {
+  .replay-bar .peak {
+    display: none;
+  }
+  .replay-options .peak-small {
+    display: flex;
+  }
+  .replay-tools button svg {
+    display: none;
+  }
+}
+@media (max-width: 406px), (orientation: landscape) and (min-width: 560px) and (max-width: 796px) {
+  .replay-bar {
+    gap: 1px;
+  }
+  .replay-bar .replay-back svg {
+    display: none;
+  }
+  .replay-bar .carbon-icon {
+    min-width: 33px;
+  }
+  .replay-bar .replay-back {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .replay-rate select {
+    font-size: 12px;
+    padding-left: 3px;
+  }
+  .chart-label {
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  .chart-label button {
+    padding-inline: 5px;
+    min-height: 34px;
+  }
+}
+@media (max-width: 366px), (orientation: landscape) and (min-width: 560px) and (max-width: 711px) {
+  .replay-bar .loop {
+    display: none;
+  }
+  .replay-options .loop-small {
+    display: flex;
+  }
+  .replay-values strong {
+    font-size: 13.5px;
+  }
+  .replay-values small {
+    font-size: 11px;
+  }
+  .replay-bar {
+    flex-wrap: wrap;
+  }
+  .replay-tools {
+    gap: 3px;
+  }
+  .replay-tools button {
+    padding-inline: 2px;
+  }
+}
+@media (max-height: 420px) and (max-width: 559px) {
+  .replay-layout {
+    display: block;
+    overflow: auto;
+    pointer-events: auto;
+  }
+  .replay-deck,
+  .replay-card {
+    margin-inline: auto;
+  }
+}
+@media (forced-colors: active) {
+  .brightness {
+    color: CanvasText;
+  }
+  .plot i::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .brightness:has(input:focus-visible) {
+    outline: 2px solid Highlight;
+  }
+  .meteor-replay button[aria-pressed='true'] {
+    text-decoration: underline;
+  }
+}
+.compare-sky {
+  font-size: 13px;
+  padding-inline: 5px;
+}
+.compare-sky summary {
+  cursor: pointer;
+  padding-block: 10px;
+  font-weight: 530;
+}
+.compare-sky label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+}
+.compare-sky input[type='range'] {
+  min-width: 0;
+  flex: 1;
+}

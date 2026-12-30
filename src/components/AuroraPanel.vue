@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { research } from '../exploration/research'
+import { hasWorkspaceDrafts } from '../observer/workspaceDrafts'
+import PinRange from './PinRange.vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import {
   Dices,
   LocateFixed,
@@ -24,13 +27,24 @@ import LiveLayerHeader from './LiveLayerHeader.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
 
 const props = defineProps<{ site: ObserverSite; optics: Environment; visible: boolean }>()
-const emit = defineEmits<{ back: []; found: [] }>()
+const emit = defineEmits<{
+  back: []
+  found: []
+  pin: [key: 'brightness' | 'coverage' | 'activity' | 'motion']
+}>()
 const aurora = useAurora()
 const config = computed(() => aurora.config)
 const placement = computed(() => config.value.placement)
 const latitude = computed(() => magneticCoordinates(props.site).latitudeDeg)
 const reading = computed(() => aurora.targetLight ?? props.optics.zenith)
 const seedVersion = ref(0)
+const restoredSeed = ref(!research && hasWorkspaceDrafts('observation', 'aurora', 'seed'))
+const presetField = useTemplateRef('presetField')
+function resolveSeed(editing: boolean) {
+  if (editing) return
+  restoredSeed.value = false
+  void nextTick(() => presetField.value?.focus({ preventScroll: true }))
+}
 const creativeButton = useTemplateRef('creative')
 const primary = [
   ['brightness', 'Brightness'],
@@ -38,12 +52,15 @@ const primary = [
   ['activity', 'Activity'],
   ['motion', 'Movement'],
 ] as const
-const structure = [
+const structureFields = [
   ['thickness', 'Thickness'],
   ['folds', 'Fold depth'],
   ['foldScale', 'Fold scale'],
   ['variation', 'Structural variation'],
 ] as const
+const structure = research
+  ? structureFields
+  : structureFields.filter(([key]) => key === 'folds' || key === 'variation')
 const movement = [
   ['drift', 'Drift'],
   ['waves', 'Wave speed'],
@@ -54,12 +71,15 @@ const emission = [
   ['red', 'Upper red oxygen'],
   ['violet', 'Violet nitrogen'],
 ] as const
-const appearance = [
+const appearanceFields = [
   ['rays', 'Ray density'],
   ['definition', 'Ray definition'],
   ['saturation', 'Saturation'],
   ['glow', 'Glow'],
 ] as const
+const appearance = research
+  ? appearanceFields
+  : appearanceFields.filter(([key]) => key === 'saturation' || key === 'glow')
 const colors = [
   ['upperColor', 'Upper emission'],
   ['primaryColor', 'Primary curtain'],
@@ -105,9 +125,9 @@ function find() {
         <button
           type="button"
           class="carbon-button"
-          :disabled="!aurora.saved"
-          title="Restore aurora preset values including seed and distance. Keep placement mode, bearing and anchor."
-          aria-description="Restores aurora settings including seed and distance. Placement mode, bearing, anchor and clouds stay unchanged."
+          :disabled="!aurora.saved || restoredSeed"
+          title="Restore preset values while keeping placement mode, bearing and anchor."
+          aria-description="Restores aurora settings including pattern and distance. Placement mode, bearing, anchor and clouds stay unchanged."
           @click="restorePreset"
         >
           <RotateCcw :size="15" aria-hidden="true" />Restore preset
@@ -115,6 +135,8 @@ function find() {
       </template>
       <select
         class="ui-field"
+        ref="presetField"
+        :disabled="restoredSeed"
         aria-label="Aurora preset"
         :value="config.preset"
         @change="changePreset"
@@ -122,6 +144,25 @@ function find() {
         <option v-for="(name, id) in auroraPresets" :key="id" :value="id">{{ name }}</option>
       </select>
     </LiveLayerHeader>
+    <div v-if="restoredSeed" class="recovered">
+      <p>
+        Your previous session includes an unfinished aurora seed. Correct it or press Escape to keep
+        the applied pattern before changing presets.
+      </p>
+      <ValidatedNumber
+        inline
+        integer
+        draft-scope="observation"
+        draft-editor="aurora"
+        draft-field="seed"
+        name="Aurora seed"
+        :value="config.seed"
+        :min="0"
+        :max="999999"
+        @draft="resolveSeed"
+        @commit="aurora.patch({ seed: $event })"
+      />
+    </div>
     <p v-if="!config.enabled" class="notice">
       Turn on Aurora to use these settings, or choose another preset to start a new display.
     </p>
@@ -175,7 +216,7 @@ function find() {
         unit="°"
         @change="relocate({ bearingDeg: $event })"
       />
-      <div class="seed">
+      <div v-if="research" class="seed">
         <ValidatedNumber
           :key="seedVersion"
           inline
@@ -201,14 +242,34 @@ function find() {
         </button>
       </div>
       <div class="primary-controls">
-        <AuroraRange
+        <PinRange
           v-for="[key, name] in primary"
           :key="key"
-          :name="name"
-          :value="config[key]"
-          :max="key === 'coverage' ? 1 : 2"
-          @change="aurora.patch({ [key]: $event })"
-        />
+          :name="'aurora ' + name.toLowerCase()"
+          @pin="emit('pin', key)"
+        >
+          <AuroraRange
+            :name="name"
+            :value="config[key]"
+            :max="key === 'coverage' ? 1 : 2"
+            @change="aurora.patch({ [key]: $event })"
+          />
+        </PinRange>
+        <small v-if="!research && !config.motion"
+          >Only the aurora is frozen. Increase Movement to resume.</small
+        >
+        <button
+          v-if="!research"
+          type="button"
+          class="carbon-button regenerate"
+          data-aurora-regenerate
+          :disabled="restoredSeed"
+          aria-label="Regenerate aurora"
+          aria-description="Change the curtain pattern and keep placement and settings."
+          @click="newSeed"
+        >
+          <Dices :size="16" aria-hidden="true" /> Regenerate
+        </button>
       </div>
       <details>
         <summary>
@@ -245,6 +306,7 @@ function find() {
             @change="relocate({ distanceKm: $event })"
           />
           <AuroraRange
+            v-if="research"
             name="Inclination"
             :value="config.inclinationDeg"
             :min="-40"
@@ -271,6 +333,7 @@ function find() {
           @change="aurora.patch({ bands: $event })"
         />
         <AuroraRange
+          v-if="research"
           name="Base altitude"
           :value="config.baseKm"
           :min="80"
@@ -280,6 +343,7 @@ function find() {
           @change="aurora.patch({ baseKm: $event })"
         />
         <AuroraRange
+          v-if="research"
           name="Vertical extent"
           :value="config.extentKm"
           :min="20"
@@ -298,7 +362,7 @@ function find() {
           @change="aurora.patch({ [key]: $event })"
         />
       </details>
-      <details>
+      <details v-if="research">
         <summary>
           <Wind aria-hidden="true" />Movement details<ChevronRight aria-hidden="true" />
         </summary>
@@ -311,7 +375,7 @@ function find() {
           @change="aurora.patch({ [key]: $event })"
         />
       </details>
-      <details>
+      <details v-if="research">
         <summary>
           <AudioLines aria-hidden="true" />Simulated emission<ChevronRight aria-hidden="true" />
         </summary>
@@ -378,7 +442,7 @@ function find() {
         <summary>
           <Sun aria-hidden="true" />Environmental effects<ChevronRight aria-hidden="true" />
         </summary>
-        <template v-if="visible && config.enabled">
+        <template v-if="research && visible && config.enabled">
           <p>
             {{
               aurora.target ? 'Estimate at the brightest visible band' : 'Estimate at the zenith'
@@ -400,7 +464,7 @@ function find() {
             <dd>{{ magnitude(reading.limit) }} mag</dd>
           </dl>
         </template>
-        <p v-if="optics.conditions.limit !== null">
+        <p v-if="research && optics.conditions.limit !== null">
           Manual limit active. The reference observer keeps your selected threshold.
         </p>
         <p v-else>
@@ -425,6 +489,19 @@ function find() {
 </template>
 
 <style scoped>
+.regenerate {
+  width: 100%;
+  background: var(--carbon-field);
+  margin-block: 5px;
+}
+.recovered {
+  margin-block: 8px;
+}
+.recovered p {
+  color: var(--carbon-warning);
+  margin-bottom: 6px;
+}
+
 .aurora {
   font-size: 14px;
   line-height: 1.35;

@@ -1,3 +1,4 @@
+import { publicVisits } from '../../exploration/visits'
 import { showerRegistry } from '../../simulation/showers'
 import { examples, type ExampleId } from '../../observer/examples'
 import { meteorTime } from '../../observer/meteorSummary'
@@ -10,6 +11,9 @@ export type Destination =
   | 'location'
   | 'time'
   | 'speed'
+  | 'lastMeteor'
+  | 'watchAgain'
+  | 'list'
   | 'help'
   | 'simulationSeed'
   | 'replay'
@@ -193,11 +197,12 @@ export function findInObservation(
   events: readonly ResolvedMeteor[],
   active: boolean,
   clouds = 'Off',
-  available: { featured: boolean; opening: boolean; cloudEditing?: boolean } = {
+  available: { guided?: boolean; featured: boolean; opening: boolean; cloudEditing?: boolean } = {
     featured: false,
     opening: false,
   },
 ): SearchResult[] {
+  const guided = available.guided === true
   const q = normalize(query)
   const words = q.split(' ')
   const matches = (name: string) => {
@@ -242,10 +247,70 @@ export function findInObservation(
     }
   }
   const live: Partial<Record<Destination, string>> = { meteors: shower, aurora, clouds }
-  for (const [destination, name, aliases, detail] of destinations) {
+  const guidedDestinations: typeof destinations = [
+    [
+      'list',
+      'Observing list',
+      'view all stars nearby here tonight highlights',
+      'Subjects and controls in this sky',
+    ],
+    [
+      'meteors',
+      'Meteors',
+      'meteor shower brightness activity fireball frequency regenerate natural',
+      'Adjust seasonal activity, brightness and fireballs',
+    ],
+    [
+      'lastMeteor',
+      'Last meteor',
+      'replay last recent streak crossing',
+      'Recall a meteor from your view',
+    ],
+    [
+      'activity',
+      'Meteor activity',
+      'meteors find a meteor bright crossing recent all sky',
+      'Replay a crossing or find another',
+    ],
+    [
+      'replay',
+      'Replay featured meteor',
+      'replay featured inspect',
+      'Pause at the featured crossing',
+    ],
+    ['watchAgain', 'Watch again', 'watch featured replay', 'Play the featured crossing at 1×'],
+    [
+      'conditions',
+      'Sky conditions',
+      'sunlight moonlight visibility light',
+      'Natural light, darkness and clarity',
+    ],
+    [
+      'settings',
+      'Observation settings',
+      'change shower setup restart start',
+      'Review dates and viewing conditions',
+    ],
+    ...destinations.filter(
+      ([id]) =>
+        ![
+          'referenceObserver',
+          'observerSeed',
+          'simulationSeed',
+          'auroraSeed',
+          'cloudSeed',
+          'settings',
+          'conditions',
+          'meteors',
+          'activity',
+          'replay',
+        ].includes(id),
+    ),
+  ]
+  for (const [destination, name, aliases, detail] of guided ? guidedDestinations : destinations) {
     if (
-      (!active && destination === 'activity') ||
-      (!available.featured && destination === 'replay')
+      (!active && (destination === 'activity' || destination === 'lastMeteor')) ||
+      (!available.featured && (destination === 'replay' || destination === 'watchAgain'))
     )
       continue
     if (
@@ -288,7 +353,7 @@ export function findInObservation(
     })
   }
   for (const visit of visits) {
-    if (visit === primary) continue
+    if (visit === primary || (guided && !publicVisits.has(visit.example))) continue
     if (
       q
         ? !matches(visit.name + ' example explore')

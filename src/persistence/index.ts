@@ -184,7 +184,10 @@ function library(db: IDBDatabase) {
         // saved record participates in this transaction, never a private draft.
         const copy = validateSky({
           ...original,
-          formatVersion: atmosphereScenarioVersion,
+          formatVersion:
+            original.sky.meteorControls || original.sky.exploration
+              ? original.formatVersion
+              : atmosphereScenarioVersion,
           sky: { ...original.sky, atmosphere: 2 },
         })
         return copy.ok ? success(insert(tx, title.value, copy.value)) : copy

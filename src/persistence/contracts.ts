@@ -26,10 +26,12 @@ export const auroraCheckpointVersion = 4
 export const atmosphereCheckpointVersion = 5
 export const cloudCheckpointVersion = 6
 export const explorationCheckpointVersion = 7
+export const meteorCheckpointVersion = 8
 
 /** The private envelope follows its own working sky, including parked clouds,
  * independently of the latest named opening and the current editor. */
 export function checkpointVersionFor(scenario: Scenario) {
+  if (scenario.sky.meteorControls) return meteorCheckpointVersion
   if (scenario.sky.exploration) return explorationCheckpointVersion
   if (scenario.clouds) return cloudCheckpointVersion
   if (scenario.sky.atmosphere) return atmosphereCheckpointVersion
@@ -254,7 +256,8 @@ function decodeCheckpoint(
     version !== auroraCheckpointVersion &&
     version !== atmosphereCheckpointVersion &&
     version !== cloudCheckpointVersion &&
-    version !== explorationCheckpointVersion
+    version !== explorationCheckpointVersion &&
+    version !== meteorCheckpointVersion
   )
     return failure('incompatible', 'This checkpoint version is unsupported.')
   const common = ['owner', 'version', 'revision', 'modifiedAt', 'snapshot'] as const

@@ -5,6 +5,8 @@ import {
   clarityPresets as clarity,
 } from '../observer/conditionPresets'
 import { decimal } from '../observer/measurements'
+import { research } from '../exploration/research'
+import { hasWorkspaceDrafts } from '../observer/workspaceDrafts'
 import { computed, ref, useId, useTemplateRef } from 'vue'
 import { useGalaxy } from '../observer/useGalaxy'
 import { useLunarSurface } from '../observer/useLunarSurface'
@@ -23,6 +25,20 @@ import { moonPhaseName } from '../astronomy/moonPhase'
 import { chanceLabel } from '../observer/flightVisibility'
 
 const props = defineProps<{ optics: Environment | null; staged?: boolean; map?: boolean }>()
+const recoveredSeed = ref(
+  !research &&
+    hasWorkspaceDrafts(
+      props.staged || props.map ? 'observation' : 'investigation',
+      props.staged ? 'setup' : 'conditions',
+      props.staged ? 'raw.conditions.observerSeed' : 'observerSeed',
+    ),
+)
+function finishSeed(editing: boolean) {
+  if (research || editing) return
+  recoveredSeed.value = false
+  emit('seedInvalid', false)
+  focusCondition('brightness')
+}
 const settings = defineModel<Conditions>({ required: true })
 const body = useTemplateRef('body')
 const destinations = {
@@ -74,11 +90,25 @@ function numberValue(e: Event) {
 function selectValue(e: Event) {
   return Number((e.target as HTMLSelectElement).value)
 }
+// Use familiar percentage scales while preserving exact optical values
+// from a saved sky until that specific control is moved.
+const pollution = computed(() => Math.round(((22 - settings.value.skyMag) * 100) / 6))
+const haze = computed(() => Math.round(((settings.value.extinction - 0.05) * 100) / 0.75))
+const resetHint = research
+  ? 'Restore brightness, clarity, sunlight, moonlight and reference observer defaults. Keep landscape and appearance.'
+  : 'Restore natural light, clarity and visibility. Keep landscape and appearance.'
 const resetVersion = ref(0)
 function reset() {
   emit('seedInvalid', false)
   resetVersion.value++
-  settings.value = { ...defaultConditions }
+  settings.value = research
+    ? { ...defaultConditions }
+    : {
+        ...defaultConditions,
+        // Restoring visible conditions leaves the private reference field alone.
+        observerSeed: settings.value.observerSeed,
+        azimuthDeg: settings.value.azimuthDeg,
+      }
 }
 const track = (value: number, min: number, max: number) => ({
   '--level': (100 * (value - min)) / (max - min) + '%',
@@ -100,18 +130,25 @@ const track = (value: number, min: number, max: number) => ({
       <small v-else>Applies live</small>
       <button
         type="button"
-        title="Restore brightness, clarity, sunlight, moonlight and reference observer defaults. Keep landscape and appearance."
-        aria-description="Restores brightness, clarity, sunlight, moonlight and reference observer defaults. Keeps landscape and appearance."
+        :title="resetHint"
+        :aria-description="resetHint"
+        :disabled="recoveredSeed"
         aria-label="Reset conditions"
         @click="reset"
       >
         <RotateCcw :size="15" aria-hidden="true" />Reset conditions
       </button>
     </div>
-    <div v-if="map || staged" class="jumps" role="group" aria-label="Jump to condition group">
+    <div
+      v-if="map || (research && staged)"
+      class="jumps"
+      role="group"
+      aria-label="Jump to condition group"
+    >
       <button type="button" @click="focusCondition('brightness')">Visibility</button>
       <button
         type="button"
+        v-if="research"
         aria-label="Reference observer"
         @click="focusCondition('referenceObserver')"
       >
@@ -119,25 +156,34 @@ const track = (value: number, min: number, max: number) => ({
       </button>
       <button v-if="map" type="button" @click="focusCondition('landscape')">Appearance</button>
     </div>
-    <h3 class="section">Visibility at zenith</h3>
-    <dl v-if="optics" class="ui-readings">
-      <dt>Zenith sky <small>mag/arcsec²</small></dt>
-      <dd data-testid="zenith-sky">{{ decimal(optics.zenith.skyMag, 2, true) }}</dd>
-      <template v-if="optics.conditions.aurora">
-        <dt>Aurora at zenith</dt>
-        <dd>{{ (100 * optics.zenith.auroraFraction).toFixed(1) }}% of sky light</dd>
-      </template>
-      <template v-if="optics.clouds">
-        <dt>Through clouds at zenith</dt>
-        <dd>
-          {{ chanceLabel(optics.clouds.optics.ray({ x: 0, y: 1, z: 0 }, optics.clouds.utcMs)) }}
-        </dd>
-      </template>
-      <dt>Stellar limit {{ manual ? '· manual' : '' }}</dt>
-      <dd data-testid="zenith-limit">{{ decimal(optics.zenith.limit, 2, true) }}</dd>
-    </dl>
-    <small v-else>Enter a valid location and UTC start to see sky readings.</small>
-    <h3 v-if="!staged && !map" class="section">Sky brightness and clarity</h3>
+    <template v-if="research">
+      <h3 class="section">Visibility at zenith</h3>
+      <dl v-if="optics" class="ui-readings">
+        <dt>Zenith sky <small>mag/arcsec²</small></dt>
+        <dd data-testid="zenith-sky">{{ decimal(optics.zenith.skyMag, 2, true) }}</dd>
+        <template v-if="optics.conditions.aurora">
+          <dt>Aurora at zenith</dt>
+          <dd>{{ (100 * optics.zenith.auroraFraction).toFixed(1) }}% of sky light</dd>
+        </template>
+        <template v-if="optics.clouds">
+          <dt>Through clouds at zenith</dt>
+          <dd>
+            {{ chanceLabel(optics.clouds.optics.ray({ x: 0, y: 1, z: 0 }, optics.clouds.utcMs)) }}
+          </dd>
+        </template>
+        <dt>Stellar limit {{ manual ? '· manual' : '' }}</dt>
+        <dd data-testid="zenith-limit">{{ decimal(optics.zenith.limit, 2, true) }}</dd>
+      </dl>
+      <small v-else>Enter a valid location and UTC start to see sky readings.</small>
+      <h3 v-if="!staged && !map" class="section">Sky brightness and clarity</h3>
+    </template>
+    <template v-else>
+      <h3 class="section">Light and clarity</h3>
+      <small v-if="manual || settings.sensitivity !== 0"
+        >This sky uses a custom visibility threshold. Reset conditions to restore automatic
+        visibility.</small
+      >
+    </template>
     <div class="fields presets">
       <label
         >Sky brightness preset<select
@@ -164,46 +210,77 @@ const track = (value: number, min: number, max: number) => ({
         </select></label
       >
     </div>
-    <label class="range"
-      >Moonless sky <span>{{ settings.skyMag.toFixed(1) }} mag/arcsec²</span>
-      <input
-        type="range"
-        aria-label="Moonless sky brightness"
-        :aria-valuetext="settings.skyMag.toFixed(1) + ' magnitudes per square arcsecond'"
-        min="16"
-        max="22"
-        step="0.1"
-        :value="settings.skyMag"
-        :style="track(settings.skyMag, 16, 22)"
-        @input="set({ skyMag: numberValue($event) })"
-      />
-    </label>
-    <label class="range"
-      >Extinction <span>{{ settings.extinction.toFixed(2) }} mag/airmass</span>
-      <input
-        type="range"
-        aria-label="Extinction coefficient"
-        :aria-valuetext="settings.extinction.toFixed(2) + ' magnitudes per airmass'"
-        min="0.05"
-        max="0.8"
-        step="0.01"
-        :value="settings.extinction"
-        :style="track(settings.extinction, 0.05, 0.8)"
-        @input="set({ extinction: numberValue($event) })"
-      />
-    </label>
-    <small v-if="optics?.clouds"
-      >Clouds reduce direct light even with a manual stellar limit.</small
-    >
-    <small v-if="optics?.conditions.aurora"
-      >Auroral brightness varies across the sky.
-      {{
-        manual
-          ? 'The manual limit keeps the detection threshold fixed.'
-          : 'Automatic limits include the local glow.'
-      }}
-      Adjust Aurora in Sky → Atmosphere.</small
-    >
+    <template v-if="research">
+      <label class="range"
+        >Moonless sky <span>{{ settings.skyMag.toFixed(1) }} mag/arcsec²</span>
+        <input
+          type="range"
+          aria-label="Moonless sky brightness"
+          :aria-valuetext="settings.skyMag.toFixed(1) + ' magnitudes per square arcsecond'"
+          min="16"
+          max="22"
+          step="0.1"
+          :value="settings.skyMag"
+          :style="track(settings.skyMag, 16, 22)"
+          @input="set({ skyMag: numberValue($event) })"
+        />
+      </label>
+      <label class="range"
+        >Extinction <span>{{ settings.extinction.toFixed(2) }} mag/airmass</span>
+        <input
+          type="range"
+          aria-label="Extinction coefficient"
+          :aria-valuetext="settings.extinction.toFixed(2) + ' magnitudes per airmass'"
+          min="0.05"
+          max="0.8"
+          step="0.01"
+          :value="settings.extinction"
+          :style="track(settings.extinction, 0.05, 0.8)"
+          @input="set({ extinction: numberValue($event) })"
+        />
+      </label>
+      <small v-if="optics?.clouds"
+        >Clouds reduce direct light even with a manual stellar limit.</small
+      >
+      <small v-if="optics?.conditions.aurora"
+        >Auroral brightness varies across the sky.
+        {{
+          manual
+            ? 'The manual limit keeps the detection threshold fixed.'
+            : 'Automatic limits include the local glow.'
+        }}
+        Adjust Aurora in Sky → Atmosphere.</small
+      >
+    </template>
+    <template v-else>
+      <label class="range"
+        >Light pollution <span>{{ pollution }}%</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          aria-label="Light pollution"
+          :aria-valuetext="pollution + ' percent'"
+          :style="track(pollution, 0, 100)"
+          :value="pollution"
+          @input="set({ skyMag: (2200 - numberValue($event) * 6) / 100 })"
+        />
+      </label>
+      <label class="range"
+        >Haze <span>{{ haze }}%</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          aria-label="Haze"
+          :aria-valuetext="haze + ' percent'"
+          :style="track(haze, 0, 100)"
+          :value="haze"
+          @input="set({ extinction: (20 + numberValue($event) * 3) / 400 })"
+        />
+      </label>
+      <small>Reduce light pollution and haze to reveal fainter objects.</small>
+    </template>
     <div class="celestial">
       <label
         ><input
@@ -284,67 +361,73 @@ const track = (value: number, min: number, max: number) => ({
     </div>
     <small v-if="!settings.sunlight">Forced night</small>
     <small v-else-if="sun && sun.altitudeDeg > -6">Daylight visibility is experimental.</small>
-    <h3 class="section">Reference observer</h3>
-    <small>Sightings use this fixed field, even when you turn the camera.</small>
-    <label class="check"
-      ><input
-        type="checkbox"
-        data-observer-limit
-        :disabled="!optics && !manual"
-        :checked="manual"
-        @change="
-          set({
-            limit: manual
-              ? null
-              : optics && Math.max(-5, Math.min(8, Number(optics.zenith.limit.toFixed(1)))),
-          })
-        "
-      />Manual stellar limit</label
+    <template v-if="research">
+      <h3 class="section">Reference observer</h3>
+      <small>Sightings use this fixed field, even when you turn the camera.</small>
+      <label class="check"
+        ><input
+          type="checkbox"
+          data-observer-limit
+          :disabled="!optics && !manual"
+          :checked="manual"
+          @change="
+            set({
+              limit: manual
+                ? null
+                : optics && Math.max(-5, Math.min(8, Number(optics.zenith.limit.toFixed(1)))),
+            })
+          "
+        />Manual stellar limit</label
+      >
+      <label class="range" v-if="settings.limit !== null"
+        >Stellar limit <span>{{ decimal(settings.limit, 1, true) }} mag</span>
+        <input
+          aria-label="Stellar limit"
+          :aria-valuetext="quantity(settings.limit, 'mag')"
+          type="range"
+          min="-5"
+          max="8"
+          step="0.1"
+          :value="settings.limit"
+          :style="track(settings.limit, -5, 8)"
+          @input="set({ limit: numberValue($event) })"
+        />
+      </label>
+      <label class="range" v-else
+        >Sensitivity <span>{{ decimal(settings.sensitivity, 1, true) }} mag</span>
+        <input
+          data-observer-sensitivity
+          aria-label="Visual sensitivity"
+          :aria-valuetext="quantity(settings.sensitivity, 'mag', true)"
+          type="range"
+          min="-2"
+          max="2"
+          step="0.1"
+          :value="settings.sensitivity"
+          :style="track(settings.sensitivity, -2, 2)"
+          @input="set({ sensitivity: numberValue($event) })"
+        />
+      </label>
+      <label class="range"
+        >Field azimuth <span>{{ settings.azimuthDeg }}°</span>
+        <input
+          aria-label="Field azimuth"
+          :aria-valuetext="fieldDirection(settings.azimuthDeg, true)"
+          type="range"
+          min="0"
+          max="359"
+          :value="settings.azimuthDeg"
+          :style="track(settings.azimuthDeg, 0, 359)"
+          @input="set({ azimuthDeg: numberValue($event) })"
+        />
+      </label>
+      <small>{{ fieldDirection(settings.azimuthDeg) }}</small>
+    </template>
+    <small v-if="recoveredSeed"
+      >Your previous session has an unfinished observer seed. Correct the value or press Escape to
+      keep the applied one.</small
     >
-    <label class="range" v-if="settings.limit !== null"
-      >Stellar limit <span>{{ decimal(settings.limit, 1, true) }} mag</span>
-      <input
-        aria-label="Stellar limit"
-        :aria-valuetext="quantity(settings.limit, 'mag')"
-        type="range"
-        min="-5"
-        max="8"
-        step="0.1"
-        :value="settings.limit"
-        :style="track(settings.limit, -5, 8)"
-        @input="set({ limit: numberValue($event) })"
-      />
-    </label>
-    <label class="range" v-else
-      >Sensitivity <span>{{ decimal(settings.sensitivity, 1, true) }} mag</span>
-      <input
-        data-observer-sensitivity
-        aria-label="Visual sensitivity"
-        :aria-valuetext="quantity(settings.sensitivity, 'mag', true)"
-        type="range"
-        min="-2"
-        max="2"
-        step="0.1"
-        :value="settings.sensitivity"
-        :style="track(settings.sensitivity, -2, 2)"
-        @input="set({ sensitivity: numberValue($event) })"
-      />
-    </label>
-    <label class="range"
-      >Field azimuth <span>{{ settings.azimuthDeg }}°</span>
-      <input
-        aria-label="Field azimuth"
-        :aria-valuetext="fieldDirection(settings.azimuthDeg, true)"
-        type="range"
-        min="0"
-        max="359"
-        :value="settings.azimuthDeg"
-        :style="track(settings.azimuthDeg, 0, 359)"
-        @input="set({ azimuthDeg: numberValue($event) })"
-      />
-    </label>
-    <small>{{ fieldDirection(settings.azimuthDeg) }}</small>
-    <div class="fields final">
+    <div v-if="research || recoveredSeed" class="fields final">
       <ValidatedNumber
         :draft-scope="map || staged ? 'observation' : 'investigation'"
         :draft-editor="staged ? 'setup' : 'conditions'"
@@ -357,10 +440,11 @@ const track = (value: number, min: number, max: number) => ({
         :max="4294967295"
         :value="settings.observerSeed"
         @invalid-change="emit('seedInvalid', $event)"
+        @draft="finishSeed"
         @commit="set({ observerSeed: $event })"
       />
       <button
-        v-if="!staged"
+        v-if="research && !staged"
         class="field ui-button"
         @click="$emit('look', settings.azimuthDeg, FIELD_ALTITUDE_DEG)"
       >

@@ -21,6 +21,8 @@ import type { StarPreferences } from './useStars'
 import type { View } from './view'
 import { centerView, fitSky, skyDirection, skyProjection } from './celestialGeometry'
 import { cometDirectory } from './cometTargets'
+import { fieldSubjects, finderChart, type FieldPage, type FieldOrder } from './fieldGuide'
+import type { Obstacle } from '../renderer/guidesLayout'
 import { cometPreview } from './cometPreview'
 import { regionAt, skyTargets, type Target, type SkyChoice } from './celestialTargets'
 
@@ -125,6 +127,58 @@ function navigation(bridge: Bridge) {
   const selected = computed(() =>
     selectedId.value ? (targets.value?.resolve(selectedId.value) ?? null) : null,
   )
+  // Keep the guide transient, independently of selection, camera history and
+  // persisted navigation. A label never turns on constellation aids.
+  const fieldGuide = ref<FieldPage | null>(null)
+  const guideOrigin = ref<FieldPage | null>(null)
+  const fieldPick = ref('')
+  const order = ref<FieldOrder>('view')
+  const exclusions = shallowRef<readonly Obstacle[]>([])
+  const named = computed(() => ids.value?.stars.filter((s) => s.proper) ?? [])
+  const subjects = computed(() =>
+    fieldGuide.value && targets.value && env.value && !hidden.value
+      ? fieldSubjects(
+          targets.value,
+          named.value,
+          env.value,
+          view,
+          viewport.value,
+          exclusions.value,
+          fieldGuide.value === 'list' ? order.value : 'view',
+        )
+      : [],
+  )
+  const highlight = computed(
+    () => subjects.value.find((s) => s.target.id === fieldPick.value) ?? subjects.value[0],
+  )
+  const finder = computed(() =>
+    selected.value?.kind === 'star' && targets.value && ids.value
+      ? finderChart(targets.value, selected.value, view, viewport.value, ids.value)
+      : null,
+  )
+  let suspend: (() => void) | undefined
+  function setFieldGuide(page: FieldPage | null, close?: () => void) {
+    fieldGuide.value = page
+    suspend = close
+    if (!page) exclusions.value = []
+    if (page) guideOrigin.value = null
+  }
+  function identifySubject(id: string) {
+    const origin = fieldGuide.value
+    if (!origin || !targets.value?.resolve(id)) return
+    fieldPick.value = id
+    select(id)
+    guideOrigin.value = origin
+    suspend?.()
+  }
+  function selectNeighbor(id: string) {
+    if (!finder.value?.points.some((t) => t.id === id)) return
+    const origin = guideOrigin.value
+    select(id)
+    guideOrigin.value = origin
+    fieldPick.value = id
+  }
+
   // Called on demand when positioning the card. Reuse the same directions
   // as Frame tail, even if the head is already completely in view.
   function cometTailPixels() {
@@ -162,6 +216,7 @@ function navigation(bridge: Bridge) {
     note.value = ''
   }
   function clear() {
+    guideOrigin.value = null
     framed.value = false
     dismissChoices()
     selectedId.value = null
@@ -176,7 +231,9 @@ function navigation(bridge: Bridge) {
     if (guide.value) frame('constellation:' + guide.value.constellation, showerMarkers.value)
   }
   function jump(t: Target, to: View) {
+    const origin = selectedId.value === t.id ? guideOrigin.value : null
     select(t.id)
+    guideOrigin.value = origin
     previous.value = move(to)
   }
   function centerDirection(direction: Horizontal) {
@@ -453,6 +510,19 @@ function navigation(bridge: Bridge) {
   }
   return reactive({
     framed,
+    fieldGuide,
+    guideOrigin,
+    highlight,
+    subjects,
+    order,
+    fieldPick,
+    finder,
+    setFieldGuide,
+    identifySubject,
+    selectNeighbor,
+    setGuideObstacles(areas: readonly Obstacle[]) {
+      if (fieldGuide.value) exclusions.value = areas
+    },
     guides,
     hidden,
     findOpen,

@@ -1,3 +1,4 @@
+import { withMeteorControls } from '../simulation/arrivals/controls'
 import { parseUtc } from '../astronomy/time'
 import { cometCatalog } from '../astronomy/comets/catalog'
 import type { EditorDraft, WorkingSnapshot } from '../persistence/workspace'
@@ -5,7 +6,7 @@ import { checkShower, currentCatalog } from '../scenarios/compatibility'
 import type { Scenario, ScenarioIssue } from '../scenarios/types'
 import { readValues } from '../scenarios/validation'
 import { breakupDefaults } from '../simulation/fragmentation/settings'
-import { showerKey, showerRegistry } from '../simulation/showers'
+import { catalogShowerKey, showerRegistry } from '../simulation/showers'
 import { experimentLimits } from '../simulation/solutions/experiment'
 import { setupDraft, type SetupDraft } from './setupDraft'
 import { setupDrafts } from './workspaceDrafts'
@@ -72,7 +73,7 @@ function readSetup(scenario: Scenario, rows: readonly EditorDraft[]): SetupDraft
   }
   const choices = showerRegistry.list.map((shower) => {
     const { id, version } = shower
-    const prefix = 'shower.' + showerKey(shower) + '.'
+    const prefix = 'shower.' + catalogShowerKey(shower) + '.'
     const issues: ScenarioIssue[] = []
     const values = readValues(
       {
@@ -106,7 +107,7 @@ function readSetup(scenario: Scenario, rows: readonly EditorDraft[]): SetupDraft
     const { model, profile, structure, minimumMg } = values.sky
     return { values, choice: { shower, model, profile, structure, minimumMg } }
   })
-  const selected = choices.find(({ choice }) => showerKey(choice.shower) === value('shower'))
+  const selected = choices.find(({ choice }) => catalogShowerKey(choice.shower) === value('shower'))
   if (!selected) invalid()
   const { sky, presentation } = selected.values
   const { entries, flights, paths, enhanced, spectral, optics } = presentation
@@ -127,7 +128,7 @@ function readSetup(scenario: Scenario, rows: readonly EditorDraft[]): SetupDraft
   for (const { choice } of choices)
     Object.assign(
       draft.choices.find((c) => c.shower === choice.shower)!,
-      choice,
+      { ...choice, shower: withMeteorControls(choice.shower, scenario.sky.meteorControls) },
     )
 
   // A user may have changed the date since choosing the target, or still

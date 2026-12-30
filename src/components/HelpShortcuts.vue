@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { research } from '../exploration/research'
 import { modelKeys, useShortcuts } from '../observer/shortcuts'
 import { modifiers, stepLabel } from '../observer/timelineSteps'
 import { modelLabels } from '../observer/plot'
@@ -43,7 +44,15 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
   </p>
   <h3 v-if="shortcuts">
     {{
-      ui.recoveryMode ? 'Recovery' : ui.trainMode ? 'Train' : ui.inspecting ? 'Flight' : 'Live sky'
+      ui.recoveryMode
+        ? 'Recovery'
+        : ui.trainMode
+          ? 'Train'
+          : ui.inspecting
+            ? ui.replayOnly
+              ? 'Meteor replay'
+              : 'Flight'
+            : 'Live sky'
     }}
   </h3>
   <dl v-if="shortcuts">
@@ -63,6 +72,18 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
         <dd>I</dd>
         <dt>Fit train / emission peak</dt>
         <dd>R / P</dd>
+      </template>
+      <template v-else-if="ui.replayOnly">
+        <dt>Back to observation</dt>
+        <dd>I</dd>
+        <dt>Frame path</dt>
+        <dd>R</dd>
+        <dt>Brightest received light</dt>
+        <dd>P</dd>
+        <dt>Hide or reopen the meteor card</dt>
+        <dd>K</dd>
+        <dt>Return to observation and find</dt>
+        <dd>N</dd>
       </template>
       <template v-else>
         <template v-if="available.length">
@@ -96,10 +117,12 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
           <dd>D</dd>
         </template>
       </template>
-      <dt>Show or hide the graph</dt>
-      <dd>G</dd>
-      <dt>Fold or reopen the editor</dt>
-      <dd>K</dd>
+      <template v-if="!ui.replayOnly">
+        <dt>Show or hide the graph</dt>
+        <dd>G</dd>
+        <dt>Fold or reopen the editor</dt>
+        <dd>K</dd>
+      </template>
       <dt>Step {{ stepLabel(step) }}</dt>
       <dd>J / L</dd>
       <dt>Step {{ stepLabel(modifiers[mode].alt) }}</dt>
@@ -115,12 +138,16 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
         <dd>N</dd>
         <dt>Daylight timeline</dt>
         <dd>T</dd>
-        <dt>Entry markers</dt>
-        <dd>G</dd>
-        <dt>{{ ui.authored.events.length ? 'Meteor' : ui.shower.singular }} flights</dt>
+        <template v-if="research"
+          ><dt>Entry markers</dt>
+          <dd>G</dd></template
+        >
+        <dt>
+          {{ !research || ui.authored.events.length ? 'Meteor' : ui.shower.singular }} flights
+        </dt>
         <dd>V</dd>
         <template v-if="ui.flightsEnabled"
-          ><dt>Inspect last meteor in view</dt>
+          ><dt>{{ research ? 'Inspect' : 'Replay' }} last meteor in view</dt>
           <dd>I</dd></template
         >
       </template>
@@ -129,7 +156,7 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
       <dt>Back or forward 10 s</dt>
       <dd>J / L</dd>
     </template>
-    <template v-if="map && ui.flightsEnabled && !ui.recoveryMode"
+    <template v-if="map && ui.flightsEnabled && !ui.recoveryMode && (ui.inspecting || research)"
       ><dt>Flight paths</dt>
       <dd>{{ ui.inspecting ? 'T' : 'Shift + T' }}</dd></template
     >
@@ -170,7 +197,11 @@ const peak = computed(() => ui.subject?.light.peak && !ui.activeBlocked)
       <dd>Space</dd></template
     >
   </dl>
-  <template v-if="ui.inspecting && mode === 'flight'">
+  <p v-if="ui.inspecting && ui.replayOnly">
+    With the brightness curve focused, arrow keys move the cursor by one millisecond. Home and End
+    jump to the ends of the curve.
+  </p>
+  <template v-else-if="ui.inspecting && mode === 'flight'">
     <p v-if="shortcuts">
       Model numbers appear when a solution is available. A calculated experiment uses 4. Train and
       Recovery require a Thermal solution or trial.

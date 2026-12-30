@@ -4,7 +4,7 @@ Emberwane is an immersive astronomical exploration simulator that runs in your b
 
 [Observation guide](docs/guides/observation.md) · [Run locally](#run-locally) · [Architecture](docs/architecture.md)
 
-**Product direction.** The [approved realignment](docs/product-realignment.md) describes **Emberwane · Explore the Sky**. R1 is implemented locally. Start with the [time and location guide](docs/guides/observation.md#move-through-time-and-change-location). The scientific workspace and library changes in R2 and R3 are still ahead. See the [vision](docs/product-vision.md), [scope decisions](docs/product-scope.md), [roadmap](docs/roadmap.md) and [feature backlog](docs/feature-backlog.md).
+**Current experience.** [R1](docs/exploration-foundation.md) and [R2 · Natural observation and discovery](docs/natural-observation.md) are implemented locally. Open **Sky → Replay** after the Geminid crossing, or try **Explore → Watch Perseids** and identify Markab. For live adjustments, open **Sky → Meteors**. Local research tools are available through `/?research` on the development server. Earlier milestone notes below include controls now reserved for research. See the [approved scope](docs/product-realignment.md), [vision](docs/product-vision.md) and [roadmap](docs/roadmap.md) for the remaining work on saved observations and integration.
 
 The simulation runs entirely on the client using strict TypeScript, Vue 3, Vite, Three.js, WebGL 2 and GLSL.
 

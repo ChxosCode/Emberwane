@@ -4,6 +4,16 @@ import { seekUtc } from './observationRoutes'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const time = (page: Page) => page.getByLabel('Simulation UTC', { exact: true })
 
+// In Guided the permanent activity launcher is independent of the active
+// shower. Check the live stream name in the Sky panel after each trip.
+async function expectShower(page: Page, name: string) {
+  await button(page, 'Sky').click()
+  await expect(
+    page.getByRole('region', { name: 'Highlights' }).getByText(name, { exact: true }),
+  ).toBeVisible()
+  await button(page, 'Close sky controls').click()
+}
+
 test('free travel revisits the opening, follows both seasons and saves a quiet observation', async ({
   page,
 }) => {
@@ -19,7 +29,7 @@ test('free travel revisits the opening, follows both seasons and saves a quiet o
   await expect(time(page)).toHaveAttribute('datetime', at!)
   await page.getByLabel('Playback speed', { exact: true }).selectOption({ label: '60×' })
   await seekUtc(page, '2026-08-13T08:18:22.000Z')
-  await expect(button(page, 'Perseids activity')).toBeVisible()
+  await expectShower(page, 'Perseids')
   await expect(button(page, 'Change time')).toContainText('03:18:22')
   await expect(button(page, 'Play')).toBeVisible()
   await expect(page.getByLabel('Playback speed', { exact: true })).toHaveValue('60')
@@ -27,14 +37,17 @@ test('free travel revisits the opening, follows both seasons and saves a quiet o
   await expect(heading).toHaveText(/349°/)
   await seekUtc(page, '2026-04-07T05:08:13.000Z')
   await button(page, 'Sky').click()
-  await expect(page.getByText('No supported shower in season', { exact: true })).toBeVisible()
+  await expect(page.getByText('Between supported showers', { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Highlights' }).getByRole('button', { name: 'Replay' }),
+  ).toHaveCount(0)
   await button(page, 'Close sky controls').click()
   await button(page, 'Save observation').click()
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Quiet April')
   await button(page, 'Save').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await seekUtc(page, '2026-12-14T08:01:27.000Z')
-  await expect(button(page, 'Geminids activity')).toBeVisible()
+  await expectShower(page, 'Geminids')
   await expect(heading).toHaveText(/349°/)
   await page.reload()
   await button(page, 'Pause').click()
@@ -45,7 +58,7 @@ test('free travel revisits the opening, follows both seasons and saves a quiet o
   await row.getByRole('button', { name: 'Open', exact: true }).click()
   await expect(time(page)).toHaveAttribute('datetime', '2026-04-07T05:08:13.000Z')
   await seekUtc(page, '2026-08-13T08:18:22.000Z')
-  await expect(button(page, 'Perseids activity')).toBeVisible()
+  await expectShower(page, 'Perseids')
 })
 
 test('moving with the same instant or wall time is reversible, even inside a visit', async ({

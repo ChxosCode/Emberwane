@@ -11,7 +11,7 @@ import {
 } from 'vue'
 import type { EditorDraft } from '../persistence/workspace'
 import { sameSettings } from './workProtection'
-import { showerKey } from '../simulation/showers'
+import { catalogShowerKey } from '../simulation/showers'
 import { experimentLimits } from '../simulation/solutions/experiment'
 import type { SetupDraft } from './setupDraft'
 
@@ -70,8 +70,10 @@ export function createDraftRegistry(inspecting: () => boolean) {
     }
     return setup
   }
-  function has(context: Context, editor: Editor) {
-    return pending[context].some((row) => row.editor === editor)
+  function has(context: Context, editor: Editor, field?: string) {
+    return pending[context].some(
+      (row) => row.editor === editor && (field === undefined || row.field === field),
+    )
   }
   function trialText(editor: TrialEditor, field: string) {
     return (
@@ -209,8 +211,8 @@ export function useStagedSetup() {
   return inject(key, null)?.takeSetup
 }
 
-export function hasWorkspaceDrafts(context: Context, editor: Editor) {
-  return inject(key, null)?.has(context, editor) ?? false
+export function hasWorkspaceDrafts(context: Context, editor: Editor, field?: string) {
+  return inject(key, null)?.has(context, editor, field) ?? false
 }
 
 // A valid edit inside Observation settings is still staged until Apply.
@@ -221,14 +223,14 @@ export function setupDrafts(draft: SetupDraft, includeSearch = true): EditorDraf
   function add(field: string, value: string | boolean | number | null) {
     result.push({ editor: 'setup', field, text: String(value) })
   }
-  add('shower', showerKey(draft.current.shower))
+  add('shower', catalogShowerKey(draft.current.shower))
   // Only the working form remembers the request. Looking up a different
   // comet alone is not an edit to the settings about to be applied.
   if (includeSearch && draft.requestedComet) add('comet.requested', draft.requestedComet)
   if (draft.centerComet) add('comet.center', draft.centerComet)
   if (draft.skipOpening) add('opening.skip', true)
   for (const choice of draft.choices) {
-    const id = showerKey(choice.shower)
+    const id = catalogShowerKey(choice.shower)
     for (const key of ['model', 'profile', 'structure', 'minimumMg'] as const)
       add('shower.' + id + '.' + key, choice[key])
   }

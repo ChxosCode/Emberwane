@@ -101,3 +101,21 @@ it('removes a replaced reference from the generated report before choosing winne
   expect(after.expected).toBeCloseTo(before.expected - found.referenceProbability, 10)
   expect(after.brightest?.flight.entry.id).not.toBe(values.source.id)
 })
+
+it('selects an upcoming crossing by contrast without requiring a fixed-field sighting', () => {
+  const first = {
+    ...report.brightest!,
+    receivedMag: 1,
+    probability: 0.72,
+    seen: false,
+    inField: false,
+    bestMs: start + 550,
+  }
+  const later = { ...first, probability: 0.98, bestMs: start + 950 }
+  const faint = { ...first, probability: 0.1, seen: true, bestMs: start + 1200 }
+  const hidden = { ...first, probability: 1, cloudObscured: true as const, bestMs: start + 1500 }
+  const group = summarize(start, [first, later, faint, hidden])
+  expect(neighbor(group, 'crossing', start)).toBe(later)
+  expect(neighbor(group, 'crossing', later.bestMs)).toBeUndefined()
+  expect(neighbor(summarize(start, [first]), 'crossing', start)).toBe(first)
+})

@@ -1,3 +1,4 @@
+import { withMeteorControls, meteorControls } from '../simulation/arrivals/controls'
 import { observingConditions } from '../simulation/visibility/environment'
 import { firstInstant } from './observationTime'
 import { streamForWindow, massForStream } from '../exploration/seasons'
@@ -61,7 +62,7 @@ function atOpening(destination: Destination): Destination {
   const { scenario, resolved } = destination
   const { sky } = scenario
   if (sky.exploration?.activity !== 'seasonal') return destination
-  const shower = streamForWindow(resolved.openingUtcMs)
+  const shower = withMeteorControls(streamForWindow(resolved.openingUtcMs), sky.meteorControls)
   if (shower.id === resolved.shower.id) return destination
   return {
     ...destination,
@@ -215,6 +216,7 @@ export function openingLayers(
       const frame = light
         ? {
             ...light,
+            displayGain: meteorControls(shower, enhanced).brightness,
             flights: composeFlights(authored, light.flights, at, suspended),
             eventEmission: (id: string) => authored.find(id)?.emission,
             eventOptics: (id: string) => authored.find(id)?.definition.appearance,

@@ -67,7 +67,8 @@ export function captureObservation(
   const { id, version } = shower
   const registered = showerRegistry.list.find((s) => s.id === id && s.version === version)
   // Unknown IDs and arrival revisions are diagnosed by createScenario below.
-  if (registered && !sameSettings(shower, registered)) {
+  const { meteorControls, ...definition } = shower
+  if (registered && !sameSettings(definition, registered)) {
     return invalid([
       {
         path:
@@ -85,6 +86,7 @@ export function captureObservation(
     ...(aurora && { aurora }),
     ...(clouds && { clouds }),
     sky: {
+      ...(meteorControls && { meteorControls }),
       ...(source.atmosphere && { atmosphere: source.atmosphere }),
       ...(observation.exploration && { exploration: observation.exploration }),
       epochUtcMs: observation.epochUtcMs,

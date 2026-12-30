@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { research } from '../exploration/research'
 import type { FlightInspection } from '../observer/useFlightInspection'
 import type { ExampleId } from '../observer/examples'
 import type { Destinations } from '../observer/navigation'
@@ -57,6 +58,27 @@ const shower = computed(() => ui.shower)
         train.
       </p>
       <p><strong>Back to flight</strong> keeps these settings.</p>
+    </template>
+    <template v-else-if="ui.inspecting && ui.replayOnly">
+      <h3>Meteor replay</h3>
+      <p>
+        Drag the brightness curve to pause and scrub. The high point shows the brightest light to
+        reach this site. Smaller magnitudes mean brighter light.
+      </p>
+      <p>
+        <strong>Frame</strong> fits the path once. <strong>Follow</strong> tracks the head until you
+        turn away. <strong>Path</strong> draws its route, and <strong>Radiant</strong> extends that
+        route back toward the shower’s apparent origin.
+      </p>
+      <p>
+        Close the meteor card for a clearer view. Tap the live reading beside the meteor or its name
+        beside the curve to reopen the card.
+      </p>
+      <p>
+        <strong>Back</strong> restores the observation. Choose
+        <strong>Replay options → Continue from here</strong> to keep the inspected moment and
+        direction, paused.
+      </p>
     </template>
     <template v-else-if="ui.inspecting">
       <h3>
@@ -150,6 +172,29 @@ const shower = computed(() => ui.shower)
         inspect it.
       </p>
     </template>
+    <template v-else-if="!research">
+      <h3>{{ outOfSeason ? 'A quiet sky' : 'Observing the ' + shower.name }}</h3>
+      <p v-if="outOfSeason">
+        No supported shower is active. Choose <strong>Explore</strong> for the Perseids in August or
+        the Geminids in December.
+      </p>
+      <p v-if="!ui.flightsEnabled">
+        Turn on meteors in <strong>Sky → Meteors</strong> to see streaks.
+      </p>
+      <p v-else-if="featured">
+        Missed the featured crossing? Choose <strong>Sky → Replay</strong> to examine that exact
+        meteor.
+      </p>
+      <p>
+        Tap a star or choose <strong>Identify</strong> in Highlights. Tap the star row to fold or
+        expand its note. <strong>View all</strong> connects numbered sky markers to the observing
+        list.
+      </p>
+      <p v-if="ui.flightsEnabled">
+        Tap a streak to replay it. <strong>Last meteor</strong> recalls a recent crossing in your
+        view.
+      </p>
+    </template>
     <template v-else-if="!ui.flightsEnabled">
       <h3>Meteor visibility</h3>
       <p>
@@ -201,13 +246,13 @@ const shower = computed(() => ui.shower)
         visit another shower. Or search in <strong>Find</strong> to set it up here.
       </p>
     </template>
-    <p v-if="ui.inspecting">
+    <p v-if="ui.inspecting && !ui.replayOnly">
       Select a reading in the editor summary to replace it. Choosing a reading already on display
       swaps the two positions. <strong>Default</strong> restores only this summary. Fold the editor
       to keep the readings in view. Use <strong>Graph</strong> to hide or bring back the chart
       independently.
     </p>
-    <p v-if="ui.inspecting">
+    <p v-if="ui.inspecting && !ui.replayOnly">
       Choose <strong>Visit graph</strong> beside the curve. Select
       <strong>{{ ui.trainMode ? 'Wind' : ui.recoveryMode ? 'Observer' : 'Mass' }}</strong> to show
       the adjustment. <strong>Editor</strong> or <strong>Folded view</strong> returns with your
@@ -216,7 +261,11 @@ const shower = computed(() => ui.shower)
     <p v-if="example">
       <strong>Leave example</strong> returns to your previous sky. Look in
       {{
-        ui.inspecting ? 'Other exits or More' : 'Explore or choose Leave visit beside the location'
+        ui.inspecting
+          ? ui.replayOnly
+            ? 'Replay options'
+            : 'Other exits or More'
+          : 'Explore or choose Leave visit beside the location'
       }}.
     </p>
   </div>

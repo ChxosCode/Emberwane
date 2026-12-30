@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createArrivals, entryRegion } from '../simulation/arrivals'
+import { withMeteorControls, naturalMeteors } from '../simulation/arrivals/controls'
+import { geminidShower, showerKey } from '../simulation/showers'
+import { validateSkyResponse } from './skyValidation'
 import { solveMotion } from '../simulation/solutions'
 import { defaultConditions } from '../simulation/visibility/environment'
 import { createSkyService } from './skyService'
@@ -272,4 +275,35 @@ it('does not leave a consumer stuck when a visit throws', () => {
   expect(() => reply(1, { kind: 'local', entryId: first.entry.id, intensity: 1 })).not.toThrow()
   expect(fail).toHaveBeenCalledExactlyOnceWith('invalid')
   service.close()
+})
+
+it('accepts exact adjusted cells and retires worker data only on physical changes', () => {
+  const { service } = fixture()
+  const initial = service.generation
+  const display = withMeteorControls(geminidShower, { ...naturalMeteors, brightness: 12 })
+  service.configure({ ...config, shower: display })
+  expect(service.generation).toBe(initial)
+  const shower = withMeteorControls(geminidShower, {
+    ...naturalMeteors,
+    activity: 200,
+    fireballs: 2,
+  })
+  service.configure({ ...config, shower })
+  expect(service.generation).toBeGreaterThan(initial)
+  const physical = service.generation
+  service.configure({
+    ...config,
+    shower: withMeteorControls(shower, { ...shower.meteorControls!, brightness: 5 }),
+  })
+  expect(service.generation).toBe(physical)
+  service.close()
+  const adjusted = { ...request, shower, showerKey: showerKey(shower) }
+  const job: Job = { kind: 'report', request: adjusted }
+  const response = finish(createSkyTasks(structuredClone(adjusted))(job))
+  if (response.kind !== 'report') throw Error('Expected report')
+  const observed = response.report.candidates.map((c) => c.flight.entry.id)
+  expect(observed.some((id) => id.includes('.activity1.'))).toBe(true)
+  expect(observed.some((id) => id.includes('.heavy1.'))).toBe(true)
+  expect(() => validateSkyResponse(adjusted, job, response)).not.toThrow()
+  expect(() => validateSkyResponse(request, job, response)).toThrow()
 })

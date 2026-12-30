@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { research } from '../exploration/research'
 import { computed, nextTick, ref, watch, useTemplateRef, onMounted, onBeforeUnmount } from 'vue'
 import {
   Compass,
@@ -103,6 +104,7 @@ const items = [
   ['edit', 'Opening', 'Frame the first view', Scan],
   ['meteors', 'Meteors', 'Timing and location', Sparkles],
 ] as const
+const destinationsShown = items.filter(([id]) => research || id !== 'meteors')
 function navigate(page: CarbonPage) {
   if (props.locked) return
   if (props.page === page) {
@@ -209,7 +211,7 @@ defineExpose({
         ><component :is="expanded ? PanelLeftClose : PanelLeftOpen" :size="17" aria-hidden="true" />
       </button>
       <button
-        v-for="[id, name, description, icon] of items"
+        v-for="[id, name, description, icon] of destinationsShown"
         type="button"
         :key="id"
         :aria-label="'Go to ' + name"

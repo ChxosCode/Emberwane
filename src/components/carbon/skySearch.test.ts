@@ -148,3 +148,19 @@ it('keeps explicit setup requests first and does not offer missing weather edito
     { destination: 'clouds' },
   )
 })
+
+it('keeps ordinary discovery free of diagnostics while offering useful visits and adjustments', () => {
+  const guided = (q: string) =>
+    findInObservation(q, 'Perseids', 'Off', [], true, 'Off', {
+      guided: true,
+      featured: true,
+      opening: false,
+    })
+  expect(guided('seed')).toEqual([])
+  for (const word of ['train', 'split', 'grain lag', 'fictional demo', 'reference observer'])
+    expect(guided(word)).toEqual([])
+  expect(guided('fireball frequency')).toMatchObject([{ destination: 'meteors' }])
+  expect(guided('watch again')).toMatchObject([{ destination: 'watchAgain' }])
+  expect(guided('last meteor')).toMatchObject([{ destination: 'lastMeteor' }])
+  expect(guided('Perseids')).toContainEqual(expect.objectContaining({ example: 'watchPerseids' }))
+})

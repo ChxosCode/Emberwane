@@ -1,6 +1,6 @@
 # Emberwane · Approved product realignment
 
-**Approved product scope · R1 implemented locally.** The title for the realigned experience is **Emberwane · Explore the Sky**. The [inventory](product-scope.md) records how these decisions apply to the local application at `7ae7f74`. The [observation guide](guides/observation.md) covers the working branch. The scope registers retain their pre-R1 baseline.
+**Approved product scope · R1 and R2 implemented locally.** The title for the realigned experience is **Emberwane · Explore the Sky**. The [inventory](product-scope.md) records how these decisions apply to the local application at `7ae7f74`. The [observation guide](guides/observation.md) covers the working branch. The scope registers retain their pre-R1 baseline.
 
 [Observation](#one-observation-two-ways-in) · [Meteors](#meteors-and-replay) · [Environment](#sky-and-environment) · [Saved observations](#saved-observations) · [Carbon interface](#one-predictable-carbon-interface) · [Notifications](#notification-center) · [Scope boundaries](#scope-boundaries)
 
@@ -158,6 +158,6 @@ The foundation succeeds when the [five observing journeys](roadmap.md#next--esta
 
 **Outside this foundation** are new shower and comet catalogs, simultaneous streams, sporadics and advanced persistent trains, eclipses and other new astronomical or atmospheric phenomena, autonomous weather, additional scenery beyond Open Sky, a full map or globe, exhaustive event calendar, gyroscopic input, photography or video production, a standalone scientific laboratory, WebGPU migration, a new UI framework, ambient audio, accounts, backend infrastructure and deployment.
 
-**R1 delivery.** The observation shell uses the Essentials rail and daylight timeline. Open Sky, seasonal activity, local city search, free temporal travel and session feedback are integrated. [Implementation notes](exploration-foundation.md) cover data, compatibility and verification. R2 and R3 retain the remaining product decisions.
+**R1 delivery.** The observation shell uses the Essentials rail and daylight timeline. Open Sky, seasonal activity, local city search, free temporal travel and session feedback are integrated. [Implementation notes](exploration-foundation.md) cover data, compatibility and verification. [R2 delivery](natural-observation.md) covers M · Guided, identification, meteor replay, population adjustments and simplified environmental controls. Saved observation workflows and integrated verification remain in R3.
 
 **Still open** are high-speed transient presentation, detailed motion and control ranges, the final simplified inspection and library workflows, the research tools worth maintaining and the fate of development-only routes. The [backlog](feature-backlog.md) keeps future opportunities separate from these decisions.

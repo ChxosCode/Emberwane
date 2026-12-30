@@ -105,7 +105,7 @@ export function createTravelEditor(begin: () => TravelSession | undefined, inval
     const config: Configuration = {
       site,
       terrain: s.terrain,
-      shower: stream,
+      shower: result.resolved.shower,
       seed: sky.seed,
       model: sky.model,
       structure: sky.structure,
