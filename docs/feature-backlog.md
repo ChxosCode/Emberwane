@@ -8,6 +8,7 @@ Use this as a library of ideas. Start with the experience a person wants, check 
 | ----------- | --------------------------------------------------------------------------------------------------------------------- |
 | Available   | Present in the local application. Hosted builds and research viewers have separate scopes.                            |
 | Foundation  | R1–R3 delivered. The [retrospective](realignment-retrospective.md) records remaining questions.                       |
+| Planned     | Intended for a future version. Timing and implementation details remain open.                                         |
 | Candidate   | A promising opportunity after the foundation. No start or order is assigned.                                          |
 | Possibility | Keep for comparison when the need arises.                                                                             |
 | Deferred    | An explicit pause remains in effect.                                                                                  |
@@ -27,6 +28,21 @@ Use this as a library of ideas. Start with the experience a person wants, check 
 | Understand a brief event        | [Guided replay](natural-observation.md#which-crossing) preserves the original crossing, a received brightness curve, slow motion, framing, tracking and the radiant relationship.                      | Verify with observers how easily they distinguish Last meteor, Watch again and featured replay.                                                                                        |
 | Personalize the view            | [Sky conditions](guides/observation.md#browse-the-live-sky), [aurora](aurora-controls.md), [clouds and clearings](cloud-integration.md#creative-controls), Open Sky, Open Prairie and Mountain Valley. | Refine the essential controls. Keep natural illumination by default with independent Sunlight and Moonlight overrides. Preserve the ability to change scenery and conditions directly. |
 | Take a detour and return        | [Temporary examples](guides/observation.md#visit-the-perseids-and-come-back), [saved observations and private recovery](saved-observations.md#previous-session).                                       | Keep visits distinct from changing or saving a sky. Protect the original position and previous session. Preserve familiar navigation and direct object selection.                      |
+
+### Live view
+
+**Planned · Device sky pointing.** On a supported phone or tablet, the observer can opt in to using the device’s gyroscope and orientation sensors to aim Emberwane’s simulated view. Turn toward a patch of sky, tilt up toward the zenith and tap an object to identify it. The observer stays in one place. This carries forward the [mobile observation proposal](history/roadmap.md#other-opportunities).
+
+**Example.** Choose your observing site and **Go to now**. Point the back of the phone toward the Moon to identify a nearby bright point. Then pause the sky or revisit Hale-Bopp in 1997 and look around the same way. “Live” describes how the view responds to your hand. The selected site, simulated time, playback and zoom remain under your control.
+
+**Proposed behavior to validate**
+
+- Offer pointing through the existing [Camera controls](guides/observation.md#look-around). Request motion or orientation access only after the observer opts in. Keep sensor readings on the device. Pointing needs neither a camera feed nor automatic location access.
+- Use a reliable north reference when available. Gyroscope rotation alone cannot establish true north. If only relative orientation is available, explain that distinction and let the observer align the view with a known direction or object and realign if it drifts. See [W3C Device Orientation and Motion](https://www.w3.org/TR/orientation-event/).
+- Keep pinch zoom and object selection available. Let the observer stop pointing and hold the current framing. Hand control back to manual aiming for deliberate camera moves such as **Frame** or **Reset view**, so sensor updates cannot undo them.
+- If access is denied, readings stop or the device lacks support, preserve the last usable view and the existing touch, keyboard and numeric controls. Stop sampling when hidden or disabled. Save the resulting direction and zoom without recording sensor history or enabling pointing when someone opens a saved observation.
+
+**What would establish readiness.** On physical devices, check alignment against a known object, drift, portrait and landscape rotation, crossing north, looking overhead, interruption and return to manual control. Verify that moving the device while paused changes only the view. Decide supported browsers and acceptable pointing accuracy from those trials.
 
 ## Finding an opportunity
 
@@ -84,7 +100,7 @@ Earlier ideas · [2.6 Meteor simulation](history/feature-backlog.md#26-advanced-
 
 **Available.** [Save an observation](saved-observations.md) at the current view or frame a meteor with a three-second lead. Choose paused or playing, make an independent copy or update explicitly. The Gallery and manual Browse strip use local photographs of saved views. One previous session and older private studies stay separate from named observations and exported files. Check whether people can readily distinguish preview, open, update and resume.
 
-**Possibilities.** A personal collection or observing journal could link back to a moment. [Capture](history/roadmap.md#17-cinematography-and-capture) could start with a clean still or a short recording. A time-lapse would need to explain how it represents brief meteors. Optional gyroscopic pointing could complement touch and keyboard controls.
+**Possibilities.** A personal collection or observing journal could link back to a moment. [Capture](history/roadmap.md#17-cinematography-and-capture) could start with a clean still or a short recording. A time-lapse would need to explain how it represents brief meteors.
 
 ## Ideas outside the current direction
 

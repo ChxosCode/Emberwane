@@ -11,6 +11,7 @@
 | Current                 | [Product scope](#current--approved-product-scope)                                                                                             | [Realignment approved](product-realignment.md). The [inventory](product-scope.md) records decisions across all five areas. |
 | Completed               | [Exploration foundation](#completed--exploration-foundation)                                                                                  | R1–R3 delivered. See the [retrospective](realignment-retrospective.md) for evidence and limits.                            |
 | Implemented locally     | [Expand discovery](#upcoming--expand-discovery)                                                                                               | [O2.1 · Discovery continuity](observing-opportunities.md) refines O2 visits and playback. Testing site unchanged.          |
+| Planned · Unscheduled   | [Live view · Device sky pointing](feature-backlog.md#live-view)                                                                               | Aim the simulated sky by turning and tilting a phone or tablet.                                                            |
 | Future                  | [Witness extraordinary skies](#future--witness-extraordinary-skies) and [make an observation personal](#future--make-an-observation-personal) | Opportunities to compare as evidence emerges.                                                                              |
 | Deferred and historical | [Earlier proposals and completed work](#how-earlier-work-carries-forward)                                                                     | Keep the evidence and ideas. Reconsider scope before resuming anything.                                                    |
 
@@ -51,6 +52,8 @@ See the [foundation backlog](feature-backlog.md#exploring-the-existing-sky) for 
 A solar eclipse could bring together time, geography, changing daylight and the surrounding horizon. Transits and occultations raise related questions about apparent size and alignment. Satellite passes, more historical comets and [atmospheric discoveries](feature-backlog.md#atmosphere-and-landscape) offer other reasons to return. Give each its own observing case before committing to a family of effects.
 
 ## Future · Make an observation personal
+
+**[Live view](feature-backlog.md#live-view) is planned without a delivery date.** Use optional gyroscopic pointing to explore the sky at the selected place and time. A visitor could point toward a star outside tonight or look around a historical sky from indoors. Manual controls remain available.
 
 Consider the experience of finding a favorite evening again, capturing it or watching it from a different foreground. [Collections, capture and immersion](feature-backlog.md#remembering-an-observation) can grow with demonstrated use. Keep favorable conditions available even if independently evolving weather becomes worthwhile.
 
