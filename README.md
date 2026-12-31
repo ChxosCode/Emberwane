@@ -18,7 +18,7 @@ The simulation runs entirely on the client using strict TypeScript, Vue 3, Vite,
 
 **[O2.1 · Observing opportunities](docs/observing-opportunities.md).** Run `npm run dev` for the integrated guide. The separate O1.1 study remains available with `npm run study:opportunities` at `http://127.0.0.1:5198/`. In the Chicago demo, choose Scattered clouds and Search to compare Venus at 21:30 with the original 20:45 opening.
 
-**[Sun and Moon apparent scale study](docs/apparent-scale.md).** Run `npm run study:apparent` and open `http://127.0.0.1:5199/`. Compare the full Moon over Open Prairie with **A–D** or drag **Split** across the disk. **Display** sets the screen size and viewing distance. This local viewer is separate from the application.
+**[Sun and Moon apparent scale study](docs/apparent-scale.md).** Run `npm run study:apparent` and open `http://127.0.0.1:5199/`. The prairie Moon opens in **E · Enhanced**. Drag **Split** to compare with **D · Adaptive**, hold **Q** for **A · Astronomical**, or press **1–4** to compare zoom levels. This local viewer is separate from the application.
 
 ## Earlier milestone notes
 

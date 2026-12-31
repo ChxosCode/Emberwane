@@ -50,6 +50,20 @@ it('uses the same wipe and display radii for both the clear sky and the cloud so
   expect(() => plugin.buildEnd(undefined)).not.toThrow()
 })
 
+it('handles glare independently on each side until the shared filter is enabled', () => {
+  const { script, shader } = study()
+  const renderer = script('renderer/renderer')!
+  expect(renderer).toContain('studyGlare:{value:glare}')
+  expect(renderer).toContain('glare.x !== leftGlare || glare.y !== rightGlare')
+  expect(renderer).toContain('glare.set(leftGlare,rightGlare)')
+  const shaderSource = shader('shaders/atmosphere')!
+  const wipe = 'gl_FragCoord.x < studyCutPx ? studyGlare.x : studyGlare.y'
+  expect(shaderSource).toContain(wipe)
+  expect(shaderSource.indexOf('if (reduceSolarGlare)')).toBeLessThan(shaderSource.indexOf(wipe))
+  expect(shaderSource).toContain('if (enhancement > 0. && separation < .38')
+  expect(shaderSource).toContain('return mix(min(vec3(1.),base+2.*disk*transmission),limb,weight)')
+})
+
 it('leaves the astronomy and illumination inputs untouched and refuses an incomplete study', () => {
   const { script, shader, plugin } = study()
   for (const ts of [

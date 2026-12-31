@@ -3,7 +3,12 @@ import { nextTick, useTemplateRef } from 'vue'
 import { RotateCcw } from '@lucide/vue'
 import { defaults, profiles, rulerMm, type Calibration } from './calibration'
 const config = defineModel<Calibration>({ required: true })
-const props = defineProps<{ density: number; height: number; matched: number }>()
+const props = defineProps<{
+  density: number
+  height: number
+  matched: number
+  automatic: { name: string; distance: number }
+}>()
 const slider = useTemplateRef('length')
 const calibrate = useTemplateRef('calibrate')
 function start() {
@@ -20,8 +25,12 @@ function estimate() {
 </script>
 <template>
   <p>
-    Choose the closest screen, then adjust the distance from your eyes. Adaptive uses both
-    measurements.
+    <b>D · Adaptive</b> uses the screen and eye distance below. These settings also calibrate the
+    millimeter readouts.
+  </p>
+  <p>
+    <b>E · Enhanced</b> stays automatic ({{ automatic.name.toLowerCase() }},
+    {{ automatic.distance }} cm).
   </p>
   <div class="profile choices" role="group" aria-label="Display preset">
     <button

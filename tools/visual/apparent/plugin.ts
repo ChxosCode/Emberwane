@@ -83,13 +83,14 @@ const shaders: Record<string, (source: string) => string> = {
       'smoothstep(sunRadius-.5*pixel,sunRadius+.5*pixel,separation)',
       'smoothstep(drawnSun()-.5*pixel,drawnSun()+.5*pixel,separation)',
     )
-    // An optional display shoulder makes the bright disk measurable in
-    // daylight. Its angular falloff is identical on both sides of a wipe.
+    // The common diagnostic takes priority over Enhanced. Only the study
+    // sky tones down its saturated background near the Sun. Leave the
+    // two reference programs' original arithmetic intact at zero weight.
     const output =
       'return color + redden(lossAt(sun.y))*(2.*disk+halo*smoothstep(-sunRadius,.045,sun.y));'
     return (
       disks +
-      'uniform bool reduceSolarGlare;\n' +
+      'uniform bool reduceSolarGlare;\nuniform vec2 studyGlare;\n' +
       inject(
         sun,
         output,
@@ -100,6 +101,24 @@ const shaders: Record<string, (source: string) => string> = {
     vec3 excess = max(vec3(0.),base-.58);
     vec3 compressed = base-excess+.32*(1.-exp(-excess/.32));
     return mix(compressed,base,smoothstep(.18,.96,separation)) + 2.*disk*transmission;
+  }
+  float enhancement = gl_FragCoord.x < studyCutPx ? studyGlare.x : studyGlare.y;
+  // Weather queries sunDisk with black to isolate raw direct light.
+  // Avoid changing that signal or applying a display mapping twice.
+  if (enhancement > 0. && separation < .38 && any(greaterThan(color,vec3(0.)))) {
+    vec3 transmission = redden(lossAt(sun.y));
+    vec3 base = color + transmission * halo * smoothstep(-sunRadius,.045,sun.y);
+    // Preserve a soft, bright aureole instead of clamping it to grey.
+    // The shoulder keeps some gold low in the sky and blue at altitude.
+    vec3 ceiling = mix(vec3(1.,.970,.805),vec3(.928,.970,1.),smoothstep(.10,.30,sun.y));
+    vec3 span = ceiling - .765;
+    vec3 excess = max(vec3(0.),base-.765);
+    vec3 mapped = base-excess + span*(1.-exp(-excess/span));
+    float weight = enhancement*(1.-smoothstep(.12,.38,separation));
+    // Apply fractional pixel coverage after display clipping to keep
+    // the white limb from bleeding out by a pixel at small diameters.
+    vec3 limb = mix(mapped,min(vec3(1.),mapped+2.*transmission),disk);
+    return mix(min(vec3(1.),base+2.*disk*transmission),limb,weight);
   }
   ` + output,
       )
@@ -124,19 +143,21 @@ function renderer(source: string) {
     'resources.push(illumination)',
     `resources.push(illumination)
     const scales = new Vector4(1,1,1,1)
+    const glare = new Vector2()
     const cut = {value: -1}
     const solarDetail = {value:false}
-    Object.assign(illumination.uniforms, {studyScale:{value:scales},studyCutPx:cut,reduceSolarGlare:solarDetail})`,
+    Object.assign(illumination.uniforms, {studyScale:{value:scales},studyGlare:{value:glare},studyCutPx:cut,reduceSolarGlare:solarDetail})`,
   )
   const draw = 'flash.visible = illumination.setFlash('
   code = inject(
     code,
     draw,
-    `const {leftSun, leftMoon, rightSun, rightMoon, split} = diskDisplay
+    `const {leftSun, leftMoon, leftGlare, rightSun, rightMoon, rightGlare, split} = diskDisplay
     const xCut = resolution.x * split
     if (solarDetail.value !== diskDisplay.reduceGlare || cut.value !== xCut || scales.x !== leftSun || scales.y !== leftMoon ||
-        scales.z !== rightSun || scales.w !== rightMoon) {
+        scales.z !== rightSun || scales.w !== rightMoon || glare.x !== leftGlare || glare.y !== rightGlare) {
       solarDetail.value = diskDisplay.reduceGlare
+      glare.set(leftGlare,rightGlare)
       cut.value = xCut
       scales.set(leftSun,leftMoon,rightSun,rightMoon)
       sky.invalidateDisks()

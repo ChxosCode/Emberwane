@@ -1,4 +1,4 @@
-export type Mode = 'astronomical' | 'moderate' | 'strong' | 'adaptive'
+export type Mode = 'astronomical' | 'adaptive' | 'enhanced'
 
 const halfDegree = Math.PI / 360
 const narrow = Math.tan(10 * halfDegree)
@@ -44,16 +44,18 @@ export function scaleFactor(
       // Desired physical diameter / natural on-screen diameter. The
       // body's angular size cancels, so both bodies get the same gain.
       return softClamp((2 * distanceMm * lens) / heightMm, 1, 8, 0.08)
-    case 'moderate':
-    case 'strong': {
-      const gain = mode === 'moderate' ? 3 : 6
+    case 'enhanced': {
+      // Use the estimated viewing distance only to set the wide-field
+      // anchor. Recomputing an eye-size target at every zoom would keep
+      // the image stationary while the neighboring stars spread apart.
       if (fovDeg <= 10) return 1
+      const gain = softClamp((2 * distanceMm * wide) / heightMm, 1, 6, 0.65)
       if (fovDeg >= 72) return gain
-      // Interpolate in log tangent space. Even for 6× the steepest
-      // log slope is log(6)/(0.9 * log(wide/narrow)) < 1, so gain/lens
-      // never falls as the observer zooms in.
+      // Ease at both ends in log tangent space. Even at the ceiling,
+      // log(6)/(0.94 * log(wide/narrow)) < 0.91, so the centered disk
+      // grows strictly as the vertical field narrows.
       const t = Math.log(lens / narrow) / Math.log(wide / narrow)
-      return gain ** ((softClamp(t, 0.05, 0.95, 0.05) - 0.05) / 0.9)
+      return gain ** ((softClamp(t, 0.03, 0.97, 0.03) - 0.03) / 0.94)
     }
     default:
       throw new RangeError('Unknown apparent scale mode')

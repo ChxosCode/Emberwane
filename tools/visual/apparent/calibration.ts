@@ -33,3 +33,16 @@ export function pixelDensity(settings: Calibration, screenWidth: number, screenH
   if (!Number.isFinite(density) || density <= 0) throw RangeError('Check the display measurements.')
   return density
 }
+
+// Enhanced is an automatic presentation candidate. Keep it independent
+// of all manual calibration in Adaptive, including changes of preset.
+// These are design assumptions, not measurements of a person's setup.
+const enhancedDistanceCm = { phone: 40, tablet: 45, laptop: 50, desktop: 60 }
+export function enhancedDisplay(screenWidth: number, screenHeight: number) {
+  const profile = suggestProfile(screenWidth, screenHeight)
+  return {
+    name: profiles[profile].name,
+    distance: enhancedDistanceCm[profile],
+    density: pixelDensity(defaults(profile), screenWidth, screenHeight),
+  }
+}

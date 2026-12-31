@@ -37,7 +37,7 @@ import { skyGestures } from '../../../src/observer/gestures'
 import { maxFov, minFov, stepZoom, turn } from '../../../src/observer/view'
 import { LunarStatus, useSkyStudy } from '../useSkyStudy'
 import CalibrationPanel from './CalibrationPanel.vue'
-import { defaults, pixelDensity, suggestProfile } from './calibration'
+import { defaults, enhancedDisplay, pixelDensity, suggestProfile } from './calibration'
 import { display } from './display'
 import { measure, sightlines, treatment } from './geometry'
 import { matchedFov, physicalDiameter, scaleFactor, type Mode } from './scale'
@@ -45,12 +45,12 @@ import { scenes, scenarioFor, type ScaleScene } from './scenes'
 
 const modes = {
   astronomical: 'Astronomical',
-  moderate: 'Moderate',
-  strong: 'Strong',
   adaptive: 'Adaptive',
-} as const
-const letters = { astronomical: 'A', moderate: 'B', strong: 'C', adaptive: 'D' }
+  enhanced: 'Enhanced',
+} as const satisfies Record<Mode, string>
+const letters = { astronomical: 'A', adaptive: 'D', enhanced: 'E' }
 const order = Object.keys(modes) as Mode[]
+const fields = [72, 32, 10, 2]
 const params = new URLSearchParams(location.search)
 const initial = scenes.find((s) => s.id === params.get('scene')) ?? scenes[0]!
 const rates = [1, 10, 60, 600]
@@ -74,9 +74,15 @@ const screenWidth = ref(screen.width || width.value),
   screenHeight = ref(screen.height || height.value)
 const settings = ref(defaults(suggestProfile(screenWidth.value, screenHeight.value)))
 const density = computed(() => pixelDensity(settings.value, screenWidth.value, screenHeight.value))
+const automatic = computed(() => enhancedDisplay(screenWidth.value, screenHeight.value))
 const match = computed(() => matchedFov(height.value, density.value, settings.value.distance * 10))
-const mode = ref<Mode>(order.find((k) => k === params.get('mode')) ?? 'adaptive')
-const reference = ref<Mode>(mode.value === 'astronomical' ? 'adaptive' : 'astronomical')
+const mode = ref<Mode>(order.find((k) => k === params.get('mode')) ?? 'enhanced')
+function defaultReference(key: Mode): Mode {
+  return key === 'enhanced' ? 'adaptive' : 'enhanced'
+}
+const reference = ref<Mode>(
+  order.find((k) => k === params.get('left') && k !== mode.value) ?? defaultReference(mode.value),
+)
 const split = ref(params.has('split'))
 const divider = ref(50)
 const peek = ref(false)
@@ -97,18 +103,23 @@ const target = computed(() =>
 )
 const gains = computed(() =>
   order.map((key) => {
+    const enhanced = key === 'enhanced'
     const requested = scaleFactor(
       key,
       study.view.fov,
       height.value,
-      density.value,
-      settings.value.distance * 10,
+      enhanced ? automatic.value.density : density.value,
+      (enhanced ? automatic.value.distance : settings.value.distance) * 10,
     )
-    const moon = treatment(lines.value.moon, requested)
-    const sun = treatment(lines.value.sun, requested)
+    const moon = treatment(lines.value.moon, requested, enhanced)
+    const sun = treatment(lines.value.sun, requested, enhanced)
+    // Ease back to the original glare as the enlargement disappears,
+    // also when the Sun is the secondary disk in an observation.
+    const light = enhanced ? Math.min(1, (sun.scale - 1) / 1.5) : 0
+    const glare = light * light * (3 - 2 * light)
     const disc = scene.value.subject === 'moon' ? moon : sun
     const size = measure(study.view, width.value, height.value, body.value, disc.scale)
-    return { key, requested, moon, sun, disc, size, mm: size.centered / density.value }
+    return { key, glare, moon, sun, disc, size, mm: size.centered / density.value }
   }),
 )
 const gain = (id: Mode) => gains.value[order.indexOf(id)]!
@@ -133,6 +144,8 @@ watchSyncEffect(() => {
     leftMoon: left.moon.angular,
     rightSun: right.sun.angular,
     rightMoon: right.moon.angular,
+    leftGlare: left.glare,
+    rightGlare: right.glare,
     split: split.value && !peek.value ? divider.value / 100 : 1,
     reduceGlare: scene.value.subject === 'sun' && reduceGlare.value,
   })
@@ -146,6 +159,7 @@ watch(
     peek,
     reduceGlare,
     density,
+    automatic,
     height,
     width,
     () => settings.value.distance,
@@ -182,8 +196,7 @@ function choose(key: Mode) {
   mode.value = key
 }
 function comparison() {
-  if (reference.value === mode.value)
-    reference.value = mode.value === 'astronomical' ? 'adaptive' : 'astronomical'
+  if (reference.value === mode.value) reference.value = defaultReference(mode.value)
   split.value = !split.value
   if (split.value) divider.value = 50
 }
@@ -313,8 +326,8 @@ function keydown(e: KeyboardEvent) {
     !['j', 'l', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', '+', '-', '='].includes(k)
   )
     return
-  const letter = 'abcd'.indexOf(k)
-  if (k.length === 1 && letter >= 0) choose(order[letter]!)
+  const key = order.find((id) => letters[id].toLowerCase() === k)
+  if (key) choose(key)
   else if (k === 'q') peek.value = true
   else if (k === 'w') comparison()
   else if (k === 'h') toggleHud()
@@ -324,6 +337,7 @@ function keydown(e: KeyboardEvent) {
   else if (k === 'r') replay()
   else if (k === '0') opening()
   else if (k === 'f') track()
+  else if (/^[1-4]$/.test(k)) frameAt(fields[Number(k) - 1]!)
   else if (k === 'home') seek(0)
   else if (k === 'j' || k === 'l')
     seek(study.elapsedMs + (k === 'l' ? 1 : -1) * (e.shiftKey ? 60000 : 1000))
@@ -471,7 +485,7 @@ onBeforeUnmount(() => {
           <label
             >Left<select aria-label="Left comparison" :value="reference" @change="changeReference">
               <option v-for="id in order" :key="id" :value="id">
-                {{ modes[id] }} · {{ gainText(gain(id).disc.scale) }}
+                {{ height <= 560 ? modes[id] : modes[id] + ' · ' + gainText(gain(id).disc.scale) }}
               </option>
             </select></label
           >
@@ -506,7 +520,7 @@ onBeforeUnmount(() => {
       <button
         v-if="scene.subject === 'sun'"
         class="glare carbon-button carbon-box"
-        title="Compress the solar glow equally on both sides to see the disk edge"
+        title="Use the same low-glare filter on both sides to compare disk edges"
         :aria-pressed="reduceGlare"
         @click="reduceGlare = !reduceGlare"
       >
@@ -524,9 +538,9 @@ onBeforeUnmount(() => {
             ><strong>{{ subject }} · {{ body.diameterDeg.toFixed(3) }}°</strong>
             <small :class="{ warn: condition }">{{
               condition ||
-              (width < 630
-                ? '≈ ' + active.mm.toFixed(1) + ' mm · Details'
-                : active.mm.toFixed(1) + ' mm at center · ' + target.toFixed(1) + ' mm target')
+              active.size.centered.toFixed(1) +
+                ' px' +
+                (width < 630 ? ' · Details' : ' · ≈ ' + active.mm.toFixed(1) + ' mm at center')
             }}</small></span
           ><Scan />
         </button>
@@ -540,6 +554,13 @@ onBeforeUnmount(() => {
               :key="entry.key"
               class="carbon-button method"
               :aria-label="modes[entry.key]"
+              :aria-keyshortcuts="letters[entry.key]"
+              :aria-description="
+                gainText(entry.disc.scale) +
+                ' · ' +
+                entry.size.centered.toFixed(1) +
+                ' CSS pixels at center'
+              "
               :aria-pressed="entry.key === active.key"
               :title="
                 modes[entry.key] +
@@ -551,7 +572,9 @@ onBeforeUnmount(() => {
               "
               @click="choose(entry.key)"
             >
-              <span>{{ modes[entry.key] }}</span><small>{{ gainText(entry.disc.scale) }}</small>
+              <span>{{ modes[entry.key] }}</span><small
+                >{{ letters[entry.key] }} · {{ gainText(entry.disc.scale) }}</small
+              >
             </button>
           </div>
           <button
@@ -695,38 +718,11 @@ onBeforeUnmount(() => {
           :density="density"
           :height="height"
           :matched="match"
+          :automatic="automatic"
         />
         <template v-if="panel === 'readings'">
-          <p>{{ scene.cue }}</p>
-          <p v-if="scene.subject === 'sun'">
-            Reduce glare compresses the bright area around the Sun on both sides. It never alters
-            environmental illumination.
-          </p>
-          <dl>
-            <dt>Angular diameter</dt>
-            <dd>{{ body.diameterDeg.toFixed(4) }}°</dd>
-            <dt v-if="scene.subject === 'moon'">Illuminated</dt>
-            <dd v-if="scene.subject === 'moon'">{{ (body.illumination * 100).toFixed(2) }}%</dd>
-            <dt>Azimuth / altitude</dt>
-            <dd>{{ body.azimuthDeg.toFixed(1) }}° / {{ body.altitudeDeg.toFixed(1) }}°</dd>
-            <dt>View at {{ settings.distance }} cm</dt>
-            <dd>{{ target.toFixed(2) }} mm</dd>
-            <dt>At current angle</dt>
-            <dd>
-              {{
-                active.size.visible
-                  ? active.size.major.toFixed(1) + ' × ' + active.size.minor.toFixed(1) + ' px'
-                  : 'Off screen'
-              }}
-            </dd>
-          </dl>
-          <p v-if="condition" class="warn">
-            {{ condition }}. Enlargement eases back to actual scale before a horizon or close
-            encounter.
-          </p>
-          <div class="rule"></div>
-          <h3>Centered disk · {{ study.view.fov.toFixed(1) }}° field</h3>
-          <table>
+          <h3 id="measurement-label">Centered disk · {{ study.view.fov.toFixed(1) }}° field</h3>
+          <table aria-labelledby="measurement-label">
             <thead>
               <tr>
                 <th>Method</th>
@@ -737,37 +733,73 @@ onBeforeUnmount(() => {
             </thead>
             <tbody>
               <tr v-for="row in gains" :key="row.key" :class="{ selected: row.key === active.key }">
-                <th>{{ modes[row.key] }}</th>
+                <th scope="row" :aria-current="row.key === active.key ? true : undefined">
+                  {{ modes[row.key] }}
+                </th>
                 <td>{{ gainText(row.disc.scale) }}</td>
                 <td>{{ row.size.centered.toFixed(1) }}</td>
                 <td>{{ row.mm.toFixed(2) }}</td>
               </tr>
             </tbody>
           </table>
+          <div class="rule"></div>
+          <h3>Frame the {{ subject }}</h3>
+          <div class="choices framing">
+            <button class="carbon-button field" @click="center">Center</button>
+            <button
+              v-for="(value, i) in fields"
+              :key="value"
+              class="carbon-button field"
+              :title="'Center at ' + value + '° (' + (i + 1) + ')'"
+              @click="frameAt(value)"
+            >
+              {{ value }}°
+            </button>
+          </div>
+          <p v-if="condition" class="warn">{{ condition }}.</p>
+          <div class="rule"></div>
+          <dl>
+            <dt>Angular diameter</dt>
+            <dd>{{ body.diameterDeg.toFixed(4) }}°</dd>
+            <dt v-if="scene.subject === 'moon'">Illuminated</dt>
+            <dd v-if="scene.subject === 'moon'">{{ (body.illumination * 100).toFixed(2) }}%</dd>
+            <dt>Azimuth / altitude</dt>
+            <dd>{{ body.azimuthDeg.toFixed(1) }}° / {{ body.altitudeDeg.toFixed(1) }}°</dd>
+            <dt>Adaptive target · {{ settings.distance }} cm</dt>
+            <dd>{{ target.toFixed(2) }} mm</dd>
+            <dt>{{ modes[active.key] }} · projected</dt>
+            <dd>
+              {{
+                active.size.visible
+                  ? active.size.major.toFixed(1) + ' × ' + active.size.minor.toFixed(1) + ' px'
+                  : 'Off screen'
+              }}
+            </dd>
+          </dl>
           <p class="subtle">
             {{
               settings.rulerPx === null
                 ? 'Estimated from ' + settings.inches + '″ diagonal'
                 : 'Using your ruler'
             }}
-            · excludes glare, clouds and foreground masking. Adaptive ranges from 1× to 8×.
+            · excludes glare, cloud cover and foreground masking.
+          </p>
+          <p>
+            Enhanced assumes {{ automatic.name.toLowerCase() }} viewing at
+            {{ automatic.distance }} cm. Its gain fades near the horizon, terrain and other bodies.
           </p>
           <button class="carbon-button field" @click="show('display')">
             <Ruler />Calibrate display
           </button>
           <div class="rule"></div>
-          <h3>Frame the {{ subject }}</h3>
-          <div class="choices framing">
-            <button class="carbon-button field" @click="center">Center</button>
-            <button
-              v-for="value in [72, 32, 10, 2]"
-              :key="value"
-              class="carbon-button field"
-              @click="frameAt(value)"
-            >
-              {{ value }}°
-            </button>
-          </div>
+          <p>{{ scene.cue }}</p>
+          <p v-if="scene.subject === 'sun'">
+            {{
+              reduceGlare
+                ? 'Both sides use the same low-glare filter.'
+                : 'Enhanced softens the solar glow automatically. Use Reduce glare to compare with the same filter on both sides.'
+            }}
+          </p>
           <p class="subtle">
             {{ landscapes[study.landscape].name }} · {{ schedule(scene.startUtcMs) }} –
             {{ schedule(scene.endUtcMs) }} {{ clock.short }}
@@ -776,31 +808,33 @@ onBeforeUnmount(() => {
         <template v-if="panel === 'help'">
           <p>{{ scene.cue }}</p>
           <div class="rule"></div>
-          <h3>One sky, four sizes</h3>
+          <h3>One sky, three approaches</h3>
+          <p><b>A · Astronomical</b> keeps the original angles. Use it to judge separations.</p>
           <p>
-            <b>A · Astronomical</b> uses the original angles. <b>B · Moderate</b> and
-            <b>C · Strong</b> reach 3× and 6× at wide angles and return to 1× by a 10° field.
+            <b>D · Adaptive</b> aims for a fixed physical width using your Display settings, within
+            1–8×.
           </p>
           <p>
-            <b>D · Adaptive</b> estimates the disk width your eye would see at the selected
-            distance. It never shrinks the astronomical view. Set your physical screen and distance
-            in Display.
+            <b>E · Enhanced</b> estimates a comfortable size automatically, up to 6×. The disk grows
+            as you zoom in and returns to astronomical scale at a 10° field. Enhanced also softens
+            glare around the enlarged Sun.
           </p>
           <p>
-            Only the drawn disks change. The atmosphere, scenery and sky clock use real geometry.
-            Near a ridge or planet the enlargement fades to avoid false contact. Eclipses are
-            outside this study.
+            Both enlargements ease away near a ridge or another body. The sky clock and
+            environmental lighting keep the original geometry. This study excludes eclipses.
           </p>
           <div class="rule"></div>
           <h3>Compare without moving</h3>
           <p>
-            Switch sizes or drag the Split handle across the subject. Hold <b>Q</b> for the original
-            sky. Use <b>Follow</b> beside FOV to keep the subject centered. Drag to turn freely,
-            pinch or scroll to zoom.
+            In Split, pick the left view at the top and the right view below. Drag the handle across
+            the subject. Hold <b>Q</b> for astronomical size. Use <b>Follow</b> beside the field
+            slider to keep the subject centered. Drag to turn freely, pinch or scroll to zoom.
           </p>
           <dl class="keys">
             <dt>Scale</dt>
-            <dd>A B C D</dd>
+            <dd>A D E</dd>
+            <dt>72° / 32° / 10° / 2°</dt>
+            <dd>1 / 2 / 3 / 4</dd>
             <dt>Split / Follow</dt>
             <dd>W / F</dd>
             <dt>Play or pause</dt>

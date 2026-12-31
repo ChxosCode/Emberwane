@@ -93,8 +93,22 @@ export function guardedScale(diameterDeg: number, wanted: number, clearance: num
   return Math.tan((real + gained) * DEG) / Math.tan(real * DEG)
 }
 
-export function treatment(line: Sightline, wanted: number) {
-  const scale = guardedScale(line.diameterDeg, wanted, line.clearance)
+// A fixed angular transition keeps the weight independent of FOV. The
+// projected diameter is a blend of two widths that each grow with zoom.
+// Six diameters reaches full strength within the 4° skyline search here.
+// smoothstep(t)/t peaks at 9/8, so even at 6× the added radius consumes
+// at most (6 - 1) * (9/8) / 12 of the free gap, just under half.
+function enhancedScale(line: Sightline, wanted: number) {
+  const gap = line.clearance - line.diameterDeg / 2
+  if (line.covered || gap <= 0 || wanted <= 1) return 1
+  const t = Math.min(1, gap / (6 * line.diameterDeg))
+  return 1 + (wanted - 1) * (t * t * (3 - 2 * t))
+}
+
+export function treatment(line: Sightline, wanted: number, enhanced = false) {
+  const scale = enhanced
+    ? enhancedScale(line, wanted)
+    : guardedScale(line.diameterDeg, wanted, line.clearance)
   return { scale, angular: angularFactor(line.diameterDeg, scale), limited: scale + 1e-5 < wanted }
 }
 
