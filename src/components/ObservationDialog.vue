@@ -53,7 +53,7 @@ import {
 } from '../observer/cometSuggestion'
 import { assessComet } from '../astronomy/comets/visibility'
 import { terrainBlocks, type Terrain } from '../landscapes/obstruction'
-import type { Conditions } from '../simulation/visibility/environment'
+import type { ObservingConditions } from '../simulation/visibility/environment'
 
 const props = defineProps<
   SetupContext & {
@@ -240,18 +240,20 @@ const currentTerrain = computed(() =>
 )
 // Replacing an observer seed or sensitivity also replaces the conditions
 // object. Neither affects a suggested observing night.
-const searchConditions = computed<Conditions | undefined>((last) => {
+const searchConditions = computed<ObservingConditions | undefined>((last) => {
   const next = draft.value?.options.conditions
+  const lunarEclipses = draft.value?.options.lunarEclipses
   if (
     last &&
     next &&
     last.extinction === next.extinction &&
     last.skyMag === next.skyMag &&
+    last.lunarEclipses === lunarEclipses &&
     last.moonlight === next.moonlight &&
     last.sunlight === next.sunlight
   )
     return last
-  return next
+  return next && lunarEclipses ? { ...next, lunarEclipses } : next
 })
 const proposal = computed(() => {
   const form = draft.value

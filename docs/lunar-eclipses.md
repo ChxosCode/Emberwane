@@ -1,8 +1,14 @@
-# Lunar eclipses · Phase A
+# Lunar eclipses
 
 [Roadmap](roadmap.md) · [Celestial events](feature-backlog.md#celestial-events) · [Sun and Moon scale](apparent-scale.md)
 
-**Status.** Three artistic prototypes are ready for review in a local research viewer. No treatment has been selected for production. Ordinary observations, Explore, saved files and the hosted app remain unchanged.
+**Phase B · Local application.** Penumbral shading, partial eclipses and totality occur automatically in new astronomical observations. [Try the March 2025 eclipse](guides/observation.md#observe-a-lunar-eclipse) and select the Moon to see the current stage. Its details distinguish the geometric phase, area in shadow and event timing in the observing site’s time zone. Changing site can hide the Moon without changing the event. Find recognizes “eclipse” during the event. Eclipse-specific Explore suggestions and guided replay remain for Phase C.
+
+## From the study to the sky
+
+The application uses C · Atmospheric at totality. During partiality the shaded surface stays closer to A · Natural while direct light still reaches the limb. The last sliver retains a pale edge and disappears continuously. The artistic response reveals surface detail without increasing the light the Moon casts on the scene. There is no extra display setting. The Phase A viewer below retains all three earlier interpretations for comparison.
+
+New skies include the eclipse calculation in observation format 8 and checkpoint format 9. Older formats 1–7 keep their original moonlight on open, time travel and resave. [Duplicate with eclipse lighting](saved-observations.md#save-a-view) creates an independent observation from the last saved opening. This preserves existing private work and leaves any separate atmospheric upgrade optional.
 
 ## Review the same Moon three ways
 
@@ -55,40 +61,45 @@ Compare shape and timing against [NASA SVS’s March 2025 telescopic visualizati
 
 ## What the model calculates
 
-The installed Astronomy Engine finds candidates. The [study solver](../tools/visual/lunar/geometry.ts) uses Emberwane’s TT/UTC policy, the geocentric Moon, and an aberration-corrected direction away from the Sun. It minimizes transverse separation from the shadow axis and solves each contact separately. It follows [NASA’s Danjon shadow enlargement convention](https://eclipse.gsfc.nasa.gov/LEcat5/shadow.html) with the traditional 959.63″ solar semidiameter at one astronomical unit and a 1,737.4 km lunar radius. This convention is specific to the eclipse calculation. The ordinary displayed Sun is unchanged.
+The study uses Astronomy Engine to find candidates by year. In ordinary observation, Emberwane rules out dates far from full Moon using the existing phase angle and evaluates the shadow at the current instant near opposition. Only the Moon readings need a search for contacts. The [shared solver](../src/astronomy/lunarEclipse.ts) uses Emberwane’s TT/UTC policy, the geocentric Moon, and an aberration-corrected direction away from the Sun. It minimizes transverse separation from the shadow axis and solves each contact separately. It follows [NASA’s Danjon shadow enlargement convention](https://eclipse.gsfc.nasa.gov/LEcat5/shadow.html) with the traditional 959.63″ solar semidiameter at one astronomical unit and a 1,737.4 km lunar radius. This convention is specific to the eclipse calculation. The ordinary displayed Sun is unchanged.
 
-The geocentric shadow is rotated into the local renderer frame. The [lunar shader](../tools/visual/lunar/shader.ts) evaluates the visible fraction of a finite solar disk across the mapped lunar sphere. Enhanced remaps its rays back to that sphere before shading. The unobscured fraction, residual color and lunar phase have different roles.
+The geocentric shadow is rotated into the local renderer frame. The [lunar shader](../src/renderer/shaders/lunar.glsl) evaluates the visible fraction of a finite solar disk across the mapped lunar sphere. Enhanced remaps its rays back to that sphere before shading. The unobscured fraction, residual color and lunar phase have different roles.
 
 - **Geometric phase** describes the illuminated portion from Sun, Moon and observer geometry. The Moon remains near full throughout totality.
 - **Umbral coverage** is the fraction of the projected lunar area inside the central shadow. Catalog magnitude measures immersion in diameters, so it cannot be read directly as area.
 - **Remaining moonlight** estimates received light at the Moon relative to an uneclipsed Moon, before the observer's local extinction. Concentric rings integrate visible solar area plus a small radially varying refracted component across a uniform disk. This is an illustrative brightness model. It omits detailed refraction, global weather, solar limb darkening and lunar terrain relief.
 
-The [study build](../tools/visual/lunar/plugin.ts) connects this factor to scattered sky light, the stellar threshold, cloud illumination, lunar glare and direct terrain lighting. Cloud transmission remains separate. It uses the renderer's existing whole-second astronomy snapshots. A close-up follows the renderer’s interpolated disk center between samples. Stage buttons jump to the first displayed second in the new phase. Contacts are global. Local horizon and terrain reports describe the center of the Moon and use the existing geometric altitude and illustrative landscape masks.
+The [sky calculation](../src/simulation/visibility/environment.ts) uses the integrated light for scattered sky brightness, the stellar threshold, lunar glare, cloud illumination and terrain. The [direct beam](../src/simulation/clouds/direct.ts) weights each cloud sample by the light left in its part of the disk. A gap over the sunlit edge can matter much more than the same gap over a dark part. The weather-only reading still describes cloud transmission. The Sunlight and Moonlight switches affect environmental illumination independently. With Moonlight off the Moon is hidden. Switching it back on reveals the current stage.
+
+Astronomy uses whole-second snapshots. A close-up follows the interpolated disk center between samples. The study’s stage buttons jump to the first displayed second in the new phase. Contacts are global. Local horizon and terrain reports describe the center of the Moon and use the existing geometric altitude and illustrative landscape masks.
 
 ## Evidence and limits
 
 Compared against the NASA Five Millennium Catalog of Lunar Eclipses by Fred Espenak and Jean Meeus. The reference spans [1801–1900](https://eclipse.gsfc.nasa.gov/LEcat5/LE1801-1900.html) for 1900, [1901–2000](https://eclipse.gsfc.nasa.gov/LEcat5/LE1901-2000.html) and [2001–2100](https://eclipse.gsfc.nasa.gov/LEcat5/LE2001-2100.html). The comparison used numerical peak, type and duration records, with both peak predictions expressed on the dynamical time axis.
 
-| Comparison                                    | Installed library alone |   Phase A |
-| --------------------------------------------- | ----------------------: | --------: |
-| Classifications matching NASA                 |               456 / 459 | 459 / 459 |
-| Median absolute greatest-eclipse difference   |                  2.63 s |    2.63 s |
-| Largest absolute greatest-eclipse difference  |                 14.30 s |   14.30 s |
-| Median absolute penumbral duration difference |               0.743 min | 0.063 min |
-| Median absolute umbral passage difference     |               0.704 min | 0.032 min |
-| Median absolute totality duration difference  |               0.891 min | 0.043 min |
-| Largest totality duration difference          |               8.120 min | 0.553 min |
+| Comparison                                    | Installed library alone | Shared model |
+| --------------------------------------------- | ----------------------: | -----------: |
+| Classifications matching NASA                 |               456 / 459 |    459 / 459 |
+| Median absolute greatest-eclipse difference   |                  2.63 s |       2.62 s |
+| Largest absolute greatest-eclipse difference  |                 14.30 s |      14.30 s |
+| Median absolute penumbral duration difference |               0.743 min |    0.063 min |
+| Median absolute umbral passage difference     |               0.704 min |    0.032 min |
+| Median absolute totality duration difference  |               0.891 min |    0.043 min |
+| Largest totality duration difference          |               8.120 min |    0.553 min |
 
 The 459 events include 171 penumbral, 122 partial and 166 total eclipses. The three formerly disputed grazing cases (June 1900, March 1988 and September 2042) classify as penumbral. The April 2015 totality estimate is 4m 52s, versus 4m 43s in the catalog. The largest duration discrepancy of any kind is 1.96 minutes on the shallow July 18, 2027 penumbral event. Durations were compared only for phases present in both predictions. These figures do not establish the accuracy of every individual contact, civil-time prediction or historical color.
 
 At Chicago maximum the illustrative residual is about 0.009% of ordinary moonlight. The viewer's modeled zenith changes from 18.10 to 21.70 mag/arcsec² and its stellar limit from 5.29 to 6.51 mag. These values use Emberwane's clear dark-sky settings. They are not a reconstruction of Chicago's actual light pollution.
 
+### Application checks
+
+The on-demand timing search reproduced the same event, peak and contacts from the first and last active millisecond for all 459 eclipses. Application captures cover the nine study skies and both sides of Chicago totality. At a 2° field, the mean disk image brightness decreased about 7% from 20 to 6 minutes before totality. The original Atmospheric treatment brightened about 13% over that interval. This comparison measures displayed pixels, independent of the environmental light model.
+
+A short Chromium Metal check at 1280 × 800 and 600× playback sampled 96 warmed frame intervals per condition. Median intervals were about 16.7 ms with and without eclipses. This is a local responsiveness check. Sustained performance and physical phone testing remain unqualified.
+
 ### Repeating the checks
 
-- `npm test -- tools/visual/lunar` exercises geometry, scene setup, dated visibility, shader integration and illumination.
+- `npm test -- tools/visual/lunar src/observer/lunarEclipse.test.ts src/persistence/lunarEclipses.test.ts` exercises geometry, scene setup, dated visibility, shader integration and illumination.
+- `npx playwright test e2e/lunar-*.spec.ts` covers time travel, compact readings, switching lighting, clouds, copy upgrades, map recovery and graphics interruption.
 - With the viewer running, `npm run check:lunar -- --replay --out release-evidence/lunar` visits all nine skies, records the three treatments, compares per-pixel split and full frames, and checks reference restoration, camera scale, clouds, local visibility, a custom UTC, compact controls and a complete replay. Omit `--replay` for the short pass. Both server and browser check accept `--port` after npm’s `--`.
 - With local copies of the three linked NASA catalog tables, run `node tools/visual/lunar/compare.ts LE1801-1900.html LE1901-2000.html LE2001-2100.html`. The verifier also accepts a single JSON array with one row per event, ordered by TD peak, as `[peakTdMs, "N" | "P" | "T", penumbralMinutes, umbralMinutes, totalMinutes]`. Missing durations are zero. The reference tables do not ship in the viewer.
-
-## Decision before Phase B
-
-Review the three treatments at maximum, in a deep partial phase and in a wide landscape. Choose which brightness and edge treatment to carry forward. Production integration will need a compatibility decision for saved observations, a visibility and worker audit and performance qualification. Discovery in Explore and guided playback remain later work.

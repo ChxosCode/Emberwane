@@ -6,7 +6,7 @@ import type { ObserverSite } from '../astronomy/earth'
 import { suggestCometWindow } from '../observer/cometSuggestion'
 import { examples, cometExamples } from '../observer/examples'
 import { extinctionMag } from '../simulation/visibility/atmosphere'
-import { naturalLight, sampleAt } from './sample'
+import { discoveryLight, sampleAt } from './sample'
 import type { Candidate, DiscoveryRequest, Sample } from './types'
 
 const cues: Record<CometId, string> = {
@@ -67,7 +67,7 @@ export function comaContrast(candidate: Candidate, sample: Sample, req?: Discove
       site,
       skyUtcMs: utcMs,
       appearanceUtcMs: utcMs,
-      conditions: req?.conditions ?? naturalLight,
+      conditions: req?.conditions ?? sample.light.conditions,
       weather: req?.conditions?.weather ?? null,
       terrain: req?.terrain ?? null,
       probe: candidate.targets[0]!,
@@ -77,14 +77,14 @@ export function comaContrast(candidate: Candidate, sample: Sample, req?: Discove
 
 /** Preserve the three reviewed historical openings. Local highlights
  * use the existing apparition search instead of transplanting a camera. */
-export function cometOpenings(site?: ObserverSite) {
+export function cometOpenings(site?: ObserverSite, source?: DiscoveryRequest['conditions']) {
   return cometCatalog.flatMap((comet) => {
     const example = examples[cometExamples[comet.id]]
-    const local = site ? suggestCometWindow(comet, site, naturalLight, null) : null
+    const local = site ? suggestCometWindow(comet, site, discoveryLight(source), null) : null
     if (site && !local) return []
     const utcMs = local?.instant ?? example.observation.epochUtcMs
     const observer = site ?? example.observation.site
-    const sample = sampleAt(observer, utcMs)
+    const sample = sampleAt(observer, utcMs, source)
     // The reviewed McNaught shot is just under 2° at The Entrance.
     const [c] = cometCandidates(sample, site ? 2 : 0.5)
     if (!c) return []

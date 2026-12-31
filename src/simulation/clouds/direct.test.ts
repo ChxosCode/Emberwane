@@ -88,6 +88,10 @@ it('averages cloud loss across an opaque edge rather than using the central beam
 
 it('rejects invalid measurements', () => {
   const sample = createCloudOptics(clear)
+  expect(() => sample.disk(up, utc, 0.006, { illumination: () => 1 })).toThrow(RangeError)
+  expect(() => sample.disk(up, utc, 0.006, { sun: east, illumination: () => NaN })).toThrow(
+    RangeError,
+  )
   expect(() => sample.beam({ x: 0, y: 0, z: 0 }, utc)).toThrow(RangeError)
   expect(() => sample.ray(east, utc, -1)).toThrow(RangeError)
   expect(() => sample.disk(up, utc, 0.006, { air: () => 2 })).toThrow(RangeError)

@@ -65,6 +65,9 @@ export interface ScenarioLibraryController {
   name: string
   upgradeAtmosphere: boolean
   readonly canUpgradeAtmosphere: boolean
+  upgradeEclipses: boolean
+  readonly canUpgradeEclipses: boolean
+  readonly upgrading: boolean
   currentView: boolean
   canUseCurrentView: boolean
   opening: Scenario | null

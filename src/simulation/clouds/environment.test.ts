@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
 import { observeAt } from '../../astronomy/observation'
+import { shadowFor } from '../../astronomy/lunarEclipse'
+import { magnitude } from '../../astronomy/vector'
 import { horizontalToEnu } from '../../astronomy/frames'
 import { referenceAurora, auroraScience } from '../aurora/config'
 import { createSurfaceModel, surfaceDisks } from '../surfaces/lighting'
@@ -7,7 +9,7 @@ import { environment, defaultConditions, luminance, stellarLimit } from '../visi
 import { cloudEnvironment, createCloudLighting } from './environment'
 import { cloudDirection } from './direct'
 import { defaultStructure } from './morphology'
-import { editRegion, placeRegion, weather, type Pattern, type Weather } from './weather'
+import { editRegion, placeRegion, shell, weather, type Pattern, type Weather } from './weather'
 
 const chicago = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
 const utc = Date.UTC(2026, 11, 14, 8)
@@ -124,6 +126,88 @@ it('distinguishes a partly covered bright lunar face from its center ray', () =>
   expect(model.moon).toBeLessThan(0.95)
   const estimate = createCloudLighting()(base, veil, moon.utcMs)
   expect(Math.abs(estimate.moon - model.moon)).toBeLessThan(0.08)
+})
+
+it('weights opposite cloud edges by the remaining lunar light without changing weather readings', () => {
+  const epochUtcMs = Date.parse('2025-03-14T05:45:00Z')
+  const snapshot = observeAt({ site: chicago, epochUtcMs }, 0)
+  const reference = environment(snapshot)
+  const partial = environment(snapshot, { ...defaultConditions, lunarEclipses: 1 })
+  expect(partial.eclipse?.coverage).toBeCloseTo(0.462, 3)
+  expect(partial.eclipseLight).toBeCloseTo(0.095, 3)
+  const normalLux = (env: typeof partial) => surfaceDisks(env)[0]!.normalLux
+  expect(normalLux(partial)).toBeCloseTo(normalLux(reference) * partial.eclipseLight, 12)
+
+  // Center the edge of a clearing on the physical Moon. Move the opening
+  // toward and away from Earth's shadow axis to expose opposite halves.
+  const { offset } = shadowFor(snapshot, partial.eclipse!)
+  const ray = cloudDirection(horizontalToEnu(partial.moon))
+  const field = weather('overcast', 3, epochUtcMs, { radius: 6371.18 })
+  const rt = createCloudLighting()
+  function opening(sign: number) {
+    const shift = (sign * 0.025) / magnitude(offset)
+    const d = {
+      x: ray.x + shift * offset.x,
+      y: ray.y + shift * offset.y,
+      z: ray.z + shift * offset.z,
+    }
+    const length = magnitude(d)
+    const aim = { x: d.x / length, y: d.y / length, z: d.z / length }
+    const middle = field.low.base + field.low.thickness / 2
+    const a = shell(field.radius, middle, ray.y),
+      b = shell(field.radius, middle, aim.y)
+    // The far side of this finite-thickness layer moves the effective cloud
+    // edge outward relative to its midpoint. Both openings transmit ~50%.
+    const radius = 1.18 * Math.hypot(a * ray.x - b * aim.x, a * ray.z - b * aim.z)
+    const w = editRegion(
+      placeRegion(field, 'low', 'clearing', aim, epochUtcMs),
+      1,
+      { radius, softness: 0.05 },
+      epochUtcMs,
+    )
+    const ordinary = cloudEnvironment(reference, w)
+    const during = cloudEnvironment(partial, w)
+    const { moon, moonBeam } = during.clouds!
+    expect(moon).toBeCloseTo(0.5, 2)
+    expect(moon).toBe(ordinary.clouds!.moon)
+    expect(ordinary.clouds!.moonBeam).toBe(moon)
+    expect(normalLux(during)).toBeCloseTo(normalLux(partial) * moonBeam, 12)
+    const rendered = rt(partial, w, epochUtcMs)
+    expect(rendered.moonBeam).toBeCloseTo(moonBeam, 1)
+    expect(rendered.moonLoss).toBe(1 - rendered.moonBeam)
+    expect(rendered.directLux).toBeCloseTo(normalLux(partial) * ray.y * rendered.moonBeam, 12)
+    return moonBeam
+  }
+  expect(opening(1)).toBeGreaterThan(0.94)
+  expect(opening(-1)).toBeLessThan(0.06)
+})
+
+it('keeps totality finite at a grazing altitude, through a clear opening and with Moonlight off', () => {
+  const epochUtcMs = Date.parse('2026-03-03T12:02:00Z')
+  const snapshot = observeAt({ site: chicago, epochUtcMs }, 0)
+  const base = environment(snapshot, { ...defaultConditions, lunarEclipses: 1 })
+  expect(base.eclipse?.phase).toBe('total')
+  expect(base.moon.altitudeDeg).toBeGreaterThan(0)
+  expect(base.moon.altitudeDeg).toBeLessThan(4)
+  const field = evolved('overcast', 12, epochUtcMs)
+  const ray = cloudDirection(horizontalToEnu(base.moon))
+  const gap = editRegion(
+    placeRegion(field, 'low', 'clearing', ray, epochUtcMs),
+    1,
+    { radius: 12 },
+    epochUtcMs,
+  )
+  const rt = createCloudLighting()
+  const clearBeam = surfaceDisks(base)[0]!.normalLux
+  expect(clearBeam).toBeGreaterThan(0)
+  expect(surfaceDisks(cloudEnvironment(base, gap))[0]!.normalLux).toBeCloseTo(clearBeam, 15)
+  const obscured = rt(base, field, epochUtcMs)
+  expect(obscured.moonBeam).toBeGreaterThanOrEqual(0)
+  expect(obscured.moonBeam).toBeLessThan(0.01)
+  const off = environment(snapshot, { ...defaultConditions, lunarEclipses: 1, moonlight: false })
+  expect(surfaceDisks(cloudEnvironment(off, gap))).toHaveLength(0)
+  expect(rt(off, gap, epochUtcMs).directLux).toBe(0)
+  expect(rt(base, field, epochUtcMs)).toEqual(obscured)
 })
 
 it('follows fractional UTC through a drifting opening, revisits the exact field and invalidates edits', () => {

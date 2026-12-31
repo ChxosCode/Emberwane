@@ -22,7 +22,7 @@ it('shades the physical lunar normal after undoing disk enlargement', () => {
     previous = at
   }
   expect(lunar).toContain('n - eclipseAxis * dot(n,eclipseAxis)')
-  expect(lunar).toContain('eclipseOffset + 1737.4 * inPlane')
+  expect(lunar).toContain('eclipseOffset + lunarKm * inPlane')
 })
 
 it('keeps the split confined to surface color and the optical glow common to both sides', () => {

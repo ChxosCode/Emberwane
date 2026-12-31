@@ -19,6 +19,9 @@ export interface DiskOptions {
   samples?: number
   /** Unit vector from the Moon toward the Sun in east/up/south coordinates. */
   sun?: Ray
+  /** Relative incident light at a lunar surface normal (east/up/south).
+   * Only redistributes the cloud beam weights within the physical disk. */
+  illumination?: (normal: Ray) => number
   /** Optional skyline obstruction. The geometric horizon is always applied. */
   blocked?: (ray: Ray) => boolean
   /** Clear-air direct transmission by altitude. Applied per ray once. */
@@ -29,6 +32,8 @@ export interface DiskReading {
   center: number
   /** Mean transmission of the unblocked emitting area, weighted by emission. */
   mean: number
+  /** Cloud transmission weighted by the remaining light across an eclipse. */
+  beam: number
   minimum: number
   maximum: number
   /** Resolved spread of at least five percentage points across the emitting area. */
@@ -89,7 +94,7 @@ export function createCloudOptics(weather: Weather, steps = 320) {
     radiusRad: number,
     options: DiskOptions = {},
   ): DiskReading {
-    const { samples = 129, sun, blocked } = options
+    const { samples = 129, sun, illumination, blocked } = options
     const unit = (r: Ray) => validRay({ x: r.x, y: Math.abs(r.y), z: r.z })
     if (
       !unit(center) ||
@@ -97,7 +102,8 @@ export function createCloudOptics(weather: Weather, steps = 320) {
       !Number.isInteger(samples) ||
       samples < 1 ||
       !(radiusRad > 0 && radiusRad < Math.PI / 2) ||
-      (sun && !unit(sun))
+      (sun && !unit(sun)) ||
+      (illumination && !sun)
     )
       throw RangeError('Invalid apparent disk')
     // Orthogonal unit tangents. The sampling pattern is fixed in the
@@ -114,6 +120,8 @@ export function createCloudOptics(weather: Weather, steps = 320) {
     let totalWeight = 0,
       openWeight = 0,
       openArea = 0,
+      beamWeight = 0,
+      beamLight = 0,
       airLight = 0,
       received = 0
     let minDepth = Infinity,
@@ -135,17 +143,20 @@ export function createCloudOptics(weather: Weather, steps = 320) {
         z: axial * z + sine * (a * ez + b * nz),
       }
       let weight = 1
+      let remaining = 1
       if (sun) {
         // Near intersection on the lunar sphere. Approximate sunlit
         // emission by the incidence cosine, excluding glare and earthshine.
         const limb = Math.sqrt(1 - radius * radius)
         const along = axial / sine - limb
-        weight = Math.max(
-          0,
-          (along * d.x - x / sine) * sun.x +
-            (along * d.y - y / sine) * sun.y +
-            (along * d.z - z / sine) * sun.z,
-        )
+        const normalX = along * d.x - x / sine,
+          normalY = along * d.y - y / sine,
+          normalZ = along * d.z - z / sine
+        weight = Math.max(0, normalX * sun.x + normalY * sun.y + normalZ * sun.z)
+        if (illumination) {
+          remaining = illumination({ x: normalX, y: normalY, z: normalZ })
+          if (!(remaining >= 0 && remaining <= 1)) throw RangeError('Invalid lunar illumination')
+        }
       }
       totalWeight += weight
       if (d.y < 0 || blocked?.(d)) continue
@@ -156,7 +167,14 @@ export function createCloudOptics(weather: Weather, steps = 320) {
       const air = options.air?.(d) ?? 1
       if (!(air >= 0 && air <= 1)) throw RangeError('Invalid clear-air transmission')
       airLight += air * weight
-      received += air * weight * Math.exp(-tau)
+      const transmission = Math.exp(-tau)
+      received += air * weight * transmission
+      if (illumination) {
+        // Normalize out the disk's changing brightness. The source supplies
+        // that separately. Both averages share this exact cloud ray.
+        beamWeight += weight * remaining
+        beamLight += weight * remaining * transmission
+      }
       // Sum intensities relative to the brightest ray. Taking a log
       // after averaging transmitted fractions otherwise loses dim beams.
       if (tau < minDepth) {
@@ -173,6 +191,7 @@ export function createCloudOptics(weather: Weather, steps = 320) {
     return {
       center: Math.exp(-centerDepth),
       mean,
+      beam: illumination ? (beamWeight ? beamLight / beamWeight : 0) : mean,
       minimum,
       maximum,
       partial: maximum - minimum >= 0.05,

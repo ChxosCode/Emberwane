@@ -12,7 +12,7 @@ const {
   module: { observeAt },
 } = await runnerImport('./src/astronomy/observation.ts')
 const {
-  module: { environment },
+  module: { environment, defaultConditions },
 } = await runnerImport('./src/simulation/visibility/environment.ts')
 // The shipping sky now includes a comet pass with display-disk masks.
 // Its strength defaults to zero for this fixture.
@@ -25,6 +25,21 @@ const dawn = Array.from({ length: 281 }, (_, i) => {
   const sky = observeAt({ site, epochUtcMs: Date.UTC(2026, 11, 14, 11, 20) }, i * 30)
   const { skyMag, moonFraction, sunFraction, artificialFraction } = environment(sky).zenith
   return [sky.sun.altitudeDeg, [skyMag, moonFraction, sunFraction, artificialFraction]]
+})
+// Replay the last twenty minutes before totality and the exit. Keep a
+// fixed lunar disk in the test frame with the shadow moving along X.
+const eclipseSamples = [-20, -10, -6, -3, 0, 33, 66, 69, 75, 85].map((minutes) => {
+  const sky = observeAt({ site, epochUtcMs: Date.UTC(2025, 2, 14, 6, 26, 4) }, minutes * 60)
+  const env = environment(sky, { ...defaultConditions, lunarEclipses: 1 })
+  const { skyMag, moonFraction, sunFraction, artificialFraction } = env.sample(env.moon)
+  const { umbraKm, penumbraKm, separationKm, light } = env.eclipse
+  return {
+    sky: [skyMag, moonFraction, sunFraction, artificialFraction],
+    umbraKm,
+    penumbraKm,
+    separationKm,
+    light,
+  }
 })
 
 const map = readFileSync('src/assets/milky-way.bin')
@@ -54,6 +69,7 @@ try {
   const page = await browser.newPage()
   const { readings, results, atmosphere } = await page.evaluate(run, {
     dawn,
+    eclipseSamples,
     fragment: [
       shader('illumination'),
       shader('atmosphere'),
@@ -96,7 +112,7 @@ try {
   assert.equal(results.moon, 0)
   assert(Math.abs(results.midpoint - (results.illustration + readings[0]) / 2) < 1.5)
   assert.equal(results.day, 0)
-  console.log(atmosphere)
+  console.dir(atmosphere, { depth: 4 })
   assert(atmosphere.largestStep <= 6, 'Abrupt transition in 30-second dawn sequence')
   assert(atmosphere.last > atmosphere.first + 60, 'Missing twilight')
   assert(
@@ -111,12 +127,22 @@ try {
       'Illuminated fraction on enlarged Moon',
     )
   }
+  for (const series of atmosphere.eclipse) {
+    const [early, , late, sliver, contact, peak, exit, returning, , partial] = series
+    assert(late.mean < early.mean, 'Exposure surge during partiality')
+    assert(exit.mean < partial.mean && peak.mean < contact.mean, 'Shadow loses its gradient')
+    assert(sliver.neutral > 0 && returning.neutral > 0, 'Missing directly illuminated limb')
+    assert(contact.neutral === 0 && exit.neutral === 0 && peak.neutral === 0, 'False contact')
+  }
+  for (const [i, point] of atmosphere.eclipse[0].entries()) {
+    assert(Math.abs(point.mean - atmosphere.eclipse[1][i].mean) < 1, 'Zoom changed eclipse tone')
+  }
 } finally {
   comets.dispose()
   await browser.close()
 }
 
-async function run({ fragment, bytes, directions, dawn }) {
+async function run({ fragment, bytes, directions, dawn, eclipseSamples }) {
   const raw = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))
   const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'))
   const data = new Uint8Array(await new Response(stream).arrayBuffer())
@@ -296,6 +322,41 @@ async function run({ fragment, bytes, directions, dawn }) {
   }
   atmosphere.lit = litArea(1)
   atmosphere.enlarged = litArea(6)
+  gl.uniform1f(u('moonPhase'), 1)
+  gl.uniform3f(u('lunarSun'), 0, -1, 0)
+  gl.uniform3f(u('eclipseAxis'), 0, 1, 0)
+  // A resolved 192 px disk in both trials. Ignore the outer antialias
+  // fringe for a consistent measure of the remaining neutral highlight.
+  atmosphere.eclipse = [1, 6].map((scale) => {
+    gl.uniform1f(u('radius'), 2 * Math.tan(0.25 * rad * scale))
+    gl.uniform2f(u('diskScale'), 1, scale)
+    return eclipseSamples.map(({ sky, umbraKm, penumbraKm, separationKm, light }) => {
+      setSky(Float32Array.from(sky))
+      gl.uniform2f(u('eclipseRadii'), umbraKm, penumbraKm)
+      gl.uniform3f(u('eclipseOffset'), separationKm, 0, 0)
+      gl.uniform1f(u('eclipseLight'), light)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.readPixels(0, 0, side, side, gl.RGBA, gl.UNSIGNED_BYTE, lunarPixels)
+      let sum = 0,
+        n = 0,
+        neutral = 0
+      for (let i = 0; i < side * side; i++) {
+        if (
+          ((i % side) + 0.5 - side / 2) ** 2 + (Math.floor(i / side) + 0.5 - side / 2) ** 2 >
+          (side / 4 - 1) ** 2
+        )
+          continue
+        const r = lunarPixels[i * 4],
+          g = lunarPixels[i * 4 + 1],
+          b = lunarPixels[i * 4 + 2]
+        const y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        sum += y
+        n++
+        if (y > 100 && b > 0.82 * r) neutral++
+      }
+      return { mean: +(sum / n).toFixed(2), neutral }
+    })
+  })
   if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL probe error')
   return { readings, results, atmosphere }
 }

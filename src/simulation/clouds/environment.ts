@@ -1,7 +1,8 @@
 // Time-resolved optics. No camera, field of view, exposure, display
 // resolution or random draw belongs in a weather measurement.
 import { DEG, horizontalToEnu, type Horizontal } from '../../astronomy/frames'
-import { magnitude } from '../../astronomy/vector'
+import { illuminationAt, moonKm, shadowFor } from '../../astronomy/lunarEclipse'
+import { dot, magnitude } from '../../astronomy/vector'
 import { cloudFlashLux, cloudFlashScatter } from '../illumination/cloudFlash'
 import { surfaceDisks } from '../surfaces/lighting'
 import { luminance, stellarLimit, type Environment, type SkyLight } from '../visibility/environment'
@@ -9,9 +10,11 @@ import { cloudDirection, cloudExtinctionMag, createCloudOptics, type CloudOptics
 import { active, type Ray, type Weather } from './weather'
 
 interface Fractions {
-  /** Visible fraction of each luminous disk, before the local terrain mask. */
+  /** Weather-only readings, before the local terrain mask. */
   sun: number
   moon: number
+  /** Weather transmission weighted by the actual lunar emission pattern. */
+  moonBeam: number
 }
 
 export interface CloudContext extends Fractions {
@@ -36,9 +39,26 @@ interface Sources {
   sunRadius: number
   moonRadius: number
   lunarSun: Ray
+  illumination: ((normal: Ray) => number) | null
   cityReturn: number
   solarFill: number
   lunarFill: number
+}
+
+// The normal points from the physical Moon's center to its visible surface.
+// Project that displacement into the same shadow plane as the lunar shader.
+function lunarWeights({ sky, eclipse }: Environment) {
+  if (!eclipse) return null
+  const { axis, offset } = shadowFor(sky, eclipse)
+  return (normal: Ray) => {
+    const along = dot(normal, axis)
+    const km = Math.hypot(
+      offset.x + moonKm * (normal.x - along * axis.x),
+      offset.y + moonKm * (normal.y - along * axis.y),
+      offset.z + moonKm * (normal.z - along * axis.z),
+    )
+    return illuminationAt(km, eclipse.umbraKm, eclipse.penumbraKm)
+  }
 }
 
 function sources(env: Environment, weather: Weather | null): Sources {
@@ -70,6 +90,7 @@ function sources(env: Environment, weather: Weather | null): Sources {
     sunRadius: Math.asin(695700 / magnitude(sky.sunEciKm)),
     moonRadius: moon.diameterDeg * DEG * 0.5,
     lunarSun: cloudDirection(moon.sunDirectionEnu),
+    illumination: weather && moonlit ? lunarWeights(env) : null,
   }
 }
 
@@ -84,18 +105,21 @@ function fractions(
   // denser integration for that source, independent of the camera.
   const sun = s.sun.y < 0.08 && grazing ? grazing : optics
   const moon = s.moon.y < 0.08 && grazing ? grazing : optics
+  const lunar =
+    s.incidentMoon && moon
+      ? moon.disk(s.moon, utcMs, s.moonRadius, {
+          samples: moon === grazing ? 129 : samples,
+          sun: s.lunarSun,
+          ...(s.illumination && { illumination: s.illumination }),
+        })
+      : null
   return {
     sun:
       s.incidentSun && sun
         ? sun.disk(s.sun, utcMs, s.sunRadius, { samples: sun === grazing ? 129 : samples }).mean
         : 1,
-    moon:
-      s.incidentMoon && moon
-        ? moon.disk(s.moon, utcMs, s.moonRadius, {
-            samples: moon === grazing ? 129 : samples,
-            sun: s.lunarSun,
-          }).mean
-        : 1,
+    moon: lunar?.mean ?? 1,
+    moonBeam: lunar?.beam ?? 1,
   }
 }
 
@@ -113,7 +137,7 @@ interface Components {
 function skyComponents(
   b: SkyLight,
   src: Sources,
-  visible: Fractions,
+  visible: Pick<Fractions, 'sun' | 'moonBeam'>,
   up: number,
   T: number,
 ): Components {
@@ -135,7 +159,7 @@ function skyComponents(
     natural: base * natural * (T + cover * (0.45 + 0.32 * q)),
     urban: base * b.artificialFraction * (1 + src.cityReturn * cover),
     moon:
-      base * b.moonFraction * scattered * (lunar + (1 - lunar) * visible.moon) +
+      base * b.moonFraction * scattered * (lunar + (1 - lunar) * visible.moonBeam) +
       src.lunarFill * fill,
     sun:
       base * b.sunFraction * scattered * (solar + (1 - solar) * visible.sun) + src.solarFill * fill,
@@ -188,8 +212,11 @@ export function cloudEnvironment(
     const a = at(t),
       d = at(t + 250),
       k = (time - t) / 250
-    const visible = { sun: a.sun + (d.sun - a.sun) * k, moon: a.moon + (d.moon - a.moon) * k }
-    if (T === 1 && visible.sun === 1 && visible.moon === 1) return b
+    const visible = {
+      sun: a.sun + (d.sun - a.sun) * k,
+      moonBeam: a.moonBeam + (d.moonBeam - a.moonBeam) * k,
+    }
+    if (T === 1 && visible.sun === 1 && visible.moonBeam === 1) return b
     const c = skyComponents(b, src, visible, up, T)
     const total = sum(c)
     const { limit, extinction, sensitivity } = base.conditions
@@ -239,6 +266,9 @@ export function cloudEnvironment(
       },
       get moon() {
         return (disks ??= fractions(src, optics, utcMs, 129)).moon
+      },
+      get moonBeam() {
+        return (disks ??= fractions(src, optics, utcMs, 129)).moonBeam
       },
     },
   }
@@ -379,12 +409,12 @@ export function createCloudLighting() {
     const f = fractions(src, disks, utcMs, 37, grazing)
     const sun = src.incidentSun && blocked?.(base.sky.sun) ? 0 : src.incidentSun
     const moon = src.incidentMoon && blocked?.(base.moon) ? 0 : src.incidentMoon
-    const directLux = sun * f.sun + moon * f.moon
+    const directLux = sun * f.sun + moon * f.moonBeam
     instant = utcMs
     last = Object.freeze({
       ...f,
       sunLoss: sun > 0 ? 1 - f.sun : 0,
-      moonLoss: moon > 0 ? 1 - f.moon : 0,
+      moonLoss: moon > 0 ? 1 - f.moonBeam : 0,
       cityReturn: src.cityReturn,
       diskFill: src.solarFill + src.lunarFill,
       direct: ratio(directLux, sun + moon),

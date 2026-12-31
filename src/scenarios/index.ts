@@ -17,6 +17,8 @@ import {
   cloudScenarioVersion,
   explorationScenarioVersion,
   meteorScenarioVersion,
+  eclipseScenarioVersion,
+  type Scenario,
   type ScenarioCompatibility,
   type ScenarioIssue,
   type ScenarioOpening,
@@ -44,6 +46,18 @@ export function createScenario(values: ScenarioValues, catalog = currentCatalog)
   const issues: ScenarioIssue[] = []
   const input = readValues(values, '', issues)
   return input ? resolve(input, catalog) : { ok: false, issues }
+}
+
+/** Choose a closed envelope without re-stamping any saved dependencies. */
+export function scenarioVersion(values: ScenarioValues): Scenario['formatVersion'] {
+  const { sky } = values
+  if (sky.lunarEclipses) return eclipseScenarioVersion
+  if (sky.meteorControls) return meteorScenarioVersion
+  if (sky.exploration) return explorationScenarioVersion
+  if (values.clouds) return cloudScenarioVersion
+  if (sky.atmosphere) return atmosphereScenarioVersion
+  if (values.aurora) return auroraScenarioVersion
+  return values.meteors ? authoredScenarioVersion : scenarioFormatVersion
 }
 
 /** Validate a portable value and bind references without installing a live sky. */
@@ -95,19 +109,7 @@ function resolve(
     scenario: Object.freeze({
       ...values,
       ...(ordered && { meteors: ordered }),
-      formatVersion: sky.meteorControls
-        ? meteorScenarioVersion
-        : sky.exploration
-          ? explorationScenarioVersion
-          : values.clouds
-            ? cloudScenarioVersion
-            : sky.atmosphere
-              ? atmosphereScenarioVersion
-              : values.aurora
-                ? auroraScenarioVersion
-                : values.meteors
-                  ? authoredScenarioVersion
-                  : scenarioFormatVersion,
+      formatVersion: scenarioVersion(values),
       compatibility,
     }),
     resolved: Object.freeze({

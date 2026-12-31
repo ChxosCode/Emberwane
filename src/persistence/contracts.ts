@@ -28,10 +28,12 @@ export const atmosphereCheckpointVersion = 5
 export const cloudCheckpointVersion = 6
 export const explorationCheckpointVersion = 7
 export const meteorCheckpointVersion = 8
+export const eclipseCheckpointVersion = 9
 
 /** The private envelope follows its own working sky, including parked clouds,
  * independently of the latest named opening and the current editor. */
 export function checkpointVersionFor(scenario: Scenario) {
+  if (scenario.sky.lunarEclipses) return eclipseCheckpointVersion
   if (scenario.sky.meteorControls) return meteorCheckpointVersion
   if (scenario.sky.exploration) return explorationCheckpointVersion
   if (scenario.clouds) return cloudCheckpointVersion
@@ -68,6 +70,7 @@ export interface ResumedWorkspace extends OwnedCheckpoint {
 }
 
 interface ScenarioContents {
+  readonly lunarEclipses?: 1
   readonly seasonal?: boolean
   readonly atmosphere?: 2
   readonly authoredCount?: number
@@ -78,6 +81,7 @@ interface ScenarioContents {
 /** Neither saved nor autosaved list rows need the private location or anchor. */
 export function summarizeContents({ meteors, aurora, clouds, sky }: Scenario): ScenarioContents {
   return {
+    ...(sky.lunarEclipses && { lunarEclipses: sky.lunarEclipses }),
     ...(sky.exploration?.activity === 'seasonal' && { seasonal: true }),
     ...(sky.atmosphere && { atmosphere: sky.atmosphere }),
     ...(meteors && { authoredCount: meteors.length }),
@@ -264,7 +268,8 @@ function decodeCheckpoint(
     version !== atmosphereCheckpointVersion &&
     version !== cloudCheckpointVersion &&
     version !== explorationCheckpointVersion &&
-    version !== meteorCheckpointVersion
+    version !== meteorCheckpointVersion &&
+    version !== eclipseCheckpointVersion
   )
     return failure('incompatible', 'This checkpoint version is unsupported.')
   const common = ['owner', 'version', 'revision', 'modifiedAt', 'snapshot'] as const

@@ -10,6 +10,7 @@ import { planetsAt } from '../../astronomy/planets'
 import { useStars } from '../../observer/useStars'
 import { useCelestial } from '../../observer/useCelestial'
 import { elapsedTime } from '../../observer/playback'
+import { lunarSummary } from '../../observer/lunarReadings'
 const nav = useCelestial()
 const stars = useStars()
 const props = defineProps<{ sky: SkySnapshot; view: View; optics: Environment; visible: boolean }>()
@@ -63,7 +64,12 @@ const rangeKm = computed(() => {
         <dt>Sun altitude</dt>
         <dd>{{ sky.sun.altitudeDeg.toFixed(1) }}°</dd>
         <dt>
-          Moon <small>{{ Math.round(optics.moon.fraction * 100) }}% lit</small>
+          Moon
+          <small>{{
+            optics.eclipse
+              ? lunarSummary(optics.eclipse)
+              : Math.round(optics.moon.fraction * 100) + '% lit'
+          }}</small>
         </dt>
         <dd>{{ optics.moon.altitudeDeg.toFixed(1) }}°</dd>
         <dt title="Distance along the center of your view to the model’s upper boundary">

@@ -12,6 +12,7 @@ import { decimal, magnitude } from './measurements'
 import { horizontalToEnu } from '../astronomy/frames'
 import { cloudDirection } from '../simulation/clouds/direct'
 import { chanceLabel } from './flightVisibility'
+import { lunarStage, umbralArea } from './lunarReadings'
 
 type SkyContext = {
   camera: Readonly<View>
@@ -21,7 +22,10 @@ type SkyContext = {
     'name' | 'kind' | 'azimuthDeg' | 'altitudeDeg' | 'status' | 'cometReadings' | 'enlarged'
   > | null
   sky: Pick<SkySnapshot, 'shower' | 'radiant' | 'sun' | 'exploration'> | null
-  optics: Pick<Environment, 'zenith' | 'moon' | 'conditions' | 'clouds'> | null
+  optics:
+    | (Pick<Environment, 'zenith' | 'moon' | 'conditions' | 'clouds'> &
+        Partial<Pick<Environment, 'eclipse'>>)
+    | null
   flights: boolean
   entries: boolean
 }
@@ -109,11 +113,17 @@ export function describeSky({
         'Moon altitude',
         moon.altitudeDeg.toFixed(1) +
           '° · ' +
-          Math.round(moon.fraction * 100) +
-          '% lit' +
+          (optics.eclipse
+            ? lunarStage(optics.eclipse)
+            : Math.round(moon.fraction * 100) + '% lit') +
           (conditions.moonlight ? '' : ' · Moonlight off'),
       ],
     )
+    if (optics.eclipse)
+      rows.push([
+        'In Earth’s umbra',
+        umbralArea(optics.eclipse.coverage) + (moon.altitudeDeg < 0 ? ' · Moon below horizon' : ''),
+      ])
   }
   return { title: 'Sky orientation', summary: pointing + ' ' + layer, rows }
 }

@@ -114,6 +114,7 @@ function readSetup(scenario: Scenario, rows: readonly EditorDraft[]): SetupDraft
   const draft = setupDraft({
     ...selected.choice,
     ...(scenario.sky.atmosphere && { atmosphere: scenario.sky.atmosphere }),
+    ...(scenario.sky.lunarEclipses && { lunarEclipses: scenario.sky.lunarEclipses }),
     observation: { epochUtcMs, site },
     seed: sky.seed,
     conditions: { ...sky.conditions },

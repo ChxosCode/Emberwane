@@ -10,7 +10,7 @@ import { extinctionMag } from '../simulation/visibility/atmosphere'
 import {
   defaultConditions,
   environment,
-  type Conditions,
+  type ObservingConditions,
 } from '../simulation/visibility/environment'
 import { cometExamples, examples } from './examples'
 
@@ -97,12 +97,19 @@ function refine(start: Candidate, at: (instant: number) => Candidate | null) {
 export function suggestCometWindow(
   comet: Apparition,
   site: ObserverSite,
-  settings: Conditions,
+  settings: ObservingConditions,
   terrain: Terrain | null,
 ): CometWindow | null {
   if (!validCometSite(site)) return null
   const { skyMag, extinction, sunlight, moonlight } = settings
-  const conditions = { ...defaultConditions, skyMag, extinction, sunlight, moonlight }
+  const conditions = {
+    ...defaultConditions,
+    skyMag,
+    extinction,
+    sunlight,
+    moonlight,
+    ...(settings.lunarEclipses && { lunarEclipses: settings.lunarEclipses }),
+  }
 
   function candidate(sky: ReturnType<typeof observeAt>): Candidate | null {
     if (conditions.sunlight && sky.sun.altitudeDeg > -6) return null

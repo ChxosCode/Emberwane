@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import type { Plugin } from 'vite'
 import { inject, observeStudy } from '../studyPlugin.ts'
 import { transformLunar } from './shader.ts'
-import { environmentScripts, environmentShaders } from './environment.ts'
+import { transformEnvironment } from './environment.ts'
 
 function camera(source: string) {
   let code = observeStudy(source)
@@ -21,30 +21,14 @@ function renderer(source: string) {
     'resources.push(illumination)',
     `resources.push(illumination)
   const lunarFields={
-    eclipseLight:{value:1},eclipseRadii:{value:new Vector2()},
-    eclipseAxis:{value:new Vector3()},eclipseOffset:{value:new Vector3()},
     eclipseStyles:{value:new Vector2()},eclipseCutPx:{value:0}
   }
   Object.assign(illumination.uniforms,lunarFields)`,
   )
   code = inject(
     code,
-    'moonPhase: illumination.uniforms.moonPhase,',
-    `moonPhase: illumination.uniforms.moonPhase,
-  eclipseLight:lunarFields.eclipseLight,`,
-  )
-  code = inject(
-    code,
     '    illumination.setEnvironment(environment)',
     `
-    const eclipse = environment && !lunarDisplay.reference ? shadowSample(environment.sky.utcMs) : null
-    lunarFields.eclipseLight.value = eclipse?.light ?? 1
-    if(environment && eclipse && eclipse.phase !== 'clear') {
-      const {axis,offset}=shadowFor(environment.sky,eclipse)
-      lunarFields.eclipseAxis.value.set(axis.x,axis.y,axis.z)
-      lunarFields.eclipseOffset.value.set(offset.x,offset.y,offset.z)
-      lunarFields.eclipseRadii.value.set(eclipse.umbraKm,eclipse.penumbraKm)
-    } else lunarFields.eclipseRadii.value.set(0,0)
     lunarFields.eclipseStyles.value.set(lunarDisplay.left,lunarDisplay.right)
     lunarFields.eclipseCutPx.value=resolution.x*lunarDisplay.divider
     sky.invalidateDisks()
@@ -72,10 +56,7 @@ function renderer(source: string) {
     `renderer.debug.onShaderError = (gl,program,vs,fs) => {
     console.error('Lunar study shader',gl.getProgramInfoLog(program),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs))`,
   )
-  return (
-    "import {display as lunarDisplay,shadowSample} from '../../tools/visual/lunar/display'\nimport {shadowFor} from '../../tools/visual/lunar/geometry'\n" +
-    code
-  )
+  return "import {display as lunarDisplay} from '../../tools/visual/lunar/display'\n" + code
 }
 
 // The graphics and observer hooks are absent from the ordinary Vite build.
@@ -83,12 +64,11 @@ function renderer(source: string) {
 export function lunarPlugin() {
   const shaders: Record<string, (source: string) => string> = {
     'shaders/lunar.glsl': transformLunar,
-    ...environmentShaders,
   }
   const scripts: Record<string, (source: string) => string> = {
     'observer/useObserver.ts': camera,
     'renderer/renderer.ts': renderer,
-    ...environmentScripts,
+    'simulation/visibility/environment.ts': transformEnvironment,
   }
   const bound = new Set<string>()
   return {

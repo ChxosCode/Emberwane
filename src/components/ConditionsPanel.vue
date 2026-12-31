@@ -22,6 +22,7 @@ import {
 import { FIELD_ALTITUDE_DEG } from '../simulation/visibility/sightings'
 import { fieldDirection, observerSeedHint } from '../observer/activityReadings'
 import { moonPhaseName } from '../astronomy/moonPhase'
+import { lunarStage, umbralArea } from '../observer/lunarReadings'
 import { chanceLabel } from '../observer/flightVisibility'
 
 const props = defineProps<{ optics: Environment | null; staged?: boolean; map?: boolean }>()
@@ -309,10 +310,17 @@ const track = (value: number, min: number, max: number) => ({
       @toggle="moonExpanded = ($event.currentTarget as HTMLDetailsElement).open"
     >
       <summary>
-        Moon details <small>{{ (100 * moon.fraction).toFixed(1) }}% lit</small>
+        Moon details
+        <small>{{
+          optics?.eclipse ? lunarStage(optics.eclipse) : (100 * moon.fraction).toFixed(1) + '% lit'
+        }}</small>
       </summary>
       <dl class="ui-readings" v-if="moonExpanded">
-        <dt>Phase</dt>
+        <template v-if="optics?.eclipse">
+          <dt>In Earth’s umbra</dt>
+          <dd>{{ umbralArea(optics.eclipse.coverage) }}</dd>
+        </template>
+        <dt>{{ optics?.eclipse ? 'Geometric phase' : 'Phase' }}</dt>
         <dd>{{ phase }}</dd>
         <dt>Phase angle</dt>
         <dd>{{ moon.phaseDeg.toFixed(1) }}°</dd>

@@ -1,6 +1,6 @@
 import { placeForSite } from '../exploration/places'
 import { token } from './identity'
-import { atmosphereScenarioVersion, resolveTime, type Scenario } from '../scenarios'
+import { scenarioVersion, resolveTime, type Scenario } from '../scenarios'
 import {
   checkRevision,
   failure,
@@ -183,26 +183,35 @@ function library(db: IDBDatabase) {
       return change(id, expected, { name })
     },
 
-    duplicate(id: string, expected: string, name: string, upgrade = false) {
+    duplicate(
+      id: string,
+      expected: string,
+      name: string,
+      upgrades: { atmosphere?: boolean; lunarEclipses?: boolean } = {},
+    ) {
+      const { atmosphere, lunarEclipses } = upgrades
       return transaction<LocalScenario>(db, ['scenarios'], 'readwrite', async (tx) => {
         const title = scenarioName(name)
         if (!title.ok) return title
         const current = atRevision(await saved(tx, id), expected)
         if (!current.ok) return current
         const original = current.value.scenario
-        if (!upgrade) return success(insert(tx, title.value, original))
-        if (original.sky.atmosphere)
+        if (!atmosphere && !lunarEclipses) return success(insert(tx, title.value, original))
+        if (atmosphere && original.sky.atmosphere)
           return failure('invalid', 'This sky already uses the new atmosphere.')
+        if (lunarEclipses && original.sky.lunarEclipses)
+          return failure('invalid', 'This sky already uses eclipse lighting.')
         // Keep the reviewed opening and all other revision stamps. Only the
         // saved record participates in this transaction, never a private draft.
-        const copy = validateSky({
+        const upgraded = {
           ...original,
-          formatVersion:
-            original.sky.meteorControls || original.sky.exploration
-              ? original.formatVersion
-              : atmosphereScenarioVersion,
-          sky: { ...original.sky, atmosphere: 2 },
-        })
+          sky: {
+            ...original.sky,
+            ...(atmosphere && { atmosphere: 2 as const }),
+            ...(lunarEclipses && { lunarEclipses: 1 as const }),
+          },
+        }
+        const copy = validateSky({ ...upgraded, formatVersion: scenarioVersion(upgraded) })
         return copy.ok ? success(insert(tx, title.value, copy.value)) : copy
       })
     },

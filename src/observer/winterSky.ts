@@ -6,7 +6,7 @@ import { examples } from './examples'
 
 // The guide is made of ordinary applied trials. A replacement and two
 // independent copies share a calibrated crossing, never a scripted camera.
-export function winterSky() {
+export function winterSky(lunarEclipses?: 1) {
   const { shower, seed, view, landscapeId, observation } = examples.winter
   const { site, epochUtcMs } = observation
   // Store geographic placements at authoring time just as a portable file
@@ -57,6 +57,7 @@ export function winterSky() {
     sky: {
       ...observation,
       atmosphere: 2,
+      ...(lunarEclipses && { lunarEclipses }),
       landscapeId,
       shower: { id: shower.id, version: shower.version },
       seed,

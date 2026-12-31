@@ -52,6 +52,9 @@ export function visitSky(item: Opportunity, source: GuideSource): ObservationBoo
   })
   if (!local)
     return { ...defaults, observation, landscapeId, utcMs, earliestUtcMs: observation.epochUtcMs }
+  // The old model is identified by an absent key. Don't let the new
+  // observation defaults silently opt an existing local visit into it.
+  if (!base.lunarEclipses) delete defaults.lunarEclipses
   return {
     ...defaults,
     ...base,

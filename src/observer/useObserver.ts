@@ -223,7 +223,11 @@ export function useObserver(
   // A new sky owns fresh panel drafts even if both applied seeds are unchanged.
   const observationRevision = ref(0)
   const skyAtmosphere = ref<2>()
-  const airRevision = () => (skyAtmosphere.value ? { atmosphere: skyAtmosphere.value } : {})
+  const lunarRevision = ref<1>()
+  const opticalRevisions = () => ({
+    ...(skyAtmosphere.value && { atmosphere: skyAtmosphere.value }),
+    ...(lunarRevision.value && { lunarEclipses: lunarRevision.value }),
+  })
   const conditions = shallowRef<Conditions>({ ...defaultConditions })
   const auroraUI: ReturnType<typeof provideAurora> = provideAurora({
     site: () => snapshot.value?.site,
@@ -292,7 +296,7 @@ export function useObserver(
   // preferences or the renderer factory to a worker.
   const observing = computed(() =>
     observingConditions(
-      { conditions: conditions.value, ...airRevision() },
+      { conditions: conditions.value, ...opticalRevisions() },
       auroraUI.science,
       clouds.field,
     ),
@@ -2437,7 +2441,7 @@ export function useObserver(
 
   function observationControls(): ObservationControls {
     return {
-      ...airRevision(),
+      ...opticalRevisions(),
       landscapeId: scenery.id,
       playing: playing.value,
       rate: rate.value,
@@ -2661,6 +2665,7 @@ export function useObserver(
         stars.planets = display.planets
       }
       skyAtmosphere.value = saved.atmosphere
+      lunarRevision.value = saved.lunarEclipses
       openingComet.value = saved.openingComet
       shower.value = saved.shower
       conditions.value = saved.conditions
@@ -2724,7 +2729,7 @@ export function useObserver(
     const fallback = exampleObservation('watch')
     return {
       ...configuration.value,
-      ...(!skyTime ? { atmosphere: 2 as const } : airRevision()),
+      ...(!skyTime ? { atmosphere: 2 as const, lunarEclipses: 1 as const } : opticalRevisions()),
       observation: skyTime?.observation ?? {
         ...fallback,
         epochUtcMs: shower.value.guide.chicagoUtcMs ?? fallback.epochUtcMs,
@@ -3595,7 +3600,7 @@ export function useObserver(
   async function prepareWinter(settings: ObservationBookmark) {
     const request = (winterRequest = new AbortController())
     try {
-      const scenario = winterSky()
+      const scenario = winterSky(settings.lunarEclipses)
       const events = await prepareAuthored(
         scenario.meteors,
         scenario.sky.epochUtcMs,

@@ -39,7 +39,14 @@ export function lightCandidates(sample: Sample, family?: Family): Candidate[] {
       metrics: { solarAltitudeDeg: h, moonAltitudeDeg: moon.altitudeDeg },
     })
   }
-  if ((!family || family === 'moonlight') && moon.fraction >= 0.22 && moon.altitudeDeg >= 2) {
+  // Preserve geometric phase for labeling. A nearly full disk deep in
+  // Earth's shadow cannot deliver a bright moonlit landscape.
+  if (
+    (!family || family === 'moonlight') &&
+    moon.fraction >= 0.22 &&
+    moon.altitudeDeg >= 2 &&
+    (!sample.light.eclipse || sample.light.eclipseLight >= 0.8)
+  ) {
     const { azimuthDeg, altitudeDeg, diameterDeg, fraction } = moon
     const rising = altitudeDeg <= 13 && azimuthDeg < 180
     const targetAltitude = rising ? 4 : 26
@@ -56,7 +63,9 @@ export function lightCandidates(sample: Sample, family?: Family): Candidate[] {
         ? 'Watch the Moon climb above the horizon.'
         : 'Follow the lit edge of the Moon and compare the surrounding sky with the opposite horizon.',
       quality:
-        0.18 + 0.42 * fraction + 0.2 * Math.max(0, 1 - Math.abs(targetAltitude - altitudeDeg) / 24),
+        0.18 +
+        0.42 * fraction * sample.light.eclipseLight +
+        0.2 * Math.max(0, 1 - Math.abs(targetAltitude - altitudeDeg) / 24),
       targets: [{ name: 'Moon', azimuthDeg, altitudeDeg, radiusDeg: diameterDeg / 2 }],
       aim: { azimuthDeg, altitudeDeg: rising ? 12 : Math.max(10, altitudeDeg - 6) },
       fov: rising ? 37 : 55,

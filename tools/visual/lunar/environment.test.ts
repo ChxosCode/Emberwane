@@ -10,7 +10,7 @@ import {
 } from '../../../src/simulation/visibility/environment'
 import { cloudField, defaultClouds } from '../../../src/simulation/clouds/config'
 import { surfaceDisks } from '../../../src/simulation/surfaces/lighting'
-import { environmentScripts, environmentShaders } from './environment'
+import { transformEnvironment } from './environment'
 
 // Exercise the actual transformed environment and receiver together, without
 // a browser, filesystem bundle, or production changes. Vary only total flux.
@@ -29,13 +29,12 @@ async function lightFixture() {
         },
         load(id) {
           if (id === '\0test-transmission')
-            return 'export let value=1;export function set(n){value=n} export function moonlightFactor(){return value}'
+            return 'export const display={reference:true};export function set(reference){display.reference=reference}'
         },
         transform(source, id) {
           const file = id.split('/src/').at(-1)!
-          const patch = environmentScripts[file]
-          if (!patch) return
-          const code = patch(source)
+          if (file !== 'simulation/visibility/environment.ts') return
+          const code = transformEnvironment(source)
           return id === entry
             ? code +
                 "\nexport {set} from '../../../tools/visual/lunar/display.ts'\nexport { surfaceDisks } from '../surfaces/lighting'"
@@ -53,7 +52,7 @@ async function lightFixture() {
   return import(/* @vite-ignore */ url) as Promise<{
     environment: typeof environment
     surfaceDisks: typeof surfaceDisks
-    set: (value: number) => void
+    set: (reference: boolean) => void
   }>
 }
 
@@ -66,24 +65,29 @@ it('changes the clear and cloudy sky and surface beams once, with no stale light
   const weather = cloudField({ ...defaultClouds(), enabled: true }, epochUtcMs, site.elevationM)
   for (const settings of [conditions, { ...conditions, weather }]) {
     const plain = environment(sky, settings)
-    fixture.set(1)
+    fixture.set(true)
     const full = fixture.environment(sky, settings)
     expect(full.zenith).toEqual(plain.zenith)
-    fixture.set(0.25)
-    const partial = fixture.environment(sky, settings)
-    expect(partial.moon).toEqual(plain.moon)
+    fixture.set(false)
+    const eclipsed = fixture.environment(sky, settings)
+    const expected = environment(sky, { ...settings, lunarEclipses: 1 })
+    expect(eclipsed.eclipseLight).toBeGreaterThan(0)
+    expect(eclipsed.eclipseLight).toBeLessThan(0.001)
+    expect(eclipsed.zenith).toEqual(expected.zenith)
+    expect(eclipsed.moon).toEqual(plain.moon)
     const moonlight = (env: typeof full) => luminance(env.zenith.skyMag) * env.zenith.moonFraction
     const rest = (env: typeof full) => luminance(env.zenith.skyMag) - moonlight(env)
-    expect(moonlight(partial) / moonlight(plain)).toBeCloseTo(0.25, 10)
-    expect(rest(partial) / rest(plain)).toBeCloseTo(1, 10)
-    expect(partial.zenith.limit).toBeGreaterThan(plain.zenith.limit)
-    expect(partial.clouds?.moon).toBe(plain.clouds?.moon)
+    if (!eclipsed.clouds)
+      expect(moonlight(eclipsed) / moonlight(plain)).toBeCloseTo(expected.eclipseLight, 10)
+    expect(rest(eclipsed) / rest(plain)).toBeCloseTo(1, 10)
+    expect(eclipsed.zenith.limit).toBeGreaterThan(plain.zenith.limit)
+    expect(eclipsed.clouds?.moon).toBe(plain.clouds?.moon)
     const lux = (env: typeof full) => fixture.surfaceDisks(env)[0]!.normalLux
-    expect(lux(partial) / lux(full)).toBeCloseTo(0.25, 10)
+    expect(lux(eclipsed)).toBeCloseTo(surfaceDisks(expected)[0]!.normalLux, 10)
     expect(lux(full)).toBe(surfaceDisks(plain)[0]!.normalLux)
-    fixture.set(1)
+    fixture.set(true)
     expect(fixture.environment(sky, settings).zenith).toEqual(full.zenith)
-    expect(lux(partial) / lux(full)).toBeCloseTo(0.25, 10)
+    expect(lux(eclipsed)).toBeCloseTo(surfaceDisks(expected)[0]!.normalLux, 10)
   }
   // At the same instant in Tokyo the Sun is above the horizon. The
   // unobservable eclipse must never dim local daylight.
@@ -94,7 +98,7 @@ it('changes the clear and cloudy sky and surface beams once, with no stale light
     },
     0,
   )
-  fixture.set(0.0001)
+  fixture.set(false)
   const day = environment(tokyo, conditions)
   const testDay = fixture.environment(tokyo, conditions)
   expect(day.zenith.sunFraction).toBeGreaterThan(0.9)
@@ -103,11 +107,10 @@ it('changes the clear and cloudy sky and surface beams once, with no stale light
 })
 
 it('attenuates only the phase-based terms in the ambient landscape and weather shaders', () => {
-  const shader = (file: string) =>
-    environmentShaders[file]!(readFileSync(resolve('src/renderer', file), 'utf8'))
+  const shader = (file: string) => readFileSync(resolve('src/renderer', file), 'utf8')
   expect(shader('shaders/terrain.frag.glsl')).toContain('moonPhase * moonPhase * eclipseLight')
   expect(shader('clouds/receiver.glsl')).toContain('phase*phase*eclipseLight')
   expect(shader('clouds/light.frag.glsl')).toContain('moonPhase*moonPhase*eclipseLight')
-  expect(environmentShaders['shaders/clearSky.glsl']).toBeUndefined()
-  expect(environmentShaders['shaders/stars.vert.glsl']).toBeUndefined()
+  expect(shader('shaders/clearSky.glsl')).not.toContain('eclipseLight')
+  expect(shader('shaders/stars.vert.glsl')).not.toContain('eclipseLight')
 })

@@ -7,6 +7,7 @@ import {
   cloudScenarioVersion,
   explorationScenarioVersion,
   meteorScenarioVersion,
+  eclipseScenarioVersion,
   type Scenario,
   type ScenarioIssue,
 } from './index'
@@ -70,6 +71,8 @@ export function reviewSavedSky(name: string, scenario: Scenario): ScenarioFile {
 // Neither raw field paths (which can include private keys) nor revision strings
 // supplied by a file should reach the dialog.
 function explain(issue: ScenarioIssue): string {
+  if (issue.path === 'sky.lunarEclipses' && issue.code === 'incompatible-revision')
+    return 'This scenario requires a different lunar eclipse model revision.'
   if (issue.path === 'sky.atmosphere' && issue.code === 'incompatible-revision')
     return 'This scenario requires a different atmosphere model revision.'
   if (issue.path === 'clouds.revision' && issue.code === 'incompatible-revision')
@@ -199,7 +202,8 @@ export async function readScenarioFile(file: Blob): Promise<Review> {
       input.fileVersion !== atmosphereScenarioVersion &&
       input.fileVersion !== cloudScenarioVersion &&
       input.fileVersion !== explorationScenarioVersion &&
-      input.fileVersion !== meteorScenarioVersion)
+      input.fileVersion !== meteorScenarioVersion &&
+      input.fileVersion !== eclipseScenarioVersion)
   )
     return failure('Unsupported file version. Try a compatible version of Emberwane.')
   const plain = input.fileVersion === 1

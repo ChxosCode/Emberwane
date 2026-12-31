@@ -135,6 +135,12 @@ export function useScenarioLibrary(
   let retry: () => void = () => {}
   let writing = false
 
+  function copySource() {
+    if (ui.page === 'duplicate') return ui.selected
+    if (ui.page === 'copy' && !guard) return source?.link.record?.scenario.sky
+    return null
+  }
+
   const ui: ScenarioLibraryController = shallowReactive<ScenarioLibraryController>({
     get guided() {
       return guided && (!observer.inspection.inspecting || !!observer.inspection.replayOnly)
@@ -230,13 +236,19 @@ export function useScenarioLibrary(
     selected: null,
     name: '',
     upgradeAtmosphere: false,
+    upgradeEclipses: false,
     get canUpgradeAtmosphere(): boolean {
-      if (ui.page === 'duplicate') return !!ui.selected && !ui.selected.atmosphere
+      const sky = copySource()
+      return !!sky && !sky.atmosphere
+    },
+    get canUpgradeEclipses(): boolean {
+      const sky = copySource()
+      return !!sky && !sky.lunarEclipses
+    },
+    get upgrading(): boolean {
       return (
-        ui.page === 'copy' &&
-        !guard &&
-        !!source?.link.record &&
-        !source.link.record.scenario.sky.atmosphere
+        (this.upgradeAtmosphere && this.canUpgradeAtmosphere) ||
+        (this.upgradeEclipses && this.canUpgradeEclipses)
       )
     },
     currentView: false,
@@ -697,6 +709,7 @@ export function useScenarioLibrary(
     ui.unavailable = null
     ui.selectedWork = null
     ui.upgradeAtmosphere = false
+    ui.upgradeEclipses = false
     ui.keepWorkingOpening = false
     ui.currentView = ui.canUseCurrentView = false
     ui.name = ''
@@ -921,6 +934,7 @@ export function useScenarioLibrary(
     ui.page = action
     ui.selected = item
     ui.upgradeAtmosphere = false
+    ui.upgradeEclipses = false
     ui.name =
       action === 'duplicate'
         ? panel!.suggestCopyName(
@@ -1025,18 +1039,31 @@ export function useScenarioLibrary(
   function submit() {
     if (ui.busy || ui.conflict) return
     const target = source
+    const upgrading = ui.upgrading
+    const upgrades = {
+      atmosphere: ui.upgradeAtmosphere && ui.canUpgradeAtmosphere,
+      lunarEclipses: ui.upgradeEclipses && ui.canUpgradeEclipses,
+    }
+    const upgradeLabel = [
+      upgrades.atmosphere && 'the new atmosphere',
+      upgrades.lunarEclipses && 'eclipse lighting',
+    ]
+      .filter(Boolean)
+      .join(' and ')
     if (target) {
-      if (ui.upgradeAtmosphere && ui.canUpgradeAtmosphere) {
+      if (upgrading) {
         const record = target.link.record!
         void run(async () => {
           writing = true
-          const result = await repository!.duplicate(record.id, record.revision, ui.name, true)
+          const result = await repository!.duplicate(record.id, record.revision, ui.name, upgrades)
           if (!result.ok) return failure(result, record.id)
           if (ui.count !== null) ui.count++
           notify(
             'Saved “' +
               result.value.name +
-              '” with the new atmosphere. Your current sky is unchanged.',
+              '” with ' +
+              upgradeLabel +
+              '. Your current sky is unchanged.',
           )
           dismiss(true)
         })
@@ -1064,10 +1091,10 @@ export function useScenarioLibrary(
       } else {
         const result =
           action === 'duplicate'
-            ? await db.duplicate(item.id, item.revision, ui.name, ui.upgradeAtmosphere)
+            ? await db.duplicate(item.id, item.revision, ui.name, upgrades)
             : await db.rename(item.id, item.revision, ui.name)
         if (!result.ok) return failure(result, item.id)
-        if (ui.guided) photos.save(result.value, ui.upgradeAtmosphere ? undefined : item)
+        if (ui.guided) photos.save(result.value, upgrading ? undefined : item)
         if (action === 'rename') links.rename(result.value, item.revision)
       }
       ui.page = 'list'
@@ -1078,8 +1105,8 @@ export function useScenarioLibrary(
           action === 'delete'
             ? 'Observation deleted.'
             : action === 'duplicate'
-              ? ui.upgradeAtmosphere
-                ? 'Saved a copy with the new atmosphere.'
+              ? upgrading
+                ? 'Saved a copy with ' + upgradeLabel + '.'
                 : 'Observation duplicated.'
               : 'Observation renamed.'
     })

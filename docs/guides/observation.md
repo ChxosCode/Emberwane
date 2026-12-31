@@ -107,6 +107,14 @@ Enlargement eases away near the horizon, terrain, planets and the other disk. An
 
 The object card identifies an enlarged disk. **Details → More measurements** always reports its actual angular diameter. Lighting, weather, visibility estimates and observation times stay the same. Your browser remembers the setting separately from saved and shared observations. If browser storage is unavailable, it lasts until reload.
 
+### Observe a lunar eclipse
+
+Eclipses happen as time passes. Try Chicago on March 14, 2025. Set the clock to **01:20** local time, choose **Keep time**, then **Find → Moon → Center Moon**. Look for the last sunlit edge. At **01:59** the Moon is deep inside Earth’s shadow. Zoom out to compare the stars and the light on Open Prairie. The Moon moves as time passes, so center it again after a large jump.
+
+Select the Moon to read the current stage. **Details → More measurements** gives local times. In a close-up, tap the folded Moon heading to reveal the readings. The percentage in Earth’s umbra describes how much of the disk lies in its central shadow. The Moon can remain geometrically full even while it looks copper-colored. The outer shadow alone can be difficult to see. The times apply even if the Moon sets or clouds hide it. Keep **Moonlight** on to see the Moon. Switching it off hides the disk and removes its light from the scene. The eclipse continues on the same clock.
+
+Older observations keep their original lighting. To see an eclipse in one, open **Library**, choose the saved observation’s **Options → Duplicate**, and select **Use eclipse lighting**. Open the resulting copy when ready.
+
 ## Try a cloudy sky
 
 Choose **Sky → View all → Clouds**. Turn on Clouds for Scattered or resume your existing setup. Choosing a preset directly also turns on the layer.

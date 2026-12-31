@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { NextLunarEclipse, SearchLunarEclipse } from 'astronomy-engine'
 import { J2000_NOON_UTC_MS, MS_PER_DAY } from '../../../src/astronomy/time.ts'
 import { eventsInYear } from './catalog.ts'
-import { ttAt } from './geometry.ts'
+import { eclipseAt, eventForActive, ttAt } from './geometry.ts'
 import { parseReference, type Reference } from './parseReference.ts'
 
 const files = process.argv.slice(2)
@@ -64,8 +64,12 @@ const minutes = (a: number | null, b: number | null) =>
   a === null || b === null ? 0 : (b - a) / 60000
 const type = { penumbral: 'N', partial: 'P', total: 'T' }
 const events = Array.from({ length: 201 }, (_, i) => eventsInYear(1900 + i)).flat()
+// The app gets no date hint. Check both ends in separate passes so the
+// single-event cache never supplies the second answer for the same event.
+for (const e of events) assert.deepEqual(eventForActive(eclipseAt(e.p1)), e)
+for (const e of events) assert.deepEqual(eventForActive(eclipseAt(e.p4 - 1)), e)
 const current = compare(
-  'Phase A',
+  'Shared eclipse model',
   events.map((e) => [
     ttAt(e.peak),
     type[e.kind],

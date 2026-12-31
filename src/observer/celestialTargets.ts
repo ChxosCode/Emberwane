@@ -16,7 +16,7 @@ import { type Environment, luminance, stellarLimit } from '../simulation/visibil
 import { extinctionMag } from '../simulation/visibility/atmosphere'
 import { cloudDirection, cloudExtinctionMag } from '../simulation/clouds/direct'
 import { chanceLabel } from './flightVisibility'
-import { moonPhaseName } from '../astronomy/moonPhase'
+import { lunarReadings } from './lunarReadings'
 import type { DiskPresentation } from './diskPresentation'
 import { solarDiameterDeg } from './diskScale'
 import { magnitude as mag, decimal } from './measurements'
@@ -46,6 +46,7 @@ export interface SkyChoice {
 }
 
 export interface Target extends SkyChoice {
+  readonly lunarNote?: string
   readonly cometDetails?: CometDetails
   readonly position: Horizontal | null
   readonly visible: boolean
@@ -129,6 +130,7 @@ export function skyTargets(context: SkyContext) {
       position: Horizontal | null,
       hidden = ''
     let magnitude: number | undefined, code: string | undefined
+    let lunarNote: string | undefined
     const details: [string, string][] = []
     let vertices: Horizontal[] = []
     if (id.startsWith('star:')) {
@@ -177,11 +179,13 @@ export function skyTargets(context: SkyContext) {
     } else if (id === 'moon') {
       kind = 'moon'
       name = 'Moon'
-      subtitle = moonPhaseName(sky.jdTt)
+      const reading = lunarReadings(env)
+      subtitle = reading.subtitle
+      lunarNote = reading.note
       position = moon
       if (!conditions.moonlight) hidden = 'Moonlight disabled'
       details.push(
-        ['Illuminated', (moon.fraction * 100).toFixed(1) + '%'],
+        ...reading.details,
         ['Distance', decimal(moon.distanceKm) + ' km'],
         ['Angular diameter', moon.diameterDeg.toFixed(3) + '°'],
       )
@@ -299,6 +303,7 @@ export function skyTargets(context: SkyContext) {
       )
     }
     const target: Target = {
+      ...(lunarNote && { lunarNote }),
       id,
       name,
       kind,
@@ -359,7 +364,7 @@ export function skyTargets(context: SkyContext) {
             : obj.kind === 'galactic'
               ? ['Milky Way']
               : id === 'moon'
-                ? ['Luna']
+                ? ['Luna', ...(env.eclipse ? ['Lunar eclipse', 'Eclipse', obj.subtitle] : [])]
                 : []
         if ([obj.name, ...aliases].some((name) => normalizeName(name).startsWith(text))) include(id)
       }

@@ -9,6 +9,9 @@ uniform vec3 sun;
 uniform vec3 moon;
 uniform float moonPhase;
 uniform float moonRadius;
+#ifndef CLOUD_RECEIVER
+uniform float eclipseLight;
+#endif
 uniform float artificialLight;
 #ifdef CLOUD_COMPARISON
 uniform vec2 imageSize;
@@ -79,7 +82,7 @@ void main() {
 
   // Qualitative exposure only. Keep the unlit, rural valley reference
   // unchanged. The atmosphere and the observer's photometry are separate.
-  float lunar = moonRadius > 0.0 ? sqrt(max(0.0,moon.y)) * moonPhase * moonPhase : 0.0;
+  float lunar = moonRadius > 0.0 ? sqrt(max(0.0,moon.y)) * moonPhase * moonPhase * eclipseLight : 0.0;
   vec3 ambient = vec3(0.72,0.85,1.0) * lunar + vec3(0.68,0.48,0.30) * artificialLight;
   float day = smoothstep(-0.10, 0.24, sun.y);
   float twilight = smoothstep(-0.30, -0.035, sun.y) * (1.0-day);

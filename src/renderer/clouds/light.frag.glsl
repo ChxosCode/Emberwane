@@ -116,7 +116,7 @@ void main(){
   #endif
   daylight=smoothstep(-.06,.32,sun.y);
   float night=1.-smoothstep(-.15,-.04,sun.y);
-  lunar=moonRadius>0.?smoothstep(.0,.23,moon.y)*moonPhase*moonPhase*(1.-smoothstep(-.11,.04,sun.y)):0.;
+  lunar=moonRadius>0.?smoothstep(.0,.23,moon.y)*moonPhase*moonPhase*eclipseLight*(1.-smoothstep(-.11,.04,sun.y)):0.;
   #ifdef D2_INTERACTION
   if(weatherLit)ambient=bankAmbient(d,night,daylight,urban);
   else

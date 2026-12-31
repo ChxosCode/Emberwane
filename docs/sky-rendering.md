@@ -29,7 +29,7 @@ The [sky shader](../src/renderer/shaders/sky.frag.glsl) resolves both disks inde
 
 [Sun and Moon scale](apparent-scale.md#integration) defaults to Astronomical. Its Enhanced option changes the displayed disk radii and solar glare independently of meteor brightness. The lunar shader maps a ray inside the enlarged disk back to the physical sphere before sampling its surface and phase. The [cloud composite](../src/renderer/clouds/highlights.glsl) applies the direct beam once at each displayed ray. The landscape, cloud lighting and visibility estimates use the physical sources throughout.
 
-The narrow halos, night palette, deep twilight blend and mountain haze include artistic approximations. Crater relief and eclipse shadows remain outside this model. The optional [landscape response](landscape-rendering.md) can illuminate the terrain during an inspected flight. The [active panorama](landscapes.md) draws with filtered alpha while scientific obstruction uses its canonical mask. The fictional demo keeps its original sky, stars and terrain colors.
+The narrow halos, night palette, deep twilight blend and mountain haze include artistic approximations. The [lunar eclipse model](lunar-eclipses.md#what-the-model-calculates) shades the mapped Moon at its physical scale and reduces ambient and direct moonlight. Crater relief remains outside this model. The optional [landscape response](landscape-rendering.md) can illuminate the terrain during an inspected flight. The [active panorama](landscapes.md) draws with filtered alpha while scientific obstruction uses its canonical mask. The fictional demo keeps its original sky, stars and terrain colors.
 
 ## Reproducible visual checks
 

@@ -304,6 +304,7 @@ export interface ShowerConfiguration {
 /** The fields that are parked for both a Flight visit and a guided sky. */
 export interface ObservationControls {
   atmosphere?: 2
+  lunarEclipses?: 1
   landscapeId: LandscapeId
   playing: boolean
   rate: number
@@ -353,7 +354,7 @@ export interface ObservationStart {
 
 export function newObservation(start: ObservationStart): ObservationBookmark {
   const original = initialize(start, skyStart(start.observation))
-  return start.originalAtmosphere ? original : { ...original, atmosphere: 2 }
+  return start.originalAtmosphere ? original : { ...original, atmosphere: 2, lunarEclipses: 1 }
 }
 
 function initialize(start: ObservationStart, position: ObservationPosition): ObservationBookmark {
@@ -405,6 +406,7 @@ export function startupObservation(): ObservationBookmark {
       { ...skyStart(observation), utcMs },
     ),
     atmosphere: 2,
+    lunarEclipses: 1,
     landscapeId: 'open-sky',
   }
 }
@@ -441,7 +443,7 @@ export function initialObservation(id: ExampleId): ObservationBookmark {
   const flights = guide.action !== 'demo' && guide.action !== 'sky'
   return {
     ...base,
-    ...(guide.action !== 'demo' && { atmosphere: 2 as const }),
+    ...(guide.action !== 'demo' && { atmosphere: 2 as const, lunarEclipses: 1 as const }),
     landscapeId: guide.landscapeId,
     playing: !flights || guide.action === 'watch',
     flights,

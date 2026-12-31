@@ -2,6 +2,7 @@ import { DataUtils, HalfFloatType, LinearFilter, RepeatWrapping } from 'three'
 import { describe, expect, it } from 'vitest'
 import { DEG, horizontalToEnu } from '../astronomy/frames'
 import { observeAt } from '../astronomy/observation'
+import { shadowFor } from '../astronomy/lunarEclipse'
 import { extinctionMag } from '../simulation/visibility/atmosphere'
 import { defaultConditions, environment } from '../simulation/visibility/environment'
 import { createIllumination } from './illumination'
@@ -11,6 +12,50 @@ const sky = observeAt({ epochUtcMs: Date.UTC(2024, 11, 14, 8), site }, 0)
 const optics = environment(sky, defaultConditions)
 
 describe('Sky Map illumination uniforms', () => {
+  it('updates the shadow independently of phase, ambient daylight and the original sky revision', () => {
+    const instant = observeAt({ site, epochUtcMs: Date.UTC(2025, 2, 14, 6, 59) }, 0)
+    const conditions = { ...defaultConditions, lunarEclipses: 1 as const }
+    const full = environment(instant, conditions)
+    const legacy = environment(instant, defaultConditions)
+    const lighting = createIllumination()
+    const u = lighting.uniforms
+    const clear = () => {
+      expect(u.eclipseRadii.value.toArray()).toEqual([0, 0])
+      expect(u.eclipseAxis.value.toArray()).toEqual([0, 0, 0])
+      expect(u.eclipseOffset.value.toArray()).toEqual([0, 0, 0])
+      expect(u.eclipseLight.value).toBe(1)
+    }
+    try {
+      const eclipse = full.eclipse!
+      const { axis, offset } = shadowFor(instant, eclipse)
+      for (const target of [full, environment(instant, { ...conditions, sunlight: false })]) {
+        lighting.setEnvironment(target)
+        expect(u.eclipseLight.value).toBe(eclipse.light)
+        expect(u.eclipseLight.value).toBeLessThan(0.001)
+        expect(u.eclipseRadii.value.toArray()).toEqual([eclipse.umbraKm, eclipse.penumbraKm])
+        expect(u.eclipseAxis.value.toArray()).toEqual([axis.x, axis.y, axis.z])
+        expect(u.eclipseOffset.value.toArray()).toEqual([offset.x, offset.y, offset.z])
+        expect(u.moonPhase.value).toBe(legacy.moon.fraction)
+        expect(u.moonPhase.value).toBeGreaterThan(0.999)
+        expect((2 * u.moonRadius.value) / DEG).toBeCloseTo(legacy.moon.diameterDeg, 9)
+        lighting.setEnvironment(legacy)
+        clear()
+      }
+      lighting.setEnvironment(full)
+      lighting.setEnvironment(environment(instant, { ...conditions, moonlight: false }))
+      clear()
+      expect(u.moonRadius.value).toBe(0)
+      lighting.setEnvironment(full)
+      lighting.setEnvironment(environment(sky, conditions))
+      clear()
+      lighting.setEnvironment(full)
+      lighting.setEnvironment(null)
+      clear()
+    } finally {
+      lighting.dispose()
+    }
+  })
+
   it('uses a topocentric disk radius, orientation and visible phase', () => {
     const lighting = createIllumination()
     lighting.setEnvironment(optics)

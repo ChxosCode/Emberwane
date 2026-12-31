@@ -22,7 +22,8 @@ test('a saved cloudy opening survives file transfer while Resume work retains a 
   const dialogs = page.getByRole('dialog')
   const label = 'Passing clouds'
   const begin = async () => {
-    await page.goto('/')
+    // The original scenario and named workspace controls live in the local research shell.
+    await page.goto('/?research')
     await click(page, 'Pause', 'Rewind 10 seconds')
     await waitForSurvey(page)
   }
@@ -38,8 +39,8 @@ test('a saved cloudy opening survives file transfer while Resume work retains a 
   await nameSky(page, label)
   const saved = (await rows(page)).skies[0]!
   expect(saved.scenario).toMatchObject({
-    formatVersion: 5,
-    sky: { atmosphere: 2 },
+    formatVersion: 8,
+    sky: { atmosphere: 2, lunarEclipses: 1 },
     clouds: { revision: 1, enabled: true, coverage: 48 },
   })
 
@@ -50,7 +51,10 @@ test('a saved cloudy opening survives file transfer while Resume work retains a 
   await expect
     .poll(async () => (await rows(page)).named[0]?.snapshot.scenario.clouds, untilReady)
     .toEqual(parked)
-  expect((await rows(page)).named[0]?.version).toBe(6)
+  expect((await rows(page)).named[0]).toMatchObject({
+    version: 9,
+    snapshot: { scenario: { formatVersion: 8, sky: { atmosphere: 2, lunarEclipses: 1 } } },
+  })
   await click(page, 'Close sky controls', 'Explore', 'My scenarios')
   await shareButton(page, label).click()
   await expect(dialogs).toContainText('Your current changes are excluded')

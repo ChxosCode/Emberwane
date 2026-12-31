@@ -1,11 +1,12 @@
 // Receiver normals are ENU, celestial uniforms east/up/south.
 uniform bool weatherLit;
+uniform float eclipseLight;
 // Local direct losses (Sun, Moon), diffuse ratio, auroral ratio.
 // The sky above a sheltered valley still sees the unmasked disk fractions.
 uniform vec4 terrainWeather;
 vec3 weatherSurface(vec3 base,vec3 n,float access,vec3 solar,vec3 lunar,float phase,float city){
   float day=smoothstep(-.10,.24,solar.y);
-  float moonlit=(1.-day)*smoothstep(.0,.15,lunar.y)*phase*phase;
+  float moonlit=(1.-day)*smoothstep(.0,.15,lunar.y)*phase*phase*eclipseLight;
   float sunward=max(0.,dot(n,vec3(solar.x,-solar.z,solar.y)));
   float moonward=max(0.,dot(n,vec3(lunar.x,-lunar.z,lunar.y)));
   float sunWeight=day*smoothstep(0.,.12,solar.y)*(.34+.39*sunward);

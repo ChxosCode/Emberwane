@@ -1,9 +1,4 @@
-import {
-  authoredScenarioVersion,
-  resolveScenario,
-  scenarioFormatVersion,
-  type Scenario,
-} from '../scenarios'
+import { resolveScenario, scenarioVersion, type Scenario } from '../scenarios'
 import type { View } from './view'
 
 export const siteFields = [
@@ -45,17 +40,7 @@ export function sharedScenario(saved: Scenario, draft: ReturnType<typeof sharing
     return { errors, scenario: null, issue: 'Check the shared location.' }
   const { aurora: _aurora, ...rest } = saved
   const source =
-    draft.omit && canOmitAurora(saved)
-      ? {
-          ...rest,
-          formatVersion:
-            saved.sky.exploration || saved.sky.atmosphere || saved.sky.meteorControls
-              ? saved.formatVersion
-              : saved.meteors
-                ? authoredScenarioVersion
-                : scenarioFormatVersion,
-        }
-      : saved
+    draft.omit && canOmitAurora(saved) ? { ...rest, formatVersion: scenarioVersion(rest) } : saved
   const result = resolveScenario({
     ...source,
     sky: {

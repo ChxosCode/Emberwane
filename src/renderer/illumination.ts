@@ -12,6 +12,7 @@ import {
   Vector3,
 } from 'three'
 import { DEG, horizontalToEnu, type Horizontal } from '../astronomy/frames'
+import { shadowFor } from '../astronomy/lunarEclipse'
 import { magnitude, type Vec3 } from '../astronomy/vector'
 import type { FlashField } from '../simulation/illumination/types'
 import { extinctionMag } from '../simulation/visibility/atmosphere'
@@ -76,6 +77,10 @@ export function createIllumination() {
     lunarSurface: { value: null as Texture | null },
     lunarMapped: { value: false },
     moonPhase: { value: 0 },
+    eclipseOffset: { value: new Vector3() },
+    eclipseAxis: { value: new Vector3() },
+    eclipseRadii: { value: new Vector2() },
+    eclipseLight: { value: 1 },
   }
   let previous: Environment | null = null
   let extinction = -1
@@ -123,6 +128,21 @@ export function createIllumination() {
     if (environment === previous) return
     const last = previous
     previous = environment
+    // Whole-second geometry, in the same east/up/south basis as the
+    // lunar surface. Clear the shadow even on a switch to the demo.
+    const eclipse = environment?.conditions.moonlight && environment.eclipse
+    if (environment && eclipse) {
+      const { axis, offset } = shadowFor(environment.sky, eclipse)
+      uniforms.eclipseAxis.value.set(axis.x, axis.y, axis.z)
+      uniforms.eclipseOffset.value.set(offset.x, offset.y, offset.z)
+      uniforms.eclipseRadii.value.set(eclipse.umbraKm, eclipse.penumbraKm)
+      uniforms.eclipseLight.value = environment.eclipseLight
+    } else {
+      uniforms.eclipseAxis.value.set(0, 0, 0)
+      uniforms.eclipseOffset.value.set(0, 0, 0)
+      uniforms.eclipseRadii.value.set(0, 0)
+      uniforms.eclipseLight.value = 1
+    }
     if (!environment) return
     const { moon, conditions, sky: snapshot } = environment
     if (conditions.sunlight) {

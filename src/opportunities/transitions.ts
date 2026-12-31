@@ -2,6 +2,7 @@ import { observeAt } from '../astronomy/observation'
 import { wrapDegrees } from '../astronomy/frames'
 import { afterLastUtcMs, firstUtcMs } from '../astronomy/time'
 import type { ObserverSite } from '../astronomy/earth'
+import type { ObservingConditions } from '../simulation/visibility/environment'
 import type { Candidate, Opportunity } from './types'
 import { hour, minute, type Span } from './calendar'
 import { lightCandidates } from './light'
@@ -27,7 +28,12 @@ function sun(site: ObserverSite, utcMs: number) {
 
 // Keep the camera stationary. Only offer the accelerated sequence if
 // morning overtakes the core while it is still high in the opening field.
-function fade(site: ObserverSite, o: Opening, span: Span): Sequence | undefined {
+function fade(
+  site: ObserverSite,
+  o: Opening,
+  span: Span,
+  source?: ObservingConditions,
+): Sequence | undefined {
   const end = o.endUtcMs
   const last = sun(site, end)
   if (last.azimuthDeg >= 180 || last.altitudeDeg < -17) return
@@ -36,7 +42,7 @@ function fade(site: ObserverSite, o: Opening, span: Span): Sequence | undefined 
     if (s.altitudeDeg < -10) continue
     const start = Math.max(o.startUtcMs, t - 90 * minute)
     if (t - start < 45 * minute) return
-    const [subject] = milkyWayCandidates(sampleAt(site, start))
+    const [subject] = milkyWayCandidates(sampleAt(site, start, source))
     if (!subject) return
     return transition(
       {
@@ -52,7 +58,11 @@ function fade(site: ObserverSite, o: Opening, span: Span): Sequence | undefined 
 
 // Compare up to 25 clips from the shortlisted pass. At high latitudes many
 // hours of twilight can include a nearly motionless first 90 minutes.
-function lightSequence(site: ObserverSite, opening: Opening): Sequence {
+function lightSequence(
+  site: ObserverSite,
+  opening: Opening,
+  source?: ObservingConditions,
+): Sequence {
   const { candidate: c, startUtcMs: start, endUtcMs: end } = opening
   const moon = c.family === 'moonlight'
   const length = Math.min(end - start, (moon ? 45 : 90) * minute)
@@ -64,8 +74,8 @@ function lightSequence(site: ObserverSite, opening: Opening): Sequence {
   let strongest = moon ? 3 : 2.5
   for (let i = 0; length >= 10 * minute && i <= steps; i++) {
     const at = start + (steps ? Math.floor((slack * i) / (steps * minute)) * minute : 0)
-    const a = sampleAt(site, at)
-    const b = sampleAt(site, at + length)
+    const a = sampleAt(site, at, source)
+    const b = sampleAt(site, at + length, source)
     const first = lightCandidates(a, c.family).find((item) => item.key === c.key)
     if (!first || !lightCandidates(b, c.family).some((item) => item.key === c.key)) continue
     let change: number
@@ -88,11 +98,16 @@ function lightSequence(site: ObserverSite, opening: Opening): Sequence {
   return { ...opening, candidate: { ...c, cue } }
 }
 
-export function withMotion(site: ObserverSite, opening: Opening, span: Span): Sequence {
+export function withMotion(
+  site: ObserverSite,
+  opening: Opening,
+  span: Span,
+  source?: ObservingConditions,
+): Sequence {
   const c = opening.candidate
-  if (c.family === 'milky-way') return fade(site, opening, span) ?? opening
+  if (c.family === 'milky-way') return fade(site, opening, span, source) ?? opening
   if (c.family === 'twilight' || (c.family === 'moonlight' && c.key === 'rising'))
-    return lightSequence(site, opening)
+    return lightSequence(site, opening, source)
   return opening
 }
 

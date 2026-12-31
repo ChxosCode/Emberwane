@@ -971,17 +971,30 @@ watch(
             The current sky will stay open as an unnamed observation.
           </p>
         </template>
-        <template v-if="library.canUpgradeAtmosphere">
-          <label class="check"
-            ><input type="checkbox" v-model="library.upgradeAtmosphere" :disabled="library.busy" />
-            Use new atmosphere</label
+        <label v-if="library.canUpgradeAtmosphere" class="check"
+          ><input type="checkbox" v-model="library.upgradeAtmosphere" :disabled="library.busy" />
+          Use new atmosphere</label
+        >
+        <template v-if="library.canUpgradeEclipses">
+          <label class="check">
+            <input
+              type="checkbox"
+              v-model="library.upgradeEclipses"
+              :disabled="library.busy"
+              aria-describedby="eclipse-upgrade-note"
+            />
+            Use eclipse lighting
+          </label>
+          <small id="eclipse-upgrade-note"
+            >The Moon and its surroundings will dim during lunar eclipses in this copy. The original
+            keeps its lighting.</small
           >
-          <p v-if="library.upgradeAtmosphere" role="status">
-            Save a copy of the last saved sky and its opening. Visibility and received peaks may
-            change. Your current sky, unsaved changes and private studies stay where they are.
-          </p>
         </template>
-        <template v-if="saving && !(library.canUpgradeAtmosphere && library.upgradeAtmosphere)">
+        <p v-if="library.upgrading" role="status">
+          Save a copy of the last saved sky and its opening. Visibility and received peaks may
+          change. Your current sky, unsaved changes and private studies stay where they are.
+        </p>
+        <template v-if="saving && !library.upgrading">
           <p
             v-if="library.page === 'update' && library.updateName && library.diverged"
             class="difference"
@@ -1106,7 +1119,7 @@ watch(
             {{
               library.busy
                 ? 'Working…'
-                : library.canUpgradeAtmosphere && library.upgradeAtmosphere
+                : library.upgrading
                   ? 'Save a copy'
                   : submitLabels[library.page]
             }}

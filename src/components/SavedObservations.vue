@@ -444,6 +444,10 @@ watch(
               {{ landscapes[options.landscapeId].name }} ·
               {{ playbackLabel(options.openingPlaying, options.openingRate) }}
             </p>
+            <p v-if="!options.lunarEclipses">
+              This observation uses the original Moon model. Choose Duplicate to enable eclipse
+              lighting in a copy.
+            </p>
             <div class="management">
               <button :disabled="lib.busy" @click="lib.edit('rename', options)">
                 <Pencil />Rename

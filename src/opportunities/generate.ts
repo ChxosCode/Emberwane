@@ -69,13 +69,13 @@ function compose(
   const { site, place } = req
   const view = frameOpportunity(candidate, req.viewport)
   if (!view) return null
-  const sample = sampleAt(site, utcMs)
+  const sample = sampleAt(site, utcMs, req.conditions)
   const report = assessConditions(candidate, sample, req)
   if (playback && candidate.framingTargets && (req.conditions?.weather || req.terrain)) {
     const { framingTargets } = candidate
     const dim = framingTargets.some((point, i) => {
       const at = utcMs + ((playback.endUtcMs - utcMs) * (i + 1)) / framingTargets.length
-      const sky = sampleAt(site, at)
+      const sky = sampleAt(site, at, req.conditions)
       return obstructed(point, sky, req)
     })
     if (dim) {
@@ -143,10 +143,10 @@ function collect(
   perKey: number,
 ) {
   const { site, family } = req
-  const windows = searchWindows(site, span, step * minute, family, perKey)
+  const windows = searchWindows(site, span, step * minute, family, perKey, req.conditions)
   const results: Opportunity[] = []
   for (const window of windows) {
-    const shot = withMotion(site, window, span)
+    const shot = withMotion(site, window, span, req.conditions)
     // A path may not fit a narrow viewport even at the widest zoom.
     // Preserve a genuine still window when acceleration is impractical.
     const item = compose(req, origin, shot) ?? (shot.playback ? compose(req, origin, window) : null)
@@ -234,7 +234,7 @@ function worldwide(req: DiscoveryRequest) {
 function apparitions(req: DiscoveryRequest) {
   if (req.family && req.family !== 'comets') return []
   const world = req.horizon === 'world'
-  return cometOpenings(world ? undefined : req.site).flatMap(
+  return cometOpenings(world ? undefined : req.site, world ? undefined : req.conditions).flatMap(
     ({ site, candidate, utcMs, brief }) => {
       const destination: DiscoveryRequest = world
         ? {

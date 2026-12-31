@@ -310,6 +310,7 @@ function assemble(
         sun: illumination.uniforms.sun,
         moon: illumination.uniforms.moon,
         moonPhase: illumination.uniforms.moonPhase,
+        eclipseLight: illumination.uniforms.eclipseLight,
         moonRadius: illumination.uniforms.moonRadius,
         faintGain: sky.faintGain,
       },

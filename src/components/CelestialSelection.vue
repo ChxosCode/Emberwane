@@ -53,6 +53,9 @@ const magnified = computed(() => {
   return !!frame && frame.anchors.some((a) => a.selected && a.radius > 0.07 * frame.height)
 })
 const slim = computed(() => framed.value || magnified.value)
+// Keep the eclipse stage visible at close range. An obstruction or a
+// disabled Moon still takes priority over the stage in the folded card.
+const lunarTitle = computed(() => !!target.value?.lunarNote && target.value.status === 'In view')
 const guide = computed(
   () =>
     !props.research &&
@@ -348,7 +351,8 @@ const firstReading = computed(() => {
           >
             <span>
               <strong>{{ target.name }}</strong>
-              <small>{{
+              <small v-if="lunarTitle">{{ target.subtitle }}</small>
+              <small v-else>{{
                 nav.note ? 'Partial figure' : target.enlarged ? 'Enhanced scale' : target.status
               }}</small>
             </span>
@@ -443,7 +447,8 @@ const firstReading = computed(() => {
           >
           <span class="status">{{ target.status }}</span>
         </div>
-        <small v-if="slim && expanded">{{ target.subtitle }}</small>
+        <small v-if="slim && expanded && !lunarTitle">{{ target.subtitle }}</small>
+        <small v-if="expanded && target.lunarNote">{{ target.lunarNote }}</small>
         <div v-if="(!slim || expanded) && (target.position || target.comet)" class="readout">
           <span v-if="target.azimuthDeg !== null"
             >{{ target.comet ? 'Head az' : 'Az' }}

@@ -11,6 +11,7 @@ uniform vec3 moon;
 uniform float moonRadius;
 uniform vec3 lunarSun;
 uniform float moonPhase;
+uniform float eclipseLight;
 
 float altitudeFraction(float y) {
   return asin(clamp(y, 0.0, 1.0)) * (2.0 / 3.14159265);

@@ -13,10 +13,11 @@ import { previewSetup, setupDraft } from './setupDraft'
 
 it('opens new skies in Phase B and preserves the original across chained guides, restart and resume', async () => {
   const app = await start()
-  expect(capture(app)).toMatchObject({ formatVersion: 4, sky: { atmosphere: 2 } })
+  expect(capture(app)).toMatchObject({ formatVersion: 8, sky: { atmosphere: 2, lunarEclipses: 1 } })
   expect(previewSetup(setupDraft(app.observationSetup()))?.optics.air?.extinction).toBe(0.2)
   for (const id of Object.keys(examples) as ExampleId[]) {
     expect(initialObservation(id).atmosphere).toBe(id === 'demo' ? undefined : 2)
+    expect(initialObservation(id).lunarEclipses).toBe(id === 'demo' ? undefined : 1)
   }
   const legacy = guideScenario()
   expect(await app.activateScenario(legacy)).toMatchObject({ ok: true })

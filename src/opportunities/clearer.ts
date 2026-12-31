@@ -37,7 +37,7 @@ export function clearerOpening(original: Opportunity, req: DiscoveryRequest): Op
   let budget = 32
   function clear(at: number) {
     if (budget-- <= 0) return
-    const sky = sampleAt(site, at)
+    const sky = sampleAt(site, at, req.conditions)
     const item = evaluate(sky, family).find((c) => c.key === key)
     if (!item || item.quality < original.quality - 0.06) return
     if (assessConditions(item, sky, req).visibility !== 'clear') return

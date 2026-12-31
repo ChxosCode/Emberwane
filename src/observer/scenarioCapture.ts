@@ -29,6 +29,7 @@ type Source = Pick<SkyPosition, 'observation' | 'utcMs'> &
   Pick<
     ObservationControls,
     | 'atmosphere'
+    | 'lunarEclipses'
     | 'landscapeId'
     | 'conditions'
     | 'entries'
@@ -88,6 +89,7 @@ export function captureObservation(
     sky: {
       ...(meteorControls && { meteorControls }),
       ...(source.atmosphere && { atmosphere: source.atmosphere }),
+      ...(source.lunarEclipses && { lunarEclipses: source.lunarEclipses }),
       ...(observation.exploration && { exploration: observation.exploration }),
       epochUtcMs: observation.epochUtcMs,
       site: observation.site,

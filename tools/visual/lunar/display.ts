@@ -23,9 +23,6 @@ export function shadowSample(utcMs: number) {
   }
   return sample
 }
-export function moonlightFactor(utcMs: number) {
-  return display.reference ? 1 : shadowSample(utcMs).light
-}
 
 export function aim(view: View, moon: { azimuthDeg: number; altitudeDeg: number }) {
   // Use the lower edge for context in a wide field. Center the Moon

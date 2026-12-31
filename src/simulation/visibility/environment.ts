@@ -1,5 +1,6 @@
 import { DEG, horizontalToEnu, type Horizontal } from '../../astronomy/frames'
 import { lunarAt } from '../../astronomy/lunar'
+import { eclipseFor } from '../../astronomy/lunarEclipse'
 import type { SkySnapshot } from '../../astronomy/observation'
 import { dot, type Vec3 } from '../../astronomy/vector'
 import { auroraPair, auroralLuminance } from '../aurora/field'
@@ -39,19 +40,21 @@ export const defaultConditions: Conditions = Object.freeze({
  * never changes the source of a visibility report. */
 export type ObservingConditions = Conditions & {
   readonly atmosphere?: 2
+  readonly lunarEclipses?: 1
   readonly aurora?: AuroraSettings
   readonly weather?: Weather
 }
 
 export function observingConditions(
-  sky: { conditions: Conditions; atmosphere?: 2 },
+  sky: { conditions: Conditions; atmosphere?: 2; lunarEclipses?: 1 },
   aurora?: AuroraSettings | null,
   weather?: Weather | null,
 ): ObservingConditions {
-  if (!sky.atmosphere && !aurora && !weather) return sky.conditions
+  if (!sky.atmosphere && !sky.lunarEclipses && !aurora && !weather) return sky.conditions
   return {
     ...sky.conditions,
     ...(sky.atmosphere && { atmosphere: sky.atmosphere }),
+    ...(sky.lunarEclipses && { lunarEclipses: sky.lunarEclipses }),
     ...(aurora && { aurora }),
     ...(weather && { weather }),
   }
@@ -157,6 +160,8 @@ function clearEnvironment(sky: SkySnapshot, settings: ObservingConditions) {
     throw new RangeError('Invalid observing conditions')
   const air = conditions.atmosphere === 2 ? airProfile(k, sky.site.elevationM) : null
   const moon = lunarAt(sky)
+  const eclipse = conditions.lunarEclipses ? eclipseFor(sky, moon) : null
+  const eclipseLight = eclipse?.light ?? 1
   const lunar = conditions.moonlight && moon.altitudeDeg > 0 ? moonlight(moon, k) : null
   const sun = horizontalToEnu(sky.sun)
   const solar = conditions.sunlight
@@ -173,7 +178,7 @@ function clearEnvironment(sky: SkySnapshot, settings: ObservingConditions) {
     const airglow = natural * mass * transmission(k * (mass - 1))
     const urban = artificial * (1 + 0.6 * (mass - 1))
     const sunlight = solar * (1 + 0.7 * (1 - up) + solarGlow(dot(ray, sun)))
-    const moonGlow = lunar?.(ray, mass) ?? 0
+    const moonGlow = (lunar?.(ray, mass) ?? 0) * eclipseLight
     const total = airglow + urban + sunlight + moonGlow + aurora
     return {
       skyMag: -2.5 * Math.log10(total / ZERO_LUMINANCE),
@@ -199,6 +204,8 @@ function clearEnvironment(sky: SkySnapshot, settings: ObservingConditions) {
     air,
     conditions,
     moon,
+    eclipse,
+    eclipseLight,
     altitudeOnly,
     clearSample,
     clearAltitudeOnly,

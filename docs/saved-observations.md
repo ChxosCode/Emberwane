@@ -16,6 +16,8 @@ While exploring [observing opportunities](guides/observation.md#explore-this-nig
 
 **Review update** compares the stored and proposed openings. **Update** explicitly replaces a named snapshot. **Save as new** makes an independent record. **Duplicate** copies the stored version. Rename and Delete act on the selected record, even when names match. Opening a saved observation honors its recorded time rule, including earlier fixed and relative openings. Compatible authored meteors remain identifiable and replayable. The dedicated opening editor, choreography timeline and meteor authoring tools stay in the development research view.
 
+New astronomical observations include [lunar eclipses](lunar-eclipses.md). Earlier observations retain the moonlight they used when saved. **Duplicate → Use eclipse lighting** opts a copy into the new calculation. It uses the stored opening, leaves the original and its private checkpoint intact, and works independently of the atmosphere upgrade.
+
 ## Browse the Library
 
 The Gallery shows a two-by-two grid of saved views. Choose a tile to preview its sky. With multiple observations, Previous and Next or the left and right arrows step through them manually. **Browse** reveals a horizontal photo strip. Returning to Library keeps the strip state for that visit. **Hide strip** collapses it. Exiting the Library ends the browsing session. Only **Open paused** or **Open & play** activates the selected observation. The action reflects the saved playback choice.

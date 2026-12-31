@@ -335,6 +335,27 @@ it('separates sharp sources, reuses the active volume and releases it after a fa
       throw Error('Missing cloud composite')
     const volume = quad.material
     expect(mat.uniforms.diskScale).toBe(volume.uniforms.diskScale)
+    // The receiver is a separate material in cloudy skies. Confirm its
+    // illumination shares the same mutable uniform as the disk and volume.
+    const receiver = composite.children.find(
+      (o) => o instanceof Mesh && o.material.uniforms.terrainWeather,
+    )
+    if (!(receiver instanceof Mesh) || !(receiver.material instanceof ShaderMaterial))
+      throw Error('Missing weather receiver')
+    expect(receiver.material.uniforms.eclipseLight).toBe(volume.uniforms.eclipseLight)
+    const eclipseSky = observeAt({ site, epochUtcMs: Date.UTC(2025, 2, 14, 6, 59) }, 0)
+    const eclipse = environment(eclipseSky, {
+      ...defaultConditions,
+      atmosphere: 2,
+      lunarEclipses: 1,
+      weather,
+    })
+    renderer.setView({ azimuth: 200, altitude: 30, fov: 72 }, eclipseSky, eclipse)
+    expect(volume.uniforms.eclipseLight!.value).toBe(eclipse.eclipseLight)
+    expect(volume.uniforms.eclipseRadii!.value.x).toBe(eclipse.eclipse!.umbraKm)
+    renderer.setView({ azimuth: 0, altitude: 30, fov: 65 }, sky, env)
+    expect(receiver.material.uniforms.eclipseLight!.value).toBe(1)
+    expect(volume.uniforms.eclipseRadii!.value.x).toBe(0)
     renderer.setDiskPresentation({
       sunFactor: 3,
       moonFactor: 4,

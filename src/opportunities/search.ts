@@ -1,4 +1,5 @@
 import type { ObserverSite } from '../astronomy/earth'
+import type { ObservingConditions } from '../simulation/visibility/environment'
 import type { Sample, Candidate, Family } from './types'
 import { hour, minute, type Span } from './calendar'
 import { lightCandidates } from './light'
@@ -32,12 +33,18 @@ export function evaluate(sample: Sample, family?: Family) {
 
 // Keep adjacent passes separate. A gap, including a lunar overlap, must
 // not become part of a recommended window just because both ends look good.
-function scan(site: ObserverSite, span: Span, stride: number, family?: Family) {
+function scan(
+  site: ObserverSite,
+  span: Span,
+  stride: number,
+  family?: Family,
+  source?: ObservingConditions,
+) {
   const windows: Seed[] = []
   const current = new Map<string, Seed>()
   const first = Math.ceil(span.startUtcMs / minute) * minute
   for (let at = first; at < span.endUtcMs; at += stride) {
-    const sample = sampleAt(site, at)
+    const sample = sampleAt(site, at, source)
     for (const candidate of evaluate(sample, family)) {
       const key = candidate.family + '-' + candidate.key
       const prior = current.get(key)
@@ -63,11 +70,11 @@ function rank(seed: Seed) {
 
 // Refine only promising passes. Report supported sample times, never
 // extrapolate an edge through an unsampled interval or outside the query.
-function refine(site: ObserverSite, seed: Seed, span: Span): Opening {
+function refine(site: ObserverSite, seed: Seed, span: Span, source?: ObservingConditions): Opening {
   const { family, key, quality } = seed.candidate
   const match = (utcMs: number) => {
     if (utcMs < span.startUtcMs || utcMs >= span.endUtcMs) return
-    return evaluate(sampleAt(site, utcMs), family).find(
+    return evaluate(sampleAt(site, utcMs, source), family).find(
       (x) => x.key === key && x.quality >= quality - 0.18,
     )
   }
@@ -123,9 +130,10 @@ export function searchWindows(
   stride: number,
   family?: Family,
   perSubject = 2,
+  source?: ObservingConditions,
 ) {
   if (span.endUtcMs <= span.startUtcMs || family === 'geography') return []
-  const seeds = scan(site, span, stride, family)
+  const seeds = scan(site, span, stride, family, source)
   const included = new Map<string, number>()
   const result: Opening[] = []
   for (const seed of seeds.sort((a, b) => rank(b) - rank(a) || a.utcMs - b.utcMs)) {
@@ -138,7 +146,7 @@ export function searchWindows(
       result.some((o) => o.candidate.key === c.key && Math.abs(o.utcMs - seed.utcMs) < 18 * hour)
     )
       continue
-    const opening = refine(site, seed, span)
+    const opening = refine(site, seed, span, source)
     if (opening.endUtcMs - opening.startUtcMs < 5 * minute) continue
     included.set(key, n + 1)
     result.push(opening)

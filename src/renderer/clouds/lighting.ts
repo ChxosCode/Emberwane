@@ -81,7 +81,7 @@ export function bindWeatherLighting(mat: ShaderMaterial) {
     }
     const light = sample(base, weather, utc, blocked)
     u.weatherLit.value = !!weather
-    u.cloudLight.value.set(light.sun, light.moon, light.cityReturn, light.diskFill)
+    u.cloudLight.value.set(light.sun, light.moonBeam, light.cityReturn, light.diskFill)
     u.terrainWeather.value.set(
       light.sunLoss,
       light.moonLoss,

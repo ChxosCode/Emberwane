@@ -87,7 +87,9 @@ export function surfaceDisks(env: Environment) {
       1.49 * phase +
       0.0431 * phase ** 4 +
       5 * Math.log10((distanceAu * moon.distanceKm) / 385000.6)
-    add(moon, mag, env.clouds?.moon ?? 1)
+    // The beam is conditional on the remaining light. The whole-disk
+    // eclipse attenuation belongs here exactly once.
+    add(moon, mag, env.eclipseLight * (env.clouds?.moonBeam ?? 1))
   }
   return sources
 }

@@ -65,7 +65,10 @@ export function fieldNote(target: Target, identify = false) {
   if (target.kind === 'sun')
     return 'Turn the clock forward to see how the Sun’s altitude changes the sky.'
   if (target.kind === 'moon')
-    return target.subtitle + '. Change the date to see the illuminated fraction shift.'
+    return (
+      target.lunarNote ??
+      target.subtitle + '. Change the date to see the illuminated fraction shift.'
+    )
   if (target.kind === 'planet')
     return (
       'Track ' +

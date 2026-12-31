@@ -1,6 +1,30 @@
 uniform mat3 worldToLunar;
 uniform sampler2D lunarSurface;
 uniform bool lunarMapped;
+uniform vec3 eclipseOffset; // shadow axis to lunar center, km
+uniform vec3 eclipseAxis;   // away from Sun in east/up/south coordinates
+uniform vec2 eclipseRadii;  // umbra, penumbra in km, both zero outside eclipse
+
+const float lunarKm = 1737.4;
+
+float axisDistanceKm(vec3 n) {
+  vec3 inPlane = n - eclipseAxis * dot(n,eclipseAxis);
+  return length(eclipseOffset + lunarKm * inPlane);
+}
+
+// Visible fraction of the finite solar disk from a point on the Moon.
+// Integrate the two segments of the common chord using solar radii.
+float directSolarFraction(float radiusKm) {
+  if (radiusKm <= eclipseRadii.x) return 0.;
+  if (radiusKm >= eclipseRadii.y) return 1.;
+  float solar = .5 * (eclipseRadii.y - eclipseRadii.x);
+  float earth = .5 * (eclipseRadii.y + eclipseRadii.x) / solar;
+  float d = radiusKm / solar;
+  float x = clamp(.5 * (d*d + 1. - earth*earth) / d,-1.,1.);
+  float y = sqrt(max(0.,1. - x*x));
+  float blocked = atan(y,x) + earth*earth*atan(y,d-x) - d*y;
+  return clamp(1. - blocked/3.141592654,0.,1.);
+}
 
 // The source is the display-referred LROC color mosaic, with (0°,0°)
 // at its center. Use an angular footprint instead of longitude derivatives
@@ -16,6 +40,34 @@ vec3 moonTone(vec3 normal, float pixelRadius, float limb) {
   vec3 texel = textureLod(lunarSurface,uv,log2(max(1.,footprint))).rgb;
   float value = dot(texel,vec3(.212639,.715169,.072192));
   return vec3(.846) + 1.10 * (value-.645) + .33 * (texel-value);
+}
+
+// Display transfer only. The physical, integrated light drives the
+// environment separately. Average two points over a projected pixel in
+// the shadow gradient, bounding both by the actual limb. In totality
+// no sample can acquire direct light from outside the Moon.
+vec3 eclipseTone(vec3 n, float scale) {
+  float radiusKm = axisDistanceKm(n);
+  float separation = length(eclipseOffset);
+  float footprint = .288675 * lunarKm * min(scale,1.);
+  float direct = .5 * (directSolarFraction(max(separation-lunarKm,radiusKm-footprint)) +
+                       directSolarFraction(min(separation+lunarKm,radiusKm+footprint)));
+  if (direct >= 1.) return vec3(1.);
+  float depth = radiusKm / eclipseRadii.x;
+  float rim = min(1., depth);
+  vec3 copper = mix(vec3(.185,.052,.035),vec3(1.21,.78,.395),
+                    pow(vec3(rim),vec3(1.30,1.65,2.1)));
+  float cool = smoothstep(.925,1.045,depth) * (1.-smoothstep(.01,.23,direct));
+  copper = mix(copper,vec3(.65,.79,.92),cool*.70);
+  // Recover shadow texture gradually with passage into the umbra.
+  // Respond to position rather than the much steeper loss of flux at
+  // second contact, so a thin bright limb stays distinct on either side.
+  float distanceToTotality = separation / (eclipseRadii.x - lunarKm);
+  float gain = mix(.986,.125,smoothstep(.76,1.58,distanceToTotality));
+  float contrast = 1. / (1. + 170. * eclipseLight);
+  float shoulder = 3.5 + 160.*contrast*contrast;
+  float response = (1.+shoulder)*direct / (1.+shoulder*direct);
+  return sqrt(mix(copper*copper*gain*gain,vec3(1.),response));
 }
 
 vec3 lunarDisk(vec3 color, vec3 d, float pixel, float daylight, float skyMag) {
@@ -34,6 +86,13 @@ vec3 lunarDisk(vec3 color, vec3 d, float pixel, float daylight, float skyMag) {
   float facing = dot(tangent,lunarSun) / max(drawnMoon(),length(tangent));
   float brightSide = mix(smoothstep(-.18,.32,facing),1.,smoothstep(.64,.97,moonPhase));
   float optical = .24*brightSide*exp(-abs(edge) * max(190.,.55/pixel));
+  if (eclipseRadii.x > 0.) {
+    glare *= pow(clamp(eclipseLight,0.,1.),.65);
+    if (optical > .0001) {
+      vec3 rim = tangent / max(length(tangent),1.e-7);
+      optical *= smoothstep(eclipseRadii.x,eclipseRadii.y,axisDistanceKm(rim));
+    }
+  }
   vec3 halo = vec3(.76,.85,1.) * transmitted * glare *
               (optical + .085*exp(-outside*29.));
   if (edge >= pixel) return color + halo;
@@ -63,6 +122,7 @@ vec3 lunarDisk(vec3 color, vec3 d, float pixel, float daylight, float skyMag) {
   direct = min(.89,direct)+excess/(1.+6.*excess);
   vec3 surface = moonTone(normal,scale,limb);
   vec3 sunlit = vec3(1.061,1.035,.997) * direct;
+  if (eclipseRadii.x > 0.) sunlit *= eclipseTone(normal,scale);
   // A crescent has a nearly full Earth in its sky. Suppress the estimate
   // near conjunction, in daylight and under bright city skies.
   float earth = (1.-moonPhase)*(1.-moonPhase) * smoothstep(.002,.07,moonPhase)

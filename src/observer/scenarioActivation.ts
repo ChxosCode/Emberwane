@@ -108,6 +108,7 @@ export function openingLayers(
     profile,
     structure,
     ...(sky.atmosphere && { atmosphere: sky.atmosphere }),
+    ...(sky.lunarEclipses && { lunarEclipses: sky.lunarEclipses }),
     conditions: sky.conditions,
     ...(scenario.aurora && { aurora: scenario.aurora }),
     ...(scenario.clouds && { clouds: scenario.clouds }),

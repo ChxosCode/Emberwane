@@ -32,6 +32,7 @@ import {
   cloudScenarioVersion,
   explorationScenarioVersion,
   meteorScenarioVersion,
+  eclipseScenarioVersion,
   type Scenario,
   type ScenarioCompatibility,
   type ScenarioOpening,
@@ -49,6 +50,7 @@ const exploration = record<NonNullable<ScenarioSky['exploration']>>({
   activity: choice('seasonal', 'fixed'),
 })
 
+type EarlierSky = Omit<ScenarioSky, 'lunarEclipses'>
 const skyFields = {
   epochUtcMs: (v, p, issues) =>
     typeof v === 'number' && isScenarioStart(v)
@@ -74,17 +76,17 @@ const skyFields = {
     observerSeed: seed,
   }),
 } satisfies Parameters<
-  typeof record<Omit<ScenarioSky, 'atmosphere' | 'exploration' | 'meteorControls'>>
+  typeof record<Omit<EarlierSky, 'atmosphere' | 'exploration' | 'meteorControls'>>
 >[0]
 const originalSky =
-  record<Omit<ScenarioSky, 'atmosphere' | 'exploration' | 'meteorControls'>>(skyFields)
+  record<Omit<EarlierSky, 'atmosphere' | 'exploration' | 'meteorControls'>>(skyFields)
 const atmosphere: Reader<2> = (v, p, issues) =>
   v === 2 ? 2 : problem(issues, p, 'Unsupported atmosphere revision.', 'incompatible-revision')
-const clearSky = record<Omit<ScenarioSky, 'exploration' | 'meteorControls'>>({
+const clearSky = record<Omit<EarlierSky, 'exploration' | 'meteorControls'>>({
   ...skyFields,
   atmosphere,
 })
-const explorationSky = record<Omit<ScenarioSky, 'meteorControls'>>(
+const explorationSky = record<Omit<EarlierSky, 'meteorControls'>>(
   { ...skyFields, atmosphere, exploration },
   ['atmosphere'],
 )
@@ -97,18 +99,24 @@ const meteorControls = record<NonNullable<ScenarioSky['meteorControls']>>(
   },
   ['originalSeed'],
 )
-const adjustedSky = record<ScenarioSky>({ ...skyFields, atmosphere, exploration, meteorControls }, [
+const adjustedSky = record<EarlierSky>({ ...skyFields, atmosphere, exploration, meteorControls }, [
   'atmosphere',
   'exploration',
 ])
-const sky: Reader<ScenarioSky> = (v, p, issues) =>
-  v && typeof v === 'object' && Object.hasOwn(v, 'meteorControls')
-    ? adjustedSky(v, p, issues)
-    : v && typeof v === 'object' && Object.hasOwn(v, 'exploration')
-      ? explorationSky(v, p, issues)
-      : v && typeof v === 'object' && Object.hasOwn(v, 'atmosphere')
-        ? clearSky(v, p, issues)
-        : originalSky(v, p, issues)
+const lunarEclipses: Reader<1> = (v, p, issues) =>
+  v === 1 ? 1 : problem(issues, p, 'Unsupported lunar eclipse revision.', 'incompatible-revision')
+const currentSkyFields = { ...skyFields, atmosphere, exploration, meteorControls, lunarEclipses }
+const eclipseSky = record<ScenarioSky>(currentSkyFields, [
+  'atmosphere',
+  'exploration',
+  'meteorControls',
+])
+const sky = record<ScenarioSky>(currentSkyFields, [
+  'atmosphere',
+  'exploration',
+  'meteorControls',
+  'lunarEclipses',
+])
 
 const presentation = record<ScenarioPresentation>({
   entries: flag,
@@ -251,39 +259,33 @@ const auroraScenario = record<Omit<Scenario, 'clouds'>>(
   ['meteors'],
 )
 
-const adjustedScenario = record<Scenario>(
-  {
-    ...fields,
-    sky: adjustedSky,
-    compatibility,
-    formatVersion: choice(meteorScenarioVersion),
-    meteors,
-    aurora,
-    clouds: readClouds,
-  },
-  ['meteors', 'aurora', 'clouds'],
-)
-const explorationScenario = record<Scenario>(
-  {
-    ...fields,
-    sky: explorationSky,
-    compatibility,
-    formatVersion: choice(explorationScenarioVersion),
-    meteors,
-    aurora,
-    clouds: readClouds,
-  },
-  ['meteors', 'aurora', 'clouds'],
-)
+// Formats 6–8 share optional layers, but each requires its own sky marker.
+function layeredScenario(version: Scenario['formatVersion'], readSky: Reader<ScenarioSky>) {
+  return record<Scenario>(
+    {
+      ...fields,
+      sky: readSky,
+      compatibility,
+      formatVersion: choice(version),
+      meteors,
+      aurora,
+      clouds: readClouds,
+    },
+    ['meteors', 'aurora', 'clouds'],
+  )
+}
+const layered = new Map<number, Reader<Scenario>>([
+  [explorationScenarioVersion, layeredScenario(explorationScenarioVersion, explorationSky)],
+  [meteorScenarioVersion, layeredScenario(meteorScenarioVersion, adjustedSky)],
+  [eclipseScenarioVersion, layeredScenario(eclipseScenarioVersion, eclipseSky)],
+])
+
 export const readScenario: Reader<Scenario> = (value, path, issues) => {
   if (value && typeof value === 'object') {
     const version = Object.getOwnPropertyDescriptor(value, 'formatVersion')?.value
-    if (version === explorationScenarioVersion || version === meteorScenarioVersion) {
-      const parsed = (version === meteorScenarioVersion ? adjustedScenario : explorationScenario)(
-        value,
-        path,
-        issues,
-      )
+    const parse = layered.get(version)
+    if (parse) {
+      const parsed = parse(value, path, issues)
       if (parsed?.clouds && !parsed.sky.atmosphere)
         return problem(
           issues,
