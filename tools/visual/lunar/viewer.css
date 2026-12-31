@@ -1,0 +1,1216 @@
+:root {
+  background: #090b11;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+body {
+  overflow: hidden;
+}
+main {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  font: 14px var(--carbon-sans);
+  color: var(--carbon-text);
+  font-variant-numeric: tabular-nums;
+  --edge: clamp(14px, 1.5vw, 24px);
+  --l: max(env(safe-area-inset-left), var(--edge));
+  --r: max(env(safe-area-inset-right), var(--edge));
+  --t: max(env(safe-area-inset-top), var(--edge));
+  --b: max(env(safe-area-inset-bottom), var(--edge));
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+canvas:active {
+  cursor: grabbing;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  margin: 0;
+  border: none;
+}
+button {
+  background: transparent;
+}
+:disabled {
+  cursor: default;
+  opacity: 0.46;
+}
+select,
+input {
+  font-size: 14px;
+  background: var(--carbon-field);
+  border-radius: 4px;
+  min-height: 35px;
+  padding: 5px 7px;
+  min-width: 0;
+}
+input[type='range'] {
+  accent-color: var(--carbon-main);
+  padding: 0;
+  min-height: 24px;
+}
+button:active:not(:disabled) {
+  filter: brightness(0.92);
+}
+main .carbon-box {
+  background: rgba(24, 25, 28, 0.965);
+  box-shadow:
+    0 0 0 1px #ffffff29,
+    0 6px 24px #0003;
+}
+main .carbon-box button {
+  min-height: 38px;
+}
+main .carbon-icon {
+  min-width: 38px;
+  padding: 3px;
+}
+main button[aria-pressed='true']:before {
+  display: none !important;
+}
+main.carbon-surface .carbon-box button[aria-pressed='true']:not(:focus-visible),
+main.carbon-surface button.carbon-box[aria-pressed='true']:not(:focus-visible) {
+  color: #16171a;
+  background: #e8eaed;
+}
+main button[aria-pressed='true'] small {
+  color: inherit;
+}
+.row,
+.panel-title,
+header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.row.carbon-box {
+  padding: 4px;
+}
+b {
+  font-weight: 570;
+}
+small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--carbon-soft);
+  font-weight: 430;
+}
+header {
+  position: absolute;
+  left: var(--l);
+  top: var(--t);
+  right: var(--r);
+  justify-content: space-between;
+  gap: 8px;
+  z-index: 2;
+  pointer-events: none;
+}
+.topleft,
+.tools {
+  flex-shrink: 0;
+}
+.topleft button,
+.tools button {
+  padding: 5px 10px;
+}
+.scene {
+  text-align: left;
+  line-height: 1.15;
+  gap: 10px;
+}
+.scene small {
+  margin-top: 3px;
+}
+.copper {
+  color: #ebb185;
+}
+.place {
+  color: var(--carbon-soft);
+}
+.topleft .place {
+  background: var(--carbon-field);
+}
+.hud {
+  display: grid;
+  position: absolute;
+  bottom: var(--b);
+  left: var(--l);
+  right: var(--r);
+  grid-template-columns: 1fr minmax(440px, 520px) 1fr;
+  align-items: end;
+  gap: 9px 12px;
+  grid-template-areas: 'info player reference' 'method player lens';
+  pointer-events: none;
+  z-index: 2;
+}
+.methods {
+  grid-area: method;
+  justify-self: start;
+}
+.methods button {
+  padding: 4px 10px;
+  gap: 6px;
+}
+.methods small {
+  display: inline-block;
+  font: 12px var(--carbon-mono);
+  color: #c6c8cd;
+}
+.methods button[aria-pressed='true'] small {
+  color: #525862;
+}
+.split {
+  font-size: 13px;
+}
+.lens {
+  grid-area: lens;
+  justify-self: end;
+}
+.lens button {
+  padding: 4px 8px;
+  font-size: 13px;
+  gap: 4px;
+}
+.lens input {
+  width: clamp(70px, 6vw, 120px);
+}
+.lens output {
+  font-size: 13px;
+  margin: 0 4px;
+  min-width: 4ch;
+  text-align: right;
+}
+.reference {
+  grid-area: reference;
+  justify-self: end;
+  padding: 7px 14px;
+  min-height: 42px;
+}
+.info {
+  grid-area: info;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 14px;
+  min-height: 42px;
+  text-align: left;
+}
+.info b {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.info b:before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e69d70;
+}
+.info small {
+  color: #d4d7df;
+}
+.info .warn,
+.warn {
+  color: #ffca90;
+}
+.transport {
+  grid-area: player;
+  align-self: end;
+  padding: 9px 12px 8px;
+}
+.clock {
+  gap: 8px;
+  justify-content: space-between;
+}
+.play {
+  min-width: 40px;
+}
+.clock time {
+  font: 15px var(--carbon-mono);
+  text-align: center;
+  white-space: nowrap;
+}
+.clock time small {
+  font: 12px var(--carbon-sans);
+  margin-top: 1px;
+}
+.clock select {
+  min-height: 38px;
+}
+.jump {
+  gap: 2px;
+}
+.jump .peak {
+  background: var(--carbon-field);
+}
+.timeline {
+  position: relative;
+  height: 38px;
+  margin-top: 2px;
+}
+.track {
+  position: absolute;
+  top: calc(50% - 4px);
+  height: 8px;
+  left: 8px;
+  right: 8px;
+  border-radius: 4px;
+  background: #606268;
+}
+.band,
+.tick,
+.thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.band {
+  background: #9297a1;
+}
+.b1 {
+  background: #b57757;
+}
+.b2 {
+  background: #753724;
+}
+.tick {
+  width: 1px;
+  top: -3px;
+  bottom: -3px;
+  background: #f7f8ffad;
+}
+.thumb {
+  height: 16px;
+  width: 16px;
+  transform: translate(-50%, -4px);
+  background: #fafafa;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #15171a60;
+}
+.timeline input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+}
+.timeline:focus-within {
+  background: #424650;
+  border-radius: 4px;
+}
+.compare {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: var(--t);
+  z-index: 3;
+  white-space: nowrap;
+}
+.compare label,
+.compare span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 6px;
+  font-size: 13px;
+}
+.compare label,
+.compare small {
+  color: var(--carbon-soft);
+}
+.compare select {
+  color: white;
+}
+.line {
+  position: absolute;
+  left: var(--cut);
+  top: 0;
+  bottom: 0;
+  width: 32px;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.line:before,
+.line:after {
+  content: '';
+  background: #e7eaedab;
+  width: 1px;
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 85%;
+}
+.line:after {
+  top: 69%;
+  bottom: 0;
+}
+.grip {
+  position: absolute;
+  top: 68%;
+  left: 0;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  width: 32px;
+}
+.grip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+.grip:focus-within {
+  color: black;
+  background: #fff;
+}
+.loading,
+.trouble {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 14px;
+  z-index: 6;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.trouble {
+  top: 22%;
+  color: var(--carbon-warning);
+}
+.restore {
+  position: absolute;
+  left: var(--l);
+  top: var(--t);
+  padding: 12px;
+  opacity: 0;
+  pointer-events: none;
+}
+.restore:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.panel {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--t) + 64px);
+  right: var(--r);
+  width: min(360px, 100vw - var(--l) - var(--r));
+  max-height: calc(100% - var(--t) - var(--b) - 182px);
+  display: flex;
+  flex-direction: column;
+  container: drawer / inline-size;
+}
+.panel.left {
+  left: var(--l);
+  right: auto;
+}
+.panel-title {
+  justify-content: space-between;
+  padding: 6px 7px 6px 16px;
+  border-bottom: 1px solid var(--carbon-line);
+}
+h2 {
+  font-size: 16px;
+  outline: none;
+  font-weight: 580;
+}
+.contents {
+  padding: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 18px 0 9px;
+}
+h3:first-child {
+  margin-top: 0;
+}
+.contents p,
+.contents small,
+.contents dt {
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--carbon-soft);
+}
+.contents p + p {
+  margin-top: 10px;
+}
+.contents b {
+  color: var(--carbon-text);
+}
+.panel .field,
+.site-grid button,
+.years button,
+.choice,
+.panel .item[aria-current='true'] {
+  background: var(--carbon-field);
+}
+.panel .field,
+form button {
+  width: 100%;
+  margin-top: 12px;
+}
+.years {
+  margin-block: 7px;
+}
+.years input {
+  width: 100%;
+  text-align: center;
+}
+.item {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 8px 9px;
+  margin-block: 2px;
+}
+.item small,
+.site-grid small {
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+.row.choice {
+  padding: 3px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+.choice button {
+  flex: 1;
+}
+.site-grid,
+.coord {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.site-grid button {
+  display: grid;
+  gap: 1px;
+  justify-items: start;
+  justify-content: stretch;
+  text-align: left;
+  padding: 7px 10px;
+}
+.site-grid button[aria-pressed='true'] :is(b, small) {
+  color: inherit;
+}
+.contents label {
+  display: grid;
+  gap: 5px;
+  margin: 14px 0;
+  font-weight: 510;
+}
+.coord label {
+  margin: 0;
+}
+.contents label span {
+  display: flex;
+  justify-content: space-between;
+}
+.contents input,
+.contents select {
+  width: 100%;
+  font-weight: 400;
+  min-height: 38px;
+  max-width: 100%;
+}
+.contents dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 8px 4px;
+  align-items: center;
+  margin-block: 14px;
+}
+.contents dd,
+.contact time {
+  font: 13px var(--carbon-mono);
+  text-align: right;
+}
+.contents a {
+  display: block;
+  padding-block: 7px;
+  color: #efd1bf;
+}
+.contents a:focus-visible {
+  text-decoration-thickness: 3px;
+}
+.contents p.warn {
+  color: #ffca90;
+}
+@media (max-width: 1350px) {
+  .hud {
+    grid-template-columns: 1fr 446px 1fr;
+    gap: 8px;
+  }
+  .methods button {
+    padding-inline: 6px;
+  }
+  .split span {
+    display: none;
+  }
+  .lens button {
+    padding-inline: 6px;
+  }
+  .clock {
+    gap: 4px;
+  }
+  .compare {
+    top: calc(var(--t) + 62px);
+  }
+}
+@media (max-width: 1180px) {
+  .hud {
+    grid-template-columns: 1fr minmax(390px, 44%) 1fr;
+    grid-template-areas: 'info player reference' 'method player lens';
+  }
+  .methods button small,
+  .lens button svg:not(.lucide-orbit),
+  .lens input {
+    display: none;
+  }
+  .methods button,
+  .lens button,
+  .clock button {
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+  .lens {
+    gap: 0;
+  }
+  .info {
+    gap: 8px;
+    padding: 5px 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .clock {
+    gap: 1px;
+  }
+}
+@media (max-width: 1040px) {
+  .hud {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .info {
+    order: 1;
+    display: grid;
+    min-width: 152px;
+    gap: 0;
+    min-height: 48px;
+  }
+  .methods {
+    order: 2;
+  }
+  .reference {
+    order: 3;
+    min-height: 46px;
+  }
+  .transport {
+    order: 5;
+    width: min(445px, 100%);
+  }
+  .lens {
+    order: 4;
+    min-height: 49px;
+  }
+  .lens input {
+    display: block;
+    width: 85px;
+  }
+  .panel {
+    max-height: calc(100% - var(--t) - var(--b) - 236px);
+  }
+  .tools button span {
+    display: none;
+  }
+}
+@media (max-width: 840px) {
+  .hud {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: 'info reference' 'method lens' 'player player';
+    max-width: 680px;
+    margin: auto;
+  }
+  .hud > * {
+    justify-self: stretch;
+  }
+  .transport {
+    padding: 5px 9px;
+  }
+  .clock {
+    justify-content: space-evenly;
+  }
+  .timeline {
+    height: 29px;
+  }
+  .lens input {
+    flex: 1;
+    min-width: 22px;
+  }
+  .info {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+  .methods button:not(.split) {
+    flex: 1;
+  }
+  .hud.obscured {
+    visibility: hidden;
+  }
+  .panel {
+    max-height: calc(100% - var(--t) - var(--b) - 65px);
+  }
+  .topleft .place span {
+    max-width: 94px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 660px) {
+  main {
+    --edge: 10px;
+  }
+  header {
+    gap: 5px;
+  }
+  .topleft,
+  .tools {
+    gap: 0;
+  }
+  .scene svg:first-child,
+  .fullscreen {
+    display: none;
+  }
+  .tools button,
+  .scene {
+    padding: 4px 6px;
+  }
+  .tools,
+  .topleft {
+    padding: 3px;
+  }
+  main .carbon-icon,
+  main .tools button {
+    min-width: 34px;
+  }
+  .topleft {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .topleft .scene,
+  .topleft .place {
+    min-width: 0;
+  }
+  .topleft .place {
+    padding: 4px 7px;
+  }
+  .topleft .place span {
+    display: none;
+  }
+  .scene span {
+    flex: 1;
+    min-width: 0;
+  }
+  .scene b {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .scene small {
+    font-size: 12px;
+  }
+  .scene {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .hud {
+    grid-template-areas: 'info reference' 'lens lens' 'method method' 'player player';
+    width: auto;
+    max-width: 460px;
+    gap: 5px;
+  }
+  .info {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    align-content: center;
+  }
+  .info small {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    font-size: 12px;
+  }
+  .info b {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .reference,
+  .info {
+    min-height: 47px;
+    font-size: 13px;
+  }
+  .methods button,
+  .lens button {
+    min-height: 40px;
+    padding: 4px 6px;
+  }
+  .lens {
+    min-height: 46px;
+  }
+  .lens input {
+    margin: 0 5px;
+  }
+  .clock button {
+    padding-inline: 4px;
+  }
+  .clock .play {
+    min-width: 32px;
+  }
+  .clock .replay {
+    gap: 4px;
+  }
+  .clock time {
+    font-size: 13px;
+  }
+  .clock select {
+    width: 59px;
+    font-size: 13px;
+    padding: 0 2px;
+  }
+  .compare {
+    top: calc(var(--t) + 53px);
+  }
+  .compare label {
+    font-size: 0;
+    gap: 0;
+  }
+  .compare span {
+    gap: 0;
+  }
+  .compare small {
+    display: none;
+  }
+  .grip {
+    top: 58%;
+  }
+  .line:after {
+    top: 66%;
+  }
+  .panel {
+    width: calc(100vw - var(--r) - var(--l));
+    top: calc(var(--t) + 55px);
+  }
+  .contents select,
+  .contents input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 385px) {
+  .topleft .scene svg,
+  .reference svg,
+  .replay svg {
+    display: none;
+  }
+  main .carbon-icon,
+  main .tools button {
+    min-width: 31px;
+    padding-inline: 3px;
+  }
+  .scene b {
+    font-size: 12px;
+  }
+  .topleft .place {
+    padding: 3px;
+  }
+  main .transport .carbon-icon {
+    min-width: 26px;
+  }
+  .transport {
+    padding: 3px;
+  }
+  .clock .replay {
+    font-size: 12px;
+  }
+  .methods,
+  .jump {
+    gap: 0;
+  }
+  .methods button {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .lens input {
+    width: 32px;
+  }
+  .info,
+  .reference {
+    font-size: 12px;
+    padding-inline: 5px;
+    gap: 3px;
+  }
+}
+@media (orientation: landscape) and (max-height: 580px) {
+  main {
+    --edge: 9px;
+  }
+  .tools span,
+  .topleft .place span,
+  .topleft svg:first-child,
+  .methods small,
+  .lens input,
+  .lens output,
+  .lens button svg:not(.lucide-orbit),
+  .reference svg,
+  .fullscreen,
+  .replay svg {
+    display: none;
+  }
+  .topleft .place svg {
+    display: block;
+  }
+  .topleft,
+  .tools,
+  .methods,
+  .lens,
+  .transport,
+  .compare {
+    gap: 1px;
+    padding: 2px;
+  }
+  .tools button,
+  .scene,
+  .place {
+    padding: 3px 6px;
+  }
+  .hud {
+    width: auto;
+    max-width: 830px;
+    display: grid;
+    grid-template-columns: minmax(251px, 1fr) auto;
+    grid-template-areas: 'info player' 'method player';
+    gap: 5px 9px;
+  }
+  .info {
+    min-width: 0;
+    min-height: 36px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .info b,
+  .info small {
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .info small {
+    min-width: 0;
+  }
+  .lens,
+  .reference {
+    position: fixed;
+    top: calc(var(--t) + 53px);
+    min-height: 33px;
+  }
+  .lens {
+    left: var(--l);
+  }
+  .reference {
+    right: var(--r);
+    padding: 4px 8px;
+  }
+  .methods button:not(.split) {
+    flex: 1;
+  }
+  .lens button,
+  .methods button,
+  .reference {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  main .lens button,
+  main .reference,
+  main .transport button {
+    min-height: 33px;
+  }
+  .clock {
+    justify-content: space-between;
+    gap: 1px;
+  }
+  .clock button {
+    padding-inline: 4px;
+  }
+  .clock time {
+    font-size: 13px;
+  }
+  .clock select {
+    width: 58px;
+    font-size: 12px;
+    padding-inline: 0;
+  }
+  .transport {
+    align-self: stretch;
+    display: grid;
+    align-content: center;
+  }
+  .timeline {
+    height: 27px;
+  }
+  .compare {
+    top: var(--t);
+    left: 54%;
+  }
+  .compare small,
+  .compare label {
+    font-size: 0;
+    gap: 0;
+  }
+  .panel {
+    top: var(--t);
+    height: auto;
+    max-height: calc(100% - var(--b) - var(--t));
+    width: min(355px, 56vw);
+  }
+  .hud.obscured {
+    visibility: hidden;
+  }
+  .grip {
+    top: 35%;
+  }
+  .line:after {
+    top: 64%;
+  }
+}
+@media (orientation: landscape) and (max-height: 580px) and (max-width: 720px) {
+  main .carbon-icon,
+  main .tools button {
+    min-width: 29px;
+    padding-inline: 2px;
+  }
+  .compare label {
+    padding-inline: 2px;
+  }
+  .compare select {
+    width: 102px;
+    font-size: 13px;
+  }
+  .compare span {
+    display: none;
+  }
+  .hud {
+    grid-template-columns: minmax(227px, 1fr) minmax(298px, 1.2fr);
+  }
+  .methods button {
+    font-size: 11px;
+    padding: 4px 2px;
+  }
+  .clock .carbon-icon {
+    min-width: 24px;
+  }
+  .clock .play {
+    min-width: 30px;
+  }
+  .info b:before {
+    display: none;
+  }
+  .scene b {
+    font-size: 12px;
+  }
+  .topleft .scene span {
+    min-width: 0;
+  }
+}
+@media (forced-colors: active) {
+  button[aria-pressed='true'] {
+    text-decoration: underline;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+.compact-site {
+  display: none;
+}
+@media (max-width: 840px) {
+  .hud .transport {
+    width: 100%;
+  }
+  .closeup .grip {
+    top: 26%;
+  }
+}
+@media (max-width: 660px) {
+  .compact-site {
+    display: inline;
+  }
+  .scene small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .scene > span {
+    max-width: calc(100vw - 240px);
+  }
+  .hud .transport {
+    min-width: 0;
+  }
+  .clock .carbon-icon,
+  .clock .play {
+    min-width: 32px;
+    padding: 2px;
+  }
+  .clock .replay {
+    gap: 4px;
+    padding: 3px;
+  }
+  .jump {
+    gap: 0;
+  }
+  .clock time {
+    font-size: 12px;
+  }
+  .clock .peak {
+    padding-inline: 3px;
+  }
+  .clock select {
+    width: 57px;
+  }
+  .hud .methods {
+    gap: 1px;
+  }
+  .clock .play {
+    min-width: 32px;
+  }
+  .closeup .grip {
+    top: 24%;
+  }
+  .lens output {
+    font-size: 12px;
+  }
+}
+@media (max-width: 385px) {
+  .scene > span {
+    max-width: calc(100vw - 197px);
+  }
+  main .clock .carbon-icon {
+    min-width: 26px;
+  }
+  .play svg {
+    width: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 580px) {
+  .hud .transport {
+    width: 100%;
+    min-width: 0;
+  }
+  .scene > span {
+    max-width: calc(100vw - 390px);
+  }
+  .closeup .grip {
+    top: 19%;
+  }
+  .clock .carbon-icon {
+    min-width: 27px;
+  }
+}
+@media (max-height: 730px) and (orientation: portrait) {
+  .closeup .grip {
+    top: 22%;
+  }
+  .hud .lens,
+  .hud .methods,
+  .hud .info,
+  .hud .reference {
+    padding-block: 1px;
+    min-height: 37px;
+  }
+  main .hud .carbon-box button {
+    min-height: 34px;
+  }
+  .hud .transport {
+    padding: 3px;
+  }
+  .timeline {
+    height: 24px;
+  }
+}
+
+.contents form {
+  margin-top: 16px;
+}
+@media (max-width: 840px) and (orientation: portrait) {
+  .panel.sheet {
+    top: auto;
+    bottom: var(--b);
+    max-height: 43dvh;
+    width: calc(100% - var(--r) - var(--l));
+  }
+  .grip {
+    top: min(57%, calc(100% - 270px));
+  }
+  .closeup .grip {
+    top: 23%;
+  }
+}
+@media (max-width: 385px) {
+  .scene small {
+    font-size: 11px;
+  }
+  .grip {
+    top: 48%;
+  }
+  .closeup .grip {
+    top: 22%;
+  }
+}

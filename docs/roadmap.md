@@ -45,7 +45,7 @@ See the [foundation backlog](feature-backlog.md#exploring-the-existing-sky) for 
 
 - **Find a rewarding time to look up.** Compare the [guide](guides/observation.md#explore-this-night) at different sites. Check whether visitors know which sky they are previewing, how to watch a transition and how to return to their starting view.
 - **Let the night surprise the observer.** Compare the value of [sporadic meteors, more seasonal coverage and a lingering train](feature-backlog.md#meteors-and-showers). A sporadic background could enrich an otherwise quiet season. A train earns its place if it rewards watching at ordinary brightness. The deferred catalog remains a separate decision.
-- **Witness a lunar eclipse.** A strong candidate for the first new phenomenon. Watch the Moon enter shadow and the sky and ground respond. Visit the same event from a second site to discover how moonset changes the experience. [Local geometry and light](feature-backlog.md#celestial-events) matter more here than an eclipse editor.
+- **Witness a lunar eclipse.** [Phase A](lunar-eclipses.md) is a local research viewer. Compare three treatments of the lunar surface, watch the surrounding sky and ground respond, then move to another site at the same instant to see how moonset changes the experience. Production integration and discovery remain pending.
 
 ## Future · Witness extraordinary skies
 

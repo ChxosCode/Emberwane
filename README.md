@@ -20,6 +20,8 @@ The simulation runs entirely on the client using strict TypeScript, Vue 3, Vite,
 
 **[Sun and Moon scale](docs/guides/observation.md#sun-and-moon-scale).** Search for **moon size** in Find. Choose **Enhanced** to enlarge both disks in wide views. **Astronomical** is the default. The choice stays in this browser. The [research viewer](docs/apparent-scale.md) also includes the Adaptive comparison.
 
+**[Lunar eclipses · Phase A](docs/lunar-eclipses.md).** Run `npm run study:lunar` and open `http://127.0.0.1:5200/`. Choose **Detail** to compare Natural, Cinematic and Atmospheric, then **Wide → Without eclipse** to check the sky and ground. The study is separate from the main application.
+
 ## Earlier milestone notes
 
 These entries describe their original branches and controls. For the current interface, use the [observation guide](docs/guides/observation.md).

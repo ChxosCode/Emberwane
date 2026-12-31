@@ -78,6 +78,8 @@
     "study:aurora": "node tools/visual/aurora/serve.ts",
     "study:opportunities": "node tools/visual/opportunities/serve.ts",
     "study:apparent": "node tools/visual/apparent/serve.ts",
+    "study:lunar": "node tools/visual/lunar/serve.ts",
+    "check:lunar": "node tools/visual/lunar/check.ts",
     "check:apparent": "node tools/visual/apparent/check.ts",
     "study:comets": "node tools/visual/comets/build.ts",
     "study:comets:live": "node tools/visual/comets/serve.ts",
