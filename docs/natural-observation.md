@@ -1,6 +1,6 @@
 # R2 · Natural observation and discovery
 
-**[R2 complete](realignment-retrospective.md).** M · Guided follows the [R1 observation shell](exploration-foundation.md). See the [visitor guide](guides/observation.md) for the controls. [R3](saved-observations.md) adds saved observations and starts at the current time. Use **Explore → Watch Geminids** to revisit the original featured crossing.
+**[R2 complete](realignment-retrospective.md).** M · Guided follows the [R1 observation shell](exploration-foundation.md). See the [visitor guide](guides/observation.md) for the controls. [R3](saved-observations.md) adds saved observations and starts at the current time. Use **Explore → Examples → Watch Geminids** to revisit the original featured crossing.
 
 ## Observe first
 
@@ -8,7 +8,9 @@
 
 The [field guide](../src/observer/fieldGuide.ts) uses projected catalog positions and explicitly authored notes. It offers up to four subjects at a time. The miniature finder follows recognizable groups, currently the Great Square, Summer and Winter Triangles, Big Dipper bowl, Orion’s Belt, Gemini twins and the Polaris–Yildun pair. Selection follows catalog identities. A chart needs a visible pattern with usable separation. Its connecting lines indicate the pattern, not constellation boundaries. Details adds labels when space permits. Selecting another member keeps the clock and camera independent.
 
-[Explore](../src/exploration/visits.ts) groups eleven temporary visits under Meteors, Skies and Comets. The two former model comparisons are accessible by replaying the corresponding Watch visit with the witnessed model. The hypothetical fireball and terrain comparison remain. Winter’s Last Light and other compatible authored skies retain their replayable events. Ordinary visitors can watch, identify and replay those events. Editing an individual meteor is reserved for research.
+[Explore → Examples](../src/exploration/visits.ts) groups eleven temporary visits under Meteors, Skies and Comets. The two former model comparisons are accessible by replaying the corresponding Watch visit with the witnessed model. The hypothetical fireball and terrain comparison remain. Winter’s Last Light and other compatible authored skies retain their replayable events. Ordinary visitors can watch, identify and replay those events. Editing an individual meteor is reserved for research.
+
+The [O2 guide](guides/observation.md#explore-this-night) calculates additional viewing opportunities. A seasonal meteor window suggests a direction and time when the shower is active. It promises no particular crossing. For a repeatable meteor, choose one of the Watch examples. A suggestion in **Sky** opens the guide for review. In **Find**, a result beginning with **Visit** goes directly to the opening.
 
 ## Which crossing?
 

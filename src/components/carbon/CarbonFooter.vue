@@ -35,6 +35,7 @@ function step(direction: -1 | 1) {
 
 <template>
   <footer class="carbon-footer" :class="{ covered, compact, replay }">
+    <slot name="visit" />
     <div class="bearing carbon-box">
       <button
         type="button"
@@ -375,6 +376,11 @@ function step(direction: -1 | 1) {
   .carbon-footer .bearing,
   .carbon-footer .fov {
     background: Canvas;
+  }
+}
+@media (max-width: 559px) and (max-height: 430px) {
+  .hud.carbon footer.carbon-footer.compact:has(.visit-dock:not(.folded)) :is(.bearing, .fov) {
+    display: none;
   }
 }
 

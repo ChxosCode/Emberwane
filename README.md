@@ -4,7 +4,9 @@ Emberwane is an immersive astronomical exploration simulator that runs in your b
 
 [Observation guide](docs/guides/observation.md) · [Run locally](#run-locally) · [Architecture](docs/architecture.md)
 
-**Start observing.** Open Sky starts at the current instant at the last location you confirmed, or Chicago on first use. The clock follows that place’s time zone. Daylight and quiet nights are part of the simulation. For a crossing within seconds, choose **Explore → Watch Geminids** or **Watch Perseids**. **Leave visit** returns you to the moment and view you left.
+**Start observing.** Open Sky starts at the current instant at the last location you confirmed, or Chicago on first use. The clock follows that place’s time zone. Daylight and quiet nights are part of the simulation. For a crossing within seconds, choose **Explore → Examples → Watch Geminids** or **Watch Perseids**. On the earlier testing build, the examples appear directly in Explore.
+
+**[Explore this night](docs/guides/observation.md#explore-this-night).** In the current source build, choose **Explore** to hold the sky. Select a time or photo under **Other moments** to preview it. **Visit** takes you there, and **Watch** accelerates a transition when available. Try **Year ahead**, **Worldwide** or **Surprise me**. **Leave visit** returns to your original time, camera and playback state.
 
 Choose **Save observation** to keep a view. **More → Library** opens the Gallery. Preview an observation, step through others with **Browse**, or choose **Resume previous session** to pick up where you left off. [Saving, browsing and sharing](docs/saved-observations.md) explains what stays local.
 
@@ -14,7 +16,7 @@ The simulation runs entirely on the client using strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-**[O1.1 · Observing opportunities](docs/observing-opportunities.md).** Run `npm run study:opportunities` and open `http://127.0.0.1:5198/` to compare calculated skies. In the Chicago demo, choose Scattered clouds and Search to compare Venus at 21:30 with the original 20:45 opening. The ordinary Explore interface stays unchanged until O2.
+**[O2 · Observing opportunities](docs/observing-opportunities.md).** Run `npm run dev` for the integrated guide. The separate O1.1 study remains available with `npm run study:opportunities` at `http://127.0.0.1:5198/`. In the Chicago demo, choose Scattered clouds and Search to compare Venus at 21:30 with the original 20:45 opening.
 
 ## Earlier milestone notes
 
@@ -102,21 +104,21 @@ These entries describe their original branches and controls. For the current int
 
 Select the location to move, or press **T** to preview a different moment. **Go to now** returns to the present at the selected site at 1×. The local clock and UTC describe the same instant. Seasonal activity follows the date. **More → Settings** or **M** opens the detailed restart form. Press **H** for an unobstructed view.
 
-For a winter visit, choose **Explore → Watch Geminids**. Look near the center for about seven seconds. **Watch again** restores the framing and replays the crossing with a short lead-in. **Sky → Replay** pauses on the featured meteor. **Last meteor** or **I** can select a more recent meteor in view. **Rewind 10 seconds** keeps your current direction.
+For a winter visit, choose **Explore → Examples → Watch Geminids**. Look near the center for about seven seconds. **Watch again** restores the framing and replays the crossing with a short lead-in. **Sky → Replay** pauses on the featured meteor. **Last meteor** or **I** can select a more recent meteor in view. **Rewind 10 seconds** keeps your current direction.
 
-For a summer sky, choose **Explore → Watch Perseids**. Look high in the south for a bright streak across Pegasus about seven seconds in. Use **Sky** to identify Markab. See the [Perseid observing guide](docs/perseids/observing.md) for the event and settings.
+For a summer sky, choose **Explore → Examples → Watch Perseids**. Look high in the south for a bright streak across Pegasus about seven seconds in. Use **Sky** to identify Markab. See the [Perseid observing guide](docs/perseids/observing.md) for the event and settings.
 
-Choose **Explore → Explore the night sky** for a quiet sky. Natural and Detailed use the same 8,870 catalog stars. The original camera demo remains available at `?demo`. See the [stellar rendering and validation guide](docs/stellar-rendering.md).
+Choose **Explore → Examples → Explore the night sky** for a quiet sky. Natural and Detailed use the same 8,870 catalog stars. The original camera demo remains available at `?demo`. See the [stellar rendering and validation guide](docs/stellar-rendering.md).
 
-Choose **Explore → View the Milky Way** for a dark July night in northern Chile. The Galactic center is near the middle of the screen. Pause and switch between **Natural** and **Detailed** to compare the same sky. **Leave visit** restores your observation. The [Milky Way guide](docs/milky-way.md) explains the source data and display limits.
+Choose **Explore → Examples → View the Milky Way** for a dark July night in northern Chile. The Galactic center is near the middle of the screen. Pause and switch between **Natural** and **Detailed** to compare the same sky. **Leave visit** restores your observation. The [Milky Way guide](docs/milky-way.md) explains the source data and display limits.
 
-Choose **Explore → Moonlit Geminids** to see a meteor pass beneath a nearly full Moon and Jupiter. Try switching off **Moonlight** in Sky conditions and choosing **Watch again**. The [Moon and atmosphere guide](docs/moon-and-atmosphere.md) and [planet guide](docs/planets.md) cover the calculations, controls and reference observations.
+Choose **Explore → Examples → Moonlit Geminids** to see a meteor pass beneath a nearly full Moon and Jupiter. Try switching off **Moonlight** in Sky conditions and choosing **Watch again**. The [Moon and atmosphere guide](docs/moon-and-atmosphere.md) and [planet guide](docs/planets.md) cover the calculations, controls and reference observations.
 
 Choose **Find** or press **N**. Try `Castor`, `α Gem`, `66 Gem`, `HIP 36850` or `Gemini`. See [navigation and meteor geometry](docs/sky-navigation.md) and the [catalog sources](docs/sky-catalog.md).
 
 ## Apply a meteor to your sky
 
-**Research tools.** These editing controls are available in the local development view with `?research`. In ordinary observation, choose **Explore → Winter’s Last Light** and open **Sky → View all → Saved meteors** to identify, watch or replay its three events.
+**Research tools.** These editing controls are available in the local development view with `?research`. In ordinary observation, choose **Explore → Examples → Winter’s Last Light** and open **Sky → View all → Saved meteors** to identify, watch or replay its three events.
 
 In the research view choose **Explore → Inspect a Geminid → Experiment → Physical**. Choose **316** in the mass presets. Compare the light at the cursor with the new peak and choose **Apply to sky** when ready. Replace the original or keep it and add a second meteor. Confirm and choose **Watch in sky**.
 

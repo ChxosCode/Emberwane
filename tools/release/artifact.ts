@@ -251,7 +251,9 @@ export function checkDistribution(
     required.delete('registry.css')
     required.add('MeteorReplay.js')
     required.add('MeteorReplay.css')
-    required.add('focus.js')
+    // Unified Guide uses Focus in observation details, so it moves into the main bundle.
+    if (!existsSync(join(sourceRoot, 'src/components/discovery/UnifiedGuide.vue')))
+      required.add('focus.js')
   }
   if (existsSync(join(sourceRoot, 'src/components/MeteorDialog.vue'))) {
     required.add('MeteorDialog.js')
@@ -264,6 +266,44 @@ export function checkDistribution(
   // Carbon uses the meteor descriptions in the live observation bundle.
   // Earlier writers shared a separate chunk between the two deferred dialogs.
   const optionalAssets = new Map<string, string>()
+  // The O1 study is development-only. O2 is the first application bundle
+  // with the discovery worker and these specific renderer photographs.
+  if (existsSync(join(sourceRoot, 'src/components/discovery/UnifiedGuide.vue'))) {
+    required.add('discovery.worker.js')
+    for (const subject of [
+      'bright-moon-pair',
+      'dawn',
+      'dipper-bowl',
+      'dusk',
+      'galactic-dawn',
+      'galactic',
+      'geminids',
+      'great-square',
+      'hale-bopp',
+      'lingering',
+      'mars-jupiter',
+      'mcnaught',
+      'midnight-sun',
+      'moon-jupiter',
+      'moon-venus',
+      'moonless',
+      'moonlit',
+      'neowise',
+      'orion-belt',
+      'perseids',
+      'planets',
+      'polar-night',
+      'rising',
+      'southern-cross',
+      'summer-triangle',
+      'trio',
+      'winter-triangle',
+    ]) {
+      const image = subject + '.jpg'
+      required.add(image)
+      optionalAssets.set(image, 'src/assets/opportunities/' + image)
+    }
+  }
   if (existsSync(join(sourceRoot, 'src/exploration/places.ts'))) {
     required.add('places.bin')
     optionalAssets.set('places.bin', 'src/assets/places.bin')

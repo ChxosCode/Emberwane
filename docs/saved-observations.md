@@ -6,9 +6,11 @@
 
 The first astronomical frame uses the current device time, Open Sky, a north-facing camera and 1× playback. The last [confirmed place](../src/exploration/sitePreference.ts) supplies the coordinates, elevation, name and time zone. Missing, invalid or unavailable preferences fall back to Chicago. A location preview or temporary visit leaves the preference alone. Emberwane requests no device location. **Go to now** immediately plays at the present instant at the selected site at 1×.
 
-Seasonal activity follows the date, including quiet periods. **Explore → Watch Geminids** retains the December 2026 Chicago crossing over Open Prairie. Guided visits and compatible saved observations retain their landscape, camera and event identities. Leaving a visit restores the parked observation.
+Seasonal activity follows the date, including quiet periods. **Explore → Examples → Watch Geminids** retains the December 2026 Chicago crossing over Open Prairie. Guided visits and compatible saved observations retain their landscape, camera and event identities. Leaving a visit restores the parked observation.
 
 ## Save a view
+
+While exploring [observing opportunities](guides/observation.md#explore-this-night), **Save observation** saves the visited sky separately. **Leave visit** still returns to the observation you left, even after several stops. The suggested views in Explore use representative imagery. A Library photo comes from the opening you actually saved. The guide’s visit history and browsing choices last only for the session.
 
 **Save observation** captures the displayed instant, site, camera, zoom, conditions, landscape and playback settings. A new snapshot opens paused unless **Play on open** is enabled. During replay, **This moment** points to the observation left for replay. When a suitable recent or replayed crossing is available, **Frame meteor** [fits the path](../src/observer/savedOpening.ts) and starts three seconds before first light at 1×. Review the result before saving. Camera framing cannot remove terrain or clouds.
 

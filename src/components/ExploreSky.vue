@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { research } from '../exploration/research'
+import UnifiedGuide from './discovery/UnifiedGuide.vue'
+import { useGuide } from '../opportunities/guide'
 import { observingVisits } from '../exploration/visits'
 import { meteorActionsKey } from '../observer/meteorActions'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
+  ArrowLeft,
   ChevronRight,
   Clapperboard,
   Compass,
@@ -33,6 +36,7 @@ const props = defineProps<{
   library: ScenarioLibraryController
   inspecting: boolean
   map: boolean
+  zone: string
   example: ExampleId | null
   origin: string
   physicsPhase: CalculationPhase
@@ -140,6 +144,27 @@ function leaveWorkspace() {
   if (props.library.host) props.library.close()
   close()
 }
+const guiding = ref(false)
+const guide = useGuide()
+const examplesOpen = ref(false)
+const unified = ref<InstanceType<typeof UnifiedGuide>>()
+const backToGuide = ref<HTMLButtonElement>()
+const guideVisible = computed(() => guiding.value && !examplesOpen.value)
+function examplesPage(open: boolean) {
+  if (open) guide.pauseSearch()
+  else if (!guide.items.length) void guide.retry()
+  examplesOpen.value = open
+  void nextTick(() => {
+    if (open) backToGuide.value?.focus()
+    else chooser.value?.querySelector<HTMLButtonElement>('[aria-label="Guided examples"]')?.focus()
+  })
+}
+function dismiss() {
+  if (inside.value) return props.library.back()
+  if (guiding.value && examplesOpen.value) return examplesPage(false)
+  if (unified.value?.back()) return
+  rail.protectDrafts(close)
+}
 defineExpose({ show, close })
 const recent = computed(() => {
   const { library } = props
@@ -222,22 +247,32 @@ watch(
   () => close(),
 )
 let holding = false
-function show(event?: MouseEvent) {
+function show(event?: MouseEvent, collection = false) {
   if (!chooser.value || chooser.value.open) return
   // Give the native dialog a return target on browsers that leave focus
   // on the sky after a pointer click. A rail handoff has its own opener.
   if (event?.currentTarget instanceof HTMLButtonElement)
     event.currentTarget.focus({ preventScroll: true })
   selected.value = 'All'
+  guiding.value = !research && props.map && !props.inspecting
+  examplesOpen.value = collection
   chooser.value.showModal()
   holding = true
   emit('open')
+  if (guiding.value)
+    void nextTick(() => {
+      const focus = examplesOpen.value
+        ? backToGuide.value
+        : chooser.value?.querySelector<HTMLButtonElement>('[aria-label="Close Explore"]')
+      focus?.focus({ preventScroll: true })
+    })
   options.value?.scrollTo(0, 0)
   options.value?.parentElement?.scrollTo(0, 0)
 }
 function release() {
   if (!holding) return
   holding = false
+  guiding.value = false
   emit('close')
 }
 function close() {
@@ -296,9 +331,9 @@ watch(
       :class="{ library: inside, catalog: inside && library.page === 'list' }"
       :aria-label="inside ? undefined : 'Explore the sky'"
       :aria-labelledby="inside ? 'scenario-library-title' : undefined"
-      :aria-describedby="inside ? undefined : 'visit-note'"
+      :aria-describedby="inside || guideVisible ? undefined : 'visit-note'"
       @click.self="inside ? library.back() : rail.protectDrafts(close)"
-      @cancel.prevent="inside ? library.back() : rail.protectDrafts(close)"
+      @cancel.prevent="dismiss"
       @close="!chooser?.open && release()"
     >
       <!-- Move the entire surface so nested library controls and their
@@ -306,17 +341,33 @@ watch(
       <Teleport defer to="#scenario-standalone" :disabled="library.host !== 'standalone'">
         <CarbonWorkspace
           :page="library.host ? 'library' : 'explore'"
+          :held-zone="guideVisible && !library.host ? zone : undefined"
           :plain="!!library.host && plain"
           :locked="!!library.host && (library.busy || library.page !== 'list')"
           @live="emit('live', $event)"
           @leave="leaveWorkspace"
         >
-          <div v-show="!library.host" class="cw-fill destinations">
+          <UnifiedGuide
+            v-if="guideVisible && !library.host"
+            ref="unified"
+            @examples="examplesPage(true)"
+          />
+          <div v-show="!library.host && !guideVisible" class="cw-fill destinations">
             <div class="cw-head">
-              <Compass :size="16" aria-hidden="true" />
-              <h2>Explore</h2>
               <button
-                v-if="example"
+                v-if="guiding"
+                ref="backToGuide"
+                type="button"
+                class="carbon-icon"
+                aria-label="Back to guide"
+                @click="examplesPage(false)"
+              >
+                <ArrowLeft />
+              </button>
+              <Compass v-else :size="16" aria-hidden="true" />
+              <h2>{{ guiding ? 'Guided examples' : 'Explore' }}</h2>
+              <button
+                v-if="example || origin"
                 class="leave ui-button"
                 aria-describedby="visit-note"
                 @click="choose($event, 'leave')"
@@ -463,7 +514,7 @@ watch(
                 </button>
               </div>
               <p id="visit-note">
-                <template v-if="example">Leave to restore {{ origin }}</template>
+                <template v-if="example || origin">Leave to restore {{ origin }}</template>
                 <template v-else
                   >Examples are temporary. Leave an example to restore your sky.</template
                 >

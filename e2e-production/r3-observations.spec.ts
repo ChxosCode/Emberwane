@@ -11,6 +11,7 @@ test('the packaged Library keeps a guided snapshot independent of the fresh sky'
   const time = page.getByLabel('Simulation UTC', { exact: true })
   const current = await time.getAttribute('datetime')
   await button(page, 'Explore').click()
+  await button(page, 'Guided examples').click()
   await button(page, 'Watch Geminids').click()
   await expect(button(page, 'Leave visit')).toBeVisible()
   await button(page, 'Pause').click()
@@ -48,6 +49,7 @@ test('the photographic strip survives reload, viewport changes and rapid selecti
     ['Winter’s Last Light', 'Valley aurora'],
   ] as const) {
     await button(page, 'Explore').click()
+    await button(page, 'Guided examples').click()
     await button(page, example).click()
     await expect(button(page, 'Leave visit')).toBeVisible({ timeout: 20000 })
     await button(page, 'Pause').click()

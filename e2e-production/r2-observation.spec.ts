@@ -17,6 +17,7 @@ test('the packaged app keeps Guided on the public URL, even with a research quer
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute('datetime', instant.toISOString())
   await page.clock.resume()
   await button(page, 'Explore').click()
+  await button(page, 'Guided examples').click()
   await expect(button(page, 'Inspect a Geminid')).toHaveCount(0)
   await button(page, 'Watch Perseids').click()
   await expect(button(page, 'Leave visit')).toBeVisible()

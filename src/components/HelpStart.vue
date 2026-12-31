@@ -26,9 +26,14 @@ const shower = computed(() => ui.shower)
         Choose the location above <strong>Sky</strong> to compare places. Select the clock to
         preview daylight and darkness, then keep a moment or cancel. Your camera stays put.
       </p>
-      <p>
+      <p v-if="research">
         <strong>Sky</strong> changes conditions as you watch. <strong>Explore</strong> holds time
         for a temporary visit. <strong>Find</strong> locates objects, places and controls.
+      </p>
+      <p v-else>
+        Open <strong>Explore</strong> to hold the sky. Under <strong>Other moments</strong>, choose
+        a time or photo to preview it. <strong>Visit</strong> takes you there.
+        <strong>Leave visit</strong> restores your sky.
       </p>
       <p>
         <template v-if="!research">
@@ -182,8 +187,8 @@ const shower = computed(() => ui.shower)
     <template v-else-if="!research">
       <h3>{{ outOfSeason ? 'A quiet sky' : 'Observing the ' + shower.name }}</h3>
       <p v-if="outOfSeason">
-        No shower is active in this observation. Choose <strong>Explore</strong> for the Perseids in
-        August or the Geminids in December.
+        No shower is active in this observation. Choose <strong>Explore → Examples</strong> for
+        <strong>Watch Perseids</strong> in August or <strong>Watch Geminids</strong> in December.
       </p>
       <p v-if="!ui.flightsEnabled && (!outOfSeason || ui.authored.events.length)">
         Turn on meteors in <strong>Sky → Meteors</strong> to see streaks.

@@ -1,0 +1,233 @@
+import { expect, test, type Page } from '../tools/release/browser'
+import { scanAccessibility } from '../tools/release/accessibility'
+import { cloudBrowser } from './fixtures/cloudWeather'
+import { waitForSurvey } from './tools'
+
+const button = (p: Page, name: string | RegExp) =>
+  p.getByRole('button', { name, exact: typeof name === 'string' })
+const panel = (p: Page) => p.getByRole('dialog', { name: 'Explore the sky' })
+const time = (p: Page) => p.getByLabel('Simulation UTC', { exact: true })
+const stamp = (p: Page) => time(p).getAttribute('datetime')
+const speed = (p: Page) => p.getByLabel('Playback speed', { exact: true })
+const search = (p: Page) => p.getByRole('searchbox', { name: 'Search sky' })
+const ready = { timeout: 20000 }
+cloudBrowser()
+test.setTimeout(75000)
+async function start(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-05-19T02:00:00Z'))
+  await page.goto('/')
+  await button(page, 'Pause').click()
+  await expect(time(page)).toHaveAttribute('datetime', /2026-05-19T02:/)
+  return stamp(page)
+}
+async function open(page: Page) {
+  await button(page, 'Explore').click()
+  await expect(button(page, 'Visit Crescent Moon and Venus')).toBeVisible(ready)
+}
+test('L holds the actual night and previews without travel, including across midnight', async ({
+  page,
+}) => {
+  const home = await start(page)
+  await open(page)
+  await expect(panel(page)).toContainText('18–19 May 2026')
+  await expect(panel(page)).toContainText('CDT')
+  await scanAccessibility(page, 'Unified Guide')
+  await button(page, 'Photos').click()
+  await button(page, /Preview Milky Way/).click()
+  await expect(button(page, 'Visit Milky Way before dawn')).toBeVisible()
+  await expect(panel(page)).toContainText('19 May')
+  await expect(panel(page)).toContainText('Ends at 04:28')
+  await button(page, 'About Milky Way before dawn').click()
+  await expect(panel(page)).toContainText('Representative image')
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'About Milky Way before dawn')).toBeFocused()
+  await button(page, 'Year ahead').click()
+  await expect(button(page, /Visit Geminids/).first()).toBeVisible(ready)
+  await button(page, 'Dates').click()
+  await button(page, 'Worldwide').click()
+  await expect(button(page, /Visit Midnight Sun/).first()).toBeVisible(ready)
+  await expect(button(page, 'Photos')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Year ahead').click()
+  await expect(button(page, 'Dates')).toHaveAttribute('aria-pressed', 'true', ready)
+  await button(page, 'This night').click()
+  await expect(button(page, 'Photos')).toHaveAttribute('aria-pressed', 'true', ready)
+  await button(page, 'Close Explore').click()
+  await expect(button(page, 'Play')).toBeVisible()
+  expect(await stamp(page)).toBe(home)
+})
+
+test('Watch can be interrupted, held and replayed, then resumes at 1× and leaves exactly', async ({
+  page,
+}) => {
+  const home = await start(page)
+  await speed(page).selectOption('5')
+  await open(page)
+  await button(page, /Preview Milky Way/).click()
+  await button(page, /Watch dawn/).click()
+  await expect(speed(page)).toHaveValue('600')
+  await button(page, 'Stop').click()
+  await expect(speed(page)).toHaveValue('1')
+  await expect(button(page, 'Play')).toBeVisible()
+  await button(page, /Watch dawn/).click()
+  await button(page, /Back to guide/).click()
+  await expect(button(page, 'Resume Milky Way before dawn')).toBeVisible()
+  await button(page, 'Resume Milky Way before dawn').click()
+  await expect(button(page, /Replay dawn/)).toBeVisible(ready)
+  await expect(speed(page)).toHaveValue('1')
+  await expect(time(page)).toHaveAttribute('datetime', /2026-05-19T09:28:/)
+  await button(page, 'Pause').click()
+  const end = await stamp(page)
+  await button(page, 'Browse').click()
+  await button(page, /Keep Milky Way/).click()
+  expect(await stamp(page)).toBe(end)
+  await button(page, /Previous ·/).click()
+  await expect(button(page, /Back to guide · A moonless sky/)).toBeVisible()
+  await button(page, 'Leave visit').click()
+  await expect(speed(page)).toHaveValue('5')
+  await expect(button(page, 'Play')).toBeVisible()
+  expect(await stamp(page)).toBe(home)
+})
+test('the visit has its own saved view, and the parked observation keeps its name and time', async ({
+  page,
+}) => {
+  const home = await start(page)
+  async function save(name: string) {
+    await button(page, 'Save observation').click()
+    const dialog = page.getByRole('dialog', { name: 'Save observation' })
+    await dialog.getByRole('textbox').fill(name)
+    await dialog.getByRole('button', { name: 'Save observation', exact: true }).click()
+    await expect(dialog).toHaveCount(0, ready)
+  }
+  await save('My original sky')
+  await open(page)
+  await button(page, 'Visit Milky Way before dawn').click()
+  await button(page, 'Pause').click()
+  await save('A dawn visit')
+  await button(page, 'Leave visit').click()
+  await expect(button(page, 'Change location')).toContainText('My original sky')
+  expect(await stamp(page)).toBe(home)
+  await button(page, 'More').click()
+  await button(page, 'Library').click()
+  const library = page.getByRole('dialog', { name: 'Library' })
+  await expect(library).toContainText('A dawn visit', ready)
+  await expect(library).toContainText('My original sky')
+})
+
+test('keeping a new site detaches the old route but preserves the return path', async ({
+  page,
+}) => {
+  const home = await start(page)
+  await open(page)
+  await button(page, 'Visit Milky Way before dawn').click()
+  await button(page, 'Pause').click()
+  await button(page, 'Change location').click()
+  await page.getByRole('dialog').getByRole('button', { name: /Tokyo/ }).first().click()
+  await button(page, 'Keep location').click()
+  await expect(button(page, 'Change location')).toContainText('Tokyo', ready)
+  await expect(button(page, /Watch dawn/)).toHaveCount(0)
+  await button(page, 'Explore').click()
+  await expect(panel(page)).toContainText('Tokyo')
+  await button(page, 'Close Explore').click()
+  await button(page, 'Leave visit').click()
+  await expect(button(page, 'Change location')).toContainText('Chicago')
+  expect(await stamp(page)).toBe(home)
+})
+
+test('Find offers calculated visits beside existing objects, places and examples', async ({
+  page,
+}) => {
+  await start(page)
+  await button(page, 'Find').click()
+  await search(page).fill('Venus')
+  await expect(button(page, 'Visit Crescent Moon and Venus · Chicago')).toBeVisible(ready)
+  await search(page).fill('Chile')
+  await button(page, /Visit Milky Way core · Atacama/).click()
+  await expect(button(page, 'Change location')).toContainText('Atacama', ready)
+  await button(page, 'Leave visit').click()
+  await expect(button(page, 'Change location')).toContainText('Chicago')
+})
+
+test('scoped surprises and cancellation never silently replace a closed sky', async ({ page }) => {
+  const home = await start(page)
+  await open(page)
+  await button(page, 'Surprise locations').click()
+  await button(page, 'Chicago only').click()
+  await button(page, 'Surprise me').click()
+  await button(page, 'Close Explore').click()
+  await expect(button(page, 'Leave visit')).toHaveCount(0)
+  await open(page)
+  await button(page, 'Surprise locations').click()
+  await expect(button(page, 'Chicago only')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await button(page, 'Surprise me').click()
+  await expect(button(page, 'Another')).toBeVisible(ready)
+  await expect(button(page, 'Change location')).toContainText('Chicago')
+  const old = await button(page, /^About /).getAttribute('aria-label')
+  await button(page, 'Another').click()
+  await expect(button(page, 'Another')).toBeVisible(ready)
+  await expect(button(page, 'Change location')).toContainText('Chicago')
+  await expect(button(page, /^About /)).not.toHaveAttribute('aria-label', old!)
+  await button(page, 'Leave visit').click()
+  expect(await stamp(page)).toBe(home)
+})
+
+test.describe('local weather', () => {
+  test('compares the original and clearer opening without changing clouds or the return observation', async ({
+    page,
+  }) => {
+    test.slow()
+    const home = await start(page)
+    await waitForSurvey(page)
+    await button(page, 'Sky').click()
+    await button(page, 'Environment').click()
+    await button(page, 'Edit clouds').click()
+    await page.getByLabel('Weather preset', { exact: true }).selectOption('scattered')
+    await expect(page.getByRole('slider', { name: 'Coverage', exact: true })).toHaveValue('37', {
+      timeout: 30000,
+    })
+    await button(page, 'Close sky controls').click()
+    await open(page)
+    await expect(button(page, /^Clearer · 21:30/)).toHaveAttribute('aria-pressed', 'true')
+    await button(page, /^Original · 20:45/).click()
+    await expect(panel(page)).toContainText('Cloud cover hides Venus')
+    await button(page, 'Visit Crescent Moon and Venus').click()
+    await expect(time(page)).toHaveAttribute('datetime', /T01:45:/, ready)
+    await button(page, /Back to guide/).click()
+    await expect(button(page, /^Original · 20:45/)).toHaveAttribute('aria-pressed', 'true')
+    await button(page, /^Clearer · 21:30/).click()
+    await button(page, 'Visit Crescent Moon and Venus').click()
+    await expect(time(page)).toHaveAttribute('datetime', /T02:30:/, ready)
+    await button(page, 'Leave visit').click()
+    await expect(time(page)).toHaveAttribute('datetime', home!, ready)
+  })
+})
+
+test.describe('narrow guide', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('Worldwide direct visit, compact browse and independent guide preferences', async ({
+    page,
+  }) => {
+    const home = await start(page)
+    await open(page)
+    await button(page, 'Worldwide').tap()
+    await expect(button(page, /Visit Midnight Sun/)).toBeVisible(ready)
+    await scanAccessibility(page, 'Worldwide photos')
+    await button(page, /Visit Midnight Sun/).tap()
+    await expect(button(page, 'Change location')).toContainText('Tromsø')
+    await button(page, 'Browse').tap()
+    await expect(button(page, 'Photos')).toHaveAttribute('aria-pressed', 'true')
+    await button(page, 'Dates').tap()
+    await button(page, 'Fold visit controls').tap()
+    await button(page, 'Visit controls').tap()
+    await button(page, 'Browse').tap()
+    await expect(button(page, 'Dates')).toHaveAttribute('aria-pressed', 'true')
+    await button(page, /Back to guide/).tap()
+    await expect(button(page, 'Photos')).toHaveAttribute('aria-pressed', 'true')
+    await button(page, 'Close Explore').tap()
+    await page.setViewportSize({ width: 568, height: 320 })
+    await expect(button(page, 'Leave visit')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(568)
+    await button(page, 'Leave visit').tap()
+    expect(await stamp(page)).toBe(home)
+  })
+})

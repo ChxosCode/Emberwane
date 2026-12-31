@@ -19,6 +19,7 @@ async function resume(page: Page, legacy = false) {
     await library.getByRole('button', { name: 'Resume Flight · Unnamed sky' }).click()
   } else {
     await button(page, 'Explore').click()
+    await button(page, 'Guided examples').click()
     await button(page, 'Resume previous session').click()
   }
   await expect(page.getByRole('dialog')).toHaveCount(0, until)

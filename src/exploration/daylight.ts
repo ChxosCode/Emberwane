@@ -36,11 +36,16 @@ export function solarPhase(site: ObserverSite, utcMs: number) {
 export function daylightStrip(site: ObserverSite, date: string, zone: string) {
   const day = civilDay(date, zone)
   if (!day) return null
+  return { ...day, gradient: daylightGradient(site, day.start, day.end) }
+}
+
+/** A span can cross local midnight, a clock change or two simultaneous stops. */
+export function daylightGradient(site: ObserverSite, start: number, end: number) {
   const colors = []
-  const samples = Math.ceil((day.end - day.start) / 900000)
+  const samples = Math.max(1, Math.ceil((end - start) / 900000))
   for (let i = 0; i <= samples; i++) {
-    const epochUtcMs = day.start + ((day.end - day.start) * i) / samples
+    const epochUtcMs = start + ((end - start) * i) / samples
     colors.push(color(observeAt({ epochUtcMs, site }, 0).sun.altitudeDeg))
   }
-  return { ...day, gradient: 'linear-gradient(to right,' + colors.join(',') + ')' }
+  return 'linear-gradient(to right,' + colors.join(',') + ')'
 }

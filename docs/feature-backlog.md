@@ -32,7 +32,7 @@ Use this as a library of ideas. Start with the experience a person wants, check 
 
 **Implemented locally · [O1 and O1.1](observing-opportunities.md).** Review ten families at a selected site or a curated destination. Compare a clearer opening with the original, revisit a stable night and explore stronger replays and lingering twilight. The [three historical comets](comet-observation.md#two-ways-to-visit-a-comet) retain their supported dates.
 
-**Planned · O2.** Bring the approved L · Unified Guide into the public observation experience. Preserve a direct visit, a reversible return and independent browsing by time or photograph. [Find](sky-navigation.md#identify-find-and-frame) and Explore retain their existing visitor behavior during the study.
+**Implemented locally · [O2](observing-opportunities.md#o2--unified-guide).** Explore, [Find](sky-navigation.md#identify-find-and-frame) and Sky connect to calculated opportunities. Preview a local time, visit a worldwide sky or ask for a surprise. Save the view separately and return to the parked observation. Dated examples remain available under **Explore → Examples** and through Find.
 
 **Possibilities.** Search past and future events, compare two sites, browse by phenomenon or revisit a bookmarked moment. Keep occurrence, visibility and convenience separate. A close approach in daylight may have a better observing window later. Extended dates beyond the supported range need their own evidence.
 

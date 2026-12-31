@@ -30,6 +30,7 @@ type Match = {
 }
 export type SearchResult = Match &
   (
+    | { kind: 'opportunity'; suggestion: import('../../opportunities/suggestions').Suggestion }
     | { kind: 'place'; place: import('../../exploration/places').Destination }
     | { kind: 'object'; target: SkyChoice }
     | { kind: 'control'; destination: Destination }

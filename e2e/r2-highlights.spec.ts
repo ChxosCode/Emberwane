@@ -9,7 +9,7 @@ async function press(p: Page, ...names: string[]) {
 
 test('Perseid finder links the four corners without changing time or aim', async ({ page }) => {
   await page.goto('/')
-  await press(page, 'Explore', 'Watch Perseids')
+  await press(page, 'Explore', 'Guided examples', 'Watch Perseids')
   await expect(button(page, 'Leave visit')).toBeVisible()
   await press(page, 'Pause', 'Sky')
   const time = page.getByLabel('Simulation UTC')
@@ -44,7 +44,7 @@ test.describe('Compact guidance', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
   test('a tap opens a linked note and returns without unfolding the guide', async ({ page }) => {
     await page.goto('/')
-    await press(page, 'Explore', 'Watch Geminids')
+    await press(page, 'Explore', 'Guided examples', 'Watch Geminids')
     await expect(button(page, 'Leave visit')).toBeVisible()
     await button(page, 'Pause').tap()
     await button(page, 'Sky').tap()

@@ -138,6 +138,7 @@ test('a witnessed crossing can be framed and previewed without losing the guided
 }) => {
   await page.goto('/')
   await button(page, 'Explore').click()
+  await button(page, 'Guided examples').click()
   await button(page, 'Watch Perseids').click()
   await expect(button(page, 'Leave visit')).toBeVisible()
   await button(page, 'Pause').click()

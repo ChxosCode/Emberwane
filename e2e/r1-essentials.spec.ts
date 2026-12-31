@@ -23,7 +23,7 @@ test('Essentials keeps live settings when folded, then restores a paused sky aft
   expect(after).not.toBe(before)
   await press(page, 'Unpin aurora')
   await expect(slider).toHaveValue(after)
-  await press(page, 'Close sky controls', 'Explore', 'Watch Perseids')
+  await press(page, 'Close sky controls', 'Explore', 'Guided examples', 'Watch Perseids')
   await expect(button(page, 'Leave visit')).toBeVisible()
   await press(page, 'Leave visit')
   await expect(time).toHaveAttribute('datetime', original!)

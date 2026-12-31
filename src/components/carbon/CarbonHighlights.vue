@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useSuggestions } from '../../opportunities/suggestions'
+import { useGuide } from '../../opportunities/guide'
+import { clock, day } from '../discovery/presentation'
 import {
   Activity,
   ArrowUpRight,
@@ -50,6 +53,11 @@ const emit = defineEmits<{
   identify: []
 }>()
 const nav = useCelestial()
+const guide = useGuide()
+const { matches } = useSuggestions(() =>
+  props.visible && !props.list && !guide.current ? '' : null,
+)
+const suggested = computed(() => matches.value[0])
 const aurora = useAurora()
 const folded = ref(false)
 const focus = computed(() => nav.highlight)
@@ -194,6 +202,20 @@ const destinations = [
       <p v-else class="empty">
         No clear highlights in this view. Look around or choose Find to locate an object.
       </p>
+      <button
+        v-if="suggested"
+        class="carbon-button guide-pick"
+        type="button"
+        @click="guide.reveal(suggested.set, suggested.item)"
+      >
+        <Compass aria-hidden="true" /><span
+          ><b>{{ suggested.item.title }}</b
+          ><small
+            >{{ day(suggested.item) }} · {{ clock(suggested.item) }} · Explore this night</small
+          ></span
+        >
+        <ChevronRight aria-hidden="true" />
+      </button>
       <div class="base">
         <button class="carbon-button" type="button" @click="emit('open', 'shower', $event)">
           <SlidersHorizontal aria-hidden="true" />Meteors
@@ -291,6 +313,20 @@ const destinations = [
 </template>
 
 <style scoped>
+.guide-pick {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 8px;
+  gap: 10px;
+  width: 100%;
+}
+.guide-pick span {
+  flex: 1;
+}
+.guide-pick small {
+  display: block;
+  color: var(--carbon-soft);
+}
 .guided {
   padding: 11px 12px 0;
   container-type: inline-size;

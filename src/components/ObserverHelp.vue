@@ -98,6 +98,38 @@ const displayedTerms = computed(() =>
         <p v-if="guided">
           The additional Flight, Train and Recovery guides document the earlier research tools.
         </p>
+        <details v-if="guided && !inspection.inspecting">
+          <summary>Explore this night and visit another sky</summary>
+          <p>
+            The guide includes the evening and the following morning. Check the date and choose
+            <strong>Times</strong> or <strong>Photos</strong> to compare other moments. Photos
+            illustrate the subject. The information button explains the view and any visibility
+            warnings. Compare <strong>Clearer</strong> and <strong>Original</strong> when offered.
+          </p>
+          <p>
+            Choose <strong>Visit</strong> or the arrow beside a time. A
+            <strong>Watch</strong> action plays a transition at the speed shown.
+            <strong>Stop</strong> pauses it. At the end, playback continues at 1× and you can replay
+            the transition.
+          </p>
+          <p>
+            In <strong>Year ahead</strong> and <strong>Worldwide</strong>, a photo or date visits
+            directly. Look for <strong>Recent 7 nights</strong>,
+            <strong>Upcoming 30 nights</strong> and <strong>Highlights</strong> for more choices.
+            The arrow beside <strong>Surprise me</strong> can limit visits to your site.
+          </p>
+          <p>
+            Try “dawn” or “Venus” in <strong>Find</strong>. A result beginning with
+            <strong>Visit</strong> under <strong>Observing opportunities</strong> takes you straight
+            there. In <strong>Sky</strong>, select <strong>Explore this night</strong> to preview a
+            suggestion first.
+          </p>
+          <p>
+            Use <strong>Browse</strong> or the arrows to change stops. Select the book to reopen the
+            guide. <strong>Leave visit</strong> restores your original observation after any number
+            of stops. Visit history helps vary similar suggestions and clears on reload.
+          </p>
+        </details>
         <details>
           <summary>Current view and the utility shelf</summary>
           <p>
@@ -353,8 +385,9 @@ const displayedTerms = computed(() =>
               even near a peak.
             </p>
             <p>
-              Choose <strong>Explore</strong> for a temporary visit. Watch Geminids visits December
-              and Watch Perseids visits August. Leaving a visit restores your previous observation.
+              Choose <strong>Explore → Examples</strong> for a specific crossing.
+              <strong>Watch Geminids</strong> visits December and <strong>Watch Perseids</strong>
+              visits August. Leaving a visit restores your previous observation.
             </p>
           </details>
           <details v-if="guided">
@@ -481,7 +514,8 @@ const displayedTerms = computed(() =>
           <details v-if="map">
             <summary>Find and shape an aurora</summary>
             <p>
-              Open <strong>Explore → Aurora</strong> or choose
+              <template v-if="!guided">Open <strong>Explore → Aurora</strong> or choose</template>
+              <template v-else>Open</template>
               <strong>{{
                 guided ? 'Sky → View all → Aurora' : 'Sky → Atmosphere → Aurora'
               }}</strong>. Turn it on and choose <strong>Find aurora</strong> to face the brightest
@@ -537,7 +571,8 @@ const displayedTerms = computed(() =>
           <details v-if="map">
             <summary>Observe historical comets</summary>
             <p>
-              In <strong>Explore</strong>, choose Watch NEOWISE, Watch Hale-Bopp or Watch McNaught.
+              In <strong>{{ guided ? 'Explore → Examples' : 'Explore' }}</strong>, choose Watch
+              NEOWISE, Watch Hale-Bopp or Watch McNaught.
               <strong>{{ guided ? 'Leave visit' : 'Leave example' }}</strong> brings back your
               previous sky. For a view from your own site, search <strong>Find</strong> for “comets”
               or a designation such as C/2020 F3. Choose <strong>Observe from here…</strong> to
@@ -657,10 +692,11 @@ const displayedTerms = computed(() =>
               <strong>Reset view</strong> for the default framing. {{ resetDescription }}
             </p>
             <p v-if="!inspection.inspecting">
-              Try <strong>Moonlit Geminids</strong> in Explore. After about eight seconds, turn
-              <strong>Moonlight</strong> off and choose <strong>Watch again</strong>. Compare the
-              same meteor against the darker sky. Moonlight affects detection estimates, while the
-              meteor’s brightness stays the same.
+              Try <strong>Moonlit Geminids</strong> in
+              <strong>{{ guided ? 'Explore → Examples' : 'Explore' }}</strong>. After about eight
+              seconds, turn <strong>Moonlight</strong> off and choose <strong>Watch again</strong>.
+              Compare the same meteor against the darker sky. Moonlight affects detection estimates,
+              while the meteor’s brightness stays the same.
             </p>
           </details>
           <details>
@@ -782,7 +818,8 @@ const displayedTerms = computed(() =>
           <p>
             Choose <strong>Save observation</strong> to keep this moment, location and camera. Check
             the name and view in <strong>Preview</strong>. New observations open paused unless you
-            turn on <strong>Play on open</strong>.
+            turn on <strong>Play on open</strong>. Saving a temporary visit keeps a separate
+            observation. You can still choose <strong>Leave visit</strong> to return.
           </p>
           <p>
             During replay, <strong>This moment</strong> saves the observation you left. To see a

@@ -41,8 +41,8 @@ it('rejects unreviewed content, links and incomplete distributions', () => {
   expect(() => inventory(dir)).toThrow(/symlink/)
 })
 
-it.each(['aurora', 'shower'])(
-  'checks the original bytes of the %s highlight only in Carbon',
+it.each(['aurora', 'shower', 'moon-venus', 'galactic-dawn'])(
+  'checks the original bytes of the %s photograph for the applicable build',
   (name) => {
     const dir = temporary()
     mkdirSync(join(dir, 'assets'))
@@ -67,14 +67,14 @@ it.each([
   'LiveLayerHeader.css',
   'MeteorReplay.js',
   'MeteorReplay.css',
-  'focus.js',
+  'discovery.worker.js',
 ])('requires the reviewed %s only in the applicable build generation', (name) => {
   const dir = temporary()
   mkdirSync(join(dir, 'assets'))
   writeFileSync(join(dir, 'index.html'), '<!doctype html>')
   const check = (source?: string) => checkDistribution(dir, inventory(dir), '/Emberwane/', source)
   expect(() => check()).toThrow(name)
-  const asset = join(dir, 'assets', name.replace('.', '-12345678.'))
+  const asset = join(dir, 'assets', name.replace(/(\.[^.]+)$/, '-12345678$1'))
   writeFileSync(asset, name.endsWith('.css') ? 'a{color:red}' : 'export {}')
   // Other files are intentionally absent. This chunk must pass the inventory
   // and content checks before we report the remaining missing files.
@@ -108,6 +108,22 @@ it.each(['js', 'css'])(
     expect(() => check(old)).toThrow(/Unreviewed/)
   },
 )
+
+it('requires the standalone Focus icon between Meteor Replay and Unified Guide', () => {
+  const previous = temporary()
+  mkdirSync(join(previous, 'src/components'), { recursive: true })
+  writeFileSync(join(previous, 'src/components/MeteorReplay.vue'), '<template />')
+  const dir = temporary()
+  mkdirSync(join(dir, 'assets'))
+  const check = (source?: string) => checkDistribution(dir, inventory(dir), '/', source)
+  writeFileSync(join(dir, 'index.html'), '<!doctype html>')
+  expect(() => check(previous)).toThrow('focus.js')
+  expect(() => check()).toThrow('discovery.worker.js')
+  writeFileSync(join(dir, 'assets/focus-12345678.js'), 'export {}')
+  expect(() => check(previous)).toThrow(/^Missing required assets:/)
+  expect(() => check()).toThrow(/Unreviewed/)
+  expect(() => check(temporary())).toThrow(/Unreviewed/)
+})
 
 it('requires the standalone dice icon only before the shared live layer header', () => {
   const previous = temporary()

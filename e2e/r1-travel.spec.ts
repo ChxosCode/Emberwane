@@ -84,6 +84,7 @@ test('moving with the same instant or wall time is reversible, even inside a vis
   await expect(button(page, 'Change time')).toContainText('17:01:27')
   await expect(time(page)).toHaveAttribute('datetime', '2026-12-14T08:01:27.000Z')
   await button(page, 'Explore').click()
+  await button(page, 'Guided examples').click()
   await button(page, 'Watch Perseids').click()
   await expect(button(page, 'Leave visit')).toBeVisible()
   await openTokyo()

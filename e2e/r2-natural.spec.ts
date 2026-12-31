@@ -8,7 +8,7 @@ test('Natural settings restore the original featured crossing and preserve viewi
   page,
 }) => {
   await page.goto('/')
-  await press(page, 'Explore', 'Watch Geminids')
+  await press(page, 'Explore', 'Guided examples', 'Watch Geminids')
   await expect(button(page, 'Leave visit')).toBeVisible()
   await press(page, 'Pause', 'Sky', 'Meteors')
   const stamp = await page.getByLabel('Simulation UTC').getAttribute('datetime')
@@ -45,7 +45,7 @@ test('Meteor activity offers all-sky received peaks and an independent search', 
   page,
 }) => {
   await page.goto('/')
-  await press(page, 'Explore', 'Watch Geminids')
+  await press(page, 'Explore', 'Guided examples', 'Watch Geminids')
   await expect(button(page, 'Leave visit')).toBeVisible()
   await press(page, 'Pause', 'Meteor activity')
   const best = page.getByRole('button', { name: /Brightest this minute/ })
@@ -61,11 +61,13 @@ test('Guided discovery leaves specialist demonstrations and seeds in local resea
   page,
 }) => {
   await page.goto('/')
-  await press(page, 'Explore')
+  await press(page, 'Explore', 'Guided examples')
   await expect(button(page, 'Inspect a Geminid')).toHaveCount(0)
   await expect(button(page, 'Fictional demo')).toHaveCount(0)
   await press(page, 'Comets')
   await expect(button(page, 'Watch Hale-Bopp')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Guided examples')).toBeFocused()
   await page.keyboard.press('Escape')
   await press(page, 'Find')
   const find = page.getByRole('searchbox')

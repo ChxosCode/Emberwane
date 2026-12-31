@@ -59,7 +59,7 @@ test('the mounted sky loads both workers, credits, all guides and the original G
     await checkGuideDownload(page, guide)
   await click(page, 'How the model works')
   await checkCredits(page)
-  await click(page, 'Close help', 'Explore', 'Watch Geminids')
+  await click(page, 'Close help', 'Explore', 'Guided examples', 'Watch Geminids')
   await expect(button(page, 'Leave visit')).toBeVisible()
   await click(page, 'Pause')
   await seekUtc(page, winter)
@@ -74,7 +74,7 @@ test('the mounted sky loads both workers, credits, all guides and the original G
   await expect(cursor(page)).toHaveAttribute('max', '300')
   await expect(cursor(page)).toHaveAttribute('aria-valuetext', /received magnitude .*0.82/)
   await scanAccessibility(page, 'Pages meteor replay')
-  await click(page, 'Back to observation', 'Explore', 'Explore a fireball')
+  await click(page, 'Back to observation', 'Explore', 'Guided examples', 'Explore a fireball')
   await expect(page.getByRole('region', { name: 'Meteor replay' })).toContainText(
     'hypothetical fireball',
     { timeout: 20000 },
@@ -89,7 +89,7 @@ test('Pages browses saved photos, returns to the held sky and opens the chosen o
 }) => {
   test.setTimeout(90000)
   await start(page)
-  await click(page, 'Explore', 'Winter’s Last Light')
+  await click(page, 'Explore', 'Guided examples', 'Winter’s Last Light')
   await expect(button(page, 'Leave visit')).toBeVisible({ timeout: 20000 })
   await click(page, 'Pause')
   await seekUtc(page, winter)

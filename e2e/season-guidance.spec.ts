@@ -145,6 +145,7 @@ test('a March comet visit and its saved copy stay out of season when meteors are
   }
   await p.goto('/')
   await button(p, 'Explore').click()
+  await button(p, 'Guided examples').click()
   await button(p, 'Watch Hale-Bopp').click()
   await expect(button(p, 'Leave visit')).toBeVisible()
   await button(p, 'Pause').click()
@@ -188,6 +189,7 @@ test('Moonlit Geminids points below the Moon and Environment keeps its name when
 }) => {
   await p.goto('/')
   await button(p, 'Explore').click()
+  await button(p, 'Guided examples').click()
   await button(p, 'Moonlit Geminids').click()
   await expect(button(p, 'Leave visit')).toBeVisible()
   await button(p, 'Pause').click()

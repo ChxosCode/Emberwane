@@ -137,6 +137,8 @@ import { exposurePresets } from '../simulation/appearance'
 import { fitTrain, restoreTrain } from './useTrain'
 import { branchName, systemTarget } from './breakup'
 import { Playback } from './playback'
+import { visitSky, type GuideSource } from '../opportunities/visit'
+import type { Opportunity } from '../opportunities/types'
 import { createTravelEditor, type TravelFrame } from './explorationTravel'
 import { placeForSite, type Place } from '../exploration/places'
 import { rememberSite } from '../exploration/sitePreference'
@@ -289,6 +291,8 @@ export function useObserver(
   const entriesEnabled = ref(false)
   const allSky = ref(false)
   const example = ref<ExampleId | null>(null)
+  const opportunity = shallowRef<Opportunity | null>(null)
+  const watchState = ref<'idle' | 'watching' | 'finished'>('idle')
   const openingComet = ref<CometId>()
   const exampleStatus = ref<ExampleStatus>('idle')
   const exampleError = ref('')
@@ -786,6 +790,10 @@ export function useObserver(
   function commitTravel({ frame, config, coverage, goToNow }: TravelFrame) {
     const saved = frame.controls
     if (!saved.observation || !skyTime) return
+    // Keep the parked return path. A deliberate time or location change
+    // leaves the calculated route, whose cues and Watch belong to one site.
+    interruptWatch()
+    opportunity.value = null
     const relocated = !sameSettings(skyTime.observation.site, saved.observation.site)
     if (relocated) {
       pinned.value = null
@@ -828,7 +836,7 @@ export function useObserver(
     const changedLocation =
       (relocated || !sameSettings(editor.ui.initial?.place, place.value)) &&
       !links.current.value.temporary
-    if (changedLocation && editor.ui.editor === 'location' && !research && !example.value)
+    if (changedLocation && editor.ui.editor === 'location' && !research && !priorObservation.value)
       rememberSite({ site: saved.observation.site, place: place.value })
     checkpoint?.configured(changedLocation)
   }
@@ -1171,7 +1179,16 @@ export function useObserver(
     const now = performance.now()
     let time = clock.seconds(now)
     if (skyTime && !inspection.inspecting) {
-      const utc = skyTime.utc(time)
+      let utc = skyTime.utc(time)
+      const end = opportunity.value?.playback?.endUtcMs
+      if (watchState.value === 'watching' && end !== undefined && utc >= end) {
+        // Even a delayed frame lands on the actual end before resuming at 1×.
+        time = skyTime.seek(end, now)
+        utc = end
+        watchState.value = 'finished'
+        rate.value = 1
+        clock.setTransport(true, 1, now)
+      }
       if (utc > lastInstant && playing.value && skyTime.bookmark().utcMs <= lastInstant) {
         time = skyTime.seek(lastInstant, now)
         playing.value = false
@@ -1478,6 +1495,7 @@ export function useObserver(
   }
 
   function skip(delta: number) {
+    interruptWatch()
     if (inspection.inspecting) {
       seekFlight(inspection.utcMs + delta)
       return
@@ -2805,6 +2823,8 @@ export function useObserver(
     const old = bookmarkObservation()
     const oldTerrain = terrain.value
     const oldVisit = {
+      opportunity: opportunity.value,
+      watchState: watchState.value,
       example: example.value,
       status: exampleStatus.value,
       origin: priorObservation.value,
@@ -2836,6 +2856,8 @@ export function useObserver(
       reconstructed = oldVisit.reconstructed
       priorObservation.value = oldVisit.origin
       example.value = oldVisit.example
+      opportunity.value = oldVisit.opportunity
+      watchState.value = oldVisit.watchState
       exampleStatus.value = oldVisit.status
       parkedNavigation = oldVisit.parkedNavigation
       priorMilkyWay = oldVisit.priorMilkyWay
@@ -3338,14 +3360,10 @@ export function useObserver(
     finishAction,
   )
 
-  function launchExample(id: ExampleId, onStart?: () => void) {
-    if (activation.value !== 'idle') return
-    if (!ready.value || (inspection.inspecting && !priorObservation.value)) return
-    if (id !== 'demo' && !prepareTerrain(() => launchExample(id, onStart))) return
+  function beginVisit(settings: ObservationBookmark, start: () => void) {
     checkpoint?.depart()
     const saved = priorObservation.value ?? bookmarkObservation()
     const previous = priorObservation.value ? null : underlyingSky()
-    const settings = initialObservation(id)
     scenery.navigate(settings.landscapeId, () => {
       const hasDrafts = !priorObservation.value && drafts('observation').length > 0
       if (!priorObservation.value)
@@ -3355,6 +3373,101 @@ export function useObserver(
         }
       priorObservation.value = saved
       links.visit(previous, hasDrafts)
+      start()
+    })
+  }
+
+  function guideSource(): GuideSource | null {
+    if (!skyTime || inspection.inspecting || !terrain.value) return null
+    const setup = observationSetup()
+    return {
+      setup,
+      request: {
+        site: setup.observation.site,
+        place: place.value,
+        utcMs: skyTime.bookmark().utcMs,
+        landscapeId: scenery.id,
+        terrain: terrain.value,
+        conditions: observing.value,
+        layers: { milkyWay: stars.milkyWay, planets: stars.planets, meteors: setup.flights },
+      },
+      display: {
+        appearance: stars.appearance,
+        milkyWay: stars.milkyWay,
+        planets: stars.planets,
+        twinkling: stars.twinklingIntent,
+        grassMotion: scenery.grassMotionIntent,
+      },
+      environment: {
+        ...(auroraUI.saved && { aurora: auroraUI.saved }),
+        ...(clouds.saved && { clouds: clouds.saved }),
+        authored: authored.value,
+      },
+    }
+  }
+
+  function interruptWatch() {
+    if (watchState.value === 'watching') rate.value = 1
+    watchState.value = 'idle'
+  }
+  function watchOpportunity() {
+    const item = opportunity.value
+    if (!item?.playback || inspection.inspecting) return
+    if (watchState.value === 'watching') {
+      const here = skyTime?.bookmark().utcMs
+      interruptWatch()
+      if (here !== undefined) seek(here, false)
+      return
+    }
+    camera.cancel()
+    Object.assign(view, item.view)
+    watchState.value = 'watching'
+    rate.value = item.playback.speed
+    seek(item.utcMs, true)
+  }
+
+  function launchOpportunity(
+    item: Opportunity,
+    source: GuideSource,
+    play: boolean,
+    started: () => void,
+  ) {
+    if (activation.value !== 'idle' || !ready.value || inspection.inspecting || !skyTime) return
+    const settings = visitSky(item, source)
+    beginVisit(settings, () => {
+      cancelWinter()
+      selectExample(null)
+      priorWinterDisplay = {
+        appearance: stars.appearance,
+        milkyWay: stars.milkyWay,
+        planets: stars.planets,
+      }
+      Object.assign(
+        stars,
+        item.origin === 'local'
+          ? source.display
+          : { appearance: 'natural', milkyWay: true, planets: true },
+      )
+      exampleStatus.value = 'idle'
+      exampleError.value = ''
+      opportunity.value = item
+      installObservation(settings)
+      if (item.origin === 'local') {
+        stars.setTwinklingSuggestion(source.display.twinkling)
+        scenery.setGrassMotionSuggestion(source.display.grassMotion)
+      }
+      links.current.value.baseline = underlyingSky()
+      started()
+      if (play) watchOpportunity()
+    })
+  }
+
+  function launchExample(id: ExampleId, onStart?: () => void) {
+    if (activation.value !== 'idle') return
+    if (!ready.value || (inspection.inspecting && !priorObservation.value)) return
+    if (id !== 'demo' && !prepareTerrain(() => launchExample(id, onStart))) return
+    const settings = initialObservation(id)
+    beginVisit(settings, () => {
       onStart?.()
       startExample(id, settings)
     })
@@ -3364,6 +3477,8 @@ export function useObserver(
   let priorMilkyWay: boolean | null = null
   let priorWinterDisplay: Pick<typeof stars, 'appearance' | 'milkyWay' | 'planets'> | null = null
   function selectExample(id: ExampleId | null) {
+    opportunity.value = null
+    watchState.value = 'idle'
     // The composed guide also supplies its own display choices. An ordinary
     // unnamed origin has no scenario display in its return bookmark.
     if (priorWinterDisplay && id !== 'winter') {
@@ -3700,6 +3815,10 @@ export function useObserver(
     invalidateView,
   )
   watch([playing, rate], (_, [wasPlaying]) => {
+    if (watchState.value === 'watching') {
+      if (rate.value !== opportunity.value?.playback?.speed) watchState.value = 'idle'
+      else if (!playing.value) interruptWatch()
+    }
     if (playing.value && (restoring || focusOnLoad)) cancelDeferredNavigation()
     const now = performance.now()
     // A pause can fall between two rendered frames. Keep the displayed
@@ -3731,6 +3850,11 @@ export function useObserver(
 
   return {
     travel,
+    guideSource,
+    opportunity,
+    watchState,
+    watchOpportunity,
+    launchOpportunity,
     nav,
     aurora,
     auroraUI,

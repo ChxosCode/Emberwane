@@ -43,6 +43,8 @@ import type { FlightEditor } from './observer/workspaceCapture'
 import type { SnapshotReader, ViewSnapshot } from './observer/readingSummary'
 import SkyStatus from './components/SkyStatus.vue'
 import ExploreSky from './components/ExploreSky.vue'
+import VisitDock from './components/discovery/VisitDock.vue'
+import { provideGuide } from './opportunities/guide'
 import ObservationHint from './components/ObservationHint.vue'
 import { createOpeningHints, type OpeningHint } from './observer/openingHints'
 import { graphPreferences } from './observer/graphVisit'
@@ -265,6 +267,7 @@ const {
   openMap,
   allSky,
   example,
+  opportunity,
   exampleStatus,
   exampleError,
   visitOrigin,
@@ -373,7 +376,7 @@ provide(fireballCommand, tryFireball)
 watch(observationRevision, () => {
   nav.query = ''
   // A guided composition still owns a parked observation and panel layout.
-  if (!scenarioOpening.value || example.value) return
+  if (!scenarioOpening.value || visitOrigin.value) return
   savedPanels = null
   returnLocal = false
 })
@@ -565,6 +568,7 @@ const exampleComet = computed(
   () => cometCatalog.find((c) => cometExamples[c.id] === example.value)?.id,
 )
 const observationName = computed(() => {
+  if (opportunity.value) return library.active?.name ?? opportunity.value.title
   if (example.value) return examples[example.value].label
   if (!snapshot.value) return 'Demo shower'
   return (
@@ -572,14 +576,19 @@ const observationName = computed(() => {
   )
 })
 const placeTitle = computed(() =>
-  !snapshot.value || example.value || library.active || library.importedTitle || cometTitle.value
+  !snapshot.value ||
+  example.value ||
+  opportunity.value ||
+  library.active ||
+  library.importedTitle ||
+  cometTitle.value
     ? observationName.value
     : travel.place.name,
 )
 const siteDescription = computed(() =>
   !snapshot.value
     ? 'Fictional sky'
-    : example.value
+    : visitOrigin.value
       ? travel.place.name + ' · Visit'
       : placeTitle.value !== travel.place.name
         ? travel.place.name
@@ -914,10 +923,11 @@ function launch(id: ExampleId, accept: () => void) {
         skyExpanded.value = entriesExpanded.value = false
       })
     }, id)
-  if (example.value) protectSky(start, 'guide')
+  if (visitOrigin.value) protectSky(start, 'guide')
   else start()
 }
 function leave(accept?: () => void) {
+  guide.pauseSearch()
   protectSky(
     () =>
       protectExample(() => {
@@ -1039,13 +1049,52 @@ function saveUnderlyingSky() {
   cancelSearch()
   library.begin(library.active ? 'update' : 'create')
 }
+const guide = provideGuide(observer, {
+  show: () => exploreDialog.value?.show(),
+  close: () => rail.protectDrafts(() => exploreDialog.value?.close()),
+  leave: () => leave(() => exploreDialog.value?.close()),
+  notice: (text) => {
+    message.value = text
+    clearTimeout(messageTimer)
+    messageTimer = window.setTimeout(() => {
+      message.value = ''
+    }, 4500)
+  },
+  visit: (item, source, play, started) => {
+    const start = () =>
+      protectExample(() => {
+        exploreDialog.value?.close()
+        observer.launchOpportunity(item, source, play, () => {
+          savedPanels ??= { sky: skyExpanded.value, entries: entriesExpanded.value }
+          skyExpanded.value = entriesExpanded.value = false
+          started()
+        })
+      })
+    if (visitOrigin.value) protectSky(start, 'guide')
+    else rail.protectDrafts(start)
+  },
+})
+watch(
+  () =>
+    skyExpanded.value ||
+    entriesExpanded.value ||
+    !!travel.editor ||
+    !!library.host ||
+    hidden.value ||
+    inspection.inspecting,
+  (covered) => {
+    if (covered && guide.surprising) guide.pauseSearch()
+  },
+)
 function openExplore() {
   cancelSearch()
   holdExplore(true)
+  if (!research && snapshot.value && !inspection.inspecting) guide.open()
   syncSky()
   discoverWork(true)
 }
 function closeExplore() {
+  guide.dismiss()
   discoverWork(false)
   holdExplore(false)
 }
@@ -1141,7 +1190,7 @@ function configure(setup: ObservationSetup, keepOpening = false, comet?: CometAi
     !library.active &&
     !library.importedTitle &&
     !observer.links.current.value.openingEdited &&
-    !example.value &&
+    !visitOrigin.value &&
     sameSettings(setup, observationSetup())
   protectSky(apply, restart ? 'restart' : 'apply')
 }
@@ -1353,6 +1402,7 @@ function look(az: number, alt: number) {
 
 const defaultView = computed(
   () =>
+    opportunity.value?.view ??
     scenarioOpening.value?.view ??
     (example.value ? exampleHomeView(example.value) : homeView.value),
 )
@@ -1645,7 +1695,8 @@ function handleShortcut(event: KeyboardEvent) {
       else if (inspection.recoveryMode) leaveRecovery()
       else if (inspection.trainMode) leaveTrain()
       else if (inspection.inspecting) exitFlight('return')
-      else if (example.value) leave()
+      else if (guide.expanded) guide.expanded = false
+      else if (visitOrigin.value) leave()
       break
     case '?':
       showHelp()
@@ -1724,9 +1775,7 @@ onBeforeUnmount(() => {
       role="region"
       tabindex="-1"
       :aria-label="workspace"
-      :aria-description="
-        visitOrigin ? 'Example · Leave example restores ' + visitOrigin.summary : undefined
-      "
+      :aria-description="visitOrigin ? 'Leave visit restores ' + visitOrigin.summary : undefined"
       class="hud"
       :class="{
         carbon: !instruments,
@@ -1767,7 +1816,7 @@ onBeforeUnmount(() => {
           :mapped="!!snapshot"
           :name="placeTitle"
           :description="siteDescription"
-          :visiting="!!example"
+          :visiting="!!visitOrigin"
           :origin="visitOrigin?.summary"
           :compact="compact"
           :expanded="!guidedReplay && skyExpanded"
@@ -1781,6 +1830,7 @@ onBeforeUnmount(() => {
               ref="exploreDialog"
               :library="library"
               :map="!!snapshot"
+              :zone="travel.place.zone"
               :flights="inspection.flightsEnabled"
               :inspecting="instruments"
               :example="example"
@@ -2051,7 +2101,7 @@ onBeforeUnmount(() => {
             @compose="compose()"
             :visible="!inspection.inspecting && !hidden"
             v-model:expanded="skyExpanded"
-            :example="!!example"
+            :example="!!visitOrigin"
             :can-return-to-demo="startInDemo"
             :restore-label="restoreLabel"
             v-model:conditions="conditions"
@@ -2123,14 +2173,29 @@ onBeforeUnmount(() => {
           @reset="resetView"
           @skip="skip"
           @camera="showCamera"
-        />
+        >
+          <template #visit>
+            <VisitDock
+              v-if="
+                opportunity &&
+                !inspection.inspecting &&
+                !skyExpanded &&
+                !entriesExpanded &&
+                !travel.editor &&
+                !readingInFront &&
+                !nav.selected &&
+                !skyPanelRef?.folded
+              "
+            />
+          </template>
+        </CarbonFooter>
         <MeteorActivity
           v-if="!research && snapshot && !inspection.inspecting"
           :app="observer"
           :available="hasActivity"
           v-model:expanded="entriesExpanded"
           @open="showActivity"
-          @explore="exploreDialog?.show()"
+          @explore="exploreDialog?.show(undefined, true)"
           @instant="instant"
           @watch="replayFeatured"
           @settings="openMeteorSettings"
@@ -2220,7 +2285,7 @@ onBeforeUnmount(() => {
         :graph-hidden="hidden || relationship.active || graphics.stage !== 'ready'"
         :guided-fireball="example === 'fireball'"
         :comparing-landscapes="example === 'landscapes'"
-        :example="!!example"
+        :example="!!visitOrigin"
         v-model:playing="playing"
         v-model:rate="rate"
         v-model:conditions="conditions"
@@ -2352,7 +2417,7 @@ onBeforeUnmount(() => {
       :has-observation="!!snapshot"
       :clouds="observer.clouds.saved"
       :current-utc-ms="snapshot?.utcMs"
-      :example="!!example"
+      :example="!!visitOrigin"
       :has-saved-work="setupDiscardsWork"
       :preparation="mapPreparation"
       :meteor-count="observer.authored.value.events.length"

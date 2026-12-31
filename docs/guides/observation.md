@@ -4,9 +4,25 @@ Emberwane opens in **Open Sky** at the current instant, facing north. It uses th
 
 Daylight and quiet skies are normal. Move the clock to an evening, visit a guided sky, or open **More → Library** to resume your previous session. A saved observation can take you back to a different time, camera and landscape.
 
+## Explore this night
+
+Open **Explore** to hold the sky while you choose. The guide starts at your observing site and groups the evening and following morning together, from local noon to noon. Check the date beside each opening, especially after midnight. Closing the guide without visiting keeps your view and restores your playback state.
+
+1. Under **Other moments**, choose a title in **Times** or a thumbnail in **Photos** to preview it at the top. The live sky stays put. Photos illustrate the subject. Your landscape, weather and lighting may look different.
+2. Choose the information button to check the observing window, direction and visibility. A clearing can make the same subject easier to see a few minutes earlier or later. When offered, compare **Clearer** and **Original**. Both use the same simulated weather.
+3. Choose **Visit** or the diagonal arrow beside a time to go directly to that view. **Watch dawn**, **Watch dusk** and similar actions play a short transition at the speed shown. **Stop** pauses at the current moment. Reaching the end returns playback to 1×. Choose **Replay** to see the transition again.
+4. The visit bar starts compact. With several stops, use the arrows or **Browse** to move between them. Choosing the current stop closes Browse without starting it over. Select the book or title to return to the guide. The minus button folds the bar. **Visit controls** brings it back.
+5. **Leave visit** restores the sky you left, including its time, framing and playback, even after several stops. **Save observation** during a visit keeps a separate view in your Library.
+
+**Year ahead** looks for opportunities at your site. **Worldwide** includes seasonal views elsewhere and historical comet appearances on their own dates. Here photos and dated rows visit directly. Use the information button to read about a view first. Try **Recent 7 nights**, **Upcoming 30 nights** or **Highlights** for more choices at your site.
+
+**Surprise me** chooses a view for you. The arrow beside it switches between **Anywhere** and your site only. **Another** tries a different suggestion when available. The guide remembers deliberate visits during this session to vary similar recommendations. Reopening the same night keeps its ranking under the same conditions. Reloading clears this history.
+
+Try “Venus”, “dawn” or “Chile” in **Find**. Results under **Observing opportunities** beginning with **Visit** open a temporary view directly. An **Explore this night** suggestion in **Sky** opens the guide for review. If you want a particular meteor crossing, choose **Explore → Examples**. A calculated shower window can include quiet stretches.
+
 ## Replay your first meteor
 
-Choose **Explore → Watch Geminids** to visit Chicago on December 14, 2026. Leave the camera where it is and look near the center for about seven seconds. A short streak crosses the stars.
+Choose **Explore → Examples → Watch Geminids** to visit Chicago on December 14, 2026. Leave the camera where it is and look near the center for about seven seconds. A short streak crosses the stars.
 
 1. Choose **Watch again** just after the streak fades. If the prompt has gone, open **Meteor activity** beside the clock.
 2. Watch the center of the sky. Emberwane restores the camera framing and plays at 1× from about three seconds before the meteor lights up.
@@ -33,13 +49,13 @@ Place search uses a local GeoNames index downloaded on demand. Queries stay on t
 
 ## Visit the Perseids and come back
 
-Open **Explore → Watch Perseids**. From **Find**, type “Perseids”, select **Watch Perseids**, then **Visit example**. The example takes you to August in Chicago. Look high in the south for a streak across Pegasus about seven seconds after playback starts. Use **Watch again** beside the featured meteor in **Sky → Meteors → Meteor activity** to repeat the crossing.
+Open **Explore → Examples → Watch Perseids**. From **Find**, type “Perseids”, select **Watch Perseids**, then **Visit example**. The example takes you to August in Chicago. Look high in the south for a streak across Pegasus about seven seconds after playback starts. Use **Watch again** beside the featured meteor in **Sky → Meteors → Meteor activity** to repeat the crossing.
 
 Choose **Leave visit** beside the location to recover your original sky, camera and playback state. Travel within a visit stays temporary. From meteor replay, **Back to observation** returns to the visit. **Leave example** in Replay options goes directly to your original sky.
 
 To stay at your site, use **Find → Set up Perseids here** instead. This opens a draft with your current site and configured start. Review the date before starting. **Cancel** returns to your search. If you are visiting an example, the draft starts from that example. Leave it first to use your earlier site.
 
-**Explore** holds playback while you choose. Filter by **Meteors**, **Skies** or **Comets**. Choose **All** to see the full list. **Sky**, **Find** and **Help** leave ordinary playback running.
+The **Examples** button in **Explore** opens **Guided examples**. Filter by **Meteors**, **Skies** or **Comets**. Choose **All** to see the full list. **Sky**, **Find** and **Help** leave ordinary playback running.
 
 Use the Essentials rail for **Sky**, **Explore** and **Find**. **More** reveals **Library** and **Settings**. On a phone the rail runs along the bottom.
 
@@ -72,9 +88,9 @@ In replay, close the card and choose **Current view** for a reading of the cross
 - Press **H** to hide or show controls. Tap the sky, press Escape or press Tab and activate **Show controls** to bring the interface back. Press **?** for Help. You can disable single-key shortcuts under **Help → Keyboard shortcuts**.
 - Choose **Sky → View all → Observation** to change the landscape. **Sky → Environment → Sky conditions** offers light pollution, haze and independent Sunlight and Moonlight controls. Turning off illumination leaves astronomical positions unchanged.
 
-For a sky without meteors, choose **Explore → Explore the night sky**. Open **Find** or press **N**, search for Castor and select the result. **Return to previous view** returns to your last settled direction and zoom. If you start to return and then drag or zoom, you can still choose **Return to previous view** again. Try **Explore → View the Milky Way** for a dark sky in Chile.
+For a sky without meteors, choose **Explore → Examples → Explore the night sky**. Open **Find** or press **N**, search for Castor and select the result. **Return to previous view** returns to your last settled direction and zoom. If you start to return and then drag or zoom, you can still choose **Return to previous view** again. Try **Explore → Examples → View the Milky Way** for a dark sky in Chile.
 
-Use **Explore → Skies** for a different view. A quiet sky can be a good starting point for learning the constellations.
+Use **Explore → Examples → Skies** for a different view. A quiet sky can be a good starting point for learning the constellations.
 
 Try **Sky → View all → Stars & planets → Sky display → Twinkling** at 1×. Watch a bright star low in the sky for a few seconds, then switch twinkling off and on. Look for changes in brightness and subtle shifts between warmer and cooler light. Faint stars and planets stay steadier. Pausing freezes the effect. Fast travel softens it. Reduced motion turns it off by default.
 
@@ -117,7 +133,7 @@ The aurora changes the background sky. Faint objects can be harder to see agains
 
 ## Set up your own observation
 
-For everyday changes, use the location and clock. To restart with detailed simulation settings, choose **More → Settings**, press **M** or choose **Explore → Custom observation**. This separate form uses UTC and can change the simulation reference. Moving through time with the daylight timeline leaves that reference intact.
+For everyday changes, use the location and clock. To restart with detailed simulation settings, choose **More → Settings**, press **M** or choose **Explore → Examples → Custom observation**. This separate form uses UTC and can change the simulation reference. Moving through time with the daylight timeline leaves that reference intact.
 
 1. Pick **Geminids** or **Perseids**. Switching showers keeps the date, site and time. In seasonal observations this choice previews a stream and its peak dates. The start date determines which supported shower is active.
 2. Choose **Use peak date** to change just the date within the chosen year. Times are in UTC, even when your device shows AM and PM. Use negative latitude for south and negative longitude for west.
@@ -144,7 +160,7 @@ Choose **Sky → Meteors** for Natural, Lively and Dramatic presets. Activity ch
 
 ## Save your view or frame a meteor
 
-1. Choose **Save observation** on the toolbar or in **Explore**. Check the time, place and name.
+1. Choose **Save observation** on the toolbar or in **Explore → Examples**. Check the time, place and name.
 2. Keep **This moment** to save the current observation. During replay this means the sky you left for replay. To see the whole crossing, choose **Frame meteor** when available for a recent or replayed meteor. It aims along the path and starts three seconds before first light at 1×.
 3. Use **Preview** to check the framing. New observations open paused. Turn on **Play on open** to start playback automatically.
 4. Confirm with **Save observation**. For a named observation, **Save as new** keeps both views. To replace the existing one, choose **Review update**, compare the two openings and confirm with **Update**.
@@ -162,7 +178,7 @@ Open **More → Library** in the same browser profile. Each Gallery photograph s
 
 ## Watch an authored meteor
 
-Choose **Explore → Winter’s Last Light** to see three saved meteors. **Sky → View all → Saved meteors** lists the individual events in a compatible observation. You can also look up a meteor by name in **Find**.
+Choose **Explore → Examples → Winter’s Last Light** to see three saved meteors. **Sky → View all → Saved meteors** lists the individual events in a compatible observation. You can also look up a meteor by name in **Find**.
 
 Select a meteor to see its entry time and visibility. Choose **Watch** to play at normal speed or **Replay** for a closer look. Pause or slow to 1× for individual saved meteors. A distant flash may light the air even when terrain hides the meteor.
 

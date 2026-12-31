@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { research } from '../exploration/research'
+import { civil, displayDate } from '../exploration/civil'
 import { computed, nextTick, ref, watch, useTemplateRef, onMounted, onBeforeUnmount } from 'vue'
 import {
   Compass,
@@ -20,6 +21,7 @@ import { useActionLayout } from '../observer/compactLayout'
 import { useShortcuts, nativeKey, shortcutKey } from '../observer/shortcuts'
 const props = defineProps<{
   page: CarbonPage
+  heldZone?: string | undefined
   locked?: boolean
   plain?: boolean
   hidden?: boolean
@@ -28,6 +30,12 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ leave: []; live: [section: 'sky' | 'find'] }>()
 const essentials = computed(() => props.page === 'explore' || props.page === 'library')
+function heldTime() {
+  const utc = rail.heldUtc()
+  if (!props.heldZone) return new Date(utc).toISOString().slice(11, 19) + ' UTC'
+  const local = civil(utc, props.heldZone)
+  return displayDate(local.date) + ' · ' + local.clock.slice(0, 5) + ' ' + local.short
+}
 function primary(page: PrimaryDestination) {
   if (props.locked) return
   if (page === 'sky' || page === 'find') {
@@ -244,10 +252,7 @@ defineExpose({
         :datetime="new Date(rail.heldUtc()).toISOString()"
         role="timer"
         aria-label="Held observation time"
-        ><Pause :size="13" aria-hidden="true" />{{
-          new Date(rail.heldUtc()).toISOString().slice(11, 19)
-        }}
-        UTC</time
+        ><Pause :size="13" aria-hidden="true" />{{ heldTime() }}</time
       >
       <button type="button" title="Close workspace and show In this sky" @click="liveSky">
         <Layers :size="15" aria-hidden="true" />Live sky

@@ -10,7 +10,7 @@
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Current                 | [Product scope](#current--approved-product-scope)                                                                                             | [Realignment approved](product-realignment.md). The [inventory](product-scope.md) records decisions across all five areas. |
 | Completed               | [Exploration foundation](#completed--exploration-foundation)                                                                                  | R1–R3 delivered. See the [retrospective](realignment-retrospective.md) for evidence and limits.                            |
-| In development          | [Expand discovery](#upcoming--expand-discovery)                                                                                               | [O1.1](observing-opportunities.md) is implemented locally. O2 follows review of the refined skies.                         |
+| Implemented locally     | [Expand discovery](#upcoming--expand-discovery)                                                                                               | [O2 · Unified Guide](observing-opportunities.md) integrates the O1 and O1.1 results. Testing site unchanged.               |
 | Future                  | [Witness extraordinary skies](#future--witness-extraordinary-skies) and [make an observation personal](#future--make-an-observation-personal) | Opportunities to compare as evidence emerges.                                                                              |
 | Deferred and historical | [Earlier proposals and completed work](#how-earlier-work-carries-forward)                                                                     | Keep the evidence and ideas. Reconsider scope before resuming anything.                                                    |
 
@@ -24,7 +24,7 @@ The [product vision](product-vision.md#who-comes-first) puts exploration and imm
 
 ## Completed · Exploration foundation
 
-The [retrospective](realignment-retrospective.md#five-observing-visits) reviews these five visits and identifies the questions that need real observers. Open Sky starts at the current instant at the last deliberately confirmed site, with Chicago as the fallback. **Explore → Watch Geminids** retains the familiar crossing. Saved and guided observations keep their own framing and scenery.
+The [retrospective](realignment-retrospective.md#five-observing-visits) reviews these five visits and identifies the questions that need real observers. Open Sky starts at the current instant at the last deliberately confirmed site, with Chicago as the fallback. **Explore → Examples → Watch Geminids** retains the familiar crossing. Saved and guided observations keep their own framing and scenery.
 
 | Visit                            | What success would look like                                                                                                                                                                                                   |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -40,9 +40,9 @@ See the [foundation backlog](feature-backlog.md#exploring-the-existing-sky) for 
 
 ## Upcoming · Expand discovery
 
-**[O1 and O1.1 · Astronomical discovery and recommendation quality](observing-opportunities.md) are ready for local review.** The isolated study compares opening times, recognizes encounters across searches and varies close choices after deliberate visits. **O2 · Discovery experience and integration** will use the approved L · Unified Guide.
+**[O2 · Discovery experience and integration](observing-opportunities.md) is implemented locally.** The L · Unified Guide presents O1 and O1.1 recommendations in Explore. Find and Sky provide additional ways to discover a visit. The [study](observing-opportunities.md#review-the-generated-skies) remains available to compare the underlying calculations.
 
-- **Find a rewarding time to look up.** Review real results from different sites before integrating the guide with Explore, Find, temporary visits and saved observations. Keep discovery voluntary and reversible.
+- **Find a rewarding time to look up.** Compare the [guide](guides/observation.md#explore-this-night) at different sites. Check whether visitors know which sky they are previewing, how to watch a transition and how to return to their starting view.
 - **Let the night surprise the observer.** Compare the value of [sporadic meteors, more seasonal coverage and a lingering train](feature-backlog.md#meteors-and-showers). A sporadic background could enrich an otherwise quiet season. A train earns its place if it rewards watching at ordinary brightness. The deferred catalog remains a separate decision.
 - **Witness a lunar eclipse.** A strong candidate for the first new phenomenon. Watch the Moon enter shadow and the sky and ground respond. Visit the same event from a second site to discover how moonset changes the experience. [Local geometry and light](feature-backlog.md#celestial-events) matter more here than an eclipse editor.
 

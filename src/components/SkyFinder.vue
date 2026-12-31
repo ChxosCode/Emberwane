@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { research } from '../exploration/research'
+import { useGuide } from '../opportunities/guide'
+import { useSuggestions } from '../opportunities/suggestions'
+import { day, clock } from './discovery/presentation'
 import {
   ArrowLeft,
   ChevronRight,
@@ -48,6 +51,25 @@ const emit = defineEmits<{
   setup: [showerId: string]
 }>()
 const nav = useCelestial()
+const guide = useGuide()
+const opportunities = useSuggestions(() => (!research && nav.findOpen && nav.query.trim()) || null)
+const visits = computed(() =>
+  opportunities.matches.value.map((suggestion): SearchResult => {
+    const { item } = suggestion
+    return {
+      kind: 'opportunity',
+      key: 'opportunity:' + item.id,
+      group: 'Observing opportunities',
+      name: 'Visit ' + item.title + ' · ' + item.place.name,
+      subtitle:
+        day(item, true) +
+        ' · ' +
+        clock(item) +
+        (item.visibility === 'clear' ? '' : ' · ' + item.visibility),
+      suggestion,
+    }
+  }),
+)
 const places = ref<SearchResult[]>([])
 const placesState = ref<'ready' | 'pending' | 'failed'>('ready')
 watch(
@@ -105,7 +127,9 @@ const actions = computed(() =>
     : [],
 )
 const results = computed(() =>
-  nav.findOpen ? [...mergeResults(nav.query, nav.results, actions.value), ...places.value] : [],
+  nav.findOpen
+    ? [...mergeResults(nav.query, nav.results, actions.value), ...visits.value, ...places.value]
+    : [],
 )
 const current = computed(() =>
   Math.max(
@@ -177,7 +201,11 @@ function choose(item: SearchResult, aim = false) {
     return
   }
   preview.value = null
-  if (item.kind === 'place') emit('place', item.place)
+  if (item.kind === 'opportunity') {
+    const { set, item: opening } = item.suggestion
+    if (guide.current?.id === opening.id && guide.current.utcMs === opening.utcMs) emit('close')
+    else guide.visitFound(set, opening)
+  } else if (item.kind === 'place') emit('place', item.place)
   else if (item.kind === 'setup') emit('setup', item.showerId)
   else if (item.kind === 'object') emit('object', item.target, aim)
   else if (item.kind === 'control') emit('control', item.destination)
@@ -283,9 +311,11 @@ function close() {
       </button>
       <p v-if="!results.length" role="status" class="empty">
         {{
-          placesState === 'pending'
-            ? 'Searching places…'
-            : 'No matches. Try a star, HIP number, comet, place, control or example.'
+          placesState === 'pending' || opportunities.pending.value
+            ? 'Searching…'
+            : opportunities.failed.value
+              ? 'Sky suggestions unavailable. Try Explore again.'
+              : 'No matches. Try a star, HIP number, comet, place, control or example.'
         }}
       </p>
       <template v-else>
@@ -313,7 +343,11 @@ function close() {
               />
               <MapPin v-if="result.kind === 'place'" :size="16" aria-hidden="true" />
               <Diamond v-if="result.kind === 'meteor'" :size="16" aria-hidden="true" />
-              <Compass v-if="result.kind === 'visit'" :size="17" aria-hidden="true" />
+              <Compass
+                v-if="result.kind === 'visit' || result.kind === 'opportunity'"
+                :size="17"
+                aria-hidden="true"
+              />
               <span class="name"
                 >{{ result.name }}
                 <small class="subtitle" :id="'sky-result-' + i">

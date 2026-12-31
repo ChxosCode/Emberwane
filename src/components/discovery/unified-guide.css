@@ -1,0 +1,422 @@
+/* Keep Explore in the Carbon workspace. Only the desktop destination
+   gallery expands across the stage. The rail and held clock stay clear. */
+:global(.cw-essentials:not(.cw-side, .cw-phone) .cw-stack:has(.unified-guide.wide)) {
+  width: min(763px, 100vw - 2 * var(--cw-start));
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-height: min(680px, var(--cw-room) - 104px);
+}
+:global(.cw-essentials.cw-side:has(.unified-guide)) {
+  --cw-left: max(var(--carbon-gap), env(safe-area-inset-left));
+  --cw-col: min(408px, 100vw - var(--cw-start) - var(--cw-right) - 120px);
+}
+:global(.cw-essentials.cw-phone .cw-stack:has(.unified-guide)) {
+  max-height: min(680px, var(--cw-room) - max(62px, var(--cw-nav)) - 52px);
+}
+@media (max-height: 690px) {
+  :global(.cw-essentials.cw-phone .cw-stack:has(.unified-guide)) {
+    max-height: calc(var(--cw-room) - max(62px, var(--cw-nav)));
+  }
+}
+.unified-guide {
+  container: guide / inline-size;
+  overflow-wrap: anywhere;
+}
+.unified-guide .cw-head {
+  min-height: 49px;
+  padding: 5px 7px 5px 14px;
+  gap: 8px;
+}
+.cw-head .carbon-icon:first-child {
+  margin-left: -7px;
+}
+.cw-head .carbon-icon svg,
+.surprise svg,
+.doors svg,
+.pick svg,
+.moment .carbon-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.cw-head h2:focus {
+  outline: none;
+}
+.scope,
+.horizons,
+.modes,
+.place,
+.compare,
+.moment,
+.doors,
+.midnight,
+.place strong,
+.compare strong,
+.stack,
+.visit {
+  display: flex;
+  align-items: center;
+}
+.scope {
+  background: var(--carbon-field);
+  border-radius: 4px;
+}
+.scope .carbon-button,
+.doors button,
+.modes button,
+.horizons button,
+.visit button {
+  font-size: 13px;
+  padding-inline: 8px;
+  gap: 6px;
+}
+.scope .carbon-button {
+  min-height: max(36px, var(--carbon-row));
+}
+.scope .caret:before {
+  content: '';
+  display: block;
+  height: 17px;
+  background: var(--carbon-line);
+  width: 1px;
+}
+.scope .caret {
+  padding-left: 2px;
+}
+.scope .caret svg {
+  width: 14px;
+  height: 14px;
+}
+.locations {
+  position: absolute;
+  top: 48px;
+  right: 45px;
+  z-index: 2;
+  min-width: min(200px, 80%);
+  max-width: 80%;
+  padding: 5px;
+  border-radius: 4px;
+  background: var(--carbon-field);
+  box-shadow: var(--carbon-shadow);
+  max-height: calc(100% - 52px);
+  overflow: auto;
+}
+.locations .carbon-button {
+  width: 100%;
+  min-height: 42px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.locations button svg + svg {
+  margin-left: auto;
+}
+.visit,
+.horizons,
+.doors {
+  flex: none;
+  padding: 5px 9px;
+  background: var(--carbon-deep);
+  border-bottom: 1px solid var(--carbon-line);
+  gap: 3px;
+}
+.visit {
+  font-size: 13px;
+  gap: 8px;
+  justify-content: space-between;
+  background: transparent;
+  padding: 0 0 8px;
+  margin-bottom: 10px;
+  color: var(--carbon-soft);
+}
+.visit button {
+  flex: none;
+  background: var(--carbon-field);
+}
+.horizons button {
+  padding-inline: 14px;
+}
+.cw-body {
+  padding: 14px;
+}
+.cw-body p {
+  margin: 0;
+  font-size: 13px;
+}
+.issue {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.issue p,
+.warning {
+  color: var(--carbon-warning);
+}
+.place,
+.compare {
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 11px;
+}
+.place strong,
+.compare strong {
+  font-size: 14px;
+  font-weight: 570;
+  gap: 5px;
+}
+.place svg,
+.compare svg {
+  flex: none;
+}
+.place span {
+  text-align: right;
+  font-size: 12.5px;
+  color: var(--carbon-soft);
+}
+.compare.separated {
+  padding-top: 9px;
+  border-top: 1px solid var(--carbon-line);
+  margin: 12px 0 2px;
+}
+.compare.separated strong {
+  font-size: 13.5px;
+}
+.modes {
+  gap: 2px;
+  background: var(--carbon-deep);
+  padding: 3px;
+  border-radius: 4px;
+}
+.modes button {
+  min-height: 31px;
+  font-size: 12.5px;
+  gap: 5px;
+}
+.modes svg {
+  width: 15px;
+  height: 15px;
+}
+.moment {
+  gap: 2px;
+}
+.pick {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 4px;
+  min-width: 0;
+  text-align: left;
+  font-size: 13.5px;
+  min-height: 42px;
+}
+.pick svg,
+.pick time,
+.midnight,
+.other-photos small {
+  color: var(--carbon-soft);
+}
+.pick time {
+  font-size: 13px;
+  min-width: 40px;
+  white-space: nowrap;
+}
+.midnight {
+  font-size: 12px;
+  line-height: 1.2;
+  gap: 7px;
+  margin: 3px 0 4px;
+  padding-left: 4px;
+}
+.midnight:after {
+  content: '';
+  height: 1px;
+  background: var(--carbon-line);
+  flex: 1;
+}
+.other-photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 10px;
+}
+.other-photos button {
+  min-width: 0;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 3px;
+  padding: 0 0 5px;
+  text-align: left;
+  font-size: 12.5px;
+}
+.other-photos img {
+  width: 100%;
+  object-fit: cover;
+  height: 70px;
+  border-radius: 4px;
+  margin-bottom: 4px;
+}
+.other-photos strong,
+.other-photos small {
+  padding-inline: 2px;
+  font-weight: 550;
+}
+.other-photos small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.other-photos .warning {
+  color: var(--carbon-warning);
+}
+.other-photos small span {
+  white-space: nowrap;
+}
+.other-photos:not(.four) small span:before {
+  content: '· ';
+}
+.other-photos.four small span {
+  display: block;
+}
+@container guide (width >= 345px) {
+  .other-photos.four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .other-photos.four img {
+    height: 58px;
+  }
+  .other-photos.four strong {
+    min-height: 2.5em;
+  }
+}
+.doors {
+  min-height: 51px;
+  border: 0;
+  border-top: 1px solid var(--carbon-line);
+  justify-content: space-between;
+  padding: 4px 7px;
+  gap: 2px;
+}
+.doors button {
+  font-weight: 550;
+  white-space: normal;
+  padding-inline: 6px;
+}
+.stack img {
+  width: 25px;
+  height: 25px;
+  object-fit: cover;
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--carbon-deep);
+}
+.stack img + img {
+  margin-left: -13px;
+}
+@container guide (width < 500px) {
+  .horizons button {
+    flex: 1;
+    padding-inline: 3px;
+  }
+  .doors .examples svg {
+    display: none;
+  }
+}
+@container guide (width < 381px) {
+  .cw-body {
+    padding: 12px;
+  }
+  .unified-guide .cw-head {
+    padding-inline: 10px 5px;
+    gap: 6px;
+  }
+  .doors {
+    padding-inline: 5px;
+  }
+  .stack img:first-child {
+    display: none;
+  }
+  .stack img:nth-child(2) {
+    margin-left: 0;
+  }
+  .modes button {
+    min-height: 35px;
+  }
+}
+@container guide (width < 345px) {
+  .cw-body {
+    padding: 10px;
+  }
+  .unified-guide .cw-head {
+    padding-inline: 7px 5px;
+    gap: 4px;
+  }
+  .cw-head > svg,
+  .doors .stack,
+  .doors button:last-child svg {
+    display: none;
+  }
+  .scope .carbon-button:not(.caret),
+  .doors button,
+  .horizons button,
+  .modes button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .pick {
+    gap: 6px;
+  }
+  .pick time {
+    min-width: 36px;
+    font-size: 12.5px;
+  }
+  .other-photos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .compare.separated strong {
+    font-size: 13px;
+  }
+}
+@container guide (width < 300px) {
+  .doors svg,
+  .surprise svg,
+  .modes svg {
+    display: none;
+  }
+  .place {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .modes button {
+    min-height: 38px;
+  }
+  .doors button {
+    flex: 1;
+  }
+}
+@media (max-height: 660px) {
+  .unified-guide .cw-head {
+    padding-block: 2px;
+    min-height: 41px;
+  }
+  .locations {
+    top: 43px;
+  }
+  .cw-body {
+    padding-block: 9px;
+  }
+  .place {
+    margin-bottom: 6px;
+  }
+  .compare.separated {
+    margin-top: 8px;
+    padding-top: 5px;
+  }
+  .doors {
+    padding-block: 2px;
+    min-height: 42px;
+  }
+  .pick {
+    min-height: 37px;
+  }
+}

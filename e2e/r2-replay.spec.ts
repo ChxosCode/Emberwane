@@ -9,6 +9,7 @@ const cursor = (page: Page) => replay(page).getByRole('slider', { name: 'Meteor 
 async function start(page: Page, summer = false) {
   await page.goto('/')
   await button(page, 'Explore').click()
+  await button(page, 'Guided examples').click()
   await button(page, summer ? 'Watch Perseids' : 'Watch Geminids').click()
   await expect(button(page, 'Leave visit')).toBeVisible()
   await button(page, 'Pause').click()
@@ -129,6 +130,7 @@ test('Guided examples retain a hypothetical fireball and the terrain comparison'
   await button(page, 'Pause').click()
   const time = await page.getByLabel('Simulation UTC').getAttribute('datetime')
   await button(page, 'Explore').click()
+  await button(page, 'Guided examples').click()
   await button(page, 'Explore a fireball').click()
   await expect(replay(page)).toContainText('hypothetical fireball', { timeout: 12000 })
   await button(page, 'Look toward the ground').click()
@@ -137,6 +139,7 @@ test('Guided examples retain a hypothetical fireball and the terrain comparison'
   await button(page, 'Leave example').click()
   await expect(page.getByLabel('Simulation UTC')).toHaveAttribute('datetime', time!)
   await button(page, 'Explore').click()
+  await button(page, 'Guided examples').click()
   await button(page, 'Compare landscapes').click()
   await expect(cursor(page)).toBeVisible({ timeout: 12000 })
   const at = await cursor(page).inputValue()
