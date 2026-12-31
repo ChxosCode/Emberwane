@@ -1,4 +1,5 @@
 import { observeAt } from '../astronomy/observation'
+import { wrapDegrees } from '../astronomy/frames'
 import { afterLastUtcMs, firstUtcMs } from '../astronomy/time'
 import type { ObserverSite } from '../astronomy/earth'
 import type { Candidate, Opportunity } from './types'
@@ -49,37 +50,54 @@ function fade(site: ObserverSite, o: Opening, span: Span): Sequence | undefined 
   }
 }
 
-export function withMotion(site: ObserverSite, opening: Opening, span: Span): Sequence {
+// Compare up to 25 clips from the shortlisted pass. At high latitudes many
+// hours of twilight can include a nearly motionless first 90 minutes.
+function lightSequence(site: ObserverSite, opening: Opening): Sequence {
   const { candidate: c, startUtcMs: start, endUtcMs: end } = opening
-  if (c.family === 'milky-way') return fade(site, opening, span) ?? opening
-  if (c.family === 'twilight' || (c.family === 'moonlight' && c.key === 'rising')) {
-    const first = lightCandidates(sampleAt(site, start), c.family).find((x) => x.key === c.key)
-    if (!first || end - start < 10 * minute) return opening
-    const last = sampleAt(site, end)
-    if (c.family === 'moonlight' && last.moon.altitudeDeg - first.targets[0]!.altitudeDeg < 4)
-      return opening
-    if (
-      c.family === 'twilight' &&
-      Math.abs(last.sky.sun.altitudeDeg - sun(site, start).altitudeDeg) < 5
-    )
-      return opening
-    // A sustained twilight can last hours. Limit the shot so that the
-    // horizon glow or rising Moon stays close to its opening direction.
-    return transition(
-      { ...first, quality: c.quality },
-      start,
-      Math.min(end, start + (c.family === 'moonlight' ? 45 : 90) * minute),
-    )
+  const moon = c.family === 'moonlight'
+  const length = Math.min(end - start, (moon ? 45 : 90) * minute)
+  const slack = end - start - length
+  const steps = Math.min(24, Math.ceil(slack / (5 * minute)))
+  let best: Sequence | undefined
+  // Three degrees of lunar ascent (about six disks), or 2.5 mag of
+  // directional twilight change (tenfold luminance) earn a Watch action.
+  let strongest = moon ? 3 : 2.5
+  for (let i = 0; length >= 10 * minute && i <= steps; i++) {
+    const at = start + (steps ? Math.floor((slack * i) / (steps * minute)) * minute : 0)
+    const a = sampleAt(site, at)
+    const b = sampleAt(site, at + length)
+    const first = lightCandidates(a, c.family).find((item) => item.key === c.key)
+    if (!first || !lightCandidates(b, c.family).some((item) => item.key === c.key)) continue
+    let change: number
+    if (moon) change = b.moon.altitudeDeg - a.moon.altitudeDeg
+    else {
+      // Compare the same patch of sky in the stationary camera.
+      const aim = { azimuthDeg: sun(site, at + length / 2).azimuthDeg, altitudeDeg: 7 }
+      const sign = c.key === 'dawn' ? 1 : -1
+      if (sign * (b.sky.sun.altitudeDeg - a.sky.sun.altitudeDeg) < 1) continue
+      change = sign * (a.light.clearSample(aim).skyMag - b.light.clearSample(aim).skyMag)
+    }
+    if (change < strongest) continue
+    strongest = change
+    best = transition({ ...first, quality: c.quality }, at, at + length)
   }
+  if (best) return best
+  const cue = moon
+    ? 'Look for the Moon low above the horizon.'
+    : 'Look for the band of light above the horizon.'
+  return { ...opening, candidate: { ...c, cue } }
+}
+
+export function withMotion(site: ObserverSite, opening: Opening, span: Span): Sequence {
+  const c = opening.candidate
+  if (c.family === 'milky-way') return fade(site, opening, span) ?? opening
+  if (c.family === 'twilight' || (c.family === 'moonlight' && c.key === 'rising'))
+    return lightSequence(site, opening)
   return opening
 }
 
-/** Search around the two solstices or a single local night. A midnight
- * clock reading alone does not establish midnight Sun or polar night.
- * Refine the solar extrema and verify a complete surrounding solar cycle. */
-export function polarOpenings(site: ObserverSite, span: Span): Sequence[] {
-  if (Math.abs(site.latitudeDeg) < 65 || Math.abs(site.latitudeDeg) > 89) return []
-  const best = new Map<string, Sequence>()
+function* solarExtremes(site: ObserverSite, span: Span) {
+  if (Math.abs(site.latitudeDeg) < 65 || Math.abs(site.latitudeDeg) > 89) return
   const stride = span.endUtcMs - span.startUtcMs > 60 * 24 * hour ? 7 * 24 * hour : 24 * hour
   for (let day = span.startUtcMs; day < span.endUtcMs; day += stride) {
     let min = Infinity,
@@ -97,20 +115,67 @@ export function polarOpenings(site: ObserverSite, span: Span): Sequence[] {
         high = at
       }
     }
+    yield { min, max, low, high }
+  }
+}
+
+function refineExtreme(site: ObserverSite, center: number, minimum: boolean) {
+  let edge = center
+  let altitude = sun(site, center).altitudeDeg
+  for (let at = center - 30 * minute; at <= center + 30 * minute; at += 2 * minute) {
+    if (at < firstUtcMs || at >= afterLastUtcMs) continue
+    const h = sun(site, at).altitudeDeg
+    if (minimum ? h < altitude : h > altitude) {
+      edge = at
+      altitude = h
+    }
+  }
+  return { edge, altitude }
+}
+
+/** Fill the narrow gap between ordinary twilight and a confident midnight
+ * Sun. The glow moves sideways even when solar elevation barely changes.
+ * The cue makes no promise of a sunset or of darkness. */
+export function lingeringTwilight(site: ObserverSite, span: Span): Sequence | undefined {
+  for (const { min, max, low } of solarExtremes(site, span)) {
+    if (min <= -2 || min >= 1 || max <= 0) continue
+    const { edge, altitude } = refineExtreme(site, low, true)
+    if (altitude <= -2 || altitude >= 0.5) continue
+    const start = edge - 45 * minute
+    const end = edge + 45 * minute
+    if (start < span.startUtcMs || end >= span.endUtcMs) continue
+    const a = sun(site, start)
+    const b = sun(site, end)
+    const arc = Math.abs(wrapDegrees(b.azimuthDeg - a.azimuthDeg + 180) - 180)
+    if (Math.min(a.altitudeDeg, b.altitudeDeg) <= altitude || arc < 15) continue
+    return transition(
+      {
+        family: 'twilight',
+        key: 'midnight-glow',
+        title: altitude < 0 ? 'Lingering twilight' : 'Midnight glow',
+        cue: 'Follow the glow along the horizon as the Sun reaches its lowest point.',
+        aim: { azimuthDeg: sun(site, edge).azimuthDeg, altitudeDeg: 14 },
+        targets: [{ name: 'Twilight', altitudeDeg: 5, azimuthDeg: a.azimuthDeg }],
+        quality: 0.64,
+        fov: 60,
+        metrics: { solarAltitudeDeg: a.altitudeDeg, solarExtremeDeg: altitude },
+      },
+      start,
+      end,
+    )
+  }
+}
+
+/** Search around the two solstices or a single local night. A midnight
+ * clock reading alone does not establish midnight Sun or polar night.
+ * Refine the solar extrema and verify a complete surrounding solar cycle. */
+export function polarOpenings(site: ObserverSite, span: Span): Sequence[] {
+  const best = new Map<string, Sequence>()
+  for (const { min, max, low, high } of solarExtremes(site, span)) {
     const summer = min > 0
     if (!summer && max >= 0) continue
-    const center = summer ? low : high
-    let edge = center
-    for (let at = center - 30 * minute; at <= center + 30 * minute; at += 2 * minute) {
-      if (at < firstUtcMs || at >= afterLastUtcMs) continue
-      const h = sun(site, at).altitudeDeg
-      if (summer ? h < min : h > max) {
-        edge = at
-        if (summer) min = h
-        else max = h
-      }
-    }
-    if (summer ? min < 0.5 : max > -0.5) continue
+    const { edge, altitude } = refineExtreme(site, summer ? low : high, summer)
+    if (summer ? altitude < 0.5 : altitude > -0.5) continue
     const start = Math.max(span.startUtcMs, edge - 90 * minute),
       end = Math.min(span.endUtcMs - 1, edge + 90 * minute)
     if (

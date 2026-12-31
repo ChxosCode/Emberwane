@@ -4,7 +4,7 @@ import { ENTRY_SEED } from '../../../src/observer/entries'
 import { newObservation } from '../../../src/observer/examples'
 import { captureObservation } from '../../../src/observer/scenarioCapture'
 import type { View } from '../../../src/observer/view'
-import type { Opportunity } from '../../../src/opportunities/types'
+import type { OpportunityOpening } from '../../../src/opportunities/types'
 import type { CloudConfig } from '../../../src/simulation/clouds/config'
 import type { Conditions } from '../../../src/simulation/visibility/environment'
 
@@ -17,7 +17,7 @@ export interface LocalSky {
 // Keep the weather clock used in scoring. Changing the epoch at the jump
 // would show a different patch of cloud over the same target.
 export function reviewScenario(
-  item: Pick<Opportunity, 'site' | 'place' | 'utcMs' | 'landscapeId' | 'origin'>,
+  item: Pick<OpportunityOpening, 'site' | 'place' | 'utcMs' | 'landscapeId' | 'origin'>,
   local: LocalSky,
   view: View,
 ) {
@@ -60,6 +60,18 @@ export function reviewScenario(
 export function stamp(utcMs: number, zone: string, seconds = false) {
   const t = civil(utcMs, zone)
   return displayDate(t.date) + ' · ' + (seconds ? t.clock : t.clock.slice(0, 5)) + ' ' + t.short
+}
+
+/** Include the date across midnight and the zone across a repeated hour. */
+export function openingLabel({
+  utcMs,
+  startUtcMs,
+  endUtcMs,
+  place: { zone },
+}: Pick<OpportunityOpening, 'utcMs' | 'startUtcMs' | 'endUtcMs' | 'place'>) {
+  const at = civil(utcMs, zone)
+  if (civil(startUtcMs, zone).date !== civil(endUtcMs, zone).date) return stamp(utcMs, zone)
+  return at.clock.slice(0, 5) + ' ' + at.short
 }
 
 export function interval(start: number, end: number, zone: string) {

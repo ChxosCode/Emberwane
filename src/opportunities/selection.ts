@@ -34,19 +34,38 @@ function overlap(a: Opportunity, b: Opportunity) {
 }
 const order = (a: Opportunity, b: Opportunity) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 const status = { clear: 0, limited: 1, blocked: 2 }
+
+// Rank the whole observing night consistently on either side of midnight.
+// The clock determines which night to search, not whether the visit rewinds.
+export function openingScore(x: Opportunity, req: DiscoveryRequest) {
+  let value = interest(x)
+  // Keep a viable trio over a nearly equivalent pair.
+  if (x.family === 'planets' && x.targets.length === 3) value += 0.09
+  const minutes = (x.endUtcMs - x.utcMs) / 60000
+  if (x.kind !== 'moment') value += 0.09 * Math.min(1, minutes / 35)
+  if (req.horizon === 'world' && sameSite(x.site, req.site)) value -= 0.2
+  return value
+}
+
 export function selectOpportunities(pool: readonly Opportunity[], req: DiscoveryRequest) {
   const cap = req.limit ?? (req.horizon === 'night' ? 5 : 8)
   const remaining = pool.slice()
   const chosen: Opportunity[] = []
-  // Keep a viable group of three over a nearly equivalent pair, but
-  // don't let a barely visible extra planet win over a much clearer pair.
   function rank(x: Opportunity) {
-    let value = interest(x)
-    if (x.family === 'planets' && x.targets.length === 3) value += 0.09
-    const minutes = (x.endUtcMs - x.utcMs) / 60000
-    if (x.kind !== 'moment') value += 0.09 * Math.min(1, minutes / 35)
-    if (req.horizon === 'night' && x.endUtcMs < req.utcMs) value -= 0.08
-    if (req.horizon === 'world' && sameSite(x.site, req.site)) value -= 0.2
+    let value = openingScore(x, req)
+    // Only break close contests for the lead. Never displace a clear
+    // subject with a compromised one, or dilute a standout encounter.
+    if (!chosen.length && req.recentSubjects) {
+      const history = req.recentSubjects
+      const seen = history.lastIndexOf(x.key)
+      if (seen >= 0) {
+        // When someone has already visited this subject on several
+        // nights, let its visual quality stand without the rarity bonus.
+        const repeats = history.filter((key) => key === x.key).length - 1
+        const familiarity = 0.12 + bonus[x.family] * Math.min(1, repeats / 2)
+        value -= familiarity * 0.65 ** (history.length - seen - 1)
+      }
+    }
     for (const y of chosen) {
       if (y.family === x.family) value -= 0.29
       if (sameSubject(x, y)) value -= 0.2
@@ -61,7 +80,12 @@ export function selectOpportunities(pool: readonly Opportunity[], req: Discovery
   // a different direction now offers a clearer view.
   const natural = remaining
     .slice()
-    .sort((a, b) => rank(b) - rank(a) || a.utcMs - b.utcMs || order(a, b))[0]
+    .sort(
+      (a, b) =>
+        openingScore(b.original ?? b, req) - openingScore(a.original ?? a, req) ||
+        a.utcMs - b.utcMs ||
+        order(a, b),
+    )[0]
   while (remaining.length && chosen.length < cap) {
     const best = remaining
       .map((item) => ({ item, score: rank(item) }))
@@ -86,7 +110,12 @@ export function selectOpportunities(pool: readonly Opportunity[], req: Discovery
       if (repeat || duplicatePair || x.id === best.id) remaining.splice(i, 1)
     }
   }
-  if (cap > 1 && natural && natural.visibility !== 'clear' && !chosen.includes(natural)) {
+  if (
+    cap > 1 &&
+    natural &&
+    natural.visibility !== 'clear' &&
+    !chosen.some((x) => x.id === natural.id)
+  ) {
     if (chosen.length === cap) chosen.pop()
     chosen.push(natural)
   }
@@ -108,7 +137,12 @@ export function surprise(
     (x) => x.visibility !== 'blocked' && (!options.site || sameSite(options.site, x.site)),
   )
   if (!eligible.length) return null
-  const unique = [...new Map(eligible.map((x) => [x.id, x])).values()]
+  const encounters = new Map<string, Opportunity>()
+  for (const item of eligible) {
+    const prior = encounters.get(item.id)
+    if (!prior || status[item.visibility] < status[prior.visibility]) encounters.set(item.id, item)
+  }
+  const unique = [...encounters.values()]
   const fresh = unique.filter((x) => !history.includes(x.id))
   const pool = fresh.length ? fresh : unique.filter((x) => x.id !== history.at(-1))
   if (!pool.length) return unique[0]!

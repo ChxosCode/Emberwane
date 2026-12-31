@@ -1,6 +1,6 @@
 # Observing opportunities
 
-**O1 · Astronomical discovery and opportunity generation** is implemented in a local study. The opening times come from Emberwane’s sky model. The ordinary application and the testing site retain the [R1–R3 experience](realignment-retrospective.md). **O2 · Discovery experience and integration** will bring the selected L · Unified Guide to Explore.
+**O1 · Astronomical discovery and opportunity generation** and **O1.1 · Discovery quality and recommendation refinement** are implemented in a local study. The opening times come from Emberwane’s sky model. The ordinary application and the testing site retain the [R1–R3 experience](realignment-retrospective.md). **O2 · Discovery experience and integration** will bring the selected L · Unified Guide to Explore.
 
 ## Review the generated skies
 
@@ -8,10 +8,11 @@ Run `npm run study:opportunities` and open `http://127.0.0.1:5198/`. Run `npm ru
 
 1. **Chicago demo** selects the night containing 21:00 CDT on 18 May 2026. Compare the crescent Moon and Venus in Wide and Narrow. The search recommends 20:45, within a sampled window from 20:33 to 21:52. The selected clock identifies the observing night. Each result has its own opening.
 2. Select **Milky Way before dawn**. Replay follows the southern sky from 02:58 to 04:28 on 19 May. At 600× the interval takes nine seconds. The study holds the end frame for comparison. Opening returns to the first frame.
-3. In the same Chicago search choose **Scattered** clouds and **Mountain Valley**. Try **Moon and planets** to isolate the earlier pair. Inspect the visibility note and compare with clear Open Sky. The first cloud render can take several seconds to prepare.
+3. Keep **Open Sky**, choose **Scattered** clouds and press **Search**. The clearer 21:30 opening leads. Switch to **Original** to see the clouds blocking Venus at 20:45. Switch back to compare the new position, viewing cue and framing. The first cloudy render can take several seconds to prepare.
 4. Use **Upcoming 30 nights** for a Venus–Jupiter encounter or **Next 12 months** with **Meteors** for the two showers. Watch at 1× to sample the natural stream. A recommended window promises no individual crossing.
 5. Try **Around the world** with **Geography** for a midnight Sun and polar night. Compare the summer and winter tracks in portrait. **Comets** here opens the three dated apparitions at their example sites. **Highlights** with Comets searches at the selected site instead.
-6. Choose **Sample another** to review a repeatable sequence from the current result set. This is a diagnostic for variety. The concealed Surprise me experience belongs to O2.
+6. At 21:00 in Chicago on 8 January 2026 with clouds off, deliberately select **Bowl of the Big Dipper**. Search 9 January to see **Orion’s Belt** lead a close contest. Return to 8 January to check the original ranking. **Sample another** also counts as a deliberate visit. Reload the viewer for a fresh session.
+7. Try **Tromsø** on 15 May 2026 at 21:00 for **Lingering twilight**. Compare 22 May, when the Sun’s center stays just above the horizon. For a longer dusk, try **Longyearbyen** on 12 November 2026 and replay **Evening twilight**.
 
 The [viewer](../tools/visual/opportunities/Viewer.vue) exercises real scenario activation, camera projection, terrain, clouds and astronomical rendering. Its review controls and numerical diagnostics are development tools. It does not open the Library, save a site preference, or read or replace the observer’s private session. Reviewing suggestions requires no new data service, account or location permission.
 
@@ -55,7 +56,18 @@ The [selector](../src/opportunities/selection.ts) favors viable views, duration 
 
 [Framing](../src/opportunities/framing.ts) fits the projected targets, including resolved disk margins, to the usable upright viewport. [Transition paths](../src/opportunities/track.ts) add four subsequent sightlines through the end frame. Changing aspect can reframe the same identity. A still window can survive when a complete accelerated shot cannot fit. The weather and terrain checks sample the opening and moving targets along these paths. They cannot account for every intervening gap, every meteor, the full extent of a diffuse field, or the entire tail of a comet.
 
+## O1.1 recommendation behavior
+
+- **Repeat visits.** Call `recordVisit(item)` on the discovery client for deliberate choices. Automatic previews leave history alone. Up to eight distinct encounters influence the first pick, with less weight for older visits. Repeated appearances gradually lose their subject bonus. Visibility still takes precedence. The first successful search freezes the history used for that site, horizon and period, even after the result cache evicts the sky. Local nights run from noon to noon. A replay can rewind the clock. Disposal or reload clears history.
+- **Encounter identity.** The same subject at the same coordinates, elevation and local observing date shares an ID across search horizons, framing changes and cloud alternatives. Use the exact UTC opening for playback. The June 8 Chicago Venus–Jupiter encounter can open a minute apart across horizons. Surprise sampling counts it once.
+- **Planetary encounters.** [Planet ranking](../src/opportunities/planets.ts) gives modest additional weight to tighter groups between 2° and 0.5° at the minimum 4° field. Existing contrast, altitude and blending checks still apply. In Chicago, the 2026 annual search favors 16 November (Mars and Jupiter about 1.20° apart) over 20 November (1.98°).
+- **Clearer times.** The [local search](../src/opportunities/clearer.ts) checks up to three obstructed openings, with at most 32 probes each. It considers five-minute offsets up to an hour away within the same window and observing night. Nine samples over four minutes must remain clear and within 0.06 of the original visual score. The result opens on the clearer time, with the unmodified original under `original`. Both use the same local weather epoch. Conditions can change between samples. Timed replays, fixed instants, unavailable terrain and disabled layers receive no substitute.
+- **Replay quality.** The [sequence selector](../src/opportunities/transitions.ts) compares up to 25 bounded clips. Ordinary twilight must change by at least 2.5 magnitudes along a fixed direction and the rising Moon must climb at least 3° during the clip. Weaker passes remain still views. The Milky Way fade and polar arcs retain their own checks.
+- **Prolonged twilight.** When ordinary twilight is absent, a shallow solar minimum between −2° and +0.5° can qualify if the glow sweeps at least 15° in 90 minutes. A positive minimum is labeled **Midnight glow**. This does not claim sunset or darkness.
+
 ## Verification and next decision
+
+The clear-sky comparison used Chicago, Tokyo, Tromsø, Atacama, Quito, Cape Town, Christchurch and Longyearbyen at 21:00 local time on the 1st, 8th, 15th and 22nd of each month in 2026. O1 found opportunities for 379 of 384 searches. O1.1 found opportunities in all 384, including the five shallow-twilight cases. Other searches can still be empty. In a separate Chicago November 2026 simulation, deliberately visiting each night's lead shortened the longest run of Mars–Jupiter leads from 27 nights to nine. This measures ranking behavior under a scripted pattern of visits.
 
 Run `npm test -- src/opportunities tools/visual/opportunities` for the focused contract tests. They include civil clock changes, polar and horizon cases, natural versus configured visibility, deterministic selection, supported comets, disk clearance, motion paths and worker cancellation. The viewer should also be reviewed visually at both aspect ratios. Automated browser previews do not establish physical-device performance.
 

@@ -32,7 +32,7 @@ import {
   observingConditions,
 } from '../../../src/simulation/visibility/environment'
 import Preview from './Preview.vue'
-import { interval, stamp, type LocalSky } from './review'
+import { interval, openingLabel, stamp, type LocalSky } from './review'
 import './viewer.css'
 
 const periods: Record<Horizon, string> = {
@@ -87,7 +87,8 @@ const recent = ref<string[]>([])
 const another = computed(() => {
   const items = review.value?.result.items ?? []
   // A fixed seed makes a review sequence repeatable across devices.
-  const next = surprise(items, { seed: 20260518, recent: recent.value })
+  const history = selected.value ? [...recent.value, selected.value.id] : recent.value
+  const next = surprise(items, { seed: 20260518, recent: history })
   return next?.id === selected.value?.id ? null : next
 })
 const preview = useTemplateRef('preview')
@@ -135,7 +136,6 @@ async function search() {
     review.value = { result, sky, site: place.name }
     submitted.value = key
     selected.value = result.items[0]
-    recent.value = selected.value ? [selected.value.id] : []
   } catch (cause) {
     if (!request.signal.aborted)
       error.value = cause instanceof Error ? cause.message : 'Search failed. Try another night.'
@@ -147,9 +147,13 @@ function preset() {
   Object.assign(draft, demo)
   void search()
 }
+function visit(item: Opportunity) {
+  engine.recordVisit(item)
+  recent.value = [...recent.value.filter((id) => id !== item.id).slice(-15), item.id]
+}
 function choose(item: Opportunity) {
   selected.value = item
-  recent.value = [...recent.value.slice(-7), item.id]
+  visit(item)
   if (matchMedia('(max-width: 800px)').matches) preview.value?.scrollIntoView()
 }
 onMounted(search)
@@ -287,8 +291,10 @@ onBeforeUnmount(() => {
             }}</small>
             <small
               >{{ item.place.name }} · {{ item.kind }}
-              <span class="caution" v-if="item.visibility !== 'clear'">
-                · {{ item.visibility }}</span
+              <span v-if="item.original"> · Clearer at {{ openingLabel(item) }}</span>
+              <span class="caution" v-else-if="item.visibility !== 'clear'">
+                · {{ item.visibility }}
+                {{ item.playback ? 'during replay' : 'at ' + openingLabel(item) }}</span
               >
             </small>
             <small>{{ item.cue }}</small>
@@ -302,9 +308,10 @@ onBeforeUnmount(() => {
       </p>
       <Preview
         v-if="selected && review"
-        :item="selected"
+        :suggestion="selected"
         :local="review.sky"
         :viewport="viewport"
+        @visit="visit"
         v-model:narrow="narrow"
       />
       <p v-else-if="pending">Finding an opening…</p>

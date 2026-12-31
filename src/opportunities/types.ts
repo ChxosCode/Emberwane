@@ -36,6 +36,8 @@ export interface DiscoveryRequest extends Travel {
   landscapeId?: LandscapeId
   limit?: number
   family?: Family
+  /** Session snapshot of deliberately visited subject keys, oldest first. */
+  recentSubjects?: readonly string[]
   layers?: Partial<Record<'planets' | 'milkyWay' | 'meteors', boolean>>
 }
 export interface Sample {
@@ -65,7 +67,8 @@ export interface Candidate {
   metrics?: Readonly<Record<string, number>>
 }
 export type Visibility = 'clear' | 'limited' | 'blocked'
-export interface Opportunity extends Candidate, Travel {
+export interface OpportunityOpening extends Candidate, Travel {
+  /** Same subject, site and local observing night, independent of the chosen minute. */
   id: string
   kind: 'moment' | 'window' | 'transition'
   origin: 'local' | 'world' | 'historical'
@@ -76,6 +79,10 @@ export interface Opportunity extends Candidate, Travel {
   warnings: readonly string[]
   visibility: Visibility
   playback?: { endUtcMs: number; speed: number }
+}
+export interface Opportunity extends OpportunityOpening {
+  /** Present only when a clearer opening leads. Includes the original visibility report. */
+  original?: OpportunityOpening
 }
 export interface DiscoveryResult {
   items: readonly Opportunity[]

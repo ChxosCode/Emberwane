@@ -5,6 +5,7 @@ export type {
   Family,
   Horizon,
   Opportunity,
+  OpportunityOpening,
   Target,
   Viewport,
   Visibility,

@@ -55,6 +55,12 @@ label {
 .actions {
   gap: 2px;
 }
+.preview > .actions {
+  justify-self: start;
+  justify-content: flex-start;
+  background: var(--carbon-panel);
+  border-radius: var(--carbon-control);
+}
 form,
 .results {
   background: var(--carbon-panel);

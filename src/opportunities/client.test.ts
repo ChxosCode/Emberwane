@@ -111,6 +111,60 @@ it('evicts old results after four searches', async () => {
   client.dispose()
 })
 
+it('uses deliberate visits for new nights and keeps earlier choices stable beyond cache eviction', async () => {
+  const client = createDiscovery()
+  async function open(utcMs: number, expected?: string[]) {
+    const pending = client.search({ ...request, utcMs })
+    const posted = latest().postMessage.mock.calls[0]![0]
+    expect(posted.utcMs).toBe(utcMs)
+    expect(posted.recentSubjects).toEqual(expected)
+    latest().succeed()
+    await pending
+  }
+  await open(request.utcMs)
+  // Opening a preview automatically adds nothing. Both sides of local midnight share a night.
+  await open(request.utcMs + 86_400_000)
+  const pick = { id: 'night-a', key: 'moonlit' }
+  client.recordVisit(pick)
+  client.recordVisit(pick)
+  await open(request.utcMs + 4 * 3_600_000)
+  for (let i = 2; i <= 6; i++) await open(request.utcMs + i * 86_400_000, ['moonlit'])
+  client.recordVisit({ ...pick, id: 'night-b' })
+  await open(request.utcMs + 8 * 86_400_000, ['moonlit', 'moonlit'])
+  await open(request.utcMs)
+  expect(workers).toHaveLength(10)
+  client.dispose()
+  const next = createDiscovery()
+  const first = next.search(request)
+  expect(latest().postMessage).toHaveBeenCalledWith(request)
+  latest().succeed()
+  await first
+  next.dispose()
+})
+
+it('does not pin a cancelled search or expand the visit record indefinitely', async () => {
+  const client = createDiscovery()
+  const controller = new AbortController()
+  const pending = client.search(request, controller.signal)
+  controller.abort()
+  await expect(pending).rejects.toMatchObject(cancelled)
+  for (let i = 0; i < 12; i++) client.recordVisit({ id: String(i), key: 's' + i })
+  const retry = client.search(request)
+  expect(latest().postMessage.mock.calls[0]![0].recentSubjects).toEqual([
+    's4',
+    's5',
+    's6',
+    's7',
+    's8',
+    's9',
+    's10',
+    's11',
+  ])
+  latest().succeed()
+  await retry
+  client.dispose()
+})
+
 it('recovers when starting or posting to a worker throws synchronously', async () => {
   const client = createDiscovery()
   vi.stubGlobal(

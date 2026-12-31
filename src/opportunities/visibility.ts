@@ -55,15 +55,33 @@ function glare(sky: SkyLight) {
   return 'The bright sky'
 }
 
-/** Check only the opening sightlines in the configured sky. Conditions
- * never move a target, reschedule an event or change the natural score. */
-export function assessConditions(
+/** A different time cannot restore a disabled layer. */
+export function hiddenLayers(
   { family, targets }: Candidate,
+  { layers, conditions }: DiscoveryRequest,
+) {
+  const hidden: string[] = []
+  if (conditions?.sunlight === false && (family === 'twilight' || family === 'geography'))
+    hidden.push('Sunlight is off in this sky.')
+  if (conditions?.moonlight === false && targets.some((target) => target.name === 'Moon'))
+    hidden.push('Moonlight is off in this sky.')
+  if (layers?.planets === false && (family === 'planets' || family === 'moon-planet'))
+    hidden.push('Planets are hidden.')
+  if (layers?.milkyWay === false && family === 'milky-way') hidden.push('The Milky Way is hidden.')
+  if (layers?.meteors === false && family === 'meteors') hidden.push('Meteor flights are off.')
+  return hidden
+}
+
+/** Evaluate a single opening. A visibility report never changes its natural score. */
+export function assessConditions(
+  candidate: Candidate,
   sample: Sample,
-  { conditions, terrain, landscapeId, layers }: DiscoveryRequest,
+  request: DiscoveryRequest,
 ): { visibility: Visibility; warnings: string[] } {
+  const { family, targets } = candidate
+  const { conditions, terrain, landscapeId } = request
   const env = conditions ? environment(sample.sky, conditions) : sample.light
-  const { sunlight, moonlight, extinction } = env.conditions
+  const { extinction } = env.conditions
   const warnings = new Set<string>()
   let blocked = false
   function hide(message: string) {
@@ -73,14 +91,7 @@ export function assessConditions(
 
   if (landscapeId && landscapeId !== 'open-sky' && !terrain)
     warnings.add('The landscape mask is unavailable. Terrain clearance is unknown.')
-  if (!sunlight && (family === 'twilight' || family === 'geography'))
-    hide('Sunlight is off in this sky.')
-  if (!moonlight && targets.some((target) => target.name === 'Moon'))
-    hide('Moonlight is off in this sky.')
-  if (layers?.planets === false && (family === 'planets' || family === 'moon-planet'))
-    hide('Planets are hidden.')
-  if (layers?.milkyWay === false && family === 'milky-way') hide('The Milky Way is hidden.')
-  if (layers?.meteors === false && family === 'meteors') hide('Meteor flights are off.')
+  hiddenLayers(candidate, request).forEach(hide)
 
   for (const target of targets) {
     const { name, altitudeDeg, magnitude } = target

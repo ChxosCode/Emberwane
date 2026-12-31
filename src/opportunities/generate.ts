@@ -3,13 +3,14 @@ import { placeForSite } from '../exploration/places'
 import { MS_PER_DAY } from '../astronomy/time'
 import { landscapes } from '../landscapes/registry'
 import { validCometSite } from '../observer/cometSuggestion'
-import { searchSpan, nightOn, minute, type Span } from './calendar'
+import { searchSpan, nightOn, observingNight, minute, type Span } from './calendar'
 import { trackTargets } from './track'
+import { candidatesForClearing, clearerOpening } from './clearer'
 import { frameOpportunity } from './framing'
 import { comaContrast, cometOpenings } from './comets'
 import { sampleAt } from './sample'
 import { searchWindows, type Opening } from './search'
-import { polarOpenings, withMotion } from './transitions'
+import { lingeringTwilight, polarOpenings, withMotion } from './transitions'
 import { selectOpportunities } from './selection'
 import { worldSamples } from './sites'
 import { assessConditions, obstructed } from './visibility'
@@ -108,7 +109,7 @@ function compose(
     site.latitudeDeg,
     site.longitudeDeg,
     site.elevationM,
-    utcMs,
+    observingNight(utcMs, place.zone).date,
   ].join('/')
   const kind = playback
     ? 'transition'
@@ -156,6 +157,14 @@ function collect(
       const item = compose(req, origin, shot)
       if (item) results.push(item)
     }
+  }
+  if (
+    (!family || family === 'twilight') &&
+    !windows.some((w) => w.candidate.family === 'twilight')
+  ) {
+    const shot = lingeringTwilight(site, span)
+    const item = shot && compose(req, origin, shot)
+    if (item) results.push(item)
   }
   return results
 }
@@ -260,5 +269,11 @@ export function generateOpportunities(req: DiscoveryRequest): DiscoveryResult {
             horizon === 'night' ? 5 : horizon === 'year' ? 30 : 15,
             req.family ? Math.min(12, req.limit ?? 8) : 2,
           )
+  for (const original of candidatesForClearing(pool, req)) {
+    const opening = clearerOpening(original, req)
+    const item = opening && compose(req, 'local', opening)
+    if (item?.visibility === 'clear' && item.id === original.id)
+      pool[pool.indexOf(original)] = { ...item, original }
+  }
   return { ...span, horizon, items: selectOpportunities(pool, req) }
 }

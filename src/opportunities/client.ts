@@ -1,7 +1,21 @@
 import type { DiscoveryReply } from './discovery.worker'
-import type { DiscoveryRequest, DiscoveryResult } from './types'
+import { civil } from '../exploration/civil'
+import { observingNight } from './calendar'
+import type { DiscoveryRequest, DiscoveryResult, Opportunity } from './types'
 
 const aborted = () => new DOMException('Discovery cancelled.', 'AbortError')
+
+function periodKey({ site, place, utcMs, horizon }: DiscoveryRequest) {
+  const period =
+    horizon === 'world'
+      ? civil(utcMs, place.zone).date.slice(0, 4)
+      : horizon === 'highlights'
+        ? 'all'
+        : observingNight(utcMs, place.zone).date
+  return [site.latitudeDeg, site.longitudeDeg, site.elevationM, place.zone, horizon, period].join(
+    '/',
+  )
+}
 
 /** One disposable worker per cache miss. The synchronous search cannot
  * receive a cancellation message until after it has finished. */
@@ -9,6 +23,13 @@ export function createDiscovery() {
   let cancel: (() => void) | undefined
   let disposed = false
   const cache = new Map<string, DiscoveryResult>()
+  // Freeze only the short subject list for each period. A revisit stays
+  // consistent even after the larger worker result has been evicted.
+  const snapshots = new Map<string, readonly string[]>()
+  let visits: Pick<Opportunity, 'id' | 'key'>[] = []
+  function recordVisit({ id, key }: Pick<Opportunity, 'id' | 'key'>) {
+    if (!disposed) visits = [...visits.filter((v) => v.id !== id).slice(-7), { id, key }]
+  }
   const masks = new WeakMap<NonNullable<DiscoveryRequest['terrain']>, number>()
   let serial = 0
 
@@ -20,6 +41,10 @@ export function createDiscovery() {
       // Terrain is immutable by identity. Snapshot only the small settings
       // as JSON to strip reactive proxies and avoid serializing pixel masks.
       const { terrain, ...settings } = request
+      const period = periodKey(settings)
+      const subjects =
+        snapshots.get(period) ?? settings.recentSubjects?.slice(-8) ?? visits.map((v) => v.key)
+      if (subjects.length || settings.recentSubjects) settings.recentSubjects = subjects
       const json = JSON.stringify(settings, (_, value) => {
         if (typeof value === 'number' && !Number.isFinite(value))
           throw new RangeError('Invalid discovery settings.')
@@ -66,6 +91,7 @@ export function createDiscovery() {
         )
           return reject(new Error('Incomplete discovery results.'))
         if (cache.size >= 4) cache.delete(cache.keys().next().value!)
+        snapshots.set(period, subjects)
         cache.set(key, structuredClone(result))
         resolve(result)
       }
@@ -82,6 +108,8 @@ export function createDiscovery() {
     disposed = true
     cancel?.()
     cache.clear()
+    snapshots.clear()
+    visits = []
   }
-  return { search, dispose }
+  return { search, recordVisit, dispose }
 }

@@ -16,7 +16,7 @@ interface Seed extends Opening {
   stride: number
 }
 
-function evaluate(sample: Sample, family?: Family) {
+export function evaluate(sample: Sample, family?: Family) {
   if (sample.sky.sun.altitudeDeg > -2) return []
   const candidates: Candidate[] = []
   if (!family || family === 'comets') candidates.push(...cometCandidates(sample))

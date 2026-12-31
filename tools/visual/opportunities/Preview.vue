@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineComponent, shallowRef, toRaw, useTemplateRef, watch } from 'vue'
+import { computed, defineComponent, ref, shallowRef, toRaw, useTemplateRef, watch } from 'vue'
 import { Monitor, Pause, Play, RotateCcw, Smartphone } from '@lucide/vue'
 import { landscapes } from '../../../src/landscapes/registry'
 import { conditionsSummary } from '../../../src/observer/conditionPresets'
@@ -7,20 +7,32 @@ import { useCelestial } from '../../../src/observer/useCelestial'
 import { frameOpportunity, type Opportunity, type Viewport } from '../../../src/opportunities'
 import { cloudPreset, cloudPresets } from '../../../src/simulation/clouds/config'
 import { LunarStatus, useSkyStudy } from '../useSkyStudy'
-import { interval, reviewScenario, stamp, type LocalSky } from './review'
+import { interval, openingLabel, reviewScenario, stamp, type LocalSky } from './review'
 
-const props = defineProps<{ item: Opportunity; local: LocalSky; viewport: Viewport }>()
+const props = defineProps<{ suggestion: Opportunity; local: LocalSky; viewport: Viewport }>()
+const emit = defineEmits<{ visit: [item: Opportunity] }>()
+const original = ref(false)
+watch(
+  () => props.suggestion,
+  () => {
+    original.value = false
+  },
+)
+const item = computed(() => (original.value && props.suggestion.original) || props.suggestion)
+function compare(showOriginal: boolean) {
+  original.value = showOriginal
+  emit('visit', props.suggestion)
+}
 const narrow = defineModel<boolean>('narrow', { required: true })
 const canvas = useTemplateRef('canvas')
-const framing = computed(() => frameOpportunity(props.item, props.viewport))
+const framing = computed(() => frameOpportunity(item.value, props.viewport))
 function shot() {
-  const { item, local } = props
   return {
-    id: item.id,
-    startUtcMs: item.utcMs,
-    view: framing.value ?? item.view,
-    item,
-    local,
+    id: item.value.id + '/' + item.value.utcMs,
+    startUtcMs: item.value.utcMs,
+    view: framing.value ?? item.value.view,
+    item: item.value,
+    local: props.local,
   }
 }
 
@@ -39,14 +51,14 @@ const study = useSkyStudy(canvas, {
 // recent selection. Aspect changes can keep the same sky and replay time.
 const current = computed(() => {
   const scene = toRaw(study.scene)
-  return scene.item === props.item && scene.local === props.local
+  return scene.item === item.value && scene.local === props.local
 })
 watch(
   [() => study.ready, current, framing],
   () => {
     if (!study.ready) return
     if (!current.value) return void study.openShot(shot())
-    Object.assign(study.view, framing.value ?? props.item.view)
+    Object.assign(study.view, framing.value ?? item.value.view)
     study.redraw()
   },
   { flush: 'post' },
@@ -61,13 +73,14 @@ const DustStatus = defineComponent({
     return () => null
   },
 })
-const dust = computed(() => props.item.family === 'comets' && nav.value?.cometStatus)
+const dust = computed(() => item.value.family === 'comets' && nav.value?.cometStatus)
 const ready = computed(
   () => current.value && study.ready && dust.value !== 'preparing' && dust.value !== 'failed',
 )
 const weather = computed(() => props.local.clouds && cloudPreset(props.local.clouds))
 function replay() {
-  const { playback, utcMs } = props.item
+  const { playback, utcMs } = item.value
+  if (!study.playing) emit('visit', props.suggestion)
   if (study.playing || !playback) study.toggle()
   else study.replayWindow(0, playback.endUtcMs - utcMs, playback.speed)
 }
@@ -89,6 +102,14 @@ function replay() {
         <Smartphone />Narrow
       </button>
     </div>
+  </div>
+  <div v-if="suggestion.original" class="actions" role="group" aria-label="Compare opening times">
+    <button class="carbon-button" :aria-pressed="!original" @click="compare(false)">
+      Clearer · {{ openingLabel(suggestion) }}
+    </button>
+    <button class="carbon-button" :aria-pressed="original" @click="compare(true)">
+      Original · {{ openingLabel(suggestion.original) }} · {{ suggestion.original.visibility }}
+    </button>
   </div>
   <p class="cue">{{ item.cue }}</p>
   <p class="caution" v-if="!framing">
@@ -144,7 +165,8 @@ function replay() {
   </p>
   <p>
     <strong :class="{ caution: item.visibility !== 'clear' }"
-      >Visibility {{ item.visibility }}</strong
+      >{{ item.playback ? 'Replay visibility' : 'Visibility at ' + openingLabel(item) }} ·
+      {{ item.visibility }}</strong
     >
     · {{ landscapes[item.landscapeId].name }} ·
     {{ item.origin === 'local' ? conditionsSummary(local.conditions) : 'Natural reference sky' }}

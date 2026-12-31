@@ -7,6 +7,8 @@ import { clearHorizon } from '../landscapes/obstruction'
 import { cloudField, defaultClouds } from '../simulation/clouds/config'
 import { skyProjection } from '../observer/celestialGeometry'
 import { generateOpportunities } from './generate'
+import { planetCandidates } from './planets'
+import { assessConditions } from './visibility'
 import { sampleAt, naturalLight } from './sample'
 import { observingSites } from './sites'
 import { surprise } from './selection'
@@ -38,6 +40,7 @@ it('rediscovers the Chicago alignment and morning transition from a held night, 
     -10,
   )
   expect(find()).toEqual(result)
+  expect(find({ utcMs: Date.parse('2026-05-19T08:00Z') })).toEqual(result)
   expect(find({ viewport: { width: 390, height: 844 } }).map((o) => o.id)).toEqual(
     result.map((o) => o.id),
   )
@@ -59,20 +62,19 @@ it('returns a physically dark interval even when the observer has changed both l
   }
 })
 
-it('keeps the original opening with its warning when another direction is clear', () => {
+const scattered = {
+  ...naturalLight,
+  weather: cloudField(
+    { ...defaultClouds('scattered'), enabled: true },
+    home.utcMs,
+    home.site.elevationM,
+  ),
+}
+it('keeps the original opening with its warning when another direction is clear but the layer is off', () => {
   const expected = find()[0]!
   for (const req of [
     { layers: { planets: false } },
-    {
-      conditions: {
-        ...naturalLight,
-        weather: cloudField(
-          { ...defaultClouds('scattered'), enabled: true },
-          home.utcMs,
-          home.site.elevationM,
-        ),
-      },
-    },
+    { conditions: { ...scattered, moonlight: false } },
   ]) {
     const skies = find(req)
     expect(skies[0]?.visibility).toBe('clear')
@@ -82,7 +84,55 @@ it('keeps the original opening with its warning when another direction is clear'
     expect(retained.warnings.length).toBeGreaterThan(0)
     expect(retained.targets).toEqual(expected.targets)
     expect(retained.quality).toBe(expected.quality)
+    expect(retained.original).toBeUndefined()
   }
+})
+
+it('opens the sustained gap ahead of the original without changing the weather or encounter', () => {
+  const natural = find()[0]!
+  const req = { ...home, conditions: scattered }
+  const results = find(req)
+  const lead = results[0]!
+  const original = lead.original!
+  expect(original.utcMs).toBe(Date.parse('2026-05-19T01:45:00Z'))
+  expect(original.warnings.join(' ')).toContain('Venus')
+  expect(original.visibility).toBe('blocked')
+  expect({ ...original, visibility: 'clear', warnings: [] }).toEqual(natural)
+  expect(lead.id).toBe(original.id)
+  expect(lead.visibility).toBe('clear')
+  expect(lead.warnings).toEqual([])
+  expect(lead.startUtcMs).toBe(original.startUtcMs)
+  expect(lead.endUtcMs).toBe(original.endUtcMs)
+  expect(lead.utcMs).toBe(Date.parse('2026-05-19T02:30:00Z'))
+  expect(lead.cue).toContain('2.3° below and left')
+  expect(lead.view).not.toEqual(original.view)
+  expect(results.filter((o) => o.id === lead.id)).toHaveLength(1)
+  const at = (t: number) => {
+    const sky = sampleAt(home.site, t)
+    const pair = planetCandidates(sky).find((x) => x.key === original.key)!
+    if (t === lead.utcMs) expect(pair.targets).toEqual(lead.targets)
+    return assessConditions(pair, sky, req).visibility
+  }
+  // A nearer gap at 21:10 lasts too little time.
+  expect(at(Date.parse('2026-05-19T02:10Z'))).toBe('clear')
+  expect(at(Date.parse('2026-05-19T02:12Z'))).not.toBe('clear')
+  for (let seconds = -120; seconds <= 120; seconds += 10)
+    expect(at(lead.utcMs + seconds * 1000)).toBe('clear')
+  expect(find({ ...req, family: 'moon-planet', limit: 1 })[0]).toEqual(lead)
+})
+
+it('never substitutes a still for a timed replay or a false clearing under solid cover', () => {
+  const conditions = {
+    ...scattered,
+    weather: { ...scattered.weather, low: { ...scattered.weather.low, coverage: 100, depth: 100 } },
+  }
+  const pair = find({ conditions, family: 'moon-planet' })[0]!
+  expect(pair.visibility).toBe('blocked')
+  expect(pair.original).toBeUndefined()
+  const band = find({ conditions: scattered, family: 'milky-way' })[0]!
+  expect(band.visibility).not.toBe('clear')
+  expect(band.original).toBeUndefined()
+  expect(band.playback).toEqual(find({ family: 'milky-way' })[0]!.playback)
 })
 
 it('resolves both calibrated showers, stellar and planetary subjects without inventing extra crossings', () => {
@@ -169,6 +219,59 @@ it('covers all families and keeps target directions in the actual lens', () => {
     }
   }
   expect([...found].sort()).toEqual([...families].sort())
+})
+
+it('recognizes a single encounter across search horizons without conflating different nights or places', () => {
+  const scopes = [
+    find({ horizon: 'upcoming' }),
+    find({ horizon: 'year' }),
+    find({ horizon: 'highlights' }),
+    find({ utcMs: Date.parse('2026-06-09T02:00Z') }),
+  ]
+  const encounters = scopes.map((items) => items.find((i) => i.key === 'Venus-Jupiter')!)
+  const first = encounters[0]!
+  expect(new Set(encounters.map((i) => i.id)).size).toBe(1)
+  expect(
+    encounters.every((i) => i.startUtcMs === first.startUtcMs && i.endUtcMs === first.endUtcMs),
+  ).toBe(true)
+  const differentNight = find({ utcMs: Date.parse('2026-06-10T02:00Z') }).find(
+    (i) => i.key === first.key,
+  )!
+  const otherSite = find({ utcMs: first.utcMs, site: { ...first.site, elevationM: 300 } }).find(
+    (i) => i.key === first.key,
+  )!
+  expect(new Set([first.id, differentNight.id, otherSite.id]).size).toBe(3)
+  expect(surprise([first, { ...first, visibility: 'limited' }], { seed: 1 })?.visibility).toBe(
+    'clear',
+  )
+  expect(surprise([...encounters, differentNight], { seed: 2, recent: [first.id] })?.id).toBe(
+    differentNight.id,
+  )
+})
+
+it('varies comparable leads while preserving standouts and single-subject searches', () => {
+  const ordinary = { utcMs: Date.parse('2026-01-09T03:00Z') }
+  const first = find(ordinary)[0]!
+  expect(first.key).toBe('dipper-bowl')
+  const visited = { ...ordinary, recentSubjects: [first.key] }
+  const varied = find(visited)
+  expect(varied[0]!.key).toBe('orion-belt')
+  expect(varied.some((i) => i.id === first.id)).toBe(true)
+  expect(find(visited)).toEqual(varied)
+  // A single visit cannot displace the much brighter near-full Moon.
+  const moon = { utcMs: Date.parse('2026-01-03T03:00Z') }
+  expect(find(moon)[0]!.key).toBe('moonlit')
+  expect(find({ ...moon, recentSubjects: ['moonlit'] })[0]!.key).toBe('moonlit')
+  const peak = {
+    utcMs: Date.parse('2026-11-16T03:00Z'),
+    recentSubjects: Array(4).fill('Mars-Jupiter'),
+  }
+  expect(find(peak)[0]!.key).toBe('Mars-Jupiter')
+  expect(find({ family: 'moon-planet', recentSubjects: ['Moon-Venus'] })[0]!.key).toBe('Moon-Venus')
+  expect(
+    find({ layers: { planets: false }, recentSubjects: ['summer-triangle', 'galactic'] })[0]
+      ?.visibility,
+  ).toBe('clear')
 })
 
 it('samples reproducibly without repeats, blocked views or travel when restricted to this site', () => {

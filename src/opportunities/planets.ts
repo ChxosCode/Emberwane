@@ -41,8 +41,14 @@ function group(points: Point[], moon?: Sample['moon']): Candidate | null {
   // to find first. Beyond comfortable margins, favor tighter arrangements.
   const ranked = [...points].sort((a, b) => a.received - b.received)
   const anchor = moon ? 1 - moon.fraction : Math.min(1, (1.5 - ranked[0]!.received) / 3)
+  // Below 2° the framing stays at 4°. Reserve a small part of the
+  // separation score for visibly closer encounters within that field.
+  // Stop at half a degree so we never chase near-blends over a clear view.
+  const compact = Math.min(1, (widest - separationDeg) / (widest - 2))
+  const close = Math.max(0, Math.min(1, (2 - separationDeg) / 1.5))
   const quality =
-    0.35 * Math.min(1, (widest - separationDeg) / (widest - 2)) +
+    0.325 * compact +
+    0.025 * close +
     0.25 * Math.min(1, minContrastMag / 6) +
     0.2 * Math.min(1, minAltitudeDeg / 30) +
     0.2 * Math.max(0, anchor)
