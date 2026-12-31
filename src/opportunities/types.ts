@@ -1,4 +1,6 @@
 import type { Horizontal } from '../astronomy/frames'
+import type { EclipseEvent, EclipseKind } from '../astronomy/lunarEclipse'
+import type { EclipseCircumstances } from '../astronomy/lunarVisibility'
 import type { SkySnapshot } from '../astronomy/observation'
 import type { PlanetReading } from '../astronomy/planets'
 import type { Travel } from '../exploration/places'
@@ -8,6 +10,7 @@ import type { View } from '../observer/view'
 import type { Environment, ObservingConditions } from '../simulation/visibility/environment'
 
 export const families = [
+  'lunar-eclipse',
   'moon-planet',
   'planets',
   'dark',
@@ -30,6 +33,8 @@ export interface Viewport {
 }
 export interface DiscoveryRequest extends Travel {
   horizon: Horizon
+  /** Direct catalog queries bypass the ordinary, ranked shortlist. */
+  eclipse?: EclipseQuery
   viewport?: Viewport
   conditions?: ObservingConditions
   terrain?: Terrain | null
@@ -39,6 +44,22 @@ export interface DiscoveryRequest extends Travel {
   /** Session snapshot of deliberately visited subject keys, oldest first. */
   recentSubjects?: readonly string[]
   layers?: Partial<Record<'planets' | 'milkyWay' | 'meteors', boolean>>
+}
+export interface EclipseQuery {
+  mode: 'local' | 'featured' | 'year' | 'locations' | 'search'
+  year?: number
+  eventId?: string
+  query?: string
+  kind?: EclipseKind
+}
+export interface EclipseVisit extends EclipseCircumstances {
+  event: EclipseEvent
+  /** Remains fixed when the clock moves to another part of the passage. */
+  bestUtcMs?: number
+  next?: boolean
+  recommended?: boolean
+  /** The source observation predates eclipse lighting. */
+  legacy?: boolean
 }
 export interface Sample {
   readonly sky: SkySnapshot
@@ -78,7 +99,8 @@ export interface OpportunityOpening extends Candidate, Travel {
   view: View
   warnings: readonly string[]
   visibility: Visibility
-  playback?: { endUtcMs: number; speed: number }
+  playback?: { startUtcMs?: number; endUtcMs: number; speed: number }
+  eclipse?: EclipseVisit
 }
 export interface Opportunity extends OpportunityOpening {
   /** Present only when a clearer opening leads. Includes the original visibility report. */

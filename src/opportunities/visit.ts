@@ -1,5 +1,6 @@
 import { massForStream, streamForWindow } from '../exploration/seasons'
 import { newObservation, type ObservationBookmark } from '../observer/examples'
+import type { SkyPosition } from '../observer/observationTime'
 import { ENTRY_SEED } from '../observer/entries'
 import type { ObservationSetup } from '../observer/observationSetup'
 import type { StarAppearance, StarPreferences } from '../observer/useStars'
@@ -33,7 +34,10 @@ export function applyVisitDisplay(
   stars.planets = local ? display.planets : true
 }
 
-export function visitSky(item: Opportunity, source: GuideSource): ObservationBookmark {
+export function visitSky(
+  item: Opportunity,
+  source: GuideSource,
+): ObservationBookmark & SkyPosition {
   const { site, place, utcMs, view, landscapeId } = item
   const local = item.origin === 'local'
   const base = source.setup
@@ -52,13 +56,14 @@ export function visitSky(item: Opportunity, source: GuideSource): ObservationBoo
   })
   if (!local)
     return { ...defaults, observation, landscapeId, utcMs, earliestUtcMs: observation.epochUtcMs }
-  // The old model is identified by an absent key. Don't let the new
-  // observation defaults silently opt an existing local visit into it.
-  if (!base.lunarEclipses) delete defaults.lunarEclipses
+  // Older skies preserve their original lighting when traveling. Only
+  // a deliberate eclipse visit borrows the new calculation temporarily.
+  if (!base.lunarEclipses && !item.eclipse) delete defaults.lunarEclipses
   return {
     ...defaults,
     ...base,
     ...source.environment,
+    ...(item.eclipse && { lunarEclipses: 1 as const, playing: base.conditions.moonlight }),
     observation,
     utcMs,
     view,

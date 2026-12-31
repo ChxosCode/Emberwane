@@ -12,7 +12,9 @@ import { decimal, magnitude } from './measurements'
 import { horizontalToEnu } from '../astronomy/frames'
 import { cloudDirection } from '../simulation/clouds/direct'
 import { chanceLabel } from './flightVisibility'
-import { lunarStage, umbralArea } from './lunarReadings'
+import { eventForActive } from '../astronomy/lunarEclipse'
+import { localCircumstances } from '../astronomy/lunarVisibility'
+import { lunarStage, eclipseCue, umbralArea } from './lunarReadings'
 
 type SkyContext = {
   camera: Readonly<View>
@@ -24,7 +26,7 @@ type SkyContext = {
   sky: Pick<SkySnapshot, 'shower' | 'radiant' | 'sun' | 'exploration'> | null
   optics:
     | (Pick<Environment, 'zenith' | 'moon' | 'conditions' | 'clouds'> &
-        Partial<Pick<Environment, 'eclipse'>>)
+        Partial<Pick<Environment, 'eclipse' | 'sky'>>)
     | null
   flights: boolean
   entries: boolean
@@ -119,11 +121,17 @@ export function describeSky({
           (conditions.moonlight ? '' : ' · Moonlight off'),
       ],
     )
-    if (optics.eclipse)
+    if (optics.eclipse) {
       rows.push([
         'In Earth’s umbra',
         umbralArea(optics.eclipse.coverage) + (moon.altitudeDeg < 0 ? ' · Moon below horizon' : ''),
       ])
+      if (optics.sky) {
+        const event = eventForActive(optics.eclipse)
+        const local = localCircumstances(event, optics.sky.site)
+        rows.push(['Local eclipse', eclipseCue(event, optics.eclipse.utcMs, local).cue])
+      }
+    }
   }
   return { title: 'Sky orientation', summary: pointing + ' ' + layer, rows }
 }

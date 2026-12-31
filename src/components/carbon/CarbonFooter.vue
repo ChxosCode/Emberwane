@@ -12,6 +12,7 @@ const props = defineProps<{
   minimum: FieldMinimum
   compact: boolean
   replay?: boolean
+  eclipse?: boolean
   covered: boolean
   resetDescription: string
   numerical: boolean
@@ -34,7 +35,7 @@ function step(direction: -1 | 1) {
 </script>
 
 <template>
-  <footer class="carbon-footer" :class="{ covered, compact, replay }">
+  <footer class="carbon-footer" :class="{ covered, compact, replay, eclipse }">
     <slot name="visit" />
     <div class="bearing carbon-box">
       <button
@@ -55,8 +56,9 @@ function step(direction: -1 | 1) {
         <span>AZ</span>
       </div>
     </div>
+    <slot v-if="eclipse" name="eclipse" />
     <TransportBar
-      v-if="!replay"
+      v-else-if="!replay"
       ref="transport"
       :numerical="numerical"
       v-model:playing="playing"
@@ -430,6 +432,29 @@ function step(direction: -1 | 1) {
 @media (max-width: 1149px), (max-height: 600px) {
   .hud.carbon footer.carbon-footer.replay {
     display: none;
+  }
+}
+.hud.carbon footer.carbon-footer.eclipse:is(:not(.compact), .compact:not(.covered)) {
+  grid-template-columns: minmax(0, 1fr) min(48vw, 428px) minmax(0, 1fr);
+  align-items: end;
+}
+.carbon-footer.eclipse .fov {
+  grid-column: 3;
+}
+.carbon-footer.eclipse .bearing {
+  grid-column: 1;
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 930px),
+  (orientation: landscape) and (max-height: 460px) {
+  .hud.carbon footer.carbon-footer.eclipse.compact:not(.covered) {
+    display: flex;
+    justify-content: center;
+  }
+  .hud.carbon footer.carbon-footer.eclipse.compact :is(.bearing, .fov) {
+    display: none;
+  }
+  :global(.hud.carbon:has(.extended) .carbon-footer.eclipse.compact) {
+    --lunar-inset: 124px;
   }
 }
 </style>

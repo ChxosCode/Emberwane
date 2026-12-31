@@ -41,7 +41,7 @@ it('rejects unreviewed content, links and incomplete distributions', () => {
   expect(() => inventory(dir)).toThrow(/symlink/)
 })
 
-it.each(['aurora', 'shower', 'moon-venus', 'galactic-dawn'])(
+it.each(['aurora', 'shower', 'moon-venus', 'galactic-dawn', 'eclipse-copper'])(
   'checks the original bytes of the %s photograph for the applicable build',
   (name) => {
     const dir = temporary()
@@ -68,6 +68,14 @@ it.each([
   'MeteorReplay.js',
   'MeteorReplay.css',
   'discovery.worker.js',
+  'LunarGuide.js',
+  'LunarGuide.css',
+  'LunarVisitDock.js',
+  'LunarVisitDock.css',
+  'EclipsePhotos.js',
+  'EclipsePhotos.css',
+  'daylight.js',
+  'pencil.js',
 ])('requires the reviewed %s only in the applicable build generation', (name) => {
   const dir = temporary()
   mkdirSync(join(dir, 'assets'))

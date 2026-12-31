@@ -1,0 +1,253 @@
+.eclipse-guide {
+  container: eclipse-guide / inline-size;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+:global(.cw-essentials:not(.cw-phone, .cw-side) .cw-stack:has(.eclipse-guide.viewing)) {
+  top: auto;
+  bottom: var(--cw-bottom);
+  width: min(405px, 100vw - var(--cw-start) - 280px);
+  max-height: calc(var(--cw-room) - 52px);
+}
+:global(.cw-essentials.cw-side .cw-stack:has(.eclipse-guide)) {
+  width: min(396px, 100vw - var(--cw-start) - 138px);
+}
+:global(.cw-phone .cw-stack:has(.eclipse-guide.viewing)) {
+  max-height: min(61dvh, var(--cw-room) - max(62px, var(--cw-nav)) - 114px);
+}
+.cw-head h2:focus {
+  outline: none;
+}
+.cw-head svg,
+.cw-foot svg,
+.cw-body svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  vertical-align: middle;
+}
+.cw-body {
+  padding: 10px 13px;
+}
+.cw-body p,
+.result small,
+.event-heading span,
+.primary-actions small {
+  font-size: 13px;
+  color: var(--carbon-soft);
+  margin: 6px 0;
+  line-height: 1.35;
+}
+.cw-body button {
+  font-size: 13px;
+  white-space: normal;
+  min-width: 0;
+}
+.event-heading,
+.choice-times,
+.notice,
+.primary-actions,
+.tabs,
+.result-choice,
+.years,
+.contact,
+form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.event-heading {
+  margin-bottom: 9px;
+}
+.event-heading .chooser {
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  padding: 2px 0;
+}
+.chooser strong {
+  font-size: 16px;
+  letter-spacing: -0.24px;
+  font-weight: 600;
+}
+.event-heading span {
+  display: inline;
+  margin: 0;
+}
+.event-heading button.carbon-icon,
+.primary-actions .carbon-button,
+.tabs,
+.cw-body .subtle,
+.contact:hover,
+.same,
+.years button,
+form button {
+  background: var(--carbon-field);
+}
+.primary-actions {
+  margin-top: 10px;
+  align-items: stretch;
+}
+.primary-actions button {
+  flex: 1 0 auto;
+  gap: 5px;
+  min-height: max(40px, var(--carbon-row));
+  padding-inline: 6px;
+}
+.cw-foot {
+  padding: 4px 10px;
+  gap: 2px;
+}
+.cw-foot button {
+  font-size: 13px;
+  gap: 5px;
+  padding: 0 7px;
+}
+.cw-foot button:first-child {
+  margin-right: auto;
+}
+.notice,
+.result small.warning {
+  color: var(--carbon-warning, var(--carbon-soft));
+  font-size: 12.5px;
+}
+.notice button {
+  flex: none;
+  max-width: 56%;
+  white-space: normal;
+}
+.cw-body .subtle,
+.same {
+  margin-top: 6px;
+  width: 100%;
+  padding: 6px;
+}
+.cw-body .contact {
+  font-size: 13px;
+  padding: 6px;
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid var(--carbon-line);
+}
+.contact time {
+  font-size: 12px;
+  color: var(--carbon-soft);
+  text-align: right;
+}
+.contact small,
+.result span,
+.result strong,
+.result small {
+  display: block;
+}
+.result,
+.choice-times {
+  margin-top: 5px;
+}
+.result .result-choice {
+  width: 100%;
+  padding: 7px 4px;
+  gap: 10px;
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 72px;
+}
+.result strong {
+  font-size: 14px;
+  font-weight: 580;
+}
+.result span {
+  flex: 1;
+  min-width: 0;
+}
+.result small {
+  font-weight: 400;
+  margin: 1px 0;
+  font-size: 12.5px;
+}
+.result img {
+  width: 25%;
+  max-width: 100px;
+  aspect-ratio: 1.6;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.result small.badge {
+  font-weight: 600;
+  color: var(--carbon-text);
+}
+.result-choice > svg {
+  color: var(--carbon-soft);
+  margin-right: 4px;
+}
+.tabs {
+  padding: 3px;
+  gap: 2px;
+  border-radius: 5px;
+}
+.tabs button,
+.choice-times button {
+  flex: 1;
+  padding: 4px;
+  font-size: 13px;
+}
+.choice-times button {
+  font-size: 12px;
+}
+.tabs [aria-pressed='true'],
+.choice-times [aria-pressed='true'] {
+  background: var(--carbon-hover);
+  font-weight: 600;
+}
+.years,
+form {
+  margin: 8px 0;
+}
+.years select,
+form input {
+  min-width: 0;
+  flex: 1;
+  background: var(--carbon-field);
+  color: var(--carbon-text);
+  font-size: 16px;
+  border-radius: 3px;
+  padding: 5px 8px;
+  min-height: var(--carbon-row);
+}
+@container eclipse-guide (width<350px) {
+  .cw-body {
+    padding: 8px;
+  }
+  .cw-foot button {
+    padding: 0 3px;
+    font-size: 12.5px;
+  }
+  .cw-foot .carbon-button svg,
+  .primary-actions small,
+  .result-choice > svg {
+    display: none;
+  }
+  .primary-actions button {
+    font-size: 12.5px;
+  }
+  .chooser strong {
+    font-size: 15px;
+  }
+}
+@media (max-height: 480px) {
+  .cw-foot {
+    padding-block: 2px;
+  }
+  .cw-body {
+    padding-top: 5px;
+  }
+}
+@media (forced-colors: active) {
+  .tabs [aria-pressed='true'],
+  .choice-times [aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+  }
+}

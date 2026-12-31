@@ -36,7 +36,7 @@ function dateDetails(item: Opportunity) {
         class="carbon-button stop"
         type="button"
         :aria-label="
-          (active(item) ? 'Resume ' : 'Visit ') +
+          (active(item) ? 'Resume ' : item.eclipse ? 'Preview ' : 'Visit ') +
           item.title +
           ' · ' +
           item.place.name +
@@ -47,7 +47,7 @@ function dateDetails(item: Opportunity) {
         :aria-description="
           [clock(item), civil(item.utcMs, item.place.zone).short, ...item.warnings].join(' ')
         "
-        @click="active(item) ? g.close() : g.visit(item)"
+        @click="active(item) ? g.close() : item.eclipse ? g.eclipses(item) : g.visit(item)"
       >
         <time v-if="!gallery">{{ day(item, true) }}</time>
         <img :src="photo(item)" alt="" loading="lazy" />

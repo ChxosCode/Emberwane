@@ -1,6 +1,7 @@
 import { withMeteorControls, meteorControls } from '../simulation/arrivals/controls'
 import { observingConditions } from '../simulation/visibility/environment'
 import { firstInstant } from './observationTime'
+import { astronomyTick } from './astronomyTick'
 import { streamForWindow, massForStream } from '../exploration/seasons'
 import { observeAt } from '../astronomy/observation'
 import type { PreviewRect, View } from './view'
@@ -128,7 +129,7 @@ export function openingLayers(
     recent: null,
     experiment: null,
   }
-  const tick = Math.floor((utcMs - epochUtcMs) / 1000)
+  const tick = astronomyTick(epochUtcMs, utcMs, sky.lunarEclipses)
   const calendar = observeAt(observation, tick, shower)
   const sampleEntries =
     entries || flights
@@ -198,7 +199,7 @@ export function openingLayers(
       const at = preview?.instant ?? utcMs
       const rate = preview?.rate ?? opening.rate
       const playing = preview?.playing ?? opening.autoplay
-      const second = Math.floor((at - epochUtcMs) / 1000)
+      const second = astronomyTick(epochUtcMs, at, sky.lunarEclipses)
       if (lastTick !== second) {
         const next = observeAt(observation, second, shower)
         skyAt = sampleEntries ? streamSky(next, shower) : next

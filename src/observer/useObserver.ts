@@ -145,6 +145,8 @@ import { exposurePresets } from '../simulation/appearance'
 import { fitTrain, restoreTrain } from './useTrain'
 import { branchName, systemTarget } from './breakup'
 import { Playback } from './playback'
+import { astronomyTick } from './astronomyTick'
+import { eclipseRate, lunarCamera, lunarCloseFov, pacedUtc } from './lunarVisit'
 import { applyVisitDisplay, visitSky, type GuideSource } from '../opportunities/visit'
 import { missingLayers } from '../opportunities/layers'
 import { assessConditions } from '../opportunities/visibility'
@@ -319,6 +321,11 @@ export function useObserver(
   const example = ref<ExampleId | null>(null)
   const opportunity = shallowRef<Opportunity | null>(null)
   const watchState = ref<'idle' | 'watching' | 'finished'>('idle')
+  const moonCamera = lunarCamera(
+    view,
+    { width: canvas.value?.clientWidth || 1280, height: canvas.value?.clientHeight || 800 },
+    invalidateView,
+  )
   const openingComet = ref<CometId>()
   const exampleStatus = ref<ExampleStatus>('idle')
   const exampleError = ref('')
@@ -822,6 +829,7 @@ export function useObserver(
     // Keep the parked return path. A deliberate time or location change
     // leaves the calculated route, whose cues and Watch belong to one site.
     interruptWatch()
+    moonCamera.following.value = false
     opportunity.value = null
     const relocated = !sameSettings(skyTime.observation.site, saved.observation.site)
     if (relocated) {
@@ -998,7 +1006,7 @@ export function useObserver(
       !terrain.value ||
       !skyTime ||
       scenery.pending ||
-      !composing ||
+      (!composing && !inExplore) ||
       (inspection.inspecting && !inspection.replayOnly)
     )
       throw Error('The sky is not ready to preview.')
@@ -1063,7 +1071,7 @@ export function useObserver(
     if (!skyTime) return
     const utcMs = skyTime.utc(time)
     stillUtc.value = clock.running ? undefined : utcMs
-    const tick = Math.floor((utcMs - skyTime.observation.epochUtcMs) / 1000)
+    const tick = astronomyTick(skyTime.observation.epochUtcMs, utcMs, lunarRevision.value)
     // The civil clock can show the exact paused or newly presented instant.
     // Keep its ordinary playback updates at the sky's one-second cadence.
     if (force || !clock.running || tick !== seconds.value || !snapshot.value)
@@ -1073,6 +1081,10 @@ export function useObserver(
       const sky = observeAt(skyTime.observation, tick, shower.value)
       snapshot.value = active.value ? streamSky(sky, shower.value) : sky
       dirty = true
+    }
+    const item = opportunity.value
+    if (item?.eclipse && moonCamera.following.value && !inspection.inspecting && optics.value) {
+      if (moonCamera.sample(item, optics.value, utcMs, rate.value <= 1)) dirty = true
     }
     const previous = entryWindow.value
     if (
@@ -1210,7 +1222,18 @@ export function useObserver(
     let time = clock.seconds(now)
     if (skyTime && !inspection.inspecting) {
       let utc = skyTime.utc(time)
-      const end = opportunity.value?.playback?.endUtcMs
+      const item = opportunity.value
+      const end = item?.playback?.endUtcMs
+      if (item?.eclipse && watchState.value === 'watching' && clock.running) {
+        const paced = pacedUtc(item, skyTime.bookmark().utcMs, utc)
+        const speed = eclipseRate(item, paced)
+        if (paced !== utc || speed !== rate.value) {
+          time = skyTime.seek(paced, now)
+          utc = paced
+          rate.value = speed
+          clock.setTransport(true, speed, now)
+        }
+      }
       if (watchState.value === 'watching' && end !== undefined && utc >= end) {
         // Even a delayed frame lands on the actual end before resuming at 1×.
         time = skyTime.seek(end, now)
@@ -1314,7 +1337,11 @@ export function useObserver(
     const surveyChanged = galaxy.prepare(renderer, now, surveyEnabled, protect, reducedMotion.value)
     const updateDisks = dirty || diskPresenter.moving
     const displayView = clouds.aim?.view ?? view
-    const preview = relationship.active ? null : inspection.preview
+    const preview = relationship.active
+      ? null
+      : opportunity.value?.eclipse && !inspection.inspecting && !clouds.aim
+        ? moonCamera.rect()
+        : inspection.preview
     if (dirty) {
       renderer.setView(displayView, snapshot.value, displayOptics, preview, terrain.value)
       lunarSurface.frame(optics.value, renderer)
@@ -2878,6 +2905,7 @@ export function useObserver(
     const oldVisit = {
       opportunity: opportunity.value,
       watchState: watchState.value,
+      lunarFollow: moonCamera.following.value,
       example: example.value,
       status: exampleStatus.value,
       origin: priorObservation.value,
@@ -2911,6 +2939,7 @@ export function useObserver(
       example.value = oldVisit.example
       opportunity.value = oldVisit.opportunity
       watchState.value = oldVisit.watchState
+      moonCamera.following.value = oldVisit.lunarFollow
       exampleStatus.value = oldVisit.status
       parkedNavigation = oldVisit.parkedNavigation
       priorMilkyWay = oldVisit.priorMilkyWay
@@ -3484,7 +3513,11 @@ export function useObserver(
   }
   watch([opportunity, visitMissing], ([item, missing], [before, previous]) => {
     if (!item || item !== before) return
-    if (missing.length && watchState.value === 'watching') watchOpportunity()
+    if (missing.length && (item.eclipse || watchState.value === 'watching')) {
+      const here = skyTime?.bookmark().utcMs
+      interruptWatch()
+      if (here !== undefined) seek(here, false)
+    }
     // A restored switch can clear the original obstruction. Keep real
     // terrain, illumination and cloud limits on that exact opening.
     if (!missing.length && previous?.length && item.visibility !== 'clear') {
@@ -3504,6 +3537,88 @@ export function useObserver(
     if (watchState.value === 'watching') rate.value = 1
     watchState.value = 'idle'
   }
+  function pointMoon(fov = view.fov) {
+    const item = opportunity.value
+    if (!item?.eclipse || !skyTime || !optics.value || inspection.inspecting) return
+    camera.cancel()
+    moonCamera.following.value = true
+    view.fov = fov
+    moonCamera.sample(item, optics.value, skyTime.bookmark().utcMs, rate.value <= 1)
+    invalidateView()
+  }
+  function startEclipse() {
+    const item = opportunity.value
+    if (
+      !item?.eclipse ||
+      !item.playback ||
+      !skyTime ||
+      inspection.inspecting ||
+      visitMissing.value.length
+    )
+      return
+    const start = item.playback.startUtcMs ?? item.utcMs
+    pointMoon()
+    watchState.value = 'watching'
+    rate.value = eclipseRate(item, start)
+    seek(start, true)
+  }
+  // Keep photographic jumps, both clock scales and Replay inside the
+  // existing visit. Ordinary Keep time still retires the current route.
+  const lunarVisit = {
+    get following() {
+      return moonCamera.following.value
+    },
+    get close() {
+      return view.fov <= 10
+    },
+    get guided() {
+      return !!opportunity.value?.eclipse && watchState.value === 'watching'
+    },
+    setViewport: moonCamera.setViewport,
+    reset() {
+      pointMoon(moonCamera.wide())
+    },
+    zoom() {
+      pointMoon(view.fov <= 10 ? moonCamera.wide() : lunarCloseFov)
+    },
+    release() {
+      moonCamera.following.value = false
+      invalidateView()
+    },
+    follow() {
+      if (moonCamera.following.value) lunarVisit.release()
+      else pointMoon()
+    },
+    seek(utcMs: number) {
+      const item = opportunity.value
+      if (!item?.eclipse || !skyTime || inspection.inspecting || !Number.isFinite(utcMs)) return
+      const target = Math.max(firstInstant, Math.min(lastInstant, utcMs))
+      const sequence = item.playback
+      if (
+        watchState.value === 'watching' &&
+        sequence &&
+        target >= (sequence.startUtcMs ?? item.utcMs) &&
+        target < sequence.endUtcMs
+      )
+        rate.value = eclipseRate(item, target)
+      else interruptWatch()
+      camera.cancel()
+      lastViewed.value = null
+      hits = []
+      seek(target, false)
+    },
+    manualRate(speed: number) {
+      if (
+        !opportunity.value?.eclipse ||
+        inspection.inspecting ||
+        !(speed > 0 && Number.isFinite(speed))
+      )
+        return
+      watchState.value = 'idle'
+      rate.value = speed
+    },
+    watch: startEclipse,
+  }
   function watchOpportunity() {
     const item = opportunity.value
     if (!item?.playback || inspection.inspecting) return
@@ -3513,6 +3628,7 @@ export function useObserver(
       if (here !== undefined) seek(here, false)
       return
     }
+    if (item.eclipse) return startEclipse()
     if (visitMissing.value.length || item.visibility === 'blocked') return
     camera.cancel()
     Object.assign(view, item.view)
@@ -3542,6 +3658,7 @@ export function useObserver(
       exampleError.value = ''
       opportunity.value = item
       installObservation(settings)
+      if (item.eclipse) pointMoon(item.view.fov <= 10 ? item.view.fov : moonCamera.wide())
       if (item.origin === 'local') {
         stars.setTwinklingSuggestion(source.display.twinkling)
         scenery.setGrassMotionSuggestion(source.display.grassMotion)
@@ -3567,6 +3684,7 @@ export function useObserver(
   let priorMilkyWay: boolean | null = null
   let priorWinterDisplay: Pick<typeof stars, 'appearance' | 'milkyWay' | 'planets'> | null = null
   function selectExample(id: ExampleId | null) {
+    moonCamera.following.value = false
     opportunity.value = null
     watchState.value = 'idle'
     // The composed guide also supplies its own display choices. An ordinary
@@ -3906,7 +4024,12 @@ export function useObserver(
   )
   watch([playing, rate], (_, [wasPlaying]) => {
     if (watchState.value === 'watching') {
-      if (rate.value !== opportunity.value?.playback?.speed) watchState.value = 'idle'
+      const item = opportunity.value
+      // The eclipse clock can hold its guided rate while paused. A manual
+      // rate change still ends guided playback without changing the cursor.
+      if (item?.eclipse && skyTime) {
+        if (rate.value !== eclipseRate(item, skyTime.bookmark().utcMs)) watchState.value = 'idle'
+      } else if (rate.value !== item?.playback?.speed) watchState.value = 'idle'
       else if (!playing.value) interruptWatch()
     }
     if (playing.value && (restoring || focusOnLoad)) cancelDeferredNavigation()
@@ -3942,6 +4065,7 @@ export function useObserver(
     travel,
     guideSource,
     opportunity,
+    lunarVisit,
     visitMissing,
     enableSubject,
     watchState,

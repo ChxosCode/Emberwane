@@ -22,6 +22,7 @@ import { useShortcuts, nativeKey, shortcutKey } from '../observer/shortcuts'
 const props = defineProps<{
   page: CarbonPage
   heldZone?: string | undefined
+  previewPlace?: string | undefined
   locked?: boolean
   plain?: boolean
   hidden?: boolean
@@ -53,8 +54,9 @@ const folded = provideFold()
 function liveSky() {
   rail.protectDrafts(
     () => {
+      const previewing = !!props.previewPlace
       emit('leave')
-      rail.showSky()
+      if (!previewing) rail.showSky()
     },
     { active: props.dirty },
   )
@@ -247,14 +249,24 @@ defineExpose({
       </button>
     </nav>
     <div class="cw-hud" v-if="available && page !== 'edit' && !locked">
+      <span v-if="previewPlace" class="preview-place"
+        ><Scan :size="15" aria-hidden="true" />Preview · {{ previewPlace }}</span
+      >
       <time
+        v-else
         class="ui-number"
         :datetime="new Date(rail.heldUtc()).toISOString()"
         role="timer"
         aria-label="Held observation time"
         ><Pause :size="13" aria-hidden="true" />{{ heldTime() }}</time
       >
-      <button type="button" title="Close workspace and show In this sky" @click="liveSky">
+      <button
+        type="button"
+        :title="
+          previewPlace ? 'Return to the held observation' : 'Close workspace and show In this sky'
+        "
+        @click="liveSky"
+      >
         <Layers :size="15" aria-hidden="true" />Live sky
       </button>
     </div>
@@ -281,6 +293,25 @@ defineExpose({
 </template>
 
 <style scoped>
+.preview-place {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 9px;
+  font-size: 13px;
+  line-height: 1.3;
+  background: var(--carbon-deep);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.cw-phone .preview-place {
+  max-width: 62%;
+  box-shadow: var(--carbon-shadow);
+}
+.cw-phone .cw-hud:has(.preview-place) {
+  flex-direction: row-reverse;
+}
+
 .cw-essentials:not(.cw-phone) {
   --cw-nav: 72px;
 }

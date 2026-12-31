@@ -446,3 +446,20 @@
     min-height: 37px;
   }
 }
+
+@container guide (width < 472px) {
+  .doors:has(.eclipses) :is(.stack, svg) {
+    display: none;
+  }
+  .doors:has(.eclipses) button {
+    padding-inline: 4px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}
+@container guide (width < 322px) {
+  .doors:has(.eclipses) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

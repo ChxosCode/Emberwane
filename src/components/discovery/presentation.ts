@@ -1,5 +1,12 @@
 import { civil, displayDate } from '../../exploration/civil'
 import type { Opportunity } from '../../opportunities/types'
+import { watchDurationMs } from '../../observer/lunarVisit'
+import copper from '../../assets/opportunities/eclipse-copper.jpg?no-inline'
+import deep from '../../assets/opportunities/eclipse-deep.jpg?no-inline'
+import brief from '../../assets/opportunities/eclipse-brief.jpg?no-inline'
+import lowMoon from '../../assets/opportunities/eclipse-dawn.jpg?no-inline'
+import partial from '../../assets/opportunities/eclipse-partial.jpg?no-inline'
+import penumbral from '../../assets/opportunities/eclipse-penumbral.jpg?no-inline'
 import dawn from '../../assets/opportunities/dawn.jpg?no-inline'
 import dusk from '../../assets/opportunities/dusk.jpg?no-inline'
 import lingering from '../../assets/opportunities/lingering.jpg?no-inline'
@@ -55,6 +62,14 @@ const images: Record<string, string> = {
 }
 
 export function photo(item: Opportunity): string {
+  if (item.eclipse) {
+    const { event } = item.eclipse
+    if (event.kind === 'partial') return partial
+    if (event.kind === 'penumbral') return penumbral
+    if ((item.targets[0]?.altitudeDeg ?? 90) < 12) return lowMoon
+    if (event.u2 && event.u3 && event.u3 - event.u2 < 30 * 60000) return brief
+    return event.id === '2018-07-27' ? deep : copper
+  }
   if (item.family === 'milky-way') return item.playback ? fading : galaxy
   if (item.family === 'moon-planet') {
     if ((item.metrics?.moonFraction ?? 0) >= 0.48) return brightPair
@@ -117,6 +132,7 @@ export function direction(item: Opportunity): string {
 }
 
 export function watchLabel(item: Opportunity): string {
+  if (item.eclipse) return 'Watch eclipse'
   if (item.family === 'milky-way' || item.key === 'dawn') return 'Watch dawn'
   if (item.key === 'dusk') return 'Watch dusk'
   if (item.key === 'rising') return 'Watch moonrise'
@@ -126,9 +142,9 @@ export function watchLabel(item: Opportunity): string {
 
 export function watchDuration(item: Opportunity): string {
   if (!item.playback) return ''
-  const { endUtcMs, speed } = item.playback
+  const { endUtcMs } = item.playback
   const end = civil(endUtcMs, item.place.zone)
-  const seconds = Math.max(1, Math.round((endUtcMs - item.utcMs) / (speed * 1000)))
+  const seconds = Math.max(1, Math.round(watchDurationMs(item) / 1000))
   const zone = end.offsetMs === civil(item.utcMs, item.place.zone).offsetMs ? '' : ' ' + end.short
   return 'Ends at ' + end.clock.slice(0, 5) + zone + ' · ' + seconds + ' s'
 }

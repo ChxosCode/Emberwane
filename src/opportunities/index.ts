@@ -2,6 +2,8 @@ export type {
   Candidate,
   DiscoveryRequest,
   DiscoveryResult,
+  EclipseQuery,
+  EclipseVisit,
   Family,
   Horizon,
   Opportunity,

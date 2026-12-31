@@ -77,7 +77,8 @@ const instant = computed(() => Math.floor(g.utcNow / 60000) * 60000)
 const progress = computed(() => {
   const item = current.value
   if (!item?.playback || !g.watching) return 0
-  const fraction = (g.utcNow - item.utcMs) / (item.playback.endUtcMs - item.utcMs)
+  const start = item.playback.startUtcMs ?? item.utcMs
+  const fraction = (g.utcNow - start) / (item.playback.endUtcMs - start)
   return Math.min(100, Math.max(0, Math.round(fraction * 100)))
 })
 function fold(collapsed: boolean) {
@@ -304,6 +305,7 @@ watch(
     <SubjectNotice v-if="g.disabledReason" :item="current" />
     <div
       v-else-if="
+        !current.eclipse &&
         current.playback &&
         current.visibility !== 'blocked' &&
         (!g.surprised || g.watching || g.finished)

@@ -68,6 +68,7 @@ import type { Entry } from './simulation/arrivals'
 import type { ObservationSetup } from './observer/observationSetup'
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   provide,
   reactive,
@@ -125,6 +126,10 @@ import {
 const props = defineProps<{ start?: ObservationStart; manualCheckpoints?: boolean }>()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const transport = useTemplateRef('transport')
+const LunarVisitDock = defineAsyncComponent(
+  () => import('./components/discovery/LunarVisitDock.vue'),
+)
+const lunarDock = useTemplateRef<{ focusRate: () => void }>('lunarDock')
 const settings = ref<InstanceType<typeof ObservationDialog> | null>(null)
 const hidden = ref(false)
 const shortcuts = provideShortcuts()
@@ -667,7 +672,7 @@ function openControl(destination: Destination) {
     case 'simulationSeed':
       return showSettings(undefined, 'seed')
     case 'speed':
-      return transport.value?.focusRate()
+      return (lunarDock.value ?? transport.value)?.focusRate()
     case 'help':
       return showHelp()
     case 'lastMeteor':
@@ -1068,6 +1073,7 @@ const guide = provideGuide(observer, {
   visit: (item, source, play, started) => {
     const start = () =>
       protectExample(() => {
+        guide.releasePreview()
         exploreDialog.value?.close()
         observer.launchOpportunity(item, source, play, () => {
           savedPanels ??= { sky: skyExpanded.value, entries: entriesExpanded.value }
@@ -1090,6 +1096,20 @@ watch(
   (covered) => {
     if (covered && guide.surprising) guide.pauseSearch()
   },
+)
+const hasVisitControls = computed(
+  () =>
+    !!opportunity.value &&
+    !inspection.inspecting &&
+    !skyExpanded.value &&
+    !entriesExpanded.value &&
+    !travel.editor &&
+    !readingInFront.value &&
+    !nav.selected &&
+    !skyPanelRef.value?.folded,
+)
+const showLunarClock = computed(
+  () => hasVisitControls.value && !!opportunity.value?.eclipse && !guide.folded && !guide.expanded,
 )
 function openExplore() {
   cancelSearch()
@@ -1289,7 +1309,10 @@ const { reset: resetGestures, ...gestures } = skyGestures(
   () => (relationship.active ? null : inspection.preview),
   () => cameraMinimum.value,
   (intent) => {
-    if (intent === 'pan') inspection.follow = false
+    if (intent === 'pan') {
+      inspection.follow = false
+      if (opportunity.value?.eclipse && !inspection.inspecting) observer.lunarVisit.release()
+    }
     userNavigation()
   },
 )
@@ -1424,6 +1447,7 @@ const resetDescription = computed(() => {
   )
 })
 function resetView() {
+  if (opportunity.value?.eclipse && !inspection.inspecting) return observer.lunarVisit.reset()
   userNavigation()
   inspection.follow = false
   nav.centeredRadiant = false
@@ -2156,6 +2180,7 @@ onBeforeUnmount(() => {
         <CarbonFooter
           ref="transport"
           :replay="guidedReplay"
+          :eclipse="showLunarClock"
           :view="view"
           :minimum="cameraMinimum"
           :compact="compact"
@@ -2179,23 +2204,20 @@ onBeforeUnmount(() => {
           @skip="skip"
           @camera="showCamera"
         >
-          <template #visit>
-            <VisitDock
-              v-if="
-                opportunity &&
-                !inspection.inspecting &&
-                !skyExpanded &&
-                !entriesExpanded &&
-                !travel.editor &&
-                !readingInFront &&
-                !nav.selected &&
-                !skyPanelRef?.folded
-              "
+          <template #eclipse>
+            <LunarVisitDock
+              v-if="showLunarClock && opportunity"
+              ref="lunarDock"
+              :item="opportunity"
+              @details="nav.select('moon')"
             />
+          </template>
+          <template #visit>
+            <VisitDock v-if="hasVisitControls && !showLunarClock" />
           </template>
         </CarbonFooter>
         <MeteorActivity
-          v-if="!research && snapshot && !inspection.inspecting"
+          v-if="!research && snapshot && !inspection.inspecting && !showLunarClock"
           :app="observer"
           :available="hasActivity"
           v-model:expanded="entriesExpanded"

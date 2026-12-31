@@ -20,7 +20,7 @@ The simulation runs entirely on the client using strict TypeScript, Vue 3, Vite,
 
 **[Sun and Moon scale](docs/guides/observation.md#sun-and-moon-scale).** Search for **moon size** in Find. Choose **Enhanced** to enlarge both disks in wide views. **Astronomical** is the default. The choice stays in this browser. The [research viewer](docs/apparent-scale.md) also includes the Adaptive comparison.
 
-**[Lunar eclipses](docs/lunar-eclipses.md).** Set Chicago to March 14, 2025 at 01:59 local time and choose **Find → Moon → Center Moon**. Zoom in to see the copper shadow or look across Open Prairie as the moonlight fades. For the original three artistic comparisons run `npm run study:lunar` and open `http://127.0.0.1:5200/`.
+**[Lunar eclipses · Phase C](docs/lunar-eclipses.md).** In the local app choose **Explore → Examples → Total lunar eclipse** for Chicago on March 14, 2025. Choose **Watch eclipse** to see the prairie darken or **Visit** to open at the selected instant. Tap the Moon beside the clock for a close-up. **Explore → Eclipses** finds local opportunities, five highlights and all 459 events from 1900 through 2100. Try **Find** with “blood moon March 2026 New York” to see why moonset matters. The separate [Phase A comparison](docs/lunar-eclipses.md#review-the-same-moon-three-ways) runs with `npm run study:lunar`.
 
 ## Earlier milestone notes
 

@@ -154,7 +154,9 @@ export function createIllumination() {
     }
     setHorizontal(uniforms.moon.value, moon)
     setDirection(uniforms.lunarSun.value, moon.sunDirectionEnu)
-    uniforms.moonPhase.value = moon.fraction
+    // The weather receiver also weights diffuse fill by phase. A hidden
+    // Moon contributes neither direct light nor a share of that fill.
+    uniforms.moonPhase.value = conditions.moonlight ? moon.fraction : 0
     uniforms.moonRadius.value = conditions.moonlight ? (moon.diameterDeg * DEG) / 2 : 0
     if (extinction !== conditions.extinction) {
       extinction = conditions.extinction

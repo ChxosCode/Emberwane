@@ -24,6 +24,11 @@ export interface Collection {
   items: Opportunity[]
   source: GuideSource
 }
+export interface LunarEntry {
+  set?: Collection
+  item?: Opportunity
+  example?: boolean
+}
 interface Host {
   show(): void
   close(): void
@@ -96,6 +101,27 @@ export function createGuide(
   const source = shallowRef<GuideSource | null>(null)
   const shown = shallowRef<Collection>()
   const route = shallowRef<Collection>()
+  const lunar = shallowRef<LunarEntry>()
+  const previewPlace = ref('')
+  let stopPreview: (() => void) | undefined
+  function borrowPreview(stop?: () => void) {
+    stopPreview = stop
+  }
+  function releasePreview() {
+    stopPreview?.()
+    stopPreview = undefined
+    previewPlace.value = ''
+  }
+  function eclipses(item?: Opportunity, example = false) {
+    cancel()
+    lunar.value = { ...(item?.eclipse && shown.value ? { item, set: shown.value } : {}), example }
+  }
+  function backFromEclipses() {
+    releasePreview()
+    lunar.value = undefined
+    if (!busy.value && (!shown.value || shown.value.items.every((item) => item.eclipse)))
+      void group('night')
+  }
   const stops = shallowRef<Opportunity[]>([])
   const memory = guideMemory()
   const horizon = ref<Horizon>('night')
@@ -121,7 +147,9 @@ export function createGuide(
     return memory.opening(horizon.value, item, current.value)
   }
   function missingFor(item: Opportunity) {
-    if (same(current.value, item)) return app.visitMissing.value
+    // Eclipse previews borrow the frozen source even when revisiting the same
+    // instant. Their controls must describe what will actually be installed.
+    if (same(current.value, item) && !item.eclipse) return app.visitMissing.value
     if (item.origin !== 'local' || !source.value) return []
     return missingLayers(item, source.value.request)
   }
@@ -177,7 +205,8 @@ export function createGuide(
     try {
       const base = source.value ?? context()
       if (!base) throw Error('The sky is still preparing. Try again shortly.')
-      if (current.value && route.value?.horizon === h) present(route.value, current.value)
+      if (current.value && !current.value.eclipse && route.value?.horizon === h)
+        present(route.value, current.value)
       else present(await search(base, h, controller.signal))
     } catch (e) {
       fail(e, controller)
@@ -196,15 +225,20 @@ export function createGuide(
     prepared = undefined
     if (entry) {
       present(entry.set, entry.item)
-      if (entry.about) info.value = pick.value
-    } else if (current.value && route.value) present(route.value, current.value)
-    else {
+      if (entry.item.eclipse) eclipses(entry.item)
+      else if (entry.about) info.value = pick.value
+    } else if (current.value && route.value) {
+      present(route.value, current.value)
+      if (current.value.eclipse) eclipses(current.value)
+    } else {
       source.value = context()
       void group('night')
     }
   }
   function dismiss() {
     isOpen = false
+    releasePreview()
+    lunar.value = undefined
     memory.clear()
     cancel()
     info.value = pick.value = null
@@ -226,13 +260,18 @@ export function createGuide(
     info.value = item
   }
   function go(set: Collection, item: Opportunity, play = false, random = false, enable = false) {
-    if (same(current.value, item)) {
+    if (item.eclipse?.legacy && !lunar.value) {
+      if (isOpen) eclipses(item)
+      else reveal(set, item)
+      return
+    }
+    if (same(current.value, item) && !item.eclipse) {
       expanded.value = false
       host.close()
       if (play && !random && app.watchState.value !== 'watching') app.watchOpportunity()
       return
     }
-    const { view, fold } = fit(item)
+    const { view, fold } = item.eclipse ? { view: item.view, fold: false } : fit(item)
     const destination = { ...item, view }
     const keep = expanded.value && !isOpen && !random
     const first = isOpen || !current.value || random
@@ -308,6 +347,7 @@ export function createGuide(
     }
   }
   watch(current, (item, _, cleanup) => {
+    if (item?.eclipse) return // The observation camera follows this disk at the displayed time.
     if (item) {
       // Refit the opening for Reset and Replay. A visitor who has already
       // moved the camera keeps their own framing through a rotation.
@@ -342,6 +382,12 @@ export function createGuide(
   })
   return reactive({
     current,
+    lunar,
+    eclipses,
+    backFromEclipses,
+    previewPlace,
+    borrowPreview,
+    releasePreview,
     disabledReason,
     missingFor,
     openingFor,

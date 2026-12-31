@@ -1,8 +1,14 @@
 # Observing opportunity photographs
 
-The [Unified Guide](observing-opportunities.md) illustrates subjects with 27 small captures from Emberwane’s local O1.1 study at `ede3a26`. The guide can show these while the current sky stays on screen. Each photograph represents a kind of observation. Weather, framing, the phase of the Moon, planetary positions and other conditions can differ when visiting. Meteor photographs show two crossings during their respective windows. A visit opens at its own calculated time and can begin with a quiet stretch.
+The [Unified Guide](observing-opportunities.md) illustrates subjects with an original set of 27 small captures from Emberwane’s local O1.1 study at `ede3a26`. The guide can show these while the current sky stays on screen. Each photograph represents a kind of observation. Weather, framing, the phase of the Moon, planetary positions and other conditions can differ when visiting. Meteor photographs show two crossings during their respective windows. A visit opens at its own calculated time and can begin with a quiet stretch.
 
 The [presentation helpers](../src/components/discovery/presentation.ts) select subject images and calculate labels separately. Each date, time, compass bearing and replay duration describes the visitor’s generated opportunity. For example, the three-planet illustration uses Venus, Jupiter and Mercury even when the visitor is exploring a different trio.
+
+## Lunar eclipses
+
+Six 304 × 190 JPEGs in the [opportunity assets](../src/assets/opportunities) come from Phase B captures in the main application. The guide uses **eclipse-copper** for ordinary totality, **eclipse-deep** for July 2018, **eclipse-brief** for short totality, **eclipse-dawn** for low total eclipses, **eclipse-partial** for partial eclipses and **eclipse-penumbral** for the outer shadow alone. They are representative simulator views. The observer’s time, orientation, lighting and weather can differ.
+
+The [Phase C clock](lunar-eclipses.md#clock-tile) calculates the live detail and [photographic moments](../src/components/eclipse/EclipsePhotos.vue) from local geometry. The equal-sized shortcuts make short stages easy to select. The proportional time bar shows their relative duration. These previews are independent of the six collection images.
 
 ## Capture notes
 

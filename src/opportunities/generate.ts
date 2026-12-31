@@ -1,6 +1,6 @@
 import { inRange, civil, validZone } from '../exploration/civil'
 import { placeForSite } from '../exploration/places'
-import { MS_PER_DAY } from '../astronomy/time'
+import { MS_PER_DAY, firstUtcMs, afterLastUtcMs } from '../astronomy/time'
 import { landscapes } from '../landscapes/registry'
 import { validCometSite } from '../observer/cometSuggestion'
 import { searchSpan, nightOn, observingNight, minute, type Span } from './calendar'
@@ -13,6 +13,7 @@ import { searchWindows, type Opening } from './search'
 import { lingeringTwilight, polarOpenings, withMotion } from './transitions'
 import { selectOpportunities } from './selection'
 import { worldSamples } from './sites'
+import { lunarOpportunities, queryEclipses } from './lunarDiscovery'
 import { assessConditions, obstructed } from './visibility'
 import {
   families,
@@ -256,7 +257,17 @@ function apparitions(req: DiscoveryRequest) {
 export function generateOpportunities(req: DiscoveryRequest): DiscoveryResult {
   checkRequest(req)
   const horizon = req.horizon
+  if (req.eclipse)
+    return {
+      startUtcMs: firstUtcMs,
+      endUtcMs: afterLastUtcMs,
+      horizon,
+      items: queryEclipses(req, req.eclipse),
+    }
   const span = searchSpan(req.utcMs, req.place.zone, horizon)
+  const eclipses = lunarOpportunities(req, span)
+  if (req.family === 'lunar-eclipse')
+    return { ...span, horizon, items: selectOpportunities(eclipses, req) }
   const pool =
     horizon === 'world'
       ? [...worldwide(req), ...apparitions(req)]
@@ -275,5 +286,5 @@ export function generateOpportunities(req: DiscoveryRequest): DiscoveryResult {
     if (item?.visibility === 'clear' && item.id === original.id)
       pool[pool.indexOf(original)] = { ...item, original }
   }
-  return { ...span, horizon, items: selectOpportunities(pool, req) }
+  return { ...span, horizon, items: selectOpportunities([...pool, ...eclipses], req) }
 }

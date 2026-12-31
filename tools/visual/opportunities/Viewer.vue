@@ -44,6 +44,7 @@ const periods: Record<Horizon, string> = {
   highlights: 'Highlights',
 }
 const subjects: Record<Family, string> = {
+  'lunar-eclipse': 'Lunar eclipses',
   'moon-planet': 'Moon and planets',
   planets: 'Planets',
   dark: 'Dark sky',

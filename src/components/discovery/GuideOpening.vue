@@ -33,6 +33,8 @@ const relative = computed(() => {
   return minute < 0 ? 'Earlier' : minute > 0 ? 'Later' : 'Now'
 })
 const brief: Record<Family, string> = {
+  'lunar-eclipse':
+    'Preview the eclipse from this location, then choose a stage or watch the passage.',
   'moon-planet':
     'The Moon moves against the background sky. Compare its position beside the planet as the night progresses.',
   planets:
@@ -93,14 +95,16 @@ function stamp(t: number) {
           <button
             class="carbon-primary open-stop"
             type="button"
-            :aria-label="(active ? 'Resume ' : 'Visit ') + opening.title"
+            :aria-label="
+              (active ? 'Resume ' : item.eclipse ? 'Preview ' : 'Visit ') + opening.title
+            "
             :aria-description="
               [day(opening, true), clock(opening), opening.cue, ...opening.warnings].join(' · ')
             "
-            @click="active ? g.close() : g.visit(opening)"
+            @click="active ? g.close() : item.eclipse ? g.eclipses(item) : g.visit(opening)"
           >
             <component :is="active ? ArrowLeft : ArrowUpRight" aria-hidden="true" />
-            {{ active ? 'Resume' : 'Visit' }}
+            {{ active ? 'Resume' : item.eclipse ? 'Preview' : 'Visit' }}
           </button>
           <button
             v-if="!details"
@@ -152,7 +156,11 @@ function stamp(t: number) {
     </template>
     <SubjectNotice v-if="missing.length" :item="opening" />
     <div v-else-if="opening.playback && opening.visibility !== 'blocked'" class="transition">
-      <button class="carbon-button" type="button" @click="g.visit(opening, true)">
+      <button
+        class="carbon-button"
+        type="button"
+        @click="item.eclipse?.legacy ? g.eclipses(item) : g.visit(opening, true)"
+      >
         <Play aria-hidden="true" />{{ watchLabel(opening) }} · {{ opening.playback.speed }}×
       </button>
       <small>{{ watchDuration(opening) }}</small>

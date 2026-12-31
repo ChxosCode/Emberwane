@@ -304,6 +304,21 @@ export function checkDistribution(
       optionalAssets.set(image, 'src/assets/opportunities/' + image)
     }
   }
+  // The eclipse browser and dock are lazy. Their shared photographic
+  // controls, daylight calculations and icons ship as separate chunks.
+  if (existsSync(join(sourceRoot, 'src/components/discovery/LunarGuide.vue'))) {
+    for (const view of ['LunarGuide', 'LunarVisitDock', 'EclipsePhotos']) {
+      required.add(view + '.js')
+      required.add(view + '.css')
+    }
+    required.add('daylight.js')
+    required.add('pencil.js')
+    for (const subject of ['brief', 'copper', 'dawn', 'deep', 'partial', 'penumbral']) {
+      const image = 'eclipse-' + subject + '.jpg'
+      required.add(image)
+      optionalAssets.set(image, 'src/assets/opportunities/' + image)
+    }
+  }
   if (existsSync(join(sourceRoot, 'src/exploration/places.ts'))) {
     required.add('places.bin')
     optionalAssets.set('places.bin', 'src/assets/places.bin')

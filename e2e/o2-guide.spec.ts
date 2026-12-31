@@ -318,16 +318,21 @@ test.describe('narrow guide', () => {
     await button(page, /Visit Hale-Bopp/).tap()
     await expect(button(page, 'First stop')).toBeDisabled()
     await expect(
-      button(page, /Next · Crescent Moon and Venus · Honolulu · 18 May 2026 · 19:36/),
+      button(page, /Next · Total lunar eclipse · Tokyo · 3 Mar 2026 · 20:33/),
     ).toBeVisible()
     await button(page, 'Browse').tap()
     await expect(button(page, 'Photos')).toHaveAttribute('aria-pressed', 'true')
     await button(page, 'Dates').tap()
     await button(page, 'Photos').tap()
     await expect(button(page, 'First stop')).toBeDisabled()
+    await button(page, /Next · Total lunar eclipse · Tokyo/).tap()
+    await expect(
+      button(page, /Next · Crescent Moon and Venus · Honolulu · 18 May 2026 · 19:36/),
+    ).toBeVisible()
+    await expect(button(page, /Previous · Hale-Bopp/)).toBeVisible()
     await button(page, /Next · Crescent/).tap()
     await expect(button(page, /Next · Venus and Jupiter · Singapore/)).toBeVisible()
-    await expect(button(page, /Previous · Hale-Bopp/)).toBeVisible()
+    await expect(button(page, /Previous · Total lunar eclipse · Tokyo/)).toBeVisible()
   })
   test('Worldwide direct visit, compact browse and independent guide preferences', async ({
     page,

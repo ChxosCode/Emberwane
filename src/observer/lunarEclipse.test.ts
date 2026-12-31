@@ -50,17 +50,19 @@ it('reports each actual stage and keeps a near-total partial distinct from 100%'
   const read = (t: number) => lunarReadings(environment(skyAt(t), naturalLight))
   const total = read(peak)
   const t = Object.fromEntries(total.details)
-  expect(total.subtitle).toBe('Total lunar eclipse')
+  expect(total.subtitle).toBe('Total lunar eclipse · Totality')
   expect(t).toMatchObject({
     'Geometric phase': 'Full moon',
-    'Length of totality': '65 min 27 s',
+    'Length of totality': '65 min 28 s',
     'In Earth’s umbra': '100%',
   })
   expect(t['Totality begins']).toContain('01:26:04')
   expect(t['Totality ends']).toContain('02:31:32')
-  expect(read(Date.UTC(2025, 2, 14, 6, 26, 3)).subtitle).toBe('Partial lunar eclipse')
-  expect(read(Date.UTC(2025, 2, 14, 6, 26, 4)).subtitle).toBe('Total lunar eclipse')
-  expect(read(Date.UTC(2025, 2, 14, 9, 30)).subtitle).toBe('Penumbral lunar eclipse')
+  expect(read(Date.UTC(2025, 2, 14, 6, 26, 3)).subtitle).toBe('Total lunar eclipse · Partiality')
+  expect(read(Date.UTC(2025, 2, 14, 6, 26, 4)).subtitle).toBe('Total lunar eclipse · Totality')
+  expect(read(Date.UTC(2025, 2, 14, 9, 30)).subtitle).toBe(
+    'Total lunar eclipse · Penumbral shading',
+  )
   expect([0, 0.000002, 0.962, 0.999998, 1].map(umbralArea)).toEqual([
     '0%',
     '<0.1%',
@@ -82,6 +84,15 @@ it('reports each actual stage and keeps a near-total partial distinct from 100%'
   })
   expect(snapshot.rows.flat().join(' ')).toContain('Total lunar eclipse')
   expect(snapshot.rows.flat().join(' ')).not.toContain('100% lit')
+  expect(snapshot.rows).toContainEqual(['Local eclipse', 'Greatest eclipse'])
+})
+it('warns about moonset during totality before the later global peak in New York', () => {
+  const site = { latitudeDeg: 40.7128, longitudeDeg: -74.006, elevationM: 10 }
+  const read = (hour: number, minute: number) =>
+    lunarReadings(environment(skyAt(Date.UTC(2026, 2, 3, hour, minute, 7), site), naturalLight))
+  expect(read(11, 11).details[0]).toEqual(['Moonset in', '13 min'])
+  expect(Object.fromEntries(read(11, 11).details)['Totality above horizon']).toBe('19 min 34 s')
+  expect(read(11, 33).details[0]).toEqual(['Moon', 'Below horizon'])
 })
 it('keeps guide windows and report provenance consistent with the observed scientific revision', () => {
   const old = { ...defaultConditions, atmosphere: 2 as const }

@@ -693,11 +693,18 @@ const displayedTerms = computed(() =>
             </p>
             <h3>The Moon</h3>
             <p v-if="!inspection.inspecting">
-              For a total lunar eclipse, try Chicago on March 14, 2025 at 1:59 am local time. Choose
-              <strong>Find → Moon → Center</strong>. The Moon is nearly full, but Earth’s shadow
-              blocks direct sunlight. The copper color is an estimate. In
-              <strong>Details → More measurements</strong>, eclipse times use the local clock. The
-              Moon can set before the event ends.
+              Open <strong>Explore → Eclipses</strong> to find a view from here, or try
+              <strong>Highlights → Chicago</strong> on March 14, 2025. Tap a stage to preview it.
+              <strong>Visit</strong> opens that moment at 1×. <strong>Watch eclipse</strong> plays
+              the local passage at 600× and slows for brief totality. <strong>Leave visit</strong>
+              returns to your previous sky.
+            </p>
+            <p v-if="!inspection.inspecting">
+              Tap the Moon on the clock for a close-up. Expand the clock for both the night and the
+              eclipse. Use the arrow keys on either timeline to move by a second. Hatching marks
+              time below the horizon. The pictures show the lunar shadow alone. Clouds or terrain
+              can obstruct the actual view. The copper color during totality is an estimate.
+              <strong>Details → More measurements</strong> gives times at the observing site.
             </p>
             <p v-if="!inspection.inspecting">
               Older saved observations keep their original moonlight. To see eclipses in a copy,

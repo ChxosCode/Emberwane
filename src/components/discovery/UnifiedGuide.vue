@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  defineAsyncComponent,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -34,6 +43,9 @@ import GuideOpening from './GuideOpening.vue'
 
 const emit = defineEmits<{ examples: [] }>()
 const g = useGuide()
+const LunarGuide = defineAsyncComponent(() => import('./LunarGuide.vue'))
+const lunarPanel = useTemplateRef<{ back: () => boolean }>('lunarPanel')
+const lunarButton = useTemplateRef('lunarButton')
 const local = computed(() => g.horizon === 'night')
 const world = computed(() => g.horizon === 'world')
 const photos = computed(() => g.mode === 'photos')
@@ -60,6 +72,7 @@ const periods: Record<Horizon, string> = {
 const primary = ['night', 'year', 'world'] as const
 const secondary = ['recent', 'upcoming', 'highlights'] as const
 const symbols: Record<Family, typeof Moon> = {
+  'lunar-eclipse': MoonStar,
   'moon-planet': MoonStar,
   planets: Orbit,
   dark: Moon,
@@ -97,6 +110,7 @@ function active(item: Opportunity) {
   return g.current?.id === item.id && g.current.utcMs === item.utcMs
 }
 function preview(item: Opportunity) {
+  if (item.eclipse) return g.eclipses(item)
   g.preview(g.items.find((x) => x.id === item.id) ?? item)
   void nextTick(() => {
     if (body.value) body.value.scrollTop = 0
@@ -109,6 +123,7 @@ function group(horizon: Horizon) {
   void nextTick(() => heading.value?.focus({ preventScroll: true }))
 }
 function about(item: Opportunity) {
+  if (item.eclipse) return g.eclipses(item)
   g.details(g.items.find((x) => x.id === item.id) ?? item)
   void nextTick(() => {
     if (body.value) body.value.scrollTop = 0
@@ -116,6 +131,18 @@ function about(item: Opportunity) {
   })
 }
 function back() {
+  if (g.lunar) {
+    if (!lunarPanel.value?.back()) {
+      const examples = g.lunar.example
+      g.backFromEclipses()
+      if (examples) {
+        emit('examples')
+        return true
+      }
+      void nextTick(() => (lunarButton.value ?? heading.value)?.focus({ preventScroll: true }))
+    }
+    return true
+  }
   if (shuffle.value) {
     shuffle.value = false
     toggle.value?.focus()
@@ -156,7 +183,7 @@ watch(shuffle, (open, _, cleanup) => {
 // Remember the list separately from its details and loading states. Record
 // before Vue changes the content height and restore after the new list mounts.
 const page = computed(() =>
-  g.info || g.busy || g.surprising || g.error ? '' : g.horizon + '/' + g.mode,
+  g.lunar || g.info || g.busy || g.surprising || g.error ? '' : g.horizon + '/' + g.mode,
 )
 function remember(key: string) {
   if (key && body.value) g.saveScroll(key, body.value.scrollTop)
@@ -171,7 +198,8 @@ onMounted(restore)
 </script>
 
 <template>
-  <div class="unified-guide cw-fill" :class="{ wide: !local && photos && !g.info }">
+  <LunarGuide v-if="g.lunar" ref="lunarPanel" @back="back" />
+  <div v-else class="unified-guide cw-fill" :class="{ wide: !local && photos && !g.info }">
     <div class="cw-head">
       <button
         v-if="g.info || !local"
@@ -364,10 +392,14 @@ onMounted(restore)
                   <button
                     class="carbon-icon"
                     type="button"
-                    :aria-label="(active(item) ? 'Resume ' : 'Visit ') + item.title"
+                    :aria-label="
+                      (active(item) ? 'Resume ' : item.eclipse ? 'Preview ' : 'Visit ') + item.title
+                    "
                     :aria-description="[day(item), clock(item), ...item.warnings].join(' · ')"
                     :title="(active(item) ? 'Resume ' : 'Visit ') + item.title"
-                    @click="active(item) ? g.close() : g.visit(item)"
+                    @click="
+                      active(item) ? g.close() : item.eclipse ? g.eclipses(item) : g.visit(item)
+                    "
                   >
                     <component :is="active(item) ? ArrowLeft : ArrowUpRight" aria-hidden="true" />
                   </button>
@@ -380,6 +412,15 @@ onMounted(restore)
     </div>
     <div v-if="!g.info" class="doors" role="group" aria-label="Look further">
       <template v-if="local">
+        <button
+          ref="lunarButton"
+          type="button"
+          aria-label="Lunar eclipses"
+          class="carbon-button eclipses"
+          @click="g.eclipses()"
+        >
+          <MoonStar :size="15" aria-hidden="true" />Eclipses
+        </button>
         <button type="button" class="carbon-button" @click="group('year')">
           <CalendarDays aria-hidden="true" />Year ahead
         </button>

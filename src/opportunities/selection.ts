@@ -4,6 +4,7 @@ import { hour } from './calendar'
 import type { Candidate, DiscoveryRequest, Opportunity } from './types'
 
 const bonus: Record<Candidate['family'], number> = {
+  'lunar-eclipse': 0.12,
   'moon-planet': 0.2,
   planets: 0.18,
   geography: 0.25,
@@ -48,7 +49,10 @@ export function openingScore(x: Opportunity, req: DiscoveryRequest) {
 }
 
 export function selectOpportunities(pool: readonly Opportunity[], req: DiscoveryRequest) {
-  const cap = req.limit ?? (req.horizon === 'night' ? 5 : 8)
+  // Long itineraries can admit a rare eclipse without squeezing out a
+  // conventional stop. Preserve the short night and explicit size limits.
+  const additional = !req.family && pool.some((x) => x.eclipse) ? 1 : 0
+  const cap = req.limit ?? (req.horizon === 'night' ? 5 : 8 + additional)
   const remaining = pool.slice()
   const chosen: Opportunity[] = []
   function rank(x: Opportunity) {

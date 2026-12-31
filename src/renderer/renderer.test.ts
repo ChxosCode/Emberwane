@@ -353,6 +353,14 @@ it('separates sharp sources, reuses the active volume and releases it after a fa
     renderer.setView({ azimuth: 200, altitude: 30, fov: 72 }, eclipseSky, eclipse)
     expect(volume.uniforms.eclipseLight!.value).toBe(eclipse.eclipseLight)
     expect(volume.uniforms.eclipseRadii!.value.x).toBe(eclipse.eclipse!.umbraKm)
+    renderer.setView(
+      { azimuth: 200, altitude: 30, fov: 72 },
+      eclipseSky,
+      environment(eclipseSky, { ...eclipse.conditions, moonlight: false }),
+    )
+    expect(receiver.material.uniforms.moonPhase!.value).toBe(0)
+    expect(receiver.material.uniforms.moonRadius!.value).toBe(0)
+    expect(receiver.material.uniforms.eclipseLight!.value).toBe(1)
     renderer.setView({ azimuth: 0, altitude: 30, fov: 65 }, sky, env)
     expect(receiver.material.uniforms.eclipseLight!.value).toBe(1)
     expect(volume.uniforms.eclipseRadii!.value.x).toBe(0)

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { research } from '../exploration/research'
+import eclipsePhoto from '../assets/opportunities/eclipse-copper.jpg?no-inline'
 import UnifiedGuide from './discovery/UnifiedGuide.vue'
 import { useGuide } from '../opportunities/guide'
 import { observingVisits } from '../exploration/visits'
@@ -150,6 +151,10 @@ const examplesOpen = ref(false)
 const unified = ref<InstanceType<typeof UnifiedGuide>>()
 const backToGuide = ref<HTMLButtonElement>()
 const guideVisible = computed(() => guiding.value && !examplesOpen.value)
+function eclipseExample() {
+  examplesOpen.value = false
+  guide.eclipses(undefined, true)
+}
 function examplesPage(open: boolean) {
   if (open) guide.pauseSearch()
   else if (!guide.items.length) void guide.retry()
@@ -342,6 +347,7 @@ watch(
         <CarbonWorkspace
           :page="library.host ? 'library' : 'explore'"
           :held-zone="guideVisible && !library.host ? zone : undefined"
+          :preview-place="guideVisible && !library.host ? guide.previewPlace : undefined"
           :plain="!!library.host && plain"
           :locked="!!library.host && (library.busy || library.page !== 'list')"
           @live="emit('live', $event)"
@@ -485,6 +491,20 @@ watch(
                 </button>
               </div>
               <div class="options" role="group" aria-label="Guided examples">
+                <button
+                  v-if="guiding && (selected === 'All' || selected === 'Skies')"
+                  type="button"
+                  class="visit ui-button"
+                  aria-label="Total lunar eclipse in Chicago"
+                  @click="eclipseExample"
+                >
+                  <img :src="eclipsePhoto" alt="" loading="lazy" />
+                  <span
+                    ><strong>Total lunar eclipse</strong
+                    ><small>Chicago · 14 March 2025 · Open Prairie</small></span
+                  >
+                  <ChevronRight aria-hidden="true" :size="15" />
+                </button>
                 <button
                   v-for="id in visibleExamples"
                   :key="id"

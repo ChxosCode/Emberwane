@@ -18,7 +18,10 @@ const pairing = night.find((o) => o.key === 'Moon-Venus')!
 it('keeps arranged trips independent of the display preference, including historical dates', () => {
   const dates = itinerary(world, 'world', 'time')
   expect(dates[0]?.key).toBe('hale-bopp')
-  expect(nextStop(dates, 0, false, site.utcMs)?.place.name).toBe('Honolulu')
+  expect(nextStop(dates, 0, false, site.utcMs)).toMatchObject({
+    place: { name: 'Tokyo' },
+    eclipse: { event: { id: '2026-03-03' } },
+  })
   const photos = itinerary(world, 'world', 'photos')
   expect(photos).toEqual(world)
   expect(photos[0]?.key).toBe('midnight-sun')

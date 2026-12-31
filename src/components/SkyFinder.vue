@@ -60,7 +60,9 @@ const visits = computed(() =>
       kind: 'opportunity',
       key: 'opportunity:' + item.id,
       group: 'Observing opportunities',
-      name: 'Visit ' + item.title + ' · ' + item.place.name,
+      name: item.eclipse
+        ? 'Preview ' + item.title + ' · ' + item.place.name + ' · ' + day(item, true)
+        : 'Visit ' + item.title + ' · ' + item.place.name,
       subtitle:
         day(item, true) +
         ' · ' +
@@ -203,7 +205,11 @@ function choose(item: SearchResult, aim = false) {
   preview.value = null
   if (item.kind === 'opportunity') {
     const { set, item: opening } = item.suggestion
-    if (guide.current?.id === opening.id && guide.current.utcMs === opening.utcMs) emit('close')
+    if (opening.eclipse) {
+      emit('close')
+      void nextTick(() => guide.reveal(set, opening))
+    } else if (guide.current?.id === opening.id && guide.current.utcMs === opening.utcMs)
+      emit('close')
     else guide.visitFound(set, opening)
   } else if (item.kind === 'place') emit('place', item.place)
   else if (item.kind === 'setup') emit('setup', item.showerId)

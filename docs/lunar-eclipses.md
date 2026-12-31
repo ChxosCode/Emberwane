@@ -2,7 +2,25 @@
 
 [Roadmap](roadmap.md) · [Celestial events](feature-backlog.md#celestial-events) · [Sun and Moon scale](apparent-scale.md)
 
-**Phase B · Local application.** Penumbral shading, partial eclipses and totality occur automatically in new astronomical observations. [Try the March 2025 eclipse](guides/observation.md#observe-a-lunar-eclipse) and select the Moon to see the current stage. Its details distinguish the geometric phase, area in shadow and event timing in the observing site’s time zone. Changing site can hide the Moon without changing the event. Find recognizes “eclipse” during the event. Eclipse-specific Explore suggestions and guided replay remain for Phase C.
+**Phase C · Local application.** [Try Chicago over Open Prairie](guides/observation.md#observe-a-lunar-eclipse) with **Explore → Examples → Total lunar eclipse**. Choose **Visit** for the previewed instant or **Watch eclipse** for the passage. Phase B’s natural eclipses also occur during ordinary time travel. The [Phase A research viewer](#review-the-same-moon-three-ways) retains the original artistic comparisons. Publishing the application is a separate decision.
+
+## Discovery and guided observation
+
+**Explore → Eclipses** opens a collection within the [Unified Guide](observing-opportunities.md). **From here** starts at the held simulation instant. It searches ahead for the next passage above the local horizon, even beyond the five-year recommendation window. A deep partial high in a dark sky can earn the recommendation ahead of a total eclipse low at dawn. **Highlights** offers Chicago in March 2025, Johannesburg in July 2018, Honolulu in April 2015, New York in March 2026 and Atacama in August 2026.
+
+**By year** groups the 459 events from 1900 through 2100 by the UTC year of greatest eclipse. A [catalog entry](../src/astronomy/lunarCatalog.ts) uses that UTC date as its identity. **Find** can also match a local date, eclipse type or “blood moon”. For example, greatest eclipse on December 31, 2028 UTC falls on January 1, 2029 in Tokyo. A hidden event stays available by date. **Other locations** compares up to three alternatives from a bounded set of destinations. **Same instant** preserves UTC across a change of site. Selecting the destination itself opens its recommended time.
+
+The [worker](../src/opportunities/lunarDiscovery.ts) enumerates astronomical contacts directly. The ordinary guide’s coarse search cadence and five-minute window threshold do not apply. The [local calculation](../src/astronomy/lunarVisibility.ts) finds the intervals during which the Moon's center is at or above the geometric horizon, including separate intervals around a low culmination. The first displayed second in each new stage defines its clock boundary. Local duration uses the overlap with those same boundaries. Terrain, haze, sky brightness and simulated clouds are separate from these geometric times. The [opening](../src/opportunities/eclipseOpening.ts) can offer a clearer instant in the same stage and retain the original. Neither the ranking nor the illustrative horizon predicts real observing conditions.
+
+Try New York on March 3, 2026. At about 06:11 EST the Moon’s center has roughly 13 minutes above the horizon. It sets around 06:24, before greatest eclipse at 06:33:46. The event is still a total lunar eclipse. The current stage, the Moon's geometric phase and local visibility answer different questions.
+
+### Clock Tile
+
+The [preview](../src/observer/eclipsePreview.ts) borrows the sky while the source observation is held. Scrubbing, choosing a photograph or zooming changes the preview. Closing it releases the preview session. Local visits retain configured conditions and weather timing. An older observation can preview and visit with updated eclipse lighting without rewriting its saved opening. If Moonlight is disabled, enabling it for the visit leaves accelerated playback for an explicit **Watch** action.
+
+The [eclipse clock](../src/components/eclipse/EclipseClock.vue) combines the ordinary transport with a live lunar tile. Select the tile for a tracked close-up or a return to wide framing. The camera releases on a pan. **Follow Moon** restores tracking. **Photos** offers equally accessible moments independent of their duration. Expanding the clock adds the observing night, proportional eclipse interval and **Stages**. Hatching describes the geometric horizon. The [tile](../src/components/eclipse/lunarTile.ts) illustrates the shadow at the selected time and orientation. Consult the sky for weather, local contrast and terrain.
+
+[Guided playback](../src/observer/lunarVisit.ts) has its own start and end, separate from the recommended instant. It normally runs at 600× with up to five minutes of context on either side. When the observable part of totality would last under three seconds on screen, up to five simulated minutes slow to 60×. In Honolulu on April 4, 2015 the 4 min 52 s of totality take almost five seconds on screen. Seeking pauses. Play resumes, Replay restarts and completing the sequence returns to 1×. Saving during guided acceleration keeps the displayed instant at 1×. The temporary camera and replay sequence stay out of saved files. A visit retains a single return to the original sky.
 
 ## From the study to the sky
 
@@ -12,7 +30,7 @@ New skies include the eclipse calculation in observation format 8 and checkpoint
 
 ## Review the same Moon three ways
 
-Run `npm run study:lunar` and open `http://127.0.0.1:5200/`. It starts paused in Chicago on March 14, 2025 at 01:58:48 CDT, the nearest whole second to calculated greatest eclipse. The opening uses Open Prairie, Enhanced scale and Atmospheric rendering.
+**Phase A · Research viewer.** Run `npm run study:lunar` and open `http://127.0.0.1:5200/`. It starts paused in Chicago on March 14, 2025 at 01:58:48 CDT, the nearest whole second to calculated greatest eclipse. The opening uses Open Prairie, Enhanced scale and Atmospheric rendering. The following controls belong to the study.
 
 1. Choose **Detail** or open `http://127.0.0.1:5200/?fov=2&split`. Drag the divider across the disk. The top selector chooses the left image. The treatment buttons choose the right one. Swap reverses them. All three share one observation, camera, weather field, time and environmental light.
 2. Choose **Replay** to follow the complete event. The timeline shows the outer shading, umbral passage and totality as nested bands. Step to a contact with the arrows beside **Peak**, or choose any contact in **Readings**. Scrubbing pauses. Play resumes from the cursor. The 600× replay includes five minutes on each side and runs about 37 seconds for Chicago. It stops at the end. For a short totality, jump to its beginning and play at 10× or 60×.
@@ -99,6 +117,8 @@ A short Chromium Metal check at 1280 × 800 and 600× playback sampled 96 warmed
 
 ### Repeating the checks
 
+- `npm test -- src/opportunities src/components/eclipse src/observer/lunarVisit.test.ts` exercises the discovery catalog, local windows, viewing times, camera, timing and stage shortcuts.
+- `npx playwright test e2e/eclipse-discovery.spec.ts e2e/eclipse-clock.spec.ts --workers=1` exercises the integrated guide, preview, playback, saved views, legacy behavior and compact clock.
 - `npm test -- tools/visual/lunar src/observer/lunarEclipse.test.ts src/persistence/lunarEclipses.test.ts` exercises geometry, scene setup, dated visibility, shader integration and illumination.
 - `npx playwright test e2e/lunar-*.spec.ts` covers time travel, compact readings, switching lighting, clouds, copy upgrades, map recovery and graphics interruption.
 - With the viewer running, `npm run check:lunar -- --replay --out release-evidence/lunar` visits all nine skies, records the three treatments, compares per-pixel split and full frames, and checks reference restoration, camera scale, clouds, local visibility, a custom UTC, compact controls and a complete replay. Omit `--replay` for the short pass. Both server and browser check accept `--port` after npm’s `--`.

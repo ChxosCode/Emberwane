@@ -12,6 +12,7 @@ export interface Suggestion {
 }
 const regions = new Map(observingSites.map((s) => [s.place.name, s.region]))
 const aliases: Record<string, string> = {
+  'lunar-eclipse': 'lunar eclipse blood moon',
   'milky-way': 'galaxy galactic center',
   meteors: 'shower shooting stars',
   twilight: 'sun horizon',
@@ -74,6 +75,23 @@ export function useSuggestions(input: () => string | null) {
       const timer = window.setTimeout(
         async () => {
           try {
+            // Find must reach a dated eclipse even outside the ranked windows.
+            if (text && /\beclips|\bblood\s*moon/i.test(text)) {
+              const horizon = 'highlights' as const
+              const { items } = await client.search(
+                {
+                  ...base.request,
+                  horizon,
+                  eclipse: { mode: 'search', query: text },
+                  viewport: { width: innerWidth, height: innerHeight },
+                },
+                signal,
+              )
+              signal.throwIfAborted()
+              const set: Collection = { source: base, horizon, items: [...items] }
+              matches.value = items.slice(0, 6).map((item) => ({ item, set }))
+              return
+            }
             const horizons: Horizon[] = text ? ['night', 'world', 'year', 'highlights'] : ['night']
             for (const horizon of horizons) {
               const { items } = await client.search(

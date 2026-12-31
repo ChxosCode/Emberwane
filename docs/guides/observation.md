@@ -16,11 +16,13 @@ Open **Explore** to hold the sky while you choose. The guide starts at your obse
 
 **Sky** leads with your current visit. Select **About** for the subject and opening details. If you turn off a required layer during Watch, the replay pauses. Use the offered control, such as **Enable sunlight**, to restore the required setting. Choose **Watch** again when ready.
 
-**Year ahead** looks for opportunities at your site. **Worldwide** includes seasonal views elsewhere and historical comet appearances on their own dates. Here photos and dated rows visit directly. Use the information button to read about a view first. Try **Recent 7 nights**, **Upcoming 30 nights** or **Highlights** for more choices at your site.
+**Year ahead** looks for opportunities at your site. **Worldwide** includes seasonal views elsewhere, lunar eclipses and historical comet appearances on their own dates. Most photos and dated rows visit directly. An eclipse opens a preview where you can select a stage first. Use the information button to read about a view. Try **Recent 7 nights**, **Upcoming 30 nights** or **Highlights** for more choices at your site.
 
 **Surprise me** chooses a view for you. The arrow beside it switches between **Anywhere** and your site only. **Another** tries a different subject when available. Surprise uses its own session randomness, so it leaves the meteor seed alone. The guide remembers deliberate visits during this session to vary similar recommendations. Reopening the same night keeps its ranking under the same conditions. Reloading clears this history.
 
 Try “Venus”, “dawn” or “Chile” in **Find**. Results under **Observing opportunities** beginning with **Visit** open a temporary view directly. Choose **Preview** on a suggestion in **Sky** to review it in the guide. If you want a particular meteor crossing, choose **Explore → Examples**. A calculated shower window can include quiet stretches.
+
+Try **Explore → Eclipses** for a local lunar eclipse, or choose **Explore → Examples → Total lunar eclipse** for a guided view over Chicago. See [Observe a lunar eclipse](#observe-a-lunar-eclipse) for the clock, photographs and moonset.
 
 ## Replay your first meteor
 
@@ -109,11 +111,21 @@ The object card identifies an enlarged disk. **Details → More measurements** a
 
 ### Observe a lunar eclipse
 
-Eclipses happen as time passes. Try Chicago on March 14, 2025. Set the clock to **01:20** local time, choose **Keep time**, then **Find → Moon → Center Moon**. Look for the last sunlit edge. At **01:59** the Moon is deep inside Earth’s shadow. Zoom out to compare the stars and the light on Open Prairie. The Moon moves as time passes, so center it again after a large jump.
+Choose **Explore → Examples → Total lunar eclipse** to preview Chicago on March 14, 2025. Move the time slider or select a photograph to see the shadow change. Close Explore to return to the sky you were viewing. **Visit** opens the selected time at normal speed. **Watch eclipse** starts at the beginning of the local sequence. Look for the last sunlit edge, then watch the stars and the light on Open Prairie.
+
+- Tap the Moon beside the clock to switch between the landscape and a tracked close-up. Pan to release the camera. Choose **Follow Moon** to bring it back. The wide view respects your [Sun and Moon scale](#sun-and-moon-scale) preference.
+- **Photos** opens shortcuts to moments such as **Totality** and **Peak**. The photographs show the changing shadow. The time bar shows how long each stage lasts. Expand the clock for the whole observing night and **Stages** for exact local times. Hatching marks time below the horizon. Clouds and hills can hide the Moon earlier.
+- Moving the cursor pauses the sequence. **Play** continues from there. **Replay** returns to the beginning. Short passages through totality slow down automatically. Changing the speed yourself returns control to you. **Save observation** keeps the current view separately. **Leave visit** restores the sky you left.
+
+For events near your site, choose **Explore → Eclipses → From here**. The search starts at the time shown in the simulation. **Next visible here** is the first event with some of the Moon’s passage above the horizon. **Recommended** favors a rewarding view within five years. Check the warnings for your simulated weather and landscape. Where available, compare **Clearer** and **Original**. Choose **Highlights** for five examples or **By year** to browse 1900–2100. The year follows greatest eclipse in UTC. The displayed date follows the observing site.
+
+Try “blood moon March 2026 New York” in **Find**. The suggested view is before moonset. Choose **Viewing details → Greatest eclipse** to see why the Moon has disappeared, then **Best here** to return. **Other locations** offers another site at the same instant or its own recommended time. An eclipse entirely below the horizon here has no local replay.
+
+Eclipses also happen during ordinary time travel. In Chicago, set March 14, 2025 at **01:20**, choose **Keep time**, then **Find → Moon → Center Moon**. At **01:59** the Moon is deep inside Earth’s shadow. Center it again after a large time jump.
 
 Select the Moon to read the current stage. **Details → More measurements** gives local times. In a close-up, tap the folded Moon heading to reveal the readings. The percentage in Earth’s umbra describes how much of the disk lies in its central shadow. The Moon can remain geometrically full even while it looks copper-colored. The outer shadow alone can be difficult to see. The times apply even if the Moon sets or clouds hide it. Keep **Moonlight** on to see the Moon. Switching it off hides the disk and removes its light from the scene. The eclipse continues on the same clock.
 
-Older observations keep their original lighting. To see an eclipse in one, open **Library**, choose the saved observation’s **Options → Duplicate**, and select **Use eclipse lighting**. Open the resulting copy when ready.
+Older observations keep their original lighting. A temporary eclipse visit uses updated lighting and leaves the original untouched. If Moonlight is off, choose **Visit with moonlight**, then **Watch** when ready. To upgrade a saved copy, open **Library**, choose the saved observation’s **Options → Duplicate**, and select **Use eclipse lighting**.
 
 ## Try a cloudy sky
 

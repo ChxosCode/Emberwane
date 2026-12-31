@@ -1,10 +1,12 @@
-import { inject, onScopeDispose, provide, ref, type InjectionKey, type Ref } from 'vue'
+import { inject, onScopeDispose, provide, ref, shallowRef, type InjectionKey, type Ref } from 'vue'
 import { loadLunarSurface } from '../renderer/lunarSurface'
 import type { Environment } from '../simulation/visibility/environment'
 
 type State = 'idle' | 'loading' | 'ready' | 'fallback'
 interface Control {
   readonly status: Ref<State>
+  readonly image: () => HTMLImageElement | undefined
+  readonly request: () => void
   retry: () => void
 }
 
@@ -15,7 +17,7 @@ const key: InjectionKey<Control> = Symbol('lunarSurface')
 export function provideLunarSurface(invalidate: () => void) {
   const status = ref<State>('idle')
   let retrying = false
-  let image: HTMLImageElement | undefined
+  const image = shallowRef<HTMLImageElement>()
   let pending: AbortController | undefined
   async function load() {
     const request = new AbortController()
@@ -24,14 +26,14 @@ export function provideLunarSurface(invalidate: () => void) {
     const timer = setTimeout(() => request.abort(), 30000)
     try {
       const loaded = await loadLunarSurface(request.signal, retrying)
-      if (pending === request) image = loaded
+      if (pending === request) image.value = loaded
     } catch {
       if (pending === request) status.value = 'fallback'
     } finally {
       clearTimeout(timer)
       if (pending === request) {
         pending = undefined
-        if (image) invalidate()
+        if (image.value) invalidate()
       }
     }
   }
@@ -49,18 +51,24 @@ export function provideLunarSurface(invalidate: () => void) {
       status.value === 'fallback'
     )
       return
-    if (!image) void load()
+    if (!image.value) void load()
     else if (!renderer.lunarMapped) {
-      if (renderer.setLunarSurface(image)) {
+      if (renderer.setLunarSurface(image.value)) {
         status.value = 'ready'
       } else status.value = 'fallback'
     }
   }
   provide(key, {
     status,
+    // An eclipse guide can show the Moon before the observer's current
+    // sky has risen. Reuse the same fetch, validation and retry policy.
+    image: () => image.value,
+    request() {
+      if (!pending && !image.value && status.value === 'idle') void load()
+    },
     retry() {
       if (status.value !== 'fallback') return
-      retrying = !image
+      retrying = !image.value
       status.value = 'idle'
       invalidate()
     },
@@ -68,12 +76,12 @@ export function provideLunarSurface(invalidate: () => void) {
   onScopeDispose(() => {
     pending?.abort()
     pending = undefined
-    image = undefined
+    image.value = undefined
   })
   return {
     frame,
     interrupt() {
-      if (image) status.value = 'idle'
+      if (image.value) status.value = 'idle'
     },
   }
 }

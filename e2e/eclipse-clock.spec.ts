@@ -1,0 +1,115 @@
+import { expect, test, type Page } from '../tools/release/browser'
+import { scanAccessibility } from '../tools/release/accessibility'
+import { cloudBrowser } from './fixtures/cloudWeather'
+import { waitForSurvey } from './tools'
+
+cloudBrowser()
+test.setTimeout(60000)
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: typeof name === 'string' })
+const clock = (page: Page) => page.getByRole('region', { name: 'Eclipse clock', exact: true })
+const time = (page: Page) => page.getByLabel('Simulation UTC', { exact: true })
+const speed = (page: Page) => page.getByLabel('Playback speed', { exact: true })
+const zoom = (page: Page) => page.getByRole('slider', { name: 'Field of view', exact: true })
+const ready = { timeout: 20000 }
+async function chicago(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-05-19T02:00:00Z'))
+  await page.goto('/')
+  await button(page, 'Pause').click()
+  await waitForSurvey(page)
+  const home = await time(page).getAttribute('datetime')
+  const fov = await zoom(page).inputValue()
+  await button(page, 'Explore').click()
+  await button(page, 'Lunar eclipses').click()
+  await button(page, 'Highlights').click()
+  await button(page, /^Preview Total lunar eclipse · Chicago · 14 Mar 2025/).click(ready)
+  await expect(page.getByRole('slider', { name: 'Eclipse preview time' })).toBeVisible()
+  await expect(button(page, /^Preview Totality · 14 Mar 2025 · 01:26:04/)).toBeVisible()
+  await button(page, 'Visit').click()
+  await expect(clock(page)).toBeVisible(ready)
+  await button(page, 'Pause').click()
+  await expect(time(page)).toHaveAttribute('datetime', /^2025-03-14T06:5/)
+  return { home: home!, fov }
+}
+
+test('Clock Tile scrubs inside a visit, pauses at the chosen photo and restores the original sky', async ({
+  page,
+}) => {
+  const { home, fov } = await chicago(page)
+  await button(page, 'Photos').click()
+  await button(page, /^Jump to Totality · 14 Mar 2025 · 01:26:04/).click()
+  await expect(time(page)).toHaveAttribute('datetime', '2025-03-14T06:26:04.000Z')
+  const slider = clock(page).getByRole('slider', { name: 'Eclipse time' })
+  await slider.press('ArrowLeft')
+  await expect(time(page)).toHaveAttribute('datetime', '2025-03-14T06:26:03.000Z')
+  await expect(slider).toHaveAttribute('aria-valuetext', /01:26:03 CDT/)
+  await expect(clock(page)).toContainText('Partiality')
+  await slider.press('ArrowRight')
+  await expect(time(page)).toHaveAttribute('datetime', '2025-03-14T06:26:04.000Z')
+  await expect(clock(page)).toContainText('Totality')
+  await button(page, 'Expand clock').click()
+  await expect(clock(page)).toContainText('65 min 28 s')
+  await expect(clock(page).getByRole('slider', { name: 'Observing night' })).toBeVisible()
+  await scanAccessibility(page, 'Expanded eclipse clock')
+  await button(page, 'Stages').click()
+  await button(page, /^Greatest eclipse/).click()
+  await expect(time(page)).toHaveAttribute('datetime', '2025-03-14T06:58:48.000Z')
+  await button(page, 'Collapse clock').click()
+  await button(page, 'Moon close-up').click()
+  await expect(zoom(page)).toHaveValue('3')
+  await expect(button(page, 'Following Moon')).toBeVisible()
+  // Vue's pointer capture and canvas listeners compare wall-clock stamps.
+  // Advance only the mocked wall clock beyond the mount timestamp.
+  await page.clock.setFixedTime(new Date('2026-05-19T02:00:01Z'))
+  await page.mouse.move(625, 250)
+  await page.mouse.down()
+  await page.mouse.move(760, 275, { steps: 5 })
+  await page.mouse.up()
+  await expect(button(page, 'Follow Moon')).toBeVisible()
+  await button(page, 'Follow Moon').click()
+  await expect(button(page, 'Following Moon')).toBeVisible()
+  await button(page, 'Return to wide view').click()
+  await expect(zoom(page)).toHaveValue('72')
+  await expect(time(page)).toHaveAttribute('datetime', '2025-03-14T06:58:48.000Z')
+  await button(page, 'Leave visit').click()
+  await expect(clock(page)).toHaveCount(0)
+  await expect(time(page)).toHaveAttribute('datetime', home)
+  await expect(zoom(page)).toHaveValue(fov)
+  await expect(button(page, 'Play')).toBeVisible()
+})
+
+test.describe('Eclipse clock at phone width', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('keeps playback reachable through expansion, rotation and a timed jump', async ({
+    page,
+  }) => {
+    await chicago(page)
+    await button(page, 'Watch eclipse').tap()
+    await expect(speed(page)).toHaveValue('600')
+    await button(page, 'Expand clock').tap()
+    await button(page, /^Jump to Peak · 14 Mar 2025/).tap()
+    await expect(button(page, 'Play')).toBeInViewport()
+    await expect(speed(page)).toHaveValue('600')
+    await expect(time(page)).toHaveAttribute('datetime', '2025-03-14T06:58:48.000Z')
+    await page.setViewportSize({ width: 568, height: 320 })
+    await expect(button(page, 'Play')).toBeInViewport()
+    await expect(button(page, 'Replay eclipse')).toBeInViewport()
+    await button(page, /^Jump to Return · 14 Mar 2025/).tap()
+    await expect(time(page)).toHaveAttribute('datetime', '2025-03-14T07:31:32.000Z')
+    await expect(button(page, 'Play')).toBeInViewport()
+    await button(page, 'Moon close-up').tap()
+    await expect(button(page, 'Following Moon')).toBeInViewport()
+    // The tracking control must never occupy the compact rail's Find button.
+    await button(page, 'Find').tap({ trial: true, timeout: 3000 })
+    await button(page, 'Return to wide view').tap()
+    await button(page, 'Play').tap()
+    await expect(button(page, 'Pause')).toBeInViewport()
+    await expect(speed(page)).toHaveValue('600')
+    await button(page, 'Pause').tap()
+    await page.setViewportSize({ width: 320, height: 680 })
+    await button(page, 'Collapse clock').tap()
+    await expect(button(page, 'Moon close-up')).toBeInViewport()
+    await expect(button(page, 'Play')).toBeInViewport()
+    await expect(clock(page)).toBeInViewport({ ratio: 1 })
+  })
+})
