@@ -6,6 +6,7 @@ import {
   wrapDegrees,
   type Horizontal,
 } from '../astronomy/frames'
+import { smoothFraction } from './diskScale'
 import { lunarAt } from '../astronomy/lunar'
 import { observeAt } from '../astronomy/observation'
 import type { Opportunity, Viewport } from '../opportunities/types'
@@ -57,9 +58,10 @@ export function pacedUtc(item: Opportunity, from: number, proposed: number) {
 export const lunarCloseFov = 3
 
 export function lunarWideFov(viewport: Viewport) {
-  // Portrait needs a little more vertical room for the prairie below
-  // the Moon, especially when the clock is expanded.
-  return viewport.height > viewport.width ? 94 : 72
+  // The available preview can cross square as a caption wraps. Keep the
+  // prairie in tall views without changing the lens abruptly at that point.
+  const aspect = viewport.height / Math.max(1, viewport.width)
+  return 72 + 22 * smoothFraction(aspect - 1)
 }
 
 /** Project the Moon into the available rectangle of an upright camera.
@@ -97,7 +99,13 @@ export function lunarAim(
 
 export function eclipseAim(item: Opportunity, utcMs: number, close: boolean, viewport: Viewport) {
   const moon = lunarAt(observeAt({ site: item.site, epochUtcMs: utcMs }, 0))
-  return lunarAim(moon, item.targets[0], close ? lunarCloseFov : lunarWideFov(viewport), viewport)
+  // On a short preview, a low Moon needs less vertical sky above it.
+  // Use the opening altitude so the lens stays fixed while scrubbing.
+  const anchor = item.targets[0]
+  const short = smoothFraction((460 - viewport.height) / 180)
+  const low = smoothFraction((48 - (anchor?.altitudeDeg ?? 48)) / 32)
+  const wide = lunarWideFov(viewport) - 20 * short * low
+  return lunarAim(moon, anchor, close ? lunarCloseFov : wide, viewport)
 }
 
 // The upright camera cannot aim below 0°. If the dock reaches the horizon,

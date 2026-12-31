@@ -31,6 +31,9 @@ it('preserves ordinary lunar phase and sightlines and updates the light only whe
   const hidden = environment(tokyo, naturalLight)
   expect(hidden.eclipse).toEqual(current.eclipse)
   expect(hidden.moon.altitudeDeg).toBeLessThan(0)
+  expect(Object.fromEntries(lunarReadings(hidden).details)['Visible totality']).toBe(
+    'Below horizon',
+  )
   expect(hidden.zenith).toEqual(environment(tokyo, defaultConditions).zenith)
   const off = environment(near, { ...naturalLight, moonlight: false })
   expect(off.eclipse).toEqual(current.eclipse)
@@ -57,6 +60,7 @@ it('reports each actual stage and keeps a near-total partial distinct from 100%'
     'In Earth’s umbra': '100%',
   })
   expect(t['Totality begins']).toContain('01:26:04')
+  expect(t).not.toHaveProperty('Visible totality')
   expect(t['Totality ends']).toContain('02:31:32')
   expect(read(Date.UTC(2025, 2, 14, 6, 26, 3)).subtitle).toBe('Total lunar eclipse · Partiality')
   expect(read(Date.UTC(2025, 2, 14, 6, 26, 4)).subtitle).toBe('Total lunar eclipse · Totality')
@@ -91,7 +95,10 @@ it('warns about moonset during totality before the later global peak in New York
   const read = (hour: number, minute: number) =>
     lunarReadings(environment(skyAt(Date.UTC(2026, 2, 3, hour, minute, 7), site), naturalLight))
   expect(read(11, 11).details[0]).toEqual(['Moonset in', '13 min'])
-  expect(Object.fromEntries(read(11, 11).details)['Totality above horizon']).toBe('19 min 34 s')
+  expect(Object.fromEntries(read(11, 11).details)).toMatchObject({
+    'Visible totality': '19 min 34 s',
+    'Length of totality': '58 min 20 s',
+  })
   expect(read(11, 33).details[0]).toEqual(['Moon', 'Below horizon'])
 })
 it('keeps guide windows and report provenance consistent with the observed scientific revision', () => {

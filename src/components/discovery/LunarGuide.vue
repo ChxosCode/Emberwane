@@ -19,6 +19,7 @@ import {
   ChevronRight,
   Earth,
   Eye,
+  EyeOff,
   Info,
   MapPin,
   MoonStar,
@@ -35,9 +36,16 @@ import type { EclipseQuery, Opportunity } from '../../opportunities/types'
 import { observationContext } from '../../observer/savedObservationContext'
 import { useEclipsePreview } from '../../observer/eclipsePreview'
 import { watchDurationMs } from '../../observer/lunarVisit'
-import { instantLabel, stageList, localDuration, aboveHorizon } from '../eclipse/timing'
+import {
+  instantLabel,
+  stageList,
+  localDuration,
+  aboveHorizon,
+  photoMoments,
+} from '../eclipse/timing'
 import EclipsePreview from '../eclipse/EclipsePreview.vue'
-import { photo, day } from './presentation'
+import LunarTile from '../eclipse/LunarTile.vue'
+import { eclipseCard } from './eclipseCards'
 
 const emit = defineEmits<{ back: [] }>()
 const g = useGuide()
@@ -62,7 +70,14 @@ const error = ref('')
 const list = shallowRef<Collection>()
 const selected = shallowRef<Opportunity>()
 const cursor = ref(0)
-const closeUp = ref(false)
+// A hidden stage parks the close-up, including during same-instant trips.
+const requestedClose = ref(false)
+const closeUp = computed(() => {
+  const item = selected.value
+  return (
+    requestedClose.value && !!item?.eclipse && aboveHorizon(item.eclipse, item.site, cursor.value)
+  )
+})
 const details = ref(false)
 const initial = entry.item
 const held = shallowRef<{ set: Collection; item: Opportunity; at: number; zoom: boolean }>()
@@ -82,6 +97,13 @@ const warning = computed(
 const choices = computed(() => list.value?.items.filter((i) => i.eclipse) ?? [])
 const position = computed(() => choices.value.findIndex((i) => i.id === selected.value?.id))
 const locationMode = computed(() => mode.value === 'locations' && held.value)
+const results = computed(() => {
+  const compare = locationMode.value
+  return choices.value.map((item) => ({
+    item,
+    card: eclipseCard(item, compare ? compare.at : undefined),
+  }))
+})
 const title = computed(() =>
   details.value
     ? 'About this eclipse'
@@ -93,6 +115,12 @@ const title = computed(() =>
 )
 const livePreview = computed(() => (selected.value && !details.value ? selected.value : undefined))
 const bestTime = computed(() => selected.value?.eclipse?.bestUtcMs)
+const needsTimeChoice = computed(() => {
+  const e = selected.value?.eclipse
+  const best = bestTime.value
+  if (!e || best === undefined) return false
+  return selected.value?.original || !photoMoments(e, best).some((moment) => moment.utc === best)
+})
 const at = computed(() => current.value && civil(cursor.value, current.value.place.zone))
 let pending: AbortController | undefined
 let lastRequest: EclipseQuery = { mode: 'local' }
@@ -107,13 +135,11 @@ function announce() {
 }
 function seek(t: number) {
   cursor.value = Math.floor(t / 1000) * 1000
-  const item = selected.value
-  if (item?.eclipse && !aboveHorizon(item.eclipse, item.site, cursor.value)) closeUp.value = false
 }
-function select(item: Opportunity, t = item.utcMs, zoom = false) {
+function select(item: Opportunity, t = item.utcMs, zoom = requestedClose.value) {
   if (!selected.value) restoreScroll = body.value?.scrollTop ?? 0
   selected.value = item
-  closeUp.value = zoom
+  requestedClose.value = zoom
   details.value = false
   seek(t)
   announce()
@@ -196,7 +222,12 @@ function changeYear(delta: number) {
 }
 function locations() {
   if (!selected.value?.eclipse || !list.value) return
-  held.value = { item: selected.value, set: list.value, at: cursor.value, zoom: closeUp.value }
+  held.value = {
+    item: selected.value,
+    set: list.value,
+    at: cursor.value,
+    zoom: requestedClose.value,
+  }
   request({ mode: 'locations', eventId: selected.value.eclipse.event.id })
 }
 function allEclipses() {
@@ -385,16 +416,9 @@ onScopeDispose(() => {
             :disabled-reason="missing ? 'Moonlight is off' : ''"
             :blocked-reason="warning"
             @seek="seek"
-            @framing="closeUp = $event"
+            @framing="requestedClose = $event"
           />
-          <div
-            class="choice-times"
-            v-if="
-              bestTime !== undefined &&
-              (selected.original ||
-                bestTime !== Math.round(current.eclipse.event.peak / 1000) * 1000)
-            "
-          >
+          <div class="choice-times" v-if="bestTime !== undefined && needsTimeChoice">
             <button
               type="button"
               class="carbon-button"
@@ -445,7 +469,7 @@ onScopeDispose(() => {
         </template>
       </template>
       <template v-else>
-        <div class="tabs" role="group" aria-label="Eclipse collection">
+        <div v-if="!locationMode" class="tabs" role="group" aria-label="Eclipse collection">
           <button
             v-for="[id, label] of tabs"
             type="button"
@@ -492,9 +516,9 @@ onScopeDispose(() => {
           </button>
         </div>
         <p v-if="locationMode">
-          Compare this eclipse at
-          {{ instantLabel(locationMode.at, locationMode.item.place.zone) }} in
-          {{ locationMode.item.place.name }}, or choose the recommended time at a destination.
+          {{ locationMode.item.place.name }} ·
+          {{ instantLabel(locationMode.at, locationMode.item.place.zone) }} <br />Choose the best
+          local view or compare the same instant.
         </p>
         <p v-else-if="mode === 'local'">
           <MapPin />{{ source.request.place.name }} · From
@@ -504,7 +528,7 @@ onScopeDispose(() => {
         <p v-else-if="mode === 'year'">
           Year of greatest eclipse in UTC. Times below use your local observing site.
         </p>
-        <p v-else-if="mode === 'featured'">Five guided skies with natural viewing conditions.</p>
+        <p v-else-if="mode === 'featured'">Five guided eclipses under natural conditions.</p>
         <p v-if="busy" role="status">Finding lunar eclipses…</p>
         <div v-else-if="error" role="alert">
           {{ error }}
@@ -516,48 +540,40 @@ onScopeDispose(() => {
           <p v-if="!choices.length" role="status">
             No matches here. Try Highlights or choose another year.
           </p>
-          <div class="result" v-for="item in choices" :key="item.id">
+          <div class="result" v-for="{ item, card } in results" :key="item.id">
             <button
               class="carbon-button result-choice"
               type="button"
               :data-eclipse="item.id"
               @click="select(item)"
-              :aria-label="
-                'Preview ' + item.title + ' · ' + item.place.name + ' · ' + day(item, true)
+              :aria-label="card.label"
+              :aria-description="
+                [card.badge, card.subtitle, card.description, card.warning]
+                  .filter(Boolean)
+                  .join(' · ')
               "
             >
-              <img loading="lazy" alt="" :src="photo(item)" />
-              <span>
-                <small class="badge" v-if="item.eclipse?.next || item.eclipse?.recommended">{{
-                  item.eclipse.next
-                    ? item.eclipse.recommended
-                      ? 'Next & recommended'
-                      : 'Next visible here'
-                    : 'Recommended'
-                }}</small>
-                <strong>{{ item.title }}</strong>
-                <small>{{ item.place.name }} · {{ day(item, true) }}</small>
-                <small
-                  >{{ civil(item.utcMs, item.place.zone).clock.slice(0, 5) }}
-                  {{ civil(item.utcMs, item.place.zone).short
-                  }}<template v-if="item.eclipse && item.playback">
-                    · {{ localDuration(item.eclipse) }}</template
-                  ></small
-                >
-                <small v-if="item.visibility !== 'clear'" class="warning">{{
-                  item.warnings[0] ?? item.visibility
-                }}</small>
+              <span class="illustration" aria-hidden="true">
+                <EyeOff v-if="card.blocked" />
+                <LunarTile v-else :site="item.site" :utc-ms="item.utcMs" />
               </span>
-              <Eye aria-hidden="true" />
+              <span>
+                <small class="badge" v-if="card.badge">{{ card.badge }}</small>
+                <strong>{{ card.heading }}</strong>
+                <small>{{ card.subtitle }}</small>
+                <small v-if="card.description">{{ card.description }}</small>
+                <small v-if="card.warning" class="warning">{{ card.warning }}</small>
+              </span>
+              <Eye v-if="!card.blocked" aria-hidden="true" />
             </button>
             <button
-              v-if="locationMode"
+              v-if="locationMode && card.otherTime"
               class="carbon-button same"
               type="button"
+              :aria-label="'Same instant in ' + item.place.name + ' · ' + card.otherTime"
               @click="select(item, locationMode.at)"
             >
-              Same instant in {{ item.place.name }} ·
-              {{ instantLabel(locationMode.at, item.place.zone) }}
+              Same instant · {{ card.otherTime }}
             </button>
           </div>
           <button

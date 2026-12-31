@@ -1,4 +1,4 @@
-import { eclipsesInSpan, eventById, eventsInYear } from '../astronomy/lunarCatalog'
+import { eclipsesInSpan, eventById, eventsInYear, secondAfter } from '../astronomy/lunarCatalog'
 import type { EclipseEvent } from '../astronomy/lunarEclipse'
 import { afterLastUtcMs, MS_PER_DAY } from '../astronomy/time'
 import { civil } from '../exploration/civil'
@@ -118,9 +118,19 @@ function local(req: DiscoveryRequest, kind?: EclipseEvent['kind']) {
   for (const event of eclipsesInSpan(req.utcMs, afterLastUtcMs)) {
     if (choices.length && event.p1 >= until) break
     if (kind && event.kind !== kind) continue
+    // Search for the named phase still ahead of this observer. An eclipse
+    // can continue for hours after totality, or rise as the shading fades.
+    // Limit the opening search only. Watch and the clock use the full event.
+    const [start, end] =
+      kind === 'total'
+        ? [event.u2, event.u3]
+        : kind === 'partial'
+          ? [event.u1, event.u4]
+          : [event.p1, event.p4]
+    if (start === null || end === null || end <= req.utcMs) continue
     const item = eclipseOpening(event, req, 'local', {
-      startUtcMs: req.utcMs,
-      endUtcMs: afterLastUtcMs,
+      startUtcMs: Math.max(req.utcMs, start),
+      endUtcMs: Math.min(secondAfter(end), afterLastUtcMs),
     })
     if (item) choices.push(item)
   }
@@ -132,7 +142,9 @@ function local(req: DiscoveryRequest, kind?: EclipseEvent['kind']) {
     if (!item?.eclipse) return []
     const eclipse = {
       ...item.eclipse,
-      ...(next === item && { next: true }),
+      // A geometric opening remains inspectable when the configured sky
+      // blocks it, but should not carry the "Next visible here" label.
+      ...(next === item && item.visibility !== 'blocked' && { next: true }),
       ...(best === item && { recommended: true }),
     }
     return [{ ...item, eclipse, ...(item.original && { original: { ...item.original, eclipse } }) }]
@@ -176,6 +188,7 @@ function dateMatches(date: string, tokens: string[]) {
 
 function search(req: DiscoveryRequest, q: EclipseQuery) {
   const words = searchKey(q.query ?? '')
+    .replace(/\bbloodmoon\b/g, 'blood moon')
     .split(' ')
     .filter(Boolean)
   const year = q.year ?? Number(words.find((w) => /^\d{4}$/.test(w)))

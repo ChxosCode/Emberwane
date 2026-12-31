@@ -1,8 +1,7 @@
-import { openSubject, openConditions } from './observationRoutes'
+import { openSubject, openConditions, seekUtc } from './observationRoutes'
 import { expect, test, type Page } from '../tools/release/browser'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
-const date = (p: Page) => p.getByRole('button', { name: /14 Dec 202[46]/ })
 const field = (p: Page) => p.getByRole('slider', { name: 'Field of view', exact: true })
 const planets = (p: Page) => p.getByRole('checkbox', { name: 'Planets', exact: true })
 
@@ -18,8 +17,9 @@ test.afterEach(async ({ page }) => {
 test('planet bearings remain available with the display hidden and no change of UTC', async ({
   page: p,
 }) => {
-  await p.goto('/')
-  await click(p, 'Pause', 'Rewind 10 seconds')
+  await p.goto('/?research')
+  await click(p, 'Pause')
+  await seekUtc(p, '2026-12-14T08:01:20.000Z')
   await openSubject(p, 'Observation')
   await p.locator('summary').filter({ hasText: 'Astronomical details' }).press('Space')
   const readings = p.getByRole('region', { name: 'Planets above the horizon' })
@@ -48,7 +48,7 @@ test('planet bearings remain available with the display hidden and no change of 
 test('sky, demo and inspection keep their own zoom limits and restore the zoomed sky', async ({
   page: p,
 }) => {
-  await p.goto('/')
+  await p.goto('/?research')
   await click(p, 'Pause')
   const fov = field(p)
   await fov.press('Home')
@@ -62,7 +62,7 @@ test('sky, demo and inspection keep their own zoom limits and restore the zoomed
   await p.mouse.wheel(0, -120)
   await expect(fov).toHaveValue('2')
   await click(p, 'Explore', 'Fictional demo')
-  await expect(button(p, 'Leave example')).toBeVisible()
+  await expect(button(p, 'Leave visit')).toBeVisible()
   await click(p, 'Pause')
   await expect(fov).toHaveAttribute('min', '30')
   await fov.press('Home')
@@ -82,9 +82,11 @@ test.describe('compact lunar view', () => {
     page: p,
   }) => {
     await p.goto('/')
-    await click(p, 'Pause', 'Explore', 'Moonlit Geminids', 'Pause', 'Rewind 10 seconds')
-    await date(p).tap()
-    await button(p, 'Atmosphere').tap()
+    await click(p, 'Pause', 'Explore', 'Guided examples', 'Moonlit Geminids', 'Pause')
+    await seekUtc(p, '2024-12-14T08:06:00.000Z')
+    await field(p).press('Home')
+    await button(p, 'Sky').tap()
+    await button(p, 'Environment').tap()
     await button(p, 'Sky conditions').tap()
     const details = p.locator('.moon-details:visible')
     await details.locator('summary').tap()
@@ -92,18 +94,24 @@ test.describe('compact lunar view', () => {
     await expect(details).toContainText('98.3% lit')
     await expect(details).toContainText('0.549°')
     await expect(details).toContainText('362,818 km')
+    await details.getByRole('button', { name: 'Astronomical' }).tap()
     await button(p, 'Center Moon').tap()
-    await expect(date(p)).toHaveAttribute('aria-expanded', 'false')
+    await expect(button(p, 'Sky')).toHaveAttribute('aria-expanded', 'false')
     await expect(button(p, 'Sky conditions')).toBeFocused()
-    await expect(p.getByTestId('azimuth')).toHaveText('266°')
-    await expect(p.getByTestId('altitude')).toHaveText('45°')
-    await field(p).press('Home')
+    await expect(button(p, 'Close folded sky controls')).toBeVisible()
     await p.setViewportSize({ width: 568, height: 320 })
     await button(p, 'Sky conditions').tap()
     await expect(details.locator('dl')).toBeVisible()
     await expect(details).toContainText('Waxing gibbous')
+    await expect(details.getByRole('button', { name: 'Astronomical' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     await button(p, 'Center Moon').tap()
-    await expect(date(p)).toHaveAttribute('aria-expanded', 'false')
+    await expect(button(p, 'Sky')).toHaveAttribute('aria-expanded', 'false')
+    await button(p, 'Close folded sky controls').tap()
+    await expect(p.getByTestId('azimuth')).toHaveText('266°')
+    await expect(p.getByTestId('altitude')).toHaveText('45°')
     await expect(field(p)).toHaveValue('2')
   })
 })

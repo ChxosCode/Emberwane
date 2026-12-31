@@ -26,6 +26,7 @@ import { useNavigationSurface } from '../../observer/navigationSurfaces'
 import type { Opportunity } from '../../opportunities/types'
 import EclipseScale from './EclipseScale.vue'
 import EclipsePhotos from './EclipsePhotos.vue'
+import DiskScale from '../DiskScale.vue'
 import LunarTile from './LunarTile.vue'
 import { aboveHorizon, instantLabel, stageList, wholeSecond } from './timing'
 
@@ -80,6 +81,14 @@ const above = computed(() => aboveHorizon(lunar.value, props.item.site, at.value
 const canZoom = computed(() => props.closeUp || (above.value && !props.disabledReason))
 const label = computed(() => (props.closeUp ? 'Return to wide view' : 'Moon close-up'))
 const cue = computed(() => eclipseCue(lunar.value.event, at.value, lunar.value))
+// Manual rate selection exits Watch, even when it matches the slow rate.
+// A pause within the guided passage keeps its pacing and explanation.
+const pacing = computed(() =>
+  props.watching && props.item.playback && props.speed < props.item.playback.speed
+    ? 'Slowed for totality'
+    : '',
+)
+const pacingId = useId()
 const showFollow = computed(
   () => !props.disabledReason && above.value && (!props.following || props.closeUp),
 )
@@ -160,7 +169,7 @@ defineExpose({
     <div ref="scroller" class="scroll-clock">
       <template v-if="stages">
         <div class="section-head">
-          <b>Eclipse moments</b>
+          <b>{{ pacing || 'Eclipse moments' }}</b>
           <button v-if="showBrowse" type="button" class="carbon-button" @click="emit('browse')">
             <BookOpen aria-hidden="true" />Browse
           </button>
@@ -194,12 +203,12 @@ defineExpose({
             ref="stageButton"
             type="button"
             class="carbon-button stage"
-            aria-label="Eclipse moments"
-            :aria-description="cue.stage + ' · ' + cue.cue"
+            :aria-label="(pacing || cue.stage) + ' · Eclipse moments'"
+            :aria-description="cue.cue"
             title="Jump to a moment"
             @click="viewStages(stageButton)"
           >
-            <b>{{ cue.stage }}</b><small>{{ cue.cue }}</small>
+            <b>{{ pacing || cue.stage }}</b><small>{{ cue.cue }}</small>
           </button>
           <button
             v-if="expanded"
@@ -280,6 +289,7 @@ defineExpose({
           :utc-ms="at"
           @seek="emit('seek', $event)"
         />
+        <DiskScale v-if="expanded" compact :close-up />
       </template>
     </div>
     <div v-if="disabledReason" class="notice">
@@ -339,12 +349,16 @@ defineExpose({
         :datetime="new Date(utcMs).toISOString()"
         >{{ new Date(utcMs).toISOString() }}</time
       >
+      <span :id="pacingId" class="ui-sr-only" role="status">{{
+        pacing && speed + '× · ' + pacing
+      }}</span>
       <label class="speed ui-focus">
         {{ speed }}×<ChevronDown aria-hidden="true" />
         <select
           ref="speedMenu"
           :value="speed"
           aria-label="Playback speed"
+          :aria-describedby="pacing ? pacingId : undefined"
           @change="emit('speed', Number(($event.target as HTMLSelectElement).value))"
         >
           <option v-for="rate in rates" :key="rate" :value="rate">{{ rate }}×</option>
@@ -426,6 +440,10 @@ defineExpose({
 .stage b {
   font-size: 14px;
   font-weight: 600;
+}
+.stage :is(b, small) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .stage small,
 .time small,

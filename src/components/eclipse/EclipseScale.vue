@@ -52,11 +52,12 @@ const caption = computed(() => {
     messages
       .sort((a, b) => a.utc - b.utc)
       .map((m) => m.name + ' ' + clock(m.utc))
-      .join(' · ') + ' · Hatched below horizon'
+      .join(' · ') + ' · Hatched when below horizon'
   )
 })
 const clock = (instant: number) => civil(instant, zone.value).clock.slice(0, 5)
 const hint = useId()
+const durationId = useId()
 const available = computed(() =>
   Math.floor((bounds.value.endUtcMs - bounds.value.startUtcMs) / 1000),
 )
@@ -101,7 +102,9 @@ function scrub(ev: Event, commit: boolean) {
     </div>
     <div v-else-if="!compact" class="legend">
       <span>{{ clock(span.startUtcMs) }}</span>
-      <strong>{{ localDuration(eclipse) }}</strong>
+      <strong :id="durationId">{{
+        eclipse.intervals.length ? localDuration(eclipse) : 'Eclipse below horizon'
+      }}</strong>
       <span>{{ clock(span.endUtcMs) }}</span>
     </div>
     <label class="ruler ui-focus">
@@ -125,15 +128,17 @@ function scrub(ev: Event, commit: boolean) {
         step="1"
         :value="cursor"
         :aria-label="label"
-        :aria-describedby="hint"
+        :aria-describedby="night || compact ? hint : durationId + ' ' + hint"
         :aria-valuetext="instantLabel(instant, zone)"
         @input="scrub($event, false)"
         @change="scrub($event, true)"
       />
     </label>
-    <small :id="hint" :class="{ 'ui-sr-only': night || !caption }">{{
-      caption || 'Drag or use the arrow keys to pause at a moment.'
-    }}</small>
+    <small
+      :id="hint"
+      :class="{ 'ui-sr-only': night || !caption || (!compact && !eclipse.intervals.length) }"
+      >{{ caption || 'Drag or use the arrow keys to pause at a moment.' }}</small
+    >
   </div>
 </template>
 <style scoped>
@@ -152,6 +157,7 @@ function scrub(ev: Event, commit: boolean) {
 .legend strong {
   font-weight: 500;
   text-align: center;
+  text-wrap: balance;
   color: var(--carbon-text);
 }
 .ruler {

@@ -44,8 +44,17 @@ export function enhancedGain(fovDeg: number, height: number, eyePx: number) {
   // anchor. Recomputing an eye-size target at every zoom would keep
   // the image stationary while the neighboring stars spread apart.
   if (fovDeg <= 10) return 1
-  const gain = softClamp((2 * eyePx * wide) / height, 1, 6, 0.65)
-  if (fovDeg >= 72) return gain
+  const anchor = (2 * eyePx * wide) / height
+  if (fovDeg > 72) {
+    // A wider field used to shrink the disk in direct proportion to the
+    // lens. Recover most of that loss while retaining some response to
+    // zoom. Smooth the first 5% of lens travel to join the 72° shoulder.
+    // The log slope stays below 1, so zooming in always grows the disk.
+    const x = Math.log(lens / wide)
+    const eased = x < 0.05 ? (x * x) / 0.1 : x - 0.025
+    return softClamp(anchor * Math.exp(0.88 * eased), 1, 6, 0.65)
+  }
+  const gain = softClamp(anchor, 1, 6, 0.65)
   // Ease at both ends in log tangent space. Even at the ceiling,
   // log(6)/(0.94 * log(wide/narrow)) < 0.91, so the centered disk
   // grows strictly as the vertical field narrows.

@@ -64,8 +64,12 @@ const images: Record<string, string> = {
 export function photo(item: Opportunity): string {
   if (item.eclipse) {
     const { event } = item.eclipse
-    if (event.kind === 'partial') return partial
-    if (event.kind === 'penumbral') return penumbral
+    // Shared gallery photographs illustrate the opening's local stage.
+    // The dedicated catalog computes a disk for that exact instant.
+    if (event.u1 === null || event.u4 === null || item.utcMs < event.u1 || item.utcMs >= event.u4)
+      return penumbral
+    if (event.u2 === null || event.u3 === null || item.utcMs < event.u2 || item.utcMs >= event.u3)
+      return partial
     if ((item.targets[0]?.altitudeDeg ?? 90) < 12) return lowMoon
     if (event.u2 && event.u3 && event.u3 - event.u2 < 30 * 60000) return brief
     return event.id === '2018-07-27' ? deep : copper

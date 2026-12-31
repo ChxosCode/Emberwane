@@ -34,7 +34,8 @@ export function scaleFactor(
       // body's angular size cancels, so both bodies get the same gain.
       return softClamp((2 * distanceMm * lens) / heightMm, 1, 8, 0.08)
     case 'enhanced':
-      return enhancedGain(fovDeg, viewportHeightCssPx, pxPerMm * distanceMm)
+      // The original study held the gain fixed beyond its 72° anchor.
+      return enhancedGain(Math.min(72, fovDeg), viewportHeightCssPx, pxPerMm * distanceMm)
     default:
       throw new RangeError('Unknown apparent scale mode')
   }

@@ -21,7 +21,7 @@ export function localDuration({ event, visibleTotalityMs }: EclipseVisit) {
   const total = secondAfter(event.u3) - secondAfter(event.u2)
   if (visibleTotalityMs === total) return 'Totality · ' + eclipseDuration(total)
   return visibleTotalityMs > 0
-    ? 'Above horizon · ' + eclipseDuration(visibleTotalityMs)
+    ? 'Visible totality · ' + eclipseDuration(visibleTotalityMs)
     : 'Totality below horizon'
 }
 

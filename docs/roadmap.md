@@ -45,7 +45,7 @@ See the [foundation backlog](feature-backlog.md#exploring-the-existing-sky) for 
 
 - **Find a rewarding time to look up.** Compare the [guide](guides/observation.md#explore-this-night) at different sites. Check whether visitors know which sky they are previewing, how to watch a transition and how to return to their starting view.
 - **Let the night surprise the observer.** Compare the value of [sporadic meteors, more seasonal coverage and a lingering train](feature-backlog.md#meteors-and-showers). A sporadic background could enrich an otherwise quiet season. A train earns its place if it rewards watching at ordinary brightness. The deferred catalog remains a separate decision.
-- **Witness a lunar eclipse.** [Phase C](lunar-eclipses.md#discovery-and-guided-observation) connects Phase B’s natural eclipses to Explore and Find. Compare local viewing times, watch a guided passage and inspect the Moon from the clock. The [Phase A study](lunar-eclipses.md#review-the-same-moon-three-ways) retains the original comparisons.
+- **Witness a lunar eclipse.** [Phase C.1](lunar-eclipses.md#discovery-and-guided-observation) adds local phase searches, illustrated recommendations and direct scale controls to guided eclipse visits. Compare local viewing times, watch a guided passage and inspect the Moon from the clock. The [Phase A study](lunar-eclipses.md#review-the-same-moon-three-ways) retains the original comparisons.
 
 ## Future · Witness extraordinary skies
 

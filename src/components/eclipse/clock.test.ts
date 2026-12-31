@@ -59,7 +59,7 @@ describe('Clock Tile', () => {
     expect(hiddenParts(eclipse)).toEqual([
       { startUtcMs: set, endUtcMs: secondAfter(eclipse.event.p4) },
     ])
-    expect(localDuration(eclipse)).toContain('19 min 34 s')
+    expect(localDuration(eclipse)).toBe('Visible totality · 19 min 34 s')
     expect(stageList(eclipse).find((s) => s.name === 'Greatest eclipse')!.utc).toBeGreaterThan(set)
   })
   it('provides a complete timeline even if the entire eclipse is below the horizon', () => {

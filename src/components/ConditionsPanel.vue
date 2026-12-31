@@ -12,6 +12,7 @@ import { useGalaxy } from '../observer/useGalaxy'
 import { useLunarSurface } from '../observer/useLunarSurface'
 import { useStars } from '../observer/useStars'
 import { LocateFixed, RotateCcw, Moon, Sun } from '@lucide/vue'
+import DiskScale from './DiskScale.vue'
 import LandscapeSelect from './LandscapeSelect.vue'
 import ValidatedNumber from './ValidatedNumber.vue'
 import {
@@ -331,6 +332,7 @@ const track = (value: number, min: number, max: number) => ({
         <dt>Distance</dt>
         <dd>{{ decimal(moon.distanceKm) }} km</dd>
       </dl>
+      <DiskScale v-if="moonExpanded && map && !staged" compact />
     </details>
     <small v-if="!settings.moonlight">Moonlight disabled</small>
     <small v-else-if="moon && moon.altitudeDeg < 0">Below horizon</small>

@@ -100,10 +100,11 @@ Try **Sky → View all → Stars & planets → Sky display → Twinkling** at 1�
 
 ### Sun and Moon scale
 
-Open **Sky → View all → Stars & planets → Sky display**, or search for **moon size** in Find. You can switch scale while paused.
+Open Sun or Moon **Details**, an eclipse preview, or the expanded eclipse clock. The scale buttons change both disks together, even while paused. You can also use **Sky → View all → Stars & planets → Sky display** or search for **moon size** in Find.
 
-- **Astronomical** is the default. Choose it to compare the true sizes and separations of objects in the sky.
-- **Enhanced** makes the Sun and Moon easier to see in wide views and softens the glare around the Sun. Zoom in to see more detail. By a 10° field of view both settings show the same sizes.
+- **Enhanced** starts on when your browser has no saved choice. It enlarges the Sun and Moon in wide views and softens solar glare.
+- **Astronomical** keeps true angular sizes. Use it to compare nearby objects.
+- At a 10° field of view or closer both settings show the same sizes. In a close-up, **Wide view** changes the setting you’ll see when you zoom out.
 
 Enlargement eases away near the horizon, terrain, planets and the other disk. An enlarged disk can hide a nearby star. If Find says **Covered by enlarged Moon** or **Covered by enlarged Sun**, select that star to reveal it. Close the identification card to restore the wider presentation.
 
@@ -115,11 +116,13 @@ Choose **Explore → Examples → Total lunar eclipse** to preview Chicago on Ma
 
 - Tap the Moon beside the clock to switch between the landscape and a tracked close-up. Pan to release the camera. Choose **Follow Moon** to bring it back. The wide view respects your [Sun and Moon scale](#sun-and-moon-scale) preference.
 - **Photos** opens shortcuts to moments such as **Totality** and **Peak**. The photographs show the changing shadow. The time bar shows how long each stage lasts. Expand the clock for the whole observing night and **Stages** for exact local times. Hatching marks time below the horizon. Clouds and hills can hide the Moon earlier.
-- Moving the cursor pauses the sequence. **Play** continues from there. **Replay** returns to the beginning. Short passages through totality slow down automatically. Changing the speed yourself returns control to you. **Save observation** keeps the current view separately. **Leave visit** restores the sky you left.
+- Moving the cursor pauses the sequence. **Play** continues from there. **Replay** returns to the beginning. When you see **Slowed for totality**, the guide has switched from 600× to 60× to give you time to see a brief passage. Changing the speed yourself returns control to you. **Save observation** keeps the current view separately. **Leave visit** restores the sky you left.
 
 For events near your site, choose **Explore → Eclipses → From here**. The search starts at the time shown in the simulation. **Next visible here** is the first event with some of the Moon’s passage above the horizon. **Recommended** favors a rewarding view within five years. Check the warnings for your simulated weather and landscape. Where available, compare **Clearer** and **Original**. Choose **Highlights** for five examples or **By year** to browse 1900–2100. The year follows greatest eclipse in UTC. The displayed date follows the observing site.
 
-Try “blood moon March 2026 New York” in **Find**. The suggested view is before moonset. Choose **Viewing details → Greatest eclipse** to see why the Moon has disappeared, then **Best here** to return. **Other locations** offers another site at the same instant or its own recommended time. An eclipse entirely below the horizon here has no local replay.
+Try “next eclipse” in **Find** for any upcoming shading. “Next blood moon” or “next total eclipse” finds totality still ahead above your local horizon. A search with a year also includes events hidden at your site. **Visible totality** is the part of totality with the Moon’s center above the horizon. Local weather and terrain may shorten the view.
+
+Try “blood moon March 2026 New York” in **Find**. The suggested view is before moonset. Choose **Viewing details → Greatest eclipse** to see why the Moon has disappeared, then **Best here** to return. The preview remembers a close-up while the Moon is below the horizon. **Other locations** lets you keep the same instant or choose the recommended time at each site. If those coincide, there’s a single choice. An eclipse entirely below the horizon here has no local replay.
 
 Eclipses also happen during ordinary time travel. In Chicago, set March 14, 2025 at **01:20**, choose **Keep time**, then **Find → Moon → Center Moon**. At **01:59** the Moon is deep inside Earth’s shadow. Center it again after a large time jump.
 

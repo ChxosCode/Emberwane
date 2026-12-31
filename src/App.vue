@@ -129,6 +129,7 @@ const transport = useTemplateRef('transport')
 const LunarVisitDock = defineAsyncComponent(
   () => import('./components/discovery/LunarVisitDock.vue'),
 )
+const celestialCard = useTemplateRef('celestialCard')
 const lunarDock = useTemplateRef<{ focusRate: () => void }>('lunarDock')
 const settings = ref<InstanceType<typeof ObservationDialog> | null>(null)
 const hidden = ref(false)
@@ -1111,6 +1112,42 @@ const hasVisitControls = computed(
 const showLunarClock = computed(
   () => hasVisitControls.value && !!opportunity.value?.eclipse && !guide.folded && !guide.expanded,
 )
+// While Moon details replaces the dock, let the tracked close-up use the
+// space beside or above the card. Free camera movement always takes priority.
+watch(
+  () =>
+    opportunity.value?.eclipse &&
+    nav.selected?.id === 'moon' &&
+    observer.lunarVisit.following &&
+    observer.lunarVisit.close
+      ? celestialCard.value?.bounds
+      : null,
+  (box, previous) => {
+    if (showLunarClock.value) return
+    const w = innerWidth,
+      h = innerHeight
+    if (!box?.height || !box.width) {
+      if (previous) observer.lunarVisit.setViewport(w, h)
+      return
+    }
+    const offset = box.left + box.width / 2 - w / 2
+    if (Math.abs(offset) > 1) {
+      observer.lunarVisit.setViewport(
+        w,
+        h,
+        offset < 0 ? { left: box.right + 8 } : { right: w - box.left + 8 },
+      )
+    } else {
+      const below = box.top + box.height / 2 > h / 2
+      observer.lunarVisit.setViewport(
+        w,
+        h,
+        below ? { top: 68, bottom: h - box.top + 8 } : { top: box.bottom + 8, bottom: 100 },
+      )
+    }
+  },
+  { flush: 'post' },
+)
 function openExplore() {
   cancelSearch()
   holdExplore(true)
@@ -1827,6 +1864,7 @@ onBeforeUnmount(() => {
         Skip to flight tools
       </button>
       <CelestialSelection
+        ref="celestialCard"
         v-if="snapshot && !inspection.inspecting"
         :active-example="example"
         :covered="nav.findOpen || ((compact || narrowSky) && (skyExpanded || entriesExpanded))"
@@ -2209,7 +2247,7 @@ onBeforeUnmount(() => {
               v-if="showLunarClock && opportunity"
               ref="lunarDock"
               :item="opportunity"
-              @details="nav.select('moon')"
+              @details="celestialCard?.showMoonDetails()"
             />
           </template>
           <template #visit>

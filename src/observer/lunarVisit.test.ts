@@ -10,7 +10,14 @@ import type { Opportunity } from '../opportunities/types'
 import { createScenario, openingAt } from '../scenarios'
 import { skyProjection } from './celestialGeometry'
 import { astronomyTick } from './astronomyTick'
-import { eclipseAim, eclipseRate, eclipseRect, pacedUtc, watchDurationMs } from './lunarVisit'
+import {
+  eclipseAim,
+  eclipseRate,
+  eclipseRect,
+  lunarWideFov,
+  pacedUtc,
+  watchDurationMs,
+} from './lunarVisit'
 import { capture, draw, setView, settle, startExploration } from './observerTestHarness'
 
 const origin = Date.UTC(2026, 0, 25, 8, 0, 0, 731)
@@ -52,6 +59,20 @@ it('fits the Moon in the usable viewport and keeps a close-up centered during tr
       }
     }
   }
+})
+
+it('preserves the portrait skyline and adapts short previews without a zoom jump at square', () => {
+  expect(lunarWideFov({ width: 390, height: 844 })).toBe(94)
+  expect(lunarWideFov({ width: 1440, height: 900 })).toBe(72)
+  expect(
+    lunarWideFov({ width: 390, height: 391 }) - lunarWideFov({ width: 390, height: 389 }),
+  ).toBeLessThan(0.01)
+  const low = eclipseOpening(eventById('2026-03-03')!, ny, 'world')!
+  const space = { width: 390, height: 274 }
+  const lens = eclipseAim(low, low.utcMs, false, space).fov
+  expect(lens).toBeLessThan(72)
+  expect(eclipseAim(low, low.startUtcMs, false, space).fov).toBe(lens)
+  expect(eclipseAim(low, low.utcMs, true, space).fov).toBe(3)
 })
 
 it('allocates extra time only to very short visible totality and conserves time across frames', () => {

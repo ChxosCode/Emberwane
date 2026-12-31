@@ -671,12 +671,16 @@ const displayedTerms = computed(() =>
               just for that example.
             </p>
             <p v-if="!inspection.inspecting">
-              In <strong>Sky display</strong>, choose <strong>Sun and Moon scale</strong> or search
-              for <strong>moon size</strong> in Find. <strong>Astronomical</strong> keeps true
-              angular sizes. <strong>Enhanced</strong> enlarges both disks in wide views and softens
-              solar glare. Enlargement fades near the horizon and as you zoom in, ending at a 10°
-              field. Lighting and measurements stay the same. This browser remembers the choice
-              separately from saved observations.
+              <strong>Enhanced</strong> makes the Sun and Moon easier to spot in wide views. It
+              starts on unless you’ve chosen <strong>Astronomical</strong> for true angular sizes.
+              Change both disks together in Sun or Moon details, in an eclipse preview, or in the
+              expanded eclipse clock. You can also search for <strong>moon size</strong> in Find.
+              The browser remembers your choice separately from saved observations.
+            </p>
+            <p v-if="!inspection.inspecting">
+              Enhancement softens solar glare and fades near the horizon or as you zoom in. At a 10°
+              field or closer, both settings show true size. Lighting and measurements stay the
+              same.
             </p>
             <p>
               The sky opens while the detailed Milky Way loads. If you see
@@ -694,10 +698,17 @@ const displayedTerms = computed(() =>
             <h3>The Moon</h3>
             <p v-if="!inspection.inspecting">
               Open <strong>Explore → Eclipses</strong> to find a view from here, or try
-              <strong>Highlights → Chicago</strong> on March 14, 2025. Tap a stage to preview it.
-              <strong>Visit</strong> opens that moment at 1×. <strong>Watch eclipse</strong> plays
-              the local passage at 600× and slows for brief totality. <strong>Leave visit</strong>
+              <strong>Highlights → Copper Moon over the prairie</strong> in Chicago on March 14,
+              2025. Tap a stage to preview it. <strong>Visit</strong> opens that moment at 1×.
+              <strong>Watch eclipse</strong> plays the local passage at 600× and slows for brief
+              totality. <strong>Leave visit</strong>
               returns to your previous sky.
+            </p>
+            <p v-if="!inspection.inspecting">
+              Find <strong>next blood moon</strong> for totality still ahead above your horizon.
+              Searching by year includes events hidden at your site.
+              <strong>Visible totality</strong>
+              measures how long totality coincides with the Moon’s center above the horizon.
             </p>
             <p v-if="!inspection.inspecting">
               Tap the Moon on the clock for a close-up. Expand the clock for both the night and the

@@ -7,6 +7,7 @@ import type { Opportunity } from '../../opportunities/types'
 import { aboveHorizon, instantLabel, wholeSecond } from './timing'
 import EclipseScale from './EclipseScale.vue'
 import EclipsePhotos from './EclipsePhotos.vue'
+import DiskScale from '../DiskScale.vue'
 import LunarTile from './LunarTile.vue'
 
 const props = defineProps<{
@@ -60,6 +61,7 @@ const action = computed(() => (props.closeUp ? 'Restore wide preview' : 'Moon cl
       blockedReason
     }}</small>
     <EclipsePhotos :item :utc-ms="at" preview @seek="$emit('seek', $event)" />
+    <DiskScale compact :close-up />
   </section>
 </template>
 <style scoped>

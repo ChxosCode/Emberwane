@@ -22,6 +22,8 @@ const chicagoNight: DiscoveryRequest = {
 }
 const query = (eclipse: EclipseQuery, other: Partial<DiscoveryRequest> = {}) =>
   generateOpportunities({ ...chicagoNight, ...other, eclipse }).items
+const findAt = (text: string, utcMs: number, site = chicago) =>
+  query({ mode: 'search', query: text }, { ...site, utcMs })
 
 it('reaches every catalog event through UTC-year browsing, including locally hidden dates', () => {
   const catalog = Array.from({ length: 201 }, (_, i) =>
@@ -61,6 +63,59 @@ it('finds the same celestial event by local date and UTC across midnight and New
   ])
   expect(find('lunar eclipse 2029-01-01')[0]?.key).toBe('2028-12-31')
   expect(query({ mode: 'search', query: 'next eclipse' })).toHaveLength(1)
+})
+it('searches for a view of totality from Tokyo while keeping a dated eclipse with only outer shading', () => {
+  const tokyo = destinations.find((x) => x.place.name === 'Tokyo')!
+  const date = Date.UTC(2025, 0, 1)
+  const next = findAt('next eclipse', date, tokyo)[0]!
+  expect(next.key).toBe('2025-03-14')
+  expect(eclipseAt(next.utcMs).phase).toBe('penumbral')
+  for (const term of ['next blood moon', 'next total lunar eclipse', 'next bloodmoon']) {
+    const [view, more] = findAt(term, date, tokyo)
+    expect(more).toBeUndefined()
+    expect(view!.key).toBe('2025-09-07')
+    expect(eclipseAt(view!.utcMs).phase).toBe('total')
+  }
+  const dated = findAt('March 2025 total eclipse', date, tokyo)[0]!
+  expect(dated.key).toBe(next.key)
+  expect(dated.warnings).toContain('Totality is below the horizon at this location.')
+  expect(
+    findAt('total eclipses in 2025', date, tokyo)
+      .filter((x) => x.origin === 'local')
+      .map((x) => x.key),
+  ).toEqual(['2025-03-14', '2025-09-07'])
+})
+it('uses the remaining totality after peak, then skips that event from the first partial second', () => {
+  const event = eventById('2025-03-14')!
+  const end = secondAfter(event.u3!)
+  for (const at of [Math.ceil(event.peak) + 10000, end - 1000]) {
+    const item = findAt('next total eclipse', at)[0]!
+    expect(item.key).toBe(event.id)
+    expect(item.utcMs).toBeGreaterThanOrEqual(at)
+    expect(item.utcMs).toBeLessThan(end)
+    expect(eclipseAt(item.utcMs).phase).toBe('total')
+    expect(item.playback!.startUtcMs).toBeLessThan(event.u2!)
+  }
+  expect(findAt('next eclipse', end)[0]!.key).toBe(event.id)
+  expect(findAt('next blood moon', end)[0]!.key).toBe('2026-03-03')
+  // Chicago has seen its full totality, with the Moon still above the horizon.
+  const after = Date.UTC(2026, 2, 3, 12, 15)
+  expect(findAt('next eclipse', after)[0]!.key).toBe('2026-03-03')
+  expect(findAt('next blood moon', after)[0]!.key).toBe('2029-06-26')
+})
+it('requires the partial phase locally and searches beyond the recommendation window for the next named view', () => {
+  const date = Date.UTC(2010, 5, 25)
+  const grazing = findAt('June 2010 partial eclipse', date)[0]!
+  expect(grazing.key).toBe('2010-06-26')
+  expect(grazing.warnings).toContain('Only the subtle outer shadow is above the horizon here.')
+  const next = findAt('next partial eclipse', date)[0]!
+  expect(next.key).toBe('2012-06-04')
+  expect(eclipseAt(next.utcMs).phase).toBe('partial')
+  const late = findAt('next total eclipse', Date.UTC(2037, 0, 1))[0]!
+  expect(late.key).toBe('2043-09-19')
+  expect(late.eclipse?.next).toBe(true)
+  expect(late.eclipse?.recommended).toBeUndefined()
+  expect(findAt('next total eclipse', afterLastUtcMs - 1)).toEqual([])
 })
 it('preserves mixed scopes and distinguishes the next opening from a better five-year choice', () => {
   const { items } = generateOpportunities(chicagoNight)
@@ -140,6 +195,14 @@ it('re-evaluates the configured sky, retains the original and never silently ena
   )[0]!
   expect(off.visibility).toBe('blocked')
   expect(off.warnings).toContain('Moonlight is off in this sky.')
+  const blocked = query(
+    { mode: 'search', query: 'next total eclipse' },
+    { conditions: { ...naturalLight, moonlight: false } },
+  )[0]!
+  expect(blocked.key).toBe('2025-03-14')
+  expect(blocked.warnings).toContain('Moonlight is off in this sky.')
+  expect(blocked.eclipse?.next).toBeUndefined()
+  expect(blocked.eclipse?.recommended).toBeUndefined()
   const req = {
     ...chicagoNight,
     conditions: {

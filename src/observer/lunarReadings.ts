@@ -73,7 +73,7 @@ export function eclipseCue(event: EclipseEvent, utcMs: number, local: Horizon) {
   if (previous?.utcMs !== t) previous = eclipseAt(t)
   const stage = stages[previous.phase]
   const limit = localLimit(event, t, local)
-  if (limit) return { stage, cue: limit.join(' ') }
+  if (limit) return { stage, cue: limit[0] === 'Moon' ? 'Moon below horizon' : limit.join(' ') }
   const peak = Math.round(event.peak / 1000) * 1000
   if (t === peak) return { stage, cue: 'Greatest eclipse' }
   if (previous.phase === 'total' && event.u3 !== null)
@@ -154,12 +154,17 @@ export function lunarReadings({ moon, sky, eclipse, conditions }: Environment) {
   details.push(['Greatest eclipse', stamp(event.peak)], ['Shading begins', stamp(event.p1)])
   if (event.u1 !== null) details.push(['Partiality begins', stamp(event.u1)])
   if (event.u2 !== null && event.u3 !== null) {
+    const duration = secondAfter(event.u3) - secondAfter(event.u2)
     details.push(
       ['Totality begins', stamp(event.u2)],
       ['Totality ends', stamp(event.u3)],
-      ['Length of totality', eclipseDuration(secondAfter(event.u3) - secondAfter(event.u2))],
-      ['Totality above horizon', eclipseDuration(local.visibleTotalityMs)],
+      ['Length of totality', eclipseDuration(duration)],
     )
+    if (local.visibleTotalityMs < duration)
+      details.push([
+        'Visible totality',
+        local.visibleTotalityMs ? eclipseDuration(local.visibleTotalityMs) : 'Below horizon',
+      ])
   }
   if (event.u4 !== null) details.push(['Partiality ends', stamp(event.u4)])
   details.push(['Shading ends', stamp(event.p4)])

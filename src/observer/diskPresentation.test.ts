@@ -35,6 +35,26 @@ it('blends viewing distances without steps at screen class boundaries or changes
   expect(enhancedGain(72, 844, 0)).toBe(1)
 })
 
+it('retains presence beyond 72° without reversing zoom, hitting a hard step or growing past 6×', () => {
+  const disk = (fov: number, h: number) =>
+    (h * Math.tan((0.5387 * DEG) / 2) * enhancedGain(fov, h, phone)) / Math.tan((fov * DEG) / 2)
+  expect(disk(94, 844)).toBeGreaterThan(20)
+  expect(disk(94, 844)).toBeLessThan(disk(72, 844))
+  for (const h of [225, 390, 550, 683, 844, 1080, 1536, 3600]) {
+    let last = Infinity
+    let gain = 1
+    for (let i = 20; i <= 1080; i++) {
+      const fov = i / 10
+      const current = disk(fov, h)
+      const ratio = enhancedGain(fov, h, phone)
+      if (ratio < gain || ratio > 6 || current >= last)
+        throw Error('Unexpected zoom at ' + h + 'px, ' + fov + '°')
+      last = current
+      gain = ratio
+    }
+  }
+})
+
 it('uses display radians only, preserves physical readings, and leaves zoomed views unchanged', () => {
   const presenter = createDiskPresenter()
   const real = presenter.sample(frame, 0)

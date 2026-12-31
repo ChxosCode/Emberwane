@@ -18,6 +18,7 @@ import { useNavigationSurface } from '../observer/navigationSurfaces'
 import { cometPlacement } from '../observer/cometPlacement'
 import CometReadings from './CometReadings.vue'
 import PanelClose from './PanelClose.vue'
+import DiskScale from './DiskScale.vue'
 import GuideIdentification from './carbon/GuideIdentification.vue'
 import { research as researchMode } from '../exploration/research'
 
@@ -42,6 +43,14 @@ const shower = useShower()
 const nav = useCelestial()
 const expanded = ref(false)
 const card = useTemplateRef('card')
+
+// Selecting a disk in the sky opens a compact card. The clock's explicit
+// details command should go straight to the measurements and scale.
+async function showMoonDetails() {
+  nav.select('moon')
+  await nextTick()
+  if (nav.selected?.id === 'moon') expanded.value = true
+}
 const target = computed(() => nav.selected)
 const apparition = computed(() => !!target.value?.comet && !!target.value.position)
 const framed = computed(() => nav.framed && target.value?.kind === 'constellation')
@@ -80,6 +89,7 @@ function guideBack() {
 const opposite = ref(false)
 const hovering = ref(false)
 const bounds = shallowRef<DOMRect | null>(null)
+defineExpose({ showMoonDetails, bounds })
 const clearance = ref<number>()
 const cometAnchor = computed(() =>
   apparition.value
@@ -136,7 +146,7 @@ watch(card, (el, _, cleanup) => {
   cleanup(() => resize.disconnect())
 })
 watch(
-  opposite,
+  [opposite, () => nav.overlay?.width, () => nav.overlay?.height],
   () => {
     bounds.value = card.value?.getBoundingClientRect() ?? null
   },
@@ -302,6 +312,7 @@ const firstReading = computed(() => {
       'just-back': state === 'back',
       slim,
       magnified,
+      'disk-card': !research && (target?.kind === 'moon' || target?.kind === 'sun'),
       expanded,
       opposite,
       apparition,
@@ -471,6 +482,11 @@ const firstReading = computed(() => {
         <small v-if="target.distanceDeg !== null && (!slim || expanded)" class="distance"
           >{{ target.distanceDeg.toFixed(2) }}° from {{ shower.singular }} radiant</small
         >
+        <DiskScale
+          v-if="expanded && !research && (target.kind === 'moon' || target.kind === 'sun')"
+          compact
+          :close-up="magnified"
+        />
         <CometReadings
           v-if="target.cometDetails"
           :key="target.id"
@@ -1036,6 +1052,12 @@ dl {
   }
 }
 @media (max-height: 600px) and (min-width: 560px) {
+  .hud .celestial-card.disk-card {
+    --reserve-top: calc(72px + env(safe-area-inset-top));
+  }
+  .hud .celestial-card.disk-card:not(.opposite) {
+    left: calc(max(var(--carbon-gap), env(safe-area-inset-left)) + 68px);
+  }
   .hud .celestial-card.guide {
     width: min(342px, 45vw);
     max-height: calc(100dvh - var(--reserve-bottom) - 76px);

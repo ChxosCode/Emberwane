@@ -11,7 +11,8 @@ async function click(p: Page, ...names: string[]) {
 test('Help reopens at the first relevant task, even after scrolling and changing tools', async ({
   page: p,
 }) => {
-  await p.goto('/')
+  // The original featured crossing and the experiment editor live in the local research entry.
+  await p.goto('/?research')
   await click(p, 'Pause')
   await p.keyboard.press('?')
   const dialog = help(p)
@@ -61,7 +62,7 @@ for (const flights of [true, false]) {
   test(`Current view leads back to an edited meteor with flights ${flights ? 'on' : 'off'}`, async ({
     page: p,
   }) => {
-    await p.goto('/')
+    await p.goto('/?research')
     await click(p, 'Pause')
     await openObservationSettings(p)
     await click(p, 'Restart observation', 'Geminids activity', 'Inspect flight', 'Edit experiment')
@@ -75,7 +76,7 @@ for (const flights of [true, false]) {
       await p.keyboard.press('v')
       await expect(button(p, 'Geminids activity')).toBeHidden()
     }
-    await click(p, 'Help')
+    await p.keyboard.press('?')
     await help(p).getByRole('button', { name: 'Current view', exact: true }).click()
     const snapshot = p.getByRole('region', { name: 'Current view' })
     await expect(snapshot).toContainText(/Restorable in this tab.*Geminid experiment.*UTC/)
@@ -100,7 +101,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport)
-    await page.goto('/')
+    await page.goto('/?research')
     await click(page, 'Explore', 'Inspect a Geminid', 'Models', 'Compare')
     await expect(button(page, 'Compare')).toHaveAttribute('aria-pressed', 'true')
     const table = page.getByRole('table', { name: 'Flight model' })
@@ -136,7 +137,8 @@ test('the demo offers the observation guide and stays quiet for unsupported insp
   await expect(help(p)).toContainText('Open Help')
   await click(p, 'Close help', 'Explore', 'Watch Perseids')
   await p.getByRole('dialog').waitFor({ state: 'hidden' })
-  await click(p, 'Pause', 'Help')
+  await click(p, 'Pause')
+  await p.keyboard.press('?')
   await expect(help(p).getByRole('heading', { name: 'Observing the Perseids' })).toBeVisible()
   const [dl] = await Promise.all([
     p.waitForEvent('download'),
@@ -161,10 +163,16 @@ test.describe('Touch Help', () => {
       [568, 320],
     ] as const) {
       await p.setViewportSize({ width, height })
-      await button(p, 'More').tap()
+      await button(p, 'Viewing utilities').tap()
       await button(p, 'Help').tap()
       const body = help(p).getByRole('region', { name: 'Using this view' })
-      await expect(body.getByText(/Geminids activity → Watch again/)).toBeInViewport({ ratio: 1 })
+      await expect(body.getByRole('heading', { name: 'Explore the Sky' })).toBeInViewport({
+        ratio: 1,
+      })
+      await body.locator('summary').filter({ hasText: 'Sky appearance and the Moon' }).tap()
+      await expect(body).toContainText('next blood moon')
+      await expect(body).toContainText('Visible totality')
+      await button(p, 'Download Observation guide (.md)').scrollIntoViewIfNeeded()
       await expect(button(p, 'Download Observation guide (.md)')).toBeInViewport({ ratio: 1 })
       await expect(button(p, 'Close help')).toBeInViewport({ ratio: 1 })
       await button(p, 'All guides').tap()

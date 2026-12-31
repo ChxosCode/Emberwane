@@ -10,6 +10,7 @@ import {
   Undo2,
   X,
 } from '@lucide/vue'
+import DiskScale from '../DiskScale.vue'
 import type { Target } from '../../observer/celestialTargets'
 import { fieldNote, fieldPosition } from '../../observer/fieldGuide'
 import { useCelestial } from '../../observer/useCelestial'
@@ -169,6 +170,7 @@ function goBack() {
           <small>{{ label }}</small><strong>{{ value }}</strong>
         </div>
       </div>
+      <DiskScale v-if="target.kind === 'moon' || target.kind === 'sun'" compact />
       <details :key="target.id">
         <summary>More measurements</summary>
         <small v-if="target.kind === 'star'">{{ target.subtitle }}</small>

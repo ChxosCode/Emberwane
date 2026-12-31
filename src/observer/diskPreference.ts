@@ -5,11 +5,12 @@ const key = 'emberwane.diskScale'
 
 function read(): DiskScale {
   try {
-    if (window.localStorage.getItem(key) === 'enhanced') return 'enhanced'
+    const choice = window.localStorage.getItem(key)
+    if (choice === 'astronomical' || choice === 'enhanced') return choice
   } catch {
     // Private or embedded browsers may deny storage entirely.
   }
-  return 'astronomical'
+  return 'enhanced'
 }
 
 // A display choice belongs to the viewer, outside observations and checkpoints.
