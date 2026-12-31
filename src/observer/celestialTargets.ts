@@ -3,6 +3,7 @@ import type { CometId } from '../astronomy/comets/catalog'
 import { cometDirectory, cometMatches, type CometDetails } from './cometTargets'
 import { normalizeName, type SkyIdentities } from '../astronomy/identities'
 import {
+  DEG,
   eciToEquatorial,
   enuToHorizontal,
   horizontalToEnu,
@@ -10,12 +11,14 @@ import {
   unrotate,
   type Horizontal,
 } from '../astronomy/frames'
-import { planetsAt } from '../astronomy/planets'
+import { displayPlanets } from '../astronomy/planets'
 import { type Environment, luminance, stellarLimit } from '../simulation/visibility/environment'
 import { extinctionMag } from '../simulation/visibility/atmosphere'
 import { cloudDirection, cloudExtinctionMag } from '../simulation/clouds/direct'
 import { chanceLabel } from './flightVisibility'
 import { moonPhaseName } from '../astronomy/moonPhase'
+import type { DiskPresentation } from './diskPresentation'
+import { solarDiameterDeg } from './diskScale'
 import { magnitude as mag, decimal } from './measurements'
 import type { StarPreferences } from './useStars'
 import { separation, skyProjection } from './celestialGeometry'
@@ -23,6 +26,7 @@ import type { View } from './view'
 
 export interface SkyChoice {
   readonly id: string
+  readonly enlarged?: boolean
   readonly kind:
     'star' | 'constellation' | 'moon' | 'planet' | 'sun' | 'radiant' | 'galactic' | 'comet'
   readonly comet?: CometId
@@ -100,7 +104,6 @@ export function appearanceMargin(
 
 // The camera can move at display rate while a sky snapshot changes only
 // once per simulated second. Never recompute orbits on a drag or label pass.
-const planetCache = new WeakMap<Environment['sky'], ReturnType<typeof planetsAt>>()
 export function skyTargets(context: SkyContext) {
   const { ids, env, active, display, blocked, view, aspect } = context
   const comets = context.comets ?? cometDirectory(env, blocked)
@@ -109,12 +112,7 @@ export function skyTargets(context: SkyContext) {
   const guide = shower.guide
   const source = active ? guide.streamLabel : guide.calendarLabel
   function bodies() {
-    let list = planetCache.get(sky)
-    if (!list) {
-      list = planetsAt(sky)
-      planetCache.set(sky, list)
-    }
-    return list
+    return displayPlanets(sky)
   }
   const entries = new Map<string, Target>()
   function resolve(id: string): Target | null {
@@ -193,6 +191,7 @@ export function skyTargets(context: SkyContext) {
       subtitle = 'Solar system'
       position = sky.sun
       if (!conditions.sunlight) hidden = 'Sunlight disabled'
+      details.push(['Angular diameter', solarDiameterDeg(sky).toFixed(3) + '°'])
     } else if (id === 'galactic' || id === 'anticenter') {
       kind = 'galactic'
       name = id === 'galactic' ? 'Galactic center' : 'Galactic anticenter'
@@ -255,7 +254,10 @@ export function skyTargets(context: SkyContext) {
         if (conditions.moonlight && separation(position, moon) < moon.diameterDeg / 2) {
           status = 'Behind Moon'
           visible = false
-        } else if (conditions.sunlight && separation(position, sky.sun) < 0.27) {
+        } else if (
+          conditions.sunlight &&
+          separation(position, sky.sun) < solarDiameterDeg(sky) / 2
+        ) {
           status = 'Behind Sun'
           visible = false
         } else if (margin <= -0.72 && loss > 0 && margin + loss > -0.72) {
@@ -375,4 +377,38 @@ export function skyTargets(context: SkyContext) {
     return found
   }
   return { resolve, results, bodyIds, comets }
+}
+
+// Keep the physical directory intact so a deliberate selection can release
+// the added radius. Only annotate what the observer can see on this screen.
+export function displayedTargets(
+  directory: ReturnType<typeof skyTargets> | null,
+  env: Environment | null,
+  disks?: DiskPresentation | null,
+): ReturnType<typeof skyTargets> | null {
+  if (!directory || !env || !disks || (disks.moonFactor <= 1 && disks.sunFactor <= 1))
+    return directory
+  const resolve = (id: string) => {
+    const target = directory.resolve(id)
+    if (!target?.visible || !target.position) return target
+    if (id === 'moon' || id === 'sun') {
+      const factor = id === 'moon' ? disks.moonFactor : disks.sunFactor
+      return factor > 1.001 ? { ...target, enlarged: true } : target
+    }
+    if (target.kind !== 'star' && target.kind !== 'planet' && target.kind !== 'comet') return target
+    if (disks.moonFactor > 1 && separation(target.position, env.moon) * DEG < disks.moonRadius)
+      return { ...target, visible: false, status: 'Covered by enlarged Moon' }
+    if (disks.sunFactor > 1 && separation(target.position, env.sky.sun) * DEG < disks.sunRadius)
+      return { ...target, visible: false, status: 'Covered by enlarged Sun' }
+    return target
+  }
+  return {
+    ...directory,
+    resolve,
+    results: (query) =>
+      directory.results(query).map((item) => {
+        const shown = resolve(item.id)
+        return shown && shown.status !== item.status ? { ...item, status: shown.status } : item
+      }),
+  }
 }

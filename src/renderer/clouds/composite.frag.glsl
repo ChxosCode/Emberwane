@@ -146,7 +146,7 @@ void main(){
   #ifdef OPTIMIZATION_STUDY
   float sunRange=distance(d,sun),moonRange=distance(d,moon);
   bool resolveDisk=highlight==2 && ((sunRadius>0. && sunRange<.38)||
-                  (moonRadius>0. && moonRange<moonRadius+pixel));
+                  (moonRadius>0. && moonRange<drawnMoon()+pixel));
   bool rolloff=highlight==1 && sunRadius>0. && sunRange<.38;
   // The disk can be covered even when this ray sees the open sky.
   // Use the same background transfer inside and outside the glare radius.
@@ -166,11 +166,11 @@ void main(){
   // Preserve sharp source extinction separately from the cheaper, diffuse
   // field. Sample a local diffuse floor away from isolated disk/star cores.
   vec3 clear=sRGBTransferEOTF(inputColor).rgb;
-  bool disk=(moonRadius>0.&&distance(d,moon)<moonRadius*1.2)||
-            (sunRadius>0.&&distance(d,sun)<sunRadius*1.2);
+  bool disk=(moonRadius>0.&&distance(d,moon)<drawnMoon()*1.2)||
+            (sunRadius>0.&&distance(d,sun)<drawnSun()*1.2);
   #ifdef OPTIMIZATION_STUDY
-  if(resolveDisk)disk=(moonRadius>0.&&moonRange<moonRadius+pixel)||
-                       (sunRadius>0.&&sunRange<sunRadius+.5*pixel);
+  if(resolveDisk)disk=(moonRadius>0.&&moonRange<drawnMoon()+pixel)||
+                       (sunRadius>0.&&sunRange<drawnSun()+.5*pixel);
   #endif
   vec3 floorLight=clear;
   // A large gradient near the setting Sun is not a star. Resolve only
@@ -181,7 +181,7 @@ void main(){
   #endif
   vec3 local=inputColor.rgb;
   if(disk){
-    int stepPx=max(4,int(max(moonRadius,sunRadius)*imageSize.y*projectionMatrix[1][1]*.8));
+    int stepPx=max(4,int(max(drawnMoon(),drawnSun())*imageSize.y*projectionMatrix[1][1]*.8));
     local=min(min(adjacent(xy+ivec2(stepPx,0)),adjacent(xy-ivec2(stepPx,0))),
               min(adjacent(xy+ivec2(0,stepPx)),adjacent(xy-ivec2(0,stepPx))));
   #ifdef PROFILE_SOLO
@@ -214,7 +214,7 @@ void main(){
   vec3 sky=floorLight*layer.a+(clear-floorLight)*direct+diffuse;
   #if !defined(PROFILE_SOLO) || PROFILE_SOLO>=5
   if(rolloff){
-    float amount=(1.-smoothstep(.16,.38,sunRange))*smoothstep(sunRadius,sunRadius*2.,sunRange);
+    float amount=(1.-smoothstep(.16,.38,sunRange))*smoothstep(drawnSun(),drawnSun()*2.,sunRange);
     sky=mix(sky,shoulder(sky),amount);
   }
   if(resolveDisk)sky=resolveSource(d,pixel,layer.a,direct,diffuse,sky,clear,sunRange,moonRange);

@@ -18,7 +18,7 @@ type SkyContext = {
   center: string
   selected: Pick<
     SkyChoice,
-    'name' | 'kind' | 'azimuthDeg' | 'altitudeDeg' | 'status' | 'cometReadings'
+    'name' | 'kind' | 'azimuthDeg' | 'altitudeDeg' | 'status' | 'cometReadings' | 'enlarged'
   > | null
   sky: Pick<SkySnapshot, 'shower' | 'radiant' | 'sun' | 'exploration'> | null
   optics: Pick<Environment, 'zenith' | 'moon' | 'conditions' | 'clouds'> | null
@@ -68,6 +68,8 @@ export function describeSky({
         ? 'Above horizon · Outside the camera view'
         : selected.status
     rows.push(['Selected object', selected.name + ' · ' + status])
+    if (selected.enlarged)
+      rows.push(['Display scale', 'Enhanced · Angular measurements stay at astronomical scale'])
     if (selected.azimuthDeg !== null && selected.altitudeDeg !== null)
       rows.push([
         selected.kind === 'comet' ? 'Head position' : 'Object position',

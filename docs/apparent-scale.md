@@ -1,6 +1,6 @@
 # Sun and Moon apparent scale study
 
-Can the Sun and Moon remain recognizable in a wide view and still grow naturally when you zoom? This local study compares three approaches in one sky. Enhanced opens first for research. The application, saved observations and public site retain their original presentation.
+Can the Sun and Moon remain recognizable in a wide view and still grow naturally when you zoom? This local study compares three approaches in one sky. Enhanced opens first for research. The [working application](guides/observation.md#sun-and-moon-scale) offers Astronomical (default) and Enhanced. Adaptive, split comparisons, glare controls and ruler calibration stay in the viewer.
 
 ## Try the comparison
 
@@ -67,4 +67,14 @@ The opening phone image measured 6, 34 and 22 bright pixels across. Laptop spans
 
 The three skyline sweeps sampled 6,423 instants one second apart. At an equal requested gain of 6×, Enhanced reduced the largest single-second gain change by at least 30% in each scene versus the Adaptive guard. This measures size transitions in simulation time, independently of frame pacing.
 
-Phone viewports are emulated. A physical check at ordinary viewing distance, including a rotation and a slow zoom, remains the important test of comfort. No production default has been chosen.
+Phone viewports are emulated. A physical check at ordinary viewing distance, including a rotation and a slow zoom, remains the important test of comfort.
+
+## Integration
+
+In the app, Enhanced blends the study's estimates across adjacent screen sizes. This prevents a one-pixel change in reported dimensions from abruptly switching the assumed device. The app retains slightly more radiance at the solar limb. The viewer keeps its original device classes and solar response so its reference comparisons remain reproducible.
+
+The [scale calculation](../src/observer/diskScale.ts) and [presentation controller](../src/observer/diskPresentation.ts) use the current sky, terrain and visible planet layer. The renderer, guide layout, star masks and pointer tests use the displayed radii. A visible star or comet selected through Find can temporarily limit the enlargement. This takes 220 ms, or happens immediately with reduced motion. A physical obstruction keeps its original status.
+
+The local preference is independent of observation and workspace capture. Travel and opening previews calculate the scale for their own sky and field of view. Detached gallery photos and event thumbnails use astronomical scale. The application does not load the study controls or render an additional sky.
+
+Use `npx playwright test e2e/disk-*.spec.ts` for the integrated paths. They cover the scale control, local storage, lunar identification and diameter, selecting Spica beside the Moon, and direct sunlight through a moving cloud. Magnifying an eclipse remains outside this change.

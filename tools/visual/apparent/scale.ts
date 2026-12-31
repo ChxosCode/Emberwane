@@ -1,8 +1,7 @@
+import { angularGain, enhancedGain, softClamp } from '../../../src/observer/diskScale'
 export type Mode = 'astronomical' | 'adaptive' | 'enhanced'
 
 const halfDegree = Math.PI / 360
-const narrow = Math.tan(10 * halfDegree)
-const wide = Math.tan(72 * halfDegree)
 
 function positive(value: number) {
   if (!Number.isFinite(value) || value <= 0)
@@ -13,16 +12,6 @@ function positive(value: number) {
 function halfTangent(degrees: number) {
   if (positive(degrees) >= 180) throw new RangeError('Expected an angle below 180 degrees')
   return Math.tan(degrees * halfDegree)
-}
-
-// Round the two corners of a clamp with tangent quadratics. Inside the
-// limits, more than one shoulder away, the result is exactly the input.
-function softClamp(x: number, low: number, high: number, shoulder: number) {
-  if (x <= low - shoulder) return low
-  if (x >= high + shoulder) return high
-  if (x < low + shoulder) return low + (x - low + shoulder) ** 2 / (4 * shoulder)
-  if (x > high - shoulder) return high - (high - x + shoulder) ** 2 / (4 * shoulder)
-  return x
 }
 
 /** Linear multiplier of the projected diameter at the optical axis.
@@ -44,19 +33,8 @@ export function scaleFactor(
       // Desired physical diameter / natural on-screen diameter. The
       // body's angular size cancels, so both bodies get the same gain.
       return softClamp((2 * distanceMm * lens) / heightMm, 1, 8, 0.08)
-    case 'enhanced': {
-      // Use the estimated viewing distance only to set the wide-field
-      // anchor. Recomputing an eye-size target at every zoom would keep
-      // the image stationary while the neighboring stars spread apart.
-      if (fovDeg <= 10) return 1
-      const gain = softClamp((2 * distanceMm * wide) / heightMm, 1, 6, 0.65)
-      if (fovDeg >= 72) return gain
-      // Ease at both ends in log tangent space. Even at the ceiling,
-      // log(6)/(0.94 * log(wide/narrow)) < 0.91, so the centered disk
-      // grows strictly as the vertical field narrows.
-      const t = Math.log(lens / narrow) / Math.log(wide / narrow)
-      return gain ** ((softClamp(t, 0.03, 0.97, 0.03) - 0.03) / 0.94)
-    }
+    case 'enhanced':
+      return enhancedGain(fovDeg, viewportHeightCssPx, pxPerMm * distanceMm)
     default:
       throw new RangeError('Unknown apparent scale mode')
   }
@@ -64,9 +42,8 @@ export function scaleFactor(
 
 /** Convert linear gain to the angular radius multiplier used by the shaders. */
 export function angularFactor(diameterDeg: number, scale: number) {
-  const radius = halfTangent(diameterDeg)
-  if (scale === 1) return 1
-  return Math.atan(radius * positive(scale)) / (diameterDeg * halfDegree)
+  halfTangent(diameterDeg)
+  return angularGain(diameterDeg, positive(scale))
 }
 
 /** Centered disk diameter on the canvas in CSS pixels, excluding glare. */

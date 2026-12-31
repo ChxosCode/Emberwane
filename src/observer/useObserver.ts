@@ -45,6 +45,14 @@ import type { AuroraDisplay } from '../renderer/aurora'
 import { provideAurora, withAurora } from './useAurora'
 import { cloudEnvironment } from '../simulation/clouds/environment'
 import { provideCloudQuality } from './cloudQuality'
+import { provideDiskPreference } from './diskPreference'
+import {
+  createDiskPresenter,
+  noDisks,
+  screenDistance,
+  type DiskPresentation,
+  type DiskFrame,
+} from './diskPresentation'
 import { useObservationWeather, weatherLight } from './observationWeather'
 import { resolveTime, type ScenarioOpening } from '../scenarios'
 import type { WorkspaceRequest } from './useWorkspaceModules'
@@ -184,6 +192,17 @@ export function useObserver(
   // Historical comparison layer, independent of permanent aurora settings.
   const aurora = shallowRef<AuroraDisplay | null>(null)
   const stars = provideStars(reducedMotion)
+  const diskPreference = provideDiskPreference(invalidateView)
+  const diskPresenter = createDiskPresenter()
+  const stagedDisks = createDiskPresenter()
+  const currentDisks = shallowRef<DiskPresentation>(noDisks)
+  const diskDistance = () => (diskPreference.value === 'enhanced' ? screenDistance() : 0)
+  function previewDisks(frame: Omit<DiskFrame, 'height'>, height?: number) {
+    return stagedDisks.sample(
+      { ...frame, height: height ?? canvas.value?.clientHeight ?? 0 },
+      diskDistance(),
+    )
+  }
   const lunarSurface = provideLunarSurface(invalidateView)
   const galaxy = provideGalaxy(invalidateView)
   watch(stars, invalidateView)
@@ -622,6 +641,7 @@ export function useObserver(
   let dirty = true
   const nav = provideCelestial({
     canvas,
+    disks: () => currentDisks.value,
     prepareNextTick: () => clock.running && rate.value <= 1,
     env: optics,
     active,
@@ -772,6 +792,8 @@ export function useObserver(
       scenery.grassMotion,
       environmentalFlashes.value,
       auroraUI.display ?? aurora.value,
+      undefined,
+      previewDisks,
     )
   }
 
@@ -989,6 +1011,7 @@ export function useObserver(
         galaxy.prepare(renderer, performance.now(), enabled, false, reducedMotion.value),
       surveyPresented: galaxy.presented,
       moon: lunarSurface.frame,
+      previewDisks,
       setFrame(frame?: () => void) {
         previewDraw = frame
         invalidateView()
@@ -1285,21 +1308,37 @@ export function useObserver(
       !!featuredFlight.value &&
       protectsCrossing(featuredFlight.value, skyTime.utc(time), rate.value, galaxy.remainingMs)
     const surveyChanged = galaxy.prepare(renderer, now, surveyEnabled, protect, reducedMotion.value)
+    const updateDisks = dirty || diskPresenter.moving
+    const displayView = clouds.aim?.view ?? view
+    const preview = relationship.active ? null : inspection.preview
     if (dirty) {
-      const preview = relationship.active ? null : inspection.preview
-      renderer.setView(
-        clouds.aim?.view ?? view,
-        snapshot.value,
-        displayOptics,
-        preview,
-        terrain.value,
-      )
+      renderer.setView(displayView, snapshot.value, displayOptics, preview, terrain.value)
       lunarSurface.frame(optics.value, renderer)
       const surface = canvas.value
       if (surface && inspection.inspecting) {
         inspection.viewportHeight = preview?.height ?? surface.clientHeight
         inspection.resolutionScale = surface.width / Math.max(1, surface.clientWidth)
       }
+    }
+    if (updateDisks) {
+      const distance = diskDistance()
+      currentDisks.value =
+        displayOptics && skyTime
+          ? diskPresenter.sample(
+              {
+                env: displayOptics,
+                terrain: terrain.value,
+                planets: stars.planets,
+                fov: displayView.fov,
+                height: preview?.height ?? canvas.value?.clientHeight ?? 0,
+              },
+              distance,
+              distance && !inspection.inspecting ? nav.selectedDirection() : null,
+              now,
+              reducedMotion.value,
+            )
+          : noDisks
+      renderer.setDiskPresentation(currentDisks.value)
     }
     if (skyTime) {
       renderer.setSceneTime(
@@ -1480,7 +1519,7 @@ export function useObserver(
         recovery.preview,
         inspection.inspecting ? (flash.value?.cloud ?? null) : (combined?.cloud ?? null),
       )
-    } else if (!skyTime || dirty || clock.running || surveyChanged) {
+    } else if (!skyTime || updateDisks || clock.running || surveyChanged) {
       nav.render(renderer, [], null)
       renderer.render(skyTime ? [] : sampleMeteors(time))
     }
@@ -1493,7 +1532,7 @@ export function useObserver(
     }
     dirty = false
     const blending = galaxy.presented(surveyEnabled, surveyChanged)
-    if (clock.running || blending) schedule()
+    if (clock.running || blending || (skyTime && diskPresenter.moving)) schedule()
     return time
   }
 
@@ -3036,6 +3075,8 @@ export function useObserver(
               scenery.grassMotionFor(sky.landscapeId, presentation.grassMotion),
               environmentalFlashes.value,
               withAurora(destination.scenario.aurora, auroraUI.quality) ?? aurora.value,
+              undefined,
+              previewDisks,
             )
             signal.throwIfAborted()
           })

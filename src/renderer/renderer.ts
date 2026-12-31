@@ -16,6 +16,7 @@ import {
 } from 'three'
 import { horizontalToEnu, type Horizontal } from '../astronomy/frames'
 import type { SkySnapshot } from '../astronomy/observation'
+import type { DiskPresentation } from '../observer/diskPresentation'
 import type { StarPreferences } from '../observer/useStars'
 import type { PreviewRect, View } from '../observer/view'
 import type { MeteorSample } from '../simulation'
@@ -519,6 +520,19 @@ function assemble(
     )
   }
 
+  function setDiskPresentation({ sunFactor, moonFactor, glare }: DiskPresentation) {
+    const { diskScale, diskGlare } = illumination.uniforms
+    if (
+      diskScale.value.x === sunFactor &&
+      diskScale.value.y === moonFactor &&
+      diskGlare.value === glare
+    )
+      return
+    diskScale.value.set(sunFactor, moonFactor)
+    diskGlare.value = glare
+    sky.invalidateDisks()
+  }
+
   function setGuides(settings: GuideSettings | null) {
     if (!settings || !mapMode.value || !cssWidth || !cssHeight) {
       guides.hide()
@@ -645,6 +659,7 @@ function assemble(
     retryComet: sky.comet.retry,
     setView,
     setSceneTime,
+    setDiskPresentation,
     setGuides,
     pickStars,
     get lunarMapped() {

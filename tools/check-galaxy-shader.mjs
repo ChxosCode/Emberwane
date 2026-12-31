@@ -14,6 +14,12 @@ const {
 const {
   module: { environment },
 } = await runnerImport('./src/simulation/visibility/environment.ts')
+// The shipping sky now includes a comet pass with display-disk masks.
+// Its strength defaults to zero for this fixture.
+const {
+  module: { createCometLayer },
+} = await runnerImport('./src/renderer/comets/index.ts')
+const comets = createCometLayer(() => {})
 const site = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
 const dawn = Array.from({ length: 281 }, (_, i) => {
   const sky = observeAt({ site, epochUtcMs: Date.UTC(2026, 11, 14, 11, 20) }, i * 30)
@@ -48,7 +54,13 @@ try {
   const page = await browser.newPage()
   const { readings, results, atmosphere } = await page.evaluate(run, {
     dawn,
-    fragment: ['illumination', 'atmosphere', 'lunar', 'sky.frag'].map(shader).join('\n'),
+    fragment: [
+      shader('illumination'),
+      shader('atmosphere'),
+      shader('lunar'),
+      comets.shader,
+      shader('sky.frag'),
+    ].join('\n'),
     bytes: map.toString('base64'),
     directions,
   })
@@ -92,9 +104,15 @@ try {
     'Twilight needs a directional warm arch',
   )
   assert(atmosphere.urban > atmosphere.rural && atmosphere.rural > atmosphere.pristine)
-  for (const [i, fraction] of [0.2, 0.5, 0.98].entries())
+  for (const [i, fraction] of [0.2, 0.5, 0.98].entries()) {
     assert(Math.abs(fraction - atmosphere.lit[i]) < 0.03, 'Illuminated fraction on resolved Moon')
+    assert(
+      Math.abs(fraction - atmosphere.enlarged[i]) < 0.03,
+      'Illuminated fraction on enlarged Moon',
+    )
+  }
 } finally {
+  comets.dispose()
   await browser.close()
 }
 
@@ -165,6 +183,7 @@ async function run({ fragment, bytes, directions, dawn }) {
   gl.uniform1f(u('radius'), 0.00001)
   gl.uniform1i(u('mapMode'), 1)
   gl.uniform1f(u('surveyBlend'), 1)
+  gl.uniform2f(u('diskScale'), 1, 1)
   gl.uniform3f(u('sun'), 0, -1, 0)
   gl.uniform3f(u('moon'), 0, 1, 0)
   gl.uniform3f(u('lunarSun'), 0, -1, 0)
@@ -257,18 +276,26 @@ async function run({ fragment, bytes, directions, dawn }) {
   const background = pixel(false)[0]
   gl.uniform1f(u('moonPhase'), 0)
   gl.uniform1f(u('moonRadius'), 0.25 * rad)
-  gl.uniform1f(u('radius'), Math.tan(rad))
   const lunarPixels = new Uint8Array(side * side * 4)
-  const diskArea = Math.PI * ((side * 0.5 * Math.tan(0.25 * rad)) / Math.tan(rad)) ** 2
-  atmosphere.lit = [0.2, 0.5, 0.98].map((fraction) => {
-    const cosine = 1 - 2 * fraction
-    gl.uniform3f(u('lunarSun'), Math.sqrt(1 - cosine * cosine), cosine, 0)
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
-    gl.readPixels(0, 0, side, side, gl.RGBA, gl.UNSIGNED_BYTE, lunarPixels)
-    let lit = 0
-    for (let i = 0; i < lunarPixels.length; i += 4) if (lunarPixels[i] > background + 2) lit++
-    return +(lit / diskArea).toFixed(4)
-  })
+  function litArea(scale) {
+    // Keep the projected limb at the same pixel radius while independently
+    // varying its angular scale. An unmapped physical ray loses the crescent.
+    const lens = 4 * Math.tan(0.25 * rad * scale)
+    gl.uniform1f(u('radius'), lens)
+    gl.uniform2f(u('diskScale'), 1, scale)
+    const diskArea = Math.PI * (side / 8) ** 2
+    return [0.2, 0.5, 0.98].map((fraction) => {
+      const cosine = 1 - 2 * fraction
+      gl.uniform3f(u('lunarSun'), Math.sqrt(1 - cosine * cosine), cosine, 0)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.readPixels(0, 0, side, side, gl.RGBA, gl.UNSIGNED_BYTE, lunarPixels)
+      let lit = 0
+      for (let i = 0; i < lunarPixels.length; i += 4) if (lunarPixels[i] > background + 2) lit++
+      return +(lit / diskArea).toFixed(4)
+    })
+  }
+  atmosphere.lit = litArea(1)
+  atmosphere.enlarged = litArea(6)
   if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL probe error')
   return { readings, results, atmosphere }
 }

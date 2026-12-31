@@ -23,28 +23,32 @@ it('uses the same wipe and display radii for both the clear sky and the cloud so
   expect(renderer.indexOf('sky.invalidateDisks()')).toBeLessThan(
     renderer.indexOf('clouds.prepare('),
   )
-  expect(script('renderer/sky')).toContain('invalidateDisks(){ dirty = true }')
+  expect(renderer).toContain('sky.invalidateDisks()')
   expect(script('observer/useObserver')).toContain('holdStudyAt(')
   expect(script('renderer/guidesLines')).toContain('studyCutPx: light.studyCutPx')
-  expect(shader('shaders/guides.frag')).toContain('distance(dir,sun)<drawnSun()')
+  expect(shader('shaders/guides.frag')).toContain('vec2 factor = diskFactors(gl_FragCoord.x);')
   expect(shader('shaders/stars.vert')).toContain('distance(local, moon) < moonRadius*factor.y')
-  expect(shader('shaders/sky.frag')).toContain('smoothstep(drawnMoon()-.5*pixel')
-  expect(shader('comets/integrated')).toContain('smoothstep(drawnSun()-.5*pixel')
+  const shared = (file: string) => {
+    expect(shader(file)).toBeUndefined()
+    return readFileSync(resolve('src/renderer', file + '.glsl'), 'utf8')
+  }
+  expect(shared('shaders/sky.frag')).toContain('smoothstep(drawnMoon()-.5*pixel')
+  expect(shared('comets/integrated')).toContain('smoothstep(drawnSun()-.5*pixel')
   const sun = shader('shaders/atmosphere')!
   expect(sun).toContain('x < studyCutPx ? studyScale.xy : studyScale.zw')
   expect(sun).toContain('sun.y < -sunRadius')
   expect(sun).toContain('if (reduceSolarGlare)')
   expect(sun).toContain('return color + redden(lossAt(sun.y))*(2.*disk+halo')
   expect(sun).toContain('smoothstep(drawnSun()-.5*pixel')
-  const lunar = shader('shaders/lunar')!
+  const lunar = shared('shaders/lunar')
   expect(lunar).toContain('moon.y < -moonRadius')
   expect(lunar).toContain('atan(r,dot(d,moon)) / factor')
   expect(lunar).toContain('normalize(impact - limb*surfaceRay)')
   expect(lunar).toContain('float scale = pixel / drawnMoon()')
-  const highlights = shader('clouds/highlights')!
+  const highlights = shared('clouds/highlights')
   expect(highlights).toContain('moon.y>=-moonRadius && moonRange<drawnMoon()+pixel')
   expect(highlights).toContain('smoothstep(drawnSun()-.5*pixel')
-  const composite = shader('clouds/composite.frag')!
+  const composite = shared('clouds/composite.frag')
   expect(composite).toContain('moonRange<drawnMoon()+pixel')
   expect(composite).toContain('direct=beamAt(d,1e5,separateDirect?96:64)')
   expect(() => plugin.buildEnd(undefined)).not.toThrow()

@@ -63,6 +63,10 @@ describe('Find in observation', () => {
     ['clear a gap', 'cloudPlacements'],
     ['clearing', 'cloudPlacements'],
     ['cloud quality', 'cloudQuality'],
+    ['moon size', 'diskScale'],
+    ['solar disk', 'diskScale'],
+    ['enhanced moon', 'diskScale'],
+    ['Sun and Moon scale', 'diskScale'],
   ])('opens the appropriate editor for %s without applying a change', (term, destination) => {
     expect(findInObservation(term, 'Geminids', 'Off', [], false)).toMatchObject([
       { kind: 'control', destination },
@@ -162,6 +166,7 @@ it('keeps ordinary discovery free of diagnostics while offering useful visits an
   expect(guided('fireball frequency')).toMatchObject([{ destination: 'meteors' }])
   expect(guided('watch again')).toMatchObject([{ destination: 'watchAgain' }])
   expect(guided('last meteor')).toMatchObject([{ destination: 'lastMeteor' }])
+  expect(guided('lunar scale')).toMatchObject([{ destination: 'diskScale' }])
   expect(guided('Perseids')).toContainEqual(expect.objectContaining({ example: 'watchPerseids' }))
 })
 

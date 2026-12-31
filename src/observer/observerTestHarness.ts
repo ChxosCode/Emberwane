@@ -33,6 +33,7 @@ vi.mock('../renderer/renderer', () => ({
       },
     },
     setView,
+    setDiskPresentation() {},
     setWeather() {},
     stageLandscape,
     verifyOpeningFrame,

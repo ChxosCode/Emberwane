@@ -163,6 +163,69 @@ it('also rejects a failed shader on a same-landscape opening', async () => {
   renderer.dispose()
 })
 
+it('repaints the sky once per disk change and leaves illumination and atmospheric tables intact', async () => {
+  vi.stubGlobal('window', { devicePixelRatio: 1 })
+  const { renderer, gpu } = await setup()
+  try {
+    const epochUtcMs = Date.UTC(2026, 1, 2, 1)
+    const site = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
+    const sky = observeAt({ site, epochUtcMs }, 0)
+    const env = environment(sky, defaultConditions)
+    renderer.setView({ azimuth: 83.42, altitude: 15, fov: 72 }, sky, env)
+    renderer.setSceneTime(
+      epochUtcMs,
+      1,
+      { appearance: 'natural', milkyWay: true, planets: true, twinkling: false },
+      false,
+    )
+    renderer.render([])
+    const back = gpu.render.mock.calls[0]![0]
+    const mesh = back.children.find((o) => o instanceof Mesh && o.material.uniforms.diskScale)
+    if (!(mesh instanceof Mesh) || !(mesh.material instanceof ShaderMaterial))
+      throw Error('Missing sky layer')
+    const u = mesh.material.uniforms
+    const original = {
+      sunFactor: 1,
+      moonFactor: 1,
+      glare: 0,
+      sunRadius: u.sunRadius!.value,
+      moonRadius: u.moonRadius!.value,
+    }
+    const enhanced = {
+      ...original,
+      sunFactor: 3,
+      moonFactor: 4,
+      glare: 1,
+      sunRadius: 3 * original.sunRadius,
+      moonRadius: 4 * original.moonRadius,
+    }
+    const versions = () => ['skyLight', 'starLimit', 'airLoss'].map((k) => u[k]!.value.version)
+    const before = versions()
+    const draw = (presentation: typeof original, refresh: boolean) => {
+      gpu.render.mockClear()
+      renderer.setDiskPresentation(presentation)
+      renderer.render([])
+      expect(gpu.render.mock.calls.filter(([s]) => s === back)).toHaveLength(Number(refresh))
+      expect(u.diskScale!.value.toArray()).toEqual([
+        presentation.sunFactor,
+        presentation.moonFactor,
+      ])
+      expect(u.diskGlare!.value).toBe(presentation.glare)
+      expect(u.sunRadius!.value).toBe(original.sunRadius)
+      expect(u.moonRadius!.value).toBe(original.moonRadius)
+      expect(versions()).toEqual(before)
+    }
+    draw(original, false)
+    draw(enhanced, true)
+    draw({ ...enhanced }, false)
+    draw({ ...enhanced, glare: 0.5 }, true)
+    draw(original, true)
+  } finally {
+    renderer.dispose()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('changes only the diffuse target, retains device quality in previews and recovers a failed allocation', async () => {
   vi.stubGlobal('window', { devicePixelRatio: 1 })
   const { renderer, gpu, gl } = await setup()
@@ -271,6 +334,16 @@ it('separates sharp sources, reuses the active volume and releases it after a fa
     if (!(quad instanceof Mesh) || !(quad.material instanceof ShaderMaterial))
       throw Error('Missing cloud composite')
     const volume = quad.material
+    expect(mat.uniforms.diskScale).toBe(volume.uniforms.diskScale)
+    renderer.setDiskPresentation({
+      sunFactor: 3,
+      moonFactor: 4,
+      glare: 1,
+      sunRadius: 0.015,
+      moonRadius: 0.02,
+    })
+    expect(volume.uniforms.diskScale!.value.toArray()).toEqual([3, 4])
+    expect(volume.uniforms.diskGlare!.value).toBe(1)
     expect(volume.uniforms.layerLeft!.value.image.width).toBe(448)
     const released = vi.fn()
     mat.uniforms.weatherMap!.value.addEventListener('dispose', released)

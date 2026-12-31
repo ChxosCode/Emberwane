@@ -80,10 +80,11 @@ export function guideProjection(camera: PerspectiveCamera, light: Illumination) 
     weatherThreshold = threshold
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
   }
-  function project(d: Vector3) {
+  function project(d: Vector3, allowOutside = false) {
     if (d.y < 0) return null
     clip.set(d.x, d.y, d.z, 1).applyMatrix4(matrix)
-    if (clip.w <= 0 || Math.abs(clip.x) > clip.w || Math.abs(clip.y) > clip.w) return null
+    if (clip.w <= 0 || (!allowOutside && (Math.abs(clip.x) > clip.w || Math.abs(clip.y) > clip.w)))
+      return null
     return { x: width * 0.5 * (1 + clip.x / clip.w), y: height * 0.5 * (1 - clip.y / clip.w) }
   }
   function segment(a: Vector3, b: Vector3) {
@@ -101,8 +102,8 @@ export function guideProjection(camera: PerspectiveCamera, light: Illumination) 
   function margin(d: Vector3, mag: number) {
     if (
       d.y <= 0 ||
-      d.distanceTo(light.sun.value) < light.sunRadius.value ||
-      d.distanceTo(light.moon.value) < light.moonRadius.value
+      d.distanceTo(light.sun.value) < light.sunRadius.value * light.diskScale.value.x ||
+      d.distanceTo(light.moon.value) < light.moonRadius.value * light.diskScale.value.y
     )
       return -Infinity
     const air = light.airLoss.value.image

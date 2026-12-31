@@ -253,6 +253,9 @@ export function createSky(
   return {
     air,
     comet,
+    invalidateDisks() {
+      dirty = true
+    },
     render,
     points,
     planets,

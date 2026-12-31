@@ -27,23 +27,31 @@ vec3 lunarDisk(vec3 color, vec3 d, float pixel, float daylight, float skyMag) {
   // tight aureole belongs to display optics and never feeds sighting odds.
   float glare = pow(moonPhase,.72) * (1. - .95*daylight)
               * smoothstep(-moonRadius,.04,moon.y);
-  float edge = separation - 2.*sin(.5*moonRadius);
-  float outside = max(0.,edge);
+  float edge = separation - 2.*sin(.5*drawnMoon());
+  float outside = max(0.,separation - 2.*sin(.5*moonRadius));
   // Separate the camera's few-pixel glare from the angular haze.
   vec3 tangent = d - moon * dot(moon,d);
-  float facing = dot(tangent,lunarSun) / max(moonRadius,length(tangent));
+  float facing = dot(tangent,lunarSun) / max(drawnMoon(),length(tangent));
   float brightSide = mix(smoothstep(-.18,.32,facing),1.,smoothstep(.64,.97,moonPhase));
   float optical = .24*brightSide*exp(-abs(edge) * max(190.,.55/pixel));
   vec3 halo = vec3(.76,.85,1.) * transmitted * glare *
               (optical + .085*exp(-outside*29.));
   if (edge >= pixel) return color + halo;
 
-  // Ray/sphere near intersection. Clamp the outer half-pixel to the rim.
-  vec3 impact = (d * dot(moon,d) - moon) / sin(moonRadius);
+  // Re-intersect the real sphere at the corresponding angle inside
+  // the enlarged limb so surface features and phase stay registered.
+  vec3 surfaceRay = d;
+  float factor = diskFactors().y;
+  float r = length(tangent);
+  if (factor != 1. && r > 1.e-7) {
+    float angle = atan(r,dot(d,moon)) / factor;
+    surfaceRay = moon*cos(angle) + tangent*(sin(angle)/r);
+  }
+  vec3 impact = (surfaceRay * dot(moon,surfaceRay) - moon) / sin(moonRadius);
   float limb = sqrt(max(0.,1. - dot(impact,impact)));
-  vec3 normal = normalize(impact - limb*d);
+  vec3 normal = normalize(impact - limb*surfaceRay);
   float mu = dot(normal,lunarSun);
-  float scale = pixel / moonRadius;
+  float scale = pixel / drawnMoon();
   float width = max(.0001,.5 * scale / max(.28,limb));
   float lit = smoothstep(-width,width,mu);
   float incidence = max(0.,mu);

@@ -124,6 +124,51 @@ it('projects an exact fractional target for a pick before enabling guides and re
   close()
 })
 
+it.each(['moon', 'sun'] as const)(
+  'keeps star picks and guide labels clear of the enlarged %s',
+  (id) => {
+    const { layer, frame, light, camera, settings, close } = fixture()
+    const star = enuToHorizontal(rotate(castor.direction, instant.eciToEnu))
+    const point = worldDirection(star).project(camera)
+    const x = (1 + point.x) * 640,
+      y = (1 - point.y) * 400
+    const position = { ...star, altitudeDeg: star.altitudeDeg - 0.75 }
+    light.uniforms[id].value.copy(worldDirection(position))
+    light.uniforms[id === 'moon' ? 'moonRadius' : 'sunRadius'].value = 0.25 * DEG
+    const labels = () =>
+      frame({
+        guides: { ...settings.guides, starNames: true },
+        selectedId: id,
+        objects: [{ id, name: id, position }],
+      })!
+    const castorPresent = () => labels().anchors.some((a) => a.name === 'Castor')
+    const canPick = () => layer.pickStars(x, y, 1, blocked).some((hit) => hit.hip === castor.hip)
+    expect(canPick()).toBe(true)
+    expect(castorPresent()).toBe(true)
+    light.uniforms.diskScale.value[id === 'moon' ? 'y' : 'x'] = 5
+    expect(canPick()).toBe(false)
+    const enlarged = labels()
+    expect(castorPresent()).toBe(false)
+    const disk = enlarged.anchors.find((a) => a.id === id)!
+    expect(disk.radius).toBeGreaterThan(11)
+    const placement = labelLayout()(enlarged, [], () => 50)
+    expect(placement.labels.some((item) => item.anchor.id === id)).toBe(true)
+    for (const { box } of placement.labels) {
+      const dx = Math.max(box.left - disk.x, 0, disk.x - box.right)
+      const dy = Math.max(box.top - disk.y, 0, disk.y - box.bottom)
+      expect(Math.hypot(dx, dy)).toBeGreaterThan(disk.radius)
+    }
+    light.uniforms.diskScale.value.set(1, 1)
+    expect(canPick()).toBe(true)
+    light.uniforms.diskScale.value[id === 'moon' ? 'y' : 'x'] = 5
+    light.uniforms[id].value.set(1.01, 0, 0).unproject(camera).normalize()
+    const cropped = labels()
+    expect(cropped.anchors.some((a) => a.id === id)).toBe(false)
+    expect(cropped.avoid.some((a) => a.x > 1280 && a.x - a.radius! < 1280)).toBe(true)
+    close()
+  },
+)
+
 it('batches all figures, preserves explicit focus when off, and disables all draws on hide', () => {
   const { scene, settings, layer, frame, close } = fixture()
   frame({ guides: { ...settings.guides, mode: 'all' } })

@@ -2,6 +2,7 @@ import { Vector3, type Scene, type PerspectiveCamera } from 'three'
 import type { Horizontal } from '../astronomy/frames'
 import type { Figure, SkyIdentities } from '../astronomy/identities'
 import { planetNames } from '../astronomy/planets'
+import { projectedDiskRadius } from '../observer/diskProjection'
 import type { Catalog } from './catalog'
 import type { createSky } from './sky'
 import type { Illumination } from './illumination'
@@ -147,8 +148,8 @@ export function createGuides(
       (f.code === selectedCode &&
         (guides.mode !== 'off' || selectedId === 'constellation:' + f.code)) ||
       (shower && f.code === showerCode)
-    const project = (d: Vector3) => {
-      const p = view.project(d)
+    const project = (d: Vector3, allowOutside = false) => {
+      const p = view.project(d, allowOutside)
       if (!p || blocked(bearing(d))) return null
       return p
     }
@@ -265,14 +266,38 @@ export function createGuides(
         if (index < 0) continue
         d = ray.fromBufferAttribute(planets, index).applyMatrix3(sky.celestialToWorld)
         if (view.margin(d, planetFlux.getX(index)) < -0.5) continue
-      } else if (disk) {
+      } else if (disk) d = id === 'moon' ? light.moon.value : light.sun.value
+      else d = worldDirection(position).applyQuaternion(sky.change)
+      const p = project(d, disk)
+      if (!p) continue
+      if (disk) {
         const size = id === 'moon' ? light.moonRadius.value : light.sunRadius.value
         if (size <= 0) continue
-        d = id === 'moon' ? light.moon.value : light.sun.value
-        radius = Math.max(7, height * 0.5 * camera.projectionMatrix.elements[5] * Math.tan(size))
-      } else d = worldDirection(position).applyQuaternion(sky.change)
-      const p = project(d)
-      if (!p) continue
+        const scale = id === 'moon' ? light.diskScale.value.y : light.diskScale.value.x
+        const focal = height * 0.5 * camera.projectionMatrix.elements[5]
+        // Center off screen: omit its label, but leave its visible limb
+        // clear. Use the inward radius, bounded even near the camera plane.
+        const dx = Math.min(width, Math.max(0, p.x)) - p.x
+        const dy = Math.min(height, Math.max(0, p.y)) - p.y
+        if (dx || dy) {
+          const inward = projectedDiskRadius(
+            size * scale,
+            focal,
+            p.x - width / 2,
+            p.y - height / 2,
+            dx,
+            dy,
+          )
+          if (Math.hypot(dx, dy) <= inward) avoid.push({ ...p, radius: inward })
+          continue
+        }
+        radius = Math.max(
+          7,
+          scale > 1
+            ? projectedDiskRadius(size * scale, focal, p.x - width / 2, p.y - height / 2)
+            : focal * Math.tan(size),
+        )
+      }
       // Reserve a clear patch even when the point's own label is off.
       if (!selected && !radiant && !guides.planetNames) {
         avoid.push({ ...p, radius })

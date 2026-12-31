@@ -20,7 +20,7 @@ vec3 diskGlow(vec3 d,float pixel){
 vec3 resolveSource(vec3 d,float pixel,float beam,float direct,vec3 diffuse,vec3 composed,vec3 captured,
                    float sunRange,float moonRange){
   bool solar=sunRadius>0. && sun.y>0. && sunRange<.38;
-  bool lunarHere=moonRadius>0. && moon.y>=-moonRadius && moonRange<moonRadius+pixel;
+  bool lunarHere=moonRadius>0. && moon.y>=-moonRadius && moonRange<drawnMoon()+pixel;
   if(!solar&&!lunarHere)return composed;
   vec4 light=skyAt(d);
   float day=smoothstep(-.095,.148,sun.y);
@@ -29,13 +29,15 @@ vec3 resolveSource(vec3 d,float pixel,float beam,float direct,vec3 diffuse,vec3 
   float mask=0.;
   vec3 disk=vec3(0.),extra=vec3(0.);
   if(solar){
-    float edge=1.-smoothstep(sunRadius-.5*pixel,sunRadius+.5*pixel,sunRange);
+    float edge=1.-smoothstep(drawnSun()-.5*pixel,drawnSun()+.5*pixel,sunRange);
     vec3 tint=redden(lossAt(sun.y));
     vec3 sunPart=sunDisk(vec3(0.),d,pixel);
     vec3 halo=max(vec3(0.),sunPart-2.*edge*tint);
     // Preserve visible contributions above the modeled sky and disk,
     // e.g. a bright flash. Saturated channels have no recoverable excess.
-    vec3 expected=sRGBTransferEOTF(vec4(min(vec3(1.),base+sunPart),1.)).rgb;
+    float enhancement=glareWeight();
+    vec3 backdrop=enhancement>0. ? sunDisk(base,d,pixel) : base+sunPart;
+    vec3 expected=sRGBTransferEOTF(vec4(min(vec3(1.),backdrop),1.)).rgb;
     extra=max(captured-expected,vec3(0.));
     // The narrow optical glare follows disk visibility. Keep the broad
     // atmospheric tint and roll off its brightest values gradually.
@@ -44,6 +46,10 @@ vec3 resolveSource(vec3 d,float pixel,float beam,float direct,vec3 diffuse,vec3 
     if(weatherLit)glare=mix(.04,.68,solarVisibility);
     #endif
     base+=halo*glare;
+    // Adjust only the sky behind the weather. The cloud's own radiance,
+    // direct beam and light from eclipsing clouds remain independent.
+    if(enhancement>0.)base=mix(base,solarShoulder(base,sunRange),
+                                enhancement*(1.-smoothstep(.12,.38,sunRange)));
     disk=edge*2.*tint;
     // At sunset the central ray crosses the horizon before the limb.
     // Hand the last few degrees back to Phase B without flashing the
@@ -54,7 +60,7 @@ vec3 resolveSource(vec3 d,float pixel,float beam,float direct,vec3 diffuse,vec3 
     vec3 full=lunarDisk(base,d,pixel,day,light.r);
     disk+=max(vec3(0.),sRGBTransferEOTF(vec4(full,1.)).rgb-
                            sRGBTransferEOTF(vec4(base,1.)).rgb);
-    mask=1.-smoothstep(moonRadius,moonRadius+pixel,moonRange);
+    mask=1.-smoothstep(drawnMoon(),drawnMoon()+pixel,moonRange);
   }
   vec3 sky=sRGBTransferEOTF(vec4(base,1.)).rgb*beam+diffuse;
   if(solar){

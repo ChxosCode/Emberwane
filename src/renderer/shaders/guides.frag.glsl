@@ -3,6 +3,7 @@ uniform vec3 moon;
 uniform float moonRadius;
 uniform vec3 sun;
 uniform float sunRadius;
+uniform vec2 diskScale;
 varying vec3 ray;
 varying vec3 stroke;
 varying vec3 distances;
@@ -12,7 +13,8 @@ void main(){
   // drawing above the projected disks or on the ground in a clear scene.
   vec3 dir = normalize(ray);
   float aa = max(.08,.55*fwidth(distances.z));
-  if (dir.y<=0. || distance(dir,moon)<moonRadius || distance(dir,sun)<sunRadius) discard;
+  vec2 factor = diskScale;
+  if (dir.y<=0. || distance(dir,moon)<moonRadius*factor.y || distance(dir,sun)<sunRadius*factor.x) discard;
   bool selected = stroke.x>.5;
   bool trace = stroke.x>1.5;
   float radius = trace ? (stroke.x>2.5 ? 1.05 : .69) : (selected ? .67 : .47);

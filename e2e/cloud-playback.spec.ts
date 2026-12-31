@@ -57,16 +57,19 @@ async function sky(page: Page) {
   return page.locator('canvas[aria-label="Night sky"]').screenshot()
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('/e2e/fixtures/scenario.html')
+// The public sky still exercises the ordinary renderer. Scientific
+// workspaces and the original scenario editor belong to local research.
+async function start(page: Page, mode: 'observation' | 'research') {
+  await page.goto('/e2e/fixtures/scenario.html' + (mode === 'research' ? '?research' : ''))
   await button(page, 'Pause').click()
   await waitForSurvey(page)
-})
+}
 
 test('a cloudy opening renders without meteor layers, survives a seek and restores the same frame after WebGL loss', async ({
   page,
 }) => {
   test.slow()
+  await start(page, 'observation')
   const s = moonlit()
   await page.keyboard.press('h')
   await open(page, s)
@@ -106,6 +109,7 @@ test('cloudy observations keep the featured trajectory, Flight, Train, Recovery 
   page,
 }) => {
   test.slow()
+  await start(page, 'research')
   const click = async (...steps: string[]) => {
     for (const step of steps) await button(page, step).click(untilReady)
   }
@@ -177,6 +181,7 @@ test('Mountain Valley, authored meteors, aurora and weather share the held scena
   page,
 }) => {
   test.slow()
+  await start(page, 'research')
   const winter = winterSky()
   const s = createScenario({
     sky: winter.sky,
@@ -190,7 +195,8 @@ test('Mountain Valley, authored meteors, aurora and weather share the held scena
   await open(page, s.scenario)
   const read = () => page.evaluate(() => window.scenarios.captureScenario())
   const original = await read()
-  await button(page, 'Scenario overview').click()
+  await button(page, 'Explore').click()
+  await button(page, 'Scenario').click()
   await expect(page.getByRole('dialog', { name: 'Scenario', exact: true })).toContainText(
     'Clouds · Sparse',
   )

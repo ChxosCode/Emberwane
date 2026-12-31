@@ -198,6 +198,7 @@ export function useScenarioPreview(
                   rate: rate.value,
                   motions,
                 },
+                resources.previewDisks,
               )
               resources.moon(env, renderer)
               if (!verified) {

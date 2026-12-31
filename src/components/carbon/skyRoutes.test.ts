@@ -33,6 +33,7 @@ describe('Carbon navigation within an observation', () => {
     expect(skyDestination('cloudWind')).toBe('clouds')
     expect(skyDestination('cloudPlacements')).toBe('clouds')
     expect(skyDestination('cloudQuality')).toBe('display')
+    expect(skyDestination('diskScale')).toBe('display')
     expect(skyDestination('constructor')).toBeUndefined()
   })
   it('retains the selected placement tab and scroll through quality, search and composition', () => {

@@ -42,10 +42,41 @@ vec3 solarAir(vec3 d, float h, float haze, float day) {
   return sky;
 }
 
+// Display radii belong to the sky and sharp cloud composite only. Whole-sky
+// scattering, eclipse/contact geometry and shadowing use physical radii.
+uniform vec2 diskScale;
+uniform float diskGlare;
+vec2 diskFactors() { return diskScale; }
+float drawnSun() { return sunRadius * diskFactors().x; }
+float drawnMoon() { return moonRadius * diskFactors().y; }
+float glareWeight() { return diskGlare; }
+
+// Compress only the brightest channels near the solar disk. Preserve more
+// gold near sunset and keep a narrow, luminous shoulder at the enlarged limb.
+vec3 solarShoulder(vec3 base,float separation) {
+  vec3 ceiling = mix(vec3(1.,.970,.805),vec3(.928,.970,1.),smoothstep(.10,.30,sun.y));
+  float crown = .017 * exp(-32.*max(0.,separation-drawnSun()));
+  vec3 span = min(vec3(1.),ceiling+crown) - .765;
+  vec3 excess = max(vec3(0.),base-.765);
+  return base-excess + span*(1.-exp(-excess/span));
+}
+
 vec3 sunDisk(vec3 color,vec3 d,float pixel) {
   if (sunRadius<=0. || sun.y < -sunRadius) return color;
   float separation = distance(d,sun);
-  float disk = 1. - smoothstep(sunRadius-.5*pixel,sunRadius+.5*pixel,separation);
+  float disk = 1. - smoothstep(drawnSun()-.5*pixel,drawnSun()+.5*pixel,separation);
   float halo = .69*exp(-31.*separation) + .21*exp(-4.*separation);
+  float enhancement = glareWeight();
+  // The cloud pass requests the direct source on black. Grading it here
+  // would apply the glare adjustment twice.
+  if (enhancement > 0. && separation < .38 && any(greaterThan(color,vec3(0.)))) {
+    vec3 transmission = redden(lossAt(sun.y));
+    vec3 base = color + transmission * halo * smoothstep(-sunRadius,.045,sun.y);
+    vec3 mapped = solarShoulder(base,separation);
+    float weight = enhancement*(1.-smoothstep(.12,.38,separation));
+    // Mix fractional coverage after clipping to preserve the white limb.
+    vec3 limb = mix(mapped,min(vec3(1.),mapped+2.*transmission),disk);
+    return mix(min(vec3(1.),base+2.*disk*transmission),limb,weight);
+  }
   return color + redden(lossAt(sun.y))*(2.*disk+halo*smoothstep(-sunRadius,.045,sun.y));
 }

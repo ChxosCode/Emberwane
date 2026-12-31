@@ -642,6 +642,9 @@ select {
   margin-block: 0 var(--space-1);
   gap: var(--space-3);
 }
+.stars > small {
+  display: block;
+}
 .appearance {
   flex: 1;
   min-width: 0;

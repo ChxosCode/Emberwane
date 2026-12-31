@@ -57,6 +57,8 @@ try {
   assert.equal(checks.loopError, 0)
   assert.equal(checks.suppressed, 0)
   assert.equal(checks.hidden, 0)
+  assert.ok(checks.outside > 0, 'Star must be visible beyond the physical limb')
+  assert.equal(checks.covered, 0, 'Star must be masked inside the enlarged Moon')
   assert.equal(checks.below, 0)
   assert.ok(checks.detailed > checks.natural)
   const planets = await page.evaluate(probe, {
@@ -137,6 +139,7 @@ function probe({ vert, frag, threshold, phase, blue, gold, planets }) {
     gl.uniform1i(u(name), i)
   }
   gl.uniform2f(u('drawingSize'), size, size)
+  gl.uniform2f(u('diskScale'), 1, 1)
   gl.uniformMatrix3fv(u('celestialToWorld'), false, [1, 0, 0, 0, 1, 0, 0, 0, 1])
   gl.uniformMatrix4fv(
     u('projectionMatrix'),
@@ -331,6 +334,11 @@ function probe({ vert, frag, threshold, phase, blue, gold, planets }) {
   gl.uniform3f(u('moon'), 0, 1, 0)
   gl.uniform1f(u('moonRadius'), 0.005)
   const hidden = measure().sum
+  gl.uniform3f(u('moon'), Math.sin(0.013), Math.cos(0.013), 0)
+  const outside = measure().sum
+  gl.uniform2f(u('diskScale'), 1, 4)
+  const covered = measure().sum
+  gl.uniform2f(u('diskScale'), 1, 1)
   gl.vertexAttrib3f(a('position'), 0, -1, 0)
   const below = measure(0, 0, float, -1).sum
   if (gl.getError() !== gl.NO_ERROR) throw Error('Probe GL error')
@@ -347,6 +355,8 @@ function probe({ vert, frag, threshold, phase, blue, gold, planets }) {
       loopError,
       suppressed,
       hidden,
+      outside,
+      covered,
       below,
       detailed,
       natural,

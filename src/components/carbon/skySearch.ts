@@ -119,6 +119,12 @@ const destinations: ReadonlyArray<
     'Sky display · This device',
   ],
   [
+    'diskScale',
+    'Sun and Moon scale',
+    'solar lunar disk disc size larger bigger enlarge enhanced astronomical apparent diameter',
+    'Sky display · Astronomical or Enhanced',
+  ],
+  [
     'landscape',
     'Landscape',
     'terrain mountain valley open prairie',

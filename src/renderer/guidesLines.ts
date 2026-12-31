@@ -44,6 +44,7 @@ export function guideLines(scene: Scene, light: Illumination, capacity: number) 
       moonRadius: light.moonRadius,
       sun: light.sun,
       sunRadius: light.sunRadius,
+      diskScale: light.diskScale,
     },
     vertexShader,
     fragmentShader,

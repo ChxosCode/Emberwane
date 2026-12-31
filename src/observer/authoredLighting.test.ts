@@ -300,6 +300,7 @@ it.each(['D02', 'D05', 'D08'] as const)(
         const renderer = {
           setWeather() {},
           setView() {},
+          setDiskPresentation() {},
           setSceneTime() {},
           setGuides: () => null,
           render,

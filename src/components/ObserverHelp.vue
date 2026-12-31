@@ -670,6 +670,14 @@ const displayedTerms = computed(() =>
               sighting counts stay unchanged. <strong>View the Milky Way</strong> turns the glow on
               just for that example.
             </p>
+            <p v-if="!inspection.inspecting">
+              In <strong>Sky display</strong>, choose <strong>Sun and Moon scale</strong> or search
+              for <strong>moon size</strong> in Find. <strong>Astronomical</strong> keeps true
+              angular sizes. <strong>Enhanced</strong> enlarges both disks in wide views and softens
+              solar glare. Enlargement fades near the horizon and as you zoom in, ending at a 10°
+              field. Lighting and measurements stay the same. This browser remembers the choice
+              separately from saved observations.
+            </p>
             <p>
               The sky opens while the detailed Milky Way loads. If you see
               <strong>Illustrative Milky Way</strong>, the map is unavailable. Choose

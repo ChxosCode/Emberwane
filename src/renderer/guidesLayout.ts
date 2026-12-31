@@ -121,7 +121,12 @@ export function labelLayout() {
       if (fixed.some((box) => overlaps(around(a, 1), box))) continue
       const w = measure(a, compact) + 6,
         h = (compact ? 17 : 19) * (a.detail ? 2 : 1)
-      const gap = Math.max(a.selected || a.kind === 'radiant' ? 20 : 11, a.radius + 7)
+      // A selected disk reserves an extra four pixels for its outline,
+      // then four for label padding. Clear both at every zoom.
+      const gap = Math.max(
+        a.selected || a.kind === 'radiant' ? 20 : 11,
+        a.radius + (a.selected ? 9 : 7),
+      )
       const last = previous.get(a.id)
       const preferred =
         last && Math.hypot(last.anchor.x - a.x, last.anchor.y - a.y) < 8 ? last.side : -1

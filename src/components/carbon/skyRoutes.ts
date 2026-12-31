@@ -38,6 +38,7 @@ export const skyDestinations = {
   cloudWind: 'clouds',
   cloudPlacements: 'clouds',
   cloudQuality: 'display',
+  diskScale: 'display',
   display: 'display',
   conditions: 'conditions',
   brightness: 'conditions',

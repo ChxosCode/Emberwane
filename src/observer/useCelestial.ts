@@ -24,7 +24,16 @@ import { cometDirectory } from './cometTargets'
 import { fieldSubjects, finderChart, type FieldPage, type FieldOrder } from './fieldGuide'
 import type { Obstacle } from '../renderer/guidesLayout'
 import { cometPreview } from './cometPreview'
-import { regionAt, skyTargets, type Target, type SkyChoice } from './celestialTargets'
+import {
+  displayedTargets,
+  regionAt,
+  skyTargets,
+  type Target,
+  type SkyChoice,
+} from './celestialTargets'
+import type { DiskPresentation } from './diskPresentation'
+import { solarDiameterDeg } from './diskScale'
+import { projectedDiskRadius } from './diskProjection'
 
 export type { SkyChoice }
 type Renderer = Awaited<ReturnType<typeof createRenderer>>
@@ -38,6 +47,7 @@ type Bridge = {
   env: Ref<Environment | null>
   obstruction: Ref<(point: Horizontal) => boolean>
   terrain?: () => Terrain | null
+  disks?: () => DiskPresentation | null
   move: (to: View, arrived?: () => void) => View
   cancelMove: () => void
   invalidate: () => void
@@ -123,7 +133,39 @@ function navigation(bridge: Bridge) {
         })
       : null
   }
-  const targets = computed(() => targetsFor(env.value))
+  const physical = computed(() => targetsFor(env.value))
+  const targets = computed(() => displayedTargets(physical.value, env.value, bridge.disks?.()))
+  // This direction drives the enlargement guard. Reading it from the
+  // displayed directory would make selection feed back into visibility.
+  function selectedDirection() {
+    const id = selectedId.value
+    if (!id || !(id.startsWith('star:') || id.startsWith('comet:'))) return null
+    const t = physical.value?.resolve(id)
+    return t?.visible && t.position ? { id, position: t.position } : null
+  }
+  // Field markers can appear without a WebGL guide frame. Reserve the
+  // same enlarged limb there, including its extension off the optical axis.
+  const diskMarkers = computed(() => {
+    const disks = bridge.disks?.()
+    if (!disks || !env.value) return []
+    const { w, h } = viewport.value
+    const focal = h / (2 * Math.tan((view.fov * Math.PI) / 360))
+    return (['sun', 'moon'] as const).flatMap((id) => {
+      const angular = id === 'moon' ? disks.moonRadius : disks.sunRadius
+      const factor = id === 'moon' ? disks.moonFactor : disks.sunFactor
+      if (factor <= 1 || angular <= 0) return []
+      const t = targets.value?.resolve(id)
+      if (!t?.visible || !t.position) return []
+      const p = skyProjection(view, t.position, w / h)
+      if (!p || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return []
+      const x = (w * p.x) / 2,
+        y = (-h * p.y) / 2
+      const r = Math.ceil(projectedDiskRadius(angular, focal, x, y) + 3)
+      const cx = x + w / 2,
+        cy = y + h / 2
+      return [{ id, r, left: cx - r, right: cx + r, top: cy - r, bottom: cy + r }]
+    })
+  })
   const selected = computed(() =>
     selectedId.value ? (targets.value?.resolve(selectedId.value) ?? null) : null,
   )
@@ -195,7 +237,7 @@ function navigation(bridge: Bridge) {
   // Resolve only the requested object, leaving Find and the live selection alone.
   function selectedAt(at: Environment | null) {
     if (!selectedId.value || at === env.value) return selected.value
-    return targetsFor(at)?.resolve(selectedId.value) ?? null
+    return displayedTargets(targetsFor(at), at, bridge.disks?.())?.resolve(selectedId.value) ?? null
   }
   const choices = computed(() => choiceIds.value.flatMap((id) => targets.value?.resolve(id) ?? []))
   const centerRegion = computed(() =>
@@ -461,16 +503,30 @@ function navigation(bridge: Bridge) {
     for (const id of ids) {
       const t = state.resolve(id)
       if (!t?.position || !t.visible) continue
+      const disk = id === 'sun' || id === 'moon'
       const point = renderer.project(t.position, true)
-      if (!point) continue
-      const distance = Math.hypot(x - (point.x * w) / 100, y - (point.y * h) / 100)
+      // An enlarged limb can still be visible after its center leaves
+      // the frame. Test only the actual disk there, without hit padding.
+      const rim = disk && !point ? skyProjection(view, t.position, w / h) : null
+      if (!point && !rim) continue
+      const px = point ? (point.x * w) / 100 : ((1 + rim!.x) * w) / 2,
+        py = point ? (point.y * h) / 100 : ((1 - rim!.y) * h) / 2
+      const distance = Math.hypot(x - px, y - py)
       let edge = distance
-      if (id === 'sun' || id === 'moon') {
-        const diameter = id === 'moon' ? env.value!.moon.diameterDeg : 0.53
+      if (disk) {
         const focal = h / (2 * Math.tan((view.fov * Math.PI) / 360))
-        edge = Math.max(0, distance - focal * Math.tan((diameter * Math.PI) / 360))
+        const disks = bridge.disks?.()
+        const size =
+          (id === 'moon' ? disks?.moonRadius : disks?.sunRadius) ??
+          ((id === 'moon' ? env.value!.moon.diameterDeg : solarDiameterDeg(env.value!.sky)) *
+            Math.PI) /
+            360
+        edge = Math.max(
+          0,
+          distance - projectedDiskRadius(size, focal, px - w / 2, py - h / 2, x - px, y - py),
+        )
       }
-      if (edge <= radius) hits.push({ id, d: edge })
+      if (edge <= (point ? radius : 0)) hits.push({ id, d: edge })
     }
     hits.sort((a, b) => a.d - b.d)
     const closest = hits[0]
@@ -529,6 +585,8 @@ function navigation(bridge: Bridge) {
     query,
     results,
     selected,
+    selectedDirection,
+    diskMarkers,
     selectedAt,
     choices,
     identifying,

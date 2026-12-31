@@ -15,8 +15,8 @@ vec3 integratedLight(vec3 base,vec3 d,float pixel,float cloud) {
   float footprint=degrees(pixel);
   bool neo=cometKind<.5, fan=cometKind>1.5, hale=!neo&&!fan;
   float openRay=smoothstep(0.,max(pixel,1.e-6),d.y);
-  if(moonRadius>0.)openRay*=smoothstep(moonRadius-.5*pixel,moonRadius+.5*pixel,distance(d,moon));
-  if(sunRadius>0.)openRay*=smoothstep(sunRadius-.5*pixel,sunRadius+.5*pixel,distance(d,sun));
+  if(moonRadius>0.)openRay*=smoothstep(drawnMoon()-.5*pixel,drawnMoon()+.5*pixel,distance(d,moon));
+  if(sunRadius>0.)openRay*=smoothstep(drawnSun()-.5*pixel,drawnSun()+.5*pixel,distance(d,sun));
   if(openRay<=0.)return base;
 
   float localBeam=clamp(cloud,0.,1.);

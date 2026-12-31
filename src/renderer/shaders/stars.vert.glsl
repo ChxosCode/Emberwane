@@ -15,6 +15,7 @@ uniform float phaseTime;
 uniform float scintillation;
 uniform mat3 celestialToWorld;
 uniform vec2 drawingSize;
+uniform vec2 diskScale;
 uniform sampler2D starLimit;
 uniform sampler2D auroraResponse;
 varying vec2 centerPx;
@@ -63,8 +64,9 @@ float twinkle(float key, float elevation, float amount, inout vec3 color) {
 
 void main() {
   vec3 local = celestialToWorld * position;
-  if (local.y <= 0.0 || distance(local, moon) < moonRadius ||
-      distance(local, sun) < sunRadius) {
+  vec2 factor = diskScale;
+  if (local.y <= 0.0 || distance(local, moon) < moonRadius*factor.y ||
+      distance(local, sun) < sunRadius*factor.x) {
     hideStar();
     return;
   }

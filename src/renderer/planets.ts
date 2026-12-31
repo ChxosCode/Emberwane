@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from 'three'
 import { DEG, equatorialToEci } from '../astronomy/frames'
 import type { SkySnapshot } from '../astronomy/observation'
-import { planetNames, planetsAt, type PlanetName } from '../astronomy/planets'
+import { planetNames, displayPlanets, type PlanetName } from '../astronomy/planets'
 import { phaseForHip, stellarTint } from './stellar'
 
 // Art-directed coordinates on the same restrained palette as the stars.
@@ -15,7 +15,7 @@ const tint: Record<PlanetName, number> = {
 }
 
 function anchor(sky: SkySnapshot) {
-  const readings = planetsAt(sky).map((p) => ({
+  const readings = displayPlanets(sky).map((p) => ({
     direction: equatorialToEci(p),
     magnitude: p.magnitude,
     diameter: p.diameterDeg * DEG,

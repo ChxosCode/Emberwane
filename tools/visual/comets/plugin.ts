@@ -24,10 +24,11 @@ export function cometStudy(): Plugin {
         )
         live = inject(live, 'presented(skyTime.utc(time))', 'presented(skyTime.utc(transportTime))')
         live = inject(live, '    return time\n  }', '    return transportTime\n  }')
+        const update = '    const updateDisks ='
         live = inject(
           live,
-          '    if (dirty) {\n      const preview = relationship.active',
-          '    if (skyTime && followHead(view, skyTime.utc(time))) dirty = true\n    if (dirty) {\n      const preview = relationship.active',
+          update,
+          '    if (skyTime && followHead(view, skyTime.utc(time))) dirty = true\n' + update,
         )
         return "import { beginFrame, followHead } from '../../tools/visual/comets/bridge'\n" + live
       }

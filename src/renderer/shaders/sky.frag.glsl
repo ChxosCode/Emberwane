@@ -101,7 +101,7 @@ vec3 localSky(vec3 d, float h) {
   float background = contrastGain(light.r) * pow(10.0, -0.18 * loss);
   background *= smoothstep(16.9,20.4,light.r);
   if (moonRadius > 0.0)
-    background *= smoothstep(moonRadius-.5*pixel,moonRadius+.5*pixel,distance(d,moon));
+    background *= smoothstep(drawnMoon()-.5*pixel,drawnMoon()+.5*pixel,distance(d,moon));
   if (milkyWay && background > .0001 && d.y > 0.0) {
     // Preserve both endpoints. Avoid procedural noise once the survey has
     // settled, and never sample survey textures before both are installed.

@@ -30,6 +30,31 @@ export interface PlanetReading extends Horizontal, Equatorial {
   readonly fraction: number
 }
 
+// A renderer already looks one second ahead for interpolation. Reuse that
+// endpoint for the guide and disk clearances when the next snapshot becomes
+// current. Immutable site identity keeps different observers independent.
+const endpoints = new WeakMap<SkySnapshot['site'], Map<number, readonly PlanetReading[]>>()
+export function displayPlanets(sky: SkySnapshot) {
+  let samples = endpoints.get(sky.site)
+  if (!samples) {
+    samples = new Map()
+    endpoints.set(sky.site, samples)
+  }
+  const known = samples.get(sky.utcMs)
+  if (known) {
+    // A rewind can reuse the older endpoint and replace its successor.
+    if (samples.size === 2 && samples.keys().next().value === sky.utcMs) {
+      samples.delete(sky.utcMs)
+      samples.set(sky.utcMs, known)
+    }
+    return known
+  }
+  const readings = planetsAt(sky)
+  if (samples.size === 2) samples.delete(samples.keys().next().value!)
+  samples.set(sky.utcMs, readings)
+  return readings
+}
+
 /** Airless directions relative to the actual site. Kept outside observeAt so
  * meteor workers and visibility queries never need to run planet calculations. */
 export function planetsAt(sky: SkySnapshot): readonly PlanetReading[] {

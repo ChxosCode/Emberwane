@@ -37,6 +37,7 @@ import type { AppearanceSettings } from '../simulation/appearance'
 import SkyDisplay from './SkyDisplay.vue'
 import CloudPresetControl from './CloudPresetControl.vue'
 import CloudQuality from './CloudQuality.vue'
+import DiskScale from './DiskScale.vue'
 import CloudRange from './CloudRange.vue'
 import AuroraRange from './AuroraRange.vue'
 import { cloudRanges } from '../simulation/clouds/config'
@@ -262,6 +263,7 @@ async function openDestination(destination: string, event?: MouseEvent) {
     cloudSeed: '[data-cloud-seed], [data-cloud-start]',
     auroraSeed: aurora.config.enabled ? '.sky-aurora .seed input' : '.sky-aurora .layer-toggle',
     cloudQuality: '#cloud-quality',
+    diskScale: '#disk-scale button[aria-pressed="true"]',
   }
   const selector = selectors[destination]
   if (!selector) return
@@ -270,7 +272,8 @@ async function openDestination(destination: string, event?: MouseEvent) {
   if (details) details.open = true
   if (focus && availableFocusTarget(focus)) {
     focus.focus({ preventScroll: true })
-    focus.scrollIntoView({ block: 'nearest' })
+    const region = focus.closest('#disk-scale') ?? focus
+    region.scrollIntoView({ block: 'nearest' })
   }
 }
 function restoreCloudFocus(origin: HTMLElement | null) {
@@ -851,6 +854,7 @@ defineExpose({
               @look="look"
             />
             <template v-if="live === 'display'">
+              <DiskScale />
               <CloudQuality />
               <button type="button" class="carbon-button sky-row" @click="go('conditions', $event)">
                 Sky conditions<ChevronRight aria-hidden="true" />

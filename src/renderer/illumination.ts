@@ -67,6 +67,10 @@ export function createIllumination() {
     sunRadius: { value: 0 },
     moon: { value: new Vector3(0, -1, 0) },
     moonRadius: { value: 0 },
+    // Scale is presentation-only. Physical sky, foreground and cloud lighting
+    // continue to consume the unscaled angular radii above.
+    diskScale: { value: new Vector2(1, 1) },
+    diskGlare: { value: 0 },
     lunarSun: { value: new Vector3() },
     worldToLunar: { value: new Matrix3() },
     lunarSurface: { value: null as Texture | null },

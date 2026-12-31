@@ -1,83 +1,25 @@
-import { DEG, type Horizontal } from '../../../src/astronomy/frames'
+import { DEG } from '../../../src/astronomy/frames'
 import { lunarAt } from '../../../src/astronomy/lunar'
 import { observeAt } from '../../../src/astronomy/observation'
 import type { ObserverSite } from '../../../src/astronomy/earth'
 import { planetsAt } from '../../../src/astronomy/planets'
-import { magnitude } from '../../../src/astronomy/vector'
-import { terrainBlocks, type Terrain } from '../../../src/landscapes/obstruction'
-import { bearingU, horizontalSpan } from '../../../src/landscapes/projection'
+import type { Terrain } from '../../../src/landscapes/obstruction'
 import { separation, skyProjection } from '../../../src/observer/celestialGeometry'
+import {
+  diskSightlines,
+  enhancedScale,
+  solarDiameterDeg,
+  type Sightline,
+} from '../../../src/observer/diskScale'
 import type { View } from '../../../src/observer/view'
 import { angularFactor, projectedDiameter } from './scale'
 
-type Disc = Horizontal & { diameterDeg: number }
-export interface Sightline extends Disc {
-  illumination: number
-  clearance: number
-  limit: string
-  covered: boolean
-}
-
-// Distance to the envelope of the terrain, including neighboring columns.
-// Treat overhanging branches conservatively. Even in Open Sky the level
-// horizon is opaque. No need to inspect columns beyond the largest guard.
-export function skylineDistance(terrain: Terrain | null, body: Horizontal) {
-  const alt = body.altitudeDeg
-  const maxGuard = 4
-  if (alt <= 0 || !terrain?.columns || alt > (terrain.stats?.highestDeg ?? 90) + maxGuard)
-    return Math.max(0, alt)
-  const { width, columns, projection = 'valley' } = terrain
-  const step = horizontalSpan(projection) / width
-  const pos = bearingU(projection, body.azimuthDeg, terrain.centerAzimuthDeg) * width
-  const h = alt * DEG
-  const span = Math.min(
-    width / 2,
-    Math.ceil(Math.asin(Math.min(1, Math.sin(maxGuard * DEG) / Math.cos(h))) / DEG / step) + 1,
-  )
-  let closest = alt
-  for (let i = Math.floor(pos - span); i <= pos + span; i++) {
-    const top = columns.top[(i + width) % width]!
-    if (top <= alt - maxGuard || top === 0) continue
-    const az = Math.max(0, Math.abs(pos - i - 0.5) - 0.5) * step * DEG
-    // The nearest point on the meridian is either inside the opaque
-    // column or at its upper edge. Use the exact spherical distance.
-    const x = Math.cos(h) * Math.cos(az)
-    const y = Math.sin(h)
-    const t = Math.min(top * DEG, Math.atan2(y, x))
-    const cos = x * Math.cos(t) + y * Math.sin(t)
-    closest = Math.min(closest, Math.acos(Math.min(1, cos)) / DEG)
-  }
-  return closest
-}
+export { skylineDistance, type Sightline } from '../../../src/observer/diskScale'
 
 export function sightlines(site: ObserverSite, utcMs: number, terrain: Terrain | null) {
   const sky = observeAt({ site, epochUtcMs: utcMs }, 0)
-  const moon = lunarAt(sky)
-  const sun = { ...sky.sun, diameterDeg: (2 * Math.asin(695700 / magnitude(sky.sunEciKm))) / DEG }
-  const planets = planetsAt(sky)
-  const between = separation(sun, moon)
-  function line(target: Disc, other: Disc, name: string, illumination: number): Sightline {
-    let clearance = skylineDistance(terrain, target)
-    let limit = clearance < target.altitudeDeg ? 'terrain' : 'horizon'
-    const restrict = (distance: number, reason: string) => {
-      if (distance < clearance) {
-        clearance = distance
-        limit = reason
-      }
-    }
-    // Reserve each body's share of the gap. Near conjunction this
-    // returns both to true scale rather than inventing an eclipse.
-    restrict((between * target.diameterDeg) / (target.diameterDeg + other.diameterDeg), name)
-    for (const p of planets) restrict(separation(target, p) - p.diameterDeg / 2, p.name)
-    return {
-      ...target,
-      illumination,
-      clearance,
-      limit,
-      covered: target.altitudeDeg < 0 || !!(terrain && terrainBlocks(terrain, target)),
-    }
-  }
-  return { moon: line(moon, sun, 'Sun', moon.fraction), sun: line(sun, moon, 'Moon', 1) }
+  const sun = { ...sky.sun, diameterDeg: solarDiameterDeg(sky) }
+  return diskSightlines(sun, lunarAt(sky), terrain, planetsAt(sky), true, true)
 }
 
 // The artistic extra radius must fit into the free space between the
@@ -91,18 +33,6 @@ export function guardedScale(diameterDeg: number, wanted: number, clearance: num
   if (room >= 1.25 * extra) return wanted
   const gained = room <= 0.75 * extra ? room : extra - (1.25 * extra - room) ** 2 / extra
   return Math.tan((real + gained) * DEG) / Math.tan(real * DEG)
-}
-
-// A fixed angular transition keeps the weight independent of FOV. The
-// projected diameter is a blend of two widths that each grow with zoom.
-// Six diameters reaches full strength within the 4° skyline search here.
-// smoothstep(t)/t peaks at 9/8, so even at 6× the added radius consumes
-// at most (6 - 1) * (9/8) / 12 of the free gap, just under half.
-function enhancedScale(line: Sightline, wanted: number) {
-  const gap = line.clearance - line.diameterDeg / 2
-  if (line.covered || gap <= 0 || wanted <= 1) return 1
-  const t = Math.min(1, gap / (6 * line.diameterDeg))
-  return 1 + (wanted - 1) * (t * t * (3 - 2 * t))
 }
 
 export function treatment(line: Sightline, wanted: number, enhanced = false) {

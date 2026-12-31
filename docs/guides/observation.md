@@ -96,6 +96,17 @@ Use **Explore → Examples → Skies** for a different view. A quiet sky can be 
 
 Try **Sky → View all → Stars & planets → Sky display → Twinkling** at 1×. Watch a bright star low in the sky for a few seconds, then switch twinkling off and on. Look for changes in brightness and subtle shifts between warmer and cooler light. Faint stars and planets stay steadier. Pausing freezes the effect. Fast travel softens it. Reduced motion turns it off by default.
 
+### Sun and Moon scale
+
+Open **Sky → View all → Stars & planets → Sky display**, or search for **moon size** in Find. You can switch scale while paused.
+
+- **Astronomical** is the default. Choose it to compare the true sizes and separations of objects in the sky.
+- **Enhanced** makes the Sun and Moon easier to see in wide views and softens the glare around the Sun. Zoom in to see more detail. By a 10° field of view both settings show the same sizes.
+
+Enlargement eases away near the horizon, terrain, planets and the other disk. An enlarged disk can hide a nearby star. If Find says **Covered by enlarged Moon** or **Covered by enlarged Sun**, select that star to reveal it. Close the identification card to restore the wider presentation.
+
+The object card identifies an enlarged disk. **Details → More measurements** always reports its actual angular diameter. Lighting, weather, visibility estimates and observation times stay the same. Your browser remembers the setting separately from saved and shared observations. If browser storage is unavailable, it lasts until reload.
+
 ## Try a cloudy sky
 
 Choose **Sky → View all → Clouds**. Turn on Clouds for Scattered or resume your existing setup. Choosing a preset directly also turns on the layer.

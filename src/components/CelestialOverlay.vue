@@ -56,22 +56,30 @@ const markers = computed(() => {
   const held = obstacles.value.slice()
   return active.flatMap((item, index) => {
     const { id, x, y, name } = item
-    const length = list ? 30 : Math.max(65, name.length * 8 + 40)
-    const side = markerSide(x, y, size.value, length, held)
+    const disks = nav.diskMarkers
+    const radius = Math.max(8, disks.find((disk) => disk.id === id)?.r ?? 0)
+    const length = (list ? 30 : Math.max(65, name.length * 8 + 40)) + radius - 8
+    const side = markerSide(
+      x,
+      y,
+      size.value,
+      length,
+      held.concat(disks.filter((disk) => disk.id !== id)),
+    )
     if (
       !side ||
       held.some((o) => x > o.left - 12 && x < o.right + 12 && y > o.top - 12 && y < o.bottom + 12)
     )
       return []
     const occupied = {
-      left: x + (side < 0 ? -length - 15 : -8),
-      right: x + (side > 0 ? length + 15 : 8),
-      top: y - 19,
-      bottom: y + 19,
+      left: x + (side < 0 ? -length - 15 : -radius),
+      right: x + (side > 0 ? length + 15 : radius),
+      top: y - Math.max(19, radius),
+      bottom: y + Math.max(19, radius),
     }
     held.push(occupied)
     const picked = !list || label?.target.id === id
-    return [{ id, name, x, y, side, occupied, picked, number: list ? index + 1 : 0 }]
+    return [{ id, name, x, y, side, radius, occupied, picked, number: list ? index + 1 : 0 }]
   })
 })
 const placed = computed(() => {
@@ -234,7 +242,11 @@ function markerStyle(a: GuideAnchor) {
         marker.name +
         ' in the sky'
       "
-      :style="{ left: marker.x + 'px', top: marker.y + 'px' }"
+      :style="{
+        left: marker.x + 'px',
+        top: marker.y + 'px',
+        '--marker-radius': marker.radius + 'px',
+      }"
       @click="choose(marker.id, marker.picked)"
     >
       <i aria-hidden="true"></i>
@@ -263,7 +275,7 @@ function markerStyle(a: GuideAnchor) {
   gap: 7px;
   position: absolute;
   pointer-events: auto;
-  transform: translate(-8px, -50%);
+  transform: translate(calc(0px - var(--marker-radius)), -50%);
   min-height: 44px;
   min-width: 44px;
   color: var(--carbon-text);
@@ -271,12 +283,12 @@ function markerStyle(a: GuideAnchor) {
   font: 500 13px/1.25 var(--carbon-sans);
 }
 .field-markers button.left {
-  transform: translate(calc(-100% + 8px), -50%);
+  transform: translate(calc(-100% + var(--marker-radius)), -50%);
   flex-direction: row-reverse;
 }
 .field-markers button i {
-  width: 16px;
-  height: 16px;
+  width: calc(2 * var(--marker-radius));
+  height: calc(2 * var(--marker-radius));
   border-radius: 50%;
   box-shadow:
     inset 0 0 0 1px #f5f6f8cb,

@@ -348,13 +348,18 @@ const firstReading = computed(() => {
           >
             <span>
               <strong>{{ target.name }}</strong>
-              <small>{{ nav.note ? 'Partial figure' : target.status }}</small>
+              <small>{{
+                nav.note ? 'Partial figure' : target.enlarged ? 'Enhanced scale' : target.status
+              }}</small>
             </span>
             <ChevronDown :size="16" aria-hidden="true" />
           </button>
           <template v-else-if="target">
             <h2>{{ target.name }}</h2>
-            <small>{{ target.subtitle }}</small>
+            <small
+              >{{ target.subtitle
+              }}<template v-if="target.enlarged"> · Enhanced scale</template></small
+            >
           </template>
         </div>
         <button

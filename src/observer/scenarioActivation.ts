@@ -35,6 +35,7 @@ import { createFlightView } from './flights'
 import { prepareScenarioCoverage, type PreparedCoverage } from './scenarioCoverage'
 import type { Configuration } from './skyProtocol'
 import { obstructionFor, type Terrain } from './terrain'
+import { noDisks, type DiskFrame, type DiskPresentation } from './diskPresentation'
 
 export type ActivationResult =
   | { readonly ok: true; readonly scenario: Scenario }
@@ -53,7 +54,7 @@ export type ActivationResult =
 export type Destination = Extract<ScenarioResult, { ok: true }>
 type Renderer = Pick<
   Awaited<ReturnType<typeof createRenderer>>,
-  'setView' | 'setWeather' | 'setSceneTime' | 'setGuides' | 'render'
+  'setView' | 'setWeather' | 'setDiskPresentation' | 'setSceneTime' | 'setGuides' | 'render'
 >
 
 // A named opening can be in a different season from its private working
@@ -189,6 +190,7 @@ export function openingLayers(
         motions: readonly MotionSolution[]
         thumbnail?: boolean
       },
+      displayDisks?: (frame: Omit<DiskFrame, 'height'>, height?: number) => DiskPresentation,
     ) {
       // Activation and rehearsal share the exact sky, shutter and lighting.
       // Only the preview advances these private queries past the initial draw.
@@ -235,7 +237,16 @@ export function openingLayers(
         lightingUtcMs = at
       }
       renderer.setWeather(weather)
-      renderer.setView(preview?.view ?? opening.view, skyAt, env, preview?.rect ?? null, terrain)
+      const view = preview?.view ?? opening.view
+      renderer.setView(view, skyAt, env, preview?.rect ?? null, terrain)
+      // A borrowed canvas must not inherit the active observation's
+      // enlargement or selection guard. Detached photos stay astronomical.
+      renderer.setDiskPresentation(
+        displayDisks?.(
+          { env, terrain, planets: presentation.planets, fov: view.fov },
+          preview?.rect.height,
+        ) ?? noDisks,
+      )
       renderer.setSceneTime(at, rate, { ...presentation, twinkling }, grassMotion, aurora, playing)
       renderer.setGuides(null)
       renderer.render(

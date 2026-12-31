@@ -1,17 +1,17 @@
 import { expect, test, type Page } from '../tools/release/browser'
-import { openSubject } from './observationRoutes'
+import { openSubject, seekUtc } from './observationRoutes'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
-const date = (p: Page) => p.getByRole('button', { name: /14 Dec 2026/ })
+const sky = (p: Page) => button(p, 'Sky')
 const finder = (p: Page) => p.getByRole('search', { name: 'Find in sky' })
 const field = (p: Page) => finder(p).getByRole('searchbox', { name: 'Search sky' })
 const selected = (p: Page) => p.getByRole('region', { name: 'Selected object' })
 const fov = (p: Page) => p.getByLabel('Field of view', { exact: true })
 
 test.beforeEach(async ({ page: p }) => {
-  await p.goto('/')
+  await p.goto('/?research')
   await button(p, 'Pause').click()
-  await button(p, 'Rewind 10 seconds').click()
+  await seekUtc(p, '2026-12-14T08:01:20.000Z')
 })
 test.afterEach(async ({ page: p }) => {
   await expect(p.getByLabel('Simulation UTC')).toHaveAttribute(
@@ -26,15 +26,15 @@ test.afterEach(async ({ page: p }) => {
 test('name, designation and HIP lookup separate selection from camera movement', async ({
   page: p,
 }) => {
-  await date(p).click()
-  await button(p, 'Find objects and controls').click()
+  await sky(p).click()
+  await button(p, 'Find objects, places and controls').click()
   await expect(field(p)).toBeFocused()
   await expect(finder(p)).toContainText('Active shower')
   await field(p).fill('missing object')
   await expect(finder(p).getByRole('status')).toContainText('No matches')
   await field(p).press('Escape')
   await expect(finder(p)).toBeHidden()
-  await expect(button(p, 'Find objects and controls')).toBeFocused()
+  await expect(button(p, 'Find objects, places and controls')).toBeFocused()
   await p.keyboard.press('n')
   await field(p).fill('α Gem')
   await field(p).press('ArrowDown')
@@ -99,27 +99,32 @@ test.describe('Find on touch', () => {
   test('below-horizon and obstructed results remain discoverable, and compact framing reveals the sky', async ({
     page: p,
   }) => {
-    await date(p).tap()
-    await button(p, 'Find objects and controls').tap()
-    await field(p).fill('Algorab')
+    // Open Sky has no foreground. Arcturus is behind the valley's eastern conifers.
+    await openSubject(p, 'Stars & planets')
+    await button(p, 'Sky display').tap()
+    const landscape = p.getByRole('combobox', { name: 'Landscape', exact: true })
+    await landscape.selectOption('mountain-valley')
+    await expect(landscape).toHaveAttribute('aria-busy', 'false')
+    await button(p, 'Close sky controls').tap()
+    await button(p, 'Find').tap()
+    await field(p).fill('Arcturus')
     await expect(finder(p)).toContainText('Behind landscape')
     await field(p).fill('Moon')
     await expect(finder(p)).toContainText('below horizon')
     await finder(p).getByRole('button', { name: 'Moon', exact: true }).tap()
-    await expect(date(p)).toHaveAttribute('aria-expanded', 'false')
+    await expect(sky(p)).toHaveAttribute('aria-expanded', 'false')
     await expect(selected(p).getByRole('button', { name: 'Center Moon' })).toBeDisabled()
     await expect(p.getByTestId('azimuth')).toHaveText('349°')
     await button(p, 'Close identification').tap()
-    await date(p).tap()
-    await button(p, 'Find objects and controls').tap()
+    await button(p, 'Find').tap()
     await field(p).fill('Gemini')
     await finder(p).getByRole('button', { name: 'Frame Gemini', exact: true }).tap()
-    await expect(date(p)).toHaveAttribute('aria-expanded', 'false')
+    await expect(sky(p)).toHaveAttribute('aria-expanded', 'false')
     await expect(selected(p)).toContainText('Gemini')
     await expect(fov(p)).not.toHaveValue('72')
     await expect(selected(p).getByRole('button', { name: 'Center Gemini' })).toBeEnabled()
     // A fresh sky snapshot must not auto-close a panel the observer just opened.
-    await date(p).tap()
+    await sky(p).tap()
     await button(p, 'Forward 10 seconds').tap()
     await expect(p.getByRole('complementary', { name: 'Sky map details' })).toBeVisible()
     await button(p, 'Rewind 10 seconds').tap()

@@ -92,7 +92,10 @@ function goBack() {
   <div class="guide-content">
     <div class="description" :class="{ wide }">
       <div class="copy">
-        <small>{{ identity }}</small>
+        <small
+          >{{ identity
+          }}<template v-if="target.enlarged"> · Displayed at enhanced scale</template></small
+        >
         <strong v-if="visibleStatus" class="status">{{ target.status }}</strong>
         <p>{{ fieldNote(target, true) }}</p>
       </div>
