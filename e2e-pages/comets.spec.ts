@@ -51,7 +51,7 @@ test('the mounted app loads historical dust only when needed and keeps the selec
   await button('Leave visit').click()
   // Adding weather is an edit. Only discard the temporary example after
   // checking that it receives the same protection as other edited skies.
-  await button('Discard and continue').click()
+  await button('Leave without saving').click()
   await expect(p.getByLabel('Simulation UTC')).toHaveAttribute('datetime', origin!)
   await expect(button('Play')).toBeVisible()
 })

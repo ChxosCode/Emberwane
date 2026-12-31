@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -38,7 +38,12 @@ const local = computed(() => g.horizon === 'night')
 const world = computed(() => g.horizon === 'world')
 const photos = computed(() => g.mode === 'photos')
 const feature = computed(() => g.info ?? (local.value ? g.pick : null))
-const others = computed(() => g.items.filter((item) => item.id !== g.pick?.id))
+const others = computed(() =>
+  g.items
+    .filter((item) => item.id !== g.pick?.id)
+    .map(g.openingFor)
+    .sort((a, b) => a.utcMs - b.utcMs),
+)
 const body = useTemplateRef('body')
 const heading = useTemplateRef('heading')
 const scope = useTemplateRef('scope')
@@ -92,7 +97,7 @@ function active(item: Opportunity) {
   return g.current?.id === item.id && g.current.utcMs === item.utcMs
 }
 function preview(item: Opportunity) {
-  g.preview(item)
+  g.preview(g.items.find((x) => x.id === item.id) ?? item)
   void nextTick(() => {
     if (body.value) body.value.scrollTop = 0
     body.value?.querySelector<HTMLButtonElement>('.open-stop')?.focus({ preventScroll: true })
@@ -103,10 +108,8 @@ function group(horizon: Horizon) {
   g.group(horizon)
   void nextTick(() => heading.value?.focus({ preventScroll: true }))
 }
-let lastScroll = 0
 function about(item: Opportunity) {
-  lastScroll = body.value?.scrollTop ?? 0
-  g.details(item)
+  g.details(g.items.find((x) => x.id === item.id) ?? item)
   void nextTick(() => {
     if (body.value) body.value.scrollTop = 0
     heading.value?.focus({ preventScroll: true })
@@ -125,7 +128,6 @@ function back() {
     const trigger = Array.from(
       body.value?.querySelectorAll<HTMLButtonElement>('[data-about]') ?? [],
     ).find((button) => button.dataset.about === id)
-    if (body.value) body.value.scrollTop = lastScroll
     ;(trigger ?? heading.value)?.focus({ preventScroll: true })
   })
   return true
@@ -151,12 +153,21 @@ watch(shuffle, (open, _, cleanup) => {
     document.removeEventListener('focusin', dismiss, true)
   })
 })
-watch(
-  () => g.horizon,
-  () => {
-    if (body.value) body.value.scrollTop = 0
-  },
+// Remember the list separately from its details and loading states. Record
+// before Vue changes the content height and restore after the new list mounts.
+const page = computed(() =>
+  g.info || g.busy || g.surprising || g.error ? '' : g.horizon + '/' + g.mode,
 )
+function remember(key: string) {
+  if (key && body.value) g.saveScroll(key, body.value.scrollTop)
+}
+function restore() {
+  if (body.value) body.value.scrollTop = page.value ? g.scroll(page.value) : 0
+}
+watch(page, (_, prev) => remember(prev))
+watch(page, restore, { flush: 'post' })
+onBeforeUnmount(() => remember(page.value))
+onMounted(restore)
 </script>
 
 <template>
@@ -298,7 +309,13 @@ watch(
               </div>
             </div>
             <GuideGallery v-if="!local" @about="about" />
-            <div v-else-if="photos" class="other-photos" :class="{ four: others.length === 4 }">
+            <p v-else class="preview-key">
+              {{ photos ? 'Choose a photo to preview' : 'Choose a title to preview' }}
+              <span v-if="!photos"
+                ><ArrowUpRight :size="15" aria-hidden="true" />Visit directly</span
+              >
+            </p>
+            <div v-if="local && photos" class="other-photos" :class="{ four: others.length === 4 }">
               <button
                 v-for="item in others"
                 :key="item.id"
@@ -318,7 +335,7 @@ watch(
                 }}</small>
               </button>
             </div>
-            <template v-else>
+            <template v-else-if="local">
               <template v-for="(item, i) in others" :key="item.id">
                 <div v-if="newDay(i, item)" class="midnight">
                   {{ day(item) }}
@@ -329,6 +346,7 @@ watch(
                     type="button"
                     :aria-label="'Preview ' + item.title + ' · ' + day(item) + ' · ' + clock(item)"
                     :aria-description="item.warnings.join(' ') || undefined"
+                    :title="'Preview ' + item.title"
                     @click="preview(item)"
                   >
                     <time>{{ clock(item) }}</time>

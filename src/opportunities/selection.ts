@@ -130,6 +130,9 @@ export function surprise(
     seed: number
     recent?: readonly string[]
     site?: ObserverSite
+    /** Give the starting site and travel equal chances when both qualify. */
+    balanceAt?: ObserverSite
+    previousFamily?: Candidate['family']
   },
 ): Opportunity | null {
   const history = options.recent ?? []
@@ -146,9 +149,20 @@ export function surprise(
   const fresh = unique.filter((x) => !history.includes(x.id))
   const pool = fresh.length ? fresh : unique.filter((x) => x.id !== history.at(-1))
   if (!pool.length) return unique[0]!
-  const last = items.find((x) => x.id === history.at(-1))
-  const newFamily = pool.filter((x) => x.family !== last?.family)
-  const choices = newFamily.length ? newFamily : pool
+  const clear = pool.filter((x) => x.visibility === 'clear')
+  const visible = clear.length ? clear : pool
+  const last = options.previousFamily ?? items.find((x) => x.id === history.at(-1))?.family
+  const newFamily = visible.filter((x) => x.family !== last)
+  let choices = newFamily.length ? newFamily : visible
   const draw = randomStream('opportunity', options.seed, ...history.slice(-20))
-  return choices[Math.floor(draw() * choices.length)]!
+  const home = options.balanceAt
+  if (home) {
+    const local = choices.filter((o) => sameSite(o.site, home))
+    const away = choices.filter((o) => !sameSite(o.site, home))
+    if (local.length && away.length) choices = draw() < 0.5 ? local : away
+  }
+  // Reward legible, visually distinctive scenes without excluding quiet skies.
+  const weights = choices.map((o) => 0.25 + interest(o) + (o.playback ? 0.12 : 0))
+  let ticket = draw() * weights.reduce((sum, x) => sum + x, 0)
+  return choices.find((_, i) => (ticket -= weights[i]!) < 0) ?? choices.at(-1)!
 }

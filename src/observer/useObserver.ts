@@ -137,7 +137,10 @@ import { exposurePresets } from '../simulation/appearance'
 import { fitTrain, restoreTrain } from './useTrain'
 import { branchName, systemTarget } from './breakup'
 import { Playback } from './playback'
-import { visitSky, type GuideSource } from '../opportunities/visit'
+import { applyVisitDisplay, visitSky, type GuideSource } from '../opportunities/visit'
+import { missingLayers } from '../opportunities/layers'
+import { assessConditions } from '../opportunities/visibility'
+import { sampleAt as sampleOpportunity } from '../opportunities/sample'
 import type { Opportunity } from '../opportunities/types'
 import { createTravelEditor, type TravelFrame } from './explorationTravel'
 import { placeForSite, type Place } from '../exploration/places'
@@ -2524,7 +2527,13 @@ export function useObserver(
 
     // Match Back to observation without leaving the study or completing a
     // camera turn. priorObservation belongs to the visit's private return path.
-    const source = parked ?? { ...observationControls(), ...skyTime.bookmark() }
+    // A saved view has no Watch endpoint. Capture the held instant and
+    // framing, but only inherit a speed the observer chose themselves.
+    const source = parked ?? {
+      ...observationControls(),
+      ...skyTime.bookmark(),
+      ...(watchState.value === 'watching' && { rate: 1 }),
+    }
     return captureObservation(
       source,
       configuration.value,
@@ -3406,6 +3415,45 @@ export function useObserver(
     }
   }
 
+  const visitMissing = computed(() =>
+    opportunity.value
+      ? missingLayers(opportunity.value, {
+          conditions: conditions.value,
+          layers: {
+            planets: stars.planets,
+            milkyWay: stars.milkyWay,
+            meteors: inspection.flightsEnabled,
+          },
+        })
+      : [],
+  )
+  function enableSubject() {
+    if (inspection.inspecting || !opportunity.value) return
+    for (const layer of visitMissing.value) {
+      if (layer === 'sunlight' || layer === 'moonlight')
+        conditions.value = { ...conditions.value, [layer]: true }
+      else if (layer === 'meteors') inspection.flightsEnabled = true
+      else stars[layer] = true
+    }
+  }
+  watch([opportunity, visitMissing], ([item, missing], [before, previous]) => {
+    if (!item || item !== before) return
+    if (missing.length && watchState.value === 'watching') watchOpportunity()
+    // A restored switch can clear the original obstruction. Keep real
+    // terrain, illumination and cloud limits on that exact opening.
+    if (!missing.length && previous?.length && item.visibility !== 'clear') {
+      const report = assessConditions(item, sampleOpportunity(item.site, item.utcMs), {
+        site: item.site,
+        place: item.place,
+        utcMs: item.utcMs,
+        horizon: 'night',
+        conditions: observing.value,
+        terrain: terrain.value,
+        landscapeId: scenery.id,
+      })
+      opportunity.value = { ...item, ...report }
+    }
+  })
   function interruptWatch() {
     if (watchState.value === 'watching') rate.value = 1
     watchState.value = 'idle'
@@ -3419,6 +3467,7 @@ export function useObserver(
       if (here !== undefined) seek(here, false)
       return
     }
+    if (visitMissing.value.length || item.visibility === 'blocked') return
     camera.cancel()
     Object.assign(view, item.view)
     watchState.value = 'watching'
@@ -3442,12 +3491,7 @@ export function useObserver(
         milkyWay: stars.milkyWay,
         planets: stars.planets,
       }
-      Object.assign(
-        stars,
-        item.origin === 'local'
-          ? source.display
-          : { appearance: 'natural', milkyWay: true, planets: true },
-      )
+      applyVisitDisplay(stars, item.origin, source.display)
       exampleStatus.value = 'idle'
       exampleError.value = ''
       opportunity.value = item
@@ -3852,6 +3896,8 @@ export function useObserver(
     travel,
     guideSource,
     opportunity,
+    visitMissing,
+    enableSubject,
     watchState,
     watchOpportunity,
     launchOpportunity,

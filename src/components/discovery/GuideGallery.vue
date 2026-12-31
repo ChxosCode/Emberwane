@@ -9,9 +9,10 @@ import { clock, day, photo } from './presentation'
 const emit = defineEmits<{ about: [item: Opportunity] }>()
 const g = useGuide()
 const gallery = computed(() => g.mode === 'photos')
-const items = computed(() =>
-  gallery.value ? g.items : [...g.items].sort((a, b) => a.utcMs - b.utcMs),
-)
+const items = computed(() => {
+  const openings = g.items.map(g.openingFor)
+  return gallery.value ? openings : openings.sort((a, b) => a.utcMs - b.utcMs)
+})
 function active(item: Opportunity) {
   return g.current?.id === item.id && g.current.utcMs === item.utcMs
 }
@@ -25,6 +26,10 @@ function dateDetails(item: Opportunity) {
 </script>
 
 <template>
+  <p class="note">
+    <ArrowUpRight :size="15" aria-hidden="true" />
+    {{ gallery ? 'Choose a photo to visit' : 'Choose an observation to visit' }}
+  </p>
   <div :class="{ gallery, odd: items.length % 2 }">
     <div v-for="item in items" :key="item.id" class="destination">
       <button
@@ -47,9 +52,11 @@ function dateDetails(item: Opportunity) {
         <time v-if="!gallery">{{ day(item, true) }}</time>
         <img :src="photo(item)" alt="" loading="lazy" />
         <Check v-if="active(item)" class="check" aria-hidden="true" />
+        <ArrowUpRight v-else-if="gallery" class="visit-arrow" aria-hidden="true" />
         <span>
           <strong>{{ item.title }}</strong>
           <small>{{ dateDetails(item) }}</small>
+          <small v-if="item.origin === 'historical'" class="historic">Historical visit</small>
           <small v-if="item.visibility !== 'clear'" class="warning"
             >{{ item.visibility }} at {{ clock(item) }}</small
           >
@@ -67,10 +74,6 @@ function dateDetails(item: Opportunity) {
       </button>
     </div>
   </div>
-  <p class="note">
-    <ArrowUpRight :size="15" aria-hidden="true" />
-    {{ gallery ? 'Choose a photo to visit' : 'Choose an observation to visit' }}
-  </p>
 </template>
 
 <style scoped>
@@ -127,7 +130,7 @@ function dateDetails(item: Opportunity) {
   height: 16px;
 }
 .note {
-  margin: 10px 0 0;
+  margin: 0 0 9px;
   gap: 6px;
 }
 .gallery {
@@ -186,10 +189,24 @@ function dateDetails(item: Opportunity) {
   background: #101318c4;
   color: white;
 }
+.visit-arrow,
 .check {
   position: absolute;
   left: 5px;
   top: 5px;
+}
+.visit-arrow {
+  padding: 3px;
+  width: 22px;
+  height: 22px;
+  background: #101318bd;
+  color: white;
+  border-radius: 3px;
+}
+.stop .historic {
+  font-weight: 600;
+}
+.check {
   background: var(--carbon-main);
   color: var(--carbon-ink);
   padding: 2px;

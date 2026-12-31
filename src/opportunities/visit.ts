@@ -2,7 +2,7 @@ import { massForStream, streamForWindow } from '../exploration/seasons'
 import { newObservation, type ObservationBookmark } from '../observer/examples'
 import { ENTRY_SEED } from '../observer/entries'
 import type { ObservationSetup } from '../observer/observationSetup'
-import type { StarAppearance } from '../observer/useStars'
+import type { StarAppearance, StarPreferences } from '../observer/useStars'
 import { withMeteorControls } from '../simulation/arrivals/controls'
 import type { DiscoveryRequest, Opportunity } from './types'
 
@@ -19,6 +19,18 @@ export interface GuideSource {
     twinkling: boolean | null
     grassMotion: boolean | null
   }
+}
+
+/** Never assign creator suggestions to the personal motion setters. */
+export function applyVisitDisplay(
+  stars: StarPreferences,
+  origin: Opportunity['origin'],
+  display: GuideSource['display'],
+) {
+  const local = origin === 'local'
+  stars.appearance = local ? display.appearance : 'natural'
+  stars.milkyWay = local ? display.milkyWay : true
+  stars.planets = local ? display.planets : true
 }
 
 export function visitSky(item: Opportunity, source: GuideSource): ObservationBookmark {

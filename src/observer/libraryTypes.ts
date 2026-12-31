@@ -14,6 +14,13 @@ import type { ScenarioFile } from '../scenarios/file'
 
 export type LibraryEdit = 'rename' | 'duplicate' | 'delete'
 export type LibraryAction = 'list' | 'create' | 'update' | 'copy'
+export interface VisitDecision {
+  readonly title: string
+  readonly warning: string
+  readonly discard: string
+  readonly save: string
+  readonly afterSave: string
+}
 export type LibraryPage =
   | LibraryAction
   | LibraryEdit
@@ -72,6 +79,7 @@ export interface ScenarioLibraryController {
   preparing: boolean
   notice: string
   warning: string
+  visitDecision: VisitDecision | null
   hasCheckpoint: boolean
   workspaces: readonly WorkspaceSummary[]
   workspaceProblems: WorkspaceListing['problems']

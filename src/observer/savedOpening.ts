@@ -28,6 +28,10 @@ export function localMoment(utc: number, zone = 'UTC') {
 export function observationPlace(sky: Scenario['sky']) {
   return sky.exploration ?? placeForSite(sky.site)
 }
+export function playbackLabel(playing?: boolean, rate?: number) {
+  if (rate === undefined) return playing ? 'Plays on open' : 'Opens paused'
+  return playing ? 'Plays at ' + rate + '×' : 'Opens paused · ' + rate + '× on play'
+}
 export function openingMoment(s: Scenario) {
   return localMoment(resolveTime(s.sky.epochUtcMs, s.opening.time), observationPlace(s.sky).zone)
 }

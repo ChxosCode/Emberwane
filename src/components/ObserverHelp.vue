@@ -110,7 +110,8 @@ const displayedTerms = computed(() =>
             Choose <strong>Visit</strong> or the arrow beside a time. A
             <strong>Watch</strong> action plays a transition at the speed shown.
             <strong>Stop</strong> pauses it. At the end, playback continues at 1× and you can replay
-            the transition.
+            the transition. If a subject is off, the visit bar offers the required switches.
+            Enabling them leaves Watch for you to start.
           </p>
           <p>
             In <strong>Year ahead</strong> and <strong>Worldwide</strong>, a photo or date visits
@@ -121,11 +122,12 @@ const displayedTerms = computed(() =>
           <p>
             Try “dawn” or “Venus” in <strong>Find</strong>. A result beginning with
             <strong>Visit</strong> under <strong>Observing opportunities</strong> takes you straight
-            there. In <strong>Sky</strong>, select <strong>Explore this night</strong> to preview a
-            suggestion first.
+            there. In <strong>Sky</strong>, select <strong>Preview</strong> on a suggestion or
+            <strong>About</strong> for your current visit.
           </p>
           <p>
-            Use <strong>Browse</strong> or the arrows to change stops. Select the book to reopen the
+            The arrows keep the order you chose at launch. On a local night, Next skips elapsed
+            openings. Choose <strong>Browse</strong> to revisit one. Select the book to reopen the
             guide. <strong>Leave visit</strong> restores your original observation after any number
             of stops. Visit history helps vary similar suggestions and clears on reload.
           </p>
@@ -818,7 +820,8 @@ const displayedTerms = computed(() =>
           <p>
             Choose <strong>Save observation</strong> to keep this moment, location and camera. Check
             the name and view in <strong>Preview</strong>. New observations open paused unless you
-            turn on <strong>Play on open</strong>. Saving a temporary visit keeps a separate
+            turn on <strong>Play on open</strong>. Saving during Watch captures the moment at 1×.
+            The speed you set manually is preserved. Saving a temporary visit keeps a separate
             observation. You can still choose <strong>Leave visit</strong> to return.
           </p>
           <p>

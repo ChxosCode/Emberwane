@@ -13,8 +13,14 @@ import type {
 import { resolveTime, type Scenario } from '../scenarios'
 import { showerRegistry } from '../simulation/showers'
 import { changedSky, type SkyLink } from './scenarioLinks'
+import { placeForSite } from '../exploration/places'
 import { sameSettings } from './workProtection'
-import type { LibraryAction, LibraryEdit, ScenarioLibraryController } from './libraryTypes'
+import type {
+  LibraryAction,
+  LibraryEdit,
+  ScenarioLibraryController,
+  VisitDecision,
+} from './libraryTypes'
 import type { AutomaticCheckpoints } from './automaticCheckpoints'
 import { resumeWorkspace, type ResumeResult } from './resumeWorkspace'
 import { statusText, workspaceDirectory } from './workspaceDirectory'
@@ -44,6 +50,7 @@ type Observer = Pick<
 >
 
 type Source = { link: SkyLink; sky: Scenario }
+type VisitChange = { current?: string | undefined; next?: string }
 type Guard = {
   sources: (Source & { drafts: boolean })[]
   proceed: () => void
@@ -52,6 +59,38 @@ type Guard = {
   draftIssue?: boolean
 }
 type Panel = typeof import('../components/ScenarioLibrary.vue')
+
+function visitPlace(scenario: Scenario) {
+  return (scenario.sky.exploration ?? placeForSite(scenario.sky.site)).name
+}
+
+function visitDecision(
+  { current, next }: VisitChange,
+  visit: Source,
+  original: string,
+): VisitDecision {
+  const place = visitPlace(visit.sky)
+  const record = visit.link.record?.name
+  const subject = current ?? 'this visit'
+  const changes = record ? '“' + record + '”' : next ? subject : 'this visit'
+  const loss = 'Leaving without saving discards your changes to ' + changes + ' in ' + place + '. '
+  if (next)
+    return {
+      title: 'Switch to ' + next + '?',
+      warning: loss + 'You can still return to ' + original + '.',
+      discard: 'Switch without saving',
+      save: 'Save visit and switch',
+      afterSave:
+        'After saving, you’ll switch to ' + next + '. You can still return to ' + original + '.',
+    }
+  return {
+    title: 'Leave ' + subject + '?',
+    warning: loss + 'You’ll return to ' + original + ' with your previous view intact.',
+    discard: 'Leave without saving',
+    save: 'Save visit and return',
+    afterSave: 'After saving, you’ll return to ' + original + '.',
+  }
+}
 
 function title({ sky, presentation }: Scenario) {
   if (sky.exploration) return sky.exploration.name + ' · ' + landscapes[sky.landscapeId].name
@@ -204,6 +243,7 @@ export function useScenarioLibrary(
     canUseCurrentView: false,
     error: '',
     warning: '',
+    visitDecision: null,
     notice: '',
     busy: false,
     preparing: false,
@@ -465,7 +505,10 @@ export function useScenarioLibrary(
 
   function reset() {
     ui.error = ui.notice = ''
-    if (!guard) ui.warning = ''
+    if (!guard) {
+      ui.warning = ''
+      ui.visitDecision = null
+    }
     ui.retryLabel = 'Retry'
     ui.conflict = false
   }
@@ -1047,14 +1090,18 @@ export function useScenarioLibrary(
   function protect(
     proceedWithChange: () => void,
     action: 'replace' | 'guide' | 'restart' | 'apply' = 'replace',
+    visit?: VisitChange,
   ) {
-    protectDrafts((settingsCovered) => protectSky(proceedWithChange, action, settingsCovered))
+    protectDrafts((settingsCovered) =>
+      protectSky(proceedWithChange, action, settingsCovered, visit),
+    )
   }
 
   function protectSky(
     proceedWithChange: () => void,
     action: 'replace' | 'guide' | 'restart' | 'apply',
     settingsCovered: boolean,
+    visit?: VisitChange,
   ) {
     const visitOnly = action === 'guide'
     const applying = action === 'apply' || action === 'restart'
@@ -1097,6 +1144,14 @@ export function useScenarioLibrary(
     )
       sources.push({ link: origin.link, sky: origin.sky, drafts: origin.hasDrafts })
     if (!sources.length) return proceedWithChange()
+    if (visitOnly && ui.guided && visit && origin) {
+      const name = origin.link.record?.name ?? origin.link.importedTitle
+      const place = origin.sky
+        ? visitPlace(origin.sky)
+        : (observer.visitOrigin.value?.name ?? 'your previous observation')
+      const original = name ? '“' + name + '” in ' + place : place
+      ui.visitDecision = visitDecision(visit, sources[0]!, original)
+    }
     guard = { sources, proceed: proceedWithChange, file, applying }
     // Retain the reviewed import through the guard. Dismissing its owner
     // would release playback and clear the identity checked by openFile.
@@ -1124,13 +1179,14 @@ export function useScenarioLibrary(
         ? '“' + first.link.importedTitle + '” from a file'
         : 'this unnamed sky'
     ui.warning =
+      ui.visitDecision?.warning ??
       (first.link !== links.current.value
         ? 'Your previous observation has changes to '
         : 'You have changes to ') +
-      sky +
-      (kept
-        ? '. Continuing replaces the current observation without saving it. ' + kept
-        : '. Continuing without saving will discard them. Meteor experiments are separate.')
+        sky +
+        (kept
+          ? '. Continuing replaces the current observation without saving it. ' + kept
+          : '. Continuing without saving will discard them. Meteor experiments are separate.')
     ui.page = 'guard'
     void run(async () => {}, false)
   }

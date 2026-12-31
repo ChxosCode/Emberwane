@@ -199,6 +199,32 @@
 .moment {
   gap: 2px;
 }
+.preview-key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  padding: 4px 3px;
+  color: var(--carbon-soft);
+}
+.preview-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.moment .carbon-icon {
+  background: var(--carbon-field);
+  min-width: 38px;
+  min-height: 38px;
+}
+@media (hover: hover) {
+  .moment .carbon-icon:hover,
+  .other-photos button:hover {
+    background: var(--carbon-hover);
+  }
+}
 .pick {
   flex: 1;
   justify-content: flex-start;

@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useSuggestions } from '../../opportunities/suggestions'
 import { useGuide } from '../../opportunities/guide'
-import { clock, day } from '../discovery/presentation'
+import { clock, day, photo } from '../discovery/presentation'
 import {
   Activity,
   ArrowUpRight,
@@ -12,15 +12,18 @@ import {
   ChevronUp,
   Cloud,
   Compass,
+  Eye,
   Info,
   ListVideo,
   MapPin,
+  Moon,
   Mountain,
   Orbit,
   Play,
   SlidersHorizontal,
   Sparkles,
   Star,
+  Sun,
   Tags,
   Waves,
 } from '@lucide/vue'
@@ -32,7 +35,6 @@ import type { SkyPage } from './skyRoutes'
 import { magnitude } from '../../observer/measurements'
 import showerArt from '../../assets/highlights/shower.jpg?no-inline'
 import perseidArt from '../../assets/highlights/example-perseids.jpg?no-inline'
-import nightArt from '../../assets/highlights/example-milky.jpg?no-inline'
 import auroraArt from '../../assets/highlights/aurora.jpg?no-inline'
 
 const props = defineProps<{
@@ -54,13 +56,23 @@ const emit = defineEmits<{
 }>()
 const nav = useCelestial()
 const guide = useGuide()
-const { matches } = useSuggestions(() =>
-  props.visible && !props.list && !guide.current ? '' : null,
-)
-const suggested = computed(() => matches.value[0])
 const aurora = useAurora()
 const folded = ref(false)
 const focus = computed(() => nav.highlight)
+const fieldIcon = computed(() => {
+  switch (focus.value?.target.kind) {
+    case 'sun':
+      return Sun
+    case 'moon':
+      return Moon
+    case 'planet':
+      return Orbit
+    case 'comet':
+      return Sparkles
+    default:
+      return Star
+  }
+})
 const index = computed(() => nav.subjects.findIndex((s) => s.target.id === focus.value?.target.id))
 function toggleNote(id: string) {
   nav.fieldPick = id
@@ -78,7 +90,18 @@ watch(
 )
 onBeforeUnmount(() => nav.setFieldGuide(null))
 
-const hero = computed(() => {
+// A visit keeps its identity even if the visitor turns away from the subject.
+// Show the actual field and controls independently underneath the visit.
+const live = computed(() => {
+  const item = guide.current
+  if (item)
+    return {
+      title: item.title,
+      subtitle: guide.disabledReason || item.place.name + ' · ' + day(item, true),
+      image: photo(item),
+      action: 'About',
+      page: null,
+    } as const
   if (props.featured && props.season && props.flights) {
     const august = props.featured.id === 'watchPerseids'
     const subtitle = folded.value
@@ -96,7 +119,7 @@ const hero = computed(() => {
       page: 'shower',
     } as const
   }
-  if (aurora.config.enabled)
+  if (aurora.config.enabled && aurora.target)
     return {
       title: 'Aurora',
       subtitle: aurora.config.placement.kind === 'oval' ? 'Auroral oval' : 'Creative placement',
@@ -104,29 +127,57 @@ const hero = computed(() => {
       action: 'Adjust',
       page: 'aurora',
     } as const
-  if (props.season)
+  if (props.season && props.flights)
     return {
       title: props.season,
-      subtitle: props.flights ? 'Shower in season' : 'Meteors off',
+      subtitle: 'Shower in season',
       image: props.season === 'Perseids' ? perseidArt : showerArt,
-      action: props.flights ? 'Activity' : 'Meteors',
+      action: 'Activity',
       page: 'shower',
     } as const
+  return null
+})
+
+const { matches, pending } = useSuggestions(() =>
+  props.visible && !props.list && !guide.current ? '' : null,
+)
+const suggested = computed(() => matches.value[0])
+const cometInView = computed(() => nav.subjects.some((s) => s.target.kind === 'comet'))
+const hero = computed(() => {
+  if (live.value) return live.value
+  // A visible historical comet already has a live identification card.
+  // Keep it ahead of a suggestion from a different time of night.
+  if (cometInView.value) return null
+  const item = suggested.value?.item
+  if (!item) return null
   return {
-    title: 'Quiet sky',
-    subtitle: props.fixedShower
-      ? props.fixedShower + ' out of season'
-      : 'Between supported showers',
-    image: nightArt,
-    action: 'Explore',
-    page: 'stars',
+    title: item.title,
+    subtitle: day(item) + ' · ' + clock(item) + (item.visibility === 'limited' ? ' · Limited' : ''),
+    image: photo(item),
+    action: 'Preview',
+    page: null,
   } as const
 })
+const meteorStatus = computed(() => {
+  if (guide.current) return ''
+  if (props.season) return props.flights ? '' : props.season + ' off'
+  return props.fixedShower ? props.fixedShower + ' out of season' : 'Between supported showers'
+})
 function activate(event: MouseEvent) {
-  if (hero.value.action === 'Replay' && props.featured) emit('replay', props.featured)
-  else if (hero.value.action === 'Activity') emit('activity')
-  else if (hero.value.action === 'Explore') emit('explore')
-  else emit('open', hero.value.page, event)
+  switch (hero.value?.action) {
+    case 'About':
+      return guide.about()
+    case 'Preview':
+      if (suggested.value) guide.reveal(suggested.value.set, suggested.value.item)
+      return
+    case 'Replay':
+      if (props.featured) emit('replay', props.featured)
+      return
+    case 'Activity':
+      return emit('activity')
+    case 'Adjust':
+      return emit('open', 'aurora', event)
+  }
 }
 const destinations = [
   { id: 'place', label: 'Observation', icon: MapPin },
@@ -142,8 +193,26 @@ const destinations = [
 <template>
   <section v-if="visible" aria-label="Highlights" class="guided" :class="{ compact: folded }">
     <template v-if="!list">
-      <div class="feature">
-        <button type="button" class="subject" @click="emit('open', hero.page, $event)">
+      <button
+        v-if="hero && !hero.page"
+        type="button"
+        class="feature discovery carbon-button"
+        :aria-label="hero.action + ' ' + hero.title"
+        :aria-description="hero.subtitle"
+        @click="activate"
+      >
+        <img :src="hero.image" alt="" decoding="async" />
+        <span class="caption"
+          ><strong>{{ hero.title }}</strong
+          ><small>{{ hero.subtitle }}</small></span
+        >
+        <span class="carbon-primary">
+          <Info v-if="hero.action === 'About'" aria-hidden="true" />
+          <Eye v-else aria-hidden="true" />{{ hero.action }}
+        </span>
+      </button>
+      <div v-else-if="hero?.page" class="feature">
+        <button type="button" class="subject" @click="hero.page && emit('open', hero.page, $event)">
           <i class="picture" :class="{ streak: hero.action === 'Replay' }" aria-hidden="true"
             ><img :src="hero.image" alt="" decoding="async"
           /></i>
@@ -157,6 +226,9 @@ const destinations = [
           <ArrowUpRight v-else aria-hidden="true" />{{ hero.action }}
         </button>
       </div>
+      <div v-else-if="pending && !cometInView" class="feature preparing" role="status">
+        <Compass aria-hidden="true" /> Exploring this night…
+      </div>
       <div v-if="focus" class="suggestion">
         <button
           type="button"
@@ -165,7 +237,7 @@ const destinations = [
           aria-controls="star-note"
           @click="toggleNote(focus.target.id)"
         >
-          <Star aria-hidden="true" /><span
+          <component :is="fieldIcon" aria-hidden="true" /><span
             ><b>{{ focus.target.name }}</b>
             <small
               >{{ focus.target.constellation }} · {{ fieldPosition(focus.target.position!) }}</small
@@ -199,11 +271,11 @@ const destinations = [
           </template>
         </div>
       </div>
-      <p v-else class="empty">
-        No clear highlights in this view. Look around or choose Find to locate an object.
+      <p v-else-if="!hero && !pending" class="empty">
+        No clear objects in this view. Look around or choose Find to locate an object.
       </p>
       <button
-        v-if="suggested"
+        v-if="suggested && (live || cometInView) && suggested.item.title !== live?.title"
         class="carbon-button guide-pick"
         type="button"
         @click="guide.reveal(suggested.set, suggested.item)"
@@ -216,9 +288,26 @@ const destinations = [
         >
         <ChevronRight aria-hidden="true" />
       </button>
+      <button
+        v-else-if="!hero && !pending"
+        type="button"
+        class="carbon-button guide-pick"
+        @click="emit('explore')"
+      >
+        <Compass aria-hidden="true" /> Explore other skies
+      </button>
       <div class="base">
-        <button class="carbon-button" type="button" @click="emit('open', 'shower', $event)">
-          <SlidersHorizontal aria-hidden="true" />Meteors
+        <button
+          class="carbon-button"
+          type="button"
+          aria-label="Meteors"
+          :aria-description="meteorStatus || undefined"
+          @click="emit('open', 'shower', $event)"
+        >
+          <SlidersHorizontal aria-hidden="true" />
+          <span
+            >Meteors<small v-if="meteorStatus">{{ meteorStatus }}</small></span
+          >
         </button>
         <button class="carbon-button" type="button" @click="emit('open', 'atmosphere', $event)">
           <Mountain aria-hidden="true" />Environment
@@ -363,6 +452,40 @@ const destinations = [
   overflow: hidden;
   align-items: end;
 }
+.feature.preparing {
+  padding: 11px;
+  color: var(--carbon-soft);
+  font-size: 13px;
+  align-items: center;
+}
+.feature.preparing svg {
+  width: 16px;
+}
+.feature.discovery {
+  width: 100%;
+  padding: 0;
+  align-items: center;
+  text-align: left;
+  background: var(--carbon-field);
+}
+.discovery img {
+  object-fit: cover;
+  flex: none;
+  align-self: stretch;
+  width: 25cqi;
+}
+.discovery .caption {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 8px 0;
+  display: grid;
+  gap: 3px;
+}
+.caption strong {
+  font-size: 16px;
+  letter-spacing: -0.4px;
+}
 .feature .subject {
   flex: 1;
   text-align: left;
@@ -371,6 +494,8 @@ const destinations = [
   display: flex;
   align-items: end;
   color: #fff;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .subject .picture,
 .subject:before {
@@ -407,6 +532,9 @@ const destinations = [
 }
 .feature .carbon-primary svg {
   width: 14px;
+}
+.feature.discovery .carbon-primary {
+  margin: 0 8px 0 0;
 }
 .suggestion {
   padding: 6px 0 10px;
@@ -454,6 +582,11 @@ const destinations = [
 .base button {
   flex: 1;
   padding-inline: 5px;
+}
+.base small {
+  display: block;
+  white-space: normal;
+  font-size: 12px;
 }
 .compact .feature {
   min-height: 56px;
@@ -566,9 +699,14 @@ const destinations = [
   margin-left: auto;
 }
 @container (max-width:290px) {
+  .discovery .carbon-primary svg,
+  .compact .discovery img,
   .compact .note svg:first-child,
   .compact .subject .picture {
     display: none;
+  }
+  .compact .discovery .caption {
+    padding-left: 8px;
   }
   .compact .subject {
     padding-left: 8px;
@@ -615,6 +753,7 @@ const destinations = [
   }
 }
 @media (forced-colors: active) {
+  .discovery img,
   .subject img,
   .subject:before {
     display: none;

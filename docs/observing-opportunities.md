@@ -12,6 +12,16 @@ Run `npm run dev` and choose **Explore**. The [visitor guide](guides/observation
 - **Return and save.** [Visit settings](../src/opportunities/visit.ts) carry the original local weather epoch, visibility settings, seed and meteor adjustments across local jumps. Worldwide uses a destination-specific natural sky. The [observer](../src/observer/useObserver.ts) shares the existing guided return path and [library association](../src/observer/scenarioLinks.ts). A first save creates a separate record. Leave visit restores the original observation even after a save or several jumps. Keeping a different location or time dismisses the old route while retaining the return. Replacing the observation through Settings or Library uses the existing work protection.
 - **Compatibility.** Explore → Examples and Find retain the guided visits, including the known Geminid crossing. The fictional demo and local research surface keep their existing example chooser. Discovery requires no new file format or server.
 
+## O2.1 · Discovery continuity and interaction polish
+
+The following refinements are in the local application. The testing site is unchanged.
+
+- **Route order and guide memory.** The [itinerary](../src/opportunities/itinerary.ts) keeps the order used at launch. The visit strip can display that sequence as photos or dates. Next skips elapsed local openings, including those passed during Watch. The previous stop and all Browse destinations are still reachable. While Explore holds the sky, each group remembers its preview, original or clearer opening and scroll position. Presentation preferences outlast the held guide and reset on reload.
+- **Surprises.** Each session has a separate discovery seed. With comparable choices, Anywhere gives the home site and other sites equal chances before a weighted selection. The [selector](../src/opportunities/selection.ts) excludes blocked views, avoids recent encounters and prefers another family. The meteor generator, named observations and ordinary recommendations keep their own deterministic inputs.
+- **Saving and motion.** A guided acceleration has an endpoint that a saved still view cannot retain. The saved view uses the displayed instant and 1× during Watch. Manual rates are preserved. Only appearance and layer switches are copied directly. Personal twinkling and reduced motion still govern creator suggestions.
+- **Live subjects.** [Required layers](../src/opportunities/layers.ts) are checked during the visit. Switching one off interrupts Watch. The explicit fix enables the required settings and leaves Watch to the visitor. The active subject leads Sky, followed by the live field. A return or switch prompt identifies the visit being left and the original observation.
+- **Visual cues.** The guide separates preview choices from direct visits, displays the action before the grid and marks historical destinations. Thirteen [illustrations](opportunity-art.md) were reframed from simulator captures. A meteor photograph represents a possible crossing within the window.
+
 ## Review the generated skies
 
 Run `npm run study:opportunities` and open `http://127.0.0.1:5198/`. Run `npm run study:opportunities -- --port 5298` to change the port. Restart the command after editing the study. It serves a standalone Vite build in memory on loopback.

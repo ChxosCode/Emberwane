@@ -20,6 +20,8 @@ import { useGuide } from '../../opportunities/guide'
 import type { Horizon, Opportunity } from '../../opportunities/types'
 import { clock, day, photo, shortTitle, watchDuration, watchLabel } from './presentation'
 import { visitTrack } from './visitTrack'
+import { nextStop } from '../../opportunities/itinerary'
+import SubjectNotice from './SubjectNotice.vue'
 
 const g = useGuide()
 const focus = useTemplateRef('focus')
@@ -38,7 +40,7 @@ const local = computed(() => g.visitHorizon === 'night')
 const photos = computed(() => g.browseMode === 'photos')
 const position = computed(() => g.chain.findIndex((item) => item.id === g.current?.id))
 const previous = computed(() => g.chain[position.value - 1])
-const next = computed(() => (position.value >= 0 ? g.chain[position.value + 1] : undefined))
+const next = computed(() => nextStop(g.chain, position.value, local.value, g.utcNow))
 const current = computed(() => g.current)
 const back = useTemplateRef('back')
 const forward = useTemplateRef('forward')
@@ -112,7 +114,7 @@ function keydown(event: KeyboardEvent) {
 }
 // A step button becomes disabled at the end of its route. Keep keyboard
 // focus in the dock so another arrow key can move in the opposite direction.
-watch(position, () => {
+watch([previous, next], () => {
   if (
     (!previous.value && document.activeElement === back.value) ||
     (!next.value && document.activeElement === forward.value)
@@ -254,8 +256,8 @@ watch(
           type="button"
           ref="back"
           class="carbon-icon"
-          :aria-label="previous ? 'Previous · ' + previous.title : 'First stop'"
-          :title="previous?.title"
+          :aria-label="previous ? 'Previous · ' + description(previous) : 'First stop'"
+          :title="previous ? 'Previous · ' + description(previous) : 'First stop'"
           :disabled="!previous"
           @click="previous && go(previous)"
         >
@@ -275,8 +277,14 @@ watch(
           type="button"
           ref="forward"
           class="carbon-icon"
-          :aria-label="next ? 'Next · ' + next.title : 'Last stop'"
-          :title="next?.title"
+          :aria-label="next ? 'Next · ' + description(next) : 'Last stop'"
+          :title="
+            next
+              ? 'Next · ' + description(next)
+              : local
+                ? 'No later opening this night'
+                : 'Last stop'
+          "
           :disabled="!next"
           @click="next && go(next)"
         >
@@ -293,8 +301,9 @@ watch(
         <Minus aria-hidden="true" />
       </button>
     </div>
+    <SubjectNotice v-if="g.disabledReason" :item="current" />
     <div
-      v-if="
+      v-else-if="
         current.playback &&
         current.visibility !== 'blocked' &&
         (!g.surprised || g.watching || g.finished)

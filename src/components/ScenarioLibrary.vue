@@ -73,6 +73,7 @@ const submitLabels = {
 }
 const named = computed(() => ['create', 'copy', 'rename', 'duplicate'].includes(library.page))
 const saving = computed(() => ['create', 'copy', 'update'].includes(library.page))
+const visit = computed(() => (library.page === 'guard' ? library.visitDecision : null))
 function openedAt() {
   if (!library.opening) return ''
   const { sky, opening } = library.opening
@@ -364,13 +365,15 @@ watch(
       <FolderOpen v-else :size="16" aria-hidden="true" />
       <h2 id="scenario-library-title">
         {{
-          library.guided
-            ? titles[library.page]
-                .replace('scenario', 'observation')
-                .replace('Resume work', 'Resume previous session')
-            : library.page === 'update' && !library.inspecting
-              ? 'Save changes'
-              : titles[library.page]
+          visit
+            ? visit.title
+            : library.guided
+              ? titles[library.page]
+                  .replace('scenario', 'observation')
+                  .replace('Resume work', 'Resume previous session')
+              : library.page === 'update' && !library.inspecting
+                ? 'Save changes'
+                : titles[library.page]
         }}
       </h2>
       <WorkspaceFold
@@ -922,12 +925,17 @@ watch(
       <div v-else-if="library.page === 'guard'" class="editor">
         <p>{{ library.warning }}</p>
         <p v-if="!library.canSave" class="difference">
-          {{ library.checkpointIssue || library.storageError }} Cancel to keep this sky open.
+          {{ library.checkpointIssue || library.storageError }}
+          {{
+            visit ? 'Choose Keep exploring to stay in this visit.' : 'Cancel to keep this sky open.'
+          }}
         </p>
         <div class="buttons decision">
-          <button ref="cancel" @click="library.back()">Cancel</button>
+          <button ref="cancel" @click="library.back()">
+            {{ visit ? 'Keep exploring' : 'Cancel' }}
+          </button>
           <button class="ui-danger" :disabled="library.busy" @click="library.discard()">
-            Discard and continue
+            {{ visit?.discard ?? 'Discard and continue' }}
           </button>
           <button
             v-if="library.canSave"
@@ -935,7 +943,7 @@ watch(
             :disabled="library.busy"
             @click="library.saveInstead()"
           >
-            Save and continue
+            {{ visit?.save ?? 'Save and continue' }}
           </button>
         </div>
       </div>

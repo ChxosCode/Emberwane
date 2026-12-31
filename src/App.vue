@@ -914,6 +914,9 @@ watch([workspace, exampleStatus, loadingWorkspace], async ([destination]) => {
     hud.value?.focus({ preventScroll: true })
 })
 
+function visitTitle() {
+  return opportunity.value?.title ?? (example.value ? examples[example.value].label : undefined)
+}
 function launch(id: ExampleId, accept: () => void) {
   const start = () =>
     protectExample(() => {
@@ -923,7 +926,8 @@ function launch(id: ExampleId, accept: () => void) {
         skyExpanded.value = entriesExpanded.value = false
       })
     }, id)
-  if (visitOrigin.value) protectSky(start, 'guide')
+  if (visitOrigin.value)
+    protectSky(start, 'guide', { current: visitTitle(), next: examples[id].label })
   else start()
 }
 function leave(accept?: () => void) {
@@ -935,6 +939,7 @@ function leave(accept?: () => void) {
         leaveExample(finishLeave)
       }),
     'guide',
+    { current: visitTitle() },
   )
 }
 function chooseExit(action: Exit) {
@@ -1070,7 +1075,7 @@ const guide = provideGuide(observer, {
           started()
         })
       })
-    if (visitOrigin.value) protectSky(start, 'guide')
+    if (visitOrigin.value) protectSky(start, 'guide', { current: visitTitle(), next: item.title })
     else rail.protectDrafts(start)
   },
 })

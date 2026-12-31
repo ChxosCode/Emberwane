@@ -5,7 +5,14 @@ import { numericalSolution, solveTrace } from '../simulation/solutions'
 import { openingAt, resolveScenario, resolveTime } from '../scenarios'
 import { clearHorizon } from './terrain'
 import { winterSky } from './winterSky'
-import { crossingOpening, localMoment } from './savedOpening'
+import { crossingOpening, localMoment, playbackLabel } from './savedOpening'
+
+it('shows the saved rate before the visitor chooses to play, without inventing a missing rate', () => {
+  expect(playbackLabel(false, 1)).toBe('Opens paused · 1× on play')
+  expect(playbackLabel(false, 600)).toBe('Opens paused · 600× on play')
+  expect(playbackLabel(true, 0.5)).toBe('Plays at 0.5×')
+  expect(playbackLabel()).toBe('Opens paused')
+})
 
 const site = { latitudeDeg: 41.8781, longitudeDeg: -87.6298, elevationM: 180 }
 const instant = Date.UTC(2026, 11, 14, 8, 1, 26, 533)

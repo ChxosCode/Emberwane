@@ -71,11 +71,11 @@ test('Guided Highlights follows the stream boundary both ways without needing an
   await seekUtc(p, at)
   await button(p, 'Sky').click()
   const highlights = p.getByRole('region', { name: 'Highlights' })
-  await expect(highlights.getByText('Quiet sky', { exact: true })).toBeVisible()
+  await expect(highlights.getByText('Between supported showers', { exact: true })).toBeVisible()
   await p.keyboard.press('l')
   await expect(highlights.getByText('Perseids', { exact: true })).toBeVisible()
   await p.keyboard.press('j')
-  await expect(highlights.getByText('Quiet sky', { exact: true })).toBeVisible()
+  await expect(highlights.getByText('Between supported showers', { exact: true })).toBeVisible()
   await expect(field(p, 'Simulation UTC')).toHaveAttribute('datetime', at)
 })
 

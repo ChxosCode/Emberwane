@@ -1,6 +1,7 @@
 import {
   computed,
   inject,
+  nextTick,
   onScopeDispose,
   provide,
   reactive,
@@ -13,10 +14,11 @@ import type { Observer } from '../observer/scenarioPreview'
 import { createDiscovery } from './client'
 import { frameOpportunity } from './framing'
 import { surprise } from './selection'
+import { guideMemory, itinerary, type Mode } from './itinerary'
+import { missingLayers, subjectNotice } from './layers'
 import type { Horizon, Opportunity, Viewport } from './types'
 import type { GuideSource } from './visit'
 
-type Mode = 'photos' | 'time'
 export interface Collection {
   horizon: Horizon
   items: Opportunity[]
@@ -54,7 +56,6 @@ export function visitViewport(width: number, height: number, watch = false): Vie
     },
   }
 }
-const byTime = (a: Opportunity, b: Opportunity) => a.utcMs - b.utcMs
 const same = (a: Opportunity | null, b: Opportunity) => a?.id === b.id && a.utcMs === b.utcMs
 function displayMode(where: () => Horizon) {
   const modes = reactive<Partial<Record<Horizon, Mode>>>({})
@@ -81,17 +82,22 @@ export function createGuide(
     | 'guideSource'
     | 'opportunity'
     | 'watchOpportunity'
+    | 'visitMissing'
+    | 'enableSubject'
     | 'watchState'
     | 'travel'
     | 'view'
     | 'inspection'
   >,
   host: Host,
+  discoverySeed = crypto.getRandomValues(new Uint32Array(1))[0]!,
 ) {
   const engine = createDiscovery()
   const source = shallowRef<GuideSource | null>(null)
   const shown = shallowRef<Collection>()
   const route = shallowRef<Collection>()
+  const stops = shallowRef<Opportunity[]>([])
+  const memory = guideMemory()
   const horizon = ref<Horizon>('night')
   const mode = displayMode(() => horizon.value)
   const visitHorizon = computed(() => route.value?.horizon ?? 'night')
@@ -106,15 +112,23 @@ export function createGuide(
     folded = ref(false),
     surprised = ref(false)
   const current = app.opportunity
-  const items = computed(() => shown.value?.items ?? [])
-  const chain = computed(() => {
-    const list =
-      route.value?.items.map((o) => (current.value?.id === o.id ? current.value : o)) ?? []
-    return browseMode.value === 'time' ? list.slice().sort(byTime) : list
-  })
+  const items = computed(() => itinerary(shown.value?.items ?? [], horizon.value, mode.value))
+  const chain = computed(() =>
+    stops.value.map((o) => (current.value?.id === o.id ? current.value : o)),
+  )
+  const disabledReason = computed(() => subjectNotice(app.visitMissing.value))
+  function openingFor(item: Opportunity) {
+    return memory.opening(horizon.value, item, current.value)
+  }
+  function missingFor(item: Opportunity) {
+    if (same(current.value, item)) return app.visitMissing.value
+    if (item.origin !== 'local' || !source.value) return []
+    return missingLayers(item, source.value.request)
+  }
   let pending: AbortController | undefined
   let isOpen = false
   let history: string[] = []
+  let previousFamily: Opportunity['family'] | undefined
   let prepared: { set: Collection; item: Opportunity; about: boolean } | undefined
 
   function cancel() {
@@ -151,8 +165,8 @@ export function createGuide(
   function present(set: Collection, preferred?: Opportunity) {
     source.value = set.source
     horizon.value = set.horizon
-    pick.value = set.items.find((o) => o.id === preferred?.id) ?? set.items[0] ?? null
-    shown.value = set.horizon === 'night' ? { ...set, items: set.items.slice().sort(byTime) } : set
+    pick.value = memory.recall(set.horizon, set.items, preferred)
+    shown.value = set
   }
   async function group(h: Horizon) {
     const controller = request()
@@ -173,6 +187,7 @@ export function createGuide(
   }
   function open() {
     isOpen = true
+    memory.clear()
     cancel()
     error.value = ''
     info.value = null
@@ -181,7 +196,7 @@ export function createGuide(
     prepared = undefined
     if (entry) {
       present(entry.set, entry.item)
-      if (entry.about) info.value = entry.item
+      if (entry.about) info.value = pick.value
     } else if (current.value && route.value) present(route.value, current.value)
     else {
       source.value = context()
@@ -190,6 +205,7 @@ export function createGuide(
   }
   function dismiss() {
     isOpen = false
+    memory.clear()
     cancel()
     info.value = pick.value = null
     shown.value = undefined
@@ -204,11 +220,12 @@ export function createGuide(
   }
   function preview(item: Opportunity) {
     pick.value = item
+    memory.choose(horizon.value, item)
   }
   function details(item: Opportunity | null) {
     info.value = item
   }
-  function go(set: Collection, item: Opportunity, play = false, random = false) {
+  function go(set: Collection, item: Opportunity, play = false, random = false, enable = false) {
     if (same(current.value, item)) {
       expanded.value = false
       host.close()
@@ -219,21 +236,43 @@ export function createGuide(
     const destination = { ...item, view }
     const keep = expanded.value && !isOpen && !random
     const first = isOpen || !current.value || random
+    // Freeze the launch order independently of the strip's presentation.
+    // Returning through Browse must not restore the ranking from the worker.
+    const sequence =
+      !isOpen && route.value === set && !random
+        ? stops.value
+        : itinerary(
+            set.items.map((o) =>
+              o.id === item.id ? item : shown.value === set ? openingFor(o) : o,
+            ),
+            set.horizon,
+            shown.value === set ? mode.value : 'photos',
+          )
     host.visit(destination, set.source, play, () => {
       // Hold this collection independently of browsing another horizon.
       // The observer owns the sole return bookmark, even across switches.
       route.value = set
+      stops.value = sequence
+      previousFamily = item.family
       history = [...history.filter((id) => id !== item.id).slice(-15), item.id]
       engine.recordVisit(item)
       expanded.value = keep
       folded.value = first && fold
       surprised.value = random
+      if (enable)
+        void nextTick(() => {
+          if (same(current.value, item)) app.enableSubject()
+        })
     })
   }
   function visit(item: Opportunity, play = false) {
     if (surprising.value) cancel()
     const set = isOpen ? shown.value : route.value
     if (set) go(set, item, play)
+  }
+  function enableSubject(item: Opportunity) {
+    if (same(current.value, item)) app.enableSubject()
+    else if (shown.value) go(shown.value, item, false, false, true)
   }
   async function shuffle() {
     if (surprising.value) return
@@ -251,12 +290,12 @@ export function createGuide(
           shown.value?.horizon === h ? shown.value : await search(base, h, controller.signal),
         )
       }
-      const pool = sets.flatMap((set) => set.items)
-      const clear = pool.filter((o) => o.visibility === 'clear')
-      const chosen = surprise(clear.length ? clear : pool, {
-        seed: base.setup.seed,
+      const pool = sets.flatMap((set) => set.items).filter((o) => o.id !== current.value?.id)
+      const chosen = surprise(pool, {
+        seed: discoverySeed,
         recent: history,
-        ...(local && { site: base.request.site }),
+        ...(previousFamily && { previousFamily }),
+        ...(local ? { site: base.request.site } : { balanceAt: base.request.site }),
       })
       const set = sets.find((s) => chosen && s.items.includes(chosen))
       if (!chosen || !set)
@@ -291,6 +330,7 @@ export function createGuide(
     }
     cancel()
     route.value = undefined
+    stops.value = []
     expanded.value = folded.value = surprised.value = false
   })
   function pauseSearch() {
@@ -302,6 +342,13 @@ export function createGuide(
   })
   return reactive({
     current,
+    disabledReason,
+    missingFor,
+    openingFor,
+    enableSubject,
+    useOriginal: (item: Opportunity, yes: boolean) => memory.useOriginal(horizon.value, item, yes),
+    saveScroll: memory.saveScroll,
+    scroll: memory.scroll,
     chain,
     visitHorizon,
     horizon,

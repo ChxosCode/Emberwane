@@ -16,7 +16,7 @@ The simulation runs entirely on the client using strict TypeScript, Vue 3, Vite,
 
 [Try the public testing build](https://chxoscode.github.io/Emberwane/). It may lag behind this repository. The [Gold MVP release plan and progress tracker](docs/gold/README.md) covers the first production release. [Gold D](docs/gold/gold-d.md) is deferred until production release preparation begins. The [newcomer study and remaining physical device tests](docs/gold/README.md#deferred-checks) also remain deferred.
 
-**[O2 · Observing opportunities](docs/observing-opportunities.md).** Run `npm run dev` for the integrated guide. The separate O1.1 study remains available with `npm run study:opportunities` at `http://127.0.0.1:5198/`. In the Chicago demo, choose Scattered clouds and Search to compare Venus at 21:30 with the original 20:45 opening.
+**[O2.1 · Observing opportunities](docs/observing-opportunities.md).** Run `npm run dev` for the integrated guide. The separate O1.1 study remains available with `npm run study:opportunities` at `http://127.0.0.1:5198/`. In the Chicago demo, choose Scattered clouds and Search to compare Venus at 21:30 with the original 20:45 opening.
 
 ## Earlier milestone notes
 

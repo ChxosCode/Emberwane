@@ -33,6 +33,7 @@ import {
   localMoment,
   openingMoment,
   observationPlace,
+  playbackLabel,
 } from '../observer/savedOpening'
 import { scenarioFileReview } from '../observer/scenarioFileReview'
 import type { ScenarioLibraryController } from '../observer/libraryTypes'
@@ -441,9 +442,7 @@ watch(
             </p>
             <p>
               {{ landscapes[options.landscapeId].name }} ·
-              {{
-                options.openingPlaying ? 'Plays at ' + options.openingRate + '×' : 'Opens paused'
-              }}
+              {{ playbackLabel(options.openingPlaying, options.openingRate) }}
             </p>
             <div class="management">
               <button :disabled="lib.busy" @click="lib.edit('rename', options)">
@@ -465,8 +464,9 @@ watch(
           </div>
         </template>
         <div v-else-if="draft && capture" class="block">
-          <p v-if="lib.warning" class="problem">{{ lib.warning }}</p>
-          <p v-if="lib.temporary && !lib.inspecting">
+          <p v-if="lib.visitDecision">{{ lib.visitDecision.afterSave }}</p>
+          <p v-else-if="lib.warning" class="problem">{{ lib.warning }}</p>
+          <p v-else-if="lib.temporary && !lib.inspecting">
             This visit saves separately. Your previous observation stays parked.
           </p>
           <p v-if="lib.inspecting">
@@ -482,9 +482,7 @@ watch(
                 <small>Saved opening</small><strong>{{ facts(old) }}</strong
                 ><small
                   >{{ old.opening.view.fov.toFixed(1) }}° ·
-                  {{
-                    old.opening.autoplay ? 'Plays at ' + old.opening.rate + '×' : 'Opens paused'
-                  }}</small
+                  {{ playbackLabel(old.opening.autoplay, old.opening.rate) }}</small
                 >
               </div>
             </div>
@@ -493,7 +491,7 @@ watch(
                 <small>New opening</small><strong>{{ facts(draft) }}</strong>
                 <small
                   >{{ draft.opening.view.fov.toFixed(1) }}° ·
-                  {{ autoplay ? 'Plays at ' + draft.opening.rate + '×' : 'Opens paused' }}</small
+                  {{ playbackLabel(autoplay, draft.opening.rate) }}</small
                 >
               </div>
               <button @click="preview = true"><Play :size="13" />Preview</button>
@@ -547,7 +545,7 @@ watch(
             <div class="timing">
               <div>
                 <strong>{{ openingMoment(draft).time }}</strong><small>{{
-                  autoplay ? 'Plays at ' + draft.opening.rate + '×' : 'Opens paused'
+                  playbackLabel(autoplay, draft.opening.rate)
                 }}</small>
               </div>
               <button

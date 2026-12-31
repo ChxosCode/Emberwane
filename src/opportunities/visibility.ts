@@ -12,6 +12,7 @@ import {
   type SkyLight,
 } from '../simulation/visibility/environment'
 import type { Candidate, DiscoveryRequest, Sample, Target, Visibility } from './types'
+import { missingLayers, subjectLayers } from './layers'
 
 function skyline(target: Target, terrain?: Terrain | null): Visibility {
   const covered = (p: Horizontal) => p.altitudeDeg < 0 || (!!terrain && terrainBlocks(terrain, p))
@@ -56,20 +57,8 @@ function glare(sky: SkyLight) {
 }
 
 /** A different time cannot restore a disabled layer. */
-export function hiddenLayers(
-  { family, targets }: Candidate,
-  { layers, conditions }: DiscoveryRequest,
-) {
-  const hidden: string[] = []
-  if (conditions?.sunlight === false && (family === 'twilight' || family === 'geography'))
-    hidden.push('Sunlight is off in this sky.')
-  if (conditions?.moonlight === false && targets.some((target) => target.name === 'Moon'))
-    hidden.push('Moonlight is off in this sky.')
-  if (layers?.planets === false && (family === 'planets' || family === 'moon-planet'))
-    hidden.push('Planets are hidden.')
-  if (layers?.milkyWay === false && family === 'milky-way') hidden.push('The Milky Way is hidden.')
-  if (layers?.meteors === false && family === 'meteors') hidden.push('Meteor flights are off.')
-  return hidden
+export function hiddenLayers({ family, targets }: Candidate, request: DiscoveryRequest) {
+  return missingLayers({ family, targets }, request).map((layer) => subjectLayers[layer].warning)
 }
 
 /** Evaluate a single opening. A visibility report never changes its natural score. */

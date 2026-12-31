@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
+import SubjectNotice from './SubjectNotice.vue'
+import { subjectLayers } from '../../opportunities/layers'
 import { ArrowLeft, ArrowUpRight, Clock3, Focus, Info, MapPin, Play } from '@lucide/vue'
 import { civil, displayDate } from '../../exploration/civil'
 import { useGuide } from '../../opportunities/guide'
@@ -9,16 +11,19 @@ import { clock, day, direction, photo, watchDuration, watchLabel } from './prese
 const props = defineProps<{ item: Opportunity; details: boolean }>()
 const emit = defineEmits<{ about: [item: Opportunity] }>()
 const g = useGuide()
-const original = ref(false)
-watch(
-  () => props.item.id,
-  () => {
-    original.value =
-      g.current?.id === props.item.id && g.current.utcMs === props.item.original?.utcMs
-  },
-  { immediate: true },
+const opening = computed(() => g.openingFor(props.item))
+const original = computed({
+  get: () => opening.value.utcMs === props.item.original?.utcMs,
+  set: (yes: boolean) => g.useOriginal(props.item, yes),
+})
+const missing = computed(() => g.missingFor(opening.value))
+const warnings = computed(() =>
+  opening.value.warnings.filter(
+    (w) =>
+      !missing.value.some((k) => subjectLayers[k].warning === w) &&
+      !(missing.value.includes('sunlight') && w.startsWith('Turn on sunlight')),
+  ),
 )
-const opening = computed(() => (original.value && props.item.original) || props.item)
 const active = computed(
   () => g.current?.id === opening.value.id && g.current.utcMs === opening.value.utcMs,
 )
@@ -125,7 +130,7 @@ function stamp(t: number) {
       </button>
     </div>
     <p aria-live="polite">{{ opening.cue }}</p>
-    <p v-if="opening.warnings.length" class="warning">{{ opening.warnings.join(' ') }}</p>
+    <p v-if="warnings.length" class="warning">{{ warnings.join(' ') }}</p>
     <template v-if="details">
       <p>{{ brief[opening.family] }}</p>
       <div class="meta">
@@ -145,7 +150,8 @@ function stamp(t: number) {
         · Representative image
       </p>
     </template>
-    <div v-if="opening.playback && opening.visibility !== 'blocked'" class="transition">
+    <SubjectNotice v-if="missing.length" :item="opening" />
+    <div v-else-if="opening.playback && opening.visibility !== 'blocked'" class="transition">
       <button class="carbon-button" type="button" @click="g.visit(opening, true)">
         <Play aria-hidden="true" />{{ watchLabel(opening) }} · {{ opening.playback.speed }}×
       </button>

@@ -30,7 +30,7 @@ function deferRecord() {
   const promise = new Promise<Result<LocalScenario>>((accept) => (resolve = accept))
   return { promise, resolve }
 }
-async function setup(drafts?: Parameters<typeof useScenarioLibrary>[3]) {
+async function setup(drafts?: Parameters<typeof useScenarioLibrary>[3], guided = false) {
   const app = await start()
   app.playing.value = false
   await settle()
@@ -59,7 +59,7 @@ async function setup(drafts?: Parameters<typeof useScenarioLibrary>[3]) {
   readCheckpoint.mockResolvedValue({ ok: false, reason: 'missing' })
   const message = vi.fn()
   return {
-    ...useScenarioLibrary(app, message, undefined, drafts),
+    ...useScenarioLibrary(app, message, undefined, drafts, guided),
     app,
     sky,
     saved,
@@ -208,6 +208,65 @@ it('protects the changes behind a temporary guide only for a permanent replaceme
   await flush()
   ui.discard()
   expect(replace).toHaveBeenCalledTimes(2)
+})
+
+it('names the visit and parked observation without committing a return until the visit is saved', async () => {
+  const { ui, app, protect, sky, saved } = await setup(undefined, true)
+  app.links.current.value.record = saved
+  app.links.visit(sky)
+  app.links.current.value.baseline = sky
+  app.inspection.paths = !sky.presentation.paths
+  const leave = vi.fn()
+  const request = () => protect(leave, 'guide', { current: 'First light' })
+  request()
+  await flush()
+  expect(ui.page).toBe('guard')
+  expect(ui.visitDecision).toMatchObject({
+    title: 'Leave First light?',
+    discard: 'Leave without saving',
+    save: 'Save visit and return',
+  })
+  expect(ui.warning).toContain('“Winter” in Chicago')
+  expect(ui.warning).not.toContain('experiment')
+  ui.back()
+  expect(leave).not.toHaveBeenCalled()
+  expect(ui.visitDecision).toBeNull()
+  request()
+  await flush()
+  ui.saveInstead()
+  await flush()
+  expect(ui.page).toBe('create')
+  expect(ui.visitDecision?.afterSave).toContain('“Winter” in Chicago')
+  expect(leave).not.toHaveBeenCalled()
+  ui.name = 'A different sky'
+  ui.saveSnapshot(ui.opening!.opening, 'new')
+  await flush()
+  expect(leave).toHaveBeenCalledOnce()
+  expect(ui.visitDecision).toBeNull()
+  expect(app.links.origin()?.link.record).toEqual(saved)
+})
+
+it('distinguishes switching visits from replacing an unnamed sky', async () => {
+  const { ui, app, protect, sky } = await setup(undefined, true)
+  app.links.visit(sky)
+  app.links.current.value.baseline = sky
+  app.inspection.paths = !sky.presentation.paths
+  const proceed = vi.fn()
+  protect(proceed, 'guide', { current: 'First light', next: 'Milky Way core' })
+  await flush()
+  expect(ui.visitDecision).toMatchObject({
+    title: 'Switch to Milky Way core?',
+    discard: 'Switch without saving',
+    save: 'Save visit and switch',
+  })
+  expect(ui.warning).toContain('First light')
+  expect(ui.warning).toContain('return to Chicago')
+  ui.back()
+  protect(proceed, 'replace')
+  await flush()
+  expect(ui.visitDecision).toBeNull()
+  expect(ui.warning).toContain('unnamed sky')
+  expect(proceed).not.toHaveBeenCalled()
 })
 
 it('renaming a newer row cannot give a stale live or parked sky permission to overwrite it', async () => {
